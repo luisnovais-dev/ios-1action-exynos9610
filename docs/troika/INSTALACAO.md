@@ -13,8 +13,11 @@ Sem isto não há imagem do troika para instalar:
 | Onde | O quê |
 |---|---|
 | `core/devices/a50/soc/shim/shim.c` | versão troika do shim: framebuffer (reservado em 0xEC000000; início do desenho **A VERIFICAR**), 1080x2520 |
-| `core/xnuloader/loader.c` | `platform_troika`: framebuffer, log em 0xF9C10000, regiões reservadas do DT do troika, `.data_part = "userdata"` (**minúsculas**: a comparação diferencia) |
-| `core/mkxnuimg.py` | empacotamento troika: cabeçalho v1, página 2048, **device tree no estágio `second`** (o boot de fábrica tem; o do A50 não leva) |
+| `shim.c` `PAYLOAD_BASE` | 0xF0000000 cai dentro de `modem_if` do troika (0xF0000000 + 0x8A00000, conferido no device tree): mover |
+| `drivers/storage/hakios.ufs.c`, `hakios.ufshc.c` | listas de "nunca gravar" são da Samsung: faltam persist, persist2, modem, bootloader, utags, hw, cid, proinfo (e sufixos `_a/_b`). Até corrigir, `ufs_native_ro=1` |
+| defconfig do troika | não habilitar melfas, sm5713, ea8076, tfa9872, rt5665, campwr, vib, torch (pinos errados: torch = reset do toque, vib = IRQ do S2MU106) |
+| `core/xnuloader/loader.c` | `platform_troika` (hoje o troika é tratado como `a50`): framebuffer, log em 0xF9C10000, regiões reservadas do DT do troika, `.data_part = "userdata"` (**minúsculas**: a comparação diferencia) |
+| `core/mkxnuimg.py` | empacotamento troika: cabeçalho v1, página 2048, **`--second` com o device tree de `boot_stock.img`** e **`--cmdline`** (o do A50 não leva nenhum dos dois) |
 | loader, reinício | o retorno ao recovery usa registradores da Samsung; na Motorola **A VERIFICAR** |
 | painel | o HX83112A é modo vídeo; o caminho de flip do A50 é modo comando |
 
@@ -22,6 +25,12 @@ Argumentos de boot de partida para o armazenamento (**A VERIFICAR**), em vez dos
 
     system_apfs=ufs_system_b  ufs_native_write=userdata  ufs_native_data=1  var_hfs=ufs_userdata_data
     ufs_native=4  ufs_native_ref_fnv=<o que check-twrp mostrar>
+
+`ufs_native_write` só depois de corrigir as listas de proteção; o instalador recusa essa imagem em `ramboot`
+e `boot` sem `--allow-disk-write`. Antes disso, `ufs_native_ro=1` e `/var` na RAM.
+
+Na linha de comando do **cabeçalho** (lida pelo shim), para o primeiro teste:
+`scion.fb=0xec000000,1080,2520,4320 scion.kick=0` (framebuffer **A VERIFICAR**).
 
 O XNU guarda só cerca de 607 caracteres de linha de comando.
 
@@ -48,6 +57,9 @@ resto. Os comandos que gravam ainda pedem uma frase digitada.
 
     I=installer/troika/troika-install.sh
     O="--files /caminho/troika --state /caminho/fora-do-git/troika-state -m /caminho/troika-build.conf"
+
+O instalador recusa imagem: sem payload XNUP; sem device tree em `second`; sem `scion.kick=0`; com kernel
+(shim + payload) acima de 63,5 MiB; ou com argumento de driver do A50.
 
 ## Roteiro
 

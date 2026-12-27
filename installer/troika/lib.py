@@ -21,6 +21,14 @@ A50_MARKS = (b"s3cfb.bootloaderfb= (the EA8076)", b"the A50's known layout")
 # Partições que o pacote de fábrica pode regravar na restauração. Todo o resto do flashfile.xml é ignorado.
 RESTORE_ALLOWED = ("vbmeta_a", "dtbo_a", "boot_a", "system_a", "system_b", "vendor_a")
 
+# Espaço entre os endereços de carga do kernel (0x80080000) e do ramdisk (0x84000000): shim + payload têm de caber.
+# Análise estática, A VERIFICAR no aparelho.
+KERNEL_BYTES = 0x84000000 - 0x80080000
+
+# Drivers do A50 que no troika acionam pinos de outra coisa ou chips que não existem (torch: gpa1-3, reset do
+# toque; vib: gpa2-1, IRQ do S2MU106).
+A50_DRIVER_ARGS = ("torch", "vib", "melfas", "sm5713", "ea8076", "tfa9872", "rt5665", "campwr")
+
 MANIFEST_KEYS = ("TARGET", "BOOT_IMG", "BOOT_SHA256")
 FULL_KEYS = ("SYSTEM_IMG", "SYSTEM_SHA256", "USERDATA_BLOCKS", "USERDATA_HEAD", "USERDATA_HEAD_SHA256",
              "USERDATA_TAIL", "USERDATA_TAIL_SHA256", "USERDATA_TAIL_SEEK")
@@ -40,7 +48,27 @@ def digest(path, kind="sha256", opener=open):
     return h.hexdigest(), size
 
 
-def check_boot(path):
+def payload_args(blob):
+    """Os argumentos do kernel: a entrada 'cmdline' do payload XNUP (core/xnuloader/mkpayload.py)."""
+    at = blob.find(b"XNUP")
+    while at >= 0:
+        pos, names, cmdline = at + 8, [], ""
+        while pos + 24 <= len(blob):
+            name, size = struct.unpack("<16sI", blob[pos:pos + 20])
+            name = name.rstrip(b"\0")
+            if not name or pos + 24 + size > len(blob):
+                break
+            names.append(name)
+            if name == b"cmdline":
+                cmdline = blob[pos + 24:pos + 24 + size].rstrip(b"\0").decode("utf-8", "replace")
+            pos += 24 + (size + 15) // 16 * 16
+        if b"loader.efi" in names:
+            return cmdline.split()
+        at = blob.find(b"XNUP", at + 1)
+    die("a imagem não tem o payload XNUP com loader.efi: não é uma imagem do port")
+
+
+def check_boot(path, disk_write=False):
     size = os.path.getsize(path)
     if size > BOOT_BYTES:
         die(f"{path}: {size} bytes não cabem em boot (64 MiB)")
@@ -56,8 +84,19 @@ def check_boot(path):
     pages = lambda n: (n + page - 1) // page * page
     at = page + pages(kernel) + pages(ramdisk)
     if second == 0 or data[at:at + 4] != b"\xd0\x0d\xfe\xed":
-        print("aviso: sem device tree no estágio 'second' (o boot de fábrica do troika tem). "
-              "A VERIFICAR se o bootloader aceita.", file=sys.stderr)
+        die(f"{path}: sem device tree no estágio 'second' (o bootloader da Motorola o espera ali)")
+    if kernel > KERNEL_BYTES:
+        die(f"{path}: kernel (shim + payload) com {kernel} bytes; só cabem {KERNEL_BYTES} antes do ramdisk")
+    if b"scion.kick=0" not in data[64:576].split(b"\0")[0].split() + data[608:1632].split(b"\0")[0].split():
+        die(f"{path}: falta scion.kick=0 na linha de comando do cabeçalho (painel em modo vídeo)")
+    args = payload_args(data[page:page + kernel])
+    for arg in args:
+        key, _, value = arg.partition("=")
+        if key in A50_DRIVER_ARGS and value != "0":
+            die(f"{path}: argumento {arg} é de driver do A50; no troika aciona pinos errados")
+    if not disk_write and any(a.startswith("ufs_native_write=") for a in args):
+        die(f"{path}: o XNU gravaria no disco (ufs_native_write) e as listas de proteção do driver são da "
+            "Samsung. Use ufs_native_ro=1, ou --allow-disk-write depois de corrigir o driver")
 
 
 def manifest_read(path):
@@ -77,7 +116,7 @@ def manifest_read(path):
     return out
 
 
-def verify(path, stage):
+def verify(path, stage, disk_write=""):
     """stage: boot (só a imagem de boot) ou full (boot, system e userdata)."""
     m = manifest_read(path)
     need = MANIFEST_KEYS + (FULL_KEYS if stage == "full" else ())
@@ -88,7 +127,7 @@ def verify(path, stage):
         die(f"{path}: TARGET={m['TARGET']}, esperado troika")
     if digest(m["BOOT_IMG"])[0] != m["BOOT_SHA256"]:
         die("hash da imagem de boot difere do manifesto")
-    check_boot(m["BOOT_IMG"])
+    check_boot(m["BOOT_IMG"], disk_write == "disk-write")
     if stage == "full":
         sha, size = digest(m["SYSTEM_IMG"])
         if sha != m["SYSTEM_SHA256"]:
@@ -109,7 +148,7 @@ def verify(path, stage):
 def manifest_write(out, boot, system=None, datadir=None):
     base = os.path.dirname(os.path.abspath(out))
     rel = lambda p: os.path.relpath(os.path.abspath(p), base)
-    check_boot(boot)
+    check_boot(boot, True)
     lines = ["TARGET=troika", f"BOOT_IMG={rel(boot)}", f"BOOT_SHA256={digest(boot)[0]}"]
     if system:
         with open(os.path.join(datadir, "userdata.txt"), encoding="utf-8") as f:
@@ -126,7 +165,7 @@ def manifest_write(out, boot, system=None, datadir=None):
                   f"USERDATA_TAIL_SEEK={seek[1]}"]
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    verify(out, "full" if system else "boot")
+    verify(out, "full" if system else "boot", "disk-write")
 
 
 def sums_check(sums, name):

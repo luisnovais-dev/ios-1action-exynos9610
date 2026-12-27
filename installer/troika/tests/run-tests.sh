@@ -16,9 +16,18 @@ t = sys.argv[1]
 def write(p, data):
     with open(os.path.join(t, p), "wb") as f:
         f.write(data)
-def boot(extra=b""):
-    head = b"ANDROID!" + struct.pack("<9I", 4096, 0, 0, 0, 2048, 0, 0, 2048, 1)
-    return head.ljust(2048, b"\0") + (b"k" + extra).ljust(4096, b"\0") + b"\xd0\x0d\xfe\xed".ljust(2048, b"\0")
+def boot(extra=b"", args=b"-v", header=b"scion.kick=0", dtb=b"\xd0\x0d\xfe\xed"):
+    def entry(name, data):
+        return struct.pack("<16sII", name, len(data), 0) + data + b"\0" * (-len(data) % 16)
+    body = entry(b"loader.efi", b"loader") + entry(b"cmdline", args + b"\0") + b"\0" * 24
+    kernel = (b"shim" + extra).ljust(64, b"\0") + b"XNUP" + struct.pack("<I", len(body)) + body
+    head = b"ANDROID!" + struct.pack("<9I", len(kernel), 0, 0, 0, 2048, 0, 0, 2048, 1)
+    head = (head.ljust(64, b"\0") + header).ljust(2048, b"\0")
+    return head + kernel.ljust(2048, b"\0") + dtb.ljust(2048, b"\0")
+write("in/nodtb.img", boot(dtb=b"nada"))
+write("in/kick.img", boot(header=b""))
+write("in/torch.img", boot(args=b"-v torch=1"))
+write("in/write.img", boot(args=b"ufs_native=4 ufs_native_write=userdata"))
 write("in/xnu.img", boot())
 write("in/a50.img", boot(b"the A50's known layout"))
 write("in/system.apfs", os.urandom(8 * 4096))
@@ -56,6 +65,10 @@ t() { local n=$1 a=$2; shift 2; printf '%s\n' "$a" | bash "$S" "${opts[@]}" "$@"
 tf() { local n=$1 a=$2; shift 2; if printf '%s\n' "$a" | bash "$S" "${opts[@]}" "$@" >"$T/out" 2>&1; then fail "$n"; else pass "$n"; fi; }
 nolog() { [ ! -s "$FAKE/log" ] && pass "$1" || { cat "$FAKE/log"; fail "$1"; }; }
 
+for bad in nodtb kick torch; do tf "recusa imagem: $bad" '' manifest "$T/in/$bad.img"; done
+t "manifesto de imagem que grava no disco" '' manifest "$T/in/write.img"
+tf "ramboot que grava no disco é recusado" '' ramboot
+t "ramboot com --allow-disk-write" '' --allow-disk-write ramboot
 tf "recusa imagem do A50" '' manifest "$T/in/a50.img"
 t "cria manifesto" '' manifest "$T/in/xnu.img" "$T/in/system.apfs" "$T/in/data"
 for c in check twrp check-twrp ramboot confirm-ramboot system userdata boot "restore-boot stock"; do
@@ -81,7 +94,7 @@ cmp -s <(head -c 32768 "$FAKE/by-name/system_b") "$T/in/system.apfs" && pass "sy
 t "userdata" 'APAGAR userdata' --execute userdata
 cmp -s <(dd if="$FAKE/by-name/userdata" bs=4096 skip=262143 2>/dev/null) "$T/in/data/userdata-tail.img" && pass "cauda no lugar" || fail "cauda"
 t "boot" 'GRAVAR boot_b' --execute boot
-cmp -s <(head -c 8192 "$FAKE/by-name/boot_b") "$T/in/xnu.img" && pass "boot_b confere" || fail "conteúdo boot"
+cmp -s <(head -c "$(wc -c < "$T/in/xnu.img")" "$FAKE/by-name/boot_b") "$T/in/xnu.img" && pass "boot_b confere" || fail "conteúdo boot"
 ls "$T"/state/boot_b_before_*.img >/dev/null && pass "cópia do boot anterior" || fail "sem cópia"
 t "restore-boot" 'GRAVAR boot_b' --execute restore-boot twrp-magisk
 FAKE_CORRUPT=1 tf "releitura diferente é erro" 'APAGAR system_b' --execute system

@@ -18,22 +18,24 @@
 #   restore-factory PASTA_EXTRAIDA           fastboot: Android de fábrica no slot a (apaga userdata)
 #
 # Opções: --execute  -m MANIFESTO (padrão ./troika-build.conf)  --files PASTA (a pasta local troika/)
+#         --allow-disk-write (imagem com ufs_native_write=)
 #         --slot a|b (padrão b)  --state PASTA (padrão ./troika-state; fora do git)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ADB=${ADB:-adb}
 FASTBOOT=${FASTBOOT:-fastboot}
-EXECUTE=0 MANIFEST=troika-build.conf FILES= SLOT=b STATE=troika-state
+EXECUTE=0 MANIFEST=troika-build.conf FILES= SLOT=b STATE=troika-state DISK=
 
 die() { echo "erro: $*" >&2; exit 1; }
 say() { echo "$*"; }
 py() { python3 -I "$HERE/lib.py" "$@"; }
-usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 while [ $# -gt 0 ]; do
 	case $1 in
 	--execute) EXECUTE=1 ;;
+	--allow-disk-write) DISK=disk-write ;;
 	-m) MANIFEST=${2:?}; shift ;;
 	--files) FILES=${2:?}; shift ;;
 	--slot) SLOT=${2:?}; shift ;;
@@ -207,19 +209,19 @@ check-twrp)
 	fi
 	;;
 ramboot)
-	py verify "$MANIFEST" boot
+	py verify "$MANIFEST" boot $DISK
 	backups_ok
 	need_fastboot_boot "$(py get "$MANIFEST" BOOT_IMG)"
 	say "Nada foi gravado. Se iniciou como esperado, rode confirm-ramboot."
 	;;
 confirm-ramboot)
-	py verify "$MANIFEST" boot
+	py verify "$MANIFEST" boot $DISK
 	sha=$(py get "$MANIFEST" BOOT_SHA256)
 	confirm "INICIOU" "Confirme que VOCÊ viu esta imagem iniciar no aparelho pela RAM."
 	if [ "$EXECUTE" = 1 ]; then mkdir -p "$STATE"; echo "$sha" >> "$STATE/ramboot-ok"; fi
 	;;
 system)
-	py verify "$MANIFEST" full
+	py verify "$MANIFEST" full disk-write
 	backups_ok; ramboot_seen; check_twrp
 	img=$(py get "$MANIFEST" SYSTEM_IMG)
 	confirm "APAGAR system_$SLOT" "Isto destrói o Android do slot $SLOT."
@@ -227,7 +229,7 @@ system)
 	put "system_$SLOT" 0 "$(py size "$img")" "$(py get "$MANIFEST" SYSTEM_SHA256)" cat "$img"
 	;;
 userdata)
-	py verify "$MANIFEST" full
+	py verify "$MANIFEST" full disk-write
 	backups_ok; ramboot_seen; check_twrp
 	blocks=$(py get "$MANIFEST" USERDATA_BLOCKS)
 	if [ "$EXECUTE" = 1 ]; then
@@ -244,7 +246,7 @@ userdata)
 		"$(py get "$MANIFEST" USERDATA_TAIL_SHA256)" cat "$tail_img"
 	;;
 boot)
-	py verify "$MANIFEST" boot
+	py verify "$MANIFEST" boot $DISK
 	backups_ok
 	sha=$(py get "$MANIFEST" BOOT_SHA256)
 	if [ "$EXECUTE" = 1 ]; then
