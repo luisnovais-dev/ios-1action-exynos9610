@@ -52,3 +52,19 @@ A variante `-DMIN` não é mais necessária.
 - `loader.c` já tem `timer_hz = 26000000` na plataforma a50.
 - O watchdog do cluster 1 chega armado: o shim precisa pará-lo cedo.
 - `scion.fb=0xed000000,1080,2520,4320` pode ser passado pela linha de comando da imagem.
+
+## Sonda corrigida (19:31:52): execução completa
+Imagem `6a73aeaca62972af7359581d9af2203b32b92b8ed16962ce3fdb547977414a0e`. Relatório, 15 s, leituras do display,
+60 s e reinício; voltou ao Android em 110 s. Nada gravado.
+
+| Registrador | Lido |
+|---|---|
+| IDMA_BASE_Y em 0x14881040 | **0xed000000** (o framebuffer que o display varre) |
+| IDMA_BASE_Y em 0x14882040, 0x14883040, 0x14884040 | 0 |
+| DPU SysMMU CTRL (0x14820000) | **0** (desligado) |
+
+Isso confirma no aparelho a análise de [DISPLAY.md](DISPLAY.md): endereço, IDMA usado e SysMMU desligado.
+As leituras do display não travam e a barra de contagem aparece: o timer anda a 26 MHz.
+
+Observado e **não explicado**: faixas verticais fracas na metade de baixo, à esquerda, nas duas fotos, numa
+área que a sonda pintou de preto. Ver se aparecem também no Android ou no fastboot com tela escura.
