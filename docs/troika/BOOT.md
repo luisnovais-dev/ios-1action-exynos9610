@@ -134,7 +134,7 @@ liga o núcleo 3, e o loader fica no núcleo 0 vigiando:
 
     cd core
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-smp.img \
-        cpus=2 bootcpu=2 psci_low=0xDA400000
+        cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5
     fastboot boot xnu-troika-smp.img
 
 `psci_low`: o EL3 do 9610 guarda só 32 bits da entrada do `CPU_ON` e o XNU fica acima de 4 GB; o núcleo entra por um
