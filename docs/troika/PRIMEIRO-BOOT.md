@@ -52,3 +52,12 @@ de entrar no fastboot: [log](logs/2026-12-27-smp-1-console.log).
 `elr` é o `ldp x9, x10, [x0]` de `other_cpu_entry`; `esr` é falha de alinhamento. O núcleo 2 partiu, mas `x0` não
 tinha o `context_id` passado no `CPU_ON` (0xbfffe01c). Correção: o endereço de `other_cpu_start` passa a ser
 calculado pelo PC. **Ainda não testada.** O A50 usa `bootcpu=0` e não passa por esse caminho.
+
+## Dois núcleos, 2ª tentativa (20:48): **funcionou**
+Imagem `de2f18444029b9253479e4bbf3144a298b039495bf64b536499a4fdbfa2d935a` (commit ed142e8), sem ninguém tocar no
+aparelho: o Android voltou sozinho e o log foi lido nele ([log](logs/2026-12-27-smp-2-console.log)).
+
+- O kernel rodou no núcleo 2; `psci_low=0xDA400000` funcionou (`cpu 1 (MPIDR 0x3)`, resposta 0, estágios 1 e 3).
+- **`GenericARMPE: the slower cores started too: 2 processors running`** (33,4 s do kernel).
+- `pid 1 exited` aos 95,6 s: o fim esperado do teste.
+- Confirma a correção do `x0` em `other_cpu_entry`.
