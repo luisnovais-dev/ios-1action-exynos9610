@@ -82,7 +82,7 @@ Fora do driver de tela, mas sem isto o troika não chega a desenhar:
   o port do troika trocar os valores fixos).
 - `loader.c`: o troika casa com `platform_a50` pelo `compatible` (`platform_from_fdt`). Precisa de plataforma
   própria: `fb_base` 0xED000000, `keep_out` 0xEC000000 + 0x4000000 (para o XNU não usar a memória que o DECON
-  lê) e o log em 0xF9C10000.
+  lê) e o log em 0xF94AF800 (RAMOOPS.md).
 
 ## Proporção da imagem
 A50: 1080x2340, a mesma proporção do iPhone X (1125x2436). Troika: 1080x2520, **7,8% mais alto**. A imagem deve

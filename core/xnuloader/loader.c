@@ -1028,13 +1028,13 @@ static const struct platform platform_troika = {
 	.timer_hz = 26000000,            /* CNTFRQ_EL0 reads 0 (seen on the phone) */
 	.fb_base = 0xED000000,           /* 1080 x 2520, video mode (seen on the phone) */
 	/*
-	 * log_pstore (0xF9C10000 + 2 MB) as the phone's kernel (and TWRP's, the same one) splits it for ramoops
-	 * (lib/debug-snapshot-pstore.c, minimized mode: 128 KB console, ftrace and pmsg, 2 KB annotate; fs/pstore/ram.c:
-	 * twelve dump records of 0x22A00 bytes first). The log goes to the console zone (console-ramoops-0), the kernel's
-	 * start to the first dump record.
+	 * ramoops on this phone is at log_pstore_user (0xF9410000 + 1 MB), not log_pstore: read from
+	 * /sys/module/ramoops/parameters in TWRP and Android (docs/troika/RAMOOPS.md). As fs/pstore/ram.c splits it with
+	 * 128 KB console, ftrace and pmsg and 2 KB annotate: four dump records of 0x27E00 bytes, then the console zone.
+	 * The console address is computed from that, not yet seen to show up in console-ramoops-0.
 	 */
-	.ram_log = 0xF9DAF800, .ram_log_size = 0x20000,
-	.ram_dump = 0xF9C10000, .ram_dump_size = 0x20000,
+	.ram_log = 0xF94AF800, .ram_log_size = 0x20000,
+	.ram_dump = 0xF9410000, .ram_dump_size = 0x20000,
 	.log_other_cpu = 1,
 	/* SWRESET works from EL1 (seen on the phone); Samsung's INFORM2/3 reboot reason is not Motorola's */
 	.recovery_pmu = 0x11860000, .pmu_swreset = 0x400, .no_reboot_reason = 1,

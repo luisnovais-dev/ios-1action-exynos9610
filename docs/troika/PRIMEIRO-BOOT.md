@@ -1,0 +1,28 @@
+# Primeiro boot do port no aparelho (2026-12-27, 20:12): **chegou ao espaço de usuário**
+
+`fastboot boot` da imagem `0c22dd4b6aaa106da84d94b0abcd415bb67cb9e231d87614c0fbf2ea086a191b`. Nada gravado.
+Fonte: vídeo do usuário (quadros guardados fora do repositório). Partes do texto estão borradas.
+
+## Lido na tela, em ordem
+- shim: watchdog 1 `0x8021 -> 0x8000`; framebuffer 1080x2520 em 0xed000000, stride 4320; MMU ligada.
+- loader: `== XNULOADER v3 ==`, `CurrentEL=1 MIDR=410fd034 CNTFRQ=0`, `platform troika, GICv2`,
+  `watchdog: wdt=0: not armed`, linhas `keep-out`, `cmdline: 182 of 607 characters`, `jumping to ...`.
+- XNU (Darwin 22.5.0, xnu-8796.121.2): `display 1125x2436 on a panel of 1080x2520`, refresh 55 Hz,
+  `hakios-kernel: 9 drivers built in`, `load_init_program: /sbin/launchd`.
+- **`Hello from user space on Darwin!`**, `I am process 1, uid 0`,
+  `kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g4dc4caac`.
+- `kern.hakios.thermal_max_mc=-273000` repetido: nenhum sensor de temperatura lido.
+- Ao fim: o `hello` sai, o coredump do PID 1 falha (`/private/var/cores`), panic, o kernel volta ao loader, que
+  repete o log na tela (`== KERNEL LOG ==`, no máximo 20 s) e reinicia.
+
+## O reinício é o esperado
+`core/userland/src/hello.c`: o processo 1 sai de propósito depois de `hello_wait` (90 s), o que gera o panic que
+encerra o teste. Os quadros finais rápidos são o eco do log.
+
+## Observações
+- A lista de drivers embutidos inclui nomes de outros aparelhos (`s6e3ha8`, `mali`, `exynos_dpu`,
+  `exynos_keys`...). Sem argumentos de boot que os liguem, não vimos efeito; conferir o defconfig.
+- Um núcleo só (`cpus=1`), sem armazenamento, sem temperatura: manter os testes curtos.
+
+## Próximo
+Recompilar com o endereço de log corrigido; depois `cpus=2 bootcpu=2`.

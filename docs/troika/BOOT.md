@@ -1,7 +1,6 @@
 # Primeiro boot do port no troika (só pela RAM)
 
-Estado em 2026-12-27: imagem compilada e testada no computador (teste de device tree e QEMU). **O port ainda não
-rodou no aparelho**; até aqui só a sonda (`tools/troika-probe`, [SONDA.md](SONDA.md)). `fastboot boot` carrega a
+Estado em 2026-12-27: **o primeiro boot chegou ao `hello` no aparelho** ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)). `fastboot boot` carrega a
 imagem na RAM: nada é gravado, e o armazenamento fica desligado.
 
 ## Gerar a imagem
@@ -65,37 +64,27 @@ Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1`, ma
 
 ## Ler o log no TWRP (/sys/fs/pstore)
 
-> **Conferido no aparelho: o endereço abaixo está errado.** Ver [RAMOOPS.md](RAMOOPS.md).
+O ramoops em uso é o `log_pstore_user`, **0xF9410000 + 1 MiB** (conferido no aparelho: [RAMOOPS.md](RAMOOPS.md)).
+O shim e o loader gravam na zona de console, **0xF94AF800** (128 KiB, calculada); o começo do log do kernel vai
+para o primeiro registro de dump, **0xF9410000**.
 
-O shim e o loader gravam na zona de **console** do ramoops, `0xF9DAF800` (128 KiB); o começo do log do kernel vai
-para o primeiro registro de dump, `0xF9C10000`. O layout vem de `lib/debug-snapshot-pstore.c` e `fs/pstore/ram.c`
-do kernel da Motorola ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), branch `twelve`) e de
-`CONFIG_DEBUG_SNAPSHOT_MINIMIZED_MODE=y`, lido no config embutido no kernel de fábrica e no do TWRP:
-
-| Zona | Início em `log_pstore` | Tamanho |
+| Zona | Início na região | Tamanho |
 |---|---|---|
-| dump (12 registros) | 0x000000 | 0x22A00 cada |
-| console | 0x19F800 | 0x20000 |
-| ftrace | 0x1BF800 | 0x20000 |
-| pmsg | 0x1DF800 | 0x20000 |
-| annotate | 0x1FF800 | 0x800 |
+| dump (4 registros) | 0x00000 | 0x27E00 cada |
+| console | 0x9F800 | 0x20000 |
+| ftrace | 0xBF800 | 0x20000 |
+| pmsg | 0xDF800 | 0x20000 |
+| annotate | 0xFF800 | 0x800 |
 
-A sonda escrevia no começo da região (zona de dump), por isso não apareceu em `console-ramoops-0`.
+A versão anterior deste documento usava `log_pstore` (0xF9C10000 + 2 MiB), e a imagem `0c22dd4b…` foi gerada
+assim: o log dela não aparece no TWRP. **É preciso recompilar.**
 
-**Antes do primeiro boot**, conferir o layout no aparelho (só leitura):
-
-    fastboot boot troika/boot/boot_b_twrp.img
-    adb shell 'grep . /sys/module/ramoops/parameters/*'
-    adb shell 'dmesg | grep -i -e ramoops -e pstore -e debug-snapshot'
-    adb shell 'ls -l /sys/fs/pstore'
-
-Esperado: `attached 0x200000@0xf9c10000`. Os arquivos de `parameters` podem mostrar valores padrão, porque o
-dispositivo é criado pelo código, não por parâmetros; se o `dmesg` mostrar outro endereço ou tamanho, pare e anote.
+Use o TWRP instalado (`adb reboot recovery`): o `fastboot boot` de `boot_b_twrp.img` reiniciou sem abrir.
 
 **Depois do boot do port**, o log só existe no **primeiro** Linux que iniciar: outro reinício o sobrescreve. Quando o
 aparelho reiniciar sozinho, segure volume- para cair no fastboot e então:
 
-    fastboot boot troika/boot/boot_b_twrp.img
+    adb reboot recovery
     adb shell ls -l /sys/fs/pstore
     adb pull /sys/fs/pstore pstore-port
 

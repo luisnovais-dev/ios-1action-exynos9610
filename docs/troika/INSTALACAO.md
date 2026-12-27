@@ -19,7 +19,7 @@ Sem isto não há imagem do troika para instalar:
 | `shim.c` `PAYLOAD_BASE` | 0xF0000000 cai dentro de `modem_if` do troika (0xF0000000 + 0x8A00000, conferido no device tree): mover |
 | `drivers/storage/hakios.ufs.c`, `hakios.ufshc.c` | listas de "nunca gravar" são da Samsung: faltam persist, persist2, modem, bootloader, utags, hw, cid, proinfo (e sufixos `_a/_b`). Até corrigir, `ufs_native_ro=1` |
 | defconfig do troika | não habilitar melfas, sm5713, ea8076, tfa9872, rt5665, campwr, vib, torch (pinos errados: torch = reset do toque, vib = IRQ do S2MU106) |
-| `core/xnuloader/loader.c` | `platform_troika` (hoje o troika é tratado como `a50`): framebuffer, log em 0xF9C10000, regiões reservadas do DT do troika, `.data_part = "userdata"` (**minúsculas**: a comparação diferencia) |
+| `core/xnuloader/loader.c` | `platform_troika` (hoje o troika é tratado como `a50`): framebuffer, log em 0xF94AF800 (RAMOOPS.md), regiões reservadas do DT do troika, `.data_part = "userdata"` (**minúsculas**: a comparação diferencia) |
 | `core/mkxnuimg.py` | empacotamento troika: cabeçalho v1, página 2048, **`--second` com o device tree de `boot_stock.img`** e **`--cmdline`** (o do A50 não leva nenhum dos dois) |
 | loader, reinício | o retorno ao recovery usa registradores da Samsung; na Motorola **A VERIFICAR** |
 | painel | o HX83112A é modo vídeo; o caminho de flip do A50 é modo comando |

@@ -21,7 +21,7 @@ Depois o aparelho reinicia sozinho (escrita no SWRESET do PMU, não confirmada n
 | `fastboot` recusa a imagem ou volta na hora | formato ou carga a investigar |
 | travado | segure Power até reiniciar |
 
-Uma cópia do texto vai para a RAM do pstore (0xF9C10000); não está confirmado que o TWRP a mostre.
+Uma cópia do texto vai para a RAM do pstore (0xF94AF800); não está confirmado que o TWRP a mostre.
 
 A ideia da sonda antes do XNU vem de [wardevsa/ios-a5xelte](https://github.com/wardevsa/ios-a5xelte/tree/herolte)
 e [orhunnx/ios-a5xelte](https://github.com/orhunnx/ios-a5xelte). O código é próprio; a fonte é a font8x8 (domínio

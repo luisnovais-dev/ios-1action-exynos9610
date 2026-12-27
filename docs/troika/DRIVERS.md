@@ -35,7 +35,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 ## Riscos antes do primeiro boot
 
 1. O troika é reconhecido como A50 (`samsung,exynos9610`): framebuffer 0xCA000000 (certo: reserva em 0xEC000000),
-   pstore 0xF9D10000 (certo: 0xF9C10000) e keep-out da Samsung (`modem_if` está em 0xF0000000).
+   pstore 0xF9D10000 (no troika: 0xF9410000, RAMOOPS.md) e keep-out da Samsung (`modem_if` está em 0xF0000000).
 2. O framebuffer não vem nos bootargs. A análise do bootloader (ver DISPLAY.md, branch do painel) indica desenho
    em 0xED000000, passo 4320; falta confirmar no aparelho lendo os registradores do DECON/IDMA.
 3. O kick de tela é para modo comando: usar `scion.kick=0` até adaptar.

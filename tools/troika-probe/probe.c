@@ -15,7 +15,7 @@
 #define FB_W        1080
 #define FB_H        2520
 #define SCALE       3
-#define LOG_BASE    0xF9C10000ULL   /* log_pstore in the device tree */
+#define LOG_BASE    0xF94AF800ULL   /* console zone of the phone's ramoops (docs/troika/RAMOOPS.md) */
 #define LOG_MAX     0x4000
 #define WDT_CL0     0x10050000ULL
 #define WDT_CL1     0x10060000ULL
