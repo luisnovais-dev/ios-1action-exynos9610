@@ -1,7 +1,7 @@
 # Sonda de boot do troika
 
 Programa mínimo, sem XNU, para ver no aparelho como o bootloader da Motorola entrega o controle.
-**Ainda não rodou no celular**; só no QEMU (EL1 e EL2), com os registradores do Exynos desligados.
+**Rodou completa no aparelho em 2026-12-27**: ver [SONDA.md](../../docs/troika/SONDA.md).
 
     cd tools/troika-probe
     make image STOCK=../../troika/boot/boot_stock.img     # out/probe-boot.img

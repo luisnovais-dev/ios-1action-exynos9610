@@ -66,5 +66,5 @@ Imagem `6a73aeaca62972af7359581d9af2203b32b92b8ed16962ce3fdb547977414a0e`. Relat
 Isso confirma no aparelho a análise de [DISPLAY.md](DISPLAY.md): endereço, IDMA usado e SysMMU desligado.
 As leituras do display não travam e a barra de contagem aparece: o timer anda a 26 MHz.
 
-Observado e **não explicado**: faixas verticais fracas na metade de baixo, à esquerda, nas duas fotos, numa
-área que a sonda pintou de preto. Ver se aparecem também no Android ou no fastboot com tela escura.
+Faixas verticais fracas na metade de baixo, à esquerda: **defeito do painel do aparelho de teste** (informado pelo dono), não
+é da sonda.
