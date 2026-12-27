@@ -12,7 +12,7 @@ Sem isto não há imagem do troika para instalar:
 
 | Onde | O quê |
 |---|---|
-| `core/devices/a50/soc/shim/shim.c` | versão troika do shim: framebuffer (reservado em 0xEC000000; início do desenho **A VERIFICAR**), 1080x2520 |
+| `core/devices/a50/soc/shim/shim.c` | versão troika do shim: framebuffer (reservado em 0xEC000000; desenho em 0xED000000, passo 4320, **A VERIFICAR**), 1080x2520 |
 | `shim.c` `PAYLOAD_BASE` | 0xF0000000 cai dentro de `modem_if` do troika (0xF0000000 + 0x8A00000, conferido no device tree): mover |
 | `drivers/storage/hakios.ufs.c`, `hakios.ufshc.c` | listas de "nunca gravar" são da Samsung: faltam persist, persist2, modem, bootloader, utags, hw, cid, proinfo (e sufixos `_a/_b`). Até corrigir, `ufs_native_ro=1` |
 | defconfig do troika | não habilitar melfas, sm5713, ea8076, tfa9872, rt5665, campwr, vib, torch (pinos errados: torch = reset do toque, vib = IRQ do S2MU106) |
@@ -30,7 +30,8 @@ Argumentos de boot de partida para o armazenamento (**A VERIFICAR**), em vez dos
 e `boot` sem `--allow-disk-write`. Antes disso, `ufs_native_ro=1` e `/var` na RAM.
 
 Na linha de comando do **cabeçalho** (lida pelo shim), para o primeiro teste:
-`scion.fb=0xec000000,1080,2520,4320 scion.kick=0` (framebuffer **A VERIFICAR**).
+`scion.fb=0xed000000,1080,2520,4320 scion.kick=0`. O 0xEC000000 é só o início da reserva; o desenho em
+0xED000000 (SysMMU do display desligado) vem da desmontagem do bootloader, **A VERIFICAR** no aparelho.
 
 O XNU guarda só cerca de 607 caracteres de linha de comando.
 
