@@ -1849,7 +1849,7 @@ jump_to_kernel(uint64_t entry, uint64_t boot_args_pa)
 #define PSCI_NOT_SUPPORTED (-1)
 
 /* each alone in a cache line: one core reads them with its caches off */
-static struct {
+struct {
 	uint64_t entry, boot_args;
 } other_cpu_start __attribute__((aligned(64)));
 volatile uint64_t other_cpu_stage __attribute__((aligned(64)));  /* 1: that core has reached other_cpu_entry */
@@ -1862,7 +1862,7 @@ __asm__ (
         ".text\n"
         ".balign 64\n"
         ".globl other_cpu_entry\n"
-        "other_cpu_entry:\n"                    /* x0 = &other_cpu_start; MMU and caches are off */
+        "other_cpu_entry:\n"                    /* MMU and caches are off; x0 is not relied on */
         /* Publish arrival before accessing any EL1 system register. */
         "  adrp x9, other_cpu_stage\n"
         "  add x9, x9, :lo12:other_cpu_stage\n"
@@ -1891,6 +1891,9 @@ __asm__ (
         "  add  x9, x9, :lo12:other_cpu_stage\n"
         "  mov x10, #1\n"
         "  str x10, [x9]\n"
+        /* not from x0: Motorola's EL3 (the 9610 One Action) does not hand CPU_ON's context id on */
+        "  adrp x0, other_cpu_start\n"
+        "  add  x0, x0, :lo12:other_cpu_start\n"
         "  ldp x9, x10, [x0]\n"
         "  mov x0, x10\n"
         "  br x9\n"

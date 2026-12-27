@@ -41,3 +41,14 @@ Volume para baixo no reinício (fastboot), depois `fastboot boot` do `twrp-3.7.0
 - `pid 1 exited` aos 93,0 s do kernel: o `hello` durou os 90 s pedidos.
 - Reinício por SWRESET do PMU; `INFORM2/3` não escritos.
 - O cabo precisou ser reconectado para o TWRP aparecer no USB.
+
+## Dois núcleos, 1ª tentativa (20:45): exceção antes do kernel
+Imagem `91a3bb2e…a1ab`. Log lido **no Android** (`/sys/fs/pstore/console-ramoops-0`, com root), pois não houve tempo
+de entrar no fastboot: [log](logs/2026-12-27-smp-1-console.log).
+
+    core 2: the firmware answers 0 to the request to start it
+    EARLY KERNEL EXCEPTION: esr=96000021 elr=a100131c far=bfffe01c lr=0 sp=0
+
+`elr` é o `ldp x9, x10, [x0]` de `other_cpu_entry`; `esr` é falha de alinhamento. O núcleo 2 partiu, mas `x0` não
+tinha o `context_id` passado no `CPU_ON` (0xbfffe01c). Correção: o endereço de `other_cpu_start` passa a ser
+calculado pelo PC. **Ainda não testada.** O A50 usa `bootcpu=0` e não passa por esse caminho.
