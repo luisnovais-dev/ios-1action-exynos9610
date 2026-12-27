@@ -21,7 +21,7 @@ Este fork documenta todo o desenvolvimento.
 | GIC-400 | 0x12301000 | igual |
 | Wi-Fi/BT Samsung SCSC | 0x119c0000 | igual, driver existe |
 | Toque | Himax 0x48 em i2c 0x13870000 (IRQ/RST no DT) | mesmo barramento, A50 usa Melfas |
-| Framebuffer reservado | 0xEC000000, 64 MB (início do desenho não confirmado) | 0xCA000000 |
+| Framebuffer reservado | 0xEC000000, 64 MB; desenho em 0xED000000, passo 4320 | 0xCA000000 |
 | Log pstore | 0xF9C10000 | 0xF9D10000 |
 | Áudio | Cirrus CS47L35 + CS35L41 | TFA9872 + RT5665 |
 | Bateria | S2MU106 | SM5713 |
@@ -35,6 +35,7 @@ Fontes: vizPilot/kernel_motorola_exynos9610 (branch twelve),
 `drivers/video/fbdev/exynos/dpu20/panels/hix83112a_*`.
 O nó nt36672a (1080x2246) do DT vivo NÃO é o painel real. Há variante nov36672a no mesmo kernel.
 O A50 usa painel em modo comando (com TE): o caminho de flip precisa de adaptação.
+Análise e proposta: [DISPLAY.md](DISPLAY.md).
 
 ## Partições (MB)
 system_a/b 3072, vendor_a/b 768, userdata 113462, boot_a/b 64. Sem `super`.
