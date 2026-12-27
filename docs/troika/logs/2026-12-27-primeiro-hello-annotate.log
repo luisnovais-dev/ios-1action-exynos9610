@@ -1,0 +1,16 @@
+BOOTLOADER.GIT=MBM-2.2-troika_retail-a38dd6e2345-220629
+MBM_VERSION: 0x00000202
+Linux version 4.14.113-user+ (nobody@android-build) (Android (4691093 based on r316199) clang version 6.0.2 (https://android.googlesource.com/toolchain/clang 183abd29fc496f55536e7d904e0abae47888fc7f) (https://android.googlesource.com/toolchain/llvm 34361f192e41ed6e4e8f9aca80a4ea7e9856f327) (based on LLVM 6.0.2svn)) #1 SMP PREEMPT Wed Jun 29 05:29:49 CDT 2022
+SERIAL: 0xf0b3f66a313d
+HW_REV: 0xc000
+BOOT_SEQ: 0x00001328
+socinfo: id=0, ver=0.0, raw_id=0, raw_ver=0, hw_plat=0, hw_plat_ver=0, hw_plat_subtype=0
+RAM: Samsung, LP4x, 4096 MB, MR5:0x01, MR6:0x06, MR7:0x01, MR8:0x12
+UFS: 128GB SAMSUNG KLUDG4U1EA-B0C1 FV=0800
+Boot mode: normal
+Secure hardware: 1
+VB state: orange
+POWERUPREASON: 0x00004000
+
+Boot info:
+Last boot reason: reboot
