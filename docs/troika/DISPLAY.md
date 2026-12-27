@@ -24,7 +24,8 @@ testado no aparelho**, e nenhum driver foi alterado.
 | Splash ligado (`cont-splash-enabled`), ARGB8888, `hix83112a_displayon` | textos do bootloader | indício forte |
 | O Linux não reinicializa o DECON já rodando (`decon_reg_init already called by BOOTLOADER`) | `cal_9610/decon_reg.c` | lido |
 
-Os endereços são posições em `bootloader_a.img`, desmontado com `llvm-objdump`. O que falta é ver no aparelho:
+Os endereços são posições em `bootloader_a.img`, desmontado com `llvm-objdump`. As mesmas instruções estão nas mesmas
+posições em `bootloader_b.img`, o do slot ativo (MBM 2.2 de 220629; o do slot a é de 220530). O que falta é ver no aparelho:
 não foi seguida no binário a escrita do endereço no IDMA; o probe do passo 2 lê `IDMA_BASE_Y` e fecha isso.
 
 Painel (nó `hix83112a`): 1080x2520, 55 Hz, 4 lanes, HS 1284 MHz. `h-porch <18 34 8>` é hbp, hfp, hsa;
