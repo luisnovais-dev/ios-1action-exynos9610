@@ -2,16 +2,17 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **539 arguments**: 473 read by the kernel, 17 by the loader, 61 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **588 arguments**: 518 read by the kernel, 18 by the loader, 67 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
 Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl kern.bootargs`).
 
-## GPU and display (105)
+## GPU and display (114)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
+| `acpm_soc` | K | `hakios.exynos_abox.c`, `hakios.exynos_acpm.c`, `hakios.mali.c`, `hakios.ufs.c`, `hakios.ufshc.c` | `CONFIG_ACPM_SOC` |  |
 | `adreno` | K | `hakios.adreno.c` | `CONFIG_ADRENO` |  |
 | `adreno_blind` | K | `hakios.adreno.c` | `CONFIG_ADRENO_BLIND` |  |
 | `adreno_dirty` | K | `hakios.adreno.c` | `CONFIG_ADRENO_DIRTY` |  |
@@ -28,25 +29,27 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `display_probe` | K | `hakios.adreno.c` | `CONFIG_DISPLAY_PROBE` |  |
 | `fb_beat` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_BEAT` |  |
 | `fb_ca_hz` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_CA_HZ` |  |
+| `fb_cpu` | K | `1520-a50-exynos9610.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_CPU` |  |
 | `fb_diff` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_DIFF` |  |
-| `fb_dpp` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_DPP` |  |
+| `fb_dpp` | K | `MiniIOMobileFramebuffer.cpp`, `hakios.s6sy761.c` | `CONFIG_FB_DPP` |  |
 | `fb_filter` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_FILTER` |  |
 | `fb_flip` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_FLIP` |  |
 | `fb_hz` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_HZ` |  |
 | `fb_measure` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_MEASURE` |  |
+| `fb_nativeui` | KU | `MiniIOMobileFramebuffer.cpp`, `display_native.c` | `CONFIG_FB_NATIVEUI` |  |
 | `fb_pri` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_PRI` |  |
 | `fb_queue` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_QUEUE` |  |
-| `fb_rt` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_RT` |  |
-| `fb_rt_us` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_RT_US` |  |
-| `fb_swapwait` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_SWAPWAIT` |  |
+| `fb_rt` | K | `1520-a50-exynos9610.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_RT` |  |
+| `fb_rt_us` | K | `1520-a50-exynos9610.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_RT_US` |  |
+| `fb_swapwait` | K | `1520-a50-exynos9610.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_SWAPWAIT` |  |
 | `fb_tcoal` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_TCOAL` |  |
-| `fb_threads` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_THREADS` |  |
+| `fb_threads` | K | `1520-a50-exynos9610.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_THREADS` |  |
 | `fb_zc` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_ZC` |  |
 | `fb_zc_hold` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_ZC_HOLD` |  |
-| `fbheight` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FBHEIGHT` |  |
+| `fbheight` | KU | `MiniIOMobileFramebuffer.cpp`, `display_native.c` | `CONFIG_FBHEIGHT` |  |
 | `fbscale` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FBSCALE` |  |
 | `fbtrace` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FBTRACE` |  |
-| `fbwidth` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FBWIDTH` |  |
+| `fbwidth` | KU | `MiniIOMobileFramebuffer.cpp`, `display_native.c` | `CONFIG_FBWIDTH` |  |
 | `fps_log` | K | `MiniIOMobileFramebuffer.cpp`, `hakios.ufs.c` | `CONFIG_FPS_LOG` |  |
 | `glblit` | U | `eagl.c` | `CONFIG_GLBLIT` |  |
 | `glcensus` | U | `eagl.c` | `CONFIG_GLCENSUS` |  |
@@ -56,6 +59,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `glfetch` | U | `eagl.c` | `CONFIG_GLFETCH` |  |
 | `glframes` | U | `eagl.c` | `CONFIG_GLFRAMES` |  |
 | `glgroup` | U | `eagl.c` | `CONFIG_GLGROUP` |  |
+| `glhash` | U | `eagl.c` | `CONFIG_GLHASH` |  |
 | `glnumbers` | U | `eagl.c` | `CONFIG_GLNUMBERS` |  |
 | `glpace` | U | `eagl.c` | `CONFIG_GLPACE` |  |
 | `glplain` | U | `eagl.c` | `CONFIG_GLPLAIN` |  |
@@ -92,18 +96,23 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `gpu_va` | K | `hakios.adreno.c` | `CONFIG_GPU_VA` |  |
 | `mali` | K | `hakios.mali.c` | `CONFIG_MALI` |  |
 | `mali_acpm` | K | `hakios.mali.c` | `CONFIG_MALI_ACPM` |  |
+| `mali_cache_profile` | K | `hakios.mali.cpp` | `CONFIG_MALI_CACHE_PROFILE` |  |
 | `mali_fastmap` | K | `hakios.mali.c` | `CONFIG_MALI_FASTMAP` |  |
 | `mali_flush` | K | `hakios.mali.cpp` | `CONFIG_MALI_FLUSH` |  |
 | `mali_gov` | K | `hakios.mali.c` | `CONFIG_MALI_GOV` |  |
 | `mali_gov_frame` | K | `hakios.mali.c` | `CONFIG_MALI_GOV_FRAME` |  |
 | `mali_mhz` | K | `hakios.mali.c` | `CONFIG_MALI_MHZ` |  |
 | `mali_nap_us` | K | `hakios.mali.c` | `CONFIG_MALI_NAP_US` |  |
+| `mali_peek` | K | `hakios.mali.c` | `CONFIG_MALI_PEEK` |  |
 | `mali_pll` | K | `hakios.mali.c` | `CONFIG_MALI_PLL` |  |
+| `mali_soc` | K | `hakios.mali.c` | `CONFIG_MALI_SOC` |  |
 | `mali_trace` | K | `hakios.mali.c` | `CONFIG_MALI_TRACE` |  |
 | `mali_uv` | K | `hakios.mali.c` | `CONFIG_MALI_UV` |  |
+| `mcp` | K | `hakios.mali.cpp` | `CONFIG_MCP` |  |
+| `mcs` | K | `hakios.mali.cpp` | `CONFIG_MCS` |  |
 | `metal` | KU | `MiniIOMobileFramebuffer.cpp`, `hakios_metal_shown.c` | `CONFIG_METAL` |  |
 | `panel` | K | `hakios.s6e3ha8.c` | `CONFIG_PANEL` |  |
-| `panel_brightness` | K | `hakios.s6e3ha8.c` | `CONFIG_PANEL_BRIGHTNESS` |  |
+| `panel_brightness` | K | `hakios.ea8076.c`, `hakios.s6e3ha8.c` | `CONFIG_PANEL_BRIGHTNESS` |  |
 | `panel_gamma` | K | `hakios.s6e3ha8.c` | `CONFIG_PANEL_GAMMA` |  |
 | `panel_gamma_log` | K | `hakios.s6e3ha8.c` | `CONFIG_PANEL_GAMMA_LOG` |  |
 | `rec_mb` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_REC_MB` |  |
@@ -115,7 +124,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `surf_wrap` | K | `MiniIOSurface.cpp` | `CONFIG_SURF_WRAP` |  |
 | `surftrace` | K | `MiniIOSurface.cpp` | `CONFIG_SURFTRACE` |  |
 | `surftrace_of` | K | `MiniIOSurface.cpp` | `CONFIG_SURFTRACE_OF` |  |
-| `touch_lat` | KU | `MiniIOMobileFramebuffer.cpp`, `eagl.c`, `hakios.goodix.c`, `hakios.gpu.cpp`, `hakios.input.c`, `inject.c`, `inject_sb.c` | `CONFIG_TOUCH_LAT` |  |
+| `touch_lat` | KU | `MiniIOMobileFramebuffer.cpp`, `eagl.c`, `hakios.dwc3.c`, `hakios.goodix.c`, `hakios.gpu.cpp`, `hakios.input.c`, `inject.c`, `inject_sb.c` | `CONFIG_TOUCH_LAT` |  |
 | `vblur` | U | `eagl.c` | `CONFIG_VBLUR` |  |
 
 ## Security stand-ins (1)
@@ -151,7 +160,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `wifi_loud` | K | `hakios.wifi.c` | `CONFIG_WIFI_LOUD` |  |
 | `wifi_lx` | K | `hakios.wifi.c`, `lx_bus.c` | `CONFIG_WIFI_LX` | implied by wifi=1 (as 2) |
 | `wifi_lx_step` | K | `lx_base.c` | `CONFIG_WIFI_LX_STEP` |  |
-| `wifi_mac` | K | `hakios.brcmfmac.c`, `hakios.wifi.c` | `CONFIG_WIFI_MAC` |  |
+| `wifi_mac` | K | `hakios.brcmfmac.c`, `hakios.scsc.c`, `hakios.wifi.c` | `CONFIG_WIFI_MAC` |  |
 | `wifi_mission` | K | `hakios.wlfw.c` | `CONFIG_WIFI_MISSION` |  |
 | `wifi_new` | K | `hakios.wifi.c` | `CONFIG_WIFI_NEW` |  |
 | `wifi_nvram` | K | `hakios.brcmfmac.c` | `CONFIG_WIFI_NVRAM` |  |
@@ -236,7 +245,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `soc_pas_mpss` | K | `hakios.mpss.c` | `CONFIG_SOC_PAS_MPSS` |  |
 | `soc_smem` | K | `hakios.mpss.c`, `hakios.socinfo.c` | `CONFIG_SOC_SMEM` |  |
 
-## Audio and battery (61)
+## Audio and battery (62)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -254,6 +263,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `abox_route` | K | `hakios.exynos_abox.c` | `CONFIG_ABOX_ROUTE` |  |
 | `abox_sbank` | K | `hakios.exynos_abox.c` | `CONFIG_ABOX_SBANK` |  |
 | `abox_secs` | K | `hakios.exynos_abox.c` | `CONFIG_ABOX_SECS` |  |
+| `abox_soc` | K | `hakios.exynos_abox.c` | `CONFIG_ABOX_SOC` |  |
 | `abox_syspower` | K | `hakios.exynos_abox.c` | `CONFIG_ABOX_SYSPOWER` |  |
 | `abox_vol` | K | `hakios.exynos_abox.c` | `CONFIG_ABOX_VOL` |  |
 | `adsp` | K | `hakios.adsp.c` | `CONFIG_ADSP` |  |
@@ -350,13 +360,14 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `shub_req_rpc` | K | `hakios.ssp.c` | `CONFIG_SHUB_REQ_RPC` |  |
 | `shub_sensors` | K | `hakios.ssp.c` | `CONFIG_SHUB_SENSORS` |  |
 
-## Touch and buttons (17)
+## Touch and buttons (19)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
 | `buttons` | K | `hakios.buttons.c` | `CONFIG_BUTTONS` |  |
 | `buttons_steps` | K | `hakios.buttons.c` | `CONFIG_BUTTONS_STEPS` |  |
 | `exynos_keys` | K | `hakios.exynos_keys.c` | `CONFIG_EXYNOS_KEYS` |  |
+| `fb_aspect` | K | `hakios.exynos_dpu.c`, `hakios.s6sy761.c` | `CONFIG_FB_ASPECT` |  |
 | `press_power` | K | `hakios.buttons.c` | `CONFIG_PRESS_POWER` |  |
 | `press_power_ms` | K | `hakios.buttons.c` | `CONFIG_PRESS_POWER_MS` |  |
 | `s6sy761` | K | `hakios.s6sy761.c` | `CONFIG_S6SY761` |  |
@@ -365,6 +376,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `s6sy761_pri` | K | `hakios.s6sy761.c` | `CONFIG_S6SY761_PRI` |  |
 | `s6sy761_steps` | K | `hakios.s6sy761.c` | `CONFIG_S6SY761_STEPS` |  |
 | `s6sy761_trace` | K | `hakios.s6sy761.c` | `CONFIG_S6SY761_TRACE` |  |
+| `touch_coalesce` | K | `hakios.input.c` | `CONFIG_TOUCH_COALESCE` |  |
 | `touch_flip` | K | `hakios.goodix.c` | `CONFIG_TOUCH_FLIP` |  |
 | `touch_poll_us` | K | `hakios.goodix.c` | `CONFIG_TOUCH_POLL_US` |  |
 | `touch_rate` | K | `hakios.goodix.c` | `CONFIG_TOUCH_RATE` |  |
@@ -372,7 +384,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `touchscreen` | K | `hakios.buttons.c`, `hakios.goodix.c` | `CONFIG_TOUCHSCREEN` |  |
 | `virtio_input` | K | `hakios.virtio_input.c` | `CONFIG_VIRTIO_INPUT` |  |
 
-## Storage and APFS (53)
+## Storage and APFS (56)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -412,9 +424,12 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `ufs_native_bench` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_BENCH` |  |
 | `ufs_native_buffer` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_BUFFER` |  |
 | `ufs_native_check` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_CHECK` |  |
+| `ufs_native_data` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_DATA` |  |
 | `ufs_native_hang` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_HANG` |  |
 | `ufs_native_leave` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_LEAVE` |  |
 | `ufs_native_log` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_LOG` |  |
+| `ufs_native_prd` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_PRD` |  |
+| `ufs_native_ref_fnv` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_REF_FNV` |  |
 | `ufs_native_ro` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_RO` |  |
 | `ufs_native_slots` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_SLOTS` |  |
 | `ufs_native_soak` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_SOAK` |  |
@@ -440,7 +455,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `virtio_net_ssid` | K | `hakios.virtio_net.c` | `CONFIG_VIRTIO_NET_SSID` |  |
 | `virtio_net_wifi` | K | `hakios.virtio_net.c` | `CONFIG_VIRTIO_NET_WIFI` |  |
 
-## USB (9)
+## USB (11)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -453,6 +468,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `usb_gadget_poll` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_POLL` |  |
 | `usb_gadget_soc` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_SOC` |  |
 | `usb_gadget_susphy` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_SUSPHY` |  |
+| `usb_gadget_tx_chunk` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_TX_CHUNK` |  |
+| `usb_tx` | K | `hakios.dwc3.c` | `CONFIG_USB_TX` |  |
 
 ## Haptics and torch (5)
 
@@ -460,8 +477,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 |---|---|---|---|---|
 | `haptic` | K | `hakios.haptic.c` | `CONFIG_HAPTIC` |  |
 | `haptic_effect` | K | `hakios.haptic.c` | `CONFIG_HAPTIC_EFFECT` |  |
-| `torch` | KL | `hakios.s2mpb02_torch.c`, `hakios.sccam_torch.c`, `hakios.torch.c`, `hakios.sm5713.c`, `loader.c` | `CONFIG_TORCH` |  |
-| `torch_max_s` | K | `hakios.s2mpb02_torch.c`, `hakios.torch.c`, `hakios.sm5713.c` | `CONFIG_TORCH_MAX_S` |  |
+| `torch` | KL | `hakios.s2mpb02_torch.c`, `hakios.sccam_torch.c`, `hakios.sm5713.c`, `hakios.torch.c`, `loader.c` | `CONFIG_TORCH` |  |
+| `torch_max_s` | K | `hakios.s2mpb02_torch.c`, `hakios.sm5713.c`, `hakios.torch.c` | `CONFIG_TORCH_MAX_S` |  |
 | `torch_secs` | K | `hakios.s2mpb02_torch.c`, `hakios.torch.c` | `CONFIG_TORCH_SECS` |  |
 
 ## Chip, thermal and PMIC (19)
@@ -482,10 +499,10 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `tmu` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU` |  |
 | `tmu_batt_stop` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_BATT_STOP` |  |
 | `tmu_enable` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_ENABLE` |  |
-| `tmu_log` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_LOG` |  |
+| `tmu_log` | K | `hakios.a50_tmu.c`, `hakios.exynos_tmu.c` | `CONFIG_TMU_LOG` |  |
 | `tmu_off` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_OFF` |  |
-| `tmu_poll` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_POLL` |  |
-| `tmu_stop` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_STOP` |  |
+| `tmu_poll` | K | `hakios.a50_tmu.c`, `hakios.exynos_tmu.c` | `CONFIG_TMU_POLL` |  |
+| `tmu_stop` | K | `hakios.a50_tmu.c`, `hakios.exynos_tmu.c` | `CONFIG_TMU_STOP` |  |
 | `tmu_ungate` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_UNGATE` |  |
 
 ## Version (1)
@@ -535,7 +552,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `ustacks_threads` | K | `user_exception_trace.c` | `CONFIG_USTACKS_THREADS` |  |
 | `ustacks_tname` | K | `user_exception_trace.c` | `CONFIG_USTACKS_TNAME` |  |
 
-## Loader (8)
+## Loader (9)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -546,12 +563,17 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `recovery` | L | `loader.c` | `CONFIG_RECOVERY` |  |
 | `serial` | L | `loader.c` | `CONFIG_SERIAL` |  |
 | `ufs_probe` | L | `loader.c` | `CONFIG_UFS_PROBE` |  |
+| `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (84)
+## User space (115)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
+| `acpm9610` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM9610` |  |
+| `acpm_cl0` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL0` |  |
+| `acpm_cl1` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL1` |  |
+| `acpm_g3d` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_G3D` |  |
 | `autounlock` | U | `inject_sb.c` | `CONFIG_AUTOUNLOCK` |  |
 | `avf_exit` | K | `1001-avf-psci-system-off.patch` | `CONFIG_AVF_EXIT` |  |
 | `brightness_bridge` | U | `inject_sb.c` | `CONFIG_BRIGHTNESS_BRIDGE` |  |
@@ -569,11 +591,15 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `bt_vendor_part` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_VENDOR_PART` |  |
 | `ca_vbl` | U | `inject.c` | `CONFIG_CA_VBL` |  |
 | `caenv` | U | `inject.c`, `inject_sb.c` | `CONFIG_CAENV` |  |
+| `campwr` | K | `hakios.campwr.c` | `CONFIG_CAMPWR` |  |
 | `camtl` | U | `inject.c` | `CONFIG_CAMTL` |  |
 | `cc_fade` | U | `inject_sb.c` | `CONFIG_CC_FADE` |  |
+| `cl0_mhz` | K | `hakios.exynos_acpm.c` | `CONFIG_CL0_MHZ` |  |
+| `cl1_mhz` | K | `hakios.exynos_acpm.c` | `CONFIG_CL1_MHZ` |  |
 | `cohtest` | K | `hakios.exynos_m3.c` | `CONFIG_COHTEST` |  |
 | `cohtest_delay` | K | `hakios.exynos_m3.c` | `CONFIG_COHTEST_DELAY` |  |
 | `console_quiet` | K | `1003-avf-console-quiet.patch` | `CONFIG_CONSOLE_QUIET` |  |
+| `cpu9610` | K | `hakios.exynos_acpm.c` | `CONFIG_CPU9610` |  |
 | `cpufreq_gov` | K | `hakios.exynos_cpufreq.c` | `CONFIG_CPUFREQ_GOV` |  |
 | `cpufreq_gov_big_max` | K | `hakios.exynos_cpufreq.c` | `CONFIG_CPUFREQ_GOV_BIG_MAX` |  |
 | `cpufreq_gov_big_min` | K | `hakios.exynos_cpufreq.c` | `CONFIG_CPUFREQ_GOV_BIG_MIN` |  |
@@ -582,8 +608,11 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `cpufreq_gov_log` | K | `hakios.exynos_cpufreq.c` | `CONFIG_CPUFREQ_GOV_LOG` |  |
 | `cpufreq_gov_ms` | K | `hakios.exynos_cpufreq.c` | `CONFIG_CPUFREQ_GOV_MS` |  |
 | `cs_relax_platform_task_ports` | K | `1002-avf-security-level.patch` | `CONFIG_CS_RELAX_PLATFORM_TASK_PORTS` |  |
+| `ea8076` | K | `hakios.ea8076.c` | `CONFIG_EA8076` |  |
 | `early_log` | K | `1503-early-log-and-panic.patch` | `CONFIG_EARLY_LOG` |  |
-| `esslog` | K | `1507-esslog-exynos-snapshot.patch`, `1509-m3-diag-and-pan-off.patch` | `CONFIG_ESSLOG` |  |
+| `esslog` | K | `1507-esslog-exynos-snapshot.patch`, `1509-m3-diag-and-pan-off.patch`, `1520-a50-exynos9610.patch` | `CONFIG_ESSLOG` |  |
+| `fb_bench` | K | `1520-a50-exynos9610.patch` | `CONFIG_FB_BENCH` |  |
+| `fb_rowbuf` | K | `1520-a50-exynos9610.patch` | `CONFIG_FB_ROWBUF` |  |
 | `gl` | U | `inject.c`, `inject_sb.c` | `CONFIG_GL` |  |
 | `glcompile` | U | `inject.c` | `CONFIG_GLCOMPILE` |  |
 | `glno` | U | `inject.c` | `CONFIG_GLNO` |  |
@@ -598,21 +627,33 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `gov_target` | K | `hakios.exynos_cpufreq.c` | `CONFIG_GOV_TARGET` |  |
 | `gpu3d` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_GPU3D` |  |
 | `gpu3d_size` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_GPU3D_SIZE` |  |
+| `hang_watch` | K | `1520-a50-exynos9610.patch` | `CONFIG_HANG_WATCH` |  |
 | `immediate_NMI` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_IMMEDIATE_NMI` |  |
 | `ioaes` | K | `MiniIOAESAccelerator.cpp` | `CONFIG_IOAES` |  |
 | `isa_floor` | K | `1510-isa-floor.patch` | `CONFIG_ISA_FLOOR` |  |
+| `lpm9610` | K | `1520-a50-exynos9610.patch` | `CONFIG_LPM9610` |  |
 | `m3_diag` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_M3_DIAG` |  |
 | `m3_flush` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_M3_FLUSH` |  |
 | `m3_ids` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_M3_IDS` |  |
 | `m3_prep` | K | `1510-isa-floor.patch`, `1511-m3-user-cache-pou.patch`, `hakios.exynos_m3.c` | `CONFIG_M3_PREP` |  |
 | `md0` | K | `1101-virtio-disk-as-md0.patch` | `CONFIG_MD0` |  |
+| `melfas` | K | `hakios.melfas_mss100.c` | `CONFIG_MELFAS` |  |
+| `melfas_pri` | K | `hakios.melfas_mss100.c` | `CONFIG_MELFAS_PRI` |  |
+| `melfas_scale` | K | `hakios.melfas_mss100.c` | `CONFIG_MELFAS_SCALE` |  |
+| `melfas_steps` | K | `hakios.melfas_mss100.c` | `CONFIG_MELFAS_STEPS` |  |
+| `melfas_trace` | K | `hakios.melfas_mss100.c` | `CONFIG_MELFAS_TRACE` |  |
 | `metal_profile` | U | `hakiosmetal_air.m` | `CONFIG_METAL_PROFILE` |  |
 | `pan` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_PAN` |  |
+| `panel_sleep` | K | `hakios.ea8076.c` | `CONFIG_PANEL_SLEEP` |  |
 | `poster_retry` | U | `poster_retry.c` | `CONFIG_POSTER_RETRY` |  |
+| `psci_low` | K | `1520-a50-exynos9610.patch` | `CONFIG_PSCI_LOW` |  |
 | `root_apfs` | U | `init.c` | `CONFIG_ROOT_APFS` |  |
+| `rt5665` | K | `hakios.rt5665.c` | `CONFIG_RT5665` |  |
 | `rtc_pmic` | K | `hakios.s2mps18_rtc.c` | `CONFIG_RTC_PMIC` |  |
+| `sb_async_cache` | U | `inject_sb.c` | `CONFIG_SB_ASYNC_CACHE` |  |
 | `sb_delay` | U | `inject_sb.c` |  | xl (XL_SB_DELAY) |
 | `sb_fps` | U | `inject_sb.c` | `CONFIG_SB_FPS` |  |
+| `sb_hang` | U | `inject_sb.c` | `CONFIG_SB_HANG` |  |
 | `sccam.addr` | K | `1400-avf-scion-camera.patch`, `hakios.sccam_torch.c` | `CONFIG_SCCAM_ADDR` |  |
 | `sccam.h` | K | `1400-avf-scion-camera.patch` | `CONFIG_SCCAM_H` |  |
 | `sccam.size` | K | `1400-avf-scion-camera.patch` | `CONFIG_SCCAM_SIZE` |  |
@@ -621,11 +662,18 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `scfb.addr` | K | `1200-avf-scfb-display.patch`, `1202-virtio-gpu-2d.patch`, `hakios.scfb_battery.c` | `CONFIG_SCFB_ADDR` |  |
 | `scgpu.addr` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_SCGPU_ADDR` |  |
 | `scgpu.size` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_SCGPU_SIZE` |  |
+| `scsc` | K | `hakios.scsc.c` | `CONFIG_SCSC` |  |
+| `scsc_mbox` | K | `hakios.scsc.c` | `CONFIG_SCSC_MBOX` |  |
 | `scsnd.addr` | K | `hakios.scsnd.c` | `CONFIG_SCSND_ADDR` |  |
 | `scsnd.size` | K | `hakios.scsnd.c` | `CONFIG_SCSND_SIZE` |  |
 | `security` | K | `1002-avf-security-level.patch` | `CONFIG_SECURITY` |  |
+| `sm5713` | K | `hakios.sm5713.c` | `CONFIG_SM5713` |  |
+| `sm5713_scale` | K | `hakios.sm5713.c` | `CONFIG_SM5713_SCALE` |  |
+| `sm5713_steps` | K | `hakios.sm5713.c` | `CONFIG_SM5713_STEPS` |  |
 | `switcher_wallpaper` | U | `inject_sb.c` | `CONFIG_SWITCHER_WALLPAPER` |  |
 | `system_apfs` | U | `init.c` | `CONFIG_SYSTEM_APFS` |  |
+| `tfa9872` | K | `hakios.tfa9872.c` | `CONFIG_TFA9872` |  |
+| `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |
 | `ucache_trap` | K | `1511-m3-user-cache-pou.patch` | `CONFIG_UCACHE_TRAP` |  |
 | `var_hfs` | U | `init.c` | `CONFIG_VAR_HFS` |  |
@@ -633,6 +681,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `var_store` | U | `init.c` | `CONFIG_VAR_STORE` |  |
 | `vgpu_height` | K | `hakios.vgpu.c` | `CONFIG_VGPU_HEIGHT` |  |
 | `vgpu_width` | K | `hakios.vgpu.c` | `CONFIG_VGPU_WIDTH` |  |
+| `vib` | K | `hakios.gpio_vib.c` | `CONFIG_VIB` |  |
 | `virtio_console` | K | `hakios.virtio_console.c` | `CONFIG_VIRTIO_CONSOLE` |  |
 | `virtio_mmio` | K | `hakios.virtio.c` | `CONFIG_VIRTIO_MMIO` |  |
 | `virtio_poll` | K | `hakios.virtio.c` | `CONFIG_VIRTIO_POLL` |  |

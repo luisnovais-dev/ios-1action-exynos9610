@@ -56,7 +56,8 @@ slot ativo. A imagem de boot não é alterada.
 
 Cabeçalho (lidos pelo shim): `scion.fb=0xed000000,1080,2520,4320 scion.kick=0 scion.con=1`.
 
-Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1`, mais `loader_return_after=120`.
+Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1 tmu9610=3 tmu_log=5`, mais
+`loader_return_after=120`. Temperatura: [TEMPERATURA.md](TEMPERATURA.md).
 
 - `cpus=1`: kernel no mesmo núcleo do loader, sem depender de PSCI. Se o kernel travar, ninguém reinicia: power.
 - `wdt=0`: o loader não arma o watchdog (o bit dele no PMU do 9610 não foi conferido).
