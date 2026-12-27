@@ -65,6 +65,8 @@ Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1`, ma
 
 ## Ler o log no TWRP (/sys/fs/pstore)
 
+> **Conferido no aparelho: o endereço abaixo está errado.** Ver [RAMOOPS.md](RAMOOPS.md).
+
 O shim e o loader gravam na zona de **console** do ramoops, `0xF9DAF800` (128 KiB); o começo do log do kernel vai
 para o primeiro registro de dump, `0xF9C10000`. O layout vem de `lib/debug-snapshot-pstore.c` e `fs/pstore/ram.c`
 do kernel da Motorola ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), branch `twelve`) e de

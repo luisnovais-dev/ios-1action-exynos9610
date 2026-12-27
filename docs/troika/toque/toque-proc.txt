@@ -1,0 +1,27 @@
+CRC_test
+DD_debug
+ESD_cnt
+FW_debug
+SenseOnOff
+attn
+debug
+debug_level
+diag
+diag_arr
+flash_dump
+fw_upgrade_status
+int_en
+layout
+register
+reset
+self_test
+self_test_rawdata
+vendor
+FW_VER = 0x208 
+TOUCH_VER = 0x0C 
+DISPLAY_VER = 0x00 
+CID_VER = 0x2813 
+PANEL_VER = 0x39 
+
+Himax Touch Driver Version:
+1.2.2.50_moto_05 

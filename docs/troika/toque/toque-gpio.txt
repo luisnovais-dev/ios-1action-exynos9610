@@ -1,0 +1,291 @@
+           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       
+  4:          0          0          0          0          0          0          0          0     GIC-0  27 Level     arch_timer
+  6:          0          0          0          0          0          0          0          0     GIC-0 266 Edge      mct_comp_irq
+  7:       7604          0          0          0          0          0          0          0     GIC-0 270 Edge      mct_tick0
+  8:          0       5783          0          0          0          0          0          0     GIC-0 271 Edge      mct_tick1
+  9:          0          0       5231          0          0          0          0          0     GIC-0 272 Edge      mct_tick2
+ 10:          0          0          0       4582          0          0          0          0     GIC-0 273 Edge      mct_tick3
+ 11:          0          0          0          0       9419          0          0          0     GIC-0 274 Edge      mct_tick4
+ 12:          0          0          0          0          0       9541          0          0     GIC-0 275 Edge      mct_tick5
+ 13:          0          0          0          0          0          0       8145          0     GIC-0 276 Edge      mct_tick6
+ 14:          0          0          0          0          0          0          0       7183     GIC-0 277 Edge      mct_tick7
+ 63:          0          0          0          0          0          0          0          0     GIC-0 182 Edge      13490000.pinctrl
+ 64:          2          0          0          0          0          0          0          0     GIC-0 298 Edge      139b0000.pinctrl
+ 66:          0          0          0          0          0          0          0          0     GIC-0 127 Level     ecc_handler0
+ 67:          0          0          0          0          0          0          0          0     GIC-0 141 Level     ecc_handler1
+ 68:          0          0          0          0          0          0          0          0     GIC-0 159 Edge      10c50000.sysmmu
+ 69:          0          0          0          0          0          0          0          0     GIC-0 160 Edge      10c50000.sysmmu
+ 70:          0          0          0          0          0          0          0          0     GIC-0 403 Edge      10e50000.sysmmu
+ 71:          0          0          0          0          0          0          0          0     GIC-0 404 Edge      10e50000.sysmmu
+ 72:          0          0          0          0          0          0          0          0     GIC-0 213 Edge      12c70000.sysmmu
+ 73:          0          0          0          0          0          0          0          0     GIC-0 214 Edge      12c70000.sysmmu
+ 74:          0          0          0          0          0          0          0          0     GIC-0 215 Edge      12c90000.sysmmu
+ 75:          0          0          0          0          0          0          0          0     GIC-0 216 Edge      12c90000.sysmmu
+ 76:          0          0          0          0          0          0          0          0     GIC-0 200 Edge      12e70000.sysmmu
+ 77:          0          0          0          0          0          0          0          0     GIC-0 201 Edge      12e70000.sysmmu
+ 78:          0          0          0          0          0          0          0          0     GIC-0 373 Edge      14550000.sysmmu
+ 79:          0          0          0          0          0          0          0          0     GIC-0 374 Edge      14550000.sysmmu
+ 80:          0          0          0          0          0          0          0          0     GIC-0 383 Edge      14740000.sysmmu
+ 81:          0          0          0          0          0          0          0          0     GIC-0 384 Edge      14740000.sysmmu
+ 82:          0          0          0          0          0          0          0          0     GIC-0 387 Edge      14770000.sysmmu
+ 83:          0          0          0          0          0          0          0          0     GIC-0 388 Edge      14770000.sysmmu
+ 84:          0          0          0          0          0          0          0          0     GIC-0 250 Edge      14820000.sysmmu
+ 85:          0          0          0          0          0          0          0          0     GIC-0 249 Edge      14820000.sysmmu
+ 86:          0          0          0          0          0          0          0          0     GIC-0 248 Edge      14920000.sysmmu
+ 87:        449          0          0          0          0          0          0          0     GIC-0 207 Edge      12c30000.mfc0
+ 88:          0          0          0          0          0          0          0          0     GIC-0 367 Edge      fimc3aa0-0
+ 89:          0          0          0          0          0          0          0          0     GIC-0 368 Edge      fimc3aa0-1
+ 90:          0          0          0          0          0          0          0          0     GIC-0 369 Edge      fimc3aa1-0
+ 91:          0          0          0          0          0          0          0          0     GIC-0 370 Edge      fimc3aa1-1
+ 92:          0          0          0          0          0          0          0          0     GIC-0 376 Edge      fimcisp0-0
+ 93:          0          0          0          0          0          0          0          0     GIC-0 377 Edge      fimcisp0-1
+ 94:          0          0          0          0          0          0          0          0     GIC-0 380 Edge      fimcmcs0-0
+ 95:          0          0          0          0          0          0          0          0     GIC-0 378 Edge      fimcvra-1
+ 96:          0          0          0          0          0          0          0          0     GIC-0 361 Edge      fimcpaf0-0, 14440000.sensor-paf-pafstat
+ 97:          0          0          0          0          0          0          0          0     GIC-0 362 Edge      fimcpaf1-0, 14444000.sensor-paf-pafstat
+106:          0          0          0          0          0          0          0          0     GIC-0 379 Edge      14630000.gdc
+107:          0          0          0          0          0          0          0          0     GIC-0 114 Level     arm-pmu
+108:          0          0          0          0          0          0          0          0     GIC-0 115 Level     arm-pmu
+109:          0          0          0          0          0          0          0          0     GIC-0 116 Level     arm-pmu
+110:          0          0          0          0          0          0          0          0     GIC-0 117 Level     arm-pmu
+111:          0          0          0          0          0          0          0          0     GIC-0 128 Level     arm-pmu
+112:          0          0          0          0          0          0          0          0     GIC-0 129 Level     arm-pmu
+113:          0          0          0          0          0          0          0          0     GIC-0 130 Level     arm-pmu
+114:          0          0          0          0          0          0          0          0     GIC-0 131 Level     arm-pmu
+119:          0          0          0          0          0          0          0          0     GIC-0  70 Edge      11900000.acpm_ipc
+120:          0          0          0          0          0          0          0          0     GIC-0 338 Edge      TREX_D_CORE
+121:          0          0          0          0          0          0          0          0     GIC-0 352 Edge      TREX_D_NRT
+122:          0          0          0          0          0          0          0          0     GIC-0 339 Edge      TREX_P_CORE
+123:         15          0          0          9          2          0          3          2     GIC-0 305 Edge      11d10000.hsi2c
+124:       6238          2        168          4        153          7         20         40     GIC-0 345 Edge      11d40000.hsi2c
+125:        179          3          3          0          3          0          0          0     GIC-0 307 Edge      11d50000.hsi2c
+126:        119         43         47         35       2068        152         50         99     GIC-0 289 Edge      138a0000.hsi2c
+127:         37         92         19          6          2       1217         70        159     GIC-0 290 Edge      138b0000.hsi2c
+128:         14          0         44          4        214        246       1247        199     GIC-0 291 Edge      138c0000.hsi2c
+129:        376        323        459        402       4386       3535       2384       1425     GIC-0 292 Edge      138d0000.hsi2c
+130:          0          0          0          0          0          0          0          0     GIC-0 286 Edge      spi-s3c64xx
+131:          0          0          0          0          0          0          0          0     GIC-0 288 Edge      spi-s3c64xx
+133:       4818          0          0          0          0          0          0          0     GIC-0 279 Edge      13830000.i2c
+134:       6872          0          0          0          0          0          0          0     GIC-0 280 Edge      13840000.i2c
+135:        283          0          0          0          0          0          0          0     GIC-0 281 Edge      13850000.i2c
+136:       1451          0          0          0          0          0          0          0     GIC-0 283 Edge      13870000.i2c
+137:          0          0          0          0          0          0          0          0     GIC-0 263 Edge      10070000.BIG, 10070000.LITTLE, 10070000.G3D, 10070000.ISP
+138:      18226          0          0          0          0          0          0          0     GIC-0 189 Edge      ufshcd
+139:          0          0          0          0          0          0          0          0     GIC-0 326 Edge      120c0000.pdma0
+140:          0          0          0          0          0          0          0          0     GIC-0 264 Edge      10050000.watchdog_cl0
+141:          0          0          0          0          0          0          0          0     GIC-0 265 Edge      10060000.watchdog_cl1
+142:        124          0          0          0          0          0          0          0     GIC-0 303 Edge      11c30000.adc
+145:        231          0          0          0          0          0          0          0     GIC-0 242 Edge      14884000.dpp
+146:        231          0          0          0          0          0          0          0     GIC-0 246 Edge      14884000.dpp
+147:        708          0          0          0          0          0          0          0     GIC-0 243 Edge      14883000.dpp
+148:        708          0          0          0          0          0          0          0     GIC-0 247 Edge      14883000.dpp
+149:        260          0          0          0          0          0          0          0     GIC-0 240 Edge      14881000.dpp
+150:        260          0          0          0          0          0          0          0     GIC-0 244 Edge      14881000.dpp
+151:        231          0          0          0          0          0          0          0     GIC-0 241 Edge      14882000.dpp
+152:        231          0          0          0          0          0          0          0     GIC-0 245 Edge      14882000.dpp
+153:       2738          0          0          0          0          0          0          0     GIC-0 236 Edge      148e0000.dsim
+154:       1289          0          0          0          0          0          0          0     GIC-0 231 Edge      148b0000.decon_f
+155:         75          0          0          0          0          0          0          0     GIC-0 232 Edge      148b0000.decon_f
+156:          0          0          0          0          0          0          0          0     GIC-0 235 Edge      148b0000.decon_f
+157:         30          0          0          0          0          0          0          0     GIC-0 230 Edge      14af1000.abox_gic
+158:          0          0          0          0          0          0          0          0     GIC-0 197 Edge      12e40000.g2d
+159:          0          0          0          0          0          0          0          0     GIC-0 196 Edge      12e60000.scaler
+160:          0          0          0          0          0          0          0          0     GIC-0 195 Edge      12e30000.smfc
+161:        532          0          0          0          0          0          0          0     GIC-0  98 Edge      11500000.mali
+162:          4          0          0          0          0          0          0          0     GIC-0  99 Edge      11500000.mali
+163:        790          0          0          0          0          0          0          0     GIC-0  97 Edge      11500000.mali
+164:         17          0          0          0          0          0          0          0     GIC-0 179 Edge      dw-mci
+165:        179          0          0          0          0          0          0          0     GIC-0  71 Edge      11980000.contexthub
+166:          0          0          0          0          0          0          0          0     GIC-0 143 Edge      11980000.contexthub
+167:          4          0          0          0          0          0          0          0     GIC-0 487 Edge      seclog
+168:        152          0          0          0          0          0          0          0     GIC-0 486 Edge      trustonic
+169:        183          0          0          0          0          0          0          0     GIC-0  74 Level     scsc_wlbt
+171:          0          0          0          0          0          0          0          0     GIC-0 104 Level     scsc_wlbt
+172:          1          0          0          0          0          0          0          0     GIC-0 105 Level     scsc_wlbt
+173:          0          0          0          0          0          0          0          0     GIC-0 161 Edge      10d60000.vipx
+174:          0          0          0          0          0          0          0          0     GIC-0 162 Edge      10d60000.vipx
+175:          0          0          0          0          0          0          0          0     GIC-0 107 Edge      cp_wdt
+176:        423          0          0          0          0          0          0          0     GIC-0  72 Edge      11920000.mcu_ipc
+177:          5          0          0          0          0          0          0          0     GIC-0  75 Edge      11a00000.mcu_ipc
+178:          0          0          0          0          0          0          0          0     GIC-0  59 Edge      kepler_active_handler
+179:          0          0          0          0          0          0          0          0     GIC-0 113 Edge      kepler_wdt_handler
+180:          0          0          0          0          0          0          0          0     GIC-0 112 Edge      kepler_wakelock_handler
+181:          2          0          0          0          0          0          0          0     GIC-0 111 Edge      kepler_req_init_handler
+182:          3          0          0          0          0          0          0          0     GIC-0 492 Edge      ufs-srpmb
+193:          0          0          0          0          0          0          0          0   s2mpu09     Edge      rtc-alarm0
+211:          0          0          0          0          0          0          0          0   s2mpu09     Edge      SC_LDO2_IRQ
+212:          0          0          0          0          0          0          0          0   s2mpu09     Edge      SC_LDO18_IRQ
+213:          0          0          0          0          0          0          0          0   s2mpu09     Edge      SC_LDO19_IRQ
+214:          0          0          0          0          0          0          0          0   s2mpu09     Edge      SC_LDO33_IRQ
+215:          0          0          0          0          0          0          0          0   s2mpu09     Edge      SC_LDO34_IRQ
+216:          0          0          0          0          0          0          0          0   s2mpu09     Edge      SC_LDO35_IRQ
+217:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   0 Level     s2mpu09-irq
+218:          0          0          0          0          0          0          0          0   s2mu106     Edge      sys-irq
+220:          0          0          0          0          0          0          0          0   s2mu106     Edge      chg_fault-irq
+221:          0          0          0          0          0          0          0          0   s2mu106     Edge      restart-irq
+222:          0          0          0          0          0          0          0          0   s2mu106     Edge      done-irq
+227:          1          0          0          0          0          0          0          0   s2mu106     Edge      ivr-irq
+228:          0          0          0          0          0          0          0          0   s2mu106     Edge      micd-irq
+229:          0          0          0          0          0          0          0          0   s2mu106     Edge      det_bat-irq
+230:          0          0          0          0          0          0          0          0   s2mu106     Edge      bat-irq
+242:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-hv-vdnmon
+244:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-hv-mpnack
+246:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-hv-mrxtrf
+248:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-hv-mrxrdy
+249:          0          1          0          0          0          0          0          0   s2mu106     Edge      muic-detach
+250:          0          0          1          0          0          0          0          0   s2mu106     Edge      muic-attach
+255:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-usb_killer
+257:          0          0          1          0          0          0          0          0   s2mu106     Edge      muic-vbus_on
+258:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-rsvd_attach
+263:          0          0          0          0          0          0          0          0   s2mu106     Edge      muic-av_charge
+264:          0          0          1          0          0          0          0          0   s2mu106     Edge      muic-vbus_off
+289:          7          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   1 Level     s2mu106-irq
+290:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   7 Edge      aw8695
+291:          3          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   6 Level     madera IRQ
+292:          0          0          0          0          0          0          0          0  madera IRQ  72 Edge      BOOT_DONE
+293:         18          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   2 Edge      sec-nfc
+294:        106          0          0          0          0          0          0          0     GIC-0 218 Edge      dwc3
+295:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   4 Edge      hxcommon
+296:          1          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   6 Edge      sx933x
+297:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   3 Edge      fuelgauge-irq
+298:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   7 Edge      tflash_det
+299:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   2 Level     cs35l41
+300:          0          0          0          0          0          0          0          0  madera IRQ  56 Edge      Thermal warning
+301:          0          0          0          0          0          0          0          0  madera IRQ  55 Edge      Thermal shutdown
+302:          0          0          0          0          0          0          0          0  madera IRQ  22 Edge      ADSP2 Compressed IRQ
+303:          0          0          0          0          0          0          0          0  madera IRQ   8 Edge      MICDET
+304:          0          0          1          0          0          0          0          0  madera IRQ   7 Edge      HPDET
+305:          0          0          0          0          0          0          0          0  madera IRQ  10 Edge      JACKDET rise
+306:          0          0          1          0          0          0          0          0  madera IRQ  11 Edge      JACKDET fall
+307:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   6 Edge      gpio-keys: KEY_VOLUMEDOWN
+308:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   5 Edge      gpio-keys: KEY_VOLUMEUP
+309:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   7 Edge      gpio-keys: KEY_POWER
+310:         15          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   2 Level     s2mu106-usbpd
+311:          0          0          0          0          0          0          0          0  exynos7_wkup_irq_chip   5 Level     fp_detect-eint
+312:          2          0          0          0          0          0          0          0  exynos_gpio_irq_chip   1 Edge      sec-nfc
+IPI0:     14468      12104      10315       8110      21255      22114      18642      17897       Rescheduling interrupts
+IPI1:      2398        387        190        128       6173       4966       3731       3429       Function call interrupts
+IPI2:         0          0          0          0          0          0          0          0       CPU stop interrupts
+IPI3:         0          0          0          0          0          0          0          0       CPU stop (for crash dump) interrupts
+IPI4:         0          0          0          0          0          0          0          0       Timer broadcast interrupts
+IPI5:         0          1          1          1          1          1          1          1       IRQ work interrupts
+IPI6:         0          0          0          0          0          0          0          0       CPU wake-up interrupts
+Err:          0
+gpiochip0: GPIOs 0-5, parent: platform/11850000.pinctrl, etc1:
+
+gpiochip1: GPIOs 6-13, parent: platform/11850000.pinctrl, gpa0:
+ gpio-11  (                    |fp_irq-gpio         ) in  hi IRQ
+ gpio-13  (                    |DWMCI_EXT_CD        ) in  hi IRQ
+
+gpiochip2: GPIOs 14-21, parent: platform/11850000.pinctrl, gpa1:
+ gpio-15  (                    |fp_reset-gpio       ) out hi    
+ gpio-16  (                    |nfc_int             ) in  lo IRQ
+ gpio-17  (                    |himax-reset         ) out hi    
+ gpio-19  (                    |gpio-keys: KEY_VOLUM) in  hi IRQ
+ gpio-20  (                    |gpio-keys: KEY_VOLUM) in  hi IRQ
+ gpio-21  (                    |gpio-keys: KEY_POWER) in  hi IRQ
+
+gpiochip3: GPIOs 22-29, parent: platform/11850000.pinctrl, gpa2:
+ gpio-26  (                    |himax_gpio_irq      ) in  hi IRQ
+ gpio-27  (                    |aw8695_rst          ) out hi    
+ gpio-28  (                    |sx933x_irq_gpio     ) in  hi IRQ
+ gpio-29  (                    |aw8695_int          ) in  hi IRQ
+
+gpiochip4: GPIOs 30-34, parent: platform/11850000.pinctrl, gpq0:
+
+gpiochip5: GPIOs 35-35, parent: platform/11c20000.pinctrl, gpm0:
+
+gpiochip6: GPIOs 36-36, parent: platform/11c20000.pinctrl, gpm1:
+
+gpiochip7: GPIOs 37-37, parent: platform/11c20000.pinctrl, gpm2:
+
+gpiochip8: GPIOs 38-38, parent: platform/11c20000.pinctrl, gpm3:
+
+gpiochip9: GPIOs 39-39, parent: platform/11c20000.pinctrl, gpm4:
+
+gpiochip10: GPIOs 40-40, parent: platform/11c20000.pinctrl, gpm5:
+
+gpiochip11: GPIOs 41-41, parent: platform/11c20000.pinctrl, gpm6:
+
+gpiochip12: GPIOs 42-42, parent: platform/11c20000.pinctrl, gpm7:
+
+gpiochip13: GPIOs 43-43, parent: platform/11c20000.pinctrl, gpm8:
+
+gpiochip14: GPIOs 44-44, parent: platform/11c20000.pinctrl, gpm9:
+
+gpiochip15: GPIOs 45-45, parent: platform/11c20000.pinctrl, gpm10:
+
+gpiochip16: GPIOs 46-46, parent: platform/11c20000.pinctrl, gpm11:
+
+gpiochip17: GPIOs 47-47, parent: platform/11c20000.pinctrl, gpm12:
+
+gpiochip18: GPIOs 48-48, parent: platform/11c20000.pinctrl, gpm13:
+
+gpiochip19: GPIOs 49-49, parent: platform/11c20000.pinctrl, gpm14:
+
+gpiochip20: GPIOs 50-50, parent: platform/11c20000.pinctrl, gpm15:
+
+gpiochip21: GPIOs 51-51, parent: platform/11c20000.pinctrl, gpm16:
+
+gpiochip22: GPIOs 52-52, parent: platform/11c20000.pinctrl, gpm17:
+
+gpiochip23: GPIOs 53-53, parent: platform/11c20000.pinctrl, gpm18:
+
+gpiochip24: GPIOs 54-54, parent: platform/11c20000.pinctrl, gpm19:
+
+gpiochip25: GPIOs 55-55, parent: platform/11c20000.pinctrl, gpm20:
+
+gpiochip26: GPIOs 56-56, parent: platform/11c20000.pinctrl, gpm21:
+
+gpiochip27: GPIOs 57-57, parent: platform/11c20000.pinctrl, gpm22:
+ gpio-57  (                    |ldo_en              ) out hi    
+
+gpiochip28: GPIOs 58-58, parent: platform/11c20000.pinctrl, gpm23:
+
+gpiochip29: GPIOs 59-59, parent: platform/11c20000.pinctrl, gpm24:
+
+gpiochip30: GPIOs 60-60, parent: platform/11c20000.pinctrl, gpm25:
+
+gpiochip31: GPIOs 61-65, parent: platform/14a60000.pinctrl, gpb0:
+
+gpiochip32: GPIOs 66-69, parent: platform/14a60000.pinctrl, gpb1:
+
+gpiochip33: GPIOs 70-74, parent: platform/14a60000.pinctrl, gpb2:
+
+gpiochip34: GPIOs 75-78, parent: platform/13490000.pinctrl, gpf0:
+
+gpiochip35: GPIOs 79-86, parent: platform/13490000.pinctrl, gpf1:
+
+gpiochip36: GPIOs 87-92, parent: platform/13490000.pinctrl, gpf2:
+
+gpiochip37: GPIOs 93-100, parent: platform/139b0000.pinctrl, gpp0:
+
+gpiochip38: GPIOs 101-106, parent: platform/139b0000.pinctrl, gpp1:
+
+gpiochip39: GPIOs 107-114, parent: platform/139b0000.pinctrl, gpp2:
+
+gpiochip40: GPIOs 115-122, parent: platform/139b0000.pinctrl, gpc0:
+
+gpiochip41: GPIOs 123-130, parent: platform/139b0000.pinctrl, gpc1:
+
+gpiochip42: GPIOs 131-135, parent: platform/139b0000.pinctrl, gpc2:
+
+gpiochip43: GPIOs 136-143, parent: platform/139b0000.pinctrl, gpg0:
+ gpio-136 (                    |nfc_ven             ) out lo    
+ gpio-138 (                    |nfc_firm            ) out hi    
+
+gpiochip44: GPIOs 144-151, parent: platform/139b0000.pinctrl, gpg1:
+gpiochip45: GPIOs 152-159, parent: platform/139b0000.pinctrl, gpg2:
+ gpio-152 (                    |fp_33v-gpio         ) out hi    
+ gpio-154 (                    |fp_18v-gpio         ) out hi    
+
+gpiochip46: GPIOs 160-165, parent: platform/139b0000.pinctrl, gpg3:
+ gpio-162 (                    |reset               ) out hi    
+ gpio-163 (                    |reset               ) out hi    
+
+gpiochip47: GPIOs 166-168, parent: platform/139b0000.pinctrl, gpg4:
+ gpio-166 (                    |V_SYS               ) out hi    
+
+gpiochip48: GPIOs 169-172, parent: platform/11080000.pinctrl, gph0:
+
+gpiochip49: GPIOs 173-175, parent: platform/11080000.pinctrl, gph1:

@@ -1,0 +1,1 @@
+[   20.113843] [HXTP]  himax_fb_register in
