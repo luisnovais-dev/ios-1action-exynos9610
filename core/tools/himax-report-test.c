@@ -1,0 +1,118 @@
+/* cc -Wall -Wextra -Werror -I <dir with sys/hakios.input.h> tools/himax-report-test.c (tools/himax-report-test.sh) */
+#include <assert.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include "../drivers/input/hakios.himax_report.h"
+
+static struct { uint32_t type, finger, x, y; } got[32];
+static unsigned n;
+
+static void
+post(void *context, uint32_t type, uint32_t finger, uint32_t x, uint32_t y)
+{
+	(void)context;
+	assert(n < 32);
+	got[n].type = type, got[n].finger = finger, got[n].x = x, got[n].y = y, n++;
+}
+
+static void
+seal(uint8_t *r)
+{
+	uint32_t sum = 0;
+
+	for (int i = 0; i < 55; i++) {
+		sum += r[i];
+	}
+	r[55] = (uint8_t)(0x100 - (sum & 0xff));
+}
+
+/* no finger: every point 0xFFFF, the count 0xFF */
+static void
+empty(uint8_t *r)
+{
+	memset(r, 0, HIMAX_REPORT);
+	memset(r, 0xff, 40);
+	r[52] = 0xff;
+	seal(r);
+}
+
+static void
+finger(uint8_t *r, int i, unsigned x, unsigned y)
+{
+	r[4 * i] = x >> 8, r[4 * i + 1] = x & 0xff, r[4 * i + 2] = y >> 8, r[4 * i + 3] = y & 0xff;
+	r[52] = 1;
+	seal(r);
+}
+
+static void
+feed(struct himax_fingers *was, const uint8_t *r)
+{
+	struct himax_fingers now;
+
+	n = 0;
+	assert(himax_report_parse(r, &now) == HIMAX_REPORT_OK);
+	himax_report_track(was, &now, post, NULL);
+}
+
+int
+main(void)
+{
+	struct himax_fingers was = { 0 }, f;
+	uint8_t r[HIMAX_REPORT];
+
+	memset(r, 0, sizeof(r));
+	assert(himax_report_parse(r, &f) == HIMAX_REPORT_ZERO);
+	for (int b = 0xeb; b <= 0xed; b++) {
+		memset(r, b, sizeof(r));
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_ESD);
+	}
+	empty(r);
+	r[55]++;
+	assert(himax_report_parse(r, &f) == HIMAX_REPORT_BAD_SUM);
+	empty(r);
+	feed(&was, r);
+	assert(n == 0 && was.down == 0);
+
+	/* down (big-endian: 0x0102 = 258, 0x0304 = 772), still, move, up */
+	finger(r, 0, 258, 772);
+	feed(&was, r);
+	assert(n == 1 && got[0].type == HAKIOS_TOUCH_DOWN && got[0].finger == 0);
+	assert(got[0].x == 258u * 65535 / 1080 && got[0].y == 772u * 65535 / 2520);
+	feed(&was, r);
+	assert(n == 0);
+	finger(r, 0, 259, 772);
+	feed(&was, r);
+	assert(n == 1 && got[0].type == HAKIOS_TOUCH_MOVE);
+	empty(r);
+	feed(&was, r);
+	assert(n == 1 && got[0].type == HAKIOS_TOUCH_UP && got[0].x == 259u * 65535 / 1080 && was.down == 0);
+
+	/* the corners, the slot as the finger's number, two at once, one lifting */
+	finger(r, 3, 0, 0);
+	finger(r, 9, 1080, 2520);
+	feed(&was, r);
+	assert(n == 2 && got[0].finger == 3 && got[0].x == 0 && got[0].y == 0);
+	assert(got[1].finger == 9 && got[1].x == 65535 && got[1].y == 65535);
+	empty(r);
+	finger(r, 9, 1080, 2520);
+	feed(&was, r);
+	assert(n == 1 && got[0].finger == 3 && got[0].type == HAKIOS_TOUCH_UP);
+
+	/* outside the panel: not a point (and so finger 9 lifts) */
+	empty(r);
+	finger(r, 9, 1081, 100);
+	finger(r, 1, 100, 2521);
+	feed(&was, r);
+	assert(n == 1 && got[0].finger == 9 && got[0].type == HAKIOS_TOUCH_UP);
+
+	/* the count 0xFF: none, whatever the points say */
+	empty(r);
+	finger(r, 0, 10, 10);
+	r[52] = 0xff;
+	seal(r);
+	feed(&was, r);
+	assert(n == 0 && was.down == 0);
+	puts("Himax report: checksum, zeros, ESD, 0xFFFF, DOWN/MOVE/UP, ten slots, range and scale passed");
+	return 0;
+}

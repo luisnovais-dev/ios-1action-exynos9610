@@ -1,7 +1,7 @@
 # Toque do troika: Himax HX83112A por I2C
 
-Escrito em 2026-12-27, só com leitura de código e do device tree salvo. **Nada foi compilado, gravado nem testado no
-aparelho, e o driver ainda não foi escrito.** Sem ele a tela de bloqueio do iOS não destrava.
+Escrito em 2026-12-27, só com leitura de código e do device tree salvo. **Na data do plano nada tinha sido
+compilado nem testado. O driver já foi escrito e compila: [TOQUE-TESTE.md](TOQUE-TESTE.md).** Sem toque a tela de bloqueio do iOS não destrava.
 
 ## Resumo
 - Não encontramos driver XNU para o HX83112 **por I2C**. Há ports iOS com Himax **por SPI**, inclusive um HX83112A.

@@ -15,6 +15,7 @@ input    bsd/dev/hakios.buttons.c
 input    bsd/dev/hakios.exynos_keys.c
 input    bsd/dev/hakios.s6sy761.c
 input    bsd/dev/hakios.melfas_mss100.c
+input    bsd/dev/hakios.himax_tp.c
 input    bsd/dev/hakios.ssp.c
 input    bsd/dev/hakios.bcm_shub.h
 input    bsd/dev/hakios.virtio_input.c
@@ -132,3 +133,4 @@ camera  bsd/dev/hakios.sccam_torch.c
 power   bsd/dev/hakios.scfb_battery.c
 gpu     bsd/sys/hakios.viewport.h
 input   bsd/sys/hakios.touch_queue.h
+input    bsd/dev/hakios.himax_report.h

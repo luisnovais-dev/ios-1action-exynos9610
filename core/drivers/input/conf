@@ -34,6 +34,12 @@ driver MELFAS_MSS100
 	help    the Galaxy A50's touch screen: a Melfas MSS100 on the Exynos 9610's i2c_4 (the older Samsung I2C, polled by
 	help    this file) (melfas=1; melfas_steps=N, melfas_scale=, melfas_trace=N)
 
+driver HIMAX_TP
+	file    bsd/dev/hakios.himax_tp.c
+	default n
+	help    the Motorola One Action's touch screen: a Himax HX83112A on the Exynos 9610's i2c_4, polled, no firmware sent
+	help    (himax=1; himax_steps=N, himax_irq=0|1, himax_ms=, himax_trace=N, himax_scale=, himax_div16=1)
+
 driver SSP
 	file    bsd/dev/hakios.ssp.c
 	requires EXYNOS_SPI EXYNOS_ACPM
