@@ -26,8 +26,29 @@ O usuário confirmou que **a sonda apareceu na tela** por menos de 1 s nas tenta
 Portanto o bootloader aceita o pacote e o código roda; não se sabe o que exatamente foi desenhado.
 O teste de controle com o kernel de fábrica deixa de ser necessário.
 
-Próximo: variante `out/min.Image` (`-DMIN`): sem leituras dos registradores do display e recarregando
-os dois watchdogs durante a espera. Se ficar 60 s, a causa é uma dessas duas coisas. **Ainda não rodou.**
+## Relatório lido na tela (foto do usuário, 19:28:57, sonda normal)
+| Linha | Valor |
+|---|---|
+| exception level | 1 |
+| load address | 0x80080000 |
+| device tree | 0x8a000000, tamanho 0x35279 |
+| MIDR / MPIDR | 0x410fd034 (Cortex-A53) / 0x80000000 |
+| CNTFRQ | **0** |
+| SCTLR | 0x30c5183a (MMU e cache de dados desligados) |
+| WTCON cluster0 / cluster1 | 0x8000 / **0x8021 (armado)** |
+| bootargs | 0x49e bytes; a linha de comando da imagem **é repassada** |
+| initrd | 0x84000000 a 0x84ae8307 |
 
-## O que se sabe e o que falta
-- O reinício antecipado continua com causa **desconhecida**.
+Barras vermelha, verde e azul visíveis e texto reto: **framebuffer em 0xED000000, passo 4320, confirmado**.
+As linhas do DMA do display não aparecem nesse quadro (causa não determinada).
+
+## Causa do reinício
+Com `CNTFRQ_EL0 = 0` a espera da sonda terminava na hora e ela escrevia o SWRESET. Logo o **SWRESET do PMU
+(0x11860400) funciona** na Motorola. Corrigido usando 26 MHz (`clock-frequency` do timer no device tree).
+A variante `-DMIN` não é mais necessária.
+
+## Para o port
+- `shim.c` pula todas as esperas quando CNTFRQ é 0 (`efi_stall`, `spin_ms`, parada de 10 s): usar 26 MHz como reserva.
+- `loader.c` já tem `timer_hz = 26000000` na plataforma a50.
+- O watchdog do cluster 1 chega armado: o shim precisa pará-lo cedo.
+- `scion.fb=0xed000000,1080,2520,4320` pode ser passado pela linha de comando da imagem.

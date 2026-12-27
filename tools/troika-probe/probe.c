@@ -21,6 +21,7 @@
 #define WDT_CL1     0x10060000ULL
 #define PMU_BASE    0x11860000ULL
 #define WAIT_S      60
+#define TIMER_HZ    26000000ULL     /* the device tree's timer; the Motorola leaves CNTFRQ_EL0 at 0 */
 
 #define SYSREG(r) ({ uint64_t v; __asm__ volatile("mrs %0, " #r : "=r"(v)); v; })
 
@@ -152,6 +153,8 @@ static void chosen(const uint8_t *fdt)
 static void wait_and_restart(void)
 {
 	uint64_t f = SYSREG(cntfrq_el0), t = SYSREG(cntpct_el0);
+	if (!f)
+		f = TIMER_HZ;
 	for (int s = WAIT_S; s > 0; s--) {
 		fill(FB_BASE, 8, 100, 400, 8 * SCALE, 0xff000000);
 		fill(FB_BASE, 8, 100, s * 6, 8 * SCALE, 0xff00ff00);
@@ -215,8 +218,12 @@ void probe_main(const uint8_t *fdt, uint64_t load)
 	line("WTCON cluster1: ", w1);
 #endif
 	chosen(fdt);
+	puts_("\n");
 #if !defined(QEMU) && !defined(MIN)
 	/* last: if a display block is not clocked, the read faults and everything above is already on screen */
+	/* time to photograph the report before the reads that could reset the SoC */
+	for (uint64_t t = SYSREG(cntpct_el0); SYSREG(cntpct_el0) - t < 15 * TIMER_HZ;)
+		;
 	puts_("display DMA (read only):\n");
 	for (uint64_t a = 0x14881040; a <= 0x14884040; a += 0x1000)
 		line("  IDMA_BASE_Y: ", rd32(a));
