@@ -26,7 +26,7 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
 | Item | Valor |
 |---|---|
 | RAM | 0x80000000+0x3c800000; 0xc0000000+0x20000000; 0xe0d00000+0x1f300000; 0x880000000+0x80000000 |
-| Framebuffer reservado | 0xec000000 + 0x4000000 |
+| Framebuffer reservado | 0xec000000 + 0x4000000; desenho em 0xed000000, passo 4320 ([DISPLAY.md](DISPLAY.md)) |
 | Toque Himax | i2c 0x13870000, endereço 0x48, IRQ gpa2-4, reset gpa1-3 (/pinctrl@11850000) |
 | Teclas | gpa1-6 volume-, gpa1-5 volume+, gpa1-7 power |
 

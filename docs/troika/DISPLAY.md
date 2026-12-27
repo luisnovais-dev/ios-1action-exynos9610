@@ -17,11 +17,15 @@ testado no aparelho**, e nenhum driver foi alterado.
 | `decon_f` 0x148B0000: `psr_mode=0` (vídeo), `trig_mode=0`, `dsi_mode=0`, `max_win=4` | DT vivo | lido |
 | `dsim` 0x148E0000: `ddi_id=0x01047291` = HX83112A (no kernel de referência, `dsim_drv.c`) | DT vivo | lido |
 | `lcd_info` do DT aponta para o nó `nt36672a`; o kernel Linux troca pelo nó do `ddi_id` | DT vivo, `dsim_parse_lcd_info` | lido |
-| Região `bootloader_fb` 0xEC000000 + 64 MB (`memory-region` do DSIM) | DT vivo | lido; o **início do desenho** dentro dela não foi confirmado |
-| Splash ligado (`cont-splash-enabled`), ARGB8888, `hix83112a_displayon` | textos de `bootloader_a.img` | indício forte |
+| Região `bootloader_fb` 0xEC000000 + 64 MB (`memory-region` do DSIM) | DT vivo | lido |
+| **O desenho começa em 0xED000000** (16 MB dentro da região), não em 0xEC000000 | bootloader, 0x5cf5c (limpa a tela) e 0xac41c (superfície gráfica) | confirmado no binário |
+| **Passo de linha 4320 bytes** (1080 x 4, sem folga) | bootloader limpa 0xA61D00 = 1080 x 2520 x 4 bytes | confirmado no binário |
+| **SysMMU do DPU desligado**: o init do DECON escreve 0 em 0x14820000 | bootloader, 0x839b0 | confirmado no binário |
+| Splash ligado (`cont-splash-enabled`), ARGB8888, `hix83112a_displayon` | textos do bootloader | indício forte |
 | O Linux não reinicializa o DECON já rodando (`decon_reg_init already called by BOOTLOADER`) | `cal_9610/decon_reg.c` | lido |
-| SysMMU do DPU (0x14820000) desligado: o IDMA usa endereço físico | o Linux mapeia a região 1:1 (`dsim_acquire_fb_resource`) | inferido |
-| Passo de linha de 4320 bytes (1080 x 4) | suposição pelo A50 | não verificado |
+
+Os endereços são posições em `bootloader_a.img`, desmontado com `llvm-objdump`. O que falta é ver no aparelho:
+não foi seguida no binário a escrita do endereço no IDMA; o probe do passo 2 lê `IDMA_BASE_Y` e fecha isso.
 
 Painel (nó `hix83112a`): 1080x2520, 55 Hz, 4 lanes, HS 1284 MHz. `h-porch <18 34 8>` é hbp, hfp, hsa;
 `v-porch <5 27 5>` é vbp, vfp, vsa. Total 1140 x 2557, 160,3 MHz de pixel, cerca de 962 Mbit/s por lane em média
@@ -46,8 +50,8 @@ Painel (nó `hix83112a`): 1080x2520, 55 Hz, 4 lanes, HS 1284 MHz. `h-porch <18 3
   (`decon_reg_set_trigger` sai sem fazer nada em `DECON_VIDEO_MODE`). Não deve precisar mudar.
 - `hakios_scanout_attach()`: o ramo `soc9610` já assume linhas de `width * 4`. Serve.
 - `hakios_scanout_memory()`: devolve 0xD4000000, a área do S9, também no A50. No troika, usar a própria
-  `bootloader_fb`: o buffer 0 é o do bootloader e os dois extras vêm depois dele (passo 0xA70000, 3 buffers cabem
-  em 32 MB dos 64 MB).
+  `bootloader_fb`: o buffer 0 é o do bootloader (0xED000000) e os dois extras em 0xEE000000 e 0xEF000000 (cada um
+  ocupa 0xA61D00; a região vai até 0xF0000000).
 
 ### `core/xnu/files/iokit/Kernel/MiniIOMobileFramebuffer.cpp`
 - Desenho no framebuffer de boot e `scanSetup/scanBegin/scanEnd/scanLatch`: não dependem de TE. A espera do flip
@@ -72,11 +76,11 @@ Painel (nó `hix83112a`): 1080x2520, 55 Hz, 4 lanes, HS 1284 MHz. `h-porch <18 3
 Fora do driver de tela, mas sem isto o troika não chega a desenhar:
 - `find_framebuffer()`: o DT do troika não traz `s3cfb.bootloaderfb=`, e `is_a50()` testa só
   `samsung,exynos9610`, que o troika também tem. O shim usaria 0xCA000000 1080x2340 e **limparia RAM comum**
-  (`stage(0)`). Já existe a saída sem mudar código: `scion.fb=0xec000000,1080,2520,4320` na linha de comando,
+  (`stage(0)`). Já existe a saída sem mudar código: `scion.fb=0xed000000,1080,2520,4320` na linha de comando,
   **se** o bootloader da Motorola repassar a linha da imagem para `/chosen/bootargs` (não verificado; o seguro é
   o port do troika trocar os valores fixos).
 - `loader.c`: o troika casa com `platform_a50` pelo `compatible` (`platform_from_fdt`). Precisa de plataforma
-  própria: `fb_base` 0xEC000000, `keep_out` 0xEC000000 + 0x4000000 (para o XNU não usar a memória que o DECON
+  própria: `fb_base` 0xED000000, `keep_out` 0xEC000000 + 0x4000000 (para o XNU não usar a memória que o DECON
   lê) e o log em 0xF9C10000.
 
 ## Proporção da imagem
@@ -97,7 +101,7 @@ DECON.
 
 ## Passos, cada um com o que confirma
 1. **A**: `fastboot boot` com o framebuffer acima. Confirma: imagem reta (passo certo), cores certas, inteira.
-   Imagem inclinada indica outro passo; nada na tela pede conferir o endereço.
+   Imagem inclinada ou nada na tela contraria a análise do binário.
 2. **Probe só de leitura**: em `probe9610`, aceitar o framebuffer do troika e registrar `GLOBAL_CONTROL` (bit 8 = 0,
    bit 4 = 1), `DATA_PATH_CONTROL_0/1`, o `IDMA_BASE_Y`/`IMG_SIZE` dos quatro IDMA e `FRAME_COUNT` lido duas vezes
    com 1 s (esperado cerca de 55). O probe atual faz uma escrita de teste em `IDMA_BASE_Y` (o mesmo valor); no
@@ -112,7 +116,7 @@ DECON.
   `clk_ignore_unused` da linha de comando). Um driver novo do port não deve desligá-los.
 
 ## Fontes
-- DT vivo (`troika/partitions/live-fdt.dtb`, fora do repositório) e textos de `bootloader_a.img`.
+- DT vivo (`troika/partitions/live-fdt.dtb`, fora do repositório) e `bootloader_a.img` (textos e código).
 - [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610), branch `twelve`,
   commit `87c931b`: `arch/arm64/boot/dts/exynos/exynos9610-display-lcd.dtsi`,
   `drivers/video/fbdev/exynos/dpu20/` e `drivers/video/backlight/lm36923.c`. GPL: lido pelos fatos, nada copiado.
