@@ -126,7 +126,29 @@ travamento) pode apagá-la. Sem `console-ramoops-0` com texto do shim, a tela co
 
 `make doctor`, o shim (com o teste) e o loader passam. As falhas do A50 não foram corrigidas.
 
-## Depois do primeiro boot
+## Segundo passo: dois núcleos
 
-Com o `hello` na tela: `cpus=2 bootcpu=2` (o loader passa a vigiar o kernel; pode precisar de `psci_low=`), depois
-teclas, e o armazenamento somente após corrigir as listas de "nunca gravar" ([DRIVERS.md](DRIVERS.md)).
+O primeiro boot já funcionou ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)). Agora o kernel roda no núcleo 2 (Cortex-A53),
+liga o núcleo 3, e o loader fica no núcleo 0 vigiando:
+
+    cd core
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-smp.img \
+        cpus=2 bootcpu=2 psci_low=0xDA400000
+    fastboot boot xnu-troika-smp.img
+
+`psci_low`: o EL3 do 9610 guarda só 32 bits da entrada do `CPU_ON` e o XNU fica acima de 4 GB; o núcleo entra por um
+trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50; no troika ainda não foi testado.
+
+| Na tela | Significado |
+|---|---|
+| `cores for the kernel, in the order it takes them: 2 3 ...` | ordem escolhida pelo loader |
+| `the kernel will run on core 2 (this is core 0)` | o loader pediu o núcleo 2 ao PSCI |
+| `GenericARMPE: the slower cores started too: 2 processors running` | **objetivo**: os dois núcleos no XNU |
+| `THE KERNEL HUNG on core 2` | o loader percebeu o travamento; o log vem em seguida |
+| `core 2 did not start` / `was started but never arrived` | o `CPU_ON` do núcleo do kernel falhou |
+
+Depois: ler o log no TWRP, como acima. Só então teclas, e o armazenamento somente após corrigir as listas de "nunca
+gravar" ([DRIVERS.md](DRIVERS.md)).
+
+**Memória:** o XNU usa 2 GB (o banco de 0x880000000). Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e
+499 MiB), e o XNU só aceita uma faixa contínua; juntá-los exige mudar o pmap do kernel. O A50 tem o mesmo limite.
