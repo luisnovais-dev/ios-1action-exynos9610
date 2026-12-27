@@ -1,0 +1,112 @@
+# Instalação do port no Motorola One Action (troika)
+
+Estado em 2026-12-27: **nada foi compilado, iniciado nem gravado.** Os scripts foram testados só com
+adb/fastboot de mentira (`installer/troika/tests/run-tests.sh`). Tudo marcado **A VERIFICAR** depende do
+aparelho ou de código que ainda não existe.
+
+O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galaxy S9+, star2lte): não usar.
+
+## O que falta antes do primeiro uso (código)
+
+Sem isto não há imagem do troika para instalar:
+
+| Onde | O quê |
+|---|---|
+| `core/devices/a50/soc/shim/shim.c` | versão troika do shim: framebuffer (reservado em 0xEC000000; início do desenho **A VERIFICAR**), 1080x2520 |
+| `core/xnuloader/loader.c` | `platform_troika`: framebuffer, log em 0xF9C10000, regiões reservadas do DT do troika, `.data_part = "userdata"` (**minúsculas**: a comparação diferencia) |
+| `core/mkxnuimg.py` | empacotamento troika: cabeçalho v1, página 2048, **device tree no estágio `second`** (o boot de fábrica tem; o do A50 não leva) |
+| loader, reinício | o retorno ao recovery usa registradores da Samsung; na Motorola **A VERIFICAR** |
+| painel | o HX83112A é modo vídeo; o caminho de flip do A50 é modo comando |
+
+Argumentos de boot de partida para o armazenamento (**A VERIFICAR**), em vez dos nomes em maiúsculas do A50:
+
+    system_apfs=ufs_system_b  ufs_native_write=userdata  ufs_native_data=1  var_hfs=ufs_userdata_data
+    ufs_native=4  ufs_native_ref_fnv=<o que check-twrp mostrar>
+
+O XNU guarda só cerca de 607 caracteres de linha de comando.
+
+## Partições
+
+| Partição | Conteúdo |
+|---|---|
+| `boot_b` | XNU (shim + loader + kernel). `boot_a` continua com TWRP |
+| `system_b` (3 GiB) | volume de sistema do iOS |
+| `userdata` | `/private/var` (HFSX vazio) |
+
+O padrão é o slot **b** porque a `vbmeta_b` já está com a verificação desativada (GUIA.md); o slot a exigiria
+gravar `vbmeta_a`. O script grava por `dd` só `boot_<slot>`, `system_<slot>` e `userdata`.
+Nunca: persist, persist2, efs, modem, bootloader, utags, proinfo, cid, hw.
+
+## Preparar
+
+Precisa de `adb`, `fastboot`, `python3`, `gzip`, e da pasta local `troika/` (firmware, boots, TWRP, cópias das
+partições). Ela contém IMEI: **nunca commitar nem enviar**. O mesmo vale para `troika-state/`, que o script
+cria com cópias de boot e do início do disco.
+
+Todo comando é **simulação** até receber `--execute`. A simulação confere hashes e imagens, e só imprime o
+resto. Os comandos que gravam ainda pedem uma frase digitada.
+
+    I=installer/troika/troika-install.sh
+    O="--files /caminho/troika --state /caminho/fora-do-git/troika-state -m /caminho/troika-build.conf"
+
+## Roteiro
+
+Entre no bootloader (`adb reboot bootloader`). Os passos marcados (fb) partem do fastboot, os (tw) do TWRP.
+
+1. **Conferir** (fb): `bash $I $O --execute check`
+2. **TWRP pela RAM** (fb → tw): `bash $I $O --execute twrp`, depois `bash $I $O --execute check-twrp`.
+   Anote o número de blocos de userdata e o `ufs_native_ref_fnv`.
+3. **Primeiro boot, só pela RAM** (fb). Use uma imagem de teste **sem nenhum argumento de armazenamento**
+   (PID 1 `userland/hello`, sem `ufs_native_write`), para nada no disco poder ser escrito:
+
+       bash $I $O manifest xnu-teste.img
+       bash $I $O --execute ramboot
+
+   Se você viu a imagem iniciar: `bash $I $O --execute confirm-ramboot`. Sem isso, `system` e `userdata`
+   recusam rodar. Se não iniciar, segure o power para reiniciar; nada foi gravado.
+4. **Volumes.** Sistema: `system.apfs` de `core/userland/build.sh` (até 3 GiB; a do A50 tem 2,5 GB,
+   **A VERIFICAR**). Dados: `python3 core/tools/mkdatavol.py --userdata BLOCOS dados/`.
+   Imagem final, com o sistema nos argumentos de boot, e o manifesto completo:
+
+       bash $I $O manifest xnu-troika.img system.apfs dados/
+
+5. **Sistema e dados** (tw: `bash $I $O --execute twrp`): `bash $I $O --execute system` e `bash $I $O --execute userdata`.
+   **Daqui em diante o Android do aparelho está destruído.** Cada gravação é relida e conferida por SHA-256.
+6. **Imagem final pela RAM** (fb): `adb reboot bootloader`, `ramboot`, `confirm-ramboot`.
+7. **Gravar o XNU** (tw, via `twrp`): `bash $I $O --execute boot`. Exige o `confirm-ramboot` dessa mesma
+   imagem, salva o boot atual em `troika-state/` e não reinicia.
+8. Reiniciar com o slot b ativo (`fastboot --set-active=b`, se preciso).
+
+A VERIFICAR no passo 8: o bootloader A/B pode contar tentativas e marcar o slot como não inicializável, já que
+o XNU não se declara "successful". Antes e depois, olhe `fastboot getvar all` (`slot-successful:b`,
+`slot-retry-count:b`, `slot-unbootable:b`).
+
+## Restaurar
+
+O fastboot do bootloader não é tocado, e `fastboot boot` do TWRP funciona sem depender do que está no disco.
+
+**Só o boot** (volta TWRP ou o boot de fábrica em boot_b; não desfaz system/userdata):
+
+    bash $I $O --execute twrp
+    bash $I $O --execute restore-boot twrp-magisk      # ou twrp, ou stock
+
+**Android completo** (depois de `system`/`userdata`). Extraia o zip de `troika/firmware/` para uma pasta:
+
+    bash $I $O --execute restore-factory /caminho/extraido
+
+Confere os MD5 do `flashfile.xml` antes de gravar e grava só `vbmeta_a`, `dtbo_a`, `boot_a`, `system_a`,
+`system_b`, `vendor_a`; apaga userdata e ativa o slot a. Ficam de fora, de propósito, pit, fwbl1, ldfw,
+keystorage, bootloader, modem, oem e logo: este instalador nunca os altera. O Android volta sem root e sem
+TWRP. **A VERIFICAR:** essa restauração reduzida nunca foi executada (o pacote é RETEU, o aparelho retbr).
+
+Se a restauração reduzida não iniciar, a lista completa de fábrica está em GUIA.md; ela regrava bootloader e
+modem, então é decisão sua, fora deste script.
+
+## Pendências de verificação
+
+- O bootloader da Motorola aceita `fastboot boot` de uma imagem com o shim.
+- `getvar unlocked`/`securestate` respondem como o script espera (se não, ele para sem gravar).
+- TWRP pela RAM enxerga `/dev/block/by-name/` e `userdata` está em `sda` (LUN 0).
+- Desmontagem de `userdata` no TWRP (dm/criptografia): o script recusa se continuar presa.
+- `adb exec-in` com 2,5 GB no TWRP (há releitura por hash; falha não passa em silêncio).
+- Contagem de tentativas do slot, retorno ao recovery, painel, e tudo da tabela de código acima.
