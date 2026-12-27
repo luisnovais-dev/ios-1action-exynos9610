@@ -9,7 +9,7 @@ imagem na RAM: nada é gravado, e o armazenamento fica desligado.
     cd core
     make loader-open
     make hello SHELL=/bin/bash          # depois do primeiro `make kernel`, que cria o ld64
-    make troika_defconfig && make kernel
+    make troika_defconfig && LC_ALL=C make kernel
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img
 
 A imagem leva o ramdisk e o device tree do **seu** boot de fábrica: não publicar, não commitar.
@@ -63,11 +63,45 @@ Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1`, ma
 - `wdt=0`: o loader não arma o watchdog (o bit dele no PMU do 9610 não foi conferido).
 - Nenhum `ufs=`/`ufs_native=`: o driver de armazenamento não é nem compilado.
 
-## Registro no pstore
+## Ler o log no TWRP (/sys/fs/pstore)
 
-O shim e o loader também copiam o log para `0xF9D90000`, e o kernel para `0xF9C10000`. Depois de reiniciar, vale
-olhar `/sys/fs/pstore/` no TWRP, mas **não está confirmado** que o kernel da Motorola leia essas posições (a sonda
-não apareceu lá).
+O shim e o loader gravam na zona de **console** do ramoops, `0xF9DAF800` (128 KiB); o começo do log do kernel vai
+para o primeiro registro de dump, `0xF9C10000`. O layout vem de `lib/debug-snapshot-pstore.c` e `fs/pstore/ram.c`
+do kernel da Motorola ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), branch `twelve`) e de
+`CONFIG_DEBUG_SNAPSHOT_MINIMIZED_MODE=y`, lido no config embutido no kernel de fábrica e no do TWRP:
+
+| Zona | Início em `log_pstore` | Tamanho |
+|---|---|---|
+| dump (12 registros) | 0x000000 | 0x22A00 cada |
+| console | 0x19F800 | 0x20000 |
+| ftrace | 0x1BF800 | 0x20000 |
+| pmsg | 0x1DF800 | 0x20000 |
+| annotate | 0x1FF800 | 0x800 |
+
+A sonda escrevia no começo da região (zona de dump), por isso não apareceu em `console-ramoops-0`.
+
+**Antes do primeiro boot**, conferir o layout no aparelho (só leitura):
+
+    fastboot boot troika/boot/boot_b_twrp.img
+    adb shell 'grep . /sys/module/ramoops/parameters/*'
+    adb shell 'dmesg | grep -i -e ramoops -e pstore -e debug-snapshot'
+    adb shell 'ls -l /sys/fs/pstore'
+
+Esperado: `attached 0x200000@0xf9c10000`. Os arquivos de `parameters` podem mostrar valores padrão, porque o
+dispositivo é criado pelo código, não por parâmetros; se o `dmesg` mostrar outro endereço ou tamanho, pare e anote.
+
+**Depois do boot do port**, o log só existe no **primeiro** Linux que iniciar: outro reinício o sobrescreve. Quando o
+aparelho reiniciar sozinho, segure volume- para cair no fastboot e então:
+
+    fastboot boot troika/boot/boot_b_twrp.img
+    adb shell ls -l /sys/fs/pstore
+    adb pull /sys/fs/pstore pstore-port
+
+Se o aparelho já tiver iniciado o Android, não reinicie: leia ali mesmo com
+`adb shell su -c 'cat /sys/fs/pstore/console-ramoops-0'`.
+
+**Não confirmado:** que o bootloader da Motorola preserve essa RAM no reinício. Segurar o power (depois de um
+travamento) pode apagá-la. Sem `console-ramoops-0` com texto do shim, a tela continua sendo o registro.
 
 ## O que o port mudou para o troika
 
@@ -83,7 +117,8 @@ não apareceu lá).
 - `make -C core/devices/a50/soc/shim test`: árvores do Pixel e do troika. O `fdt-test` também passou no device tree
   lido do aparelho.
 - QEMU `virt` em EL1 com `compatible`/`model` do troika: shim, loader, `platform troika` e texto no framebuffer
-  0xED000000. O kernel não roda ali (GIC e periféricos em outros endereços).
+  0xED000000. Com o kernel no payload, o loader carrega o kernel e o ramdisk, monta a memória e para no `smc` do PSCI
+  (`shim: exception 4 ... ESR 0x2000000`): o `virt` não tem EL3. O salto para o kernel não foi testado.
 
 ## Linha de base do A50 (sem mudanças), nesta máquina
 
@@ -93,6 +128,9 @@ não apareceu lá).
 | `make kernel` | `hakios.campwr.c` está em `drivers/camera/conf` mas não em `drivers/map` |
 | `make kernel` | `hakios.lx_wpa.c` inclui `lx_wpa.h`, gravado na árvore como `hakios.lx_wpa.h` |
 | `make hello` | `. ./xnu-env.sh` falha com `/bin/sh` (dash); usar `SHELL=/bin/bash` |
+| `make kernel`, de novo depois da falha de `uuid` | o estágio 2 não repete: `library not found for -lfirehose_kernel`; rodar `xnu-deps/setup.sh --stage2` |
+| `make kernel` (lldbmacros) | chama `python`, que não existe (só `python3`) |
+| `make kernel` com locale pt_BR | `make-kernel.sh` procura `Error` e o make escreve `Erro`: rejeita um kernel pronto; usar `LC_ALL=C` |
 | `devices/a50/mkimage.sh` | precisa de `mkbootimg`, que não está instalado |
 
 `make doctor`, o shim (com o teste) e o loader passam. As falhas do A50 não foram corrigidas.

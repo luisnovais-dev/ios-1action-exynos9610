@@ -66,7 +66,7 @@
 #define TROIKA_FB_STRIDE        (TROIKA_FB_WIDTH * 4)
 #define TROIKA_TIMER_HZ         26000000ULL     /* CNTFRQ_EL0 reads 0 */
 #define TROIKA_PAYLOAD_BASE     0xD0000000ULL   /* 0xF0000000 is modem_if here; xnuloader/loader.c: platform_troika */
-#define TROIKA_SHIM_LOG         0xF9D90000ULL   /* log_pstore + 0x180000: the loader's ram_log */
+#define TROIKA_SHIM_LOG         0xF9DAF800ULL   /* the console zone of the phone's ramoops (log_pstore + 0x19F800) */
 
 extern uint64_t shim_entry_el;
 extern uint64_t shim_el2_fault[4];
