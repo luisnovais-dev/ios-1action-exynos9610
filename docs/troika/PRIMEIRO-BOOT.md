@@ -29,4 +29,15 @@ Recompilar com o endereço de log corrigido; depois `cpus=2 bootcpu=2`.
 
 ## Imagem recompilada (20:22)
 No desktop, em 670fa6a (`make loader-open` e `devices/troika/mkimage.sh`; kernel inalterado, `cpus=1`):
-SHA-256 `65c2e9e11fee88ede30c35062f867f0c2731d7b87fd2d9b4f0e9c3ff8c1c936f`. **Ainda não rodou.**
+SHA-256 `65c2e9e11fee88ede30c35062f867f0c2731d7b87fd2d9b4f0e9c3ff8c1c936f`.
+
+## Segundo boot (20:25), imagem recompilada: **log lido no TWRP**
+Volume para baixo no reinício (fastboot), depois `fastboot boot` do `twrp-3.7.0_9-0-troika.img`.
+`/sys/fs/pstore` trouxe `console-ramoops-0` (shim, loader e kernel) e `dmesg-ramoops-0` (kernel):
+[console](logs/2026-12-27-primeiro-hello-console.log), [dmesg](logs/2026-12-27-primeiro-hello-dmesg.log).
+`annotate-ramoops-0` não foi publicado (tem o número de série).
+
+- Endereços 0xF94AF800 e 0xF9410000 **confirmados**; a RAM sobrevive ao SWRESET.
+- `pid 1 exited` aos 93,0 s do kernel: o `hello` durou os 90 s pedidos.
+- Reinício por SWRESET do PMU; `INFORM2/3` não escritos.
+- O cabo precisou ser reconectado para o TWRP aparecer no USB.

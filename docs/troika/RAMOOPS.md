@@ -17,7 +17,7 @@ Pela conta de `ramoops_probe` (não lida da RAM: não há `/dev/mem`), com annot
 dump = 4 registros de 0x27E00 a partir de 0xF9410000; **console em 0xF94AF800**.
 
 Consequência: a imagem `0c22dd4b…` gravava em 0xF9DAF800, que o TWRP não mostra. O código foi corrigido para
-0xF94AF800 (shim, loader e sonda); **falta recompilar e conferir no aparelho**.
+0xF94AF800 (shim, loader e sonda). **Conferido no aparelho** no segundo boot ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)).
 
 ## Evidências
 - TWRP 3.7.0 e Android com root: `mem_address:4181786624` (= 0xF9410000), `mem_size:1048576`,
