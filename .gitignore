@@ -43,3 +43,6 @@ __pycache__/
 Thumbs.db
 core/fw-a50cam/
 core/apple-hal/
+# instalador do troika: cópias do aparelho
+troika-state/
+troika-build.conf
