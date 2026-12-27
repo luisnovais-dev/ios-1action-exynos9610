@@ -16,7 +16,7 @@ t = sys.argv[1]
 def write(p, data):
     with open(os.path.join(t, p), "wb") as f:
         f.write(data)
-def boot(extra=b"", args=b"-v", header=b"scion.kick=0", dtb=b"\xd0\x0d\xfe\xed"):
+def boot(extra=b"troika: the boot loader's layout", args=b"-v", header=b"scion.kick=0", dtb=b"\xd0\x0d\xfe\xed"):
     def entry(name, data):
         return struct.pack("<16sII", name, len(data), 0) + data + b"\0" * (-len(data) % 16)
     body = entry(b"loader.efi", b"loader") + entry(b"cmdline", args + b"\0") + b"\0" * 24

@@ -11,6 +11,9 @@ into an Android boot image: for `fastboot boot` on redwood, to flash on starlte 
            vendor_boot), with an AVB hash footer when avbtool is at hand (`fastboot boot` of an image without one
            does nothing on a Pixel 6a, PixOS found: devices/frankel/README.md)
 
+  troika:  kernel = the 9610's boot shim (devices/a50/soc/shim) + ["XNUP" container], a boot image of header v1 with
+           the ramdisk and the DTB (in "second") of the phone's own stock boot.img (STOCK_BOOT), for `fastboot boot`
+
 The boot shim copies the FD to its base and the payload to PAYLOAD_BASE.
 
 The UEFI pieces are taken from a Mu-Silicium tree built here (Mu-Silicium/, see uefi/README.md)
@@ -24,7 +27,7 @@ The device and what it takes are set in the environment:
   frankel: SHIM, BOOT_CMDLINE (scion.fb=... and the like, for the shim), MKBOOTIMG, AVBTOOL, AVB_KEY,
            AVB_PARTITION_SIZE, OS_VERSION, OS_PATCH_LEVEL; --kernel-only writes the arm64 Image alone (QEMU's -kernel)
 """
-import argparse, gzip, os, struct, subprocess, sys
+import argparse, gzip, hashlib, os, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MU = os.path.join(HERE, 'Mu-Silicium')
@@ -43,6 +46,9 @@ DEVICES = {
     # (no UEFI either: the device repository's own shim, devices/a50/soc/shim; S-Boot's packing: header v1,
     # uncompressed, the device tree from the phone's dtb partition, no AVB)
     'a50': dict(fd_base=0, shim=os.path.join('devices', 'a50', 'soc', 'shim', 'shim.bin'), samsung=True),
+    # (the same shim; Motorola's boot loader: header v1, the DTB in "second", loaded between 0x80080000 and the
+    # ramdisk's 0x84000000)
+    'troika': dict(fd_base=0, shim=os.path.join('devices', 'a50', 'soc', 'shim', 'shim.bin'), motorola=True),
 }
 TARGET = os.environ.get('UEFI_TARGET') or 'redwood'
 if TARGET not in DEVICES:
@@ -72,6 +78,41 @@ def find_tool(env, names, paths):
                 return os.path.join(d, n)
     return None
 
+def motorola_image(kernel, shim_bytes, payload_bytes):
+    """header v1 as tools/troika-probe/pack.py makes it: the stock image's addresses, ramdisk and DTB, our command line"""
+    stock = os.environ.get('STOCK_BOOT')
+    if not stock:
+        sys.exit('mkxnuimg.py: troika: STOCK_BOOT=your stock boot.img')
+    s = open(stock, 'rb').read()
+    assert s[:8] == b'ANDROID!', f'{stock}: not a boot image'
+    ksize, kaddr, rsize, raddr, ssize, saddr, tags, page, version = struct.unpack_from('<9I', s, 8)
+    assert version == 1, f'{stock}: expected header v1'
+    pad = lambda n: (n + page - 1) // page * page
+    roff = page + pad(ksize)
+    ramdisk = s[roff:roff + rsize]
+    dtb = s[roff + pad(rsize):][:ssize]
+    assert dtb[:4] == b'\xd0\x0d\xfe\xed', f'{stock}: no device tree in the second stage'
+    room = 0x84000000 - 0x80080000                  # where the boot loader puts the kernel and the ramdisk
+    if len(kernel) > room:
+        sys.exit(f'mkxnuimg.py: troika: shim + payload are {len(kernel)} bytes, only {room} fit below the ramdisk')
+    cmdline = os.environ.get('BOOT_CMDLINE', 'scion.fb=0xed000000,1080,2520,4320 scion.kick=0 scion.con=1').encode()
+    assert len(cmdline) < 512
+    digest = hashlib.sha1()
+    for part in (kernel, ramdisk, dtb, b''):
+        digest.update(part + struct.pack('<I', len(part)))
+    h = bytearray(page)
+    struct.pack_into('<8s10I', h, 0, b'ANDROID!', len(kernel), kaddr, len(ramdisk), raddr, len(dtb), saddr, tags, page, 1,
+                     struct.unpack_from('<I', s, 44)[0])
+    h[64:64 + len(cmdline)] = cmdline
+    h[576:596] = digest.digest()
+    struct.pack_into('<IQI', h, 1632, 0, 0, 1648)
+    with open(args.output, 'wb') as f:
+        f.write(h)
+        for part in (kernel, ramdisk, dtb):
+            f.write(part.ljust(pad(len(part)), b'\0'))
+    print(f'{args.output}: {os.path.getsize(args.output)} bytes (troika: boot image v1, shim {shim_bytes} + payload '
+          f'{payload_bytes}; {room - len(kernel)} bytes to spare below the ramdisk)')
+
 def shim_image():
     """frankel: shim + payload, its arm64 header's image_size the whole; a boot image of header v4 around it, AVB-footed"""
     path = os.environ.get('SHIM') or os.path.join(HERE, DEV['shim'])
@@ -86,6 +127,9 @@ def shim_image():
     blob = bytearray(shim + data)
     blob += b'\0' * (-len(blob) % 16)
     struct.pack_into('<Q', blob, 16, (len(blob) + 0xFFFF) & ~0xFFFF)     # image_size: the boot loader puts nothing over it
+    if DEV.get('motorola') and not args.kernel_only:
+        motorola_image(bytes(blob), len(shim), len(data))
+        return
     if args.kernel_only:
         open(args.output, 'wb').write(blob)
         print(f'{args.output}: {len(blob)} bytes (an arm64 Image: shim {len(shim)}, payload {len(data)})')

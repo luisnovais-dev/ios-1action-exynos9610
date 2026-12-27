@@ -1,0 +1,46 @@
+#!/bin/bash
+# A boot image for one run on the Motorola One Action from RAM (fastboot boot; nothing is written): the 9610's boot shim
+# (devices/a50/soc/shim) plus the payload, as an Android boot image of header v1, page 2048, with the DTB of YOUR stock
+# boot.img in "second" and the command line the shim reads (mkxnuimg.py, UEFI_TARGET=troika). docs/troika/BOOT.md says
+# what to run on the phone and what to expect.
+#
+#   devices/troika/mkimage.sh -b boot_stock.img [-o xnu-troika.img] [-k kernel] [-r ramdisk] [-s SECS] [boot-args...]
+#
+# The kernel is this phone's configuration (make troika_defconfig && make kernel). The image holds the stock ramdisk
+# and device tree: it is yours, never to be published.
+set -e
+START=$PWD
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$ROOT"
+OUT=$ROOT/xnu-troika.img K=$ROOT/hakios-kernel RD=$ROOT/userland/hello SECS=120 STOCK=
+while getopts b:o:k:r:s: opt; do
+	case $opt in
+	b) STOCK=$OPTARG ;; o) OUT=$OPTARG ;; k) K=$OPTARG ;; r) RD=$OPTARG ;; s) SECS=$OPTARG ;;
+	*) sed -n 2,11p "$0"; exit 2 ;;
+	esac
+done
+shift $((OPTIND - 1))
+abs() { case "$1" in /*) echo "$1" ;; *) echo "$START/$1" ;; esac; }
+[ -n "$STOCK" ] || { echo "mkimage.sh: -b boot_stock.img (the phone's stock boot image) is needed" >&2; exit 2; }
+STOCK=$(abs "$STOCK") OUT=$(abs "$OUT") K=$(abs "$K") RD=$(abs "$RD")
+L=xnuloader/loader.efi
+for f in "$STOCK" "$L" "$K" "$RD"; do
+	[ -f "$f" ] || { echo "mkimage.sh: $f is missing (make kernel, make loader-open hello)" >&2; exit 1; }
+done
+make -s -C devices/a50/soc/shim
+ARGS="$*"
+if [ -z "$ARGS" ]; then
+	grep -q '^CONFIG_DEVICE="troika"' .config 2>/dev/null || {
+		echo "mkimage.sh: .config is not the troika's: make troika_defconfig first, or give the boot-arguments" >&2; exit 1; }
+	ARGS=$(python3 tools/hakios-config.py args)
+fi
+# every run: ARMv8.0 cores, the storage read only, the watchdog not armed (the shim stopped the boot loader's), the
+# panel's 55 Hz; PID 1 (userland/hello) stays 90 s so that the screen can be photographed
+ARGS="-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
+P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
+trap 'rm -f "$P"' EXIT
+python3 xnuloader/mkpayload.py -o "$P" loader.efi="$L" kernel="$K" ramdisk="$RD" \
+	--cmdline "loader_return_after=$SECS epoch=$(date +%s) $ARGS" >/dev/null
+UEFI_TARGET=troika STOCK_BOOT="$STOCK" python3 mkxnuimg.py -p "$P" -o "$OUT"
+echo "mkimage.sh: boot-args: $ARGS; the run returns after $SECS s"
+echo "mkimage.sh: fastboot boot $OUT   (from RAM; do not flash it)"

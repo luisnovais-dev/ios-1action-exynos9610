@@ -31,12 +31,10 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
 | Teclas | gpa1-6 volume-, gpa1-5 volume+, gpa1-7 power |
 
 ## 5. Próximos passos
-1. Compilar o port sem mudanças.
-2. Adaptar o shim: ele espera o S-Boot (`core/devices/a50/soc/shim/shim.c`, framebuffer `A50_FB_BASE`),
-   e o log pstore muda para 0xF9C10000 (`core/xnuloader/loader.c`).
-3. Primeiro boot pela RAM (`fastboot boot`), sem gravar. Não usar o instalador do A50 (INSTALL.md): é de outro aparelho.
-   O instalador do troika está em [INSTALACAO.md](INSTALACAO.md) (ainda não usado no aparelho).
-4. Armazenamento, toque, GPU, Wi-Fi; depois bateria e áudio.
+1. Shim, loader e kernel adaptados e imagem gerada: rodar o primeiro `fastboot boot` de [BOOT.md](BOOT.md), sem gravar.
+   Não usar o instalador do A50 (INSTALL.md): é de outro aparelho. O do troika está em [INSTALACAO.md](INSTALACAO.md)
+   (ainda não usado no aparelho).
+2. Armazenamento, toque, GPU, Wi-Fi; depois bateria e áudio.
 
 Não verificado: se o shim inicia pelo bootloader da Motorola, onde ele desenha no framebuffer, e se a
 imagem do sistema cabe em `system` (3 GB).

@@ -43,8 +43,9 @@ fdt-test: fdt-test.c fdt.c memmap.c fdt.h memmap.h
 tests/%.dtb: tests/%.dts
 	$(DTC) -q -I dts -O dtb -o $@ $<
 
-test: fdt-test tests/frankel-like.dtb
+test: fdt-test tests/frankel-like.dtb tests/troika-like.dtb
 	./fdt-test tests/frankel-like.dtb
+	./fdt-test tests/troika-like.dtb
 
 clean:
 	rm -f *.o shim.elf shim.bin fdt-test tests/*.dtb

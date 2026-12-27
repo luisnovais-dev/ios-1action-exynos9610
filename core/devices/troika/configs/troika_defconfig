@@ -1,0 +1,4 @@
+# HakiOS defconfig for the Motorola One Action (troika): the common kernel, the exynos9610 family's facts, and this device's own.
+#include common_defconfig
+#include exynos9610.config
+#include troika.config

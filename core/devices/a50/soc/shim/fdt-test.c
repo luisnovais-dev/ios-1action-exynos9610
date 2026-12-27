@@ -7,6 +7,8 @@
  *                          - 0xF0000000 + 64 MB, where the loader takes its payload, is RAM and reserved by nobody else.
  *
  * With tests/frankel-like.dtb it also checks what that tree says (the Tensor G5's reservations, scion.fb=, no UART).
+ * A tree whose model is "troika" is checked as the shim takes it there: the payload at 0xD0000000 (0xF0000000 is the
+ * modem's), tests/troika-like.dtb.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,11 +55,14 @@ main(int argc, char **argv)
 		    fi.rsv[i].flags & RSV_NOMAP ? " no-map" : "", fi.rsv[i].flags & RSV_MEMRESERVE ? " (memreserve)" : "");
 	}
 
+	int troika = fi.model != NULL && strcmp(fi.model, "troika") == 0;
+	uint64_t pay = troika ? 0xD0000000ULL : 0xF0000000ULL;
+
 	/* the shim's own reservations, as on a phone that put it at 0x80000000 + 2 MB and the tree at 0x8a000000 */
 	struct fdt_range extra[3] = {
 		{ 0x80200000, 0x02000000, 0 },
 		{ 0x8a000000, fi.total_size, 0 },
-		{ 0xF0000000, 0x04000000, 0 },
+		{ pay, 0x04000000, 0 },
 	};
 	static struct memmap mm;
 	memmap_build(&mm, &fi, extra, 3);
@@ -92,10 +97,10 @@ main(int argc, char **argv)
 			    (unsigned long long)mm.rsv[i].base, (unsigned long long)b);
 		}
 	}
-	CHECK(memmap_in_ram(&mm, 0xF0000000, 0x04000000), "0xF0000000 + 64 MB is not RAM");
+	CHECK(memmap_in_ram(&mm, pay, 0x04000000), "%#llx + 64 MB is not RAM", (unsigned long long)pay);
 	/* nobody but the shim's own payload reservation may claim the loader's payload window */
 	for (int i = 0; i < fi.nrsv; i++) {
-		CHECK(!(fi.rsv[i].base < 0xF4000000 && 0xF0000000 < fi.rsv[i].base + fi.rsv[i].size),
+		CHECK(!(fi.rsv[i].base < pay + 0x04000000 && pay < fi.rsv[i].base + fi.rsv[i].size),
 		    "the tree reserves %#llx + %#llx, inside the payload's window", (unsigned long long)fi.rsv[i].base,
 		    (unsigned long long)fi.rsv[i].size);
 	}
@@ -111,6 +116,15 @@ main(int argc, char **argv)
 		CHECK(memmap_block(&mm, 0x880000000ULL) == BLOCK_NORMAL, "the high bank not cacheable");
 		CHECK(memmap_block(&mm, 0x05800000) == BLOCK_NONE, "the GIC's block taken for RAM");
 		CHECK(biggest == 0x280000000ULL, "the whole high bank (10 GB) free for XNU, the largest is %#llx", biggest);
+	}
+	if (troika) {
+		CHECK(fdt_compat_has(fi.compatible, fi.compatible_len, "samsung,exynos9610"), "compatible");
+		CHECK(fi.psci_smc, "PSCI by SMC");
+		CHECK(fi.nrsv == 6, "6 reservations with reg one level down, got %d", fi.nrsv);
+		CHECK(memmap_overlaps_reserved(&mm, 0xF0000000, 0x04000000), "modem_if not reserved");
+		CHECK(memmap_overlaps_reserved(&mm, 0xED000000, 1080 * 2520 * 4), "the framebuffer not reserved");
+		CHECK(memmap_block(&mm, 0x880000000ULL) == BLOCK_NORMAL, "the high bank not cacheable");
+		CHECK(biggest == 0x80000000ULL, "the high bank (2 GB) free for XNU, the largest is %#llx", biggest);
 	}
 	printf("%s\n", failures ? "FAILED" : "all checks passed");
 	return failures != 0;

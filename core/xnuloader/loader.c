@@ -723,6 +723,9 @@ struct platform {
 	uint32_t pmu_swreset;            /* ... and its SWRESET register's offset: the restart itself (platform_restart), 0: none */
 	uint64_t gic_redist_size;        /* the redistributors' region, where it is not 1 MB (GICv4 frames are 256 KB a core) */
 	const char *compatible;          /* told apart by this in the device tree's root "compatible" instead (platform_from_fdt) */
+	const char *model;               /* ... and, not NULL, only where the tree's root "model" is this */
+	uint64_t payload_land;           /* not 0: the boot shim puts the payload here, not at PAYLOAD_BASE */
+	uint8_t no_reboot_reason;        /* the PMU's INFORM2/3 are not ours to write (not Samsung's boot loader) */
 	uint64_t exynos_wdt;             /* Samsung Exynos: the cluster watchdog armed for the run (exynos_wdt_start), 0: none */
 	uint64_t exynos_wdt_other;       /* ... the other cluster's, stopped */
 	uint32_t exynos_wdt_pmu_bit;     /* ... its bit in recovery_pmu's MASK_WDT_RESET_REQUEST and DISABLE_WDT */
@@ -1011,6 +1014,41 @@ static const struct platform platform_a50 = {
 	},
 };
 
+static const struct platform platform_troika = {
+	/*
+	 * Motorola One Action (troika), Exynos 9610 as the A50 but Motorola's boot loader and board: the same boot shim
+	 * (devices/a50/soc/shim) starts this loader. From the phone's live device tree and the boot probe
+	 * (docs/troika/SONDA.md, docs/troika/BOOT.md). Told apart by the root "model" (the compatible is the A50's).
+	 */
+	.name = "troika", .compatible = "samsung,exynos9610", .model = "troika",
+	.io_base = 0x10000000, .io_size = 0x10000000,
+	.gic_dist = 0x12301000, .gic_cpu = 0x12302000, .uart = 0,
+	.cores = 8, .core_mpidr = (const uint32_t[]){ 0x000, 0x001, 0x002, 0x003, 0x100, 0x101, 0x102, 0x103 },
+	.small_cores = 0x0f,
+	.timer_hz = 26000000,            /* CNTFRQ_EL0 reads 0 (seen on the phone) */
+	.fb_base = 0xED000000,           /* 1080 x 2520, video mode (seen on the phone) */
+	/* log_pstore (0xF9C10000 + 2 MB), split as on the A50; whether the Motorola kernel reads it back is not known */
+	.ram_log = 0xF9D90000, .ram_log_size = 0x80000,
+	.ram_dump = 0xF9C10000, .ram_dump_size = 0x80000,
+	.log_other_cpu = 1,
+	/* SWRESET works from EL1 (seen on the phone); Samsung's INFORM2/3 reboot reason is not Motorola's */
+	.recovery_pmu = 0x11860000, .pmu_swreset = 0x400, .no_reboot_reason = 1,
+	.data_part = "userdata",
+	/* the shim has stopped both cluster watchdogs; the PMU bit is the 9810's, unchecked: images pass wdt=0 */
+	.exynos_wdt = 0x10060000, .exynos_wdt_other = 0x10050000, .exynos_wdt_pmu_bit = 23,
+	/* 0xF0000000 is modem_if here: the shim puts the payload at 0xD0000000 itself (payload_home stays 0) */
+	.payload_land = 0xD0000000,
+	.keep_out = {                    /* the live tree's reserved-memory */
+		{ 0xC0000000, 0x00080000, "seclog_mem" },
+		{ 0xE9400000, 0x00400000, "ABOX: abox_rmem" },
+		{ 0xEC000000, 0x04000000, "bootloader_fb" },
+		{ 0xF0000000, 0x08A00000, "CP: modem_if" },
+		{ 0xF9000000, 0x02000000, "exynos snapshot and pstore" },
+		{ 0xFB000000, 0x00800000, "gnss_if" },
+		{ 0xFD000000, 0x00050000, "chub_rmem" },
+	},
+};
+
 static const struct platform platform_qemu_lga = {
 	.name = "qemu-lga", .compatible = "scion,qemu-lga",
 	.io_base = 0x08000000, .io_size = 0x08000000,
@@ -1028,6 +1066,7 @@ static const struct platform *const platforms[] = {
 	&platform_redwood,
 	&platform_starlte,
 	&platform_frankel,
+	&platform_troika,                /* before the a50: the same compatible, told apart by the model */
 	&platform_a50,
 	&platform_qemu_lga,
 };
@@ -1385,6 +1424,9 @@ platform_from_fdt(const struct platform *plat)
 		}
 		at += 4;
 		at += ((uint32_t)str_len((const char *)st + at) + 1 + 3) & ~3u;
+		const char *compat = NULL, *model = "";
+		uint32_t compat_len = 0;
+
 		while (at + 12 <= st_size && (fdt32(st + at) == 3 || fdt32(st + at) == 4)) {
 			if (fdt32(st + at) == 4) {
 				at += 4;
@@ -1394,14 +1436,20 @@ platform_from_fdt(const struct platform *plat)
 			const char *v = (const char *)st + at + 12;
 
 			if (str_eq(strs + nameoff, "compatible")) {
-				for (unsigned p = 0; p < sizeof(platforms) / sizeof(platforms[0]); p++) {
-					if (platforms[p]->compatible != NULL && compat_has(v, len, platforms[p]->compatible)) {
-						return platforms[p];
-					}
-				}
-				return plat;
+				compat = v, compat_len = len;
+			} else if (str_eq(strs + nameoff, "model") && len > 0) {
+				model = v;
 			}
 			at += 12 + ((len + 3) & ~3u);
+		}
+		if (compat != NULL) {
+			for (unsigned p = 0; p < sizeof(platforms) / sizeof(platforms[0]); p++) {
+				if (platforms[p]->compatible != NULL && compat_has(compat, compat_len, platforms[p]->compatible) &&
+				    (platforms[p]->model == NULL || str_eq(model, platforms[p]->model))) {
+					return platforms[p];
+				}
+			}
+			return plat;
 		}
 	}
 	return plat;
@@ -1520,7 +1568,7 @@ static int reset_to_recovery = 1;
 static void
 recovery_after_reset(void)
 {
-	if (PLAT == NULL || PLAT->recovery_pmu == 0 || !reset_to_recovery) {
+	if (PLAT == NULL || PLAT->recovery_pmu == 0 || PLAT->no_reboot_reason || !reset_to_recovery) {
 		return;
 	}
 	*(volatile uint32_t *)(uintptr_t)(PLAT->recovery_pmu + 0x808) = 0x12345678;
@@ -1559,7 +1607,7 @@ platform_restart(void)
 		if (!again) {
 			print("restart: INFORM2 %x, INFORM3 %x (%s); the PMU's software reset (SWRESET +%x)\n",
 			    (uint64_t)pmu[0x808 / 4], (uint64_t)pmu[0x80C / 4],
-			    reset_to_recovery ? "S-Boot starts recovery" : "recovery=0: BOOT again", (uint64_t)PLAT->pmu_swreset);
+			    PLAT->no_reboot_reason ? "no reboot reason written" : reset_to_recovery ? "S-Boot starts recovery" : "recovery=0: BOOT again", (uint64_t)PLAT->pmu_swreset);
 			flush_log();
 		}
 		recovery_after_reset();         /* (again: nothing may come between these and the reset) */
@@ -3720,7 +3768,7 @@ exynos_wdt_start(const char *cmdline)
 	rst = exynos_rd(pmu + EXYNOS_PMU_RST_STAT);
 	print("watchdog: INFORM2 %x, INFORM3 %x: %s; the last reset: RST_STAT %x%s\n",
 	    (uint64_t)exynos_rd(pmu + EXYNOS_PMU_INFORM2), (uint64_t)exynos_rd(pmu + EXYNOS_PMU_INFORM3),
-	    reset_to_recovery ? "a restart goes to recovery" : "recovery=0, a restart comes back here", (uint64_t)rst,
+	    PLAT->no_reboot_reason ? "not written on this phone" : reset_to_recovery ? "a restart goes to recovery" : "recovery=0, a restart comes back here", (uint64_t)rst,
 	    (rst & bit) ? " (this watchdog's: S-Boot found INFORM2/3 cleared by it, and started BOOT unless keys were held)" :
 	    (rst & 0x20000000u) ? " (a software reset)" : "");
 	print("watchdog: PMU DISABLE_WDT %x, MASK_WDT_RESET_REQUEST %x as found\n",
@@ -5848,8 +5896,13 @@ efi_main(efi_handle image, efi_system_table *st)
 	IMAGE = image;
 
 	BS->set_watchdog_timer(0, 0, 0, NULL);
+	/* where the boot shim put the payload: by the device tree, before anything looks for it */
+	const struct platform *early = platform_from_fdt(&platform_qemu_virt);
+	if (early->payload_land != 0) {
+		payload_base = early->payload_land;
+	}
 	/* no payload in memory (nobody put one there): the volume this loader came from may have one, as a UEFI boot loader's does */
-	if (((const struct payload_header *)PAYLOAD_BASE)->magic != PAYLOAD_MAGIC) {
+	if (payload_base == PAYLOAD_BASE && ((const struct payload_header *)PAYLOAD_BASE)->magic != PAYLOAD_MAGIC) {
 		load_payload_from_volume();
 	}
 	print("== XNULOADER v3 ==\n");

@@ -8,6 +8,9 @@ O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galax
 
 ## O que falta antes do primeiro uso (código)
 
+O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md](BOOT.md), ainda não rodado no
+aparelho); faltam as listas de proteção do armazenamento e o painel. A tabela é o levantamento anterior.
+
 Sem isto não há imagem do troika para instalar:
 
 | Onde | O quê |

@@ -55,6 +55,19 @@
 #define A50_FB_HEIGHT           2340
 #define A50_FB_STRIDE           (A50_FB_WIDTH * 4)
 
+/*
+ * Motorola One Action ("troika"), the same SoC with another boot loader (ABL) and board: told apart from the A50 by
+ * the root "model" the boot loader's device-tree overlay sets (the compatible is the same on both). The facts are the
+ * phone's: docs/troika/SONDA.md (read on it) and its live device tree.
+ */
+#define TROIKA_FB_BASE          0xED000000ULL   /* the boot loader's picture, inside bootloader_fb (0xEC000000 + 64 MB) */
+#define TROIKA_FB_WIDTH         1080
+#define TROIKA_FB_HEIGHT        2520
+#define TROIKA_FB_STRIDE        (TROIKA_FB_WIDTH * 4)
+#define TROIKA_TIMER_HZ         26000000ULL     /* CNTFRQ_EL0 reads 0 */
+#define TROIKA_PAYLOAD_BASE     0xD0000000ULL   /* 0xF0000000 is modem_if here; xnuloader/loader.c: platform_troika */
+#define TROIKA_SHIM_LOG         0xF9D90000ULL   /* log_pstore + 0x180000: the loader's ram_log */
+
 extern uint64_t shim_entry_el;
 extern uint64_t shim_el2_fault[4];
 extern char _head[], __image_end[];
@@ -63,6 +76,8 @@ static struct fdt_info FI;
 static struct memmap MM;
 static const void *FDT;
 static uint64_t image_base, image_bytes;        /* the shim and its payload, where the boot loader put them */
+static int board_troika;                        /* the Motorola One Action */
+static uint64_t payload_base = PAYLOAD_BASE;
 
 static inline uint32_t rd32(uint64_t a) { return *(volatile uint32_t *)(uintptr_t)a; }
 static inline void wr32(uint64_t a, uint32_t v) { *(volatile uint32_t *)(uintptr_t)a = v; }
@@ -180,13 +195,20 @@ static int persistent_log_ready;
 static void persist_log(void)
 {
     if (!persistent_log_ready) return;
-    volatile uint32_t *h = (volatile uint32_t *)(uintptr_t)0xF9E90000ULL;
+    uint64_t at = board_troika ? TROIKA_SHIM_LOG : 0xF9E90000ULL;
+    volatile uint32_t *h = (volatile uint32_t *)(uintptr_t)at;
     volatile uint8_t *d = (volatile uint8_t *)(h + 3);
     for (uint32_t i = 0; i < loglen; i++) d[i] = logbuf[i];
     h[1] = 0; h[2] = loglen;
     __asm__ volatile ("dsb sy" ::: "memory");
     h[0] = 0x43474244;
     __asm__ volatile ("dsb sy" ::: "memory");
+    if (board_troika) {                 /* mapped cacheable: out to DRAM, or a reset loses it */
+        for (uint64_t a = at; a < at + 12 + loglen; a += 64) {
+            __asm__ volatile ("dc civac, %0" : : "r" (a) : "memory");
+        }
+        __asm__ volatile ("dsb sy" ::: "memory");
+    }
 }
 static void screen_putc(char c);
 
@@ -280,17 +302,30 @@ psci(uint64_t fn, uint64_t a1, uint64_t a2, uint64_t a3)
 }
 
 static void stage(int n, uint32_t rgb);
+static int con_on;
+
+/* the timer's frequency: CNTFRQ_EL0, or where the boot loader left that 0 on the troika, its 26 MHz; else 0 */
+static uint64_t
+timer_hz(void)
+{
+	uint64_t f;
+	__asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (f));
+	return f == 0 && board_troika ? TROIKA_TIMER_HZ : f;
+}
 
 static void __attribute__((noreturn))
 halt(const char *why)
 {
-	say("shim: %s: restarting in 10 s\n", why);
-	stage(9, 0x00ff0000);   /* red: halt (error or the loader is done) */
-	uint64_t f = 0, t0 = 0, t;
-	__asm__ volatile ("mrs %0, cntfrq_el0; mrs %1, cntpct_el0" : "=r" (f), "=r" (t0));
+	uint64_t secs = board_troika ? 30 : 10;        /* (the troika's screen is the only log: time to photograph it) */
+	say("shim: %s: restarting in %d s\n", why, secs);
+	if (!(board_troika && con_on)) {                /* (the red would wipe what the console says) */
+		stage(9, 0x00ff0000);   /* red: halt (error or the loader is done) */
+	}
+	uint64_t f = timer_hz(), t0 = 0, t;
+	__asm__ volatile ("mrs %0, cntpct_el0" : "=r" (t0));
 	do {
 		__asm__ volatile ("mrs %0, cntpct_el0" : "=r" (t));
-	} while (f != 0 && t - t0 < 10 * f);
+	} while (f != 0 && t - t0 < secs * f);
 	psci(PSCI_SYSTEM_RESET, 0, 0, 0);
 	for (;;) {
 		__asm__ volatile ("wfe");
@@ -674,8 +709,8 @@ efi_locate_handle_buffer(int type, const efi_guid *guid, void *key, uint64_t *co
 static efi_status EFIAPI
 efi_stall(uint64_t us)
 {
-	uint64_t f, t0, t;
-	__asm__ volatile ("mrs %0, cntfrq_el0; mrs %1, cntpct_el0" : "=r" (f), "=r" (t0));
+	uint64_t f = timer_hz(), t0, t;
+	__asm__ volatile ("mrs %0, cntpct_el0" : "=r" (t0));
 	if (f == 0) {
 		return EFI_SUCCESS;
 	}
@@ -815,9 +850,22 @@ tables_init(void)
 /* The Tensor G5's own: its watchdogs, its framebuffer                       */
 
 static int
-is_a50(void)
+is_exynos9610(void)
 {
 	return fdt_compat_has(FI.compatible, FI.compatible_len, "samsung,exynos9610");
+}
+
+static int
+is_a50(void)
+{
+	return is_exynos9610() && !board_troika;
+}
+
+static int
+detect_troika(void)
+{
+	const char *m = FI.model;
+	return is_exynos9610() && m != NULL && starts(m, "troika") && m[6] == 0;
 }
 
 /*
@@ -894,6 +942,11 @@ find_framebuffer(void)
 			return;
 		}
 	}
+	if (board_troika) {
+		/* video mode: DECON reads this memory every refresh, a write shows with nothing more */
+		fb_set(TROIKA_FB_BASE, TROIKA_FB_WIDTH, TROIKA_FB_HEIGHT, TROIKA_FB_STRIDE, "troika: the boot loader's layout");
+		return;
+	}
 	/* Samsung: S-Boot says where the panel's buffer is (s3cfb.bootloaderfb= in the tree's bootargs). The
 	 * panel is a command-mode DSI one: whether a write to this memory reaches it without the display
 	 * controller started again is what the first run shows. */
@@ -916,7 +969,6 @@ find_framebuffer(void)
  */
 #define CON_SCALE       2
 #define CON_TOP         96
-static int con_on;
 static uint32_t con_x, con_y;
 
 static void
@@ -985,8 +1037,8 @@ screen_console_on(void)
 static void
 spin_ms(uint64_t ms)
 {
-	uint64_t f = 0, t0 = 0, t;
-	__asm__ volatile ("mrs %0, cntfrq_el0; mrs %1, cntpct_el0" : "=r" (f), "=r" (t0));
+	uint64_t f = timer_hz(), t0 = 0, t;
+	__asm__ volatile ("mrs %0, cntpct_el0" : "=r" (t0));
 	do {
 		__asm__ volatile ("mrs %0, cntpct_el0" : "=r" (t));
 	} while (f != 0 && t - t0 < (f / 1000) * ms);
@@ -1309,7 +1361,13 @@ shim_main(const void *fdt)
 {
 	FDT = fdt;
 	int r = fdt_parse(fdt, &FI);
-	say("\nshim: Scion's Exynos 9610 boot shim (Galaxy A50), entered at EL%d, device tree at %x (%d)\n", shim_entry_el,
+	board_troika = r >= 0 && detect_troika();
+	if (board_troika) {
+		payload_base = TROIKA_PAYLOAD_BASE;
+		exynos9610_watchdogs();         /* first: cluster 1's arrives armed (WTCON 0x8021) */
+	}
+	say("\nshim: Scion's Exynos 9610 boot shim (%s), entered at EL%d, device tree at %x (%d)\n",
+	    board_troika ? "Motorola One Action, troika" : "Galaxy A50", shim_entry_el,
 	    (uint64_t)(uintptr_t)fdt, (uint64_t)(r < 0 ? -r : 0));
 	if (r < 0) {
 		halt("no device tree I can read");
@@ -1330,20 +1388,26 @@ shim_main(const void *fdt)
 	uint32_t payload_bytes = *(const uint32_t *)(payload) == PAYLOAD_MAGIC ? *(const uint32_t *)(payload + 4) + 8 : 0;
 	image_bytes = shim_bytes + payload_bytes;
 
-	struct fdt_range extra[3] = {
+	struct fdt_range extra[5] = {
 		{ image_base, image_bytes, 0 },
 		{ (uint64_t)(uintptr_t)fdt, FI.total_size, 0 },
-		{ PAYLOAD_BASE, PAYLOAD_MAX, 0 },
+		{ payload_base, PAYLOAD_MAX, 0 },
+		/* troika: the debug-snapshot and pstore (its tree reserves them a level too deep for fdt.c) and the display's */
+		{ 0xF9000000ULL, 0x02000000ULL, 0 },
+		{ 0xEC000000ULL, 0x04000000ULL, 0 },
 	};
-	memmap_build(&MM, &FI, extra, 3);
+	int nextra = board_troika ? 5 : 3;
+	memmap_build(&MM, &FI, extra, nextra);
 	if (is_a50()) {
 		exynos9610_watchdogs();
 	}
 	find_framebuffer();
 	if (have_fb) {
 		/* reserved, and mapped as a GOP's is (normal, not cached): the loader's and XNU's writes reach the display */
-		struct fdt_range more[4] = { extra[0], extra[1], extra[2], { GOP_MODE.fb_base, GOP_MODE.fb_size, RSV_FB } };
-		memmap_build(&MM, &FI, more, 4);
+		struct fdt_range more[6];
+		memcpy(more, extra, sizeof(extra));
+		more[nextra] = (struct fdt_range){ GOP_MODE.fb_base, GOP_MODE.fb_size, RSV_FB };
+		memmap_build(&MM, &FI, more, nextra + 1);
 	}
 	for (int i = 0; i < MM.nram; i++) {
 		say("shim: RAM %x + %x\n", MM.ram[i].base, MM.ram[i].size);
@@ -1359,7 +1423,7 @@ shim_main(const void *fdt)
 	if (mmu_on() < 0) {
 		halt("too much RAM for the shim's page tables");
 	}
-	persistent_log_ready = is_a50();
+	persistent_log_ready = is_exynos9610();
 	persist_log();
 	say("shim: MMU on, %d tables of 2 MB blocks\n", (uint64_t)l2_used);
 
@@ -1367,15 +1431,15 @@ shim_main(const void *fdt)
 	for (int i = 0; i < MM.nfree; i++) {
 		desc_insert(ndesc, EfiConventionalMemory, MM.free[i].base, MM.free[i].size / 4096);
 	}
-	if (!memmap_in_ram(&MM, PAYLOAD_BASE, PAYLOAD_MAX)) {
-		halt("0xF0000000 + 64 MB, where the loader takes its payload from, is not RAM here");
+	if (!memmap_in_ram(&MM, payload_base, PAYLOAD_MAX)) {
+		halt("the 64 MB where the loader takes its payload from are not RAM here");
 	}
-	if (image_base < PAYLOAD_BASE + PAYLOAD_MAX && PAYLOAD_BASE < image_base + image_bytes) {
-		halt("the boot loader put the shim over 0xF0000000 + 64 MB");
+	if (image_base < payload_base + PAYLOAD_MAX && payload_base < image_base + image_bytes) {
+		halt("the boot loader put the shim over the payload's 64 MB");
 	}
 	/* a device tree the boot loader put where the payload goes is moved out of its way first */
 	uint64_t fdt_pa = (uint64_t)(uintptr_t)FDT;
-	if (fdt_pa < PAYLOAD_BASE + PAYLOAD_MAX && PAYLOAD_BASE < fdt_pa + FI.total_size) {
+	if (fdt_pa < payload_base + PAYLOAD_MAX && payload_base < fdt_pa + FI.total_size) {
 		uint64_t to = 0;
 		if (EFI_ERROR(efi_allocate_pages(AllocateAnyPages, EfiRuntimeServicesData, (FI.total_size + 4095) / 4096, &to))) {
 			halt("no room to move the device tree out of the payload's way");
@@ -1386,8 +1450,13 @@ shim_main(const void *fdt)
 		say("shim: device tree moved to %x, out of the payload's way\n", to);
 	}
 
-	screen_console_on();
-	stage(0, 0x000000ff);   /* blue: the shim runs, the MMU is on */
+	if (board_troika) {
+		stage(0, 0);            /* cleared before the console, so that what was said stays */
+		screen_console_on();
+	} else {
+		screen_console_on();
+		stage(0, 0x000000ff);   /* blue: the shim runs, the MMU is on */
+	}
 	if (bootarg("scion.probe=1")) {
 		probe_screen();         /* the apple + border probe */
 	}
@@ -1396,12 +1465,12 @@ shim_main(const void *fdt)
 	if (payload_bytes == 0 || payload_bytes > PAYLOAD_MAX) {
 		halt("no XNUP payload behind the shim");
 	}
-	memcpy((void *)(uintptr_t)PAYLOAD_BASE, payload, payload_bytes);
-	say("shim: payload, %d bytes, copied to %x\n", (uint64_t)payload_bytes, PAYLOAD_BASE);
+	memcpy((void *)(uintptr_t)payload_base, payload, payload_bytes);
+	say("shim: payload, %d bytes, copied to %x\n", (uint64_t)payload_bytes, payload_base);
 	stage(1, 0x0000ff00);   /* green: the payload is in place */
 
 	uint32_t lsize = 0;
-	const uint8_t *loader = payload_entry((const uint8_t *)(uintptr_t)PAYLOAD_BASE, "loader.efi", &lsize);
+	const uint8_t *loader = payload_entry((const uint8_t *)(uintptr_t)payload_base, "loader.efi", &lsize);
 	if (loader == NULL) {
 		halt("no loader.efi in the payload");
 	}

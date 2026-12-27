@@ -14,9 +14,9 @@ import xml.etree.ElementTree as ET
 BOOT_BYTES = 64 * 1024 * 1024          # boot_a/boot_b
 SYSTEM_BYTES = 3072 * 1024 * 1024      # system_a/system_b
 
-# Textos que só existem no shim do A50 sem adaptação (core/devices/a50/soc/shim/shim.c): uma imagem com eles
-# desenha em 0xCA000000 e não é do troika.
-A50_MARKS = (b"s3cfb.bootloaderfb= (the EA8076)", b"the A50's known layout")
+# Texto que o shim (core/devices/a50/soc/shim/shim.c) só tem desde que conhece o troika: sem ele, o shim trata o
+# aparelho como A50 (desenha em 0xCA000000).
+TROIKA_MARK = b"troika: the boot loader's layout"
 
 # Partições que o pacote de fábrica pode regravar na restauração. Todo o resto do flashfile.xml é ignorado.
 RESTORE_ALLOWED = ("vbmeta_a", "dtbo_a", "boot_a", "system_a", "system_b", "vendor_a")
@@ -79,8 +79,8 @@ def check_boot(path, disk_write=False):
     kernel, _, ramdisk, _, second, _, _, page, version = struct.unpack("<9I", data[8:44])
     if version != 1 or page not in (2048, 4096):
         die(f"{path}: esperado cabeçalho v1 (achado v{version}, página {page})")
-    if any(mark in data for mark in A50_MARKS):
-        die(f"{path}: contém o shim do A50 sem adaptação; não serve para o troika")
+    if TROIKA_MARK not in data:
+        die(f"{path}: o shim não conhece o troika (é o do A50 sem adaptação); não serve")
     pages = lambda n: (n + page - 1) // page * page
     at = page + pages(kernel) + pages(ramdisk)
     if second == 0 or data[at:at + 4] != b"\xd0\x0d\xfe\xed":

@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+/*
+ * A device tree shaped like the one Motorola's boot loader hands a kernel on the One Action (troika), for the shim's
+ * host test (fdt-test.c). Written for this test from the addresses alone (docs/troika/SONDA.md, the phone's reserved
+ * memory); no serial numbers or other data of a phone.
+ */
+/dts-v1/;
+
+/ {
+	model = "troika";
+	compatible = "samsung,armv8", "samsung,exynos9610";
+	#address-cells = <2>;
+	#size-cells = <1>;
+
+	chosen {
+		bootargs = "scion.fb=0xed000000,1080,2520,4320 scion.kick=0 scion.con=1";
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x3c800000>, <0x0 0xc0000000 0x20000000>, <0x0 0xe0d00000 0x1f300000>,
+		      <0x8 0x80000000 0x80000000>;
+	};
+
+	psci { method = "smc"; };
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		seclog_mem { reg = <0x0 0xc0000000 0x80000>; };
+		abox_rmem@e9400000 { reg = <0x0 0xe9400000 0x400000>; };
+		modem_if { reg = <0x0 0xf0000000 0x8a00000>; };
+		bootloader_fb { reg = <0x0 0xec000000 0x4000000>; };
+		chub_rmem { reg = <0x0 0xfd000000 0x50000>; };
+		debug_snapshot {
+			#address-cells = <2>;
+			#size-cells = <1>;
+			log_pstore { reg = <0x0 0xf9c10000 0x200000>; };
+		};
+		gnss_if { reg = <0x0 0xfb000000 0x800000>; };
+		wifibt_if { size = <0x1000000>; };
+	};
+};

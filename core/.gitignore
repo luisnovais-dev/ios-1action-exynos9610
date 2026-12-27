@@ -125,6 +125,7 @@ __pycache__/
 !/devices/qemu/
 # the Galaxy A50 (SM-A505F*): kept here, not in a repository of its own; its build outputs are not
 !/devices/a50/
+!/devices/troika/
 /devices/a50/soc/shim/*.o
 /devices/a50/soc/shim/*.elf
 /devices/a50/soc/shim/fdt-test
