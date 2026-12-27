@@ -26,3 +26,7 @@ encerra o teste. Os quadros finais rápidos são o eco do log.
 
 ## Próximo
 Recompilar com o endereço de log corrigido; depois `cpus=2 bootcpu=2`.
+
+## Imagem recompilada (20:22)
+No desktop, em 670fa6a (`make loader-open` e `devices/troika/mkimage.sh`; kernel inalterado, `cpus=1`):
+SHA-256 `65c2e9e11fee88ede30c35062f867f0c2731d7b87fd2d9b4f0e9c3ff8c1c936f`. **Ainda não rodou.**
