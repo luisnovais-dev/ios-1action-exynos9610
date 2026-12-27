@@ -1,0 +1,28 @@
+# Resultados no aparelho (2026-12-27)
+
+## Conferência no TWRP (`troika-install.sh --execute check-twrp`, só leitura)
+- Passou: produto, TWRP, tamanhos de `boot_b`, `system_b` e `userdata`, todas em `sda`.
+- `userdata`: 29046503 blocos de 4096 (para `mkdatavol.py --userdata`).
+- `vbmeta_b`: verificação desativada.
+- `ufs_native_ref_fnv`: anotado só localmente (identifica o aparelho); rode `check-twrp` para obtê-lo.
+
+## Sonda (`tools/troika-probe`, `fastboot boot`, nada gravado)
+Imagem `probe-boot.img`, SHA-256 `d44d05a248eeec3a397155a74bf4064a3b088c8694fd83e40c15ad2ce6fa6856`.
+Compilada no macOS com `OBJCOPY=/opt/homebrew/opt/llvm/bin/llvm-objcopy`. **Sem teste no QEMU** (não instalado).
+
+| Tentativa | fastboot | O que aconteceu |
+|---|---|---|
+| 19:22:46 | `Sending OKAY`, `Booting OKAY` | observado na tela: reiniciou em cerca de 1 s. Depois não apareceu no adb por alguns minutos |
+| 19:24:44 | `Sending OKAY`, `Booting OKAY` | voltou ao Android (adb em 33 s, incluindo o boot do Android); a sonda não esperou os 60 s |
+
+Antes da 2ª: `current-slot: b`, `slot-successful` a/b Yes, `slot-retry-count` a/b 6.
+
+No Android depois da 2ª: `/sys/fs/pstore/console-ramoops-0` não tem texto da sonda (traz o log da sessão Linux
+anterior). Isso **não prova** que a sonda não rodou: a zona do console pode não ser o início de 0xF9C10000.
+`ro.boot.bootreason=reboot` não ajuda a distinguir.
+
+## O que se sabe e o que falta
+- O bootloader aceita a imagem, mas o relatório esperado (60 s) não acontece. Causa **desconhecida**.
+- Falta: conferir a gravação em câmera lenta (alguma cor ou faixa?).
+- Teste de controle sugerido: empacotar o kernel de fábrica com o mesmo `pack.py` e iniciar pela RAM. Se o
+  Android subir, o empacotamento está certo e o problema está no código ou na carga da sonda.
