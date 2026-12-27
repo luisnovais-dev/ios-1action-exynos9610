@@ -35,6 +35,7 @@ Fontes: vizPilot/kernel_motorola_exynos9610 (branch twelve),
 `drivers/video/fbdev/exynos/dpu20/panels/hix83112a_*`.
 O nó nt36672a (1080x2246) do DT vivo NÃO é o painel real. Há variante nov36672a no mesmo kernel.
 O A50 usa painel em modo comando (com TE): o caminho de flip precisa de adaptação.
+Análise e proposta: [DISPLAY.md](DISPLAY.md).
 
 ## Partições (MB)
 system_a/b 3072, vendor_a/b 768, userdata 113462, boot_a/b 64. Sem `super`.

@@ -1,0 +1,118 @@
+# Tela do troika: do modo comando (A50) para o modo vídeo
+
+Escrito em 2026-12-27, só com leitura de código e do device tree salvo. **Nada foi compilado, gravado nem
+testado no aparelho**, e nenhum driver foi alterado.
+
+## Resumo
+- A Motorola deixa o DECON **rodando em modo vídeo** com a imagem do bootloader na tela. Em modo vídeo ele lê a
+  memória sem parar, então **escrever no framebuffer já aparece na tela**, sem driver nenhum.
+- O que no port impede o troika não é o TE em si: é o endereço e o tamanho do framebuffer fixos no A50 e um
+  teste que recusa qualquer DECON que não esteja em modo comando.
+- Recomendação: **framebuffer do bootloader primeiro, `fb_flip` adaptado depois**, sem inicializar DECON nem
+  DSIM por conta própria.
+
+## O que o bootloader já entrega
+| Fato | Fonte | Certeza |
+|---|---|---|
+| `decon_f` 0x148B0000: `psr_mode=0` (vídeo), `trig_mode=0`, `dsi_mode=0`, `max_win=4` | DT vivo | lido |
+| `dsim` 0x148E0000: `ddi_id=0x01047291` = HX83112A (no kernel de referência, `dsim_drv.c`) | DT vivo | lido |
+| `lcd_info` do DT aponta para o nó `nt36672a`; o kernel Linux troca pelo nó do `ddi_id` | DT vivo, `dsim_parse_lcd_info` | lido |
+| Região `bootloader_fb` 0xEC000000 + 64 MB (`memory-region` do DSIM) | DT vivo | lido; o **início do desenho** dentro dela não foi confirmado |
+| Splash ligado (`cont-splash-enabled`), ARGB8888, `hix83112a_displayon` | textos de `bootloader_a.img` | indício forte |
+| O Linux não reinicializa o DECON já rodando (`decon_reg_init already called by BOOTLOADER`) | `cal_9610/decon_reg.c` | lido |
+| SysMMU do DPU (0x14820000) desligado: o IDMA usa endereço físico | o Linux mapeia a região 1:1 (`dsim_acquire_fb_resource`) | inferido |
+| Passo de linha de 4320 bytes (1080 x 4) | suposição pelo A50 | não verificado |
+
+Painel (nó `hix83112a`): 1080x2520, 55 Hz, 4 lanes, HS 1284 MHz. `h-porch <18 34 8>` é hbp, hfp, hsa;
+`v-porch <5 27 5>` é vbp, vfp, vsa. Total 1140 x 2557, 160,3 MHz de pixel, cerca de 962 Mbit/s por lane em média
+(o DSIM usa burst a 1284). A leitura contínua da tela custa cerca de 600 MB/s de DRAM (10 886 400 bytes a 55 Hz).
+
+## Modo comando x modo vídeo no código
+| | A50 (EA8076, comando) | troika (HX83112A, vídeo) |
+|---|---|---|
+| Quem segura a imagem | a GRAM do painel | a DRAM: o DECON relê todo refresh |
+| Início do frame | TE + gatilho (`HW_SW_TRIG_CONTROL`) | contínuo, sem TE nem gatilho |
+| Troca de buffer | vale no próximo TE | vale no próximo vsync |
+| Parar o DECON ou o DSIM | a última imagem fica | a tela perde o sinal |
+
+### `core/drivers/gpu/hakios.exynos_dpu.c`
+- `hakios_scanout_probe()`: o caminho do A50 só é escolhido com `fb_phys == 0xCA000000`, 1080x2340. Com o
+  framebuffer do troika cai no teste do S9 e é recusado. É seguro: os frames vão direto para o framebuffer.
+- `probe9610()`: recusa se `!(gc & GC_CMD_MODE)`. **É o bloqueio do modo vídeo.** O resto serve: os quatro IDMA
+  (`dma9610_pa`, 0x14881000 a 0x14884000) batem com os nós `dpp` do DT do troika, e o bloco certo é achado pelo
+  endereço e tamanho que ele lê.
+- `hakios_scanout_flip()` / `hakios_scanout_latched()`: escrevem `IDMA_BASE_Y` e pedem `SHADOW_REG_UPDATE_REQ`,
+  sem tocar no gatilho. Em vídeo o pedido é atendido no vsync, como no kernel de referência
+  (`decon_reg_set_trigger` sai sem fazer nada em `DECON_VIDEO_MODE`). Não deve precisar mudar.
+- `hakios_scanout_attach()`: o ramo `soc9610` já assume linhas de `width * 4`. Serve.
+- `hakios_scanout_memory()`: devolve 0xD4000000, a área do S9, também no A50. No troika, usar a própria
+  `bootloader_fb`: o buffer 0 é o do bootloader e os dois extras vêm depois dele (passo 0xA70000, 3 buffers cabem
+  em 32 MB dos 64 MB).
+
+### `core/xnu/files/iokit/Kernel/MiniIOMobileFramebuffer.cpp`
+- Desenho no framebuffer de boot e `scanSetup/scanBegin/scanEnd/scanLatch`: não dependem de TE. A espera do flip
+  é por sondagem, com limite de 100 ms (`FLIP_STUCK_MS`), folgado para 18,2 ms de frame.
+- `kFBRefreshHz` é 60: passar `fb_hz=55`. O A50 usa `fb_ca_hz=120`; no troika começar sem ele.
+- Sem flip há rasgo (tearing), como no A50 sem `fb_flip`.
+
+### `core/drivers/gpu/hakios.ea8076.c` e `hakios.backlight.cpp`
+- **Não usar `ea8076=1` no troika**: manda chaves Samsung (`F0 5A 5A`) para um painel Himax.
+- `dsim_packet()` e o registro em `hakios_panel_register[_power]` podem ser reaproveitados. O kernel de referência
+  manda comandos em modo vídeo pela mesma FIFO (`dsim_write_data`), sem tratamento especial.
+- Brilho no HX83112A: DCS `51` com 2 bytes, `v = nivel * 16 + 15`, sem chave (`hix83112a_mipi_lcd.c`).
+- Há ainda um controlador de luz de fundo `backlight_i2c@36` (LM36923, há um SGM37603A compatível no mesmo
+  diretório) em hsi2c 0x11D10000, em modo PWM. Provavelmente o `51` gera o PWM e o brilho funciona sem I2C.
+  Não verificado.
+- Apagar a tela: o A50 manda `28`, `10` e acorda com `11`, `29`. No LCD é preciso confirmar que a luz de fundo
+  apaga (mandar `51 00 00` antes) e que o painel volta sem a tabela de inicialização de
+  `hix83112a_lcd_ctrl.c` (`hix83112a_lcd_init`). O chip também é o do toque (TDDI), então o sleep pode afetar o
+  toque. Nada disso foi testado.
+
+### `core/devices/a50/soc/shim/shim.c` e `core/xnuloader/loader.c`
+Fora do driver de tela, mas sem isto o troika não chega a desenhar:
+- `find_framebuffer()`: o DT do troika não traz `s3cfb.bootloaderfb=`, e `is_a50()` testa só
+  `samsung,exynos9610`, que o troika também tem. O shim usaria 0xCA000000 1080x2340 e **limparia RAM comum**
+  (`stage(0)`). Já existe a saída sem mudar código: `scion.fb=0xec000000,1080,2520,4320` na linha de comando,
+  **se** o bootloader da Motorola repassar a linha da imagem para `/chosen/bootargs` (não verificado; o seguro é
+  o port do troika trocar os valores fixos).
+- `loader.c`: o troika casa com `platform_a50` pelo `compatible` (`platform_from_fdt`). Precisa de plataforma
+  própria: `fb_base` 0xEC000000, `keep_out` 0xEC000000 + 0x4000000 (para o XNU não usar a memória que o DECON
+  lê) e o log em 0xF9C10000.
+
+## Proporção da imagem
+A50: 1080x2340, a mesma proporção do iPhone X (1125x2436). Troika: 1080x2520, **7,8% mais alto**. A imagem deve
+sair esticada na vertical. Para corrigir: desenhar 1080x2338 centrado, com faixas pretas de 91 linhas (o
+`fb_aspect` que existe é só do caminho `fb_dpp` do S9). Pode ficar para depois.
+
+## Opções
+| Opção | Mudança | A favor | Contra |
+|---|---|---|---|
+| A. Só o framebuffer do bootloader | shim e loader | nenhum registrador do display é escrito; prova endereço, passo e cor | rasgo; sem brilho nem apagar |
+| B. A + `fb_flip` adaptado | `probe9610` e a memória dos buffers | sem rasgo; reaproveita quase tudo | depende de A e do log do probe |
+| C. Inicializar DECON/DSIM/painel | driver novo grande (clocks, D-PHY, sequência Himax) | independe do bootloader | caro e arriscado, sem ganho agora |
+
+**Recomendada: A e depois B**, com um `hakios.hx83112a.c` (brilho e apagar, nos moldes do `ea8076.c`) em seguida.
+C só se o painel não voltar do sleep sem a inicialização completa, e mesmo então basta a sequência DCS, não o
+DECON.
+
+## Passos, cada um com o que confirma
+1. **A**: `fastboot boot` com o framebuffer acima. Confirma: imagem reta (passo certo), cores certas, inteira.
+   Imagem inclinada indica outro passo; nada na tela pede conferir o endereço.
+2. **Probe só de leitura**: em `probe9610`, aceitar o framebuffer do troika e registrar `GLOBAL_CONTROL` (bit 8 = 0,
+   bit 4 = 1), `DATA_PATH_CONTROL_0/1`, o `IDMA_BASE_Y`/`IMG_SIZE` dos quatro IDMA e `FRAME_COUNT` lido duas vezes
+   com 1 s (esperado cerca de 55). O probe atual faz uma escrita de teste em `IDMA_BASE_Y` (o mesmo valor); no
+   primeiro run, tirar essa escrita.
+3. **B**: `fb_flip=1`. Confirma: sem rasgo, sem `a flip not taken in 100 ms`, sem underrun no DSIM.
+4. Brilho (`51`), depois apagar e acender.
+
+## Riscos
+- Underrun: em vídeo, se algo baixar o clock da memória ou da interconexão, a tela falha na hora. Não mexer em
+  clocks do DPU/MIF sem olhar isso.
+- Domínio de energia `pd-dispaud` e clocks do display ficam como o bootloader deixou (no Android, o
+  `clk_ignore_unused` da linha de comando). Um driver novo do port não deve desligá-los.
+
+## Fontes
+- DT vivo (`troika/partitions/live-fdt.dtb`, fora do repositório) e textos de `bootloader_a.img`.
+- [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610), branch `twelve`,
+  commit `87c931b`: `arch/arm64/boot/dts/exynos/exynos9610-display-lcd.dtsi`,
+  `drivers/video/fbdev/exynos/dpu20/` e `drivers/video/backlight/lm36923.c`. GPL: lido pelos fatos, nada copiado.
