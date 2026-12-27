@@ -35,6 +35,10 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
    Não usar o instalador do A50 (INSTALL.md): é de outro aparelho. O do troika está em [INSTALACAO.md](INSTALACAO.md)
    (ainda não usado no aparelho).
 2. Armazenamento, toque, GPU, Wi-Fi; depois bateria e áudio.
+3. Depois de armazenamento e toque: usar os 4 GB de RAM. O XNU usa só 2 GB (o banco alto, 0x880000000), porque só
+   aceita uma faixa contínua; não há argumento de boot que resolva. Os outros 2 GB estão em três pedaços abaixo de
+   4 GB (968, 512 e 499 MiB), separados do banco alto por um vão grande. Exige mudar o gerenciamento de memória
+   (pmap) do kernel. O A50 tem o mesmo limite.
 
 Não verificado: se o shim inicia pelo bootloader da Motorola, onde ele desenha no framebuffer, e se a
 imagem do sistema cabe em `system` (3 GB).
