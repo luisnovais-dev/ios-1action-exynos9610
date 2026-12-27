@@ -21,8 +21,13 @@ No Android depois da 2ª: `/sys/fs/pstore/console-ramoops-0` não tem texto da s
 anterior). Isso **não prova** que a sonda não rodou: a zona do console pode não ser o início de 0xF9C10000.
 `ro.boot.bootreason=reboot` não ajuda a distinguir.
 
+## Observação posterior
+O usuário confirmou que **a sonda apareceu na tela** por menos de 1 s nas tentativas (sem foto nem vídeo).
+Portanto o bootloader aceita o pacote e o código roda; não se sabe o que exatamente foi desenhado.
+O teste de controle com o kernel de fábrica deixa de ser necessário.
+
+Próximo: variante `out/min.Image` (`-DMIN`): sem leituras dos registradores do display e recarregando
+os dois watchdogs durante a espera. Se ficar 60 s, a causa é uma dessas duas coisas. **Ainda não rodou.**
+
 ## O que se sabe e o que falta
-- O bootloader aceita a imagem, mas o relatório esperado (60 s) não acontece. Causa **desconhecida**.
-- Falta: conferir a gravação em câmera lenta (alguma cor ou faixa?).
-- Teste de controle sugerido: empacotar o kernel de fábrica com o mesmo `pack.py` e iniciar pela RAM. Se o
-  Android subir, o empacotamento está certo e o problema está no código ou na carga da sonda.
+- O reinício antecipado continua com causa **desconhecida**.

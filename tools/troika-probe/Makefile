@@ -12,7 +12,7 @@ all: out/probe.Image
 
 out/%.elf: probe.c start.S probe.ld $(FONT)/font8x8.h
 	@mkdir -p out
-	$(CC) $(CFLAGS) $(if $(filter qemu,$*),-DQEMU) -c probe.c -o out/$*.o
+	$(CC) $(CFLAGS) $(if $(filter qemu,$*),-DQEMU) $(if $(filter min,$*),-DMIN) -c probe.c -o out/$*.o
 	$(CC) $(CFLAGS) -c start.S -o out/$*-start.o
 	$(LD) -T probe.ld out/$*-start.o out/$*.o -o $@
 

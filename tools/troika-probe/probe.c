@@ -4,6 +4,7 @@
  * command line, watchdogs, display DMA), keeps a copy in the pstore RAM region, and restarts after 60 seconds.
  * The idea of a probe before XNU comes from wardevsa/ios-a5xelte (herolte) and orhunnx/ios-a5xelte; the code is new.
  *
+ * -DMIN: no display register reads, and both watchdog counters are reloaded while waiting (to isolate an early reset).
  * -DQEMU: for QEMU's virt machine; prints to its PL011 and touches no Exynos register.
  */
 #include <stdint.h>
@@ -154,8 +155,12 @@ static void wait_and_restart(void)
 	for (int s = WAIT_S; s > 0; s--) {
 		fill(FB_BASE, 8, 100, 400, 8 * SCALE, 0xff000000);
 		fill(FB_BASE, 8, 100, s * 6, 8 * SCALE, 0xff00ff00);
-		while (SYSREG(cntpct_el0) - t < (uint64_t)(WAIT_S - s + 1) * f)
-			;
+		while (SYSREG(cntpct_el0) - t < (uint64_t)(WAIT_S - s + 1) * f) {
+#if defined(MIN) && !defined(QEMU)
+			wr32(WDT_CL0 + 8, 0xffff);     /* WTCNT */
+			wr32(WDT_CL1 + 8, 0xffff);
+#endif
+		}
 	}
 	puts_("restarting\n");
 #ifndef QEMU
@@ -210,7 +215,7 @@ void probe_main(const uint8_t *fdt, uint64_t load)
 	line("WTCON cluster1: ", w1);
 #endif
 	chosen(fdt);
-#ifndef QEMU
+#if !defined(QEMU) && !defined(MIN)
 	/* last: if a display block is not clocked, the read faults and everything above is already on screen */
 	puts_("display DMA (read only):\n");
 	for (uint64_t a = 0x14881040; a <= 0x14884040; a += 0x1000)
