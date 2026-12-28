@@ -153,7 +153,7 @@ ufs: native: speed: the last 30 s: read 68.9 MB/s (1973 MB), written 0.0 MB/s (0
 [    5.539455]: pe_arm_init_debug: failed to find cpu-debug-interface
 [    5.539482]: gic: v2, distributor 0xfffffff0b14e5000, CPU interface 0xfffffff0b14ea000, cpu 0 is interface 0, virtual timer on PPI 27
 [    5.539497]: gic: v2, cpu 0: ISENABLER0 0x48007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = -1
-[    5.539563]: Darwin Kernel Version 22.5.0: Sun Dec 27 23:42:36 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[    5.539563]: Darwin Kernel Version 22.5.0: Sun Dec 27 23:42:36 -03 2026; builder:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
 [    5.562671]: pmap_startup() init/release time: 20927 microsec
 [    5.562698]: pmap_startup() delayed init/release of 0 pages
 [    5.562719]: vm_page_bootstrap: 126245 free pages, 4827 wired pages, (up to 0 of which are delayed free)

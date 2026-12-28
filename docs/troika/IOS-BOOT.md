@@ -11,7 +11,9 @@ Do log do 2º boot:
     [Backlight] Setting CoreBrightness backlight factor:1.000000 with fade duration:0.185000
     [SystemShell] System shell "com.apple.springboard" finished startup after 38.07s.
 
-## Tela inicial (observação do usuário, por foto não publicada)
+## Tela inicial (observação do usuário)
+
+<img src="img/ios-home.jpg" alt="Tela inicial do iOS 16.5 no Motorola One Action" width="280">
 
 | Visto | |
 |---|---|

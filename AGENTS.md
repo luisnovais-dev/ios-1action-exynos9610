@@ -4,7 +4,8 @@ Este fork porta o iOS 16.5 (XNU) para o **Motorola One Action** (`troika`, Exyno
 UEFI**. Deriva do port do Galaxy A50 e do HakiOS (créditos no [README](README.md)).
 
 *English: this fork ports to a non-Qualcomm, non-UEFI phone. XNU has run on the device with our own `hello` program as PID 1 (not Apple's
-`launchd`); iOS itself has not been booted on it. Docs under `docs/troika/` are in Portuguese.*
+`launchd`); iOS 16.5 has booted to the home screen on it (one core, software rendering,
+no touch, `/var` in RAM). Docs under `docs/troika/` are in Portuguese.*
 
 ## Leia nesta ordem
 

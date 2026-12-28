@@ -179,7 +179,7 @@ kern.hakios.thermal_hottest=2
 [    5.119134]: pe_arm_init_debug: failed to find cpu-debug-interface
 [    5.119162]: gic: v2, distributor 0xfffffff0a1ae5000, CPU interface 0xfffffff0a1aea000, cpu 0 is interface 0, virtual timer on PPI 27
 [    5.119178]: gic: v2, cpu 0: ISENABLER0 0x48007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
-[    5.119243]: Darwin Kernel Version 22.5.0: Sun Dec 27 23:12:02 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[    5.119243]: Darwin Kernel Version 22.5.0: Sun Dec 27 23:12:02 -03 2026; builder:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
 [    5.142336]: pmap_startup() init/release time: 20915 microsec
 [    5.142362]: pmap_startup() delayed init/release of 0 pages
 [    5.142382]: vm_page_bootstrap: 126246 free pages, 4826 wired pages, (up to 0 of which are delayed free)
@@ -451,7 +451,7 @@ Boot args: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-ged7
 Memory ID: 0x0
 OS release type: Not set yet
 OS version: Not set yet
-Kernel version: Darwin Kernel Version 22.5.0: Sun Dec 27 23:12:02 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+Kernel version: Darwin Kernel Version 22.5.0: Sun Dec 27 23:12:02 -03 2026; builder:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
 Kernel UUID: 1F584058-8E8A-3CFF-B3BE-A2897DED9088
 Boot session UUID: 697BF528-C591-4172-BD4D-D3F0173CBBF8
 iBoot version: iBoot-8422.100.650
