@@ -47,6 +47,7 @@
 #include <sys/systm.h>
 
 #include "MiniIOSurface.h"
+#include "hakios.mali_host_sync.h"
 #include "hakios.mali_cpu_cache.h"
 #include <pexpert/pexpert.h>
 
@@ -389,6 +390,7 @@ class HakiosMaliUserClient : public IOUserClient
 	struct mali_buffer *    fBuffers;               /* handle n is fBuffers[n - 1] */
 	uint32_t                fNextBuffer;
 	uint32_t                fSubmits, fFailed, fRequests;
+	task_t                  fTask;                  /* the task that opened the client */
 
 	struct mali_buffer * buffer(uint32_t handle);
 	void freeBuffer(struct mali_buffer * b);
@@ -398,6 +400,8 @@ class HakiosMaliUserClient : public IOUserClient
 	IOReturn surfaceBuffer(struct mali_surface * request);
 
 public:
+	virtual bool initWithTask(task_t owningTask, void * securityID, UInt32 type,
+	    OSDictionary * properties) APPLE_KEXT_OVERRIDE;
 	virtual bool start(IOService * provider) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn clientClose(void) APPLE_KEXT_OVERRIDE;
 	virtual void free(void) APPLE_KEXT_OVERRIDE;
@@ -407,6 +411,16 @@ public:
 };
 
 OSDefineMetaClassAndStructors(HakiosMaliUserClient, IOUserClient);
+
+bool
+HakiosMaliUserClient::initWithTask(task_t owningTask, void * securityID, UInt32 type, OSDictionary * properties)
+{
+	if (!IOUserClient::initWithTask(owningTask, securityID, type, properties)) {
+		return false;
+	}
+	fTask = owningTask;     /* compared, never dereferenced: no reference taken */
+	return true;
+}
 
 bool
 HakiosMaliUserClient::start(IOService * provider)
@@ -660,6 +674,7 @@ HakiosMaliUserClient::externalMethod(uint32_t selector, IOExternalMethodArgument
 		struct mali_surface surface;
 		struct mali_wait waitseq;
 		struct mali_surface_seq sseq;
+		struct hakios_mali_host_sync hostSync;
 	} r;
 	size_t size = args->structureInputSize;
 	struct mali_buffer * b;
@@ -670,6 +685,10 @@ HakiosMaliUserClient::externalMethod(uint32_t selector, IOExternalMethodArgument
 	}
 	if (!hakios_mali_ready()) {
 		return kIOReturnNotReady;
+	}
+	if (selector == HAKIOS_MALI_HOST_SYNC_SELECTOR &&
+	    (size != sizeof(r.hostSync) || current_task() != fTask)) {
+		return kIOReturnBadArgument;
 	}
 	bzero(&r, sizeof(r));
 	memcpy(&r, args->structureInput, size);
@@ -710,6 +729,28 @@ HakiosMaliUserClient::externalMethod(uint32_t selector, IOExternalMethodArgument
 		IOLog("HakiosMali: request %#x, %zu bytes\n", selector, size);
 	}
 	switch (selector) {
+	case HAKIOS_MALI_HOST_SYNC_SELECTOR: {
+		/* No user pointer is accepted: buffer() resolves only this client's BOs.
+		 * The kernel alias covers the cached IOSurface pages and reaches PoC in
+		 * one call, rather than one EL0 cache-op trap per cache line. Explicit
+		 * requests remain real even when legacy mali_flush=0 diagnostics are on. */
+		if (hakios_mali_host_sync_query(&r.hostSync)) break;
+		b = buffer(r.hostSync.handle);
+		if (!b || !b->surface || !b->surface->kpixels) {
+			ret = b ? kIOReturnUnsupported : kIOReturnNotFound;
+			break;
+		}
+		MiniIOSurface *surface = b->surface;
+		if (!hakios_mali_host_sync_range(&r.hostSync, surface->info.allocSize)) {
+			ret = kIOReturnBadArgument;
+			break;
+		}
+		if (r.hostSync.length && !surface->scanPhys) {
+			FlushPoC_DcacheRegion((vm_offset_t)surface->kpixels + r.hostSync.offset,
+			    (size_t)r.hostSync.length);
+		}
+		break;
+	}
 	case kPanfrostGetParam:
 		if (!hakios_mali_parameter(r.param.param, &r.param.value)) {
 			ret = kIOReturnBadArgument;
