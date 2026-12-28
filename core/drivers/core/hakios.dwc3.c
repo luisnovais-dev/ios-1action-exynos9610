@@ -1571,7 +1571,6 @@ core_init(void)
 		v |= GUSB2_SUSPHY;
 	}
 	wr(GUSB2PHYCFG, v);
-
 	/* GCTL: device mode; SOFITPSYNC for the same quirk (core.c:921) */
 	v = rd(GCTL) & ~(GCTL_SCALEDOWN_MASK | GCTL_PRTCAPDIR_MASK);
 	wr(GCTL, v | GCTL_PRTCAP_DEVICE | GCTL_SOFITPSYNC);
@@ -1679,6 +1678,13 @@ bring_up(void)
 	say("usb: 3: at %#llx; resetting the core and setting it up as a device (%s speed), pull-up off\n", dma_pa,
 	    full_speed ? "full" : "high");
 	if ((e = core_init()) != 0) {
+		say_dwc3("at the failure");
+		if (glue->phy_state != NULL) {
+			char st[120];
+
+			glue->phy_state(st, sizeof(st));
+			say("usb: 3: PHY at the failure: %s\n", st);
+		}
 		say("usb: 3: failed (%d); off\n", e);
 		return false;
 	}
