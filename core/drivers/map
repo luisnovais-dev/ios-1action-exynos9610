@@ -66,6 +66,8 @@ power    bsd/dev/hakios.battery.c
 power    iokit/Kernel/hakios.battery.cpp
 power    bsd/dev/hakios.max77705.c
 power    bsd/dev/hakios.sm5713.c
+power    bsd/dev/hakios.s2mu106.c
+power    bsd/dev/hakios.s2mu106_conv.h
 power    bsd/dev/hakios.exynos_cpufreq.c
 power    bsd/dev/hakios.a50_tmu.c
 power    bsd/dev/hakios.exynos_tmu.c

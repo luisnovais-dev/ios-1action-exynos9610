@@ -1,0 +1,68 @@
+# Bateria: medidor do S2MU106
+
+Driver: `core/drivers/power/hakios.s2mu106.c` (contas em `hakios.s2mu106_conv.h`, teste no computador em
+`core/tools/s2mu106-conv-test.sh`). Em 2026-12-27 o teste passou e o kernel do troika compilou com o driver.
+**Nada dele rodou no aparelho.**
+
+## O que faz e o que não faz
+Lê o medidor (0x3B em `i2c@13830000`, pinos gpp0-0 SDA e gpp0-1 SCL, pelo device tree do aparelho) a cada 5 s e
+entrega a `hakios_battery_report()`, que publica `kern.hakios.battery_*` e a fonte de energia `HakiosBattery`.
+
+- **Somente leitura.** Nada de carga. Não toca no gpa2-1 (IRQ do chip).
+- Escreve só o necessário para usar o barramento (função dos pinos gpp0-0/1 e registradores do I2C_0).
+- Uma exceção, **desligada por padrão**: `s2mu106_temp=1` escreve o seletor de saída do medidor (registrador 0x0C),
+  lê a temperatura e devolve o valor anterior.
+
+| Valor | Registrador | Conta |
+|---|---|---|
+| tensão | 0x04 | `r * 1000 / 8192` mV |
+| corrente | 0x06, com sinal | `r * 1000 / 4096` mA; no chip negativo é carregando, no driver é invertido (positivo = carregando) |
+| nível | 0x08, com sinal | `r * 100 / 16384` %, limitado a 0..100 |
+| temperatura do chip | 0x0A com 0x0C = 0x18, com sinal | `r / 256` °C |
+
+Os fatos vêm de `drivers/power/supply/s2mu106_fuelgauge.c` do kernel da Motorola
+([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), `twelve`), lido e não copiado.
+
+### Limites conhecidos
+- **A temperatura não é a da célula.** O Android usa o termistor da bateria (`battery_thermistor`, canal 1 do ADC
+  do SoC, NCP15XH103), que este driver não lê. O que sai aqui é o sensor interno do S2MU106. Sem ele, o valor é
+  -273 (desconhecido). Não usar como proteção térmica.
+- **Cabo:** o detector (MUIC) não é lido. "Carregando" significa corrente entrando acima de 10 mA; bateria cheia no
+  cabo aparece como sem carregador.
+- **Nível:** é o cru do medidor. O Android aplica compensações por temperatura e aprendizado de capacidade; o número
+  pode diferir alguns pontos. O driver não carrega a tabela da bateria nem reinicia o medidor.
+- Capacidade em mAh e ciclos não são informados.
+
+## Primeiro teste
+Antes, anotar no Android ou no TWRP o nível, a tensão e se há cabo (no TWRP:
+`cat /sys/class/power_supply/battery/{capacity,voltage_now,current_now,temp}`, se existirem). Depois, só pela RAM
+(como em [BOOT.md](BOOT.md), nunca `fastboot flash`):
+
+    cd core
+    make loader-open && make troika_defconfig && LC_ALL=C make kernel
+    make hello SHELL=/bin/bash
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img \
+        cpus=1 tmu9610=3 tmu_log=5 s2mu106=1 s2mu106_steps=4
+    fastboot boot xnu-troika.img
+
+Argumentos dados ao `mkimage.sh` substituem os do defconfig, por isso o `tmu9610=3`. `s2mu106_steps=4` pergunta uma
+vez e para. Ler as linhas `s2mu106:` na tela ou depois no `console-ramoops-0` pelo TWRP.
+
+| Linha | Esperado |
+|---|---|
+| `step 1` | `IICSTAT` sem o bit 0x20 (barramento livre) |
+| `step 2`, `gpp0 CON now` | os dois nibbles de baixo em `2` |
+| `selector 0x0C ..., 0x1E ..., 0x1F ...` | o chip respondeu. `0x1E 0x3` e `0x1F 0`: medidor não reiniciado desde a configuração |
+| `now: NN.NN%, NNNN mV, N mA` | nível perto do anotado; 3400 a 4450 mV |
+
+Se os três valores baterem, rodar sem `s2mu106_steps` (leitura a cada 5 s) e conferir o **sinal da corrente**: sem
+cabo tem de sair negativa; com cabo de carga, positiva e `charging`. Por fim, `s2mu106_temp=1`: esperar uma linha
+`the chip at ... C` entre a temperatura ambiente e uns 45 °C.
+
+| O que se vê | O que quer dizer |
+|---|---|
+| `does not answer (step 2 ...)` | sem ACK: endereço ou pinos; guardar o log |
+| `step 5 failed` (tempo esgotado) | I2C_0 sem clock |
+| `step 1 failed` | barramento preso: rodar `s2mu106_steps=2` e guardar |
+| `no usable reading` | respondeu com números impossíveis; guardar os valores crus |
+| `selector 0x0C could not be put back` | anotar; o driver para de escrever. Um reinício completo restaura o estado |
