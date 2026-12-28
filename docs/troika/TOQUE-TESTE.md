@@ -89,3 +89,11 @@ A única leitura ruim guardada (14,9 s, levantar do primeiro toque):
 | `himax_lift=1`, `himax_bad=N` | cauda vazia solta os dedos; quantas leituras ruins diferentes mostrar (8) |
 
 Dedo parado não gera MOVE repetido. Com dedo na tela e 1 s sem relatório bom, o driver solta todos os dedos.
+
+## Toques publicados (23:13): **passou**
+Imagem `f4dc815cea03b457002026cf5b60d49df7f501151d3c243cd2befb985f736c40` (`cpus=1 himax=1 himax_trace=40`).
+[Log](logs/2026-12-27-toque-2-console.log).
+
+- `step 6: ... publishing to /dev/hakios-touch`; cinco dedos (0 a 4) lidos juntos.
+- `--- 5 fingers held on the screen for 1500 ms: back to the loader ---`: o aparelho voltou.
+- Isso prova a publicação na fila, **não** que o iOS receba os toques.
