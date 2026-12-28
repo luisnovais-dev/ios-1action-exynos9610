@@ -1,0 +1,78 @@
+a50_tmu: 0=45.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 9 rates, 6 s each, stop at 75 C; BUCK5 581250 uV, the GPU counts 260 MHz, 47.0 C
+mali: climb: rate 1 of 9: 338 MHz at 581250 uV
+mali: 8: PLL_G3D to 338 MHz (M 104, P 4, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa0680411: M 104, P 4, S 1, 338.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 338 MHz set; the GPU counts 338 MHz
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 338 MHz: held after 178727 jobs, 47.0 C
+mali: climb: rate 2 of 9: 385 MHz at 587500 uV
+mali: climb: ACPM: BUCK5 OUT = 0x2e (587500 uV)
+mali: 8: PLL_G3D to 385 MHz (M 385, P 13, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 1950, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa1810d11: M 385, P 13, S 1, 385.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 385 MHz set; the GPU counts 385 MHz
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 385 MHz: held after 184309 jobs, 48.0 C
+mali: climb: rate 3 of 9: 455 MHz at 612500 uV
+mali: climb: ACPM: BUCK5 OUT = 0x32 (612500 uV)
+mali: 8: PLL_G3D to 455 MHz (M 140, P 4, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa08c0411: M 140, P 4, S 1, 455.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 455 MHz set; the GPU counts 455 MHz
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 455 MHz: held after 191600 jobs, 47.0 C
+mali: climb: rate 4 of 9: 572 MHz at 656250 uV
+mali: climb: ACPM: BUCK5 OUT = 0x39 (656250 uV)
+mali: 8: PLL_G3D to 572 MHz (M 176, P 4, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa0b00411: M 176, P 4, S 1, 572.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 572 MHz set; the GPU counts 572 MHz
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 572 MHz: held after 206100 jobs, 47.0 C
+mali: climb: rate 5 of 9: 683 MHz at 700000 uV
+mali: climb: ACPM: BUCK5 OUT = 0x40 (700000 uV)
+mali: 8: PLL_G3D to 683 MHz (M 315, P 12, S 0): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 1800, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa13b0c10: M 315, P 12, S 0, 682.500 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 683 MHz set; the GPU counts 682 MHz
+a50_tmu: 0=46.6 1=45.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 683 MHz: held after 213700 jobs, 47.0 C
+mali: climb: rate 6 of 9: 764 MHz at 743750 uV
+mali: climb: ACPM: BUCK5 OUT = 0x47 (743750 uV)
+mali: 8: PLL_G3D to 764 MHz (M 382, P 13, S 0): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 1950, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa17e0d10: M 382, P 13, S 0, 764.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 764 MHz set; the GPU counts 764 MHz
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 764 MHz: held after 217676 jobs, 47.0 C
+mali: climb: rate 7 of 9: 839 MHz at 781250 uV
+mali: climb: ACPM: BUCK5 OUT = 0x4d (781250 uV)
+mali: 8: PLL_G3D to 839 MHz (M 387, P 12, S 0): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 1800, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa1830c10: M 387, P 12, S 0, 838.500 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 839 MHz set; the GPU counts 838 MHz
+a50_tmu: 0=46.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+mali: climb: 839 MHz: held after 220533 jobs, 47.0 C
+mali: climb: rate 8 of 9: 949 MHz at 856250 uV
+mali: climb: ACPM: BUCK5 OUT = 0x59 (856250 uV)
+mali: 8: PLL_G3D to 949 MHz (M 146, P 4, S 0): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa0920410: M 146, P 4, S 0, 949.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 949 MHz set; the GPU counts 949 MHz
+a50_tmu: 0=47.6 1=44.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.6
+mali: climb: 949 MHz: held after 223900 jobs, 47.0 C
+mali: climb: rate 9 of 9: 1053 MHz at 950000 uV
+mali: climb: ACPM: BUCK5 OUT = 0x68 (950000 uV)
+mali: 8: PLL_G3D to 1053 MHz (M 486, P 12, S 0): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 1800, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa1e60c10: M 486, P 12, S 0, 1053.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 1053 MHz set; the GPU counts 1053 MHz
+a50_tmu: 0=47.6 1=45.6 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.6
+mali: climb: 1053 MHz: held after 226577 jobs, 47.6 C
+mali: 8: PLL_G3D to 260 MHz (M 160, P 4, S 2): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa0a00412: M 160, P 4, S 2, 260.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: ACPM: BUCK5 OUT = 0x2d (581250 uV)
+mali: climb: back at 260 MHz; BUCK5 581250 uV, the GPU counts 260 MHz
+mali: came up to step 9 of 9: the GPU is there for programs (HakiosMali)
+a50_tmu: 0=46.6 1=44.6 2=46.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 46.6
+a50_tmu: 0=45.6 1=44.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
+a50_tmu: 0=45.6 1=43.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
+a50_tmu: 0=45.6 1=43.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
+a50_tmu: 0=45.6 1=44.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
+a50_tmu: 0=45.6 1=43.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
+a50_tmu: 0=45.6 1=43.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
+a50_tmu: 0=45.6 1=43.6 2=45.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 45.6
