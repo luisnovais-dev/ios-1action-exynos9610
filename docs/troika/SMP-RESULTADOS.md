@@ -11,3 +11,13 @@ bootcpu=4 psci_low=0xDA400000 tmu9610=3`.
 
 - Carga de cerca de 90 s; não prova estabilidade em uso longo. A parada a 95 °C não foi alcançada.
 - O vigia do loader funciona no aparelho.
+
+## UFS com 7 núcleos (23:50), só leitura: passou
+Imagem `a0689c17ca472249…`. [Log](logs/2026-12-27-ufs7-console.log). Mesmo FNV da referência, GPT certa, 42 partições,
+`userdata` igual; `0 writes`, 0 erros; `pid 1 exited`; máx. 42,7 °C. Escrita com vários núcleos não testada.
+
+## `small_cores_after=0` (23:52): passou
+Imagem `7a1d6cdc010544cc…`. [Log](logs/2026-12-27-sca0-console.log). `7 of 7 processors are running` aos 6,0 s (antes,
+4 de 7 até os 33 s); `pid 1 exited` aos 96 s. Uma execução só.
+
+Kernel da pasta `integracao` (fc1600e). O padrão (`cpus=1`) não foi alterado.
