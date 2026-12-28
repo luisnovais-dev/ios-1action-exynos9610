@@ -62,5 +62,6 @@ não escrever nada. O que acontece sem o watchdog limpo e fora da faixa de tempe
 - **Leitura pelas fórmulas acima, não conferida:** `0x1D=0x3c` é tensão final de 4200 mV, o que explicaria o "cheio" em
   4198 mV; `0x19=0x2e` seria limite de entrada de 1200 mA, acima dos 500 mA de porta de computador.
 - Tirar e recolocar o cabo: **inconclusivo**. O Mac viu a porta sumir e voltar (24 s), e menos de 1 minuto depois o
-  aparelho estava no fastboot, antes dos 600 s. O log desse boot não foi lido; a causa não se sabe.
+  aparelho estava no fastboot, antes dos 600 s. O mantenedor confirmou que ele **reiniciou sozinho**, sem tocar em
+  botão. O log desse boot não foi lido; a causa não se sabe (um boot só, não repetido).
 - A temperatura da bateria não é lida por nenhum software nosso.
