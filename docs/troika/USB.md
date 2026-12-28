@@ -1,10 +1,12 @@
 # Log do kernel pela USB (serial CDC-ACM), lido no Mac
 
-Estado em 2026-12-28: **o passo 3 passa no aparelho** (teste D, [log](logs/2026-12-28-usbD-console.log):
-`2a: PMU +0x704 00000000 -> 00010003`, `3: reset done`, `DWC3 set up`). Passos 4 e 5 (enumerar e enviar o log) ainda
-não rodaram com a correção. Desligado sem `usb_gadget=N`.
+Estado em 2026-12-28: **funciona no aparelho**. Com `usb_gadget=5` o celular enumera como `1209:0001`, vira
+`/dev/ttyACM0` no Linux e envia o log do kernel ([teste E](logs/2026-12-28-usbE-serial.log)). Desligado sem
+`usb_gadget=N`.
 
-**Próximo teste (E):** `usb_gadget=5`, com o cabo no computador que vai ler.
+A captura do teste E começa depois da abertura da porta, não na primeira linha do boot. Para pedir o log desde o
+começo, mande `log` ao console: `echo log | sudo tee /dev/ttyACM0`. No Linux, leia com
+`sudo sh -c 'stty -F /dev/ttyACM0 raw -echo; cat /dev/ttyACM0'`.
 
 ## A causa e o teste D
 
