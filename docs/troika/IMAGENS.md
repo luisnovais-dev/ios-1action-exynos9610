@@ -114,8 +114,8 @@ Espaço: cerca de 6,2 GB do IPSW, até 8 GB durante a extração e mais uns 5 GB
 ### Em aberto
 
 - Se o `7zz` do macOS grava os arquivos comprimidos do iOS do mesmo jeito que no Linux (o `unzbm` depende disso).
-- `GL=1`: o `mk-mesa.sh` usa `llvm-ar`, `stat -c` e um `bison` mais novo que o do sistema; ainda não foi ajustado nem
-  rodado no Mac (o `PATH` já foi ajustado).
+- `GL=1`: o `mk-mesa.sh` usa `llvm-ar`, `stat -c` e um `bison` mais novo que o do sistema; o `PATH` foi ajustado, mas não rodou
+  no Mac.
 - O `apfsck` (`CHECK=1`) no macOS.
 - Gerar o `system.apfs` no Mac e comparar com o do Linux (SHA-256 `6c128db59359...`).
 
