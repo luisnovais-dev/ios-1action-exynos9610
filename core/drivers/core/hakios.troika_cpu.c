@@ -11,6 +11,12 @@
  *               At troika_cpu_temp= degrees (75) both go back to what the boot loader left, and up again 8 degrees
  *               under it, not sooner than 10 s later. No temperature read: the boot clocks.
  *
+ * troika_cpu=3  the climb (needs troika_pm_write=1): every core computing and checking its own arithmetic, first at the
+ *               boot clocks and then one step of the ladder below every troika_cpu_step_s= (30) seconds, up to
+ *               troika_cpu_big= and troika_cpu_lit= (2704 and 2054, the fvmap's top). Each step says the clocks
+ *               measured, the work done against the boot clocks' and the temperature. A wrong result, a supply or a PLL
+ *               that does not take, or troika_cpu_temp= degrees: back to the boot clocks, and the climb ends.
+ *
  * How a rate is set (the APM's DVFS plugin, without Linux's set-up, answers a SET and changes nothing): as cpu9610= does
  * on the Galaxy A50 (hakios.exynos_acpm.c, the same SoC and PMIC). The buck first (the fvmap's voltage for the rate
  * plus 12.5 mV), then the PLL in the cluster's CMU with the cluster on the 26 MHz oscillator while it relocks. Going
@@ -19,6 +25,8 @@
 #include <pexpert/pexpert.h>
 #include <stdarg.h>
 #include <kern/clock.h>
+#include <kern/thread.h>
+#include <libkern/OSAtomic.h>
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
 #include <machine/machine_routines.h>
@@ -33,6 +41,7 @@ extern void *cpu_to_processor(int cpu);
 extern void *thread_bind(void *processor);
 #include <kern/sched_prim.h>
 extern void thread_deallocate(thread_t thread);
+extern kern_return_t thread_terminate(thread_t thread);
 extern bool ml_cpu_idle_time(int cpu_id, uint64_t *idle);
 extern int hakios_thermal_max_mc(void);
 void hakios_troika_cpu_start(void);
@@ -49,10 +58,18 @@ void hakios_troika_cpu_start(void);
 #define CORES_MOST      8
 #define SPIN_LOOPS      3125u           /* x 32 additions: 100000 cycles, about 100 us at 1 GHz */
 
-/* rates of the phone's fvmap that 26 MHz * M / 4 gives exactly */
+/* rates of the phone's fvmap that 26 MHz * M / 4 gives exactly (M = 2 * MHz / 13) */
 struct rate { uint32_t mhz, m; };
-static const struct rate big_rates[] = { { 1768, 272 }, { 1898, 292 } };
-static const struct rate lit_rates[] = { { 1326, 204 }, { 1456, 224 } };
+#define R(mhz) { mhz, (mhz) * 2 / 13 }
+static const struct rate big_rates[] = { R(1768), R(1898), R(2080), R(2184), R(2314), R(2496), R(2600), R(2704) };
+static const struct rate lit_rates[] = { R(1326), R(1456), R(1638), R(1742), R(1846), R(1950), R(2054) };
+#define BUS_MHZ_MOST    950             /* the cluster's ACLK: its divider is raised to stay at or under this */
+
+/* the climb's steps, A73 and A53 MHz */
+static const struct { uint16_t big, lit; } ladder[] = {
+	{ 1768, 1456 }, { 1898, 1638 }, { 2080, 1742 }, { 2184, 1846 }, { 2314, 1950 }, { 2496, 2054 }, { 2600, 2054 },
+	{ 2704, 2054 },
+};
 
 static struct cluster {
 	const char *name;
@@ -169,14 +186,17 @@ rail_set(const struct cluster *c, uint8_t out)
 static bool
 prepare(struct cluster *c)
 {
-	uint32_t khz[32], uv[32], n, want = 0;
+	uint32_t khz[32], uv[32], n, want = 0, top = 0;
 
 	n = hakios_acpm_dvfs_table(c->domain, khz, uv, 32, quiet);
 	for (uint32_t l = 0; l < n; l++) {
+		top = uv[l] > top ? uv[l] : top;
 		if (khz[l] == c->rate->mhz * 1000) {
 			want = uv[l] + MARGIN_UV;
 		}
 	}
+	/* (the gate takes nothing above the table's highest voltage: no margin on the top level) */
+	want = want > top ? top : want;
 	c->boot_con0 = rd(c->cmu, c->con0_off);
 	c->boot_aclk = rd(c->cmu, ACLK_DIV);
 	if (want == 0 || hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, c->rail, &c->boot_out) != 0 ||
@@ -202,9 +222,11 @@ raise(struct cluster *c)
 		return;
 	}
 	delay(300);
-	/* the A73s' bus at half their clock from 1499 MHz up (Samsung's vdd_cpucl1 rows), before the clock rises */
-	if (c->domain == 3 && (c->boot_aclk & 7) < 1) {
-		wr(c->cmu, ACLK_DIV, (c->boot_aclk & ~7u) | 1);
+	/* the cluster's bus divided further first (Samsung's rows halve the A73s' from 1499 MHz up); only ever slower */
+	uint32_t div = (c->rate->mhz + BUS_MHZ_MOST - 1) / BUS_MHZ_MOST - 1;
+
+	if ((c->boot_aclk & 7) < div) {
+		wr(c->cmu, ACLK_DIV, (c->boot_aclk & ~7u) | div);
 		(void)wait_bits(c->cmu, ACLK_DIV, 1u << 16, 0, 1000);
 	}
 	if (!pll_set(c, c->rate->m << 16 | 4u << 8)) {
@@ -283,10 +305,180 @@ meter(uint64_t span, uint64_t idle_before[CORES_MOST])
 	say("%s\n", line);
 }
 
+/* the climb's load: one thread a core, the same arithmetic over and over, its result compared with the first */
+static volatile bool load_on;
+static volatile uint32_t load_blocks[CORES_MOST], load_errors, load_alive;
+
+static uint64_t
+load_block(void)
+{
+	uint64_t a = 0x9E3779B97F4A7C15ULL, b = 1;
+	uint32_t table[256];
+
+	for (uint32_t i = 0; i < 256; i++) {
+		table[i] = i * 2654435761u;
+	}
+	for (uint32_t i = 0; i < 200000; i++) {
+		uint32_t k = (uint32_t)(a >> 56);
+
+		a = a * 6364136223846793005ULL + table[k];
+		b += (a ^ (b << 7)) * 0x100000001b3ULL;
+		table[k] += (uint32_t)b;
+	}
+	return a ^ b;
+}
+
+static void
+load_thread(void *arg, __unused wait_result_t wr_)
+{
+	int cpu = (int)(uintptr_t)arg;
+	uint64_t expected;
+
+	(void)thread_bind(cpu_to_processor(cpu));
+	(void)thread_block(THREAD_CONTINUE_NULL);
+	expected = load_block();                /* (at the boot clocks) */
+	while (load_on) {
+		if (load_block() != expected) {
+			OSIncrementAtomic((volatile SInt32 *)&load_errors);
+			say("troika_cpu: cpu%d: WRONG RESULT\n", cpu);
+		}
+		load_blocks[cpu]++;
+	}
+	OSDecrementAtomic((volatile SInt32 *)&load_alive);
+	(void)thread_terminate(current_thread());
+}
+
+static void
+load_start(void)
+{
+	const ml_topology_info_t *topology = ml_get_topology_info();
+
+	load_on = true;
+	for (unsigned int i = 0; i < topology->num_cpus && i < CORES_MOST; i++) {
+		int cpu = (int)topology->cpus[i].cpu_id;
+		uint64_t idle = 0;
+		thread_t thread;
+
+		if (cpu >= CORES_MOST || !ml_cpu_idle_time(cpu, &idle) || idle == 0 || cpu_to_processor(cpu) == NULL) {
+			continue;
+		}
+		OSIncrementAtomic((volatile SInt32 *)&load_alive);
+		if (kernel_thread_start(load_thread, (void *)(uintptr_t)cpu, &thread) == KERN_SUCCESS) {
+			thread_deallocate(thread);
+		} else {
+			OSDecrementAtomic((volatile SInt32 *)&load_alive);
+		}
+	}
+}
+
+/* a step's seconds under load. False: too hot, no temperature, or a wrong result. */
+static bool
+hold(uint32_t seconds, uint32_t hot_c, uint32_t *a73, uint32_t *a53, int *hottest)
+{
+	const ml_topology_info_t *topology = ml_get_topology_info();
+	uint32_t before[CORES_MOST];
+
+	for (unsigned int i = 0; i < CORES_MOST; i++) {
+		before[i] = load_blocks[i];
+	}
+	*a73 = *a53 = 0;
+	*hottest = 0;
+	for (uint32_t t = 0; t < seconds * 5; t++) {
+		int mc;
+
+		IOSleep(200);
+		mc = hakios_thermal_max_mc();
+		*hottest = mc > *hottest ? mc : *hottest;
+		if (mc <= 0 || mc >= (int)hot_c * 1000 || load_errors != 0) {
+			return false;
+		}
+	}
+	for (unsigned int i = 0; i < topology->num_cpus && i < CORES_MOST; i++) {
+		int cpu = (int)topology->cpus[i].cpu_id;
+
+		if (cpu < CORES_MOST) {
+			*((topology->cpus[i].phys_id >> 8 & 0xff) != 0 ? a73 : a53) += load_blocks[cpu] - before[cpu];
+		}
+	}
+	return true;
+}
+
+static void
+climb(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t step_s)
+{
+	uint32_t a73 = 0, a53 = 0, base73 = 0, base53 = 0;
+	uint64_t none[CORES_MOST] = { 0 };
+	int hottest = 0;
+
+	IOSleep(35000);                         /* (the A53s start 28 s after the kernel) */
+	load_start();
+	IOSleep(3000);
+	if (!hold(step_s, hot_c, &base73, &base53, &hottest) || base73 == 0 || base53 == 0) {
+		say("troika_cpu: climb: the boot clocks' step failed (%d C): nothing raised\n", hottest / 1000);
+		load_on = false;
+		return;
+	}
+	say("troika_cpu: climb: boot clocks: %u A73 and %u A53 blocks in %u s, %d C\n", base73, base53, step_s, hottest / 1000);
+	for (unsigned int s = 0; s < sizeof(ladder) / sizeof(ladder[0]); s++) {
+		uint32_t big = ladder[s].big < big_most ? ladder[s].big : big_most;
+		uint32_t lit = ladder[s].lit < lit_most ? ladder[s].lit : lit_most;
+		bool ok = true;
+
+		if (s > 0 && ladder[s - 1].big >= big_most && ladder[s - 1].lit >= lit_most) {
+			break;
+		}
+		for (unsigned int i = 0; i < 2 && ok; i++) {
+			struct cluster *c = &clusters[i];
+			const struct rate *table = i == 0 ? lit_rates : big_rates;
+			size_t rows = i == 0 ? sizeof(lit_rates) / sizeof(lit_rates[0]) : sizeof(big_rates) / sizeof(big_rates[0]);
+			const struct rate *want = NULL;
+			uint32_t boot_con0 = c->boot_con0, boot_aclk = c->boot_aclk;
+			uint8_t boot_out = c->boot_out;
+
+			for (size_t r = 0; r < rows; r++) {
+				want = table[r].mhz == (i == 0 ? lit : big) ? &table[r] : want;
+			}
+			if (want == NULL || pll_mhz(rd(c->cmu, c->con0_off)) == want->mhz) {
+				continue;
+			}
+			/* prepare() records what it finds as the boot's: after the first step, keep the real boot values */
+			c->rate = want;
+			ok = prepare(c);
+			if (boot_out != 0) {
+				c->boot_con0 = boot_con0;
+				c->boot_aclk = boot_aclk;
+				c->boot_out = boot_out;
+				c->want_out = c->want_out < boot_out ? boot_out : c->want_out;
+			}
+			if (ok) {
+				say("troika_cpu: climb: %s to %u MHz\n", c->name, want->mhz);
+				raise(c);
+				ok = c->rate != NULL;
+			}
+		}
+		ok = ok && hold(step_s, hot_c, &a73, &a53, &hottest);
+		if (!ok) {
+			say("troika_cpu: climb: STOPPED at A73 %u A53 %u MHz: %d C (limit %u), %u wrong results\n", big, lit,
+			    hottest / 1000, hot_c, load_errors);
+			break;
+		}
+		meter(0, none);
+		say("troika_cpu: climb: A73 %u A53 %u MHz: PASSED %u s: A73 work %u%%, A53 work %u%% of the boot clocks', %d C\n",
+		    big, lit, step_s, (uint32_t)(100ull * a73 / base73), (uint32_t)(100ull * a53 / base53), hottest / 1000);
+	}
+	for (unsigned int i = 0; i < 2; i++) {
+		if (clusters[i].boot_out != 0) {
+			lower(&clusters[i]);
+		}
+	}
+	load_on = false;
+	say("troika_cpu: climb: done, back at the boot clocks\n");
+}
+
 static void
 cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 {
-	uint32_t level = 0, period_ms = 5000, hot_c = 75, big = 1768, lit = 1456, waited = 0, since = 0;
+	uint32_t level = 0, period_ms = 5000, hot_c = 75, big = 1768, lit = 1456, waited = 0, since = 0, step_s = 30;
 	uint64_t idle_before[CORES_MOST] = { 0 }, last = 0;
 	bool up = false, armed = false;
 
@@ -295,6 +487,7 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 	PE_parse_boot_argn("troika_cpu_temp", &hot_c, sizeof(hot_c));
 	PE_parse_boot_argn("troika_cpu_big", &big, sizeof(big));
 	PE_parse_boot_argn("troika_cpu_lit", &lit, sizeof(lit));
+	PE_parse_boot_argn("troika_cpu_step_s", &step_s, sizeof(step_s));
 	period_ms = period_ms < 1000 ? 1000 : period_ms;
 	hot_c = hot_c > 80 ? 80 : hot_c;        /* (tmu_stop= ends the run at 85) */
 	for (unsigned int i = 0; i < 2; i++) {
@@ -307,12 +500,28 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 	delay(1000);
 	say("troika_cpu: level %u; boot PLL A53 %u MHz, A73 %u MHz\n", level,
 	    pll_mhz(rd(clusters[0].cmu, clusters[0].con0_off)), pll_mhz(rd(clusters[1].cmu, clusters[1].con0_off)));
-	if (level >= 2 && hakios_acpm_init(say)) {
+	if (level == 3) {
+		uint32_t allow = 0;
+
+		if (!PE_parse_boot_argn("troika_cpu_big", &big, sizeof(big))) {
+			big = 2704;
+		}
+		if (!PE_parse_boot_argn("troika_cpu_lit", &lit, sizeof(lit))) {
+			lit = 2054;
+		}
+		PE_parse_boot_argn("troika_pm_write", &allow, sizeof(allow));
+		if (allow == 1 && hakios_acpm_init(say)) {
+			climb(big, lit, hot_c, step_s);
+		} else {
+			say("troika_cpu: climb: needs troika_pm_write=1 and ACPM\n");
+		}
+	}
+	if (level == 2 && hakios_acpm_init(say)) {
 		for (unsigned int i = 0; i < 2; i++) {
 			const struct rate *table = i == 0 ? lit_rates : big_rates;
 			uint32_t asked = i == 0 ? lit : big;
 
-			for (unsigned int r = 0; r < 2; r++) {
+			for (size_t r = 0; r < (i == 0 ? sizeof(lit_rates) : sizeof(big_rates)) / sizeof(table[0]); r++) {
 				clusters[i].rate = table[r].mhz == asked ? &table[r] : clusters[i].rate;
 			}
 			if (clusters[i].rate == NULL || !prepare(&clusters[i])) {
