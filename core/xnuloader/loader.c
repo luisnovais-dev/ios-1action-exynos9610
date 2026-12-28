@@ -726,6 +726,7 @@ struct platform {
 	const char *model;               /* ... and, not NULL, only where the tree's root "model" is this */
 	uint64_t payload_land;           /* not 0: the boot shim puts the payload here, not at PAYLOAD_BASE */
 	uint8_t no_reboot_reason;        /* the PMU's INFORM2/3 are not ours to write (not Samsung's boot loader) */
+	uint8_t mot_reboot_reason;       /* Motorola's boot loader: restart_to= writes where it reads why (mot_reason) */
 	uint64_t exynos_wdt;             /* Samsung Exynos: the cluster watchdog armed for the run (exynos_wdt_start), 0: none */
 	uint64_t exynos_wdt_other;       /* ... the other cluster's, stopped */
 	uint32_t exynos_wdt_pmu_bit;     /* ... its bit in recovery_pmu's MASK_WDT_RESET_REQUEST and DISABLE_WDT */
@@ -1038,6 +1039,7 @@ static const struct platform platform_troika = {
 	.log_other_cpu = 1,
 	/* SWRESET works from EL1 (seen on the phone); Samsung's INFORM2/3 reboot reason is not Motorola's */
 	.recovery_pmu = 0x11860000, .pmu_swreset = 0x400, .no_reboot_reason = 1,
+	.mot_reboot_reason = 1,
 	.data_part = "userdata",
 	/* the shim has stopped both cluster watchdogs; the PMU bit is the 9810's, unchecked: images pass wdt=0 */
 	.exynos_wdt = 0x10060000, .exynos_wdt_other = 0x10050000, .exynos_wdt_pmu_bit = 23,
@@ -1573,9 +1575,35 @@ dt_pci_node(struct dt_writer *w)
 static const struct platform *PLAT;      /* (the device found, below) */
 static int reset_to_recovery = 1;
 
+/*
+ * Motorola (the One Action), boot-arg restart_to=fastboot or restart_to=recovery; without it nothing is written.
+ * Its boot loader reads why it was restarted from the PMU's +0x81C and then clears that and SYSIP_DAT0 (+0x810):
+ * seen in the disassembly of the phone's bootloader partition. The values, and the SYSIP_DAT0 ones beside them,
+ * are those the phone's stock kernel writes for "reboot bootloader" and "reboot recovery" (its exynos_reboot()).
+ * Not yet tried on the phone: docs/troika/VOLTA.md.
+ */
+static uint32_t mot_reason, mot_sysip;
+
+static void
+restart_to_arg(const char *c)
+{
+	if (starts_with(c, "restart_to=fastboot") && (c[19] == 0 || c[19] == ' ')) {
+		mot_reason = 0x77665500, mot_sysip = 0xfc;
+	}
+	if (starts_with(c, "restart_to=recovery") && (c[19] == 0 || c[19] == ' ')) {
+		mot_reason = 0x77665502, mot_sysip = 0xff;
+	}
+}
+
 static void
 recovery_after_reset(void)
 {
+	if (PLAT != NULL && PLAT->recovery_pmu != 0 && PLAT->mot_reboot_reason && mot_reason != 0) {
+		*(volatile uint32_t *)(uintptr_t)(PLAT->recovery_pmu + 0x810) = mot_sysip;
+		*(volatile uint32_t *)(uintptr_t)(PLAT->recovery_pmu + 0x81C) = mot_reason;
+		__asm__ volatile ("dsb sy" ::: "memory");
+		return;
+	}
 	if (PLAT == NULL || PLAT->recovery_pmu == 0 || PLAT->no_reboot_reason || !reset_to_recovery) {
 		return;
 	}
@@ -1615,7 +1643,7 @@ platform_restart(void)
 		if (!again) {
 			print("restart: INFORM2 %x, INFORM3 %x (%s); the PMU's software reset (SWRESET +%x)\n",
 			    (uint64_t)pmu[0x808 / 4], (uint64_t)pmu[0x80C / 4],
-			    PLAT->no_reboot_reason ? "no reboot reason written" : reset_to_recovery ? "S-Boot starts recovery" : "recovery=0: BOOT again", (uint64_t)PLAT->pmu_swreset);
+			    mot_reason != 0 ? "restart_to: Motorola's reason written" : PLAT->no_reboot_reason ? "no reboot reason written" : reset_to_recovery ? "S-Boot starts recovery" : "recovery=0: BOOT again", (uint64_t)PLAT->pmu_swreset);
 			flush_log();
 		}
 		recovery_after_reset();         /* (again: nothing may come between these and the reset) */
@@ -3770,12 +3798,17 @@ exynos_wdt_start(const char *cmdline)
 		if (starts_with(c, "recovery=0") && (c[10] == 0 || c[10] == ' ')) {
 			reset_to_recovery = 0;
 		}
+		restart_to_arg(c);
 		if (starts_with(c, "wdt=0") && (c[5] == 0 || c[5] == ' ')) {
 			wanted = 0;
 		}
 	}
-	/* first: a restart from here on goes to recovery, the watchdog's included */
+	/* first: a restart from here on goes to recovery (Motorola: where restart_to= says), the watchdog's included */
 	recovery_after_reset();
+	if (PLAT->mot_reboot_reason && mot_reason != 0) {
+		print("restart_to: PMU +810 %x, +81C %x written now and again before the restart\n",
+		    (uint64_t)mot_sysip, (uint64_t)mot_reason);
+	}
 	rst = exynos_rd(pmu + EXYNOS_PMU_RST_STAT);
 	print("watchdog: INFORM2 %x, INFORM3 %x: %s; the last reset: RST_STAT %x%s\n",
 	    (uint64_t)exynos_rd(pmu + EXYNOS_PMU_INFORM2), (uint64_t)exynos_rd(pmu + EXYNOS_PMU_INFORM3),

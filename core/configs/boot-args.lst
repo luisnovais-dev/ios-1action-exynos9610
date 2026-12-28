@@ -393,6 +393,7 @@ rec_start	k
 rec_step	k
 recovery	l
 regtrace	k
+restart_to	l
 return_cpu	k
 return_panic	k
 root_apfs	u
