@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Classify where an App Store / Apple Account attempt stopped, from a device log.
+
+Stage 1 of docs/troika/FAIRPLAY-APPSTORE.md: before building anything, reproduce
+the S9+/Note9 diagnosis on the troika and learn which layer fails first. This
+tool reads a captured log (USB console, ramoops, unified log export), redacts
+identifiers, and reports the furthest layer the log shows evidence for:
+
+  network -> bag -> anisette -> login -> catalog -> download -> fairplay
+  icloud is reported separately: login, qualification and sync are distinct.
+
+It never prints a raw line that carries an e-mail, a UUID, a token-like blob or
+a long hex identifier; matched evidence is shown redacted. Read-only: it opens
+files, writes nothing, talks to no network.
+
+usage: tools/store-diagnose.py LOG [LOG...]     exit 0; exit 2 on unreadable input
+"""
+import re
+import sys
+
+# Evidence patterns per layer. A layer counts as reached when a line matches;
+# a failure marker on the same layer is reported as where it stopped.
+LAYERS = [
+    ("network", [r"\ben0\b.*\b(inet|dhcp|up)\b", r"Wi-?Fi.*(joined|connected|associated)",
+                 r"NWPath.*satisfied", r"dns.*(resolved|answer)"]),
+    ("bag", [r"bag\.itunes\.apple\.com", r"init\.itunes\.apple\.com", r"\bbag\b.*\b200\b",
+             r"storefront.*(loaded|changed)"]),
+    ("anisette", [r"anisette", r"X-Apple-I-MD", r"ADI.*(provision|otp|mid)", r"machineID"]),
+    ("login", [r"GSA.*(auth|login)", r"appleid.*(auth|sign)", r"AKAppleIDSession",
+               r"two.factor|2FA|trusted device", r"accountsd.*(authenticated|signed in)"]),
+    ("catalog", [r"AppStore.*(today|search|charts)", r"catalog.*(loaded|200)",
+                 r"mzstore.*(search|lookup)", r"software.*lookup.*200"]),
+    ("download", [r"appstored.*(download|install)", r"installd.*(install|staged)",
+                  r"ASD.*(download|progress)", r"\.ipa\b.*(downloaded|installed)"]),
+    ("fairplay", [r"fairplayd", r"FairPlayIOKit", r"cryptid", r"sinf|SC_Info",
+                  r"code signature.*(invalid|failed)"]),
+]
+ICLOUD = [
+    ("login", [r"iCloud.*(signed in|login)", r"CKAccount.*(available|signed)"]),
+    ("qualification", [r"Absinthe|NAC.*(qualif|sign)", r"account.*qualification"]),
+    ("sync", [r"bird.*(sync|upload|download)", r"CloudKit.*(fetch|push|sync)",
+              r"fileproviderd.*(sync|materializ)"]),
+    ("push", [r"apsd.*(token|connected)", r"push token"]),
+]
+FAILURE = re.compile(r"\b(error|failed|failure|cannot connect|timed out|timeout|denied|"
+                     r"invalid|missing|unavailable|refused|403|400|401)\b", re.I)
+
+REDACTIONS = [
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "<email>"),
+    (re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"), "<uuid>"),
+    (re.compile(r"\b[0-9a-fA-F]{32,}\b"), "<hex>"),
+    (re.compile(r"\b[A-Za-z0-9+/=_-]{40,}\b"), "<token>"),
+    (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<ip>"),
+]
+
+
+def redact(line):
+    for pattern, replacement in REDACTIONS:
+        line = pattern.sub(replacement, line)
+    return line.strip()
+
+
+def scan(lines, layers):
+    """Return {layer: (hits, failures, first_redacted_evidence)}."""
+    out = {}
+    for name, patterns in layers:
+        compiled = [re.compile(p, re.I) for p in patterns]
+        hits = failures = 0
+        evidence = None
+        for line in lines:
+            if any(p.search(line) for p in compiled):
+                hits += 1
+                if FAILURE.search(line):
+                    failures += 1
+                if evidence is None:
+                    evidence = redact(line)[:160]
+        out[name] = (hits, failures, evidence)
+    return out
+
+
+def report(lines):
+    store = scan(lines, LAYERS)
+    icloud = scan(lines, ICLOUD)
+    reached = [name for name, (hits, _, _) in store.items() if hits]
+    stopped = None
+    for name, (hits, failures, _) in store.items():
+        if hits and failures == hits:
+            stopped = name
+            break
+    print("store layers (evidence lines / failure lines):")
+    for name, (hits, failures, evidence) in store.items():
+        mark = "reached" if hits else "no evidence"
+        print(f"  {name:<10} {mark:<12} {hits}/{failures}")
+        if evidence:
+            print(f"             e.g. {evidence}")
+    print("icloud (login, qualification, sync and push are separate):")
+    for name, (hits, failures, evidence) in icloud.items():
+        mark = "reached" if hits else "no evidence"
+        print(f"  {name:<14} {mark:<12} {hits}/{failures}")
+        if evidence:
+            print(f"               e.g. {evidence}")
+    if stopped:
+        print(f"verdict: stopped at {stopped} (every evidence line there is a failure)")
+    elif reached:
+        print(f"verdict: furthest layer with evidence: {reached[-1]}; no layer is all-failure")
+    else:
+        print("verdict: no store evidence in this log; capture from Wi-Fi join, not after it")
+    return store, icloud
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__.strip().splitlines()[-1], file=sys.stderr)
+        return 2
+    lines = []
+    for path in argv[1:]:
+        try:
+            with open(path, errors="replace") as handle:
+                lines.extend(handle.read().splitlines())
+        except OSError as error:
+            print(f"store-diagnose: {path}: {error.strerror}", file=sys.stderr)
+            return 2
+    print(f"{len(lines)} lines from {len(argv) - 1} file(s)")
+    report(lines)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

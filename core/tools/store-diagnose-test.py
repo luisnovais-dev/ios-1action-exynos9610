@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Tests for store-diagnose.py: layer classification and redaction. Run directly."""
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("store_diagnose", os.path.join(HERE, "store-diagnose.py"))
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+
+failures = []
+
+
+def check(name, condition):
+    print(("PASS " if condition else "FAIL ") + name)
+    if not condition:
+        failures.append(name)
+
+
+# The S9+ shape: Wi-Fi and HTTPS fine, bag answers, anisette fails, nothing after.
+s9 = [
+    "en0 inet 192.168.1.20 dhcp up",
+    "bag.itunes.apple.com 200",
+    "itunesstored anisette error preparing registration request",
+    "AppStore Cannot Connect",
+]
+store, _ = tool.report(s9)
+check("s9 network reached", store["network"][0] > 0)
+check("s9 bag reached", store["bag"][0] > 0)
+check("s9 anisette all failure", store["anisette"][0] == store["anisette"][1] > 0)
+check("s9 no login evidence", store["login"][0] == 0)
+
+# The Note9 shape: login and install work, protected binary dies at fairplay.
+note9 = [
+    "accountsd authenticated user@example.com",
+    "appstored download finished, installd installed",
+    "fairplayd.H2 missing, FairPlayIOKit unavailable",
+    "iCloud login error",
+]
+store, icloud = tool.report(note9)
+check("note9 login reached", store["login"][0] > 0)
+check("note9 download reached", store["download"][0] > 0)
+check("note9 fairplay all failure", store["fairplay"][0] == store["fairplay"][1] > 0)
+check("note9 icloud sync no evidence", icloud["sync"][0] == 0)
+
+# Redaction: no e-mail, uuid, token or ip survives.
+dirty = ("user@example.com 123e4567-e89b-12d3-a456-426614174000 "
+         "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef 10.0.0.5")
+clean = tool.redact(dirty)
+check("redact email", "example.com" not in clean)
+check("redact uuid", "123e4567" not in clean)
+check("redact hex/token", "deadbeef" not in clean)
+check("redact ip", "10.0.0.5" not in clean)
+
+check("empty log classifies nothing", all(h == 0 for h, _, _ in tool.scan([], tool.LAYERS).values()))
+check("unreadable input exits 2", tool.main(["store-diagnose.py", "/nonexistent/log"]) == 2)
+
+sys.exit(1 if failures else 0)

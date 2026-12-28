@@ -163,6 +163,42 @@ Enquanto essa decisão não existir, o trabalho nesta frente é só diagnóstico
 Nenhum passo grava nada no aparelho sem autorização específica, e os testes seguem pela RAM, um por vez,
 com hash e log, como o restante do projeto.
 
+## Conclusão da investigação ampliada (2026-12-28)
+
+Segunda rodada de leitura, incluindo OneiOS, Open Mapple, os repositórios que eles referenciam e os relatos
+do r/hackios. Nada muda o padrão, e três coisas ficam mais claras.
+
+- **OneiOS** (`akshaynexus/OneiOS`) é o desenho mais completo em código, com daemon de Anisette, assinante
+  SAP/Absinthe e pager FairPlay integrados, mas ele mesmo declara que Apple ID, App Store e FairPlay estão
+  só testados no computador, ainda não validados em telefone iniciado. Serve como mapa de arquitetura e
+  lista de daemons, não como prova. Licença mista por dentro: MIT na raiz, MPL-2.0 do
+  `UniXNU/AppleAuthStore`, hooks e motor NAC do iAuth em GPL preservados, Unicorn GPL no assinante.
+- **Open Mapple** (`open-mapple`) é um port nativo sério de iOS 16.7, próximo da nossa versão, que declara
+  Apple ID, iCloud e App Store fora do escopo e FairPlay não suportado, como o Scion. Não é fonte de
+  solução; é o contraponto que mostra que trazer a frente para dentro do escopo, como o mantenedor decidiu,
+  é escolha consciente com limitação conhecida.
+- **Galaxy Note9 em iOS 16.5 Exynos** é o relato mais próximo do troika e o mais detalhado em prova:
+  login na App Store, compra de gratuito, re-download e instalação funcionaram, mas com ponte de
+  Anisette rodando em macOS; binário protegido instalado morreu ao abrir sem FairPlayIOKit e SEP, e o login
+  do iCloud quebrou. É a demonstração de que, na nossa versão e no nosso SoC, a falha aparece cedo e o
+  caminho sem dispositivo externo ainda não existe.
+
+A arquitetura do iAuth, referência principal, separa três daemons locais em loopback, identidade e loja,
+qualificação do iCloud e FairPlay offline, costurados por uma biblioteca de hooks. Os fatos reaproveitáveis
+para uma implementação própria no 16.5, com crédito e sem copiar código, são a separação por camadas, a
+identidade sintética persistente e alinhada entre processos, o rebaixamento de keychain sem SEP, não
+travar esperando daemon FairPlay ausente, a apresentação da loja como Mac com reserva pelo canal
+Configurator e a higiene de nenhum binário da Apple no repositório. O que não transporta é o resto:
+hooks por injeção de tweaks, classes e seletores do iOS 27.2.1, emulador GPL rodando componente do
+macOS 27 e rede vinda do Android hospedeiro.
+
+A primeira etapa implementada nesta branch é o diagnóstico: `core/tools/store-diagnose.py` lê um log
+capturado do aparelho, redige e-mails, UUIDs, tokens e endereços, e diz em qual camada a tentativa parou,
+rede, bag, Anisette, login, catálogo, download ou FairPlay, com o iCloud separado em login, qualificação,
+sincronização e push. Testado no computador contra os formatos de falha do S9+ e do Note9
+(`core/tools/store-diagnose-test.py`); ainda não rodou sobre log do troika, porque Wi-Fi dentro do iOS e
+`/var` persistente são pré-requisitos anteriores e estão em branches da fila de testes.
+
 ## Como reaproveitar sem copiar
 
 Decisão do mantenedor, 2026-12-28: inspirar-se nos projetos existentes e fazer similar, mas não igual,
