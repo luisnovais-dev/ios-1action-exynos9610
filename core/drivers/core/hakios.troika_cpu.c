@@ -11,6 +11,7 @@
  *               At troika_cpu_temp= degrees (75) both go back to what the boot loader left, and up again 8 degrees
  *               under it, not sooner than 10 s later. No temperature read: the boot clocks.
  *
+ *               troika_cpu_step=N (1 to 8) asks for the climb's step N instead: 2 is 1898/1638, 5 is 2314/1950.
  * troika_cpu_sleep=1 (with troika_cpu=2): while iOS has the screen off (hakios_panel_is_on()), both clusters at the
  *               fvmap's low rates (A73 728, A53 403 MHz), at the boot supply: no voltage goes under the boot's, and no
  *               PMIC write. Looked at every 100 ms. troika_cpu_big=0 troika_cpu_lit=0 keeps the awake clocks too.
@@ -19,6 +20,7 @@
  *               troika_cpu_big= and troika_cpu_lit= (2704 and 2054, the fvmap's top). Each step says the clocks
  *               measured, the work done against the boot clocks' and the temperature. A wrong result, a supply or a PLL
  *               that does not take, or troika_cpu_temp= degrees: back to the boot clocks, and the climb ends.
+ *               troika_cpu_cores=MASK: only those kernel processors compute (0x11: cpu0, an A73, and cpu4, an A53).
  *
  * How a rate is set (the APM's DVFS plugin, without Linux's set-up, answers a SET and changes nothing): as cpu9610= does
  * on the Galaxy A50 (hakios.exynos_acpm.c, the same SoC and PMIC). The buck first (the fvmap's voltage for the rate
@@ -59,12 +61,29 @@ void hakios_troika_cpu_start(void);
 #define PLL_ENABLE      (1u << 31)
 #define PLL_PMS         ((0x3ffu << 16) | (0x3fu << 8) | 7u)
 #define ACLK_DIV        0x1800
+/* PLL_CON2 (PLL_CON0 + 8): this while the PLL locks, as the G3D's (hakios.mali.c): with the boot's it never says STABLE */
+#define PLL_CON2_LOCK   0x30000003u
 #define CORES_MOST      8
 #define SPIN_LOOPS      3125u           /* x 32 additions: 100000 cycles, about 100 us at 1 GHz */
 
-/* rates of the phone's fvmap that 26 MHz * M / 4 gives exactly (M = 2 * MHz / 13) */
-struct rate { uint32_t mhz, m; };
-#define R(mhz) { mhz, (mhz) * 2 / 13 }
+/*
+ * The phone's fvmap rates, all of them exact from 26 MHz * M / 3 / 2^S. P is 3, as the boot loader's (so LOCKTIME holds),
+ * and S keeps the PLL itself above 1950 MHz, as the boot's settings do (A53 0xa0f30311: 2106 MHz / 2): asked for less
+ * (S 0 at 1456 or 1768 MHz) neither PLL locked on the phone.
+ */
+struct rate { uint32_t mhz; };
+#define R(mhz) { mhz }
+static uint32_t
+pll_pms(uint32_t mhz)
+{
+	uint32_t s = 0;
+
+	while ((mhz << s) < 1950) {
+		s++;
+	}
+	return (mhz << s) * 3 / 26 << 16 | 3u << 8 | s;
+}
+
 static const struct rate big_rates[] = { R(1768), R(1898), R(2080), R(2184), R(2314), R(2496), R(2600), R(2704) };
 static const struct rate lit_rates[] = { R(1326), R(1456), R(1638), R(1742), R(1846), R(1950), R(2054) };
 #define BUS_MHZ_MOST    950             /* the cluster's ACLK: its divider is raised to stay at or under this */
@@ -150,8 +169,11 @@ wait_bits(vm_offset_t base, uint32_t off, uint32_t mask, uint32_t want, uint32_t
 static bool
 pll_set(struct cluster *c, uint32_t pms)
 {
-	uint32_t old = rd(c->cmu, c->con0_off), v;
+	uint32_t old = rd(c->cmu, c->con0_off), con2 = rd(c->cmu, c->con0_off + 8), v;
 	bool ok = false;
+
+	say("troika_cpu: %s: PLL_CON2 %#x (%#x while locking)\n", c->name, con2, PLL_CON2_LOCK);
+	wr(c->cmu, c->con0_off + 8, PLL_CON2_LOCK);
 
 	wr(c->cmu, c->con0_off, old & ~MUX_SEL);
 	if (wait_bits(c->cmu, c->con0_off, MUX_BUSY, 0, 1000)) {
@@ -160,8 +182,10 @@ pll_set(struct cluster *c, uint32_t pms)
 		v |= pms;
 		wr(c->cmu, c->con0_off, v);
 		wr(c->cmu, c->con0_off, v | PLL_ENABLE);
-		ok = wait_bits(c->cmu, c->con0_off, PLL_STABLE, PLL_STABLE, 5000);
+		ok = wait_bits(c->cmu, c->con0_off, PLL_STABLE, PLL_STABLE, 20000);
 		if (!ok) {
+			say("troika_cpu: %s: PLL_CON0 %#x not stable (LOCKTIME %u)\n", c->name, rd(c->cmu, c->con0_off),
+			    rd(c->cmu, 0));
 			wr(c->cmu, c->con0_off, old & ~(PLL_ENABLE | MUX_SEL));
 			wr(c->cmu, c->con0_off, old & ~MUX_SEL);
 			(void)wait_bits(c->cmu, c->con0_off, PLL_STABLE, PLL_STABLE, 5000);
@@ -169,6 +193,7 @@ pll_set(struct cluster *c, uint32_t pms)
 	}
 	wr(c->cmu, c->con0_off, rd(c->cmu, c->con0_off) | MUX_SEL);
 	(void)wait_bits(c->cmu, c->con0_off, MUX_BUSY, 0, 1000);
+	wr(c->cmu, c->con0_off + 8, con2);
 	return ok;
 }
 
@@ -233,7 +258,7 @@ raise(struct cluster *c)
 		wr(c->cmu, ACLK_DIV, (c->boot_aclk & ~7u) | div);
 		(void)wait_bits(c->cmu, ACLK_DIV, 1u << 16, 0, 1000);
 	}
-	if (!pll_set(c, c->rate->m << 16 | 4u << 8)) {
+	if (!pll_set(c, pll_pms(c->rate->mhz))) {
 		say("troika_cpu: %s: the PLL did not lock at %u MHz: back to the boot clock\n", c->name, c->rate->mhz);
 		wr(c->cmu, ACLK_DIV, c->boot_aclk);
 		(void)rail_set(c, c->boot_out);
@@ -363,7 +388,11 @@ load_start(void)
 		uint64_t idle = 0;
 		thread_t thread;
 
-		if (cpu >= CORES_MOST || !ml_cpu_idle_time(cpu, &idle) || idle == 0 || cpu_to_processor(cpu) == NULL) {
+		uint32_t mask = 0xff;
+
+		PE_parse_boot_argn("troika_cpu_cores", &mask, sizeof(mask));
+		if (cpu >= CORES_MOST || !(mask & 1u << cpu) || !ml_cpu_idle_time(cpu, &idle) || idle == 0 ||
+		    cpu_to_processor(cpu) == NULL) {
 			continue;
 		}
 		OSIncrementAtomic((volatile SInt32 *)&load_alive);
@@ -482,7 +511,7 @@ climb(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t step_s)
 static void
 cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 {
-	uint32_t level = 0, period_ms = 5000, hot_c = 75, big = 1768, lit = 1456, waited = 0, since = 0, step_s = 30;
+	uint32_t level = 0, period_ms = 5000, hot_c = 75, big = 1768, lit = 1456, waited = 0, since = 0, step_s = 30, step = 0;
 	uint64_t idle_before[CORES_MOST] = { 0 }, last = 0;
 	bool up = false, armed = false, asleep = false;
 	uint32_t sleep_on = 0;
@@ -493,6 +522,11 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 	PE_parse_boot_argn("troika_cpu_big", &big, sizeof(big));
 	PE_parse_boot_argn("troika_cpu_lit", &lit, sizeof(lit));
 	PE_parse_boot_argn("troika_cpu_step_s", &step_s, sizeof(step_s));
+	if (PE_parse_boot_argn("troika_cpu_step", &step, sizeof(step)) && step >= 1 &&
+	    step <= sizeof(ladder) / sizeof(ladder[0])) {
+		big = ladder[step - 1].big;     /* one short argument for both: the command line is short */
+		lit = ladder[step - 1].lit;
+	}
 	period_ms = period_ms < 1000 ? 1000 : period_ms;
 	hot_c = hot_c > 80 ? 80 : hot_c;        /* (tmu_stop= ends the run at 85) */
 	for (unsigned int i = 0; i < 2; i++) {
@@ -560,8 +594,7 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 				}
 			}
 			for (unsigned int i = 0; i < 2; i++) {
-				/* 26 MHz * M / 4 / 2^S: A53 403 (M 248, S 2), A73 728 (M 224, S 1) */
-				uint32_t low = i == 0 ? 248u << 16 | 4u << 8 | 2 : 224u << 16 | 4u << 8 | 1;
+				uint32_t low = pll_pms(i == 0 ? 403 : 728);
 				bool ok = pll_set(&clusters[i], asleep ? low : clusters[i].boot_con0 & PLL_PMS);
 
 				say("troika_cpu: screen %s: %s %u MHz%s\n", asleep ? "off" : "on", clusters[i].name,

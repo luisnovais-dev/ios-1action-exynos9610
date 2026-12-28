@@ -1,7 +1,7 @@
 # CPU no troika: clocks, núcleos, escalonador
 
-Estado em 2026-12-28: **o código novo (`troika_cpu`) só compila; nada dele rodou no aparelho.** Os números de
-"hoje" abaixo vêm de execuções anteriores.
+Estado em 2026-12-28: **o `troika_cpu` rodou no aparelho** (resultados abaixo). Nada disso é padrão: sem o argumento,
+os clocks continuam os do bootloader. A tabela "Como está hoje" é a situação sem ele.
 
 ## Como está hoje
 
@@ -44,8 +44,9 @@ CMU. Para descer, o contrário. Sem temperatura lida, fica o clock do boot.
 | A73 | 1898 MHz | 962,5 mV | +30 % |
 | A53 | 1456 MHz | 918,75 mV | +38 % |
 
-Não se sabe: se a escrita nos bucks 2 e 3 funciona no troika (só a do BUCK5 foi feita), se as PLLs travam, se é
-estável, quanto esquenta. Os valores que o driver recebe de volta ficam no log.
+A troca da PLL usa P=3 (o do bootloader) e precisa de `PLL_CON2 = 0x30000003` enquanto trava, como a da GPU: com o
+`0x10000001` do boot a PLL nunca indica "estável" (visto, duas tentativas; o driver voltou sozinho ao boot).
+`troika_cpu_step=N` escolhe o par de clocks do degrau N da escalada (2: 1898/1638; 5: 2314/1950).
 
 ## Escalada (`troika_cpu=3`)
 
@@ -71,29 +72,68 @@ frequência muda**: a tensão fica a do boot, sem escrita no PMIC. Assim não h�
 com a tela apagada não a herda. Baixar a tensão economizaria mais e fica para depois de medir.
 `troika_cpu_big=0 troika_cpu_lit=0` mantém o clock do boot com a tela acesa. Quanto isso poupa de bateria não foi medido.
 
-## Testar (um boot por linha, nesta ordem)
+## Resultados no aparelho (2026-12-28)
 
-Só `fastboot boot`, aparelho na mão, frio. Imagens fora do git, em `imagens-troika/cpu/` (têm dados do aparelho).
+Uma execução cada, só `fastboot boot`. MHz medido no próprio núcleo. Os logs filtrados (só as linhas `troika_cpu`,
+`fps: cpu` e da temperatura) estão em [logs/](logs/), `2026-12-28-cpu-*`.
 
-| # | Imagem | SHA-256 | Passa se |
+**Clock de hoje** ([medir](logs/2026-12-28-cpu-medir.log)): A73 1454 MHz, A53 1052 MHz, nos 7 núcleos.
+
+**Carga total, 7 núcleos a 100%** ([carga](logs/2026-12-28-cpu-carga.log), [escalada](logs/2026-12-28-cpu-escalada7.log)),
+30 s por degrau, resultado dos cálculos conferido:
+
+| A73 / A53 | Trabalho (A73 / A53, sobre o boot) | Sensor mais quente | Resultado |
 |---|---|---|---|
-| 1 | `cpu1-hello-medir.img` | `90addf59f2bb1c89aea060e07bf4ad217325b961ef820a8a2d6a74c6299b1456` | linhas `troika_cpu:` com cerca de 1053 nos A53 e 1456 nos A73, nos 7 núcleos |
-| 2 | `cpu2-hello-carga.img` (`hello_burn=7`) | `22c565b288e6bda50eb37f93343a7f42db0e86a0bec003c17a724479549ec3cf` | tensão lida igual à pedida, cerca de 1456 e 1768, abaixo de 75 °C, fim aos 96 s |
-| 2b | `cpu5-hello-escalada.img` (`troika_cpu=3`, cerca de 6 min; só depois de 1 e 2) | `8d86ab156bf363d95fcdb1e751eb38b81a6dc0850f3a0864a9c6f0ea7f904646` | anotar o último degrau `PASSED`, o trabalho e a temperatura |
-| 2c | `cpu6-ios-sono.img` (iOS, só o clock de tela apagada) | `1b06d4467acdadfba97df937da10b31d39299146764c42a9572c49220e1250c8` | power apaga: `screen off: A53 403 MHz` e `A73 728`; acende: volta a 1053 e 1456; o iOS responde |
-| 3 | `cpu3-ios-antes.img` (GPU com `mali_gov=1` até 338, `fps_log=1`, só mede) | `120974eaeca808a2e78d51521bb542592593d5ab71f584fc0e526658259050af` | tela inicial; guardar as linhas `fps:` |
-| 4 | `cpu4-ios-depois.img` (igual, com os clocks) | `45806c4a7057397e61b6322ee7d8a460b4d3586b76b8b69315bd65353a4b719b` | idem, sem pânico; comparar |
+| 1768 / 1456 | 119% / 134% | 63 °C (67 °C em cerca de 75 s no teste de carga) | passou |
+| 1898 / 1638 | 122% / 144% | 68 °C | passou |
+| 2080 / 1742 | | 80 °C em 26 s | parado pelo limite, sem erro |
 
-Nos testes 3 e 4, o mesmo roteiro pela USB, com a porta em `P=$(ls /dev/cu.usbmodem*)`, 60 s depois da tela inicial,
-repetido 10 vezes: `echo "swipe u 1 300" > $P; sleep 3; echo "button home" > $P; sleep 3` (antes, `touch 614 710` para
-abrir os Ajustes). Comparar `the render thread N us a frame`, os quadros `drawn` por segundo e a temperatura.
+**Carga em 2 núcleos** (um A73 e um A53, `troika_cpu_cores=0x11`, [log](logs/2026-12-28-cpu-escalada2.log)):
 
-Gerar de novo: `make troika_defconfig && LC_ALL=C make kernel`, `devices/troika/mkimage.sh` com os argumentos acima
-(no Mac, loader e ramdisk do iOS tirados de uma imagem pronta, [IMAGENS.md](IMAGENS.md)).
+| A73 / A53 | Trabalho | Sensor | Resultado |
+|---|---|---|---|
+| 1768 / 1456 | 121% / 138% | 49 °C | passou |
+| 1898 / 1638 | 130% / 155% | 51 °C | passou |
+| 2080 / 1742 | 142% / 165% | 54 °C | passou |
+| 2184 / 1846 | 149% / 175% | 57 °C | passou |
+| 2314 / 1950 | 158% / 185% | 62 °C | passou |
+| 2496 / 2054 | 171% / 195% | 66 °C | passou |
+| 2600 / 2054 | 178% / 195% | 71 °C | passou |
+| 2704 / 2054 | | | **travou na troca** (corrupção de memória), reiniciou sozinho |
 
-## Depois das medidas
+**iOS** (GPU com `mali_gov=1` até 338 MHz, o mesmo roteiro de toques pela USB; só segundos com movimento):
 
-- Se o teste 4 passar: testar 1898; só então pensar em clock por carga (hoje é fixo).
-- Se a thread que desenha ainda passar tempo nos A53: prendê-la aos A73 (o que o port do S7 faz para as threads da
-  interface; código não copiado, sem licença vista).
-- 8º núcleo: ganha um A53 e perde a vigia; medir o uso dos três A53 antes.
+| A73 / A53 | CPU por quadro, thread de desenho (mediana) | Quadros desenhados/s (mediana) | Sensor mais quente | Log |
+|---|---|---|---|---|
+| 1456 / 1053 (hoje) | 27,9 ms | 20 | 58 °C | [log](logs/2026-12-28-cpu-ios-hoje.log) |
+| 1898 / 1638 | 22,2 ms (-20%) | 20 | 71 °C | [log](logs/2026-12-28-cpu-ios-1898.log) |
+| 2314 / 1950 | 22,8 ms | 22 | **88 °C**, voltou ao boot várias vezes | [log](logs/2026-12-28-cpu-ios-2314.log) |
+
+As cenas não são idênticas entre boots (segundos com movimento: 133, 167, 128), então os números são indicativos.
+Os quadros por segundo quase não mudaram: por que, não se sabe. Ninguém olhou a tela nestes testes.
+
+**Tela apagada** (`troika_cpu_sleep=1`, `button lock` pela USB, [log](logs/2026-12-28-cpu-ios-sono.log)): os clusters
+foram a 403 e 728 MHz medidos e voltaram a 1053 e 1456, duas vezes apagando e uma acendendo (a execução terminou com a
+segunda). Com a tela apagada os núcleos ainda apareceram muito ocupados (38 a 100%): o motivo não se sabe, e a economia
+de bateria não foi medida.
+
+## Para o uso diário
+
+| Clock | Situação |
+|---|---|
+| 1898 / 1638 | melhor candidato: passou com carga total por 30 s e no iOS, até 71 °C |
+| 2080 a 2314 | só rajadas: esquenta demais com carga total, e no iOS a 2314 chegou a 88 °C |
+| 2496 a 2600 | passou só com 2 núcleos por 30 s, sem folga de tensão |
+| 2704 | não funciona |
+
+**Problema de segurança visto:** a 2314 MHz o sensor passou dos 85 °C do `tmu_stop`, porque a temperatura é lida a cada
+2 s (`tmu_poll=`) e a parada exige 3 leituras seguidas. Não usar acima de 1898 sem `tmu_poll=500` e redução em degraus.
+
+Não provado: uso longo, jogo, consumo de bateria, aparelho na capa ou carregando.
+
+## O que falta
+
+- Clock por carga e redução por temperatura em degraus (hoje o clock é fixo e só volta ao do boot).
+- Medir bateria e temperatura em uso longo a 1898 / 1638.
+- Saber por que os quadros por segundo não sobem com a CPU mais rápida e por que há carga com a tela apagada.
+- 8º núcleo; prender a thread de desenho aos A73.
