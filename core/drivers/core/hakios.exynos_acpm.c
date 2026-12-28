@@ -209,6 +209,9 @@ drain(struct channel *c, uint32_t id)
 #ifdef HAKIOS_TROIKA_PM
 extern int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
 extern void hakios_troika_pm_start(void);
+void hakios_acpm_troika_fvp(void);
+int hakios_acpm_fvp_attached(void);
+static int fvp_attached;        /* the plugin is attached: the gate lets DVFS GETs through */
 
 /* the Motorola One Action: its device tree's places (acpm_ipc, acpm), and passive unless a boot-arg asks for requests */
 static void
@@ -792,6 +795,9 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 				return false;
 			}
 		}
+#ifdef HAKIOS_TROIKA_PM
+		fvp_attached = 1;
+#endif
 		for (uint32_t d = 0; d < 3; d++) {
 			uint32_t khz = 0;
 
@@ -801,6 +807,25 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 	}
 	return true;
 }
+#ifdef HAKIOS_TROIKA_PM
+/* troika_pm=4 (drivers/core/hakios.troika_pm.c): the fvp plugin loaded and attached, then the three domains' rates asked */
+void
+hakios_acpm_troika_fvp(void)
+{
+	static const char *const names[] = { "cpucl0 (the A53s)", "cpucl1 (the A73s)", "g3d (the Mali)" };
+	uint32_t got[3] = { 0 };
+	int got_e[3] = { -1, -1, -1 };  /* nothing was asked before the attach */
+
+	(void)hakios_acpm_fvp9610(got, got_e, names);
+}
+
+int
+hakios_acpm_fvp_attached(void)
+{
+	return fvp_attached;
+}
+#endif
+
 /*
  * cpu9610=N (the Galaxy A50): the CPU clusters' rates set by this kernel, as hakios.mali.c sets the GPU's -- ACPM's DVFS
  * plugin, without Linux's set-up, answers a SET and changes nothing. The rail first, through ACPM's PMIC channel (S2MPU09

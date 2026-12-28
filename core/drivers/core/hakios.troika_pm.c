@@ -7,6 +7,8 @@
  * troika_pm=2  also PMIC register reads (ID and buck outputs) through ACPM's PMIC channel: a request is a write to the
  *              APM's queue and mailbox, no PMIC register is written.
  * troika_pm=3  also the two CPU clusters' PLL registers, read from the SoC's CMU.
+ * troika_pm=4  levels 1 and 2, then Samsung's "fvp" plugin copied into the APM's SRAM and attached (hakios.exynos_acpm.c,
+ *              docs/troika/FVP.md) and the three DVFS rates asked. No CMU read, no rate or voltage set.
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -27,6 +29,9 @@ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void loader_log_line(const char *line);
 void hakios_troika_pm_start(void);
 int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
+extern void hakios_acpm_troika_fvp(void);
+extern int hakios_acpm_fvp_attached(void);
+#define FVP_ATTACH      (1u << 25 | 2u << 26)   /* the firmware's "attach plugin 2" */
 
 #define LEVELS_MOST     32
 #define BUCK_BASE_UV    300000          /* S2MPU09 buck output: assumed 300 mV + 6.25 mV a step (the A50's); */
@@ -77,6 +82,19 @@ hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4])
 	}
 	if (channel == HAKIOS_ACPM_CH_ACPM && cmd[0] == (1u << 22)) {
 		return 0;                       /* the firmware's STOP before power-off: no clock, no voltage */
+	}
+	if (channel == HAKIOS_ACPM_CH_ACPM && cmd[0] == FVP_ATTACH) {
+		uint32_t level = 0;
+
+		if (PE_parse_boot_argn("troika_pm", &level, sizeof(level)) && level == 4) {
+			return 0;
+		}
+		goto refused;
+	}
+	/* a DVFS GET, only with the plugin attached: before that it leaves the APM dead */
+	if (channel == HAKIOS_ACPM_CH_DVFS && cmd[2] == 1 && cmd[1] == 0 && cmd[0] >= 2 && cmd[0] <= 4 &&
+	    hakios_acpm_fvp_attached()) {
+		return 0;
 	}
 	if (!PE_parse_boot_argn("troika_pm_write", &allow, sizeof(allow)) || allow != 1) {
 		goto refused;
@@ -161,7 +179,7 @@ hakios_troika_pm_start(void)
 	if (!PE_parse_boot_argn("troika_pm", &level, sizeof(level)) || level == 0) {
 		return;
 	}
-	say("troika_pm: level %u (reads only)\n", level);
+	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");
 	if (!hakios_acpm_init(say)) {
 		say("troika_pm: no ACPM\n");
 		return;
@@ -176,9 +194,12 @@ hakios_troika_pm_start(void)
 	if (level >= 2) {
 		pmic_reads();
 	}
-	if (level >= 3) {
+	if (level == 3) {
 		pll_read("cpucl0 (A53)", 0x10900000ULL, 0x140);
 		pll_read("cpucl1 (A73)", 0x10800000ULL, 0x120);
+	}
+	if (level == 4) {
+		hakios_acpm_troika_fvp();
 	}
 	say("troika_pm: done\n");
 }

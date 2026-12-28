@@ -27,6 +27,7 @@ bucks (0x1D, 0x1B, 0x21), o passo de 300 mV + 6,25 mV e os endereços das CMUs d
 | `troika_pm=1` | **passivo**: tabela de canais do APM e tabela DVFS (frequências e tensões), lidas da SRAM. Nenhuma escrita |
 | `troika_pm=2` | também lê registradores do PMIC (ID e saídas dos bucks). O pedido escreve na fila e no mailbox do APM (e esvazia respostas antigas); nenhum registrador do PMIC é escrito |
 | `troika_pm=3` | também lê o `PLL_CON0` dos dois clusters na CMU |
+| `troika_pm=4` | o nível 2, mais o plugin `fvp` copiado para a SRAM e anexado, e os três `GET` de DVFS ([FVP.md](FVP.md)). Sem leitura da CMU |
 | `troika_pm_write=1` | desligado por padrão. Só destrava pedidos de **outros** drivers, dentro dos limites abaixo |
 
 ### Escritas
@@ -38,8 +39,9 @@ antes de desligar. Com ele, passam também:
   tabela DVFS daquele domínio, lida do aparelho;
 - frequência DVFS, se for exatamente uma linha da tabela do domínio.
 
-Todo o resto é recusado (`troika_pm: refused: ...`): LDOs, outros registradores, `GET` de DVFS e a carga do plugin
-`fvp`. No A50, um `GET` antes do `fvp` deixou o APM sem responder. No troika, os argumentos do A50 (`acpm9610`,
+Sem ele passam ainda o `attach` do plugin `fvp` (só com `troika_pm=4`) e o `GET` de DVFS com o plugin já anexado.
+Todo o resto é recusado (`troika_pm: refused: ...`): LDOs, outros registradores, `GET` antes do plugin e outros
+plugins. No A50, um `GET` antes do `fvp` deixou o APM sem responder. No troika, os argumentos do A50 (`acpm9610`,
 `cpu9610`, `cpufreq_*`) não têm efeito. O bloqueio não cobre quem escreve direto na CMU (o driver da Mali, por
 exemplo).
 

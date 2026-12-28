@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static uint32_t arg_level, arg_write, pmic_reads_made, maps_made;
+static uint32_t arg_level, arg_write, pmic_reads_made, maps_made, fvp_calls, attached;
 
 #include "../drivers/core/hakios.troika_pm.c"
 
@@ -34,6 +34,8 @@ hakios_acpm_dvfs_table(uint32_t index, uint32_t *khz, uint32_t *uv, uint32_t mos
 int hakios_acpm_pmic_read(uint32_t t, uint32_t r, uint8_t *v) { (void)t; (void)r; *v = 0; pmic_reads_made++; return 0; }
 vm_offset_t ml_io_map(vm_offset_t pa, vm_size_t size) { (void)pa; (void)size; maps_made++; return 0; }
 void loader_log_line(const char *line) { (void)line; }
+void hakios_acpm_troika_fvp(void) { fvp_calls++; }
+int hakios_acpm_fvp_attached(void) { return (int)attached; }
 
 static int wrong, checked;
 
@@ -81,14 +83,27 @@ main(void)
 		gate("DVFS get", HAKIOS_ACPM_CH_DVFS, 2, 0, 1, EPERM);
 		gate("plugin attach", HAKIOS_ACPM_CH_ACPM, 1u << 25 | 2u << 26, 0, 0, EPERM);
 	}
+	/* the fvp: attach only at level 4, DVFS GETs only once attached; no write gets looser for it */
+	for (arg_level = 0; arg_level <= 4; arg_level++) {
+		gate("attach by level", HAKIOS_ACPM_CH_ACPM, 1u << 25 | 2u << 26, 0, 0, arg_level == 4 ? 0 : EPERM);
+	}
+	gate("another plugin", HAKIOS_ACPM_CH_ACPM, 1u << 25 | 3u << 26, 0, 0, EPERM);
+	attached = 1;
+	arg_write = 0;
+	gate("DVFS get, attached", HAKIOS_ACPM_CH_DVFS, 2, 0, 1, 0);
+	gate("DVFS get, another domain", HAKIOS_ACPM_CH_DVFS, 9, 0, 1, EPERM);
+	gate("DVFS set, attached, no write", HAKIOS_ACPM_CH_DVFS, 2, 1000000, 0, EPERM);
+	gate("voltage, attached, no write", HAKIOS_ACPM_CH_PMIC, 0x11D, VOLT(800000), 0, EPERM);
+	attached = 0;
 	/* what each level of the probe touches */
-	static const uint32_t reads[] = { 0, 0, 5, 5 }, maps[] = { 0, 0, 0, 2 };
+	static const uint32_t reads[] = { 0, 0, 5, 5, 5 }, maps[] = { 0, 0, 0, 2, 0 };
 
-	for (arg_level = 0; arg_level <= 3; arg_level++) {
-		pmic_reads_made = maps_made = 0;
+	for (arg_level = 0; arg_level <= 4; arg_level++) {
+		pmic_reads_made = maps_made = fvp_calls = 0;
 		hakios_troika_pm_start();
 		expect("PMIC reads of the level", (int)pmic_reads_made, (int)reads[arg_level]);
 		expect("CMUs mapped by the level", (int)maps_made, (int)maps[arg_level]);
+		expect("fvp loads of the level", (int)fvp_calls, arg_level == 4);
 	}
 	printf("troika-pm-test: %d checked, %d wrong\n", checked, wrong);
 	return wrong != 0;
