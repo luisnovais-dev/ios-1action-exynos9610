@@ -78,6 +78,27 @@ substituem os do defconfig. Esperado, uns 20 s depois do início:
 O tamanho é o do firmware de fábrica; se o aparelho recebeu uma atualização, pode diferir. O driver procura
 `vendor`, `vendor_a`, `vendor_b`, nessa ordem, e portanto lê `vendor_a` mesmo com o slot b ativo.
 
+## Resultado no aparelho (2026-12-28)
+
+Imagem `hello`, um núcleo, `ufs_native_ro=1`. Os três logs terminam no pânico `initproc failed to start`, que também
+aparece em logs de outros testes com a `hello`; nenhum parou no driver.
+
+| Teste | O que o log mostra |
+|---|---|
+| `scsc=1` | `WLBT_CTRL_NS` 0x3804a0 (PWRON 0, RESET_SET 0, MASK_PWR_REQ 0), `WLBT_CTRL_S` 0, `CENTRAL_SEQ_WLBT_STATUS` 0: o bootloader deixa o WLBT sem energia e com o reset solto |
+| `scsc=2` | `WLBT_CTRL_NS` passa a 0x3c04a0; o mailbox é lido sem travar, com `INTMR`, `INTSR` e `ISSR0-3` em 0 |
+| `scsc=3` | `vendor:/etc/wifi/mx140.bin`, 1835952 bytes em 66 ms; UFS sem erros e sem escritas; parou em `fw/scsc_ka.bin missing` |
+
+Ressalvas sobre o `scsc=2`:
+
+- O bit 1 (PWRON) de `WLBT_CTRL_NS` continua 0 depois do passo. A frase `the mailbox answers with WLBT powered` é do
+  driver, que não confere esse bit: o que o teste prova é que a leitura do mailbox retornou.
+- Mudaram os bits 18 (o `MASK_PWR_REQ`, escrito pelo driver) e 22 (não escrito pelo driver; sentido desconhecido).
+- Só zeros não distingue um bloco ligado e zerado de um que não responde de verdade. A primeira prova forte será o
+  `CFG_REQ` do passo 3, com o chip iniciado.
+
+O `scsc=3` confere o tamanho do `mx140.bin`, não o conteúdo.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -90,10 +111,10 @@ O tamanho é o do firmware de fábrica; se o aparelho recebeu uma atualização,
 
 ## Pendências
 
-- **Rodar `scsc=1`, `scsc=2` e `scsc=3` (sem `scsc_ka.bin`) no aparelho** e anotar aqui o resultado.
+- Iniciar o chip (`scsc=3` com `scsc_ka.bin`): falta levar o arquivo até o kernel sem a imagem APFS.
 - **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
   estar em `system_b`/`userdata` e iniciar.
-- `scsc=3` a `5` com o chip iniciado precisam do `scsc_ka.bin` dentro de uma imagem pequena (APFS), que a `hello` não é.
+- `scsc=4` e `5` dependem disso: o `scsc_ka.bin` vai em `fw/` de uma imagem pequena (APFS), que a `hello` não é.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
