@@ -30,6 +30,7 @@ Código: `core/drivers/core/hakios.troika_cpu.c`.
 | nada | nada |
 | `troika_cpu=1` | **só mede**. A cada 5 s (`troika_cpu_ms=`): MHz de cada núcleo, medido nele (cadeia de somas, uma por ciclo), uso, as duas PLLs e o sensor mais quente |
 | `troika_cpu=2 troika_pm_write=1` | também sobe os clusters: A73 a `troika_cpu_big=` (1768, padrão, ou 1898) e A53 a `troika_cpu_lit=` (1456, padrão, ou 1326) |
+| `troika_cpu=3 troika_pm_write=1` | **escalada até o máximo**, descrita abaixo |
 | `troika_cpu_temp=` | a partir deste valor (75; no máximo 80) os dois voltam ao clock do boot; sobem de novo 8 °C abaixo, no mínimo 10 s depois |
 
 Método: o do `cpu9610=` do A50 (mesmo SoC e PMIC), porque o `SET` pelo ACPM não muda nada sem o preparo do Linux. Primeiro
@@ -45,16 +46,33 @@ CMU. Para descer, o contrário. Sem temperatura lida, fica o clock do boot.
 Não se sabe: se a escrita nos bucks 2 e 3 funciona no troika (só a do BUCK5 foi feita), se as PLLs travam, se é
 estável, quanto esquenta. Os valores que o driver recebe de volta ficam no log.
 
+## Escalada (`troika_cpu=3`)
+
+Como o `mali_climb` da GPU. Um processo de cálculo por núcleo, que confere o próprio resultado, primeiro nos clocks
+do boot e depois a cada `troika_cpu_step_s=` (30) segundos um degrau: A73/A53 em 1768/1456, 1898/1638, 2080/1742,
+2184/1846, 2314/1950, 2496/2054, 2600/2054 e 2704/2054 MHz. Cada degrau registra o clock medido, o trabalho feito em
+relação ao do boot e a temperatura. Resultado errado, tensão ou PLL que não pega, ou `troika_cpu_temp=` (no máximo
+80): volta aos clocks do boot e termina. Se travar, a última linha `troika_cpu: climb:` diz o degrau.
+
+No topo a tensão é a da tabela do chip (A73 1181,25 mV, A53 1293,75 mV), sem folga, porque o bloqueio de escritas não
+passa do maior valor da tabela. O divisor do barramento de cada cluster sobe o bastante para ele não passar de
+950 MHz; os valores do fabricante para isso não foram conferidos. São clocks acima dos que o Android costuma usar
+neste SoC (conhecimento geral, não conferido neste aparelho).
+
+Passar na escalada não basta para o uso diário: o clock ainda é fixo. Falta o clock por carga e a redução por
+temperatura em degraus.
+
 ## Testar (um boot por linha, nesta ordem)
 
 Só `fastboot boot`, aparelho na mão, frio. Imagens fora do git, em `imagens-troika/cpu/` (têm dados do aparelho).
 
 | # | Imagem | SHA-256 | Passa se |
 |---|---|---|---|
-| 1 | `cpu1-hello-medir.img` | `0016747bd3f6d088d3e2a675fb2485c6027449d331ad125819b391cf45bd240c` | linhas `troika_cpu:` com cerca de 1053 nos A53 e 1456 nos A73, nos 7 núcleos |
-| 2 | `cpu2-hello-carga.img` (`hello_burn=7`) | `1dce6997d152efb29965e9c043384929c3cabec89fa6ece4fe0a91a8de270dc3` | tensão lida igual à pedida, cerca de 1456 e 1768, abaixo de 75 °C, fim aos 96 s |
-| 3 | `cpu3-ios-antes.img` (GPU, `fps_log=1`, só mede) | `cecc6925ec7b863f7f855a8e7540bb7316b58882621886beedb9bd2a87e5c198` | tela inicial; guardar as linhas `fps:` |
-| 4 | `cpu4-ios-depois.img` (igual, com os clocks) | `1c883fbe2447943e7b88b1c64a0d9e9efed4238252b77061edb947a6ecbae8c3` | idem, sem pânico; comparar |
+| 1 | `cpu1-hello-medir.img` | `069b417e175ee85cc4ee68b18e9903ba6608a1a0e82928590116c8f51d2ad00b` | linhas `troika_cpu:` com cerca de 1053 nos A53 e 1456 nos A73, nos 7 núcleos |
+| 2 | `cpu2-hello-carga.img` (`hello_burn=7`) | `3d5b43e1826f9a4c52a89b63484a1a0f3f61a45e3d9ddfa93f99c669189d6a4b` | tensão lida igual à pedida, cerca de 1456 e 1768, abaixo de 75 °C, fim aos 96 s |
+| 2b | `cpu5-hello-escalada.img` (`troika_cpu=3`, cerca de 6 min; só depois de 1 e 2) | `54d91daf61402362b380fbe0bb9cad52de821374197b052ae7b9648bb8cc6d25` | anotar o último degrau `PASSED`, o trabalho e a temperatura |
+| 3 | `cpu3-ios-antes.img` (GPU com `mali_gov=1` até 338, `fps_log=1`, só mede) | `310f48ba5c3e96ddb67e91d1e0d0d564e0642355fffc320164f67f3c76cd2fc7` | tela inicial; guardar as linhas `fps:` |
+| 4 | `cpu4-ios-depois.img` (igual, com os clocks) | `4c94d47c4c06d564b3327b513edfe55f657099544f972db89b88d5f76a5d9f3e` | idem, sem pânico; comparar |
 
 Nos testes 3 e 4, o mesmo roteiro pela USB, com a porta em `P=$(ls /dev/cu.usbmodem*)`, 60 s depois da tela inicial,
 repetido 10 vezes: `echo "swipe u 1 300" > $P; sleep 3; echo "button home" > $P; sleep 3` (antes, `touch 614 710` para
