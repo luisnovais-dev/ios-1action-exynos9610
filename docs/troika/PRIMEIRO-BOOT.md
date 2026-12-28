@@ -61,3 +61,13 @@ aparelho: o Android voltou sozinho e o log foi lido nele ([log](logs/2026-12-27-
 - **`GenericARMPE: the slower cores started too: 2 processors running`** (33,4 s do kernel).
 - `pid 1 exited` aos 95,6 s: o fim esperado do teste.
 - Confirma a correção do `x0` em `other_cpu_entry`.
+
+## 4, 7 e 8 núcleos (21:18 a 21:23): **todos funcionaram**
+| Imagem (SHA-256) | Argumentos | Ordem de partida | Resultado | Máx. |
+|---|---|---|---|---|
+| `b29bed09…` | `cpus=4 bootcpu=4` | 100 101 102 103 | 4 processors running ([log](logs/2026-12-27-nucleos-4-console.log)) | 42,0 °C |
+| `82f22ba5…` | `cpus=7 bootcpu=4` | 100 101 102 103 3 2 1 | 7 processors running ([log](logs/2026-12-27-nucleos-7-console.log)) | 43,0 °C |
+| `a35db60f…` | `cpus=8 bootcpu=0` | 0 1 2 3 100 101 102 103 | 8 processors running ([log](logs/2026-12-27-nucleos-8-console.log)) | 42,7 °C |
+
+Todos com `psci_low=0xDA400000 tmu9610=3`; `pid 1 exited` perto de 96 s. Os A73 (MPIDR 0x10x) partem e rodam o
+kernel. As temperaturas são com o `hello` parado, **não** sob carga.
