@@ -59,6 +59,48 @@ Nesta máquina estão em `~/Documentos/ios-sweet/imagens-troika/`, com `SHA256SU
 Sem `libssl-dev`, o `tools/apfs/build-tool.sh` não compila (falta `openssl/sha.h`). Aqui foi usado um cabeçalho
 temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do sistema.
 
+## No macOS
+
+Estado em 2026-12-28, num Mac M1 (8 GB, Xcode 27.3, Python 3 do sistema). **Ainda não foi gerada uma imagem do iOS
+inteira no Mac** a partir do IPSW: faltam o IPSW e o SDK do iPhone, que não foram baixados. Nada foi ao aparelho.
+
+### Testado no Mac, comparando com o Linux
+
+| Etapa | Resultado |
+|---|---|
+| `mkapfs.py` com o conteúdo de `root.apfs`, `root-boot.apfs`, `root-boot2.apfs` e `root-boot-gl.apfs` do Linux | os quatro **idênticos byte a byte** |
+| `mkdatavol.py --userdata 29046503` com o `newfs_hfs` do macOS | cabeça com os mesmos 1 385 664 512 bytes descomprimidos e cauda com 4 096; o `fsck_hfs -fn` aprovou o volume. O conteúdo não foi comparado com o do Linux (leva data e identificador próprios) |
+| `tools/apfs/build-tool.sh` (leitor APFS do kernel) | compila com o `openssl@3` do Homebrew |
+
+O conteúdo das quatro imagens foi extraído com o `apfs-tool` e reconstruído: isso prova o gerador da imagem, não a
+compilação dos programas. Para sair idêntico, o arquivo de saída precisa se chamar `root.apfs` (o `mkapfs.py` deriva os
+UUIDs do nome). O `mkapfs.py` passou a gravar os links simbólicos com permissão `0777`, como no Linux (no macOS eles
+nascem `0755`).
+
+### Procedimento (ainda não testado do IPSW até o fim)
+
+1. Ferramentas: `brew install sevenzip ldid openssl@3` (o `unpack.sh` aceita o `7zz` do Homebrew).
+2. `core/xnu-deps/setup.sh --stage1`: liga o `ld64` do Xcode e baixa o `iPhoneOS16.5.sdk` de github.com/theos/sdks
+   (uns 220 MB; baixa também os DriverKit do SDK do macOS 13.3, usados só pelo kernel).
+3. Trabalhe num clone dentro de um volume que diferencie maiúsculas, para a extração não juntar arquivos do iOS cujos
+   nomes só diferem nisso (se existem, ainda não foi medido):
+
+       hdiutil create -type SPARSE -fs "Case-sensitive APFS" -size 40g -volname troika troika.sparseimage
+       hdiutil attach troika.sparseimage
+
+4. Os passos de [Passos](#passos), sem o `ln` do `ld64` (o `setup.sh` já o faz), sem `source` manual (o `build.sh`
+   carrega o `xnu-env.sh`) e com `LDID=ldid`.
+
+Espaço: cerca de 6,2 GB do IPSW, até 8 GB durante a extração e mais uns 5 GB para montar o `system.apfs`.
+
+### Em aberto
+
+- Se o `7zz` do macOS grava os arquivos comprimidos do iOS do mesmo jeito que no Linux (o `unzbm` depende disso).
+- `GL=1`: o `mk-mesa.sh` usa `llvm-ar`, `stat -c` e um `bison` mais novo que o do sistema; ainda não foi ajustado nem
+  rodado no Mac.
+- O `apfsck` (`CHECK=1`) no macOS.
+- Comparar `system.apfs` com o do Linux (SHA-256 `6c128db59359...`).
+
 ## Diferenças para o A50
 
 - O volume de sistema é o userland do iPhone X e não depende do aparelho.
