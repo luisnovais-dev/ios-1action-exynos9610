@@ -26,3 +26,12 @@ argumentos do defconfig e `tmu9610=3`). [Log](logs/2026-12-27-gpu-3-console.log)
 - **GPU_ID 0x62210010** (arquitetura 6.2, r0p1): 3 núcleos de shader (0x7), 1 tiler, 1 L2.
 - MMU_FEATURES 0x2830; espaços de endereço 0xff; slots de job 0x7.
 - `came up to step 4 of 9`. Nada escrito na alimentação nem no clock. Máx. 40 °C.
+
+## Testes 4 e 5 (`mali=9 mali_troika=1`), 23:34: **passaram**
+Imagem `87fa148e68bd12892e43a4ed472b84f7b7100a35e4bfe49b453531c48102c28f` (kernel do teste 3).
+[Log](logs/2026-12-27-gpu-9-console.log).
+
+- Reset e L2, 3 shaders e tiler ligados.
+- Trabalho em modo identidade e outro pelas tabelas de páginas da GPU: `the GPU ran it` nos dois.
+- `came up to step 9 of 9`; HakiosMali iniciado. 0 jobs de programas (não há userspace que desenhe). Máx. 41,7 °C.
+- Ainda não provado: desenhar de verdade (precisa do iOS). O clock continua em 260 MHz.
