@@ -153,6 +153,22 @@ Argumentos, kernel e loader são os da imagem com `restart_to=fastboot`; o conte
 mudaram. `system.apfs` não muda: ele tem 15 entradas graváveis por grupo vindas do disco (pastas e o app de teste
 `HakiosTriangle`), nenhuma onde o `launchd` procura jobs. **Ainda não iniciada.**
 
+### Com 7 e 8 núcleos
+
+A `xnu-troika-ios2.img` só com os núcleos trocados. **Nenhuma foi iniciada.** São uns 455 dos 607 caracteres.
+
+| Arquivo em `imagens-troika/` | Argumentos | SHA-256 |
+|---|---|---|
+| `xnu-troika-ios2-7n.img` | `cpus=7 bootcpu=4 psci_low=0xDA400000` | `df7217af657b8d543b6bf3a2e3e060417c3909ce0953026d5eaeb5b22d9816a2` |
+| `xnu-troika-ios2-8n.img` (segunda opção) | `cpus=8 bootcpu=0 psci_low=0xDA400000` | `78abd224809a8b29a362a01e5e7553326776fff590eea7733a37244c4fda56cc` |
+
+Riscos a mais do que com um núcleo ([SMP.md](SMP.md)):
+
+- O UFS nunca leu sob carga com vários núcleos (só 4 pedidos, perto dos 6 s). Aqui a raiz do sistema vem dele.
+- Temperatura: o maior teste foi 56 °C em cerca de 90 s com 7 núcleos. O iOS roda até 600 s, não há redução de clock
+  e a parada a 85 °C nunca foi exercitada. Deixar o power à mão.
+- Com 8 não há vigia: se travar, só o power, e o log no ramoops pode se perder.
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
