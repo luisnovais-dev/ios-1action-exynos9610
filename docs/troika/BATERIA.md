@@ -55,9 +55,22 @@ vez e para. Ler as linhas `s2mu106:` na tela ou depois no `console-ramoops-0` pe
 | `selector 0x0C ..., 0x1E ..., 0x1F ...` | o chip respondeu. `0x1E 0x3` e `0x1F 0`: medidor não reiniciado desde a configuração |
 | `now: NN.NN%, NNNN mV, N mA` | nível perto do anotado; 3400 a 4450 mV |
 
-Se os três valores baterem, rodar sem `s2mu106_steps` (leitura a cada 5 s) e conferir o **sinal da corrente**: sem
-cabo tem de sair negativa; com cabo de carga, positiva e `charging`. Por fim, `s2mu106_temp=1`: esperar uma linha
+Se os três valores baterem, fazer a conferência abaixo. Por fim, `s2mu106_temp=1`: esperar uma linha
 `the chip at ... C` entre a temperatura ambiente e uns 45 °C.
+
+### Conferência do sinal e do nível
+O `fastboot boot` precisa do cabo, então a comparação é entre antes e depois de puxá-lo.
+
+1. No Android, com o aparelho entre 30% e 80% (cheio não carrega, e sem o detector de cabo aparece como sem
+   carregador), anotar o nível e a tensão.
+2. Gerar a imagem sem `s2mu106_steps` e dar o `fastboot boot`.
+3. Quando aparecer a primeira linha `s2mu106:`, esperar 15 s e **puxar o cabo**. Não reconectar até o reinício.
+4. Ler o `console-ramoops-0` no TWRP, salvar num arquivo e rodar no computador:
+
+       python3 -I core/tools/s2mu106-check.py console-ramoops-0 --nivel 57 --tensao 3900
+
+A última leitura (sem cabo) tem de ser negativa. Se sair positiva, o sinal está invertido em
+`hakios.s2mu106_conv.h`. Uma leitura perto de 0 não decide nada. O nível pode diferir até uns 5 pontos.
 
 | O que se vê | O que quer dizer |
 |---|---|

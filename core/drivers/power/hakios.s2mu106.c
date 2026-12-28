@@ -364,6 +364,7 @@ static void
 battery_thread(void *arg, __unused wait_result_t wr_)
 {
 	uint32_t steps = (uint32_t)(uintptr_t)arg, step = 0, failed = 0;
+	int said_status = -1;
 	uint8_t sel = 0, s1e = 0, s1f = 0;
 	struct s2mu106_raw raw;
 	struct hakios_battery_state b;
@@ -423,8 +424,10 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 	for (unsigned tick = 0;; tick++) {
 		if (battery_read(&b, &raw)) {
 			hakios_battery_report(&b);
-			if (tick % 60 == 0) {
-				say_state("every 5 minutes", &b, &raw);
+			/* (a run is short, and the cable may be pulled during it) */
+			if (tick % 6 == 0 || b.status != said_status) {
+				say_state(b.status != said_status ? "changed" : "every 30 s", &b, &raw);
+				said_status = b.status;
 			}
 		} else if (failed++ % 60 == 0) {
 			say("s2mu106: a reading failed (%u so far; bus step %u)\n", failed, stats.last_error);
