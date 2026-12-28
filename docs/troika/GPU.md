@@ -169,8 +169,8 @@ dos núcleos não vem da PLL_G3D como suposto: não avançar.
 - A carga é leve: o job grava uma palavra e quase não usa os núcleos de shader. **Passar aqui não prova que o clock é
   estável nem que a temperatura é segura desenhando.**
 
-**Se travar:** segurar o power até reiniciar; não repetir a imagem. Nada é gravado, e tensão e PLL voltam ao que o
-bootloader põe. Deixe o aparelho desligado alguns minutos se estiver quente e recupere o `console-ramoops-0` pelo
+**Se travar:** segurar o power até reiniciar; não repetir a imagem. Nada é gravado. Espera-se que tensão e PLL voltem ao
+valor do boot, mas isso não foi conferido: desligue por completo. Deixe o aparelho desligado alguns minutos se estiver quente e recupere o `console-ramoops-0` pelo
 TWRP: a última linha `mali: climb:` diz o degrau.
 
 ## Riscos
@@ -180,6 +180,7 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
+- Clock variável (DVFS): o que falta e em que ordem está em [GPU-DVFS.md](GPU-DVFS.md).
 - Subir o clock: o driver tem os degraus ([acima](#subir-o-clock-mali_climb)), **compilados e não testados**. Falta
   medir a temperatura com os núcleos de shader trabalhando, o que depende de um programa que desenhe.
 - Desenhar: **não provado**. Nenhum programa usou a GPU (0 jobs de programas). Depende do iOS rodando no aparelho com o
