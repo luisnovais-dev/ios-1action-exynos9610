@@ -856,6 +856,9 @@ for d in AppleTimeSyncAudioClock NetworkUplinkClock; do
 done
 # the image: zlib where it saves room (a small file whole in its attribute, as Apple keeps them); fw/
 # as it is, which the kernel's drivers use where it lies in memory (drivers/storage/hakios.image.c)
+# mkapfs.py takes each file's mode from this disk (owner and group are root's). launchd refuses a job list writable by
+# group or others, which is what a umask of 002 leaves (seen on the troika: "bad ownership/permissions")
+chmod -R go-w root
 python3 ../tools/apfs/mkapfs.py -z --plain fw -o root.apfs redwood=root | tail -1
 [ -z "$CHECK" ] || ../tools/apfs/check-image.sh root.apfs redwood=root
 

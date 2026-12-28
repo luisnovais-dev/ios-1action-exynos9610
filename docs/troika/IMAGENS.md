@@ -95,6 +95,82 @@ A escala é separada em cada eixo: 0,96 na largura e 1,034 na altura. A imagem e
    `drawLayer`, e o toque precisa usar o mesmo retângulo.
 3. Perfil nativo 1080x2520: mudar `nativeArtworkIdentity` no kernel e `display_native.c`. É o mais trabalhoso.
 
+## Primeiro boot do iOS com log por USB
+
+Gerada em 2026-12-28 com o código de `7e075de`. **Nunca foi iniciada.**
+
+`imagens-troika/xnu-troika-ios-usb.img` (32 047 104 bytes), SHA-256
+`1ca2528f50e24b2c2cc411d71e256176c75c109788b7d365887fd6908e38c0d3`.
+
+Os argumentos são os da seção abaixo mais `usb_gadget=5` (o `-r` é o mesmo `root-boot.apfs`; só o kernel é novo).
+Com o que o loader põe na frente, são uns 420 dos 607 caracteres. `system.apfs` **não muda** (SHA-256
+`6c128db59359f1f642a79af987f4b4884afd880891d7c1deecb46a87b990a5f9`): de `ed7015c` a `7e075de`, em `userland/` só
+entrou `src/ufs_test.c`, que o `build.sh` não usa.
+
+Os boot-args `unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1` (guia Open Mapple) **não
+entraram**:
+
+- `unentitled_ios_sim_launch`: no XNU só existe em kernel de macOS `DEVELOPMENT` (`kern_exec.c`); não está neste
+  binário.
+- `launchd_unsecure_cache`: o texto não aparece no `launchd` nem no `dyld` do 16.5 usado, e o nosso volume não leva
+  `xpc/launchd.plist`.
+- `ignition_level`: o `dyld` o lê (libignition, que monta os cryptexes). Aqui quem monta os cryptexes é o `init`,
+  e mudar o nível é um segundo experimento. **Não testado** com nem sem.
+
+No Linux, deixe rodando antes do `fastboot boot` (no Mac, o laço de [USB.md](USB.md)):
+
+    while :; do [ -e /dev/ttyACM0 ] && sudo sh -c 'stty -F /dev/ttyACM0 raw -echo; cat /dev/ttyACM0' | tee -a ios.log; sleep 0.2; done
+
+Quando a porta aparecer, `echo log | sudo tee /dev/ttyACM0` (noutro terminal) pede o log desde o começo.
+
+Atenção ao slot: com `_b` ativo e `system_b` regravado, o Android do slot b não existe mais. Depois dos 600 s o
+aparelho reinicia e tenta esse slot. Entre no bootloader (ou troque o slot, se o outro tiver um Android) antes de
+contar com o sistema.
+
+### Com volta para o fastboot
+
+`imagens-troika/xnu-troika-ios-usb-fastboot.img` (32 047 104 bytes), SHA-256
+`00504e1a73867913c09662ee303fac832e5b227972087331689dc10f7e3a3702`.
+
+Os mesmos argumentos da anterior mais `restart_to=fastboot`, com o `loader.c` do commit `3df462f` (branch
+`claude/volta-fastboot`, ainda fora da `main`); kernel, `root-boot.apfs` e `system.apfs` são os mesmos. O
+`restart_to=fastboot` passou no aparelho com outra imagem; **esta nunca foi iniciada**. Com ela, a volta depois dos
+600 s deve parar no fastboot em vez de tentar o slot b.
+
+### Permissões do ramdisk (`xnu-troika-ios2.img`)
+
+No primeiro boot, com o `init` já no `launchd` da Apple, ele recusou todos os jobs de `/redwood/LaunchDaemons`:
+`Caller specified a plist with bad ownership/permissions`. O dono era root (o `mkapfs.py` já faz isso), mas o modo
+vinha do disco de quem gerou: com `umask 002`, `664` e `775`. O `build.sh` agora faz `chmod -R go-w root` antes de
+montar o `root.apfs`.
+
+| Arquivo em `imagens-troika/` | SHA-256 |
+|---|---|
+| `xnu-troika-ios2.img` (32 047 104 bytes) | `33dcdf87a455b7173c4c6d93ee563ae6b481f2568ff9601d5942bac4933f1971` |
+| `root-boot2.apfs` (já dentro da imagem) | `896f4993085d80e03bdd3b4c7a55d5d5eba54e63ab561619479cb784bc7b2891` |
+
+Argumentos, kernel e loader são os da imagem com `restart_to=fastboot`; o conteúdo do ramdisk é o mesmo, só os modos
+mudaram. `system.apfs` não muda: ele tem 15 entradas graváveis por grupo vindas do disco (pastas e o app de teste
+`HakiosTriangle`), nenhuma onde o `launchd` procura jobs. **Ainda não iniciada.**
+
+### Com 7 e 8 núcleos
+
+A `xnu-troika-ios2.img` só com os núcleos trocados. **Nenhuma foi iniciada.** São uns 455 dos 607 caracteres.
+
+| Arquivo em `imagens-troika/` | Argumentos | SHA-256 |
+|---|---|---|
+| `xnu-troika-ios2-7n.img` | `cpus=7 bootcpu=4 psci_low=0xDA400000` | `df7217af657b8d543b6bf3a2e3e060417c3909ce0953026d5eaeb5b22d9816a2` |
+| `xnu-troika-ios2-8n.img` (segunda opção) | `cpus=8 bootcpu=0 psci_low=0xDA400000` | `78abd224809a8b29a362a01e5e7553326776fff590eea7733a37244c4fda56cc` |
+
+Riscos a mais do que com um núcleo ([SMP.md](SMP.md)):
+
+- O UFS nunca leu sob carga com vários núcleos (só 4 pedidos, perto dos 6 s). Aqui a raiz do sistema vem dele.
+- Temperatura: o maior teste foi 56 °C em cerca de 90 s com 7 núcleos. O iOS roda até 600 s, não há redução de clock
+  e a parada a 85 °C nunca foi exercitada. Deixar o power à mão.
+- Com 8 não há vigia: se travar, só o power, e o log no ramoops pode se perder.
+
+Widgets em branco no primeiro boot: [WIDGETS.md](WIDGETS.md).
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Esta nunca foi iniciada**; o iOS iniciou com imagens posteriores ([IOS-BOOT.md](IOS-BOOT.md)).
