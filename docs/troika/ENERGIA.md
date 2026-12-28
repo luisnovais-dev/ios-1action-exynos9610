@@ -64,7 +64,7 @@ Para refazer a imagem:
     make troika_defconfig && LC_ALL=C make kernel
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-pm1.img tmu9610=3 tmu_log=5 troika_pm=1
 
-Com argumentos na linha, o `mkimage.sh` não acrescenta os da configuração: repita `tmu9610=3`. Confira a linha
+Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c). Confira a linha
 `mkimage.sh: boot-args:`. Depois, ler o log pelo TWRP ([BOOT.md](BOOT.md)) e filtrar:
 
     grep -E "troika_pm|acpm:|a50_tmu"
@@ -91,4 +91,4 @@ travamento.
 ## Depois
 
 Subir clocks só com as três leituras conferidas e a temperatura acompanhando a carga ([TEMPERATURA.md](TEMPERATURA.md)).
-Não há redução de clock por temperatura, só o desligamento a 95 °C.
+Não há redução de clock por temperatura, só o desligamento por software a 85 °C ([TEMPERATURA.md](TEMPERATURA.md)).

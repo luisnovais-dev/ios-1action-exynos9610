@@ -1,6 +1,6 @@
 # Decisões e tropeços do port do troika
 
-Registro de 2026-12-27, tirado dos documentos, logs e `git log`. Passo a passo resultante: [PORTAR.md](PORTAR.md).
+Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos documentos, logs e `git log`. Passo a passo resultante: [PORTAR.md](PORTAR.md).
 
 ## Decisões
 
@@ -36,11 +36,19 @@ Registro de 2026-12-27, tirado dos documentos, logs e `git log`. Passo a passo r
 | pinos do A50 perigosos no troika | cruzamento do DT com os drivers | gpa1-3 é reset do toque; gpa2-1 é IRQ do S2MU106 | drivers fora do defconfig |
 | compilação do A50 falha em máquina limpa | ao gerar a linha de base | `uuid-dev`, `SHELL=/bin/bash`, `LC_ALL=C` e outras | tabela em [BOOT.md](BOOT.md) |
 
+## Núcleos no iOS (2026-12-28)
+
+O primeiro boot foi com 1 núcleo e iniciou o iOS. Agora: **7 primeiro** (`cpus=7 bootcpu=4
+psci_low=0xDA400000`, com vigia); **8** (`bootcpu=0`, sem vigia) só se os 7 ficarem estáveis com o iOS
+([IOS-BOOT.md](IOS-BOOT.md)).
+
 ## Em aberto
 
-- Toque: 174 de 3154 leituras com checksum errado, todas nos primeiros 60 s; 18 ms por leitura.
-- Sensor de temperatura 1 dá leitura inválida (-242,5). Causa provável: o campo lido está no deslocamento errado
-  ([17:9], não [24:16]). Há correção no commit 0005faf, no branch da temperatura: **fora da `main` e não testada no
-  aparelho**.
+- Toque: no barramento rápido a leitura leva 2,8 ms e os arrastes saem inteiros, mas 569 de 6920 leituras tiveram
+  checksum errado ([log](logs/2026-12-28-toque-3-console.log)). Hipótese, não testada: o relatório troca no meio da
+  leitura ([TOQUE-TESTE.md](TOQUE-TESTE.md)).
 - O desligamento por software nunca foi visto disparar.
-- Nada foi medido sob carga.
+- Carga só por cerca de 90 s ([SMP-RESULTADOS.md](SMP-RESULTADOS.md)); estabilidade em uso longo não se sabe.
+
+Resolvido depois do registro: o sensor de temperatura 1 (lia -242,5; o campo está em [17:9], commit 0005faf) lê
+valores coerentes no aparelho ([log](logs/2026-12-27-gpu-9-console.log)).

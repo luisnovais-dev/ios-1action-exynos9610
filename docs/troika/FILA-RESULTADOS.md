@@ -13,7 +13,10 @@ Pela RAM, uma por boot.
 | 14-brilho1 | sonda do flip passou (27 quadros em 500 ms); `gpm2`/`gpm3` CON = 1, **não 3**: não rodar `lcd_bl=2` sem rever | [log](logs/2026-12-28-14-brilho1-console.log) |
 
 - Depois do 04 o Mac deixou de ver o aparelho pelo USB; ele estava no Android e o log foi recuperado.
-- Toque: o valor do medidor de bateria não foi comparado com o Android no mesmo momento.
+- O valor do medidor de bateria não foi comparado com o Android no mesmo momento.
+- Há dois pares de logs da **mesma execução** (os mesmos tempos e contadores), não de testes repetidos:
+  `03-toque2` e [`toque-3`](logs/2026-12-28-toque-3-console.log); `05-psci-sem-low` e
+  [`psci-sem-low`](logs/2026-12-28-psci-sem-low-console.log).
 
 ## Wi-Fi, quarto teste (`scsc=3` com o patch embutido), 06:53: **passou**
 Kernel do commit 3f3d352; imagem não distribuível (traz código GPL da Samsung). [Log](logs/2026-12-28-wifi4-console.log).

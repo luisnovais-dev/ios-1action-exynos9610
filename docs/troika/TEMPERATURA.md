@@ -1,7 +1,8 @@
 # Temperatura no troika
 
-Estado em 2026-12-27: **a leitura funciona no aparelho com 2, 4, 7 e 8 núcleos, sempre em repouso** (`hello` parado).
-Depois desses testes o driver mudou (sensor 1 e parada a 85 °C): **compilado, não testado no aparelho**.
+Estado em 2026-12-28: **a leitura funciona no aparelho com 2, 4, 7 e 8 núcleos**; sob carga de cerca de 90 s chegou a
+56 °C ([SMP-RESULTADOS.md](SMP-RESULTADOS.md)). Os testes abaixo são em repouso. Depois deles o driver mudou: o sensor 1
+já foi lido no aparelho ([log](logs/2026-12-27-gpu-9-console.log)); a parada a 85 °C nunca foi exercitada.
 
 ## Confirmado no aparelho
 
@@ -63,6 +64,8 @@ explicitamente é mantido.
 
 ## Próximo teste (sem carga)
 
+A parte do sensor 1 já passou (topo da página).
+
     cd core
     make troika_defconfig && LC_ALL=C make kernel
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img
@@ -75,9 +78,9 @@ disparar com o aparelho frio, anote a linha e volte ao kernel anterior.
 Passa se: `1=` fica a poucos graus de `0=` e `2=`, `thermal_max_mc` acompanha o maior dos três e a execução vai até o
 fim sem `TOO HOT`. Aparelho frio, na mão, bateria carregada.
 
-## Teste sob carga (plano; falta o gerador de carga)
+## Teste sob carga por cluster (plano)
 
-Não há hoje um programa de carga que rode só com o `hello`. Ele precisa: ocupar um número escolhido de núcleos por um
+O `hello_burn=N` ([SMP.md](SMP.md)) gera carga, mas não escolhe o cluster. Para o mapa de sensores é preciso: ocupar um número escolhido de núcleos por um
 tempo limitado e permitir escolher o cluster (A53 ou A73). Sem isso não se pode confirmar o mapa acima.
 
 1. Antes: o próximo teste acima mostra os três sensores.

@@ -2,7 +2,9 @@
 
 Driver: `core/drivers/power/hakios.s2mu106.c` (contas em `hakios.s2mu106_conv.h`, teste no computador em
 `core/tools/s2mu106-conv-test.sh`). Em 2026-12-27 o teste passou e o kernel do troika compilou com o driver.
-**Nada dele rodou no aparelho.**
+**No aparelho (2026-12-28) o medidor respondeu:
+99,53 %, 4358 mV, -14 mA, sem carregar ([log](logs/2026-12-28-04-bateria-console.log)). Os valores não foram comparados
+com o Android no mesmo momento.**
 
 ## O que faz e o que não faz
 Lê o medidor (0x3B em `i2c@13830000`, pinos gpp0-0 SDA e gpp0-1 SCL, pelo device tree do aparelho) a cada 5 s e
@@ -45,7 +47,7 @@ Antes, anotar no Android ou no TWRP o nível, a tensão e se há cabo (no TWRP:
         cpus=1 tmu9610=3 tmu_log=5 s2mu106=1 s2mu106_steps=4
     fastboot boot xnu-troika.img
 
-Argumentos dados ao `mkimage.sh` substituem os do defconfig, por isso o `tmu9610=3`. `s2mu106_steps=4` pergunta uma
+Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c). `s2mu106_steps=4` pergunta uma
 vez e para. Ler as linhas `s2mu106:` na tela ou depois no `console-ramoops-0` pelo TWRP.
 
 | Linha | Esperado |

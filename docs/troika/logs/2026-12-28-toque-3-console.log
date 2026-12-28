@@ -1,0 +1,730 @@
+== XNULOADER v3 ==
+
+   #   #   ###   #   #  #####   ###    ####
+   #   #  #   #  #  #     #    #   #  #
+   #####  #####  ###      #    #   #   ###
+   #   #  #   #  #  #     #    #   #      #
+   #   #  #   #  #   #  #####   ###   ####
+
+   hello hakios-kernel!
+   kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-ged7015cc
+
+CurrentEL=1 MIDR=410fd034 MMFR0=1122 CNTFRQ=0 image=a1000000
+display 1080 x 2520 at ed000000
+platform troika, GICv2
+watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)
+keep-out c0000000..c007ffff (seclog_mem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out e9400000..e97fffff (ABOX: abox_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ea400000..ebbfffff (WLBT shared DRAM): 24576 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ec000000..efffffff (bootloader_fb): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f0000000..f89fffff (CP: modem_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f9000000..faffffff (exynos snapshot and pstore): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fb000000..fb7fffff (gnss_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fd000000..fd04ffff (chub_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+payload entry 'loader.efi' size 16600
+payload entry 'kernel' size ed1ee0
+payload entry 'ramdisk' size 40b0
+payload entry 'cmdline' size 127
+payload entry 'kernel.ver' size 2e
+kernel va fffffff007004000..fffffff008315ee0 entry fffffff00744a5b0
+largest free block 880000000 size 80000000
+phys window 880000000 size 80000000, claim status 0
+kernel loaded at pa 883004000..884318000
+ramdisk at pa 884318000 size 8000
+layout: payload d0000000..d3ffffff (moved), kernel 883004000..884317fff, ramdisk 884318000..88431ffff, device tree 884320000..88432ffff, boot_args 884330000, panic log d3f00000
+layout: XNU's RAM 880000000..8ffffffff (memSize 80000000); kept from XNU and UEFI: c0000000..c007ffff (seclog_mem) e9400000..e97fffff (ABOX: abox_rmem) ea400000..ebbfffff (WLBT shared DRAM) ec000000..efffffff (bootloader_fb) f0000000..f89fffff (CP: modem_if) f9000000..faffffff (exynos snapshot and pstore) fb000000..fb7fffff (gnss_if) fd000000..fd04ffff (chub_rmem)
+return slot patched at 88344b7f0, checkpoint 0
+cmdline: 369 of 607 characters
+cores for the kernel, in the order it takes them: 0 1 2 3 100 101 102 103
+device tree 884320000 len 3ae4, boot_args 884330000, top 884334000
+cmdline: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-ged7015cc loader_return_after=120 epoch=1798423984 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=1 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 himax=1 himax_steps=5 himax_div16=1 himax_scale=15 himax_lift=1 himax_trace=60
+jumping to 88344a5b0
+kernel returned: log at 883b749d4, 54127 bytes
+
+== KERNEL LOG ==
+
+== END OF LOG ==
+restart: INFORM2 0, INFORM3 4 (no reboot reason written); the PMU's software reset (SWRESET +400)
+
+== KERNEL LOG ==
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+himax: step 1: map the I2C and the GPIO blocks; read what they are set to
+himax: I2C_4 IICCON a IICSTAT 0 IICLC 0
+himax: gpp1 CON 0 DAT 3 PUD 111111; gpa1 CON 1000 DAT e8 (reset gpa1-3 high); gpa2 CON 0 DAT d2 PUD 13111131 (interrupt gpa2-4 high); gpg3 CON 10011 DAT 13
+himax: step 2: the pins to I2C (gpp1-0, gpp1-1), the interrupt an input; no reset, no supply
+himax: gpp1 CON 22 DAT 3 PUD 111100; gpa1 CON 1000 DAT e8 (reset gpa1-3 high); gpa2 CON 0 DAT d2 PUD 13111131 (interrupt gpa2-4 high); gpg3 CON 10011 DAT 13
+himax: step 3: the bus: master, ACK, PERI / 16 / 16, filter on
+himax: IICCON af IICSTAT 10 IICLC 5
+himax: step 4: the id of the chip at 0x48, without a reset
+himax: ICID 0x83112a: the HX83112A answers
+himax: step 5: reading the event stack every 10 ms, publishing NOTHING
+himax: a read of the event stack takes 2733 us
+himax: the first read: ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 37
+himax: the first good report: ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 37
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-ged7015cc
+kern.hakios.thermal_sensors=0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=41.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.0
+kern.hakios.thermal_max_mc=42000
+kern.hakios.thermal_hottest=2
+himax: t 17563 ms: finger 0 down at 81,1382 (of 1080x2520)
+himax: wrong checksum: 00 51 05 66 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2b 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 3f
+himax: t 17712 ms: finger 0 moved at 122,1391 (of 1080x2520)
+himax: wrong checksum: 00 8b 05 75 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 29 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 fa
+himax: t 17770 ms: finger 0 moved at 179,1406 (of 1080x2520)
+himax: wrong checksum: 00 c9 05 80 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2a 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 aa
+himax: t 17829 ms: finger 0 moved at 267,1411 (of 1080x2520)
+himax: t 17853 ms: finger 0 moved at 303,1412 (of 1080x2520)
+himax: wrong checksum: 01 40 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2a 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 34
+himax: t 17911 ms: finger 0 moved at 365,1413 (of 1080x2520)
+himax: wrong checksum: 01 80 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2b 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 f4
+himax: t 17969 ms: finger 0 moved at 427,1413 (of 1080x2520)
+himax: wrong checksum: 01 be 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2b 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 b6
+himax: t 18028 ms: finger 0 moved at 486,1413 (of 1080x2520)
+himax: wrong checksum: 01 fc 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2a 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 76
+himax: t 18087 ms: finger 0 moved at 550,1413 (of 1080x2520)
+himax: wrong checksum: 02 36 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 29 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 40
+himax: t 18147 ms: finger 0 moved at 605,1414 (of 1080x2520)
+himax: t 18184 ms: finger 0 moved at 645,1414 (of 1080x2520)
+himax: t 18221 ms: finger 0 moved at 681,1414 (of 1080x2520)
+himax: t 18258 ms: finger 0 moved at 720,1414 (of 1080x2520)
+himax: t 18282 ms: finger 0 moved at 742,1413 (of 1080x2520)
+himax: t 18306 ms: finger 0 moved at 754,1413 (of 1080x2520)
+himax: t 18330 ms: finger 0 moved at 772,1413 (of 1080x2520)
+himax: t 18354 ms: finger 0 moved at 798,1414 (of 1080x2520)
+himax: t 18391 ms: finger 0 moved at 820,1414 (of 1080x2520)
+himax: t 18428 ms: finger 0 moved at 846,1414 (of 1080x2520)
+himax: t 18464 ms: finger 0 moved at 865,1414 (of 1080x2520)
+himax: t 18501 ms: finger 0 moved at 883,1413 (of 1080x2520)
+himax: t 18538 ms: finger 0 moved at 907,1413 (of 1080x2520)
+himax: t 18562 ms: finger 0 moved at 920,1413 (of 1080x2520)
+himax: t 18586 ms: finger 0 moved at 927,1413 (of 1080x2520)
+himax: t 18622 ms: finger 0 moved at 937,1413 (of 1080x2520)
+himax: t 18659 ms: finger 0 moved at 946,1414 (of 1080x2520)
+himax: t 18695 ms: finger 0 moved at 959,1414 (of 1080x2520)
+himax: t 18732 ms: finger 0 moved at 973,1414 (of 1080x2520)
+himax: t 18755 ms: finger 0 moved at 978,1415 (of 1080x2520)
+himax: t 18779 ms: finger 0 moved at 983,1415 (of 1080x2520)
+himax: t 18803 ms: finger 0 moved at 986,1414 (of 1080x2520)
+himax: t 18826 ms: finger 0 moved at 992,1414 (of 1080x2520)
+himax: t 18862 ms: finger 0 moved at 998,1414 (of 1080x2520)
+himax: t 18899 ms: finger 0 moved at 1003,1414 (of 1080x2520)
+himax: t 18935 ms: finger 0 moved at 1007,1414 (of 1080x2520)
+himax: t 18972 ms: finger 0 moved at 1011,1414 (of 1080x2520)
+himax: t 19008 ms: finger 0 moved at 1015,1414 (of 1080x2520)
+himax: t 19031 ms: finger 0 moved at 1016,1414 (of 1080x2520)
+himax: t 19055 ms: finger 0 moved at 1018,1413 (of 1080x2520)
+himax: t 19078 ms: finger 0 moved at 1019,1413 (of 1080x2520)
+himax: t 19101 ms: finger 0 moved at 1020,1413 (of 1080x2520)
+himax: t 19125 ms: finger 0 moved at 1021,1413 (of 1080x2520)
+himax: t 19148 ms: finger 0 moved at 1022,1413 (of 1080x2520)
+himax: t 19171 ms: finger 0 moved at 1024,1413 (of 1080x2520)
+himax: contact: finger 0 from 81,1382 to 1024,1413, 43 moves, 1631 ms
+himax: t 19204 ms: finger 0 up at 1024,1413 (of 1080x2520)
+himax: t 20714 ms: finger 0 down at 509,164 (of 1080x2520)
+himax: t 20917 ms: finger 0 moved at 511,180 (of 1080x2520)
+himax: t 20953 ms: finger 0 moved at 515,230 (of 1080x2520)
+himax: t 20989 ms: finger 0 moved at 516,254 (of 1080x2520)
+himax: t 21012 ms: finger 0 moved at 516,266 (of 1080x2520)
+himax: t 21034 ms: finger 0 moved at 517,293 (of 1080x2520)
+himax: t 21070 ms: finger 0 moved at 519,329 (of 1080x2520)
+himax: t 21093 ms: finger 0 moved at 521,343 (of 1080x2520)
+himax: t 21116 ms: finger 0 moved at 525,367 (of 1080x2520)
+himax: t 21139 ms: finger 0 moved at 528,389 (of 1080x2520)
+himax: t 21161 ms: finger 0 moved at 530,407 (of 1080x2520)
+himax: t 21184 ms: finger 0 moved at 533,428 (of 1080x2520)
+himax: t 21207 ms: finger 0 moved at 535,447 (of 1080x2520)
+himax: t 21229 ms: finger 0 moved at 538,480 (of 1080x2520)
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+himax: t 21261 ms: finger 0 moved at 541,506 (of 1080x2520)
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 509,164 to 580,2451, 197 moves, 3182 ms
+himax: contact: finger 0 from 514,308 to 565,1698, 45 moves, 757 ms
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 619,2362 to 662,632, 74 moves, 1294 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 162,2280 to 1079,361, 64 moves, 1142 ms
+himax: contact: finger 0 from 1077,275 to 223,2023, 36 moves, 654 ms
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: 30 s: 2274 reads, 2168 good reports, 0 zero, 106 wrong checksum (1 with an empty tail), 0 ESD, 7 touches, pin seen low 231 times, 0 of 6825 transfers failed (last 0)
+himax: a read takes 2779 us on average, 2871 at most
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 167,2280 to 1009,568, 50 moves, 836 ms
+himax: contact: finger 0 from 1031,520 to 128,2283, 42 moves, 743 ms
+himax: contact: finger 0 from 168,2290 to 168,2290, 0 moves, 102 ms
+himax: contact: finger 0 from 449,1805 to 449,1805, 0 moves, 102 ms
+himax: contact: finger 0 from 653,1470 to 653,1470, 0 moves, 128 ms
+himax: contact: finger 0 from 802,1198 to 802,1198, 0 moves, 116 ms
+himax: contact: finger 0 from 883,937 to 883,937, 0 moves, 103 ms
+himax: contact: finger 0 from 936,470 to 936,470, 0 moves, 90 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 113,2347 to 813,1046, 33 moves, 576 ms
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 955,554 to 140,2266, 48 moves, 884 ms
+himax: contact: finger 0 from 998,2305 to 209,470, 40 moves, 769 ms
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 200,399 to 954,2463, 214 moves, 5084 ms
+himax: contact: finger 0 from 381,2356 to 1079,351, 33 moves, 551 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 216,597 to 990,2519, 43 moves, 693 ms
+himax: contact: finger 0 from 991,2276 to 991,124, 58 moves, 897 ms
+himax: contact: finger 0 from 953,78 to 980,2510, 63 moves, 1066 ms
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 61,2365 to 164,166, 62 moves, 1012 ms
+himax: contact: finger 0 from 102,266 to 119,2519, 70 moves, 1140 ms
+himax: contact: finger 0 from 323,62 to 1079,112, 36 moves, 705 ms
+himax: contact: finger 0 from 1000,73 to 209,138, 39 moves, 615 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 951,2408 to 88,2396, 39 moves, 781 ms
+himax: contact: finger 0 from 132,2376 to 1076,2335, 50 moves, 1000 ms
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: 60 s: 4594 reads, 4269 good reports, 0 zero, 325 wrong checksum (5 with an empty tail), 0 ESD, 29 touches, pin seen low 809 times, 0 of 13785 transfers failed (last 0)
+himax: a read takes 2784 us on average, 2871 at most
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 234,167 to 936,2455, 218 moves, 3672 ms
+himax: contact: finger 0 from 993,2479 to 189,2454, 94 moves, 1524 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 100,2458 to 138,2422, 143 moves, 2467 ms
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 518,874 to 391,946, 73 moves, 1421 ms
+himax: contact: finger 0 from 395,928 to 665,906, 91 moves, 1525 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 570,238 to 520,2158, 159 moves, 2786 ms
+exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+himax: contact: finger 0 from 558,2105 to 568,342, 173 moves, 3032 ms
+himax: contact: finger 0 from 504,2116 to 626,198, 26 moves, 461 ms
+himax: contact: finger 0 from 587,402 to 567,2231, 10 moves, 230 ms
+himax: contact: finger 0 from 171,2463 to 1079,302, 20 moves, 397 ms
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 168,2371 to 1079,304, 21 moves, 366 ms
+himax: contact: finger 0 from 215,2356 to 1079,413, 22 moves, 372 ms
+himax: contact: finger 0 from 121,319 to 999,2423, 21 moves, 410 ms
+himax: contact: finger 0 from 81,510 to 987,2519, 21 moves, 359 ms
+himax: 90 s: 6920 reads, 6351 good reports, 0 zero, 569 wrong checksum (6 with an empty tail), 0 ESD, 43 touches, pin seen low 1357 times, 0 of 20763 transfers failed (last 0)
+himax: a read takes 2785 us on average, 2893 at most
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+himax: contact: finger 0 from 86,445 to 976,2490, 19 moves, 396 ms
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+
+--- panic on MPIDR 0x0000000000000000: initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+--- the last exception: ESR_EL1 0x0000000056000080 FAR_EL1 0x000000016fdffef8 ELR_EL1 0xfffffff0074134e8
+--- panic() called from
+  0xfffffff0078075d4
+--- frames (nm on the unstripped kernel names them)
+  0xfffffff0072b83a4
+  0xfffffff007ac45dc
+  0xfffffff0078075d4
+  0xfffffff007806ba0
+  0xfffffff0078069d0
+  0xfffffff0079748f4
+  0xfffffff007447f34
+  0xfffffff0074475a4
+  0x0000000000000000
+---
+
+--- loader_return() from 0xfffffff0072b88ac, unslid 0xfffffff0072b88ac ---
+
+--- kernel message buffer ---
+[    5.898064]:  vm_cache_geometry_colors: 1
+[    5.898077]: do_cacheid() - 65536 bytes Unknown cache (I:32768 D:32768 (separate)), 16-way assoc, 64 bytes/line
+[    5.898903]: kprintf initialized
+[    5.899016]: initialize_screen: b=ED000000, w=00000438, h=000009D8, r=000010E0, d=00000000
+[    5.899153]: pe_arm_init_interrupts: args: 0xfffffff007b22720
+[    5.899168]: pe_arm_map_interrupt_controller: soc_phys:  0x10000000
+[    5.899182]: pe_arm_map_interrupt_controller: failed to find the interrupt-controller.
+[    5.899200]: pe_arm_init_debug: failed to find cpu-debug-interface
+[    5.899227]: gic: v2, distributor 0xfffffff0a84e5000, CPU interface 0xfffffff0a84ea000, cpu 0 is interface 0, virtual timer on PPI 27
+[    5.899243]: gic: v2, cpu 0: ISENABLER0 0x48007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[    5.899307]: Darwin Kernel Version 22.5.0: Sun Dec 27 23:12:02 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[    5.922398]: pmap_startup() init/release time: 20910 microsec
+[    5.922423]: pmap_startup() delayed init/release of 0 pages
+[    5.922444]: vm_page_bootstrap: 126246 free pages, 4826 wired pages, (up to 0 of which are delayed free)
+[    5.941169]: VM boostrap: 102 maps, 204 entries and 512 holes available
+[    5.941269]: Maximum number of VM swap files: 5
+[    5.941663]: ipc_kernel_map          : 0xfffffff0aa000000 - 0xfffffff0ac000000 (32M)
+[    5.941685]: zones                   : 0xfffffff0ac000000 - 0xfffffff6ac000000 (24G)
+[    5.941703]: gIOKitPageableFixed2    : 0xfffffff6ac000000 - 0xfffffff6b2000000 (96M)
+[    5.941722]: gIOKitPageableFixed0    : 0xfffffff6b2000000 - 0xfffffff6b8000000 (96M)
+[    5.941740]: mb                      : 0xfffffff6b8000000 - 0xfffffff6bc000000 (64M)
+[    5.941758]: io_submap               : 0xfffffff6bc000000 - 0xfffffff6bc800000 (8M)
+[    5.941776]: zone_meta               : 0xfffffff6bc800000 - 0xfffffff6be5f0000 (29M)
+[    5.941794]: compressor              : 0xfffffff6be5f0000 - 0xfffffff766620000 (2688M)
+[    5.941813]: ipc_kernel_copy_map     : 0xfffffff766620000 - 0xfffffff766e20000 (8M)
+[    5.941831]: kmem_ptr_range          : 0xfffffff766e20000 - 0xfffffff889e80000 (4656M)
+[    5.941849]: bsd_pageable            : 0xfffffff889e80000 - 0xfffffff88a7c8000 (9M)
+[    5.941867]: gIOKitPageableFixed1    : 0xfffffff88a7c8000 - 0xfffffff8907c8000 (96M)
+[    5.941886]: gIOKitPageableFixed3    : 0xfffffff8907c8000 - 0xfffffff8967c8000 (96M)
+[    5.941903]: kmem_data_range         : 0xfffffff8967c8000 - 0xfffffffbc1d64000 (12G)
+[    5.941922]: bufferhdr               : 0xfffffffbc1d64000 - 0xfffffffbc1ed4000 (1472K)
+[    5.941940]: kmem_sprayqtn_range     : 0xfffffffbc1ed4000 - 0xfffffffbffd20000 (990M)
+[    5.941958]: kmem_ptr_range_meta     : 0xfffffffbffd20000 - 0xfffffffbffdfc000 (880K)
+[    5.942045]: kmem_large_ranges[1]    : 0 - 0 (0B)
+[    5.942058]: kmem_large_ranges[2]    : 0 - 0 (0B)
+[    5.942070]: kmem_large_ranges[3]    : 0 - 0 (0B)
+[    5.942085]: kmem_large_ranges[4]    : 0xfffffffbc9a9d800 - 0xfffffffbffd20000 (866M)
+[    5.942103]: kmem_large_ranges[5]    : 0xfffffff8fbe7b800 - 0xfffffffbc1d64000 (11G)
+[    5.942144]: "vm_compressor_mode" is 2
+[    5.942189]: zone_init: pgzalloc  0xfffffff0ac000000:0xfffffff0acf7c000 (15M) [495 slots]
+[    5.942229]: zone_init: map VM    0xfffffff0acf7c000:0xfffffff19338c000 (3684M)
+[    5.942266]: zone_init: map RO    0xfffffff19338c000:0xfffffff1dff90000 (1228M)
+[    5.942304]: zone_init: map GEN0  0xfffffff1dff90000:0xfffffff2c63a4000 (3684M)
+[    5.942341]: zone_init: map GEN1  0xfffffff2c63a4000:0xfffffff3ac7b8000 (3684M)
+[    5.942379]: zone_init: map GEN2  0xfffffff3ac7b8000:0xfffffff492bcc000 (3684M)
+[    5.942417]: zone_init: map GEN3  0xfffffff492bcc000:0xfffffff578fe0000 (3684M)
+[    5.942453]: zone_init: map DATA  0xfffffff578fe0000:0xfffffff6ac000000 (4912M)
+[    5.942482]: zone_init: metadata  0xfffffff6bc810000:0xfffffff6be010000 (24M)
+[    5.942499]: zone_init: metabits  0xfffffff6be010000:0xfffffff6be5e0000 (5M)
+[    5.942512]: zone_init: extra     0:0 (0B)
+[    5.943948]: VM bootstrap done: 90 maps, 163 entries and 500 holes left
+[    5.960750]: IOKit IOMD setownership ENABLED
+[    5.960788]: ATM subsystem is initialized
+[    5.962425]: Long logs support configured: size: 16384
+[    5.962449]: OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+[    5.962462]: OSLog stream verification: 0
+[    5.962746]: Log queues configured: slot count: 8, per-slot size: 32768, total size: 262144
+[    5.962958]: Firehose configured: 16 chunks, 8 io pages
+[    5.963014]: Telemetry: Sampling all tasks once per 1 second
+[    5.963062]: Scheduler: Default of clutch
+[    5.963078]: Setting scheduler priority decay band limit 18
+[    5.963106]: standard timeslicing quantum is 10000 us
+[    5.963119]: standard background quantum is 2500 us
+[    5.964045]: BANK subsystem is initialized
+[    5.964253]: mig_table_max_displ = 54 mach_kobj_count = 371
+[    5.973360]: panic_trace: PE_arm_debug_enable_trace enter
+[    5.973384]: panic_trace: PE_arm_debug_enable_trace exit
+[    5.973420]: kdp_core zlib memory 0x8000
+[    5.973746]: Registered coredump handler for kernel
+[    5.973774]: Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+[    5.973786]: Initializing serial KDP
+[    5.998880]: iBoot version: iBoot-8422.100.650
+[    5.999000]: iBoot Stage 2 version: 
+[    6.008808]: IONVRAM.cpp:initImageFormat:1364 - NVRAM size is 8192 bytes
+[    6.009636]: IONVRAM.cpp:getNVRAMProperties:1176 - _bankSize=0x2000, _bankCount=0x1, _currentBank=0
+[    6.010263]: IONVRAMCHRPHandler.cpp:unserializeImage:479 - NVRAM : commonPartitionOffset - 0x30, commonPartitionSize - 0x1fd0, systemPartitionOffset - 0xffffffff, systemPartitionSize - 0
+[    6.012396]: minicrypto: registered (md5, sha1, sha2, hmac, aes-ecb/cbc/ctr, hmac-drbg prng); no xts/gcm, no RSA
+[    6.012429]: ulock_initialize>thread_max=1536, ull_hash_buckets=512
+[    6.014398]: hakios-kernel: 21 drivers built in (.config): guard bcm4361_bt exynos_hsi2c exynos_spi exynos_acpm troika_pm usb_gadget exynos_usb mali exynos_dpu s6e3ha8 lm36923 exynos_keys himax_tp battery s2mu106 exynos_poweroff a50_tmu ufs wifi_sta scsc
+[    6.015023]: commpage: isa_floor: user space told the ARMv8.0 set the Exynos M3 has
+[    6.015233]: calling mpo_policy_init for vnguard
+[    6.015465]: Security policy loaded: Guarded vnode policy (vnguard)
+[    6.015606]: calling mpo_policy_init for AMFI
+[    6.015886]: Security policy loaded: Apple Mobile File Integrity (stand-in) (AMFI)
+[    6.016039]: calling mpo_policy_init for Sandbox
+[    6.016314]: Security policy loaded: Seatbelt sandbox policy (stand-in) (Sandbox)
+[    6.017042]: security: bringup (boot-arg security=full|bringup|off): AMFI stand-in, Sandbox stand-in; privileges by entitlement; dyld freedoms for everyone; code-signing enforcement shared cache only
+[    6.024951]: No POST boot-arg set.
+[    6.026235]: a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+[    6.026603]: a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+[    6.026849]: a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+[    6.027168]: a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+[    6.027488]: a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+[    6.027807]: a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+[    6.028219]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[    6.029222]: PMRD: PMTraceWorker 0x9cbdf256e15e9e87
+[    6.030312]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+[    6.032961]: GenericARMPE: platform "device-tree"
+[    6.033233]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[    6.033250]: [0]ml_processor_register>cpu_id 0xfffffff2c64dee00 cluster_id 0 cpu_number 0 is type 0
+[    6.033344]: GenericARMCPU: cpu 0 (phys id 0x0) registered
+[    6.034316]: Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+[    6.034335]: bsd_init: calling kauth_init
+[    6.034564]: bsd_init: calling process_name
+[    6.034577]: bsd_init: calling get_bsdthread_info
+[    6.034739]: MAC Framework successfully initialized
+[    6.035348]: bsd_init: calling kauth_cred_create
+[    6.035359]: bsd_init: calling chgproccnt
+[    6.035368]: bsd_init: calling kmem_suballoc
+[    6.035401]: bsd_init: calling bsd_bufferinit
+[    6.037951]: using 2535 buffer headers and 2535 cluster IO buffer headers
+[    6.038135]: bsd_init: calling IOKitInitializeTime
+[    6.038235]: clock_initialize_calendar system does not have monotonic clock
+[    6.038251]: bsd_init: calling vfsinit
+[    6.038915]: ktriage_register_subsystem_strings: set subsystem 8 strings
+[    6.039141]: bsd_init: calling proc_uuid_policy_init()
+[    6.040618]: mcache: 1 CPU(s), 64 bytes CPU cache line size
+[    6.040629]: bsd_init: calling mbinit
+[    6.041654]: mbinit: done [64 MB total pool size, (42/21) split]
+[    6.041678]: bsd_init: calling knote_init
+[    6.041685]: bsd_init: calling eventhandler_init
+[    6.041692]: bsd_init: calling aio_init
+[    6.041856]: bsd_init: calling pshm_cache_init
+[    6.041865]: bsd_init: calling psem_cache_init
+[    6.041912]: bsd_init: calling nwk_wq_init
+[    6.041968]: bsd_init: calling dlil_init
+[    6.042008]: SK: netagent is enabled by default for this platform
+[    6.043769]: DLIL: running SUM16 self-tests ... PASSED
+[    6.045219]: dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+[    6.045566]: PMRD: power event 7 args 0x9cbdf25514dbfbe7 0x0
+[    6.045599]: PMRD: power event 7 args 0x9cbdf25514dbe247 0x0
+[    6.046836]: PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+[    6.046910]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    6.046924]: PMRD: sysPowerDownHandler cap f -> f (flags 1)
+[    6.047533]: dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+[    6.047550]: bsd_init: calling socketinit
+[    6.047642]: bsd_init: calling domaininit
+[    6.049332]: bsd_init: calling skywalk_init
+[    6.049661]: SK[0]: skmem_region_init              seg_size 16384, md_seg_size 16384, drv_buf_seg_size 65536 [eff 65536], usr_buf_seg_size 16384
+[    6.054920]: Skywalk: running self-tests
+[    6.054935]: Skywalk: sk_copy64_8 ... PASSED
+[    6.054945]: Skywalk: sk_copy32_8 ... PASSED
+[    6.054954]: Skywalk: sk_copy64_16 ... PASSED
+[    6.054963]: Skywalk: sk_copy32_16 ... PASSED
+[    6.054972]: Skywalk: sk_copy64_20 ... PASSED
+[    6.054981]: Skywalk: sk_copy64_24 ... PASSED
+[    6.054990]: Skywalk: sk_copy64_32 ... PASSED
+[    6.054999]: Skywalk: sk_copy32_32 ... PASSED
+[    6.055008]: Skywalk: sk_copy64_40 ... PASSED
+[    6.055016]: Skywalk: sk_copy64_64x ... PASSED
+[    6.055026]: Skywalk: sk_copy64_32x ... PASSED
+[    6.055035]: Skywalk: sk_copy64_8x ... PASSED
+[    6.055045]: Skywalk: sk_copy64_4x ... PASSED
+[    6.055055]: Skywalk: sk_zero_16 ... PASSED
+[    6.055064]: Skywalk: sk_zero_32 ... PASSED
+[    6.055073]: Skywalk: sk_zero_48 ... PASSED
+[    6.055082]: Skywalk: sk_zero_128 ... PASSED
+[    6.055190]: Skywalk: memcmp mask ... PASSED
+[    6.058151]: bsd_init: calling memorystatus_freeze_init
+[    6.058159]: bsd_init: calling memorystatus_init
+[    6.058728]: bsd_init: calling sysctl_mib_init
+[    6.058740]: bsd_init: calling bsd_autoconf
+[    6.058746]: bsd_autoconf: calling kminit
+[    6.068231]: bsd_init: calling loopattach
+[    6.070194]: ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+[    6.070236]: bsd_init: calling ether_family_init
+[    6.070592]: bsd_init: calling net_init_run
+[    6.071421]: skip attaching fsw to lo0 using legacy TX modelReinit'd ND information for interface lo0
+[    6.073461]: bsd_init: calling inittodr
+[    6.073469]: bsd_init: calling setconf
+[    6.073879]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    6.073896]: PMRD: sysPowerDownHandler cap f -> f (flags 2)
+[    6.073920]: PMRD: tellChangeUp OFF_STATE->ON_STATE
+[    6.073948]: PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+[    6.073956]: PMRD: Force re-evaluating aggressiveness
+[    6.073967]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 30002)
+[    6.074013]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+[    6.074027]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.074037]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+[    6.074063]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.074073]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x50064
+[    6.074097]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.074114]: PMRD: adjustPowerState ON_STATE, asap 0, idleSleepEnabled 0
+[    6.074125]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 60008)
+[    6.074153]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x30002
+[    6.074165]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.074186]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60008
+[    6.074198]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.074589]: cpu_start() cpu: 0
+[    6.075433]: MiniIOMobileFramebuffer: display 1125x2436 on a panel of 1080x2520 (4320 bytes per row)
+[    6.075858]: MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+[    6.076676]: MiniIOMobileFramebuffer: IOMFBDisplayRefresh: 55 Hz (the panel: 55), an interval of 78090314 (2^-32 s), 472727 ticks
+[    6.079610]: MiniIOAESAccelerator: IOAESAccelerator up: AES-CBC 128/192/256 in software (libkern's AES), known answers passed; software keys only
+[    6.174578]: !BSD
+[    6.175091]: Added memory device md0/rmd0 (01000000/0D000000) at FFFFFFF008318000 for 0000000000008000
+[    6.175117]: BSD root: md0, major 1, minor 0
+[    6.175260]: bsd_init: vfs_mountroot
+[    6.176124]: bsd_init: calling VFS_ROOT
+[    6.176186]: bsd_init: calling devfs_kernel_mount
+[    6.177126]: hakios-kernel: version 2.1.13-hakios-darwin22.5-exynos9610-ged7015cc
+[    6.177581]: bsd_init: calling siginit
+[    6.177590]: bsd_init: calling bsd_utaskbootstrap
+[    6.178809]: himax: step 1: map the I2C and the GPIO blocks; read what they are set to
+[    6.179030]: himax: I2C_4 IICCON a IICSTAT 0 IICLC 0
+[    6.179472]: bsd_init: calling mountroot_post_hook
+[    6.179481]: bsd_init: done
+[    6.179489]: vm_free_delayed_pages: initialized 0 free pages
+[    6.179842]: himax: gpp1 CON 0 DAT 3 PUD 111111; gpa1 CON 1000 DAT e8 (reset gpa1-3 high); gpa2 CON 0 DAT d2 PUD 13111131 (interrupt gpa2-4 high); gpg3 CON 10011 DAT 13
+[    6.180225]: himax: step 2: the pins to I2C (gpp1-0, gpp1-1), the interrupt an input; no reset, no supply
+[    6.180869]: himax: gpp1 CON 22 DAT 3 PUD 111100; gpa1 CON 1000 DAT e8 (reset gpa1-3 high); gpa2 CON 0 DAT d2 PUD 13111131 (interrupt gpa2-4 high); gpg3 CON 10011 DAT 13
+[    6.181134]: himax: step 3: the bus: master, ACK, PERI / 16 / 16, filter on
+[    6.181290]: himax: IICCON af IICSTAT 10 IICLC 5
+[    6.181531]: himax: step 4: the id of the chip at 0x48, without a reset
+[    6.182543]: himax: ICID 0x83112a: the HX83112A answers
+[    6.182834]: himax: step 5: reading the event stack every 10 ms, publishing NOTHING
+[    6.185766]: himax: a read of the event stack takes 2733 us
+[    6.186534]: himax: the first read: ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 37
+[    6.187338]: himax: the first good report: ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 37
+[    6.188134]: VM Swap Subsystem is ON
+[    6.188623]: exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+[    6.188899]: exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+[    6.189176]: exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+[    6.189423]: exynos_keys: watching every 10 ms: power is the side button
+[    6.189628]: No POST boot-arg set.
+[    6.189636]: bsd_init: bsd_do_post - doneload_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+[    6.191120]: load_init_program: attempting to load /sbin/launchd
+[   12.029741]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   16.030226]: a50_tmu: 0=41.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.0
+[   17.574706]: himax: t 17563 ms: finger 0 down at 81,1382 (of 1080x2520)
+[   17.699284]: himax: wrong checksum: 00 51 05 66 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2b 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 3f
+[   17.722967]: himax: t 17712 ms: finger 0 moved at 122,1391 (of 1080x2520)
+[   17.757921]: himax: wrong checksum: 00 8b 05 75 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 29 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 fa
+[   17.781730]: himax: t 17770 ms: finger 0 moved at 179,1406 (of 1080x2520)
+[   17.816657]: himax: wrong checksum: 00 c9 05 80 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2a 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 aa
+[   17.840361]: himax: t 17829 ms: finger 0 moved at 267,1411 (of 1080x2520)
+[   17.863949]: himax: t 17853 ms: finger 0 moved at 303,1412 (of 1080x2520)
+[   17.898526]: himax: wrong checksum: 01 40 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2a 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 34
+[   17.922156]: himax: t 17911 ms: finger 0 moved at 365,1413 (of 1080x2520)
+[   17.956866]: himax: wrong checksum: 01 80 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2b 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 f4
+[   17.980573]: himax: t 17969 ms: finger 0 moved at 427,1413 (of 1080x2520)
+[   18.015446]: himax: wrong checksum: 01 be 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2b 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 b6
+[   18.039260]: himax: t 18028 ms: finger 0 moved at 486,1413 (of 1080x2520)
+[   18.074567]: himax: wrong checksum: 01 fc 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 2a 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 76
+[   18.098568]: himax: t 18087 ms: finger 0 moved at 550,1413 (of 1080x2520)
+[   18.134254]: himax: wrong checksum: 02 36 05 85 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 29 00 00 00 00 00 00 00 00 00 00 00 f1 00 00 40
+[   18.158441]: himax: t 18147 ms: finger 0 moved at 605,1414 (of 1080x2520)
+[   18.195388]: himax: t 18184 ms: finger 0 moved at 645,1414 (of 1080x2520)
+[   18.232377]: himax: t 18221 ms: finger 0 moved at 681,1414 (of 1080x2520)
+[   18.269312]: himax: t 18258 ms: finger 0 moved at 720,1414 (of 1080x2520)
+[   18.293428]: himax: t 18282 ms: finger 0 moved at 742,1413 (of 1080x2520)
+[   18.317499]: himax: t 18306 ms: finger 0 moved at 754,1413 (of 1080x2520)
+[   18.341543]: himax: t 18330 ms: finger 0 moved at 772,1413 (of 1080x2520)
+[   18.365549]: himax: t 18354 ms: finger 0 moved at 798,1414 (of 1080x2520)
+[   18.402354]: himax: t 18391 ms: finger 0 moved at 820,1414 (of 1080x2520)
+[   18.439088]: himax: t 18428 ms: finger 0 moved at 846,1414 (of 1080x2520)
+[   18.475849]: himax: t 18464 ms: finger 0 moved at 865,1414 (of 1080x2520)
+[   18.512601]: himax: t 18501 ms: finger 0 moved at 883,1413 (of 1080x2520)
+[   18.549308]: himax: t 18538 ms: finger 0 moved at 907,1413 (of 1080x2520)
+[   18.573183]: himax: t 18562 ms: finger 0 moved at 920,1413 (of 1080x2520)
+[   18.596981]: himax: t 18586 ms: finger 0 moved at 927,1413 (of 1080x2520)
+[   18.633506]: himax: t 18622 ms: finger 0 moved at 937,1413 (of 1080x2520)
+[   18.670019]: himax: t 18659 ms: finger 0 moved at 946,1414 (of 1080x2520)
+[   18.706474]: himax: t 18695 ms: finger 0 moved at 959,1414 (of 1080x2520)
+[   18.742932]: himax: t 18732 ms: finger 0 moved at 973,1414 (of 1080x2520)
+[   18.766558]: himax: t 18755 ms: finger 0 moved at 978,1415 (of 1080x2520)
+[   18.790174]: himax: t 18779 ms: finger 0 moved at 983,1415 (of 1080x2520)
+[   18.813770]: himax: t 18803 ms: finger 0 moved at 986,1414 (of 1080x2520)
+[   18.837341]: himax: t 18826 ms: finger 0 moved at 992,1414 (of 1080x2520)
+[   18.873730]: himax: t 18862 ms: finger 0 moved at 998,1414 (of 1080x2520)
+[   18.910113]: himax: t 18899 ms: finger 0 moved at 1003,1414 (of 1080x2520)
+[   18.946459]: himax: t 18935 ms: finger 0 moved at 1007,1414 (of 1080x2520)
+[   18.982804]: himax: t 18972 ms: finger 0 moved at 1011,1414 (of 1080x2520)
+[   19.019131]: himax: t 19008 ms: finger 0 moved at 1015,1414 (of 1080x2520)
+[   19.042512]: himax: t 19031 ms: finger 0 moved at 1016,1414 (of 1080x2520)
+[   19.065870]: himax: t 19055 ms: finger 0 moved at 1018,1413 (of 1080x2520)
+[   19.089160]: himax: t 19078 ms: finger 0 moved at 1019,1413 (of 1080x2520)
+[   19.112430]: himax: t 19101 ms: finger 0 moved at 1020,1413 (of 1080x2520)
+[   19.135603]: himax: t 19125 ms: finger 0 moved at 1021,1413 (of 1080x2520)
+[   19.158688]: himax: t 19148 ms: finger 0 moved at 1022,1413 (of 1080x2520)
+[   19.181712]: himax: t 19171 ms: finger 0 moved at 1024,1413 (of 1080x2520)
+[   19.204809]: himax: contact: finger 0 from 81,1382 to 1024,1413, 43 moves, 1631 ms
+[   19.215031]: himax: t 19204 ms: finger 0 up at 1024,1413 (of 1080x2520)
+[   20.725082]: himax: t 20714 ms: finger 0 down at 509,164 (of 1080x2520)
+[   20.927544]: himax: t 20917 ms: finger 0 moved at 511,180 (of 1080x2520)
+[   20.963371]: himax: t 20953 ms: finger 0 moved at 515,230 (of 1080x2520)
+[   20.999148]: himax: t 20989 ms: finger 0 moved at 516,254 (of 1080x2520)
+[   21.022122]: himax: t 21012 ms: finger 0 moved at 516,266 (of 1080x2520)
+[   21.045041]: himax: t 21034 ms: finger 0 moved at 517,293 (of 1080x2520)
+[   21.080744]: himax: t 21070 ms: finger 0 moved at 519,329 (of 1080x2520)
+[   21.103559]: himax: t 21093 ms: finger 0 moved at 521,343 (of 1080x2520)
+[   21.126341]: himax: t 21116 ms: finger 0 moved at 525,367 (of 1080x2520)
+[   21.148996]: himax: t 21139 ms: finger 0 moved at 528,389 (of 1080x2520)
+[   21.171630]: himax: t 21161 ms: finger 0 moved at 530,407 (of 1080x2520)
+[   21.194201]: himax: t 21184 ms: finger 0 moved at 533,428 (of 1080x2520)
+[   21.216723]: himax: t 21207 ms: finger 0 moved at 535,447 (of 1080x2520)
+[   21.239293]: himax: t 21229 ms: finger 0 moved at 538,480 (of 1080x2520)
+[   21.261181]: himax: t 21261 ms: finger 0 moved at 541,506 (of 1080x2520)
+[   22.049310]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   23.905874]: himax: contact: finger 0 from 509,164 to 580,2451, 197 moves, 3182 ms
+[   25.786419]: himax: contact: finger 0 from 514,308 to 565,1698, 45 moves, 757 ms
+[   26.061743]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   27.612183]: himax: contact: finger 0 from 619,2362 to 662,632, 74 moves, 1294 ms
+[   32.074146]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   34.075628]: cpu_start() cpu: 0
+[   34.075644]: GenericARMPE: the slower cores started too: 1 processors running
+[   34.955819]: himax: contact: finger 0 from 162,2280 to 1079,361, 64 moves, 1142 ms
+[   35.823613]: himax: contact: finger 0 from 1077,275 to 223,2023, 36 moves, 654 ms
+[   36.086409]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   36.207706]: himax: 30 s: 2274 reads, 2168 good reports, 0 zero, 106 wrong checksum (1 with an empty tail), 0 ESD, 7 touches, pin seen low 231 times, 0 of 6825 transfers failed (last 0)
+[   36.216955]: himax: a read takes 2779 us on average, 2871 at most
+[   36.886608]: himax: contact: finger 0 from 167,2280 to 1009,568, 50 moves, 836 ms
+[   37.805865]: himax: contact: finger 0 from 1031,520 to 128,2283, 42 moves, 743 ms
+[   38.327779]: himax: contact: finger 0 from 168,2290 to 168,2290, 0 moves, 102 ms
+[   38.836883]: himax: contact: finger 0 from 449,1805 to 449,1805, 0 moves, 102 ms
+[   39.217705]: himax: contact: finger 0 from 653,1470 to 653,1470, 0 moves, 128 ms
+[   39.534316]: himax: contact: finger 0 from 802,1198 to 802,1198, 0 moves, 116 ms
+[   39.825337]: himax: contact: finger 0 from 883,937 to 883,937, 0 moves, 103 ms
+[   40.129171]: himax: contact: finger 0 from 936,470 to 936,470, 0 moves, 90 ms
+[   41.933452]: himax: contact: finger 0 from 113,2347 to 813,1046, 33 moves, 576 ms
+[   42.097116]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   43.006191]: himax: contact: finger 0 from 955,554 to 140,2266, 48 moves, 884 ms
+[   44.194264]: himax: contact: finger 0 from 998,2305 to 209,470, 40 moves, 769 ms
+[   46.109064]: a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   49.428382]: himax: contact: finger 0 from 200,399 to 954,2463, 214 moves, 5084 ms
+[   51.192922]: himax: contact: finger 0 from 381,2356 to 1079,351, 33 moves, 551 ms
+[   52.120704]: a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   52.731421]: himax: contact: finger 0 from 216,597 to 990,2519, 43 moves, 693 ms
+[   54.674845]: himax: contact: finger 0 from 991,2276 to 991,124, 58 moves, 897 ms
+[   56.032637]: memory: free 2003, files 0, programs 0, wired 44 (0 surfaces 0, ramfs 0), compressor 0 (holding 0) MB; available 2003, kills below 99 (the idle) and 99 (anybody)
+[   56.044026]: himax: contact: finger 0 from 953,78 to 980,2510, 63 moves, 1066 ms
+[   56.129497]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   57.711232]: himax: contact: finger 0 from 61,2365 to 164,166, 62 moves, 1012 ms
+[   58.975146]: himax: contact: finger 0 from 102,266 to 119,2519, 70 moves, 1140 ms
+[   60.418553]: himax: contact: finger 0 from 323,62 to 1079,112, 36 moves, 705 ms
+[   61.400509]: himax: contact: finger 0 from 1000,73 to 209,138, 39 moves, 615 ms
+[   62.140853]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   62.982107]: himax: contact: finger 0 from 951,2408 to 88,2396, 39 moves, 781 ms
+[   64.246602]: himax: contact: finger 0 from 132,2376 to 1076,2335, 50 moves, 1000 ms
+[   66.152097]: a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   66.211626]: himax: 60 s: 4594 reads, 4269 good reports, 0 zero, 325 wrong checksum (5 with an empty tail), 0 ESD, 29 touches, pin seen low 809 times, 0 of 13785 transfers failed (last 0)
+[   66.219891]: himax: a read takes 2784 us on average, 2871 at most
+[   68.785883]: himax: contact: finger 0 from 234,167 to 936,2455, 218 moves, 3672 ms
+[   71.010964]: himax: contact: finger 0 from 993,2479 to 189,2454, 94 moves, 1524 ms
+[   72.163640]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   74.350720]: himax: contact: finger 0 from 100,2458 to 138,2422, 143 moves, 2467 ms
+[   76.175138]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   76.908219]: himax: contact: finger 0 from 518,874 to 391,946, 73 moves, 1421 ms
+[   78.902784]: himax: contact: finger 0 from 395,928 to 665,906, 91 moves, 1525 ms
+[   82.185594]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   82.351136]: himax: contact: finger 0 from 570,238 to 520,2158, 159 moves, 2786 ms
+[   84.333223]: exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+[   86.197187]: a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   87.724391]: himax: contact: finger 0 from 558,2105 to 568,342, 173 moves, 3032 ms
+[   89.090982]: himax: contact: finger 0 from 504,2116 to 626,198, 26 moves, 461 ms
+[   90.022094]: himax: contact: finger 0 from 587,402 to 567,2231, 10 moves, 230 ms
+[   91.337657]: himax: contact: finger 0 from 171,2463 to 1079,302, 20 moves, 397 ms
+[   92.209763]: a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   92.499862]: himax: contact: finger 0 from 168,2371 to 1079,304, 21 moves, 366 ms
+[   93.610198]: himax: contact: finger 0 from 215,2356 to 1079,413, 22 moves, 372 ms
+[   94.617812]: himax: contact: finger 0 from 121,319 to 999,2423, 21 moves, 410 ms
+[   95.497398]: himax: contact: finger 0 from 81,510 to 987,2519, 21 moves, 359 ms
+[   96.218805]: himax: 90 s: 6920 reads, 6351 good reports, 0 zero, 569 wrong checksum (6 with an empty tail), 0 ESD, 43 touches, pin seen low 1357 times, 0 of 20763 transfers failed (last 0)
+[   96.226749]: himax: a read takes 2785 us on average, 2893 at most
+[   96.234914]: a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   96.324479]: himax: contact: finger 0 from 86,445 to 976,2490, 19 moves, 396 ms
+[   96.590982]: pid 1 exited -- no exit reason available -- (signal 0, exit 0)
+[   96.598940]: coredump (launchd, pid 1): writing core to /private/var/cores/launchd.core
+[   96.609886]: coredump (launchd, pid 1): failed to open core dump file /private/var/cores/launchd.core: error 2
+[   96.628389]: coredump (launchd, pid 1): core dump failed: error 2
+
+[   96.636487]: Failed to generate core file for pid: 1: error 2, took 0.037 seconds
+
+--- panic buffer ---
+panic(cpu 0 caller 0xfffffff0078075d4): initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+Debugger message: panic
+Device: Not set yet
+Hardware Model: Not set yet
+ECID: 0000052445730001
+Boot args: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-ged7015cc loader_return_after=120 epoch=1798423984 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=1 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 himax=1 himax_steps=5 himax_div16=1 himax_scale=15 himax_lift=1 himax_trace=60
+Memory ID: 0x0
+OS release type: Not set yet
+OS version: Not set yet
+Kernel version: Darwin Kernel Version 22.5.0: Sun Dec 27 23:12:02 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+Kernel UUID: 1F584058-8E8A-3CFF-B3BE-A2897DED9088
+Boot session UUID: 60D6F12E-3A62-4808-BBCE-F15773BE1A13
+iBoot version: iBoot-8422.100.650
+iBoot Stage 2 version: 
+secure boot?: NO
+roots installed: 0
+Paniclog version: 14
+Kernel text base:  0xfffffff007004000
+mach_absolute_time: 0x9669d3f5
+Epoch Time:        sec       usec
+  Boot    : 0x6b31c5b0 0x00000000
+  Sleep   : 0x00000000 0x00000000
+  Wake    : 0x00000000 0x00000000
+  Calendar: 0x6b31c60b 0x00004eff
+
+Zone info:
+  Zone map: 0xfffffff0ac000000 - 0xfffffff6ac000000
+  . PGZ   : 0xfffffff0ac000000 - 0xfffffff0acf7c000
+  . VM    : 0xfffffff0acf7c000 - 0xfffffff19338c000
+  . RO    : 0xfffffff19338c000 - 0xfffffff1dff90000
+  . GEN0  : 0xfffffff1dff90000 - 0xfffffff2c63a4000
+  . GEN1  : 0xfffffff2c63a4000 - 0xfffffff3ac7b8000
+  . GEN2  : 0xfffffff3ac7b8000 - 0xfffffff492bcc000
+  . GEN3  : 0xfffffff492bcc000 - 0xfffffff578fe0000
+  . DATA  : 0xfffffff578fe0000 - 0xfffffff6ac000000
+  Metadata: 0xfffffff6bc810000 - 0xfffffff6be010000
+  Bitmaps : 0xfffffff6be010000 - 0xfffffff6be5e0000
+  Extra   : 0 - 0
+
+TPIDRx_ELy = {1: 0xfffffff492b303c8  0: 0x0000000000000000  0ro: 0x0000000000000000 }
+CORE 0 is the one that panicked. Check the full backtrace for details.
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Panicked task 0xfffffff3ac6e5040: 2 pages, 1 threads: pid 1: launchd
+Panicked thread: 0xfffffff492b303c8, backtrace: 0xfffffffbc1f5f500, tid: 176
+		  lr: 0xfffffff0072b7ea0  fp: 0xfffffffbc1f5f590
+		  lr: 0xfffffff007458e30  fp: 0xfffffffbc1f5f5b0
+		  lr: 0xfffffff007448fac  fp: 0xfffffffbc1f5f620
+		  lr: 0xfffffff007447e44  fp: 0xfffffffbc1f5f740
+		  lr: 0xfffffff0074475a4  fp: 0xfffffffbc1f5f750
+		  lr: 0xfffffff0072b74ec  fp: 0xfffffffbc1f5fb00
+		  lr: 0xfffffff0072b865c  fp: 0xfffffffbc1f5fb80
+		  lr: 0xfffffff007ac45dc  fp: 0xfffffffbc1f5fba0
+		  lr: 0xfffffff0078075d4  fp: 0xfffffffbc1f5fcd0
+		  lr: 0xfffffff007806ba0  fp: 0xfffffffbc1f5fd60
+		  lr: 0xfffffff0078069d0  fp: 0xfffffffbc1f5fd70
+		  lr: 0xfffffff0079748f4  fp: 0xfffffffbc1f5fdf0
+		  lr: 0xfffffff007447f34  fp: 0xfffffffbc1f5ff10
+		  lr: 0xfffffff0074475a4  fp: 0xfffffffbc1f5ff20
+
+ PMOC    €          0   ˆ       kcd_c_type                                        0   ˆ       kcd_c_totalout                  à                 0   ˆ       kcd_c_totalin                   €?              X¢Y    €       Hbf``0 â â’ÄäìâŒü’øÌ¼ø´œÄôbˆ8Œdgyícƒh    ÿÿb@ÜÄ €¢¿ 3,ˆDü$.   ÿÿbr€¸ˆA ¸²¸$57hLI*6ûAö!    ÿÿäd` 
+ô "±   ÿÿRB“gG’1   ÿÿ@“gp@U    ÿÿâÊO 
+5A…]‹Ê3ó¼S‹òRsÂR‹Š3óóŒŒôLõ¬‚Kó\R“ŒÌŒŒ­¬ŒtŒŒŒÌ¬rÒòòË3‹­*òJu-Ì-ÍôõŒ¢Q¹º)™E%•±úN¡ž>.úùIYú.®a®>þ¾®~!ñŽA¾f&ñNÎ¾FÆæ@7   ÿÿD’IrÃ Eä}¹@Žd{ÑgéÂÐ’(!¡bí¬r‚œ9xŠ7ü†OÿzŸ…ïçc³ù}ò>åÅå Áàdj´>Ò¸rÀz+·rW=–*s?Ê½âËuöñØJQõlöB6ZƒóÊp À)‡™T—J‚¬ðâõ€r<|Õ»2@Ž'ê•é9QôßaP­`£*ïè}é…³I( ;ÑðM;çé¬lÂ£€ÜEšU²+Sðe³^r,’¦|ãÂÝ­"ç{lîUL~ÁCQGMÚÏ:žÔL±­¥àí¨Èdå:žàAD#_#Ö0ØI]Jò]ËOã%–ÌÇÌØU¶oO+Ç(_¦³]ú÷RPš±Ï{É   ÿÿ22€¸ˆAà0nx!L0	   ÿÿ2’@ÜÄ ð»ôÃtB   ÿÿ2R@ÜÄ ð{­‰ÍŠd6H   ÿÿb fbpâ„Ð0   ÿÿrò€œ Æ€Ù°dŒ†™   ÿÿj‚ñ   ÿÿbšç k†ŠßÛsjÿ…/ŒL@>ksC%	P 3   ÿÿ‚¹¦”h>2    ÿÿÒ r€¤ÖˆØ? )áÑ×eóó¾Eµo't€¤@    ÿÿbêo 2:€024( ó·ìgs75ÌFGfƒìÄ²Á>¾$±§v°V    ÿÿRºG Èê ó˜¡4Œ   ÿÿÒB“‡‰Ãh    ÿÿ‚…O*T€¨    ÿÿbò€ 0u?¶ÃÉ£ÞLCdq“«ö«¢HóNÛj0 s€*¢üç«ÿý´wˆ} D@'P¡Ý Ä æ_˜žš_
+,’ó ‚$’@ó€ê;Ðô¬-f‹ïŽA‘   ÿÿòR¡4   ÿÿ‚…_”~    ÿÿB?˜:¨r†’úD…ßžNól°ˆÎŸ;—L±,vú€¡D ò6âÂ/3%'UAÙ I'iL\á·n<È¤‰Y‘M   ÿÿr`á    ÿÿ‚…_:T=ü    ÿÿB?˜º;rpƒÑÈv`cÛo`FVÚ?ôôÏV7?—¸ð+NÎHM‰ÏMÌÌ+IÍKÌKN/É(JMLA±Wøª@4ÍQgDÑ   ÿÿò`á    ÿÿò€8ˆA =ü    ÿÿB¿°*YHøÁh¨0Nj"ª”~'HWø=/Å~¸ü+	5~ÛIT{    ÿÿr3 4   ÿÿ‚ù7ÊG÷/   ÿÿB÷/L]Gßep>û°M—¨ü¶Ãj”âµÇ	b¢û7€! ¬‚}:vÿru9 U4 1¤$¦ææçé¥¤¦¥¥¦è¦¤&%ÉÀvH~D~Wø­ƒÆÏ¼o¨ú   ÿÿr3¡4   ÿÿ‚…_”~    ÿÿB?˜ºKI?¨ñà:ÆÑèáË–ÞßGRøA2™.¸õl<A6®ðÃ¥Q(! ÄŒ@,ÂÉÀPp[%ý    ÿÿŠƒ ,œ    ÿÿ‚…o6D#?   ÿÿB_˜ºKh¾°ôy=9á›Z‘œZ@lÒû˜Úá   ÿÿ†#,œ    ÿÿ‚…oT=ý   ÿÿB_˜:¥_Xøê×‘¾I‰ÉÙà†=Ô7„)j‡/   ÿÿZ™¥   ÿÿ‚…o.”¾    ÿÿB_˜ºõuà|QQcˆ’? Æ`PŽâ¨B­·¾™ƒDÐË‡8†8°ÂéË‰_HÁìHåÄCÊZT{ñp…ï¨Æu·QM    ÿÿraá    ÿÿ‚…_T=ü    ÿÿB?˜ºÎ/D…ÌöZF‹	* ßÆ	b¢†C ‚€úâÂÏÓ?8µ¨,395$µ(73/±$5„*í>°+´‚ (¥ ¤€˜ˆAåëWWp8t\ƒ”³
+»!t=¤Þ–áœ	§k.`   ÿÿê<Å    ÿÿ‚…”þ    ÿÿB˜º?ý6`ó`4T;NªžUêË,áÏÀ „ ÀK\ø#õgÒ‹’€]›øäüœœÔä°1	\éW	ªsª    ÿÿraá    ÿÿ‚…_1T=ü    ÿÿB?˜º€LÚÔ_öö`—„§~ÐöUr~Qªnb^bNeIfr±njYj^	Ì©PŸa§p…vÕ@	 fbPúEo    ÿÿŠƒ Ìr    ÿÿ²€¸ˆA =|   ÿÿBß°*AmHº‡ò	Q®_-ÁJ˜ 
+Ï¨(O1QËxùð¼Tówè§½s@j€(À«¬ &KD2Ã”‚i i Äl@
+\ù9BâŸ‚d?ˆ¿ ù   ÿÿê0ÉÀ    ÿÿ‚…W)”^    ÿÿB/˜:ù=qÃ€þáY<Ÿ¨p;Æµ JMºwxÍÏ%-¼¡æfqCP
+   ÿÿÒ0w   ÿÿ‚ù·*Žî_    ÿÿB÷/L]ƒð:°?[ê‰«•§ :ÄÑ÷ò•èéÑ>Çî_N`(9 õ5 1@ê_Pý«‘™ž¡ l‘ ’Ä•Þ¡Tz?ªA    ÿÿraá    ÿÿò€¸*Ž~    ÿÿB?˜:ÿë¤¥ñl¨Pjû…LN=ü`õ¯~qáçéà[”Ÿ_â’Ÿ›˜™‡j1<\á'ÇÑý{ª)    ÿÿraá    ÿÿ‚…_'T=ü    ÿÿB?˜ºŠß[Áé¯ÁÂL£Ú‚ÉSaB“ß‹5üââÁ
+ÙÅ‰?`ý™™_”ZP”™_”Y’Y•I’¨Öáäá
+?Q¨Ž5T­    ÿÿraá    ÿÿ‚…_T=ü    ÿÿB?˜:³Ïàpã±n"*ü¦3¢ºCñHÖðƒ§¿$•ïüPã-Pí   ÿÿraî   ÿÿ‚ù·*Žî_    ÿÿB÷/LÝ„©çÁþtØD”­Ðü}¿ÿ`O/¸â—êþby(J   ÿÿÒ0w   ÿÿò€¸ˆA Ý¿    ÿÿB÷oXCÔ¿oˆô¯"škŽá÷¯¿<iþå†º+Í¿    ÿÿŠ÷@i    ÿÿ‚ù·ÊG÷/   ÿÿB÷/LÝgôlÒÓNTü&‰@-€R÷ná÷ïtuÒü{jîF(J   ÿÿ‚qaî   ÿÿ‚ù·*î_    ÿÿB÷/L]ÃÞõ`\¬%Ê¿‘hñk~¿ùï’–y¡îÿ*e@)    ÿÿÒ0w   ÿÿ‚ù·*Žî_    ÿÿB÷/L©þåBó¯ã]üþJš¹ î¿„æ_    ÿÿ‚ùæn    ÿÿ‚ùwÿ   ÿÿB÷/LÝ„BHz&¶|VAóoê=üþÿ–4ÿrCÝoŠæ_    ÿÿŠÃÜ   ÿÿ‚ùw"T=~   ÿÿB÷/LÝ{éàtL¬µÑü;á>~ÿ>ÿJžÃx R    ÿÿÒ0w   ÿÿ‚ùwTÝ¿    ÿÿB÷/L]C$ÿë_c4ÿ~€ß¿üw±÷_qÕG°ø=c@ý   ÿÿ‚ùæn    ÿÿ‚ùw2ÿ   ÿÿB÷/L]G8$=ë¸$U^U±@-€R“çgr‚˜¸Ú»þò¤Å¯Ô\Ö\(J   ÿÿÒ0w   ÿÿ‚ùw
+T=~   ÿÿB÷/LC$Ä¿	1Äù·œj”Ú]ŸŽ×¿Ï¿’¿žPsŸG£Ú   ÿÿr§@i    ÿÿ‚ùw*”î_    ÿÿB÷/LÃˆ‰MÏÁŒP Ô³øã—]œ´øå…š[îƒj   ÿÿraî   ÿÿ‚ùwTÝ¿    ÿÿB÷/L]t±hÐ§½sLN×~>ÁŠêñZìñëìçÃî_NN Q@ÀþGnjn~QeqIbIiq¼!D˜hWy`5á¼*ªQ    ÿÿraá    ÿÿ‚…ß¨8zø   ÿÿB?˜º"ÀåÀå¢ÊNf¨Pª;Ï€Ä„•ŒPqXÿCÝ‚¸ðsvóô‰q	Žrð
+šC,…+üd¡Xò¢š   ÿÿrg@i    ÿÿ‚…ßl(=ü    ÿÿB?˜:ó¨~½`úƒj#H…Te¼Z'ˆ	?0‡ƒ!A`?öö.zúK+JÌM-V(ÉW(ÉHU(HÌKÍë'–À~‚PdÑÒ ò€˜ˆE€Ž>àê
+N?×ôÀ´Ân]c¯æsÄ.ÓT 4Ã50¨    ÿÿÒ°p   ÿÿò€xƒ z|    ÿÿB9`Uîé¤Å¬>‡Å‡§þø¸¯Ov|X)$*d¤æ¤AÝŠÂÜPM"hš€| fbbâ#F5    ÿÿê9`’   ÿÿ‚…ÿ\(=ü   ÿÿB˜:RÃßŠb,üemñ‡¾ÃÀ†?Rø@™`JH 1¹á   ÿÿêX8   ÿÿ‚…ÿbˆ0Fú   ÿÿB˜:Am”|ÕŽ“z•§ –ƒ…ÿëýSA¨å¬</gÃþ¸Òk¸=$‚ïm‚2À¶10( i &^ÂÿPóƒøZn    ÿÿê˜¿   ÿÿ²€x	ƒ zz   ÿÿB¯%`U¤†«³ŠH+,¼Ö[a/Xù­nAZxí®°Ø55HÀAÝ©¤€˜ˆñåoXxm1‚„×=Ôpj    ÿÿÒK 4   ÿÿ‚…ß2(=ü    ÿÿB?˜:±uàxi©7$*Ý-6†Z ¥Ò¸L1aéìi`àÂÒ[x*öðC¯ÿJ2ŠRS’sr²S‹€ÕŸ‚²!ªUxy¸Òïh,(D j   ÿÿraá    ÿÿ‚…ßr¨8zø   ÿÿB?˜º§¶Ã-&Ö–¨ð‹†(€I†uüÓ9ALXø9@~4‚@y$ü€ì@ÌÄ €~ÀökAbzj~iI|jE	0 sâ3ó!¡
+ÑŸÄ~âPmÌ¨ú   ÿÿraá    ÿÿò€xƒ zø   ÿÿB¿`U:}6àpƒÑPaœÔVh|Â”³ÍÀ~òò`%ìÓ‰K ð+J-..-J…M+ü ¦låA5   ÿÿrW@i    ÿÿ‚…ßJ(=ü    ÿÿB?˜º­WÁáwÅÒš¨ôÇÎµ JmÀŸþüç~ùIY©É%ñÀ|l"ÅŸôÀ.Á~\Pwê2£º   ÿÿraá    ÿÿ‚…ß*¨8zø   ÿÿB?˜º3[ÁáfhFTøÕ£…Ÿ‰þð›¾{øáò/Ôýhö    ÿÿ‚ùæn    ÿÿ‚ùw5ÿ   ÿÿB÷/L]ÀiHyõ$‰¸ò*›	j”º%Šß¿÷×c÷/''¤þk€šÌoÉù¹à,—_„jQ<\á'Õ]~    ÿÿŠÃÂ   ÿÿò€xƒ zz   ÿÿB¿5`U[~AÒ	Œ†
+ã¤¬ÑÜ,‚?üÔw~Åå‰Àò§Õx%p…TWš»   ÿÿŠ¯Ò    ÿÿ‚…ßZ(=ü    ÿÿB?˜º7!ùÍƒÍœ¨üæŒæYqüá—€¤ðKËÌIOY%©PI
+¿(4w   ÿÿš    ÿÿ‚…ß:¨8zø   ÿÿB?˜ºÐð«à$.üd îP€Úc)?ü¶Ÿ€„ŸPý æbÀ’Aé~éÉ5¤¸ÂjH Zø   ÿÿŠÃÂ   ÿÿ‚…ßF¨8zø   ÿÿB?˜º‰uàtGl{w›Ô(%wâûÖ^;“‰ØÚ«ø¸ô‡ÜÞ--N-"­µËÀ€+ü>ƒ]ÁÀPÍe@)    ÿÿÒ°p    ÿÿ‚ñ¡Â    ÿÿ‚…'Ø?@AfN˜„   ÿÿÒ R
+@’7b ±}¢_8m'¿öÃšÕrGÁ@   ÿÿbåd`h Ò@ µ ÀÉPÐ ¢ÑÁ†£†Ù ±†P™Zf¨:23'±4/9#]
+ƒ   ÿÿRºG (Ú•A7   ÿÿÒB“çA8¬   ÿÿrƒÊ·@õ£S    ÿÿ‚…ß¨zz   ÿÿBO0uèæh0¢‹@øW´!ôéƒ=`†³„¿iîÁ© –Ì>0Í¦F	VþXhzl`b8 ”s`X $1ÓÏz¨½¯2š€Àü1˜†
+@† ƒâCŒ“á†j ) Å€˜ˆE€òoJ´Áù,¦Bßq]æ_)m Ó²!ô…LýÅc:XÜ¤ÞL/)…Ð@ãÀ    ÿÿÒ 4   ÿÿ‚ñ¡|    ÿÿ¹Ë ˆ{€ŠK“³‹3òKâr2â‹3«R!âp¦*    ÿÿ’ºYÈî†òAÒfPö4Å@q    ÿÿ’‚ªï€ªQgQ²°S    ÿÿc
+ qƒ Â} .[ZNbz1DJ²³¼vD  ªÉLíX‘ñ            
+** Stackshot Succeeded ** Bytes Traced 5840 (Uncompressed 16256) **
+
+== END OF LOG ==

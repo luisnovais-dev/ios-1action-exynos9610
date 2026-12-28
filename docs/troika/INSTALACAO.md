@@ -10,7 +10,9 @@ O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galax
 ## O que falta antes do primeiro uso (código)
 
 O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md](BOOT.md), já rodados no
-aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); no aparelho, o kernel leu o UFS ([log](logs/2026-12-27-ufs-b-console.log)) e o autoteste de escrita passou ([log](logs/2026-12-27-ufs-escrita-console.log)); faltam montar os volumes e o painel. A tabela é o levantamento anterior.
+aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); no aparelho, o kernel leu o UFS ([log](logs/2026-12-27-ufs-b-console.log)) e o autoteste de escrita passou ([log](logs/2026-12-27-ufs-escrita-console.log)); faltam montar os volumes e o painel.
+
+**2026-12-28: a gravação por `dd` via `exec-in` no TWRP falhou e precisa de correção ([IOS-BOOT.md](IOS-BOOT.md)).** A tabela é o levantamento anterior.
 
 Levantamento (antes dos testes):
 

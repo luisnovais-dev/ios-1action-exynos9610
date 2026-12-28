@@ -1,0 +1,467 @@
+usb: setup 15: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.0
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+
+--- panic on MPIDR 0x0000000000000000: initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+--- the last exception: ESR_EL1 0x0000000056000080 FAR_EL1 0x000000016fdffef8 ELR_EL1 0xfffffff007407510
+--- panic() called from
+  0xfffffff0077e7ed0
+--- frames (nm on the unstripped kernel names them)
+  0xfffffff0072ac3a4
+  0xfffffff007aa2748
+  0xfffffff0077e7ed0
+  0xfffffff0077e749c
+  0xfffffff0077e72cc
+  0xfffffff0079551f0
+  0xfffffff00743bf34
+  0xfffffff00743b5a4
+  0x0000000000000000
+---
+
+--- loader_return() from 0xfffffff0072ac8ac, unslid 0xfffffff0072ac8ac ---
+
+--- kernel message buffer ---
+[    3.911506]:  vm_cache_geometry_colors: 1
+[    3.911518]: do_cacheid() - 65536 bytes Unknown cache (I:32768 D:32768 (separate)), 16-way assoc, 64 bytes/line
+[    3.912302]: kprintf initialized
+[    3.912413]: initialize_screen: b=ED000000, w=00000438, h=000009D8, r=000010E0, d=00000000
+[    3.912547]: pe_arm_init_interrupts: args: 0xfffffff007b02720
+[    3.912562]: pe_arm_map_interrupt_controller: soc_phys:  0x10000000
+[    3.912576]: pe_arm_map_interrupt_controller: failed to find the interrupt-controller.
+[    3.912594]: pe_arm_init_debug: failed to find cpu-debug-interface
+[    3.912621]: gic: v2, distributor 0xfffffff0a96e5000, CPU interface 0xfffffff0a96ea000, cpu 0 is interface 0, virtual timer on PPI 27
+[    3.912637]: gic: v2, cpu 0: ISENABLER0 0x48007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[    3.912702]: Darwin Kernel Version 22.5.0: Mon Dec 28 07:06:51 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[    3.935815]: pmap_startup() init/release time: 20936 microsec
+[    3.935842]: pmap_startup() delayed init/release of 0 pages
+[    3.935863]: vm_page_bootstrap: 126276 free pages, 4796 wired pages, (up to 0 of which are delayed free)
+[    3.954589]: VM boostrap: 102 maps, 204 entries and 512 holes available
+[    3.954684]: Maximum number of VM swap files: 5
+[    3.955068]: gIOKitPageableFixed2    : 0xfffffff0aa000000 - 0xfffffff0b0000000 (96M)
+[    3.955090]: mb                      : 0xfffffff0b0000000 - 0xfffffff0b4000000 (64M)
+[    3.955108]: bsd_pageable            : 0xfffffff0b4000000 - 0xfffffff0b4948000 (9M)
+[    3.955126]: ipc_kernel_copy_map     : 0xfffffff0b4948000 - 0xfffffff0b5148000 (8M)
+[    3.955145]: ipc_kernel_map          : 0xfffffff0b5148000 - 0xfffffff0b7148000 (32M)
+[    3.955162]: gIOKitPageableFixed3    : 0xfffffff0b7148000 - 0xfffffff0bd148000 (96M)
+[    3.955181]: bufferhdr               : 0xfffffff0bd148000 - 0xfffffff0bd2b8000 (1472K)
+[    3.955199]: compressor              : 0xfffffff0bd2b8000 - 0xfffffff1652e8000 (2688M)
+[    3.955218]: gIOKitPageableFixed1    : 0xfffffff1652e8000 - 0xfffffff16b2e8000 (96M)
+[    3.955236]: zones                   : 0xfffffff16b2e8000 - 0xfffffff76b2e8000 (24G)
+[    3.955254]: gIOKitPageableFixed0    : 0xfffffff76b2e8000 - 0xfffffff7712e8000 (96M)
+[    3.955273]: kmem_ptr_range          : 0xfffffff7712e8000 - 0xfffffff894348000 (4656M)
+[    3.955291]: io_submap               : 0xfffffff894348000 - 0xfffffff894b48000 (8M)
+[    3.955310]: kmem_sprayqtn_range     : 0xfffffff894b48000 - 0xfffffff8d29d0000 (990M)
+[    3.955328]: zone_meta               : 0xfffffff8d29d0000 - 0xfffffff8d47c0000 (29M)
+[    3.955347]: kmem_data_range         : 0xfffffff8d47c0000 - 0xfffffffbffd20000 (12G)
+[    3.955365]: kmem_ptr_range_meta     : 0xfffffffbffd20000 - 0xfffffffbffdfc000 (880K)
+[    3.955453]: kmem_large_ranges[1]    : 0 - 0 (0B)
+[    3.955467]: kmem_large_ranges[2]    : 0 - 0 (0B)
+[    3.955479]: kmem_large_ranges[3]    : 0 - 0 (0B)
+[    3.955495]: kmem_large_ranges[4]    : 0xfffffff89c719000 - 0xfffffff8d29d0000 (866M)
+[    3.955513]: kmem_large_ranges[5]    : 0xfffffff939e6c000 - 0xfffffffbffd20000 (11G)
+[    3.955552]: "vm_compressor_mode" is 2
+[    3.955705]: zone_init: pgzalloc  0xfffffff16b2e8000:0xfffffff16c264000 (15M) [495 slots]
+[    3.955746]: zone_init: map VM    0xfffffff16c264000:0xfffffff252674000 (3684M)
+[    3.955784]: zone_init: map RO    0xfffffff252674000:0xfffffff29f278000 (1228M)
+[    3.955824]: zone_init: map GEN0  0xfffffff29f278000:0xfffffff38568c000 (3684M)
+[    3.955862]: zone_init: map GEN1  0xfffffff38568c000:0xfffffff46baa0000 (3684M)
+[    3.955899]: zone_init: map GEN2  0xfffffff46baa0000:0xfffffff551eb4000 (3684M)
+[    3.955938]: zone_init: map GEN3  0xfffffff551eb4000:0xfffffff6382c8000 (3684M)
+[    3.955974]: zone_init: map DATA  0xfffffff6382c8000:0xfffffff76b2e8000 (4912M)
+[    3.956002]: zone_init: metadata  0xfffffff8d29e0000:0xfffffff8d41e0000 (24M)
+[    3.956020]: zone_init: metabits  0xfffffff8d41e0000:0xfffffff8d47b0000 (5M)
+[    3.956033]: zone_init: extra     0:0 (0B)
+[    3.957189]: VM bootstrap done: 90 maps, 163 entries and 500 holes left
+[    3.971552]: IOKit IOMD setownership ENABLED
+[    3.971586]: ATM subsystem is initialized
+[    3.973161]: OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+[    3.973177]: OSLog stream verification: 0
+[    3.973458]: Log queues configured: slot count: 8, per-slot size: 32768, total size: 262144
+[    3.973630]: Firehose configured: 16 chunks, 8 io pages
+[    3.973678]: Long logs support configured: size: 16384
+[    3.973727]: Telemetry: Sampling all tasks once per 1 second
+[    3.973781]: Scheduler: Default of clutch
+[    3.973796]: Setting scheduler priority decay band limit 18
+[    3.973822]: standard timeslicing quantum is 10000 us
+[    3.973835]: standard background quantum is 2500 us
+[    3.974571]: BANK subsystem is initialized
+[    3.974633]: mig_table_max_displ = 54 mach_kobj_count = 371
+[    3.984338]: panic_trace: PE_arm_debug_enable_trace enter
+[    3.984363]: panic_trace: PE_arm_debug_enable_trace exit
+[    3.984398]: kdp_core zlib memory 0x8000
+[    3.985017]: Registered coredump handler for kernel
+[    3.985043]: Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+[    3.985055]: Initializing serial KDP
+[    4.010125]: iBoot version: iBoot-8422.100.650
+[    4.010245]: iBoot Stage 2 version: 
+[    4.021228]: IONVRAM.cpp:initImageFormat:1364 - NVRAM size is 8192 bytes
+[    4.021614]: IONVRAM.cpp:getNVRAMProperties:1176 - _bankSize=0x2000, _bankCount=0x1, _currentBank=0
+[    4.022244]: IONVRAMCHRPHandler.cpp:unserializeImage:479 - NVRAM : commonPartitionOffset - 0x30, commonPartitionSize - 0x1fd0, systemPartitionOffset - 0xffffffff, systemPartitionSize - 0
+[    4.024116]: ulock_initialize>thread_max=1536, ull_hash_buckets=512
+[    4.024738]: minicrypto: registered (md5, sha1, sha2, hmac, aes-ecb/cbc/ctr, hmac-drbg prng); no xts/gcm, no RSA
+[    4.026666]: hakios-kernel: 14 drivers built in (.config): guard exynos_hsi2c exynos_spi exynos_acpm usb_gadget exynos_usb mali exynos_dpu s6e3ha8 exynos_keys himax_tp exynos_poweroff a50_tmu ufs
+[    4.027130]: commpage: isa_floor: user space told the ARMv8.0 set the Exynos M3 has
+[    4.027336]: calling mpo_policy_init for vnguard
+[    4.027567]: Security policy loaded: Guarded vnode policy (vnguard)
+[    4.027708]: calling mpo_policy_init for AMFI
+[    4.027987]: Security policy loaded: Apple Mobile File Integrity (stand-in) (AMFI)
+[    4.028140]: calling mpo_policy_init for Sandbox
+[    4.028414]: Security policy loaded: Seatbelt sandbox policy (stand-in) (Sandbox)
+[    4.029145]: security: bringup (boot-arg security=full|bringup|off): AMFI stand-in, Sandbox stand-in; privileges by entitlement; dyld freedoms for everyone; code-signing enforcement shared cache only
+[    4.036967]: No POST boot-arg set.
+[    4.038325]: usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+[    4.038487]: usb: 1: reading what the boot left
+[    4.038754]: usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+[    4.039232]: usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+[    4.039731]: usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+[    4.040288]: usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+[    4.040805]: usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+[    4.041465]: usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+[    4.042215]: usb: DWC3 as the boot left it: DCFG 000208a0 DCTL 00f00000 (RUN_STOP 0) DSTS 00d26cb9 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+[    4.042353]: usb: 2: the PHY (exynos9610)
+[    4.042852]: usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+[    4.043318]: usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+[    4.043650]: usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+[    4.044424]: a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+[    4.044783]: a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+[    4.045060]: a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+[    4.045381]: a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+[    4.045450]: usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+[    4.045506]: usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+[    4.045528]: usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+[    4.045546]: usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+[    4.045562]: usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+[    4.045578]: usb: exynos9610: 2g: HSP 10003200 -> 10003300
+[    4.045727]: usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+[    4.045746]: usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+[    4.045762]: usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+[    4.045778]: usb: exynos9610: 2i: HSP 10003300 -> 10003300
+[    4.045794]: usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+[    4.045811]: usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+[    4.045829]: usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+[    4.045856]: usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+[    4.045886]: usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+[    4.045906]: usb: 3: memory for the controller (32 KB, uncached)
+[    4.046032]: usb: 3: at 0x884b54000; resetting the core and setting it up as a device (high speed), pull-up off
+[    4.046051]: usb: 3: device soft reset (DCTL CSFTRST)
+[    4.046097]: usb: 3: reset done in 10 us
+[    4.046269]: usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+[    4.046308]: usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer 0000000884b54000 size 00001000 count 00000000
+[    4.046732]: usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+[    4.046857]: usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+[    4.046888]: usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00820001
+[    4.053857]: a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+[    4.054184]: a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+[    4.054599]: a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[    4.056009]: PMRD: PMTraceWorker 0x194907813236a12d
+[    4.057042]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+[    4.059594]: GenericARMPE: platform "device-tree"
+[    4.059863]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[    4.059879]: [0]ml_processor_register>cpu_id 0xfffffff551d7a080 cluster_id 0 cpu_number 0 is type 0
+[    4.059972]: GenericARMCPU: cpu 0 (phys id 0x0) registered
+[    4.060941]: Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+[    4.060962]: bsd_init: calling kauth_init
+[    4.061565]: bsd_init: calling process_name
+[    4.061577]: bsd_init: calling get_bsdthread_info
+[    4.061739]: MAC Framework successfully initialized
+[    4.062409]: bsd_init: calling kauth_cred_create
+[    4.062420]: bsd_init: calling chgproccnt
+[    4.062429]: bsd_init: calling kmem_suballoc
+[    4.062463]: bsd_init: calling bsd_bufferinit
+[    4.064830]: using 2535 buffer headers and 2535 cluster IO buffer headers
+[    4.065017]: bsd_init: calling IOKitInitializeTime
+[    4.065115]: clock_initialize_calendar system does not have monotonic clock
+[    4.065131]: bsd_init: calling vfsinit
+[    4.065800]: ktriage_register_subsystem_strings: set subsystem 8 strings
+[    4.065986]: bsd_init: calling proc_uuid_policy_init()
+[    4.067383]: mcache: 1 CPU(s), 64 bytes CPU cache line size
+[    4.067393]: bsd_init: calling mbinit
+[    4.068433]: mbinit: done [64 MB total pool size, (42/21) split]
+[    4.068459]: bsd_init: calling knote_init
+[    4.068467]: bsd_init: calling eventhandler_init
+[    4.068474]: bsd_init: calling aio_init
+[    4.068632]: bsd_init: calling pshm_cache_init
+[    4.068641]: bsd_init: calling psem_cache_init
+[    4.068687]: bsd_init: calling nwk_wq_init
+[    4.068740]: bsd_init: calling dlil_init
+[    4.068774]: SK: netagent is enabled by default for this platform
+[    4.070157]: DLIL: running SUM16 self-tests ... PASSED
+[    4.071365]: dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+[    4.071729]: PMRD: power event 7 args 0x19490783e4c2c69d 0x0
+[    4.071761]: PMRD: power event 7 args 0x19490783e4c2c19d 0x0
+[    4.072987]: PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+[    4.073058]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    4.073070]: PMRD: sysPowerDownHandler cap f -> f (flags 1)
+[    4.073668]: dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+[    4.073684]: bsd_init: calling socketinit
+[    4.073758]: bsd_init: calling domaininit
+[    4.074954]: bsd_init: calling skywalk_init
+[    4.075218]: SK[0]: skmem_region_init              seg_size 16384, md_seg_size 16384, drv_buf_seg_size 65536 [eff 81920], usr_buf_seg_size 16384
+[    4.080218]: Skywalk: running self-tests
+[    4.080235]: Skywalk: sk_copy64_8 ... PASSED
+[    4.080245]: Skywalk: sk_copy32_8 ... PASSED
+[    4.080254]: Skywalk: sk_copy64_16 ... PASSED
+[    4.080263]: Skywalk: sk_copy32_16 ... PASSED
+[    4.080272]: Skywalk: sk_copy64_20 ... PASSED
+[    4.080281]: Skywalk: sk_copy64_24 ... PASSED
+[    4.080291]: Skywalk: sk_copy64_32 ... PASSED
+[    4.080299]: Skywalk: sk_copy32_32 ... PASSED
+[    4.080308]: Skywalk: sk_copy64_40 ... PASSED
+[    4.080317]: Skywalk: sk_copy64_64x ... PASSED
+[    4.080326]: Skywalk: sk_copy64_32x ... PASSED
+[    4.080335]: Skywalk: sk_copy64_8x ... PASSED
+[    4.080344]: Skywalk: sk_copy64_4x ... PASSED
+[    4.080354]: Skywalk: sk_zero_16 ... PASSED
+[    4.080363]: Skywalk: sk_zero_32 ... PASSED
+[    4.080373]: Skywalk: sk_zero_48 ... PASSED
+[    4.080382]: Skywalk: sk_zero_128 ... PASSED
+[    4.080490]: Skywalk: memcmp mask ... PASSED
+[    4.083420]: bsd_init: calling memorystatus_freeze_init
+[    4.083429]: bsd_init: calling memorystatus_init
+[    4.083715]: bsd_init: calling sysctl_mib_init
+[    4.083726]: bsd_init: calling bsd_autoconf
+[    4.083732]: bsd_autoconf: calling kminit
+[    4.094162]: bsd_init: calling loopattach
+[    4.095650]: ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+[    4.095689]: bsd_init: calling ether_family_init
+[    4.096043]: bsd_init: calling net_init_run
+[    4.096786]: skip attaching fsw to lo0 using legacy TX modelReinit'd ND information for interface lo0
+[    4.098989]: bsd_init: calling inittodr
+[    4.098997]: bsd_init: calling setconf
+[    4.099414]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    4.099431]: PMRD: sysPowerDownHandler cap f -> f (flags 2)
+[    4.099455]: PMRD: tellChangeUp OFF_STATE->ON_STATE
+[    4.099483]: PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+[    4.099492]: PMRD: Force re-evaluating aggressiveness
+[    4.099503]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 30002)
+[    4.099549]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+[    4.099563]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    4.099574]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+[    4.099600]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    4.099610]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x50064
+[    4.099633]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    4.099651]: PMRD: adjustPowerState ON_STATE, asap 0, idleSleepEnabled 0
+[    4.099662]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 60008)
+[    4.099690]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x30002
+[    4.099702]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    4.099722]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60008
+[    4.099734]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    4.100117]: cpu_start() cpu: 0
+[    4.101361]: MiniIOMobileFramebuffer: display 1125x2436 on a panel of 1080x2520 (4320 bytes per row)
+[    4.101786]: MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+[    4.114016]: MiniIOMobileFramebuffer: IOMFBDisplayRefresh: 55 Hz (the panel: 55), an interval of 78090314 (2^-32 s), 472727 ticks
+[    4.128181]: MiniIOAESAccelerator: IOAESAccelerator up: AES-CBC 128/192/256 in software (libkern's AES), known answers passed; software keys only
+[    4.177254]: usb: bus reset 1
+[    4.200087]: !BSD
+[    4.223014]: Added memory device md0/rmd0 (01000000/0D000000) at FFFFFFF0082A0000 for 0000000000008000
+[    4.223054]: BSD root: md0, major 1, minor 0
+[    4.234389]: bsd_init: vfs_mountroot
+[    4.235574]: bsd_init: calling VFS_ROOT
+[    4.235635]: bsd_init: calling devfs_kernel_mount
+[    4.248730]: hakios-kernel: version 2.1.13-hakios-darwin22.5-exynos9610-g504b49df
+[    4.249106]: bsd_init: calling siginit
+[    4.249117]: bsd_init: calling bsd_utaskbootstrap
+[    4.261482]: bsd_init: calling mountroot_post_hook
+[    4.261503]: bsd_init: done
+[    4.261511]: vm_free_delayed_pages: initialized 0 free pages
+[    4.261598]: usb: connected at high speed (DSTS 0003efe0)
+[    4.273637]: VM Swap Subsystem is ON
+[    4.285405]: exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+[    4.296762]: exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+[    4.308011]: exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+[    4.319209]: exynos_keys: watching every 10 ms: power is the side button
+[    4.330373]: usb: setup 1: 80 06 0100 0000 0040 -> in 18
+[    4.341634]: No POST boot-arg set.
+[    4.341649]: bsd_init: bsd_do_post - doneusb: bus reset 2
+[    4.364109]: load_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+[    4.376429]: load_init_program: attempting to load /sbin/launchd
+[    4.409500]: usb: connected at high speed (DSTS 000217c8)
+[    4.529135]: usb: setup 2: 00 05 0015 0000 0000 -> status 0
+[    4.540272]: usb: address 21
+[    4.565753]: usb: setup 3: 80 06 0100 0000 0012 -> in 18
+[    4.583149]: usb: setup 4: 80 06 0200 0000 0009 -> in 9
+[    4.600531]: usb: setup 5: 80 06 0200 0000 0043 -> in 67
+[    4.619882]: usb: setup 6: 80 06 0300 0000 00ff -> in 4
+[    4.637191]: usb: setup 7: 80 06 0302 0409 00ff -> in 60
+[    4.654463]: usb: setup 8: 80 06 0301 0409 00ff -> in 14
+[    4.671690]: usb: setup 9: 80 06 0303 0409 00ff -> in 4
+[    4.703059]: usb: setup 10: 00 09 0001 0000 0000 -> status 0
+[    4.714562]: usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+[    4.731887]: usb: setup 11: 80 06 0304 0409 00ff -> in 8
+[    4.767448]: usb: setup 12: 21 20 0000 0000 0007 -> out 7
+[    4.823148]: usb: setup 13: 21 22 0003 0000 0000 -> status 0
+[    4.834331]: usb: the host opened the port (DTR 1 RTS 1)
+[    4.910597]: usb: setup 14: 21 22 0000 0000 0000 -> status 0
+[    4.921713]: usb: the host closed the port (DTR 0 RTS 0)
+[    4.941022]: usb: setup 15: 21 22 0003 0000 0000 -> status 0
+[    4.952174]: usb: the host opened the port (DTR 1 RTS 1)
+[   10.067393]: a50_tmu: 0=41.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.0
+[   14.079205]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   20.091100]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   24.102867]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   30.114576]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   32.101156]: cpu_start() cpu: 0
+[   32.101173]: GenericARMPE: the slower cores started too: 1 processors running
+[   34.126577]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   40.138379]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   44.150135]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   50.161871]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   54.049756]: memory: free 2002, files 0, programs 0, wired 45 (0 surfaces 0, ramfs 0), compressor 0 (holding 0) MB; available 2002, kills below 99 (the idle) and 99 (anybody)
+[   54.173687]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   60.185302]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   64.196763]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   64.763121]: exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+[   70.208165]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   74.219501]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   80.230648]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   84.241713]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   90.252523]: a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   94.263239]: a50_tmu: 0=42.7 1=40.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+[   94.871717]: pid 1 exited -- no exit reason available -- (signal 0, exit 0)
+[   94.881836]: coredump (launchd, pid 1): writing core to /private/var/cores/launchd.core
+[   94.892070]: coredump (launchd, pid 1): failed to open core dump file /private/var/cores/launchd.core: error 2
+[   94.911511]: coredump (launchd, pid 1): core dump failed: error 2
+
+[   94.921353]: Failed to generate core file for pid: 1: error 2, took 0.039 seconds
+
+--- panic buffer ---
+panic(cpu 0 caller 0xfffffff0077e7ed0): initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+Debugger message: panic
+Device: Not set yet
+Hardware Model: Not set yet
+ECID: 0000052445730001
+Boot args: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g504b49df loader_return_after=120 epoch=1798453326 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 tmu_stop=85 ufs_native_ro=1 cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2 usb_gadget=5
+Memory ID: 0x0
+OS release type: Not set yet
+OS version: Not set yet
+Kernel version: Darwin Kernel Version 22.5.0: Mon Dec 28 07:06:51 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+Kernel UUID: 974EE543-2241-3888-873C-20C649AA16E5
+Boot session UUID: 59857B4F-A9D0-40A3-876E-23001AA50BD8
+iBoot version: iBoot-8422.100.650
+iBoot Stage 2 version: 
+secure boot?: NO
+roots installed: 0
+Paniclog version: 14
+Kernel text base:  0xfffffff007004000
+mach_absolute_time: 0x93c37eaa
+Epoch Time:        sec       usec
+  Boot    : 0x6b32384e 0x00000000
+  Sleep   : 0x00000000 0x00000000
+  Wake    : 0x00000000 0x00000000
+  Calendar: 0x6b3238a9 0x00045387
+
+Zone info:
+  Zone map: 0xfffffff16b2e8000 - 0xfffffff76b2e8000
+  . PGZ   : 0xfffffff16b2e8000 - 0xfffffff16c264000
+  . VM    : 0xfffffff16c264000 - 0xfffffff252674000
+  . RO    : 0xfffffff252674000 - 0xfffffff29f278000
+  . GEN0  : 0xfffffff29f278000 - 0xfffffff38568c000
+  . GEN1  : 0xfffffff38568c000 - 0xfffffff46baa0000
+  . GEN2  : 0xfffffff46baa0000 - 0xfffffff551eb4000
+  . GEN3  : 0xfffffff551eb4000 - 0xfffffff6382c8000
+  . DATA  : 0xfffffff6382c8000 - 0xfffffff76b2e8000
+  Metadata: 0xfffffff8d29e0000 - 0xfffffff8d41e0000
+  Bitmaps : 0xfffffff8d41e0000 - 0xfffffff8d47b0000
+  Extra   : 0 - 0
+
+TPIDRx_ELy = {1: 0xfffffff29f39a728  0: 0x0000000000000000  0ro: 0x0000000000000000 }
+CORE 0 is the one that panicked. Check the full backtrace for details.
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Panicked task 0xfffffff46b9426d0: 2 pages, 1 threads: pid 1: launchd
+Panicked thread: 0xfffffff29f39a728, backtrace: 0xfffffff894d77500, tid: 176
+		  lr: 0xfffffff0072abea0  fp: 0xfffffff894d77590
+		  lr: 0xfffffff00744ce30  fp: 0xfffffff894d775b0
+		  lr: 0xfffffff00743cfac  fp: 0xfffffff894d77620
+		  lr: 0xfffffff00743be44  fp: 0xfffffff894d77740
+		  lr: 0xfffffff00743b5a4  fp: 0xfffffff894d77750
+		  lr: 0xfffffff0072ab4ec  fp: 0xfffffff894d77b00
+		  lr: 0xfffffff0072ac65c  fp: 0xfffffff894d77b80
+		  lr: 0xfffffff007aa2748  fp: 0xfffffff894d77ba0
+		  lr: 0xfffffff0077e7ed0  fp: 0xfffffff894d77cd0
+		  lr: 0xfffffff0077e749c  fp: 0xfffffff894d77d60
+		  lr: 0xfffffff0077e72cc  fp: 0xfffffff894d77d70
+		  lr: 0xfffffff0079551f0  fp: 0xfffffff894d77df0
+		  lr: 0xfffffff00743bf34  fp: 0xfffffff894d77f10
+		  lr: 0xfffffff00743b5a4  fp: 0xfffffff894d77f20
+
+       PMOC    €          0   ˆ       kcd_c_type                                        0   ˆ       kcd_c_totalout                                    0   ˆ       kcd_c_totalin                   ?              X¢Y    €       Hbf``0 â â’ÄäìâŒü’øÌ¼ø´œÄôbˆ8Œdgyícƒh    ÿÿb@ÜÄ €¢¿ 3,ˆDü$.   ÿÿbr€¸ˆA ¸²¸$57hLI*6ûAö!    ÿÿäd` 
+ô "±   ÿÿRB“gG’1   ÿÿ@“gp@U    ÿÿâÊO 
+5A…]‹Ê3ó¼S‹òRsÂR‹Š3óóŒŒôLõ¬|l—Ôd#s+3+SC]c##3k…œ´¼ü²ÄÌb«Š¼R]sK3=C#C=£hT®nJfQIe¬¾S¨§‹~~R–¾‹k˜«€¯«_H¼c¯™I¼“³¯‘…±9ÐM    ÿÿL‘[Žƒ0EÛÌ¼T	|x-Q ! (FyÐÇ÷,|­4óeÉº÷úØþÚùÏ§ÓÏ‡ÏØ69ä¼Á›á0èi¤ ¦Íz,.â"Jön1s¬²£3ûx.š«àÌI^µUcz˜Ië•·1ùEé>æQp°+uŠï¦®dYWH¡UNg£
+Ôá_°Æ ó‰²î&"‡¾UÃ¥„ÁÎ3©»#6â-å·ÓŠµ„Ôµè8nVyÊÆnM!—,Ù±<Ä39”ðž¦&ûXüCAy\ä  ÿÿ2’@ÜÄ ðV¼&˜   ÿÿ2’@ÜÄ ÐQ¯<Â‚    ÿÿ2R@ÜÄ °r¦’àúd6H   ÿÿb fbpâ„Ð0   ÿÿrò€œ Æ€Ù¢dŒ†™   ÿÿj‚ñ   ÿÿbšç k†ŠßÛsjÿ’/ŒL@>‡sC%	P 3   ÿÿ‚¹¦”h>2    ÿÿÒ r€¤ÖˆØ? 9Ýï©³’£EG»Â1ÏUbOAR     ÿÿbêo 2:€024( ó¿Å¹~FÙÈâÈl¸@68Æ—$ãÔÖ
+   ÿÿRºG Èê ó˜¡4Œ   ÿÿÒB“‡‰Ãh    ÿÿ‚…O*T€¨    ÿÿbò€ 0u?¶€ÃÉc¿5˜†Èâ&3êmP$×µÌg	 ƒ`ÖF3DƒÕmUP2jd÷”q€(à*t ²€Â|ãÓSóKy391"H)	4O¨¾MÏê`&°›¯=Š   ÿÿòR¡4   ÿÿ‚…_”~    ÿÿB?˜:¨r†‘zD…ßý€O`=M±ÔºtØ@tˆ@¾ß‰
+¿Ì”œTe$¤1q…Ÿ¾+È¤bÕå`f*   ÿÿ2`á    ÿÿ‚…_:T=ü    ÿÿB?˜º;qpƒÑ0óqÑký˜Q¤r¸&ƒÐÓ_<C<XÝÔÿÄ…_qrFjJ|nbf^Ij^b^rj|IFQjb
+Ø"\á7A¢ùE,#Š)    ÿÿò`á    ÿÿò€8ˆA =ü    ÿÿB¿°*‹XHøÁh¨0Nªœ	UJ¨Ó‘$‚+üî²cÏ¿¸ü+5^ç”¥    ÿÿÒP   ÿÿ‚ù7ÊG÷/   ÿÿB÷/L]GßEp>ûðM‡¨ü6Áj”»õ«À*T°û—“µ¼JILÍÍÏÓKIMK-*JMÑMIM6’mü<T±óp…ß&ˆúngF    ÿÿò2¡4   ÿÿ‚…_”~    ÿÿB?˜ºKI?¨ñPgÁ¸é%–!,—+ARøA2™.¸57›®ðÃ¥W(! Ä Pád`(F-¯   ÿÿŠƒ ,œ    ÿÿ‚…o6D#?   ÿÿB_˜ºKh¾°ôùô,qå4}BÃ7µ"9µ€Ø¤	ö1µÃ   ÿÿ†#,œ    ÿÿ‚…oT=ý   ÿÿB_˜:¥_Xø]CNø&;£%E‰É©Pß¦¨¾    ÿÿZ™¥   ÿÿ‚…o.”¾    ÿÿB_˜ºõ5àrµbQåë9i¨PjéçG& &z}ÇVÁ»•¸ð…$Üød`©IË`íD¸ÂWbÄÑ (j"   ÿÿÒ°p    ÿÿ‚…_T=ü    ÿÿB?˜º<o‰
+7¨±¯¡Î`‚
+Ü³wa1QÃƒ!A t/qáçéœZT–™œ’Z”›	ì£¦†P¥=#vÃ…(J) i 9T¾hu‡C‡¤œUø­æ×ÔCêm¡Ùpƒ¨   ÿÿê<Å    ÿÿ‚…”þ    ÿÿB˜º?ç!ýÕŽ“Š††?LÁ–m / …?ƒ<‚ÀÞgÄ…?R&=±(	Øµ‰OÎÏÉIM.CÀ•~y¡:ñ :   ÿÿŠÃÂ   ÿÿ‚…_1T=ü    ÿÿB?˜º€LÚÔ_öö`—°¾'.ü õWr~Qªnb^bNeIfr±njYj^	Ì©PŸa§p…vÕ@	 …*(ý¢·    ÿÿŠƒ Ìr    ÿÿ²€¸ˆA =|   ÿÿBß°*›@-Hº‡ò	QüÑ¡`%LP…—ßŠL1QËxùP:OkWxäx0ƒMî™¡¡Ö0( @ÌÄ ðÀ•Ÿ#‚!þy‘è‹’Ÿ   ÿÿê0ÉÀ    ÿÿ‚…W)”^    ÿÿB/˜º§9f`ÿð¬™KT¸e„Z ¥¤§{€¼€3¼ö.#-¼¡æª;AP
+   ÿÿÒ0w   ÿÿ‚ù·*Žî_    ÿÿB÷/L]ƒð°?[öåßÜ|P TP÷‰ zú€µÏ}·c÷/''jÿRÿ*€ê_…ŒÌôeC{qp¥·… :í¦¢š    ÿÿraá    ÿÿ‚…_T=ü    ÿÿB?˜ºYÒÂOÍD–j˜Òf”šb ‡_CX>´–ôðËN-ÊKÍÑ%)q…ŸÆ.°;ZþË€i   ÿÿ2* 4   ÿÿ‚…_”~    ÿÿB?˜º­sHËoÞP ”Smˆ‰~°öËÔýÄ…Ÿ§€oQ~~‰K~nbfªÄðp…D·Ø*TS    ÿÿraá    ÿÿ‚…_T=ü    ÿÿB?˜ºŠß›Áù¶¡Â
+L£Ú‚É3fBûqÙ$‚~ññ`…ºbÊXËwôüldæÇ¥eæe–dV¥ÆC²4ªu8y¸ÂOª£_U+   ÿÿraá    ÿÿ‚…_7T=ü    ÿÿB?˜º–oÀáÆáÒ@Tø• ä^£õþXÃžþì±‡.ÿòAÝ'e@)    ÿÿÒ0w   ÿÿ‚ù·*Žî_    ÿÿB÷/LÝ„©gÁþ´9@”}Ðü[·¿Ÿò’æ_¨ûçÊ@P
+   ÿÿÒ=P   ÿÿ‚ù·ÊG÷/   ÿÿB÷/L]Ô¿/ˆô¯.šWoÄïß½j¤ù—êþZ(J   ÿÿÒ0w   ÿÿ‚ù·*Žî_    ÿÿB÷/LÁ+Hz6˜ÚJTü:À,†Úóú(~ÿ²ê“æßãPs5„ (   ÿÿÒ0w   ÿÿ‚ù·*Žî_    ÿÿB÷/L]ÃÎµ`êÜª&Ê¿¹hñq¿y¿*a-ÿåß&¨G    ÿÿÒ0w   ÿÿò€xƒ º   ÿÿB÷ï°*Rý+ƒæß’øýú—4ÿrAÝ•" e@)    ÿÿÒ 4   ÿÿ‚ùw"”î_    ÿÿB÷/LC)$=[>{ ùwÏIüþ½ëNZzæºÿ4?”¥    ÿÿÒ0w   ÿÿ‚ùwTÝ¿    ÿÿB÷/LÝç©àtL¬ÕÐüûè~ÿnMP$)=sCÝÏc@ù    ÿÿÒ0w   ÿÿ‚ùw2TÝ¿    ÿÿB÷/LÝHþ%Ö¿Jhþe9ƒß¿¥räùw6,aCý   ÿÿ‚ùæn    ÿÿ‚ùw
+ÿ   ÿÿB÷/LÝ(HzÖð#ª¼ÊaZ ¥Š}ð·wCÿboïâ*¯´¡æ¾ÈBµ   ÿÿr§@i    ÿÿ‚ùw*”¿    ÿÿB÷/L]AÄ¿1©Äù÷/Ô(åAoŸÂÚWOyI‹_¨¹W£Pí   ÿÿraî   ÿÿ‚ùwTÝ¿    ÿÿB÷/LÝ¦·$å_ôòj·/þøÕ#Í¿<P÷«úBP
+   ÿÿÒ0w   ÿÿ‚ùw:TÝ¿    ÿÿB÷/Là|‘ÿõìž’ˆJÏ§Y @©2ØãÖÿ`ÕÇî_NN @ÀþGnjn~QeqIbIiq¼!D˜hWþÐ‡šP¦Žj   ÿÿraá    ÿÿò€x&T=ü    ÿÿB?˜º"çÀáöF'‹¨ðó`†Z ¥ØÙALXþ`„ŠÃòÇ^5âÂÏÙÍÓ'>8Ä1$8>È5À?(j±®ðS€PÎ‡j   ÿÿraá    ÿÿ‚…ß¨8zø   ÿÿB?˜º·’ïOµ ÓTAê4€˜ *ëaËo1@[°·ÐÓ_ZQbnj±BI¾BIFªBAb^jX?±®ð„ ‹fï Ä Èád`8ÐêN?bz`Zá·.˜®©×ÓiÀô]Í QÔ    ÿÿÒs 4   ÿÿ‚ÅÇ\(=>    ÿÿB˜º¿j¤Å‡:#ÄX|<ãŽf‰ÀÒ3Ðk@€ˆ¹¬dÇ‡•B¢BFjNAjØLü®øà†j…2P r€äxbâ#F5    ÿÿêX8   ÿÿ‚…ÿ<ˆ0Fÿ    ÿÿB˜:RÃ_-ügàÿ£o°÷ˆÈT!h¸À( Ã ˆÉ    ÿÿêX8   ÿÿ‚…ÿ°(fÿ   ÿÿB˜:›@-p>ƒj#HEeZ‚Õ0AU®’›b¢¦Xy^*‡=ýãJ¯¦“'ï„ä$¨5
+@†³1¾ôñOµ/Ä_Ðr   ÿÿê%`’   ÿÿ‚…×2(½¼    ÿÿB/˜:±5`s[önÌFP ”Ó÷} &,¼ÀÉ™	^¾æØÃ=½–d¥&¦($'æä(d§‹oeCT«ðòp…ÿ°ƒ:zQµ   ÿÿraá    ÿÿ‚…ßr¨8zø   ÿÿB?˜º§¶€Ã-f®Qá×P “úíóÙ@LXøqBÅ£¢Á¬ÜHø) y€˜ˆA =ü€í¯‚ÄôÔüÒ’øÔŠ` &æÄgæCB¢?‰+ü$ ÚÌõQõ   ÿÿraá    ÿÿò€xƒ zø   ÿÿB¿`U:ç¬Áá£¡Â8©½Ðø„)ØÉ¶køÉ3Èƒ•l}€½?†-üŠR‹‹K‹RaF“Dã
+?A¨)³yP   ÿÿŠ¯€Ò    ÿÿ‚…ßJ(=ü    ÿÿB?˜º­—Ááw¥ÒŠ¨ô'„êÇüéïhÑá—Ÿ”•š\ÌÇÀ*>žø¤ö1®ðã‚†>”¥    ÿÿÒ°p    ÿÿ‚…ß*¨8zø   ÿÿB?˜º3›Ááf1Ñ”¨ð›Ž~7:ñ‡o)öðÃå_~¨û·ëBP
+   ÿÿÒ0w   ÿÿ‚ùw5TÝ¿    ÿÿB÷/L]ÀiHyõdqå•<3Ô(•Ó‡ß¿s[±ûK~KÎÏ- e¹ü"T+ˆâá
+?9¨î-há   ÿÿŠÃÂ   ÿÿò€xƒ zø   ÿÿB¿5`U[¬ÌÀéFC…qR¥hé¥²ø=í%:üŠË€å=N«ñJà
+?>¨®´ð   ÿÿŠ¯Ò    ÿÿ‚…ßZ(=ü    ÿÿB?˜º7!ùÍÃŽPí8©X´ð;Ù?üt§‘~i™9©ñÉÀ"«$§°Jà
+?^¨êIº¨Ú    ÿÿr×Bi    ÿÿ‚…ß:(=ü    ÿÿB?˜ºÐð«ð$.ü!(@íáœˆ?üX×CÂÏ¨þ ó 1`É¿ ô¿ôdˆRH\áÇ5¤-ü    ÿÿŠÃÂ   ÿÿ‚…ßF¨8zø   ÿÿB?˜º‰5àüKl{7_j”b.˜bÂÚkŒ °µ!b1äÞ .ý!·wK‹S‹Hkí20à
+¿_`W00œ;ÊR    ÿÿ2aá    ÿÿ‚ñ¡Â    ÿÿ‚…'L3'LB   ÿÿÒ R
+@’7b ±}¢_8m'¿öÃšÕrGÁ@   ÿÿbåd`h Ò@ µ ÀÉPÐ ¢ÑŸ…Q6H¬áT¦Bƒ–*„NÌÌI,ÍKÎHA—Âà   ÿÿRºG (Ú•A7   ÿÿÒB“çA8¬   ÿÿrƒÊ·@õ£S    ÿÿ‚…ß¨zz   ÿÿBO0uèæh0¢‹@øwT ô¶7`†³„îŸädF³@„©QŒ•Aõ4=601 Ê90, ’˜é'jï#	 Gàª ˜†
+@† ƒâC¨ä†j ) Å€¤K(ÿf‹8ŸÅƒÐê«Àüuu`zN	„>S¡?N‹›ìwÓK¶Bh q`    ÿÿÒ 4   ÿÿ‚ñ¡|    ÿÿ¹Ë ˆ{€ŠK“³‹3òKâr2â‹3«R!âp¦*    ÿÿ’ºYÈî†òAÒ¶Pö4Å@q    ÿÿ’‚ªï€ªy¶NÊÂN   ÿÿc
+ qƒ Â} .[ZNbz1DJ²³¼vD  3–øíX‘ñ            
+** Stackshot Succeeded ** Bytes Traced 5776 (Uncompressed 16144) **

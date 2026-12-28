@@ -46,11 +46,13 @@ Como em [BOOT.md](BOOT.md) (`make troika_defconfig && LC_ALL=C make kernel`), e 
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-usb.img \
         usb_gadget=1 cpus=1 tmu9610=3 tmu_log=5
 
-Argumentos passados ao `mkimage.sh` **substituem** os do defconfig: acrescente os outros que quiser manter
-(`exynos_keys=2`). O `usb_gadget_soc=exynos9610` o `mkimage.sh` do troika já põe sozinho. Sem ele o driver usa os
+Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c); `name=` retira um.
+O `usb_gadget_soc=exynos9610` o `mkimage.sh` do troika já põe sozinho. Sem ele o driver usa os
 endereços do 9810: não use a imagem de outro jeito sem esse argumento.
 
 ## Testar em degraus
+
+Roteiro usado nos testes; o resultado está no topo desta página. Os comandos abaixo são de macOS; no Linux, use os do topo.
 
 Um `fastboot boot` por degrau (nada é gravado). Só suba de degrau se o anterior terminou e o aparelho voltou sozinho.
 Deixe o cabo ligado no Mac o tempo todo.
@@ -95,6 +97,6 @@ Sem porta: veja se o Mac enxerga o dispositivo (`system_profiler SPUSBDataType |
 
 Fontes do BSP: `vizPilot/kernel_motorola_exynos9610`, branch `twelve` (lidas pela web, só fatos).
 
-**Não confirmado:** que os bits do PMU peguem (o degrau 2 mostra o valor antes e depois); como o ABL deixa clocks e PHY; mux e divisor que o Android
+**Não confirmado:** como o ABL deixa clocks e PHY; mux e divisor que o Android
 usa (não são alterados); as tensões do PHY (o PMIC é o S2MPU09: o driver não as lê nem muda, `usb_gadget_ldo` não faz
 nada); o ajuste `hs_tune_param` do DT (não é escrito).
