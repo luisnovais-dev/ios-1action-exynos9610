@@ -57,7 +57,8 @@ escrevem no hardware e devem vir depois de ver o log.
 
 - **Software, novo:** com `tmu9610=3`, três leituras seguidas (2 s cada) a 95 °C ou mais (`tmu_stop=`, 50 a 110)
   devolvem o aparelho ao loader, que reinicia. Não visto disparar. Só vale se houver leitura e se o kernel estiver vivo.
-- **Redução de clock:** não há. O port não troca frequências aqui (`CPUFREQ` desligado).
+- **Redução de clock:** não há. O port não troca frequências aqui (`CPUFREQ` desligado; a sonda de clocks só lê,
+  [ENERGIA.md](ENERGIA.md)).
 - **Hardware:** o TMU pode desligar o aparelho sozinho (`CONTROL` bit 12, `THERM_TRIP_EN`). **Não se sabe** se o
   bootloader o arma; a linha `hardware trip` responde. Os limites são impressos supondo o mapa de registradores do
   9810, não confirmado no 9610.

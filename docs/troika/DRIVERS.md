@@ -15,7 +15,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), não testado ([TECLAS.md](TECLAS.md)) | P1 |
 | Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`, não testado | P1 |
 | GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | reaproveitar; conferir tensões | P1 |
-| PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c` | reaproveitar | P1 |
+| PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c`, `.troika_pm.c` | leitura (`troika_pm=N`), não testada ([ENERGIA.md](ENERGIA.md)) | P1 |
 | Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | reaproveitar | P1 |
 | Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | reaproveitar (antes de subir clocks) | P1 |
 | Medidor de bateria | S2MU106, 0x3B em i2c 0x13830000 | SM5713 | `drivers/power/hakios.battery.c/.cpp` | escrever | P1 |
