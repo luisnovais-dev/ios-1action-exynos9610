@@ -59,16 +59,17 @@ Resumo em [SMP-RESULTADOS.md](SMP-RESULTADOS.md). O reinício sozinho foi observ
 
 | Para quê | Argumentos | Por quê |
 |---|---|---|
-| Desenvolver um driver | os do defconfig (`cpus=1`, nada a acrescentar) | menos variáveis |
-| Usar os núcleos rápidos | `cpus=7 bootcpu=4 psci_low=0xDA400000` | o kernel começa num A73 e o vigia fica no núcleo 0 |
-| Os oito | `cpus=8 bootcpu=0 psci_low=0xDA400000` | **sem vigia**: se travar, só o power, e o log pode se perder |
+| **Padrão** (nada a acrescentar) | `cpus=7 bootcpu=4 psci_low=0xDA400000` | o kernel começa num A73 e o vigia fica no núcleo 0 |
+| Desenvolver um driver | `cpus=1 bootcpu=0` | menos variáveis |
+| Os oito | `cpus=8 bootcpu=0` | **sem vigia**: se travar, só o power, e o log pode se perder |
 
-O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**. Carga, vigia e leitura do
-UFS passaram com 7 núcleos; mudar ou não é decisão pendente.
+7 núcleos passou a ser o padrão (`core/devices/troika/configs/troika.config`) depois de carga, vigia e leitura do UFS.
+Nos roteiros que pedem `cpus=1`, o `mkimage.sh` acrescenta `bootcpu=0`: o kernel fica no núcleo do loader, como em
+todos os testes de um núcleo feitos até aqui.
 
 ## Gerar
 
-O `mkimage.sh` parte dos argumentos do defconfig (`cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2`) e põe os da linha de
+O `mkimage.sh` parte dos argumentos do defconfig (`cpus=7 bootcpu=4 psci_low=0xDA400000`, a temperatura e as teclas) e põe os da linha de
 comando por cima, pelo nome: dar argumentos não tira mais a leitura de temperatura nem a parada a 95 °C. Exige o
 `.config` do troika. A linha `mkimage.sh: boot-args:` mostra o resultado.
 
