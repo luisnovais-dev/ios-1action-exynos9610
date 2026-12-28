@@ -127,6 +127,16 @@ Atenção ao slot: com `_b` ativo e `system_b` regravado, o Android do slot b n�
 aparelho reinicia e tenta esse slot. Entre no bootloader (ou troque o slot, se o outro tiver um Android) antes de
 contar com o sistema.
 
+### Com volta para o fastboot
+
+`imagens-troika/xnu-troika-ios-usb-fastboot.img` (32 047 104 bytes), SHA-256
+`00504e1a73867913c09662ee303fac832e5b227972087331689dc10f7e3a3702`.
+
+Os mesmos argumentos da anterior mais `restart_to=fastboot`, com o `loader.c` do commit `3df462f` (branch
+`claude/volta-fastboot`, ainda fora da `main`); kernel, `root-boot.apfs` e `system.apfs` são os mesmos. O
+`restart_to=fastboot` passou no aparelho com outra imagem; **esta nunca foi iniciada**. Com ela, a volta depois dos
+600 s deve parar no fastboot em vez de tentar o slot b.
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
