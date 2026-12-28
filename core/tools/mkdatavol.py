@@ -2,7 +2,7 @@
 """The data volume of Darwin for the phone: an empty HFS Plus volume in darwin past the Darwin volume and the cryptexes,
 as an Android sparse image of the whole of darwin that writes that volume and nothing else.
 
-usage: mkdatavol.py OUT.simg [MKFS]      (MKFS: mkfs.hfsplus, default the one in $PATH)
+usage: mkdatavol.py OUT.simg [MKFS]      (MKFS: mkfs.hfsplus in $PATH, else macOS's newfs_hfs)
 
     fastboot flash darwin OUT.simg
 
@@ -34,6 +34,7 @@ hdiutil as a raw disk, no root needed).
 import gzip
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -87,6 +88,13 @@ def mkfs_file(mkfs, path):
         subprocess.run(['hdiutil', 'detach', disk], check=True, capture_output=True)
 
 
+def default_mkfs():
+    """mkfs.hfsplus where there is one (Linux, or one put in $PATH), else macOS's own newfs_hfs."""
+    if shutil.which('mkfs.hfsplus') or sys.platform != 'darwin':
+        return 'mkfs.hfsplus'
+    return '/sbin/newfs_hfs'
+
+
 def userdata(blocks, outdir, mkfs):
     """The S9's USERDATA: the volume's two used stretches, for dd from TWRP."""
     if blocks < 262144:
@@ -126,20 +134,19 @@ def main():
     if len(sys.argv) >= 2 and sys.argv[1] == '--userdata':
         if len(sys.argv) not in (4, 5):
             sys.exit(__doc__)
-        userdata(int(sys.argv[2]), sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else 'mkfs.hfsplus')
+        userdata(int(sys.argv[2]), sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else default_mkfs())
         return
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     out = sys.argv[1]
-    mkfs = sys.argv[2] if len(sys.argv) > 2 else 'mkfs.hfsplus'
+    mkfs = sys.argv[2] if len(sys.argv) > 2 else default_mkfs()
     blocks = DARWIN_BLOCKS - DATA_FIRST
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, 'data.hfs')
         with open(path, 'wb') as f:
             f.truncate(blocks * BS)
         # its root is /private/var: root's, 0755, as on an iPhone
-        subprocess.run([mkfs, '-s', '-J', '-b', str(BS), '-U', '0', '-G', '0', '-M', '755', '-v', 'Data', path],
-                       check=True)
+        mkfs_file(mkfs, path)
         with open(path, 'rb') as img:
             total, used = used_blocks(img)
             if total != blocks:
