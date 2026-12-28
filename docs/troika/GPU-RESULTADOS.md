@@ -18,3 +18,11 @@ Imagem `d54e6369aa5e525e456aa6f249bc67e7169be0f13f2a18ea94468f9e587bf13e` (fe508
 - O APM respondeu pelo ACPM, sem plugin `fvp`.
 - **BUCK5 (vdd_g3d): CTRL 0x98, OUT 0x2d = 581 mV**, igual ao nível de 260 MHz da tabela deste chip.
 - Condições do teste 3 (domínio ligado, PLL estável) atendidas. O teste 3 ainda não rodou.
+
+## Teste 3 (`mali=4 mali_troika=1`), 23:22: passou
+Imagem `ba894bab461bf13d358793462521c15d69f88a35e63e87f1511220db6840f7ff` (core/ igual ao de c1931f8; também com os
+argumentos do defconfig e `tmu9610=3`). [Log](logs/2026-12-27-gpu-3-console.log).
+
+- **GPU_ID 0x62210010** (arquitetura 6.2, r0p1): 3 núcleos de shader (0x7), 1 tiler, 1 L2.
+- MMU_FEATURES 0x2830; espaços de endereço 0xff; slots de job 0x7.
+- `came up to step 4 of 9`. Nada escrito na alimentação nem no clock. Máx. 40 °C.
