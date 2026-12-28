@@ -74,5 +74,11 @@ Imagem `e8fbe7d5411fde15353b306493e8197e8931196373de838a15618c4986eefbbe` (kerne
 - 26 toques em 90 s; 0 falhas de I2C; 0 ESD.
 - 174 de 3154 leituras com checksum errado (5,5%), todas nos primeiros 60 s.
 - Cada leitura leva 18 ms: caro para um núcleo só (ver `himax_div16` acima).
-- `himax_trace=40` cortou as linhas em 47,7 s. O arraste **não foi confirmado**: só há um `moved`; entre 44 e 48 s
-  aparecem contatos curtos separados ao longo das bordas.
+- `himax_trace=40` cortou as linhas em 47,7 s. Os contatos curtos ao longo das bordas entre 44 e 48 s foram toques
+  separados, feitos de propósito (confirmado por quem testou). O arraste ainda não foi verificado no log: só há
+  um `moved`.
+
+### A melhorar
+- [ ] 5,5% das leituras com checksum errado (174 de 3154), todas nos primeiros 60 s.
+- [ ] Cada leitura leva 18 ms com um núcleo só: testar `himax_div16=1 himax_scale=15`.
+- [ ] Repetir o arraste com `himax_trace` maior.
