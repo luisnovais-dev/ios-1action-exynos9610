@@ -1,6 +1,6 @@
 # GPU do troika (Mali-G72): estado e primeiro teste
 
-Estado em 2026-12-27: **a GPU ainda não foi testada no aparelho** (só a tabela de tensões foi lida). O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
+Estado em 2026-12-27: **testes 1 e 2 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)); os registradores da GPU ainda não foram lidos. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
 com travas próprias para o troika. Sem `mali=N` ele não toca em nada.
 
 ## Device tree do troika contra o port do A50
@@ -40,8 +40,8 @@ Aparelho frio, carregado, na mão. Só `fastboot boot` (RAM), nunca `flash`.
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img tmu9610=3 tmu_log=5 mali=1
     fastboot boot xnu-troika.img
 
-Os argumentos dados ao `mkimage.sh` substituem os do defconfig: por isso `tmu9610=3` vai junto. A linha
-`mkimage.sh: boot-args:` deve mostrar os três. Se faltar `loader.efi` ou `userland/hello`, ver [BOOT.md](BOOT.md).
+O `mkimage.sh` junta os argumentos dados aos do defconfig. A linha `mkimage.sh: boot-args:` deve mostrar `tmu9610=3`
+e `mali=1`. Se faltar `loader.efi` ou `userland/hello`, ver [BOOT.md](BOOT.md).
 Os oito núcleos já passaram no aparelho, mas os testes da GPU ficam em um só (o padrão), para mudar uma coisa por
 vez. Se o `make kernel` falhar em `lldbmacros` com `'python': No such file or directory`, ponha no `PATH` um `python`
 apontando para o `python3`.
@@ -71,14 +71,22 @@ Só avançar com o log do anterior em mãos.
 
 | Teste | Argumentos (além de `tmu9610=3 tmu_log=5`) | Faz | Condição |
 |---|---|---|---|
-| 2 | `mali=1 mali_acpm=1 acpm_soc=9610` | lê CTRL e OUT do BUCK5 (mensagem ao APM pelo ACPM) | teste 1 sem travar |
+| 2 | `mali=1 mali_acpm=1 acpm_soc=9610` | lê CTRL e OUT do BUCK5 (mensagem ao APM pelo ACPM; para repetir, acrescentar `troika_pm=2`, ver [ENERGIA.md](ENERGIA.md)) | teste 1 sem travar |
 | 3 | `mali=4 mali_troika=1` | lê GPU_ID; com o domínio já ligado, nada é escrito | domínio `on`, PLL `enabled, stable` |
 | 4 | `mali=6 mali_troika=1` | reset e liga os núcleos | teste 3 leu um G72 |
 | 5 | `mali=9 mali_troika=1` | dois jobs e o serviço para programas | teste 4 |
 
 No teste 2, esperar `ACPM: BUCK5 (vdd_g3d) as found: CTRL ..., OUT ... = ... mV`. Comparar com a tabela: o OUT deve
-ser pelo menos a tensão do clock em que o teste 1 achou a PLL (260 MHz: 581,25 mV). Se for menor, **não** fazer o teste 3. No teste 3, `mali: 4: GPU_ID
-0x6221....`. No teste 5, `the GPU ran it` duas vezes.
+ser pelo menos a tensão do clock em que o teste 1 achou a PLL (260 MHz: 581,25 mV). Se for menor, **não** fazer o teste 3. No teste 3, nesta ordem:
+
+    mali: 2: troika: the rail is left as the boot loader set it
+    mali: 2: PLL_G3D runs at 260 MHz already, the G3D on it: not touched
+    mali: 2: the domain is on already: no power-on; it is left on whatever happens
+    mali: 3: the boot left the domain on: ... nothing done
+    mali: 4: GPU_ID 0x6221....
+    mali: came up to step 4 of 9: not there for programs
+
+Se o log parar em `mali: 4: reading GPU_ID`, a GPU não respondeu: segurar o power e não repetir. No teste 5, `the GPU ran it` duas vezes.
 
 Se o teste 1 disser `off`, **parar** e revisar antes de usar `mali_troika=2`: ligar o domínio (PMU, SMC ao EL3,
 divisores de barramento) não foi conferido no troika.
@@ -90,5 +98,5 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); falta o BUCK5 do boot (teste 2) e mudar o driver.
+- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver, depois dos testes 3 a 5.
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.

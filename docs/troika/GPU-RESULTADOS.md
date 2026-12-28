@@ -1,6 +1,6 @@
 # GPU do troika: resultados no aparelho
 
-O roteiro (`GPU.md`) está na branch `claude/friendly-nash-516397`.
+Roteiro: [GPU.md](GPU.md).
 
 ## Teste 1, só leitura (`mali=1`), 2026-12-27 23:05: passou
 Imagem `41aa58123e97a8e8fa72a6051123c59526d9978557dbf4ffa62a24c8b3599598` (2f7fb5e).
