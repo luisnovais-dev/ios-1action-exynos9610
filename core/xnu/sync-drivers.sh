@@ -34,4 +34,17 @@ while IFS="$(printf '\t')" read -r src tree; do
 done <<EOF2
 $(python3 "$HERE/../tools/hakios-config.py" external-files)
 EOF2
+# Optional and never in git (drivers/wifi/hakios.scsc.c): the tree has it only while drivers/ does
+ka=$HERE/../drivers/wifi/hakios.scsc_ka.h
+if [ -f "$ka" ]; then
+	if ! cmp -s "$ka" "$TREE/bsd/dev/hakios.scsc_ka.h"; then
+		cp "$ka" "$TREE/bsd/dev/hakios.scsc_ka.h"
+		touch "$TREE/bsd/dev/hakios.scsc.c"
+		echo "sync-drivers: drivers/wifi/hakios.scsc_ka.h -> bsd/dev/hakios.scsc_ka.h"
+		copied=$((copied + 1))
+	fi
+elif [ -f "$TREE/bsd/dev/hakios.scsc_ka.h" ]; then
+	rm "$TREE/bsd/dev/hakios.scsc_ka.h"
+	touch "$TREE/bsd/dev/hakios.scsc.c"
+fi
 [ "$copied" -gt 0 ] || echo "sync-drivers: drivers in step with the kernel tree"

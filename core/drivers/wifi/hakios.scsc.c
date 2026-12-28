@@ -34,6 +34,14 @@
 #include <sys/ttycom.h>
 #endif
 #include "hakios.lx_wpa.h"
+/*
+ * Optional, never in git: the keep-alive patch as words of a header made from the builder's own copy of Samsung's
+ * GPL source (tools/troika-scsc-fw.py --embed), for an image that has no fw/. A kernel built with it is not to be
+ * given away.
+ */
+#if __has_include("hakios.scsc_ka.h")
+#include "hakios.scsc_ka.h"
+#endif
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern kern_return_t thread_terminate(thread_t thread);
@@ -3697,6 +3705,13 @@ scsc_start(uint32_t steps)
 	}
 	fw = scsc_file("mx140.bin", &fw_size);
 	ka = hakios_image_file("fw", "scsc_ka.bin", &ka_size, NULL);
+#ifdef SCSC_KA_EMBEDDED
+	if (ka == NULL) {
+		ka = (const uint8_t *)scsc_ka_words;
+		ka_size = sizeof(scsc_ka_words);
+		say("scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (%llu words)\n", ka_size / 4);
+	}
+#endif
 	if (fw == NULL || ka == NULL || fw_size < 256 || memcmp(fw + 8, "smxf", 4) != 0) {
 		/* (each said apart: with scsc_conf= and no scsc_ka.bin, this is the test of the read from VENDOR) */
 		say("scsc: 3: not started, nothing of the chip written: mx140.bin %s (%llu bytes), fw/scsc_ka.bin %s\n",

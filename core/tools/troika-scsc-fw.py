@@ -58,6 +58,8 @@ def main():
     p.add_argument('firmware')
     p.add_argument('--dtb')
     p.add_argument('--kernel')
+    p.add_argument('--embed', action='store_true',
+                   help='with --kernel: also drivers/wifi/hakios.scsc_ka.h, to build the patch into the kernel')
     p.add_argument('--country')
     a = p.parse_args()
     if not shutil.which('debugfs'):
@@ -81,6 +83,9 @@ def main():
         source = os.path.join(a.kernel, 'drivers/misc/samsung/scsc/platform_mif_9610.c')
         subprocess.run([sys.executable, os.path.join(tools, 'a50-scsc-ka.py'), source,
                         os.path.join(out, 'scsc_ka.bin')], check=True)
+        if a.embed:
+            subprocess.run([sys.executable, os.path.join(tools, 'a50-scsc-ka.py'), source,
+                            os.path.join(ROOT, 'drivers/wifi/hakios.scsc_ka.h')], check=True)
     else:
         print('no --kernel: no scsc_ka.bin, and scsc=3 and up will not start')
     if a.country:

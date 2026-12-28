@@ -99,9 +99,6 @@ O `scsc=3` confere o tamanho do `mx140.bin`, não o conteúdo.
 
 ## Quarto teste: `scsc=3` com o patch embutido (inicia o chip)
 
-**O `--embed` e o kernel usado neste teste (commit 3f3d352) estão no branch `claude/amazing-einstein-3bc412`, não na
-`main`.** Os comandos abaixo só funcionam com aquele código.
-
 A imagem `hello` não tem `fw/`, então o `scsc_ka.bin` pode ir dentro do kernel, por um cabeçalho fora do git:
 
     cd core

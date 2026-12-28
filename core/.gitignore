@@ -40,6 +40,9 @@
 !/.github/
 !/avf/
 
+# Samsung's keep-alive patch as a header (tools/troika-scsc-fw.py --embed): never tracked
+/drivers/wifi/hakios.scsc_ka.h
+
 __pycache__/
 *~
 *.orig
