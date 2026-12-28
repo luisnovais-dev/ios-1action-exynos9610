@@ -77,13 +77,31 @@ compilação dos programas. Para sair idêntico, o arquivo de saída precisa se 
 UUIDs do nome). O `mkapfs.py` passou a gravar os links simbólicos com permissão `0777`, como no Linux (no macOS eles
 nascem `0755`).
 
+| `system.apfs` do Linux (`6c128db59359...`) lido com o `apfs-tool` | 62 363 entradas; nenhum par de nomes difere só em maiúsculas |
+| Imagem de boot reconstruída a partir das partes de uma imagem do Linux | loader, kernel, ramdisk e argumentos iguais byte a byte; só mudam o shim (outro compilador) e o hash do cabeçalho |
+
+### Imagem de boot no Mac sem o IPSW
+
+Uma imagem de boot do Linux traz o loader com a identidade do iPhone. Testado no Mac, sem iniciar no aparelho.
+Em `core/`, com `P` numa pasta fora do git:
+
+    python3 tools/bootimg-parts.py imagens-troika/xnu-troika-ios3-7n-toque.img "$P"
+    cp "$P/loader.efi" xnuloader/loader.efi          # ignorado pelo git
+    make troika_defconfig
+    devices/troika/mkimage.sh -b boot_stock.img -k hakios-kernel -r "$P/ramdisk" -o "$OUT" -s 600 ARGUMENTOS
+
+`-k` recebe o seu kernel (ou `"$P/kernel"`) e `-r` o ramdisk que quiser (`root-boot-gl.apfs` para a GPU). Os
+argumentos extras da imagem original estão em `"$P/cmdline"`; o arquivo tem o `ufs_native_ref_fnv`, e o `mkimage.sh`
+também o imprime: não colar em lugar público.
+
 ### Procedimento (ainda não testado do IPSW até o fim)
 
 1. Ferramentas: `brew install sevenzip ldid openssl@3` (o `unpack.sh` aceita o `7zz` do Homebrew).
 2. `core/xnu-deps/setup.sh --stage1`: liga o `ld64` do Xcode e baixa o `iPhoneOS16.5.sdk` de github.com/theos/sdks
    (uns 220 MB; baixa também os DriverKit do SDK do macOS 13.3, usados só pelo kernel).
 3. Trabalhe num clone dentro de um volume que diferencie maiúsculas, para a extração não juntar arquivos do iOS cujos
-   nomes só diferem nisso (se existem, ainda não foi medido):
+   nomes só diferem nisso. No `system.apfs` pronto não há nenhum; na extração bruta do IPSW e do cache do `dyld` ainda
+   não foi medido:
 
        hdiutil create -type SPARSE -fs "Case-sensitive APFS" -size 40g -volname troika troika.sparseimage
        hdiutil attach troika.sparseimage
@@ -97,9 +115,9 @@ Espaço: cerca de 6,2 GB do IPSW, até 8 GB durante a extração e mais uns 5 GB
 
 - Se o `7zz` do macOS grava os arquivos comprimidos do iOS do mesmo jeito que no Linux (o `unzbm` depende disso).
 - `GL=1`: o `mk-mesa.sh` usa `llvm-ar`, `stat -c` e um `bison` mais novo que o do sistema; ainda não foi ajustado nem
-  rodado no Mac.
+  rodado no Mac (o `PATH` já foi ajustado).
 - O `apfsck` (`CHECK=1`) no macOS.
-- Comparar `system.apfs` com o do Linux (SHA-256 `6c128db59359...`).
+- Gerar o `system.apfs` no Mac e comparar com o do Linux (SHA-256 `6c128db59359...`).
 
 ## Diferenças para o A50
 
