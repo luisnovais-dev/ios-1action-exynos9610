@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **615 arguments**: 544 read by the kernel, 19 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **616 arguments**: 545 read by the kernel, 19 by the loader, 67 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -573,7 +573,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (135)
+## User space (136)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -671,6 +671,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `rt5665` | K | `hakios.rt5665.c` | `CONFIG_RT5665` |  |
 | `rtc_pmic` | K | `hakios.s2mps18_rtc.c` | `CONFIG_RTC_PMIC` |  |
 | `s2mu106` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106` |  |
+| `s2mu106_cable` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_CABLE` |  |
 | `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
 | `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |
 | `s2mu106_temp` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_TEMP` |  |

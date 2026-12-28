@@ -3,7 +3,11 @@
  * i2c_0 (0x13830000), handed to hakios_battery_report() (drivers/power/hakios.battery.c), the power source iOS reads.
  * Only with boot-arg s2mu106=1: every address below belongs to this phone. docs/troika/BATERIA.md
  *
- * READ ONLY. Nothing of the charger, and no register of the gauge is written, with one exception that has to be asked
+ * The cable comes from the charger (0x3D) and the MUIC (0x3E) of the same chip, which are on another bus, i2c_1
+ * (0x13840000; gpp0-2 SDA, gpp0-3 SCL, function 2): s2mu106_conv.h. s2mu106_cable=0 leaves that bus alone, and the
+ * cable is then seen only by a current going into the battery.
+ *
+ * READ ONLY. Nothing is written to the charger or the MUIC, and no register of the gauge is written, with one exception that has to be asked
  * for: s2mu106_temp=1 writes the gauge's output selector (0x0C) to see the chip's temperature, and puts back what it
  * held. gpa2-1, the chip's interrupt line, is not touched: the gauge is polled.
  * The pack's thermistor, which is where Android takes the battery's temperature from, is on the SoC's ADC: not read.
@@ -56,6 +60,7 @@ say(const char *format, ...)
 
 /* ---- where things are ---- */
 #define I2C_PA                  0x13830000UL
+#define I2C1_PA                 0x13840000UL
 #define TOP_PA                  0x139B0000UL
 #define GPP0                    0x000
 #define GPIO_CON                0x0
@@ -64,6 +69,13 @@ say(const char *format, ...)
 #define PIN_SDA                 0
 #define PIN_SCL                 1
 #define GAUGE                   0x3B
+#define PIN_SDA1                2
+#define PIN_SCL1                3
+#define CHARGER                 0x3D
+#define MUIC                    0x3E
+#define CHG_STATUS0             0x0E
+#define CHG_STATUS1             0x0F
+#define MUIC_DEVICE_APPLE       0x4E
 
 /* ---- the bus (i2c-s3c2410.c's registers; the polled transfers of hakios.melfas_mss100.c) ---- */
 #define IICCON                  0x00
@@ -95,9 +107,9 @@ say(const char *format, ...)
 #define SEL_TEMPERATURE         0x18
 #define POLL_MS                 5000
 
-static vm_offset_t i2c, top;
+static vm_offset_t i2c, top, i2c1;      /* i2c: the bus of the transfer at hand (the battery thread only) */
 static lck_mtx_t *bus_lock;
-static uint32_t scale = 3, temperature_asked;
+static uint32_t scale = 3, temperature_asked, cable_asked = 1;
 static struct {
 	uint64_t transfers, errors;
 	uint32_t last_error;
@@ -346,6 +358,70 @@ battery_read(struct hakios_battery_state *b, struct s2mu106_raw *r)
 	return s2mu106_convert(r, b) == 0;
 }
 
+/* i2c_1 set up as i2c_0 was. Nothing here is written to a chip. */
+static void
+cable_start(void)
+{
+	vm_offset_t gauge_bus = i2c;
+
+	say("s2mu106: cable: map I2C_1, gpp0-2/3 to I2C\n");
+	i2c1 = ml_io_map(I2C1_PA, 0x1000);
+	if (!i2c1) {
+		say("s2mu106: cable: I2C_1 could not be mapped\n");
+		return;
+	}
+	say("s2mu106: cable: I2C_1 IICCON %x IICSTAT %x\n", rd(i2c1, IICCON), rd(i2c1, IICSTAT));
+	pin_field(top + GPP0, GPIO_CON, PIN_SDA1, 2);
+	pin_field(top + GPP0, GPIO_CON, PIN_SCL1, 2);
+	pin_field(top + GPP0, GPIO_PUD, PIN_SDA1, 0);
+	pin_field(top + GPP0, GPIO_PUD, PIN_SCL1, 0);
+	i2c = i2c1;
+	wr(i2c, IICSTAT, 0);
+	wr(i2c, IICLC, LC_FILTER_ON | LC_SDA_DELAY5);
+	wr(i2c, IICCON, bus_con());
+	wr(i2c, IICSTAT, STAT_TXRXEN);
+	i2c = gauge_bus;
+}
+
+/* The cable over the gauge's reading. False, and the reading left as it was, when the chip does not answer. */
+static bool
+cable_read(struct hakios_battery_state *b, struct s2mu106_cable_raw *c)
+{
+	vm_offset_t gauge_bus = i2c;
+	bool ok;
+
+	memset(c, 0, sizeof(*c));
+	if (!i2c1) {
+		return false;
+	}
+	i2c = i2c1;
+	ok = bus_read(CHARGER, CHG_STATUS0, &c->status0, 1) == 0 && bus_read(CHARGER, CHG_STATUS1, &c->status1, 1) == 0 &&
+	    bus_read(MUIC, MUIC_DEVICE_APPLE, &c->apple, 1) == 0;
+	i2c = gauge_bus;
+	if (ok) {
+		s2mu106_cable(c, b);
+	}
+	return ok;
+}
+
+static const char *
+status_name(int status)
+{
+	return status == 1 ? "charging" : status == 4 ? "full, on the cable" : status == 3 ? "on the cable, not charging" :
+	       "not charging";
+}
+
+static void
+say_cable(const struct hakios_battery_state *b, const struct s2mu106_cable_raw *c, bool ok)
+{
+	if (ok) {
+		say("s2mu106: cable: %s; charger 0x0E %#x 0x0F %#x, MUIC 0x4E %#x\n", b->external ? "in" : "out",
+		    c->status0, c->status1, c->apple);
+	} else {
+		say("s2mu106: cable: no answer (bus step %u): judged by the current\n", stats.last_error);
+	}
+}
+
 static void
 say_state(const char *when, const struct hakios_battery_state *b, const struct s2mu106_raw *r)
 {
@@ -353,7 +429,7 @@ say_state(const char *when, const struct hakios_battery_state *b, const struct s
 
 	say("s2mu106: %s: %d.%02d%%, %d mV, %d mA, %s; raw VBAT %#x CURRENT %#x SOC %#x\n", when,
 	    b->percent_hundredths / 100, b->percent_hundredths % 100, b->voltage_uv / 1000, b->current_ua / 1000,
-	    b->status == 1 ? "charging" : "not charging", r->vbat, r->current, r->soc);
+	    status_name(b->status), r->vbat, r->current, r->soc);
 	if (r->has_temperature) {
 		say("s2mu106: %s: the chip at %s%d.%02d C (raw %#x)\n", when, t < 0 ? "-" : "",
 		    (t < 0 ? -t : t) / 100, (t < 0 ? -t : t) % 100, r->temperature);
@@ -364,7 +440,9 @@ static void
 battery_thread(void *arg, __unused wait_result_t wr_)
 {
 	uint32_t steps = (uint32_t)(uintptr_t)arg, step = 0, failed = 0;
-	int said_status = -1;
+	int said_status = -1, said_external = -1;
+	bool cable_ok = false;
+	struct s2mu106_cable_raw cable;
 	uint8_t sel = 0, s1e = 0, s1f = 0;
 	struct s2mu106_raw raw;
 	struct hakios_battery_state b;
@@ -416,6 +494,11 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 		    raw.vbat, raw.current, raw.soc);
 		goto out;
 	}
+	if (cable_asked) {
+		cable_start();
+		cable_ok = cable_read(&b, &cable);
+		say_cable(&b, &cable, cable_ok);
+	}
 	if (++step >= steps) {
 		goto out;
 	}
@@ -423,11 +506,18 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 	say("s2mu106: step 5: reporting every %u s\n", POLL_MS / 1000);
 	for (unsigned tick = 0;; tick++) {
 		if (battery_read(&b, &raw)) {
+			cable_ok = cable_asked && cable_read(&b, &cable);
 			hakios_battery_report(&b);
 			/* (a run is short, and the cable may be pulled during it) */
-			if (tick % 6 == 0 || b.status != said_status) {
-				say_state(b.status != said_status ? "changed" : "every 30 s", &b, &raw);
+			bool changed = b.status != said_status || b.external != said_external;
+
+			if (tick % 6 == 0 || changed) {
+				say_state(changed ? "changed" : "every 30 s", &b, &raw);
+				if (cable_asked) {
+					say_cable(&b, &cable, cable_ok);
+				}
 				said_status = b.status;
+				said_external = b.external;
 			}
 		} else if (failed++ % 60 == 0) {
 			say("s2mu106: a reading failed (%u so far; bus step %u)\n", failed, stats.last_error);
@@ -453,6 +543,7 @@ hakios_s2mu106_init(void)
 	PE_parse_boot_argn("s2mu106_steps", &steps, sizeof(steps));
 	PE_parse_boot_argn("s2mu106_scale", &scale, sizeof(scale));
 	PE_parse_boot_argn("s2mu106_temp", &temperature_asked, sizeof(temperature_asked));
+	PE_parse_boot_argn("s2mu106_cable", &cable_asked, sizeof(cable_asked));
 	if (steps == 0 || scale > 15) {
 		return;
 	}
