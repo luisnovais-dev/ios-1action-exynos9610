@@ -1,6 +1,6 @@
 # GPU do troika (Mali-G72): estado e primeiro teste
 
-Estado em 2026-12-27: **testes 1 e 2 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)); os registradores da GPU ainda não foram lidos. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
+Estado em 2026-12-27: **testes 1 a 3 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)): Mali-G72 r0p1 com 3 núcleos; nada foi escrito na GPU ainda. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
 com travas próprias para o troika. Sem `mali=N` ele não toca em nada.
 
 ## Device tree do troika contra o port do A50
@@ -86,7 +86,16 @@ ser pelo menos a tensão do clock em que o teste 1 achou a PLL (260 MHz: 581,25 
     mali: 4: GPU_ID 0x6221....
     mali: came up to step 4 of 9: not there for programs
 
-Se o log parar em `mali: 4: reading GPU_ID`, a GPU não respondeu: segurar o power e não repetir. No teste 5, `the GPU ran it` duas vezes.
+Se o log parar em `mali: 4: reading GPU_ID`, a GPU não respondeu: segurar o power e não repetir. No teste 4, o primeiro que escreve na GPU:
+
+    mali: 5: writing GPU_INT_MASK = 0, GPU_CMD = 1 (soft reset; ...
+    mali: 5: reset; COHERENCY_ENABLE reads 0x1f, L2_MMU_CONFIG 0x...
+    mali: 6: writing L2_PWRON 0x1, then SHADER_PWRON 0x7, then TILER_PWRON 0x1, each waited for
+    mali: 6: GPU_ID 0x62210010 (Mali-G72 r0p1), 3 shader cores 0x7, tiler 0x1, L2 0x1: all powered
+    mali: came up to step 6 of 9: not there for programs
+
+Se aparecer `did not finish a reset` ou `did not power up`, ou se o log parar no passo 5 ou 6, não repetir nem
+avançar: guardar o log. No teste 5, `the GPU ran it` duas vezes.
 
 Se o teste 1 disser `off`, **parar** e revisar antes de usar `mali_troika=2`: ligar o domínio (PMU, SMC ao EL3,
 divisores de barramento) não foi conferido no troika.
@@ -98,5 +107,5 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver, depois dos testes 3 a 5.
+- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver, depois dos testes 4 e 5.
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.
