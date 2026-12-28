@@ -73,6 +73,7 @@ apfs_write_len	k
 apfs_write_path	k
 applog	k
 applog_name	k
+autolock	k
 autounlock	u
 avf_exit	k
 backlight	k

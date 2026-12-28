@@ -49,6 +49,7 @@ void hakios_himax_tp_init(void);      /* boot-arg himax=1: the Motorola One Acti
 void hakios_s6e3ha8_init(void);        /* boot-arg panel=1: the Galaxy S9's panel brightness (kern.hakios.brightness) */
 void hakios_ea8076_init(void);         /* boot-arg ea8076=1: the Galaxy A50's panel brightness (DCS 51) */
 void hakios_lm36923_init(void);        /* boot-arg lcd_bl=: the Motorola One Action's backlight */
+void hakios_hx83112a_init(void);       /* boot-arg hx83112a=1/2: the Motorola One Action's screen off and on */
 void hakios_s2mpb02_torch_init(void);  /* boot-arg torch=N on the Galaxy S9: its flashlight (/dev/hakios-torch) */
 void hakios_exynos_pcie_init(void);    /* boot-arg wifi_pcie=N on the Galaxy S9: PCIe to the BCM4361, stage 1 */
 const char *hakios_bcm4361_module(void); /* the S9's radio module, "murata" or "semco", once Wi-Fi read its OTP; or NULL */
