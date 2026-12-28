@@ -40,6 +40,14 @@ driver HIMAX_TP
 	help    the Motorola One Action's touch screen: a Himax HX83112A on the Exynos 9610's i2c_4, polled, no firmware sent
 	help    (himax=1; himax_steps=N, himax_irq=0|1, himax_ms=, himax_trace=N, himax_scale=, himax_div16=1, himax_lift=1, himax_bad=N)
 
+driver TROIKA_SENSORS
+	file    bsd/dev/hakios.troika_sensors.c
+	requires EXYNOS_HSI2C
+	default n
+	help    the Motorola One Action's sensors (accelerometer, gyroscope, magnetometer, proximity, light), read from the
+	help    chips over the I2C the Android sensor hub uses, into /dev/hakios-sensors (tsens=N, 3 steps: 1 a look, 2 the
+	help    chips' identities, 3 their samples; docs/troika/SENSORES.md)
+
 driver SSP
 	file    bsd/dev/hakios.ssp.c
 	requires EXYNOS_SPI EXYNOS_ACPM

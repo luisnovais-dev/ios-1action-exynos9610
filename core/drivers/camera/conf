@@ -32,6 +32,13 @@ driver EXYNOS_CAMERA
 standard bsd/dev/hakios.sccam_torch.c
 	help    the phone's flashlight under AVF, through the Scion app's camera block (patch 1402)
 
+driver TROIKA_CAM
+	file    bsd/dev/hakios.troika_cam.c
+	requires EXYNOS_HSI2C
+	default n
+	help    the Motorola One Action's cameras, stage 1: each sensor powered, asked for its identity and powered off
+	help    (tcam=N: 1 a look, 2 the identities; docs/troika/CAMERAS.md)
+
 driver CAMPWR
 	file    bsd/dev/hakios.campwr.c
 	help    the Galaxy A50's camera supplies: the S2MPB03 on i2c_2 (campwr=N: 1 read it, 2 the rear camera's three

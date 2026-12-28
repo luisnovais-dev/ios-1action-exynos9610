@@ -145,6 +145,12 @@ void hakios_bt_console(__unused const char *arg) { loader_log_line("usb: bt: thi
 void hakios_ssp_init(void) {}
 void hakios_ssp_console(__unused const char *arg) {}  /* the USB console's "sensors": no hub driver */
 #endif
+#ifndef HAKIOS_TROIKA_SENSORS
+void hakios_troika_sensors_init(void) {}
+#endif
+#ifndef HAKIOS_TROIKA_CAM
+void hakios_troika_cam_init(void) {}
+#endif
 #ifndef HAKIOS_EXYNOS_PCIE
 void hakios_exynos_pcie_init(void) {}
 void hakios_exynos_pcie_quiesce(void) {}

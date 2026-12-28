@@ -253,6 +253,8 @@ hakios_input_init(void)
 	hakios_s6sy761_init();
 	hakios_melfas_mss100_init();
 	hakios_himax_tp_init();
+	hakios_troika_sensors_init();
+	hakios_troika_cam_init();
 	hakios_s6e3ha8_init();
 	hakios_ea8076_init();
 	hakios_lm36923_init();

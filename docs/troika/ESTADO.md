@@ -25,7 +25,8 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | `/var` persistente | hoje na RAM; exige gravar `userdata` (apaga os dados do Android) e consertar o instalador |
 | GPU com clock variável | não existe; [o que falta](GPU-DVFS.md); `mali_climb` só compila |
 | Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
-| Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
+| Áudio, vibração, impressão digital | sem driver |
+| Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
 | Parada por temperatura (85 °C) | nunca exercitada |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
