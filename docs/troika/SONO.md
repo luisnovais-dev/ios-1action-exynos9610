@@ -24,11 +24,16 @@ Só `fastboot boot`, um de cada vez (SHA-256 das imagens na tabela; ficam fora d
 
 | Ordem | Imagem | Passa se |
 |---|---|---|
-| 1 | `xnu-troika-ios3-7n-toque-sono1.img` (`8053943e…`) | power apaga a luz; power de novo acende no mesmo brilho |
-| 2 | `xnu-troika-ios3-7n-toque-sono2.img` (`f72b3c38…`, `autolock=30`) | o painel volta com imagem; o toque funciona depois; bloqueia sozinho após 30 s |
+| 1 | `xnu-troika-ios3-7n-toque-sono1.img` (`6fdb2cde…`) | power apaga a luz; power de novo acende no mesmo brilho |
+| 2 | `xnu-troika-ios3-7n-toque-sono2.img` (`743f33af…`, `autolock=30`) | o painel volta com imagem; o toque funciona depois; bloqueia sozinho após 30 s |
 
 No log: `hx83112a: screen off` / `screen on`, `autolock: idle for`. Sem toque físico, pela USB: `button lock`.
 Se a tela não voltar no nível 2, segurar o power 6 s (volta ao loader).
+
+## CPU parada (idle)
+O XNU já para cada núcleo ocioso com `WFI` (padrão do kernel; lido no código, não medido aqui). Estados mais fundos
+(PSCI `CPU_SUSPEND`, desligar um cluster) não foram feitos: exigem retomar o núcleo pelo EL3 da Motorola, nunca testado.
+Clock e tensão da CPU são tratados à parte.
 
 ## Medir o consumo
 Falta. O medidor da bateria (S2MU106) só dá o nível; ligado por cabo, o aparelho está carregando. Para comparar, deixar
