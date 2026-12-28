@@ -12,6 +12,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
+| Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
@@ -26,7 +27,6 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | O quê | Situação |
 |---|---|
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
-| Ligar do zero, sem computador, pelo `boot_b` | não conferido ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |

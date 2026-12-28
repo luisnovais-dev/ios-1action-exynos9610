@@ -46,6 +46,9 @@ logo depois do conteúdo e, nos últimos 64 bytes, o rodapé `AVBf` apontando pa
 nossa imagem: só serve com o aparelho desbloqueado e a verificação desativada. O que o bootloader exige (tamanho,
 rodapé ou os dois) não foi separado.
 
-**Não conferido:** ligar o aparelho do zero, sem cabo e sem computador; quantas vezes o bootloader aceita um slot que
+**Ligar do zero funcionou** (2026-12-28, relato do mantenedor, sem log): aparelho desligado, sem cabo, ligado pelo
+power.
+
+**Não conferido:** quantas vezes o bootloader aceita um slot que
 nunca se declara bem-sucedido (se o slot voltar para `a`, `fastboot set_active b`). Para voltar ao estado anterior:
 `fastboot flash boot_b boot_b_twrp_magisk.img`.
