@@ -58,8 +58,8 @@ Limitações da parada por software:
 - se todas as leituras falharem no meio da execução, não dispara;
 - não salva `/var` antes de sair (`hakios.thermal.c` salva; este driver não).
 
-Argumentos passados ao `mkimage.sh` **substituem** os do defconfig: repita `tmu9610=3 tmu_log=5 tmu_stop=85`
-(os comandos de [BOOT.md](BOOT.md), [UFS.md](UFS.md) e [TECLAS.md](TECLAS.md) sem `tmu_stop` param só a 95 °C).
+O `mkimage.sh` do troika acrescenta `tmu9610=3 tmu_stop=85` mesmo quando recebe argumentos à mão; um valor dado
+explicitamente é mantido.
 
 ## Próximo teste (sem carga)
 
@@ -71,6 +71,9 @@ Argumentos passados ao `mkimage.sh` **substituem** os do defconfig: repita `tmu9
 A linha `mkimage.sh: boot-args:` deve conter `tmu9610=3 tmu_log=5 tmu_stop=85`. No log
 (`grep -E "a50_tmu|thermal_"`), o esperado é `0=`, `1=` e `2=` entre 30 e 50 °C. Se `1=` vier absurdo ou a parada
 disparar com o aparelho frio, anote a linha e volte ao kernel anterior.
+
+Passa se: `1=` fica a poucos graus de `0=` e `2=`, `thermal_max_mc` acompanha o maior dos três e a execução vai até o
+fim sem `TOO HOT`. Aparelho frio, na mão, bateria carregada.
 
 ## Teste sob carga (plano; falta o gerador de carga)
 
