@@ -15,8 +15,7 @@ A imagem leva o ramdisk e o device tree do **seu** boot de fábrica: não public
 
 ## Rodar
 
-Celular no fastboot (`adb reboot bootloader`), bateria carregada, e uma câmera pronta: a tela é o único registro
-garantido.
+Celular no fastboot (`adb reboot bootloader`), bateria carregada. O registro fica na tela e no ramoops (abaixo).
 
     fastboot boot xnu-troika.img
 
@@ -92,8 +91,8 @@ aparelho reiniciar sozinho, segure volume- para cair no fastboot e então:
 Se o aparelho já tiver iniciado o Android, não reinicie: leia ali mesmo com
 `adb shell su -c 'cat /sys/fs/pstore/console-ramoops-0'`.
 
-**Não confirmado:** que o bootloader da Motorola preserve essa RAM no reinício. Segurar o power (depois de um
-travamento) pode apagá-la. Sem `console-ramoops-0` com texto do shim, a tela continua sendo o registro.
+A RAM sobrevive ao reinício por SWRESET que o port faz ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md), segundo boot).
+**Não confirmado:** que sobreviva a segurar o power depois de um travamento.
 
 ## O que o port mudou para o troika
 
@@ -127,28 +126,10 @@ travamento) pode apagá-la. Sem `console-ramoops-0` com texto do shim, a tela co
 
 `make doctor`, o shim (com o teste) e o loader passam. As falhas do A50 não foram corrigidas.
 
-## Segundo passo: dois núcleos
+## Mais de um núcleo
 
-O primeiro boot já funcionou ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)). Agora o kernel roda no núcleo 2 (Cortex-A53),
-liga o núcleo 3, e o loader fica no núcleo 0 vigiando:
-
-    cd core
-    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-smp.img \
-        cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5
-    fastboot boot xnu-troika-smp.img
-
-`psci_low`: o EL3 do 9610 guarda só 32 bits da entrada do `CPU_ON` e o XNU fica acima de 4 GB; o núcleo entra por um
-trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50; no troika ainda não foi testado.
-
-| Na tela | Significado |
-|---|---|
-| `cores for the kernel, in the order it takes them: 2 3 ...` | ordem escolhida pelo loader |
-| `the kernel will run on core 2 (this is core 0)` | o loader pediu o núcleo 2 ao PSCI |
-| `GenericARMPE: the slower cores started too: 2 processors running` | **objetivo**: os dois núcleos no XNU |
-| `THE KERNEL HUNG on core 2` | o loader percebeu o travamento; o log vem em seguida |
-| `core 2 did not start` / `was started but never arrived` | o `CPU_ON` do núcleo do kernel falhou |
-
-Depois: ler o log no TWRP, como acima. Só então teclas ([TECLAS.md](TECLAS.md)), e o armazenamento, primeiro somente leitura
+2, 4, 7 e 8 núcleos já partiram no aparelho: argumentos, resultados com o log de cada um e o que falta testar em
+[SMP.md](SMP.md). Depois vêm as teclas ([TECLAS.md](TECLAS.md)) e o armazenamento, primeiro somente leitura
 ([UFS.md](UFS.md)).
 
 **Memória:** o XNU usa 2 GB (o banco de 0x880000000). Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e
