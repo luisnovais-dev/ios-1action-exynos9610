@@ -74,6 +74,7 @@ APPLOG	arg	applog	CPU, memory and boot	k	(patch)
 APPLOG_NAME	arg	applog_name	CPU, memory and boot	k	(patch)	
 AUTOUNLOCK	arg	autounlock	User space	u	inject_sb.c	
 AVF_EXIT	arg	avf_exit	User space	k	1001-avf-psci-system-off.patch	
+AW8695	arg	aw8695	User space	k	hakios.aw8695.c	
 BACKLIGHT	arg	backlight	GPU and display	k	hakios.backlight.cpp	
 BATTERY	arg	battery	Audio and battery	kl	hakios.adsp.c,hakios.battery.c,hakios.scfb_battery.c,loader.c	
 BATTMGR	arg	battmgr	Audio and battery	k	hakios.adsp.c	every property once, for the log (which number is which on this phone's firmware)
@@ -391,6 +392,7 @@ S2MU106_CABLE	arg	s2mu106_cable	User space	k	hakios.s2mu106.c
 S2MU106_SCALE	arg	s2mu106_scale	User space	k	hakios.s2mu106.c	
 S2MU106_STEPS	arg	s2mu106_steps	User space	k	hakios.s2mu106.c	
 S2MU106_TEMP	arg	s2mu106_temp	User space	k	hakios.s2mu106.c	
+S2MU106_TORCH	arg	s2mu106_torch	User space	k	hakios.s2mu106_torch.c	
 S6SY761	arg	s6sy761	Touch and buttons	k	hakios.s6sy761.c	every address below belongs to this phone
 S6SY761_IPCLK	arg	s6sy761_ipclk	Touch and buttons	k	hakios.s6sy761.c	the HSI2C's input clock, if step 1 says it is not the 200 MHz both other drivers assume
 S6SY761_LDO	arg	s6sy761_ldo	Touch and buttons	k	hakios.s6sy761.c	
@@ -482,6 +484,7 @@ TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports t
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
 TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_pm.c	
+TROIKA_SND	arg	troika_snd	User space	k	hakios.troika_snd.c	
 UCACHE_TRAP	arg	ucache_trap	User space	k	1511-m3-user-cache-pou.patch	
 UFS_BENCH	arg	ufs_bench	Storage and APFS	k	hakios.ufs.c	what one request through the loader costs, by size
 UFS_CHECK	arg	ufs_check	Storage and APFS	k	hakios.ufs.c	

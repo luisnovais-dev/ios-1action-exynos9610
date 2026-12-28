@@ -39,6 +39,7 @@ driver CAMPWR
 
 driver S2MU106_TORCH
 	file    bsd/dev/hakios.s2mu106_torch.c
+	requires S2MU106
 	default n
 	help    the Motorola One Action's flashlight: the S2MU106's flash block on i2c_1, at most 50 mA a channel
 	help    (s2mu106_torch=1 a look, 2 once, 3 /dev/hakios-torch); instead of TORCH and SM5713, never with them
