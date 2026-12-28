@@ -1,0 +1,37 @@
+=== scsc=7 ===
+scsc: 6: MIB file mx140_wlan.hcf: 3544 bytes, 3476 of records after its header (first PSID 0x93f)
+scsc: 6: MIB file mx140_wlan_sw.hcf: 222 bytes, 142 of records after its header (first PSID 0x1788)
+scsc: 6: HIP4 at +0x35d000 (2.5 MB), the MIB 3618 bytes; bits: from the AP 5, to the AP 7
+scsc: 6: SM_MSG_START_REQ for the WLAN service (HIP4 at +0x35d000): sent
+ext4: vendor:/etc/wifi/mx140/conf/leman_s620_troika_dualfem/bluetooth/bt.hcf: 178 bytes in 4 ms
+scsc-bt: START_REQ BHCS +0x5dd000, BSMHCP +0x5dd040, HCF 178 bytes
+scsc-bt: START_CFM, controller flags 0x1, features 0xc
+scsc-bt: HCI 0xc03 Command Complete status 0
+scsc-bt: STOP_CFM received
+scsc: station registered (en0, 2.4 GHz). A join is WPA2-PSK with CCMP, or an open network.
+scsc: scan done, 2 network(s), debug indications 127
+=== scsc=8 ===
+scsc: 6: MIB file mx140_wlan.hcf: 3544 bytes, 3476 of records after its header (first PSID 0x93f)
+scsc: 6: MIB file mx140_wlan_sw.hcf: 222 bytes, 142 of records after its header (first PSID 0x1788)
+scsc: 6: HIP4 at +0x35d000 (2.5 MB), the MIB 3618 bytes; bits: from the AP 5, to the AP 7
+scsc: 6: SM_MSG_START_REQ for the WLAN service (HIP4 at +0x35d000): sent
+ext4: vendor:/etc/wifi/mx140/conf/leman_s620_troika_dualfem/bluetooth/bt.hcf: 178 bytes in 4 ms
+scsc-bt: START_REQ BHCS +0x5dd000, BSMHCP +0x5dd040, HCF 178 bytes
+scsc-bt: START_CFM, controller flags 0x1, features 0xc
+scsc-bt: HCI 0xc03 Command Complete status 0
+scsc-bt: HCI 0xc01 Command Complete status 0
+scsc-bt: HCI 0x2001 Command Complete status 0
+scsc-bt: HCI 0x200b Command Complete status 0
+scsc-bt: HCI 0x200c Command Complete status 0
+scsc-bt: BLE report, address type 1, RSSI -86 dBm, 17 data bytes
+scsc-bt: BLE report, address type 1, RSSI -68 dBm, 31 data bytes
+scsc-bt: BLE report, address type 1, RSSI -77 dBm, 17 data bytes
+scsc-bt: BLE report, address type 1, RSSI -90 dBm, 18 data bytes
+scsc-bt: BLE report, address type 1, RSSI -88 dBm, 31 data bytes
+scsc-bt: passive BLE scan received 250 reports
+scsc-bt: HCI 0x200c Command Complete status 0
+scsc-bt: HCI 0xc03 Command Complete status 0
+scsc-bt: HCI 0x1009 Command Complete status 0
+scsc-bt: iOS H4 command/event/ACL transport published
+scsc: station registered (en0, 2.4 GHz). A join is WPA2-PSK with CCMP, or an open network.
+scsc: scan done, 4 network(s), debug indications 127

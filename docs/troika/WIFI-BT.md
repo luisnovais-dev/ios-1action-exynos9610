@@ -3,7 +3,8 @@
 Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610. Driver:
 `core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
 iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
-Conexão e Bluetooth não foram testados.
+O Bluetooth respondeu e ouviu anúncios BLE ([sexto teste](#sexto-teste-scsc7-e-scsc8-bluetooth)).
+Conexão a uma rede e Bluetooth dentro do iOS não foram testados.
 
 ## O que difere do A50
 
@@ -152,6 +153,19 @@ nos testes anteriores.
 No macOS, o `debugfs` que o script de extração usa vem de `brew install e2fsprogs` (em
 `/opt/homebrew/opt/e2fsprogs/sbin`, fora do `PATH`).
 
+## Sexto teste: `scsc=7` e `scsc=8` (Bluetooth)
+
+Mesma imagem `hello` do quinto teste, trocando o passo. Os dois **passaram no aparelho** (2026-12-28,
+[trecho do log, sem endereços](logs/2026-12-28-wifi6-bluetooth.log)). Os dois passam antes pelo `scsc=6`, então
+registram o `en0` e fazem uma varredura (2 e 4 redes).
+
+| Passo | O que o log mostra |
+|---|---|
+| `scsc=7` | `en0` registrado; `HCI Reset` com status 0 |
+| `scsc=8` | firmware BT iniciado (`START_CFM`), busca BLE passiva com 250 anúncios, transporte H4 para o iOS publicado |
+
+O transporte do iOS só foi publicado: nenhum `bluetoothd` o usou. O endereço Bluetooth ainda é o de diagnóstico.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -160,11 +174,11 @@ No macOS, o `debugfs` que o script de extração usa vem de `brew install e2fspr
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, o iOS já iniciou de `system_b` ([IOS-BOOT.md](IOS-BOOT.md)), mas com `/var` na RAM e sem toque; o Wi-Fi nele não foi testado |
-| `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
+| `scsc=7`, `8` (Bluetooth) | passaram na `hello`; com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
-- **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS**, que já inicia, mas não foram testados nele.
+- **Conectar a uma rede (`scsc=6`) e usar o Bluetooth pelo `bluetoothd` precisam do iOS**: não testados.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
