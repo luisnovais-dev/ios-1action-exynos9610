@@ -1,6 +1,6 @@
 # Temperatura no troika
 
-Estado em 2026-12-27: **corrigido no código e compilado; ainda não testado no aparelho.**
+Estado em 2026-12-27: **testado no aparelho; a leitura funciona** (ver "Resultado").
 
 ## Por que o primeiro boot mostrava -273000
 
@@ -65,3 +65,14 @@ escrevem no hardware e devem vir depois de ver o log.
   ninguém os aplica.
 
 **Não subir clocks** antes de ver leituras que acompanhem a carga.
+
+## Resultado no aparelho (21:02)
+Imagem `9eed174df765a6055bf25821d1f09f7ae155ea1b781884cf853091fade7fbba2`, dois núcleos, bateria 100% e 25,4 °C.
+[Log](logs/2026-12-27-tmu-console.log), lido no TWRP.
+
+- TMU já ligado pelo firmware: `CONTROL 0x9403`, **`hardware trip ARMED`** (modo 4; limites lidos 114 a 125 °C,
+  pelo mapa de registradores do 9810, não confirmado no 9610).
+- Sensores **0 e 2** respondem: 35,8 a 37,7 °C em 96 s, subindo devagar. Sensor 1: -242,5 (leitura inválida);
+  3 a 7 sem leitura. Igual ao A50.
+- `kern.hakios.thermal_max_mc` chega ao espaço de usuário.
+- O desligamento por software (95 °C) não foi visto disparar.
