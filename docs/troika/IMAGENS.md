@@ -169,6 +169,8 @@ Riscos a mais do que com um núcleo ([SMP.md](SMP.md)):
   e a parada a 85 °C nunca foi exercitada. Deixar o power à mão.
 - Com 8 não há vigia: se travar, só o power, e o log no ramoops pode se perder.
 
+Widgets em branco no primeiro boot: [WIDGETS.md](WIDGETS.md).
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
