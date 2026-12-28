@@ -2,7 +2,17 @@
 
 Driver: `core/drivers/power/hakios.s2mu106.c` (contas em `hakios.s2mu106_conv.h`, teste no computador em
 `core/tools/s2mu106-conv-test.sh`). Em 2026-12-27 o teste passou e o kernel do troika compilou com o driver.
-**Nada dele rodou no aparelho.**
+No aparelho só rodou a leitura única
+(`s2mu106_steps=4`: 99,53%, 4358 mV, -14 mA); a leitura periódica e a fonte de energia do iOS não.
+
+## O ícone de bateria do iOS
+`s2mu106=1` está no `CONFIG_BOOTARGS` do troika, então toda imagem feita com o `mkimage.sh` liga o driver
+(`s2mu106=0` desliga). Sem ele não existe o serviço `HakiosBattery`, o ícone sai vazio e o log diz
+`hakios: battery: SOC=-1% battery=0`. A mensagem `battery level from QG` do SpringBoard é só o nome do gancho,
+herdado do redwood: ele lê `kern.hakios.battery_*` enquanto não há `HakiosBattery`. Não usar `battery=1`, que é o
+caminho do redwood (cache do carregador Qualcomm).
+
+No boot do iOS, esperar `s2mu106: now:` e `HakiosBattery: the battery's power source is up`.
 
 ## O que faz e o que não faz
 Lê o medidor (0x3B em `i2c@13830000`, pinos gpp0-0 SDA e gpp0-1 SCL, pelo device tree do aparelho) a cada 5 s e
@@ -26,7 +36,7 @@ Os fatos vêm de `drivers/power/supply/s2mu106_fuelgauge.c` do kernel da Motorol
 ### Limites conhecidos
 - **A temperatura não é a da célula.** O Android usa o termistor da bateria (`battery_thermistor`, canal 1 do ADC
   do SoC, NCP15XH103), que este driver não lê. O que sai aqui é o sensor interno do S2MU106. Sem ele, o valor é
-  -273 (desconhecido). Não usar como proteção térmica.
+  -273 (desconhecido) e a fonte de energia não publica `Temperature`. Não usar como proteção térmica.
 - **Cabo:** o detector (MUIC) não é lido. "Carregando" significa corrente entrando acima de 10 mA; bateria cheia no
   cabo aparece como sem carregador.
 - **Nível:** é o cru do medidor. O Android aplica compensações por temperatura e aprendizado de capacidade; o número
@@ -45,7 +55,7 @@ Antes, anotar no Android ou no TWRP o nível, a tensão e se há cabo (no TWRP:
         cpus=1 tmu9610=3 tmu_log=5 s2mu106=1 s2mu106_steps=4
     fastboot boot xnu-troika.img
 
-Argumentos dados ao `mkimage.sh` substituem os do defconfig, por isso o `tmu9610=3`. `s2mu106_steps=4` pergunta uma
+Argumentos dados ao `mkimage.sh` se somam aos do defconfig e valem sobre eles pelo nome. `s2mu106_steps=4` pergunta uma
 vez e para. Ler as linhas `s2mu106:` na tela ou depois no `console-ramoops-0` pelo TWRP.
 
 | Linha | Esperado |
