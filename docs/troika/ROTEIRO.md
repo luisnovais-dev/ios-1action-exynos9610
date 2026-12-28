@@ -23,6 +23,8 @@ GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho
 | Áudio por Bluetooth, toques de chamada (AAC) | port do A50, onde estão abertos |
 | Metal nos aplicativos | port do A50, aberto |
 | Brilho automático, proximidade na chamada, levantar para acordar | [ios-hyper](https://github.com/melvincarroz/ios-hyper) |
+| Sensor de profundidade (S5K5E9): precisa dos LDOs 41 e 44 do PMIC | [CAMERAS.md](CAMERAS.md) |
+| Imagem das câmeras (quadro, ISP em software) e integração com o iOS | [CAMERAS.md](CAMERAS.md) |
 | 8 núcleos, widgets em branco, furo da câmera sobre o relógio | [ESTADO.md](ESTADO.md), [WIDGETS.md](WIDGETS.md) |
 
 ## Fora do escopo

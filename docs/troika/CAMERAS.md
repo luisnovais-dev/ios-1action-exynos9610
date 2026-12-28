@@ -28,6 +28,9 @@ A posição de cada um segue o campo `position` e o nome do nó no device tree; 
 
 ## Depois
 
+Por implementar (nada disto existe hoje):
+
+0. O sensor de profundidade (S5K5E9): ligar os LDOs 41 e 44 do PMIC (S2MPU09) antes de identificá-lo.
 1. CSIS, D-PHY e DMA do Exynos 9610 para um quadro RAW em memória. O estudo do Galaxy S9
    ([hakios.exynos_camera.c](../../core/drivers/camera/hakios.exynos_camera.c)) é o roteiro, mas é outro SoC
    (9810): endereços e domínios de energia precisam ser levantados de novo.
