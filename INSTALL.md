@@ -1,5 +1,7 @@
 # Installing the verified GLES BOOT
 
+> Galaxy S9+ only. For the Motorola One Action (this fork), see [docs/troika/INSTALACAO.md](docs/troika/INSTALACAO.md).
+
 Supported target: **Samsung Galaxy S9+ SM-G965F, star2lte, Exynos 9810**. The baseline firmware used was `G965FXXUHFVG4`. No Snapdragon target is supported.
 
 ## Required starting state

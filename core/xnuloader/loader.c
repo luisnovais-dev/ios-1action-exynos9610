@@ -1046,6 +1046,9 @@ static const struct platform platform_troika = {
 	.keep_out = {                    /* the live tree's reserved-memory */
 		{ 0xC0000000, 0x00080000, "seclog_mem" },
 		{ 0xE9400000, 0x00400000, "ABOX: abox_rmem" },
+		/* drivers/wifi/hakios.scsc.c: 16 MB shared with the Wi-Fi/Bluetooth chip and its guard word (free RAM in the
+		 * tree, whose wifibt_if has a size and no address; the A50 has this inside its larger abox_rmem) */
+		{ 0xEA400000, 0x01800000, "WLBT shared DRAM" },
 		{ 0xEC000000, 0x04000000, "bootloader_fb" },
 		{ 0xF0000000, 0x08A00000, "CP: modem_if" },
 		{ 0xF9000000, 0x02000000, "exynos snapshot and pstore" },

@@ -3,6 +3,10 @@
 What it takes to bring HakiOS to a phone that does not have it yet, in the order that works: first a repository and a
 configuration, then a boot with nothing of the phone's, then the drivers one at a time. Each step says how you know it is done.
 
+> **This page is the Qualcomm + UEFI path.** For a phone with neither (a boot shim in place of UEFI, started by the
+> vendor's own boot loader), follow [the step by step written from the Motorola One Action](../../../docs/troika/PORTAR.md)
+> (in Portuguese).
+
 > **Before you start.** A port runs from RAM and writes nothing by default, but you are working on a phone's hardware. Read
 > [What is written to the phone](../concepts/architecture.md#what-is-written-to-the-phone), keep a way back to Android
 > (`fastboot` and the stock images), and pull the phone's firmware before anything else.

@@ -110,11 +110,17 @@ void hakios_s6sy761_init(void) {}
 void hakios_melfas_mss100_init(void) {}
 #endif
 
+#ifndef HAKIOS_LM36923
+void hakios_lm36923_init(void) {}
+#endif
 #ifndef HAKIOS_HIMAX_TP
 void hakios_himax_tp_init(void) {}
 #endif
 #ifndef HAKIOS_MAX77705
 void hakios_max77705_init(void) {}
+#endif
+#ifndef HAKIOS_S2MU106
+void hakios_s2mu106_init(void) {}
 #endif
 #ifndef HAKIOS_SM5713
 void hakios_sm5713_init(void) {}
@@ -252,6 +258,8 @@ int hakios_psci_cpu_on_prepare(__unused int cpu, __unused uint32_t mpidr) { retu
 struct hakios_usb_glue;
 const struct hakios_usb_glue *hakios_usb_glue_exynos9810(void);
 const struct hakios_usb_glue *hakios_usb_glue_exynos9810(void) { return NULL; }     /* usb_gadget= then says there is no glue */
+const struct hakios_usb_glue *hakios_usb_glue_exynos9610(void);
+const struct hakios_usb_glue *hakios_usb_glue_exynos9610(void) { return NULL; }
 #endif
 
 #ifndef HAKIOS_UFS

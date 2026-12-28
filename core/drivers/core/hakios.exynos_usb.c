@@ -56,7 +56,17 @@
  * All of Samsung's kernel fork (Scion-Project/android_kernel_samsung_exynos9810, lineage-24.0, e5906667068e), GPL-2.0:
  * read for facts only, no code taken.
  *
- * Status: run on the phone since 1 November (usb_gadget=5 max77705_usbsw=1, the S9's default: the USB log and
+ * THE EXYNOS 9610 (Motorola One Action, troika; usb_gadget_soc=exynos9610). The same USB 2.0 link control (the dt's
+ * phy@131D0000, phy_version 0x300, common_block_disable = 1, is_not_vbus_pad = 1, use_io_for_ovc = 0), so the same
+ * sequence; what differs is in `soc9610` below: the DWC3 at 0x13200000 and USBCON at 0x131D0000 (the phone's dt), the
+ * PHY's isolation at PMU 0x11860000 + 0x704 bit 3 (the dt's pmu_mask 0x3 is a bit NUMBER: the BSP's probe does
+ * BIT(pmu_mask)), and the clocks in CMU_TOP (0x12100000) and CMU_USB (0x13030000, cmucal-sfr.c). Its PMIC is an
+ * S2MPU09: the supplies are neither read nor changed (usb_gadget_ldo does nothing). The dividers Android sets are not
+ * known: usb_gadget_clk=1 opens a shut gate and selects the user mux, and leaves mux and divider as the boot left them.
+ * The PMU is written only if the bit is not already set (the boot loader's fastboot had the port up). BSP facts from
+ * vizPilot/kernel_motorola_exynos9610 (twelve), GPL-2.0: read for facts only, no code taken. Not yet run on the phone.
+ *
+ * Status (the 9810's): run on the phone since 1 November (usb_gadget=5 max77705_usbsw=1, the S9's default: the USB log and
  * console); not in QEMU (which has no such PHY). Compiled in and out.
  */
 #include <stdarg.h>
@@ -73,30 +83,11 @@
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void delay(int usec);
 
-#define DWC3_PA                 0x10C00000u
 #define DWC3_SIZE               0x10000u
-#define USBCON_PA               0x11100000u
 #define USBCON_SIZE             0x1000u         /* the dt's 0x200, mapped as a page */
-#define PMU_PA                  0x14060000u
-#define PMU_USB_PHY             0x072Cu         /* bit 0: out of isolation */
-#define PMU_USB_DP_PHY          0x0704u
-#define PMU_ISOL_BIT            (1u << 0)
-#define CMU_TOP_PA              0x1A240000u
-#define TOP_MUX_USB30DRD        0x1060u
-#define TOP_DIV_USB30DRD        0x1858u
-#define TOP_GATE_USB30DRD       0x2064u
-#define CMU_FSYS0_PA            0x11000000u
-#define FSYS0_USER_MUX          0x01E0u         /* MUX_SEL bit 4: 0 OSCCLK, 1 CMU_TOP's CLKCMU_FSYS0_USB30DRD */
-#define FSYS0_REFCLK_GATE       0x206Cu
-#define FSYS0_QCH_CTRL          0x304Cu
-#define FSYS0_QCH_LINK          0x3050u
-#define FSYS0_QCH_DPPHY         0x3054u
-#define FSYS0_QCH_PCS           0x3058u
 #define GATE_MANUAL             (1u << 20)
 #define GATE_CG_VAL             (1u << 21)
 #define USER_MUX_SEL            (1u << 4)
-#define ANDROID_TOP_MUX         1u              /* DIV_PLL_SHARED0_DIV4 */
-#define ANDROID_TOP_DIV         7u
 
 /* USBCON (phy-exynos-usb3p1-reg.h) */
 #define CTRL_VER                0x00u
@@ -144,7 +135,39 @@ extern void delay(int usec);
 #define LDO_MODE_SHIFT          6
 #define LDO_MODE_MASK           0xC0u
 
-static vm_offset_t usbcon, pmu, top, fsys0;
+/* what differs between the two SoCs */
+struct exynos_usb_soc {
+	const char *name, *cmu_name;    /* cmu: the block with the controller's user mux (CMU_FSYS0, CMU_USB) */
+	uint32_t dwc3_pa, usbcon_pa;
+	uint32_t pmu_pa, pmu_phy, pmu_phy_bit, pmu_dp;          /* pmu_dp 0: none to report */
+	uint32_t top_pa, top_mux, top_div, top_gate;
+	uint32_t cmu_pa, user_mux, refclk_gate, qch[4];         /* user mux bit 4: 0 OSCCLK, 1 from CMU_TOP */
+	bool android_clk;       /* CMU_TOP's mux and divider as Android sets them are known */
+	uint32_t android_mux, android_div;
+	bool s2mps18;           /* the PHY's supplies are the S2MPS18's LDO9-14 */
+};
+
+static const struct exynos_usb_soc soc9810 = {
+	.name = "exynos9810", .cmu_name = "CMU_FSYS0",
+	.dwc3_pa = 0x10C00000u, .usbcon_pa = 0x11100000u,
+	.pmu_pa = 0x14060000u, .pmu_phy = 0x072Cu, .pmu_phy_bit = 1u << 0, .pmu_dp = 0x0704u,
+	.top_pa = 0x1A240000u, .top_mux = 0x1060u, .top_div = 0x1858u, .top_gate = 0x2064u,
+	.cmu_pa = 0x11000000u, .user_mux = 0x01E0u, .refclk_gate = 0x206Cu, .qch = { 0x304Cu, 0x3050u, 0x3054u, 0x3058u },
+	.android_clk = true, .android_mux = 1 /* DIV_PLL_SHARED0_DIV4 */, .android_div = 7,
+	.s2mps18 = true,
+};
+
+static const struct exynos_usb_soc soc9610 = {
+	.name = "exynos9610", .cmu_name = "CMU_USB",
+	.dwc3_pa = 0x13200000u, .usbcon_pa = 0x131D0000u,
+	.pmu_pa = 0x11860000u, .pmu_phy = 0x0704u, .pmu_phy_bit = 1u << 3,
+	.top_pa = 0x12100000u, .top_mux = 0x108Cu, .top_div = 0x1894u, .top_gate = 0x2098u,
+	.cmu_pa = 0x13030000u, .user_mux = 0x0140u, .refclk_gate = 0x2044u, .qch = { 0x3028u, 0x302Cu, 0x3030u, 0x3034u },
+};
+
+static const struct exynos_usb_soc *soc = &soc9810;     /* set by the glue asked for */
+static bool deisolated;                                 /* the PHY's isolation was lifted here, not by the boot */
+static vm_offset_t usbcon, pmu, top, cmu;
 static bool mapped;
 
 static inline uint32_t
@@ -166,12 +189,12 @@ map_all(usb_glue_say_t say)
 	if (mapped) {
 		return true;
 	}
-	pmu = ml_io_map(PMU_PA, 0x1000);
-	top = ml_io_map(CMU_TOP_PA, 0x4000);
-	fsys0 = ml_io_map(CMU_FSYS0_PA, 0x4000);
-	usbcon = ml_io_map(USBCON_PA, USBCON_SIZE);
-	if (pmu == 0 || top == 0 || fsys0 == 0 || usbcon == 0) {
-		say("usb: exynos9810: could not map the PMU, CMU_TOP, CMU_FSYS0 or USBCON\n");
+	pmu = ml_io_map(soc->pmu_pa, 0x1000);
+	top = ml_io_map(soc->top_pa, 0x4000);
+	cmu = ml_io_map(soc->cmu_pa, 0x4000);
+	usbcon = ml_io_map(soc->usbcon_pa, USBCON_SIZE);
+	if (pmu == 0 || top == 0 || cmu == 0 || usbcon == 0) {
+		say("usb: %s: could not map the PMU, CMU_TOP, %s or USBCON\n", soc->name, soc->cmu_name);
 		return false;
 	}
 	mapped = true;
@@ -185,10 +208,10 @@ say_usbcon(usb_glue_say_t say, const char *when)
 {
 	uint32_t test = rd(usbcon, HSP_TEST);
 
-	say("usb: exynos9810: USBCON %s: VER %08x LINK_CTRL %08x LINK_PORT %08x CLKRST %08x PWR %08x PMA %08x\n", when,
+	say("usb: %s: USBCON %s: VER %08x LINK_CTRL %08x LINK_PORT %08x CLKRST %08x PWR %08x PMA %08x\n", soc->name, when,
 	    rd(usbcon, CTRL_VER), rd(usbcon, LINK_CTRL), rd(usbcon, LINK_PORT), rd(usbcon, CLKRST), rd(usbcon, PWR),
 	    rd(usbcon, COMBO_PMA_CTRL));
-	say("usb: exynos9810: USBCON %s: UTMI %08x HSP %08x HSP_TUNE %08x HSP_TEST %08x (SIDDQ %u, line %s)\n", when,
+	say("usb: %s: USBCON %s: UTMI %08x HSP %08x HSP_TUNE %08x HSP_TEST %08x (SIDDQ %u, line %s)\n", soc->name, when,
 	    rd(usbcon, UTMI), rd(usbcon, HSP), rd(usbcon, HSP_TUNE), test, (test & HSP_TEST_SIDDQ) ? 1 : 0,
 	    linestates[HSP_TEST_LINESTATE(test)]);
 }
@@ -200,7 +223,7 @@ say_ldos(usb_glue_say_t say)
 	int n = 0;
 
 	if (!hakios_acpm_init(say)) {
-		say("usb: exynos9810: ACPM not usable: the S2MPS18's LDO9-14 not read\n");
+		say("usb: %s: ACPM not usable: the S2MPS18's LDO9-14 not read\n", soc->name);
 		return;
 	}
 	for (uint32_t i = 0; i < 6; i++) {
@@ -210,24 +233,24 @@ say_ldos(usb_glue_say_t say)
 		n += snprintf(line + n, sizeof(line) - (size_t)n, " L%u %s%02x(mode %u)", 9 + i, e ? "err " : "", v,
 		    (unsigned)(v >> LDO_MODE_SHIFT));
 	}
-	say("usb: exynos9810: S2MPS18 LDO9-14 CTRL:%s (mode 1 on with the AP, 3 Android's USB mode)\n", line);
+	say("usb: %s: S2MPS18 LDO9-14 CTRL:%s (mode 1 on with the AP, 3 Android's USB mode)\n", soc->name, line);
 }
 
 /* the clocks as the boot left them; true when the DWC3 and USBCON have a clock to be read with */
 static bool
 say_clocks(usb_glue_say_t say)
 {
-	uint32_t gate = rd(top, TOP_GATE_USB30DRD), mux = rd(top, TOP_MUX_USB30DRD), div = rd(top, TOP_DIV_USB30DRD);
-	uint32_t user = rd(fsys0, FSYS0_USER_MUX);
+	uint32_t gate = rd(top, soc->top_gate), mux = rd(top, soc->top_mux), div = rd(top, soc->top_div);
+	uint32_t user = rd(cmu, soc->user_mux);
 	bool top_shut = (gate & GATE_MANUAL) && !(gate & GATE_CG_VAL);
 	bool from_top = (user & USER_MUX_SEL) != 0;
 
-	say("usb: exynos9810: CMU_TOP CLKCMU_FSYS0_USB30DRD: mux %08x (select %u; Android 1), div %08x (ratio %u; Android 7), "
-	    "gate %08x (MANUAL %u CG_VAL %u)%s\n", mux, mux & 3, div, div & 0xf, gate, (gate & GATE_MANUAL) ? 1 : 0,
-	    (gate & GATE_CG_VAL) ? 1 : 0, top_shut ? ": SHUT" : "");
-	say("usb: exynos9810: CMU_FSYS0: user mux %08x (%s), REF_CLK gate %08x, QCH CTRL %08x LINK %08x DPPHY %08x PCS %08x\n",
-	    user, from_top ? "from CMU_TOP" : "OSCCLK", rd(fsys0, FSYS0_REFCLK_GATE), rd(fsys0, FSYS0_QCH_CTRL),
-	    rd(fsys0, FSYS0_QCH_LINK), rd(fsys0, FSYS0_QCH_DPPHY), rd(fsys0, FSYS0_QCH_PCS));
+	say("usb: %s: CMU_TOP USB30DRD: mux %08x (select %u), div %08x (ratio %u), gate %08x (MANUAL %u CG_VAL %u)%s\n",
+	    soc->name, mux, mux & 3, div, div & 0xf, gate, (gate & GATE_MANUAL) ? 1 : 0, (gate & GATE_CG_VAL) ? 1 : 0,
+	    top_shut ? ": SHUT" : "");
+	say("usb: %s: %s: user mux %08x (%s), REF_CLK gate %08x, QCH %08x %08x %08x %08x\n", soc->name, soc->cmu_name, user,
+	    from_top ? "from CMU_TOP" : "OSCCLK", rd(cmu, soc->refclk_gate), rd(cmu, soc->qch[0]), rd(cmu, soc->qch[1]),
+	    rd(cmu, soc->qch[2]), rd(cmu, soc->qch[3]));
 	return !(from_top && top_shut);
 }
 
@@ -237,14 +260,19 @@ exynos_look(usb_glue_say_t say, __unused uint32_t flags)
 	if (!map_all(say)) {
 		return false;
 	}
-	uint32_t iso = rd(pmu, PMU_USB_PHY), iso_dp = rd(pmu, PMU_USB_DP_PHY);
+	uint32_t iso = rd(pmu, soc->pmu_phy);
 
-	say("usb: exynos9810: PMU USB PHY %08x (%s), DP/SS PHY %08x (%s)\n", iso, (iso & PMU_ISOL_BIT) ? "out of isolation" : "isolated",
-	    iso_dp, (iso_dp & PMU_ISOL_BIT) ? "out of isolation" : "isolated");
+	say("usb: %s: PMU USB PHY +%#x %08x (%s)\n", soc->name, soc->pmu_phy, iso,
+	    (iso & soc->pmu_phy_bit) ? "out of isolation" : "isolated");
+	if (soc->pmu_dp != 0) {
+		say("usb: %s: PMU DP/SS PHY +%#x %08x\n", soc->name, soc->pmu_dp, rd(pmu, soc->pmu_dp));
+	}
 	bool readable = say_clocks(say);
-	say_ldos(say);
+	if (soc->s2mps18) {
+		say_ldos(say);
+	}
 	if (!readable) {
-		say("usb: exynos9810: the controller's clock is shut at CMU_TOP: USBCON and the DWC3 are not read (usb_gadget_clk=1 opens it)\n");
+		say("usb: %s: the controller's clock is shut at CMU_TOP: USBCON and the DWC3 are not read (usb_gadget_clk=1 opens it)\n", soc->name);
 		return false;
 	}
 	say_usbcon(say, "as the boot left it");
@@ -259,7 +287,7 @@ change(usb_glue_say_t say, const char *step, const char *name, uint32_t off, uin
 
 	wr(usbcon, off, want);
 	uint32_t after = rd(usbcon, off);
-	say("usb: exynos9810: 2%s: %s %08x -> %08x%s\n", step, name, before, after, after == want ? "" : " (NOT as written)");
+	say("usb: %s: 2%s: %s %08x -> %08x%s\n", soc->name, step, name, before, after, after == want ? "" : " (NOT as written)");
 	return after;
 }
 
@@ -270,53 +298,58 @@ exynos_phy_on(usb_glue_say_t say, uint32_t flags)
 		return ENXIO;
 	}
 
-	/* the clocks: open only what is shut, and only as Android sets it */
-	uint32_t gate = rd(top, TOP_GATE_USB30DRD), user = rd(fsys0, FSYS0_USER_MUX);
+	/* the clocks: open only what is shut, and only as Android sets it (where that is known) */
+	uint32_t gate = rd(top, soc->top_gate), user = rd(cmu, soc->user_mux);
 	if ((gate & GATE_MANUAL) && !(gate & GATE_CG_VAL)) {
 		if (!(flags & USB_GLUE_CLK)) {
-			say("usb: exynos9810: 2: CMU_TOP's USB30DRD gate is shut and usb_gadget_clk is not 1: stopping here\n");
+			say("usb: %s: 2: CMU_TOP's USB30DRD gate is shut and usb_gadget_clk is not 1: stopping here\n", soc->name);
 			return ENXIO;
 		}
-		uint32_t mux = rd(top, TOP_MUX_USB30DRD), div = rd(top, TOP_DIV_USB30DRD);
-		if ((mux & 3) != ANDROID_TOP_MUX) {
-			wr(top, TOP_MUX_USB30DRD, (mux & ~3u) | ANDROID_TOP_MUX);
+		uint32_t mux = rd(top, soc->top_mux), div = rd(top, soc->top_div);
+		if (soc->android_clk && (mux & 3) != soc->android_mux) {
+			wr(top, soc->top_mux, (mux & ~3u) | soc->android_mux);
 		}
-		if ((div & 0xf) != ANDROID_TOP_DIV) {
-			wr(top, TOP_DIV_USB30DRD, (div & ~0xfu) | ANDROID_TOP_DIV);
+		if (soc->android_clk && (div & 0xf) != soc->android_div) {
+			wr(top, soc->top_div, (div & ~0xfu) | soc->android_div);
 		}
-		wr(top, TOP_GATE_USB30DRD, gate | GATE_CG_VAL);
-		say("usb: exynos9810: 2: usb_gadget_clk=1: CMU_TOP mux %08x div %08x gate %08x\n", rd(top, TOP_MUX_USB30DRD),
-		    rd(top, TOP_DIV_USB30DRD), rd(top, TOP_GATE_USB30DRD));
-		if (!(rd(top, TOP_GATE_USB30DRD) & GATE_CG_VAL)) {
+		wr(top, soc->top_gate, gate | GATE_CG_VAL);
+		say("usb: %s: 2: usb_gadget_clk=1: CMU_TOP mux %08x div %08x gate %08x\n", soc->name, rd(top, soc->top_mux),
+		    rd(top, soc->top_div), rd(top, soc->top_gate));
+		if (!(rd(top, soc->top_gate) & GATE_CG_VAL)) {
 			return EIO;
 		}
 	}
 	if (!(user & USER_MUX_SEL) && (flags & USB_GLUE_CLK)) {
-		wr(fsys0, FSYS0_USER_MUX, user | USER_MUX_SEL);
+		wr(cmu, soc->user_mux, user | USER_MUX_SEL);
 		delay(10);
-		say("usb: exynos9810: 2: usb_gadget_clk=1: CMU_FSYS0 user mux %08x -> %08x (from CMU_TOP)\n", user, rd(fsys0, FSYS0_USER_MUX));
+		say("usb: %s: 2: usb_gadget_clk=1: %s user mux %08x -> %08x (from CMU_TOP)\n", soc->name, soc->cmu_name, user,
+		    rd(cmu, soc->user_mux));
 	}
 
 	/* the supplies: mode 3 (Android's while USB is up), only when asked, each read back */
-	if ((flags & USB_GLUE_LDO) && hakios_acpm_init(say)) {
+	if ((flags & USB_GLUE_LDO) && soc->s2mps18 && hakios_acpm_init(say)) {
 		for (uint32_t i = 0; i < 6; i++) {
 			uint8_t v = 0;
 
 			if (hakios_acpm_pmic_update(HAKIOS_ACPM_PMIC_PMIC, S2MPS18_L9CTRL + i, 3u << LDO_MODE_SHIFT, LDO_MODE_MASK) != 0 ||
 			    hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, S2MPS18_L9CTRL + i, &v) != 0) {
-				say("usb: exynos9810: 2: usb_gadget_ldo=1: LDO%u: ACPM failed\n", 9 + i);
+				say("usb: %s: 2: usb_gadget_ldo=1: LDO%u: ACPM failed\n", soc->name, 9 + i);
 				continue;
 			}
-			say("usb: exynos9810: 2: usb_gadget_ldo=1: LDO%u CTRL now %02x (mode %u)\n", 9 + i, v, (unsigned)(v >> LDO_MODE_SHIFT));
+			say("usb: %s: 2: usb_gadget_ldo=1: LDO%u CTRL now %02x (mode %u)\n", soc->name, 9 + i, v, (unsigned)(v >> LDO_MODE_SHIFT));
 		}
 	}
 
 	say_usbcon(say, "before");
 
-	/* a */
-	uint32_t iso = rd(pmu, PMU_USB_PHY);
-	wr(pmu, PMU_USB_PHY, iso | PMU_ISOL_BIT);
-	say("usb: exynos9810: 2a: PMU +0x72C %08x -> %08x (the PHY out of isolation)\n", iso, rd(pmu, PMU_USB_PHY));
+	/* a: written only when the boot left the PHY isolated */
+	uint32_t iso = rd(pmu, soc->pmu_phy);
+	if (!(iso & soc->pmu_phy_bit)) {
+		wr(pmu, soc->pmu_phy, iso | soc->pmu_phy_bit);
+		deisolated = true;
+	}
+	say("usb: %s: 2a: PMU +%#x %08x -> %08x (the PHY out of isolation)\n", soc->name, soc->pmu_phy, iso,
+	    rd(pmu, soc->pmu_phy));
 
 	/* b: the Q-channel workaround (phy-exynos-usb3p1.c exynos_cal_usbphy_q_ch(, 1)) */
 	uint32_t v = rd(usbcon, LINK_CTRL);
@@ -328,14 +361,14 @@ exynos_phy_on(usb_glue_say_t say, uint32_t flags)
 	v = rd(usbcon, LINK_CTRL) | LC_FORCE_QACT;
 	delay(500);
 	wr(usbcon, LINK_CTRL, v);
-	say("usb: exynos9810: 2b: LINK_CTRL %08x (Q-channel: QACT forced, its other sources off)\n", rd(usbcon, LINK_CTRL));
+	say("usb: %s: 2b: LINK_CTRL %08x (Q-channel: QACT forced, its other sources off)\n", soc->name, rd(usbcon, LINK_CTRL));
 
 	/* c: the link reset */
 	v = rd(usbcon, CLKRST);
 	wr(usbcon, CLKRST, v | CR_LINK_SW_RST);
 	delay(10);
 	wr(usbcon, CLKRST, v & ~CR_LINK_SW_RST);
-	say("usb: exynos9810: 2c: CLKRST %08x (LINK_SW_RST pulsed)\n", rd(usbcon, CLKRST));
+	say("usb: %s: 2c: CLKRST %08x (LINK_SW_RST pulsed)\n", soc->name, rd(usbcon, CLKRST));
 
 	change(say, "d", "CLKRST", CLKRST, CR_PHY_SW_RST | CR_PHY_RST_SEL, 0);                 /* d */
 	change(say, "e", "HSP_TEST", HSP_TEST, 0, HSP_TEST_SIDDQ);                             /* e */
@@ -374,21 +407,29 @@ exynos_phy_off(void)
 		return;
 	}
 	wr(usbcon, HSP_TEST, rd(usbcon, HSP_TEST) | HSP_TEST_SIDDQ);
-	wr(pmu, PMU_USB_PHY, rd(pmu, PMU_USB_PHY) & ~PMU_ISOL_BIT);
+	/* the 9810 isolates it again whatever the boot left; the 9610 only what was lifted here */
+	if (soc->s2mps18 || deisolated) {
+		wr(pmu, soc->pmu_phy, rd(pmu, soc->pmu_phy) & ~soc->pmu_phy_bit);
+	}
 }
 
-static const struct hakios_usb_glue exynos9810_glue = {
-	.name = "exynos9810",
-	.dwc3_pa = DWC3_PA,
-	.dwc3_size = DWC3_SIZE,
-	.look = exynos_look,
-	.phy_on = exynos_phy_on,
-	.phy_state = exynos_phy_state,
-	.phy_off = exynos_phy_off,
-};
+#define EXYNOS_GLUE(soc_name, pa) { \
+	.name = soc_name, .dwc3_pa = pa, .dwc3_size = DWC3_SIZE, \
+	.look = exynos_look, .phy_on = exynos_phy_on, .phy_state = exynos_phy_state, .phy_off = exynos_phy_off }
+
+static const struct hakios_usb_glue exynos9810_glue = EXYNOS_GLUE("exynos9810", 0x10C00000u);
+static const struct hakios_usb_glue exynos9610_glue = EXYNOS_GLUE("exynos9610", 0x13200000u);
 
 const struct hakios_usb_glue *
 hakios_usb_glue_exynos9810(void)
 {
+	soc = &soc9810;
 	return &exynos9810_glue;
+}
+
+const struct hakios_usb_glue *
+hakios_usb_glue_exynos9610(void)
+{
+	soc = &soc9610;
+	return &exynos9610_glue;
 }

@@ -9,6 +9,9 @@
  *   52     the number of fingers in the low nibble; 0xFF none
  *   53-54  the firmware's state
  *   55     makes the 56 bytes add up to 0 modulo 256
+ * On the phone some reads do not add up: the one kept was an empty report (bytes 4-54 0xFF, byte 55 0x37, the empty
+ * report's checksum) with the last finger's X and Y still in bytes 0-3. Such an "empty tail" is told apart here; what
+ * to do with it is the driver's choice.
  * A report of zeros adds up too, and is not one. 56 bytes of 0xEB, 0xEC or 0xED: the chip asks to be recovered (ESD).
  */
 #ifndef HAKIOS_HIMAX_REPORT_H
@@ -25,7 +28,10 @@ enum himax_result {
 	HIMAX_REPORT_ZERO,
 	HIMAX_REPORT_BAD_SUM,
 	HIMAX_REPORT_ESD,
+	HIMAX_REPORT_EMPTY_TAIL,                /* a wrong checksum, bytes 40-55 an empty report's */
 };
+
+#define HIMAX_EMPTY_SUM         0x37            /* byte 55 of a report of 55 bytes 0xFF */
 
 struct himax_fingers {
 	uint32_t down;                          /* one bit a finger */
@@ -50,7 +56,12 @@ himax_report_parse(const uint8_t *r, struct himax_fingers *f)
 		return HIMAX_REPORT_ZERO;
 	}
 	if ((sum & 0xff) != 0) {
-		return HIMAX_REPORT_BAD_SUM;
+		for (uint32_t i = 40; i < 55; i++) {
+			if (r[i] != 0xff) {
+				return HIMAX_REPORT_BAD_SUM;
+			}
+		}
+		return r[55] == HIMAX_EMPTY_SUM ? HIMAX_REPORT_EMPTY_TAIL : HIMAX_REPORT_BAD_SUM;
 	}
 	f->down = 0;
 	for (uint32_t i = 0; i < HIMAX_FINGERS; i++) {

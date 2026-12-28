@@ -1,6 +1,11 @@
 # Port de iOS para o Motorola One Action (troika) — estado da pesquisa
 
-Atualizado em 2026-12-27. Nada de iOS foi compilado nem gravado. O guia de root, TWRP e restauração fica fora do repositório (GUIA.md, local).
+Atualizado em 2026-12-27. O XNU chegou ao `hello` no aparelho, só pela RAM; o iOS em si ainda não foi iniciado.
+
+[PORTAR.md](PORTAR.md) (o que está provado e como portar) · [DECISOES.md](DECISOES.md) · [BOOT.md](BOOT.md) ·
+[CONTINUAR.md](CONTINUAR.md) · [GUIA.md](GUIA.md) (root e restauração)
+
+As seções abaixo são a pesquisa feita antes do primeiro boot.
 
 ## Objetivo
 Aparelho só de testes, sem dados: **perder o Android é aceitável**. Foco em desenvolvimento.
@@ -66,10 +71,6 @@ UEFI alternativo: vizPilot/edk2-troikane (só tela e shell, segundo o README).
 QEMU não tem máquina Exynos 9610 (só Exynos4210): drivers só se testam no aparelho.
 Darwin no QEMU pelo A50: Linux x86-64, ~12 GB, IPSW próprio. kernel/env.sh do HakiOS: para ARMv8.0, XNU_CPU_FLAGS vazio.
 
-## Mac
-M1, 8 GB RAM, **5,0 GB livres** (2026-12-27): não cabe compilar + IPSW. Liberar espaço antes.
-troika/firmware ocupa 2,1 GB (pacote de fábrica; manter ou mover para disco externo).
-
-## Ordem proposta
+## Ordem proposta na pesquisa
 0. Liberar disco. 1. Compilar o A50 sem mudanças. 2. Framebuffer/log, boot pela RAM.
-3. Armazenamento, toque, GPU, Wi-Fi. 4. Bateria, áudio.
+3. Armazenamento, toque, GPU, Wi-Fi. 4. Bateria, áudio. Onde cada item está: [PORTAR.md](PORTAR.md).

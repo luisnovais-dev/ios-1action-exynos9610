@@ -10,7 +10,7 @@ Where to start:
   out yourself.
 - [On the phone](getting-started/phone.md): the POCO X5 Pro 5G, in RAM with `fastboot boot`, back to Android with a reboot.
 - [Port a device](porting/index.md): a device is a repository of its own over the common one: a defconfig, a status file, its
-  drivers.
+  drivers. Without Qualcomm or UEFI: [the Motorola One Action's step by step](../../docs/troika/PORTAR.md) (in Portuguese).
 - [Installing beside Android](dual-boot.md): HakiOS as a second system on the POCO X5 Pro, a menu at every start, your data kept.
 - [U-Boot](u-boot.md): the loader started by U-Boot instead of Silicium's UEFI, from RAM, with nothing of the vendor's.
 - [Reference](reference/drivers.md): every driver, configuration symbol and boot argument, made from the source.
