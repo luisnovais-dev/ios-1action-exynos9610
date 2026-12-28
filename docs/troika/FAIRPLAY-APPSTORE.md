@@ -153,3 +153,22 @@ Enquanto essa decisão não existir, o trabalho nesta frente é só diagnóstico
 
 Nenhum passo grava nada no aparelho sem autorização específica, e os testes seguem pela RAM, um por vez,
 com hash e log, como o restante do projeto.
+
+## Como reaproveitar sem copiar
+
+Decisão do mantenedor, 2026-12-28: inspirar-se nos projetos existentes e fazer similar, mas não igual,
+referenciando para manter os créditos. Na prática, isso é o mesmo método já usado no driver de toque:
+aproveitam-se os fatos e a arquitetura, não a expressão do código alheio.
+
+- Fatos podem ser usados e citados: quais camadas existem, que daemon fala com qual serviço, que o login
+  aceita códigos gerados no aparelho, que o download passa pelo endpoint da Mac App Store ou do
+  Configurator e que aplicativo cifrado só abre com autorização importada. A fonte de cada fato fica
+  registrada neste documento e, quando virar código, no comentário do arquivo e no `NOTICE`/`SOURCES.md`.
+- Código GPL, como o do iAuth, não é copiado nem traduzido para dentro do fork, porque o kernel e os
+  drivers são APSL 2.0 e o restante é MIT. Estrutura, nomes, comentários e sequência de operações de um
+  arquivo GPL também não são reproduzidos: a implementação daqui nasce do comportamento observado e da
+  documentação, escrita do zero.
+- Componentes com licença compatível, como as ferramentas MIT citadas, só entram com a licença conferida
+  arquivo a arquivo e o crédito mantido, nunca pelo selo automático do GitHub.
+- Nenhum binário da Apple entra no repositório. O que o aparelho precisar, ele busca do IPSW do próprio
+  construtor ou dos servidores da Apple, como já acontece com a identidade do loader.
