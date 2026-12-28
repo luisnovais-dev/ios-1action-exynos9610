@@ -31,6 +31,7 @@ Código: `core/drivers/core/hakios.troika_cpu.c`.
 | `troika_cpu=1` | **só mede**. A cada 5 s (`troika_cpu_ms=`): MHz de cada núcleo, medido nele (cadeia de somas, uma por ciclo), uso, as duas PLLs e o sensor mais quente |
 | `troika_cpu=2 troika_pm_write=1` | também sobe os clusters: A73 a `troika_cpu_big=` (1768, padrão, ou 1898) e A53 a `troika_cpu_lit=` (1456, padrão, ou 1326) |
 | `troika_cpu=3 troika_pm_write=1` | **escalada até o máximo**, descrita abaixo |
+| `troika_cpu_sleep=1` (com `troika_cpu=2`) | **tela apagada**: A73 a 728 e A53 a 403 MHz |
 | `troika_cpu_temp=` | a partir deste valor (75; no máximo 80) os dois voltam ao clock do boot; sobem de novo 8 °C abaixo, no mínimo 10 s depois |
 
 Método: o do `cpu9610=` do A50 (mesmo SoC e PMIC), porque o `SET` pelo ACPM não muda nada sem o preparo do Linux. Primeiro
@@ -62,17 +63,26 @@ neste SoC (conhecimento geral, não conferido neste aparelho).
 Passar na escalada não basta para o uso diário: o clock ainda é fixo. Falta o clock por carga e a redução por
 temperatura em degraus.
 
+## Clock baixo com a tela apagada (`troika_cpu_sleep=1`)
+
+A cada 100 ms o driver pergunta `hakios_panel_is_on()` (branch da sessão de sono, [SONO.md](SONO.md)). Com a tela
+apagada os dois clusters vão a A73 728 e A53 403 MHz, os degraus baixos da tabela do chip; ao acender, voltam. **Só a
+frequência muda**: a tensão fica a do boot, sem escrita no PMIC. Assim não há tensão abaixo da de fábrica, e um reinício
+com a tela apagada não a herda. Baixar a tensão economizaria mais e fica para depois de medir.
+`troika_cpu_big=0 troika_cpu_lit=0` mantém o clock do boot com a tela acesa. Quanto isso poupa de bateria não foi medido.
+
 ## Testar (um boot por linha, nesta ordem)
 
 Só `fastboot boot`, aparelho na mão, frio. Imagens fora do git, em `imagens-troika/cpu/` (têm dados do aparelho).
 
 | # | Imagem | SHA-256 | Passa se |
 |---|---|---|---|
-| 1 | `cpu1-hello-medir.img` | `069b417e175ee85cc4ee68b18e9903ba6608a1a0e82928590116c8f51d2ad00b` | linhas `troika_cpu:` com cerca de 1053 nos A53 e 1456 nos A73, nos 7 núcleos |
-| 2 | `cpu2-hello-carga.img` (`hello_burn=7`) | `3d5b43e1826f9a4c52a89b63484a1a0f3f61a45e3d9ddfa93f99c669189d6a4b` | tensão lida igual à pedida, cerca de 1456 e 1768, abaixo de 75 °C, fim aos 96 s |
-| 2b | `cpu5-hello-escalada.img` (`troika_cpu=3`, cerca de 6 min; só depois de 1 e 2) | `54d91daf61402362b380fbe0bb9cad52de821374197b052ae7b9648bb8cc6d25` | anotar o último degrau `PASSED`, o trabalho e a temperatura |
-| 3 | `cpu3-ios-antes.img` (GPU com `mali_gov=1` até 338, `fps_log=1`, só mede) | `310f48ba5c3e96ddb67e91d1e0d0d564e0642355fffc320164f67f3c76cd2fc7` | tela inicial; guardar as linhas `fps:` |
-| 4 | `cpu4-ios-depois.img` (igual, com os clocks) | `4c94d47c4c06d564b3327b513edfe55f657099544f972db89b88d5f76a5d9f3e` | idem, sem pânico; comparar |
+| 1 | `cpu1-hello-medir.img` | `90addf59f2bb1c89aea060e07bf4ad217325b961ef820a8a2d6a74c6299b1456` | linhas `troika_cpu:` com cerca de 1053 nos A53 e 1456 nos A73, nos 7 núcleos |
+| 2 | `cpu2-hello-carga.img` (`hello_burn=7`) | `22c565b288e6bda50eb37f93343a7f42db0e86a0bec003c17a724479549ec3cf` | tensão lida igual à pedida, cerca de 1456 e 1768, abaixo de 75 °C, fim aos 96 s |
+| 2b | `cpu5-hello-escalada.img` (`troika_cpu=3`, cerca de 6 min; só depois de 1 e 2) | `8d86ab156bf363d95fcdb1e751eb38b81a6dc0850f3a0864a9c6f0ea7f904646` | anotar o último degrau `PASSED`, o trabalho e a temperatura |
+| 2c | `cpu6-ios-sono.img` (iOS, só o clock de tela apagada) | `1b06d4467acdadfba97df937da10b31d39299146764c42a9572c49220e1250c8` | power apaga: `screen off: A53 403 MHz` e `A73 728`; acende: volta a 1053 e 1456; o iOS responde |
+| 3 | `cpu3-ios-antes.img` (GPU com `mali_gov=1` até 338, `fps_log=1`, só mede) | `120974eaeca808a2e78d51521bb542592593d5ab71f584fc0e526658259050af` | tela inicial; guardar as linhas `fps:` |
+| 4 | `cpu4-ios-depois.img` (igual, com os clocks) | `45806c4a7057397e61b6322ee7d8a460b4d3586b76b8b69315bd65353a4b719b` | idem, sem pânico; comparar |
 
 Nos testes 3 e 4, o mesmo roteiro pela USB, com a porta em `P=$(ls /dev/cu.usbmodem*)`, 60 s depois da tela inicial,
 repetido 10 vezes: `echo "swipe u 1 300" > $P; sleep 3; echo "button home" > $P; sleep 3` (antes, `touch 614 710` para

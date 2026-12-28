@@ -11,6 +11,9 @@
  *               At troika_cpu_temp= degrees (75) both go back to what the boot loader left, and up again 8 degrees
  *               under it, not sooner than 10 s later. No temperature read: the boot clocks.
  *
+ * troika_cpu_sleep=1 (with troika_cpu=2): while iOS has the screen off (hakios_panel_is_on()), both clusters at the
+ *               fvmap's low rates (A73 728, A53 403 MHz), at the boot supply: no voltage goes under the boot's, and no
+ *               PMIC write. Looked at every 100 ms. troika_cpu_big=0 troika_cpu_lit=0 keeps the awake clocks too.
  * troika_cpu=3  the climb (needs troika_pm_write=1): every core computing and checking its own arithmetic, first at the
  *               boot clocks and then one step of the ladder below every troika_cpu_step_s= (30) seconds, up to
  *               troika_cpu_big= and troika_cpu_lit= (2704 and 2054, the fvmap's top). Each step says the clocks
@@ -32,6 +35,7 @@
 #include <machine/machine_routines.h>
 #include <IOKit/IOLib.h>
 #include <sys/hakios.exynos_acpm.h>
+#include <sys/hakios.input.h>
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void loader_log_line(const char *line);
@@ -480,7 +484,8 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 {
 	uint32_t level = 0, period_ms = 5000, hot_c = 75, big = 1768, lit = 1456, waited = 0, since = 0, step_s = 30;
 	uint64_t idle_before[CORES_MOST] = { 0 }, last = 0;
-	bool up = false, armed = false;
+	bool up = false, armed = false, asleep = false;
+	uint32_t sleep_on = 0;
 
 	PE_parse_boot_argn("troika_cpu", &level, sizeof(level));
 	PE_parse_boot_argn("troika_cpu_ms", &period_ms, sizeof(period_ms));
@@ -516,7 +521,14 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 			say("troika_cpu: climb: needs troika_pm_write=1 and ACPM\n");
 		}
 	}
-	if (level == 2 && hakios_acpm_init(say)) {
+	PE_parse_boot_argn("troika_cpu_sleep", &sleep_on, sizeof(sleep_on));
+	sleep_on = level == 2 && sleep_on == 1;
+	if (sleep_on) {
+		for (unsigned int i = 0; i < 2; i++) {
+			clusters[i].boot_con0 = rd(clusters[i].cmu, clusters[i].con0_off);
+		}
+	}
+	if (level == 2 && (big != 0 || lit != 0) && hakios_acpm_init(say)) {
 		for (unsigned int i = 0; i < 2; i++) {
 			const struct rate *table = i == 0 ? lit_rates : big_rates;
 			uint32_t asked = i == 0 ? lit : big;
@@ -532,10 +544,32 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 		}
 	}
 	for (;;) {
-		IOSleep(500);
-		waited += 500;
-		since += 500;
-		if (armed) {
+		IOSleep(100);
+		waited += 100;
+		since += 100;
+		if (sleep_on && asleep == hakios_panel_is_on()) {
+			asleep = !asleep;
+			if (asleep) {
+				if (up) {       /* by way of the boot clocks and supply */
+					for (unsigned int i = 0; i < 2; i++) {
+						if (clusters[i].rate != NULL) {
+							lower(&clusters[i]);
+						}
+					}
+					up = false;
+				}
+			}
+			for (unsigned int i = 0; i < 2; i++) {
+				/* 26 MHz * M / 4 / 2^S: A53 403 (M 248, S 2), A73 728 (M 224, S 1) */
+				uint32_t low = i == 0 ? 248u << 16 | 4u << 8 | 2 : 224u << 16 | 4u << 8 | 1;
+				bool ok = pll_set(&clusters[i], asleep ? low : clusters[i].boot_con0 & PLL_PMS);
+
+				say("troika_cpu: screen %s: %s %u MHz%s\n", asleep ? "off" : "on", clusters[i].name,
+				    pll_mhz(rd(clusters[i].cmu, clusters[i].con0_off)), ok ? "" : " (the PLL did not lock)");
+			}
+			since = 10000;          /* awake again: up at once if it is cool */
+		}
+		if (armed && !asleep) {
 			int mc = hakios_thermal_max_mc();
 
 			if (up && (mc <= 0 || mc >= (int)hot_c * 1000)) {
