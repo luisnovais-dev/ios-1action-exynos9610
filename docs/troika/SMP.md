@@ -19,7 +19,7 @@ Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
 - O núcleo 1 não fica retido pelo bootloader: ele entra nas ordens de 7 e 8 (`nucleos-7:39`, `nucleos-7:145`,
   `nucleos-8:60`), ao contrário do que o port do A50 assume para o A50.
 - O trampolim em 0xDA400000 é usado em todas (`smp-2:185`, `nucleos-4:145`, `nucleos-7:148`, `nucleos-8:64`). Sem
-  `psci_low` não foi testado.
+  `psci_low` o segundo núcleo não entrou (abaixo).
 - Os A53 secundários só entram perto dos 33 s: até ali há `1 of 2` (`smp-2:422`), `4 of 7` (`nucleos-7:487`) e
   `5 of 8` (`nucleos-8:420`) processadores.
 - Com `bootcpu` diferente de 0, o loader fica no núcleo 0, anota o progresso do kernel nos primeiros 24 s
@@ -27,6 +27,24 @@ Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
 - Com o kernel no núcleo 0 (`cpus=8 bootcpu=0`) o retorno também funciona (`nucleos-8:43`), passando o fim do
   sistema para o processador de boot (`nucleos-8:175`).
 - O log no ramoops sobrevive ao reinício por SWRESET (`nucleos-8:48` e os próprios arquivos).
+
+## Sem `psci_low` (`cpus=2 bootcpu=2`): o segundo núcleo não entra
+
+Uma execução, [log](logs/2026-12-28-psci-sem-low-console.log) (`sem-low:linha`).
+
+| | Sem `psci_low` | Com `psci_low` (`smp-2`) |
+|---|---|---|
+| `CPU_ON` do núcleo 1 | entrada `0x88344a000` (`sem-low:169`), resposta 0 (`sem-low:171`) | trampolim em 0xDA400000, resposta 0 |
+| Até onde o núcleo 1 chegou | só o estágio 1, "o firmware aceitou" (`sem-low:172`) | estágio 3, no escalonador (`smp-2:188`) |
+| Depois dos 33 s | `1 processors running` (`sem-low:463`), "no sign of it" (`sem-low:462`) | `2 processors running` (`smp-2:450`) |
+
+**Compatível com o EL3 guardar só 32 bits da entrada; não é prova.** Cortada, a entrada vira `0x8344a000`, que é RAM
+fora da que o XNU usa, e o núcleo executaria o que houver ali. O log mostra só que ele não chegou ao código C do
+kernel e não registrou exceção: não mostra para onde saltou. Outra falha do EL3 com entrada acima de 4 GB daria o
+mesmo log. Além disso, as duas imagens são de commits diferentes (`g565dfbcc` e `ged7015cc`). Para provar, um teste
+teria de pôr um marcador em `0x8344a000` antes do `CPU_ON` e ver o núcleo escrevê-lo (não escrito; conferir antes o
+que há nesse endereço). Na prática: **manter `psci_low`**. No fim da execução o núcleo 1 não pôde ser parado
+(`sem-low:230`); o reinício encerra.
 
 ## Carga e vigia (7 núcleos, `cpus=7 bootcpu=4`)
 

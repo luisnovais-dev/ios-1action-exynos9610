@@ -129,7 +129,7 @@ travamento) pode apagá-la; isso não foi testado. Sem `console-ramoops-0` com t
 ## Mais de um núcleo
 
 2, 4, 7 e 8 núcleos já partiram no aparelho: argumentos, resultados com o log de cada um e o que falta testar em
-[SMP.md](SMP.md). O `psci_low` vem do port do A50 e não foi testado no troika sem ele. Depois vêm as teclas ([TECLAS.md](TECLAS.md)) e o armazenamento, primeiro somente leitura
+[SMP.md](SMP.md). O `psci_low` vem do port do A50; sem ele o segundo núcleo não entrou no troika. Depois vêm as teclas ([TECLAS.md](TECLAS.md)) e o armazenamento, primeiro somente leitura
 ([UFS.md](UFS.md)).
 
 **Memória:** o XNU usa 2 GB (o banco de 0x880000000). Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e

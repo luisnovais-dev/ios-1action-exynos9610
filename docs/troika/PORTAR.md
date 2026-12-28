@@ -141,7 +141,8 @@ o que esperar linha a linha: [BOOT.md](BOOT.md). Câmera pronta; **nunca `fastbo
 
 - `psci_low=` (um trampolim em RAM livre abaixo de 4 GB): vem do port do A50, onde o EL3 da Samsung guarda só 32 bits
   da entrada do `CPU_ON` ([README do A50](../../core/devices/a50/README.md)). No troika funcionou **com** `psci_low`;
-  sem ele não foi testado, então não se sabe se o EL3 da Motorola tem o mesmo limite.
+  sem ele o segundo núcleo não entrou, embora o `CPU_ON` responda 0 ([log](logs/2026-12-28-psci-sem-low-console.log)).
+  Isso é compatível com o mesmo limite no EL3 da Motorola, sem prová-lo ([SMP.md](SMP.md)).
 - Visto no troika: o EL3 não entregou o `context_id` em `x0` ([log](logs/2026-12-27-smp-1-console.log),
   [DECISOES.md](DECISOES.md)).
 
