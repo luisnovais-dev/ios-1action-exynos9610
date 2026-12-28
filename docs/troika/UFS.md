@@ -27,10 +27,19 @@ sem link startup, sem mexer em PHY ou clocks. No fim, a lista de transferências
 `system_b` e `boot_b` **não** estão liberadas para o kernel: quem as grava é o instalador, pelo TWRP
 ([INSTALACAO.md](INSTALACAO.md)).
 
-Teste no computador dos itens 2 e 3: `core/tools/ufs-guard-test.sh`. Os itens 1, 4 e 5 não têm teste no computador.
+Teste no computador dos itens 2 e 3: `core/tools/ufs-guard-test.sh`. Os itens 1 e 4 também rodam no QEMU ([teste](#teste-no-qemu)).
 No aparelho, o item 1 apareceu nos testes A e B (`READ ONLY`) e os itens 2 a 4 no
 [autoteste de escrita](logs/2026-12-27-ufs-escrita-console.log); a escrita por `/dev/ufs_NOME` (item 5) não foi tentada.
 A lista de comandos também se testa sozinha a cada início (linha `whitelist tried ... as it should`).
+
+## Teste no QEMU
+
+`core/tools/ufs-qemu-test.py core/hakios-kernel` roda o driver do próprio kernel (o do troika serve) no `-device ufs`
+do QEMU, num disco com GPT e partições com os nomes do aparelho: somente leitura, APFS montado de `ufs_system_b`,
+escrita pedida em `persist`, `efs` e `system_b` (recusada), o autoteste de escrita, HFS+ em `/dev/ufs_userdata_data`
+em dois boots e o bench com 1 e 4 slots e buffers de 64 a 256 KB. Depois de cada execução, tudo fora de `userdata`
+tem de estar igual byte a byte. O QEMU não é o controlador do Exynos: não diz nada sobre velocidade, clocks ou o mapa
+de memória sem cache.
 
 ## Primeiro teste (somente leitura, só pela RAM)
 
@@ -137,8 +146,8 @@ Os testes usaram **1 slot de 64 KB** e moveram menos de 1 MB. O `read 0.0 MB/s` 
 leituras de 4 KB em 111 µs em média (3 amostras, [B](logs/2026-12-27-ufs-b-console.log)) e, no autoteste, 19
 requests com média de 183 µs e máximo de 441 µs ([escrita](logs/2026-12-27-ufs-escrita-console.log)).
 
-- **Medir antes de mudar.** `ufs_native_bench=1` só lê a partição `darwin`, que o troika não tem (`no darwin`).
-  Falta deixá-lo ler outra partição (somente leitura, por exemplo `system_b`).
+- **Medir antes de mudar.** `ufs_native_bench=1 ufs_native_bench_part=system_b` (o bench só lê; sem o segundo
+  argumento ele procura `darwin`, que o troika não tem).
 - **Uma mudança por imagem**, com `ufs_native_ro=1`: primeiro `ufs_native_slots=4` (o valor que o
   [A50](../../core/devices/a50/README.md) usa; no S9, dois requests em voo travaram um slot antes de o `UTRLCNR` ser
   tratado), depois `ufs_native_buffer=131072` e `262144` (o máximo: 64 entradas PRDT de 4 KB). A memória reservada de
@@ -165,8 +174,6 @@ Cada etapa depende da anterior. As duas primeiras gravam pelo TWRP ou não grava
    memória e segue: **conferir essa linha**. Rodar duas vezes e ver se um arquivo persiste.
 6. Só então reiniciar no meio de uma escrita, para ver o journal do HFS+ recuperar o volume.
 
-Antes do passo 5, corrigir o item 1 de [pendências no código](#pendências-no-código).
-
 ## O que ainda não foi exercitado
 
 - Montar APFS de `system_b`; o dispositivo `/dev/ufs_userdata_data`, o HFS+ sobre ele e o journal.
@@ -175,13 +182,19 @@ Antes do passo 5, corrigir o item 1 de [pendências no código](#pendências-no-
 - Mais de um slot, buffers maiores que 64 KB, leituras longas, carga sustentada e temperatura durante elas.
 - UFS com mais de um núcleo: os testes usaram `cpus=1`.
 - A escrita depois de um reboot: os blocos foram relidos na mesma execução e o conteúdo anterior foi devolvido.
-- `ufs_native_ref_fnv` depois de troca de slot. Ele cobre os blocos 0-1 da LUN 0, com o cabeçalho da GPT, que inclui o
-  CRC da tabela: se o bootloader regravar atributos de slot na GPT, o valor muda e o driver recusa o UFS (falha
-  segura, mas sem `/var`). Não sabemos se este bootloader faz isso; depois de trocar de slot, rodar `check-twrp`.
+- Os atributos da GPT depois de trocar de slot no aparelho (abaixo: pela análise, não mudam).
 
-## Pendências no código
+## Troca de slot e `ufs_native_ref_fnv`
 
-1. `ufs_own_init` aloca a tabela de partições com `Z_WAITOK` sem `Z_ZERO` (`hakios.ufs.c`), e `ufs_own_gpt` não
-   escreve o campo `flags` das partições. Nas execuções acima a memória veio zerada (as 42 partições apareceram), mas
-   nada garante: um `flags` com lixo esconderia a partição. Acrescentar `Z_ZERO`.
-2. Bench de leitura para o troika (acima).
+O `ufs_native_ref_fnv` cobre os blocos 0-1 da LUN 0, com o cabeçalho da GPT, que inclui o CRC da tabela. Pela análise
+estática do `bootloader_a` deste aparelho (desmontado no computador, nada gravado), **trocar de slot não regrava a
+GPT**:
+
+- o estado dos slots fica na partição `slotinfo` (dois registros `EXBC`, nos deslocamentos 0x800 e 0x810, com ativo,
+  bootável, bem-sucedido e tentativas);
+- `partition_switch_slots` (chamada no boot e por `set_active`) altera esses bytes em memória e chama
+  `save_slot_info`, que grava só essa partição (4 KB);
+- a função que grava a GPT (`gpt_create`) tem um único chamador no código, o caminho de gravação de PIT.
+
+Portanto o valor deve continuar o mesmo depois de uma troca de slot; muda se a tabela de partições for regravada. É
+análise estática (chamadas indiretas não são seguidas): se o driver disser `NOT THE SAME as`, rodar `check-twrp`.
