@@ -28,12 +28,11 @@ for f in "$STOCK" "$L" "$K" "$RD"; do
 	[ -f "$f" ] || { echo "mkimage.sh: $f is missing (make kernel, make loader-open hello)" >&2; exit 1; }
 done
 make -s -C devices/a50/soc/shim
-ARGS="$*"
-if [ -z "$ARGS" ]; then
-	grep -q '^CONFIG_DEVICE="troika"' .config 2>/dev/null || {
-		echo "mkimage.sh: .config is not the troika's: make troika_defconfig first, or give the boot-arguments" >&2; exit 1; }
-	ARGS=$(python3 tools/hakios-config.py args)
-fi
+# the defconfig's boot-arguments (the temperatures and the 95 degree stop among them), with the ones given here over
+# them by name: giving arguments never drops the defaults
+grep -q '^CONFIG_DEVICE="troika"' .config 2>/dev/null || {
+	echo "mkimage.sh: .config is not the troika's: make troika_defconfig first" >&2; exit 1; }
+ARGS=$(python3 tools/hakios-config.py args --with "$*")
 # every run: ARMv8.0 cores, the storage read only, the watchdog not armed (the shim stopped the boot loader's), the
 # panel's 55 Hz; PID 1 (userland/hello) stays 90 s so that the screen can be photographed
 # ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not

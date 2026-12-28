@@ -35,6 +35,7 @@ syscall6(long num, long a, long b, long c, long d, long e, long f)
 }
 
 #define SYS_exit    1
+#define SYS_fork    2
 #define SYS_write   4
 #define SYS_open    5
 #define SYS_getpid  20
@@ -106,9 +107,9 @@ show_int(int fd, const char *name)
 	}
 }
 
-/* hello_wait=N in the kernel's command line (kern.bootargs): N, or 0 */
+/* name=N in the kernel's command line (kern.bootargs): N, or 0 */
 static long
-wait_seconds(void)
+boot_number(const char *name)
 {
 	char args[700];
 	u64 size = sizeof(args);
@@ -118,15 +119,52 @@ wait_seconds(void)
 		return 0;
 	}
 	for (char *c = args; *c; c++) {
-		if (c[0] == 'h' && c[1] == 'e' && c[2] == 'l' && c[3] == 'l' && c[4] == 'o' && c[5] == '_' && c[6] == 'w' &&
-		    c[7] == 'a' && c[8] == 'i' && c[9] == 't' && c[10] == '=') {
-			for (c += 11; *c >= '0' && *c <= '9'; c++) {
+		unsigned i = 0;
+		while (name[i] && c[i] == name[i]) {
+			i++;
+		}
+		if (!name[i] && c[i] == '=' && (c == args || c[-1] == ' ')) {
+			for (c += i + 1; *c >= '0' && *c <= '9'; c++) {
 				n = n * 10 + (*c - '0');
 			}
 			return n;
 		}
 	}
 	return 0;
+}
+
+/*
+ * hello_burn=N: N more processes (64 at most) that only compute, so that the cores heat as under load. They end with
+ * the run: process 1's exit panics the kernel.
+ */
+static void
+burn(int fd, long n)
+{
+	long started = 0;
+
+	for (; started < n && started < 64; started++) {
+		register long x16 __asm__("x16") = SYS_fork;
+		register long x0 __asm__("x0") = 0;
+		register long x1 __asm__("x1") = 0;
+		long failed;
+
+		/* fork: x1 is 1 in the child; carry set on error */
+		__asm__ volatile ("svc #0x80\n\tcset %2, cs" : "+r" (x0), "+r" (x1), "=r" (failed) : "r" (x16) : "memory", "cc");
+		if (failed) {
+			break;
+		}
+		if (x1 == 1) {
+			__asm__ volatile (
+			    "1:\n"
+			    "fmla v0.4s, v1.4s, v2.4s\n"
+			    "fmla v3.4s, v4.4s, v5.4s\n"
+			    "madd x9, x9, x10, x11\n"
+			    "b 1b\n");
+		}
+	}
+	put(fd, "hello_burn: processes computing: ");
+	put_number(fd, started);
+	put(fd, "\n");
 }
 
 void
@@ -167,7 +205,11 @@ start(void)
 	 * hello_wait=N: stay N seconds, and say once in five how warm the SoC is. Process 1 is not supposed to exit (doing so
 	 * panics the kernel, which ends the test run), so this is also how a run is made to last.
 	 */
-	for (long second = 0, wait = wait_seconds(); second < wait; second++) {
+	long load = boot_number("hello_burn");
+	if (load > 0) {
+		burn(fd, load);
+	}
+	for (long second = 0, wait = boot_number("hello_wait"); second < wait; second++) {
 		long tv[2] = { 1, 0 };
 
 		syscall6(SYS_select, 0, 0, 0, 0, (long)tv, 0);
