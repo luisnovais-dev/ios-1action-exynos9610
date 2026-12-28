@@ -25,3 +25,18 @@ Imagens `imagens2/usb*.img`, pela RAM, `cpus=1`. Cabo no Mac o tempo todo.
 - Os três falharam no passo 3, com a suspensão do PHY SuperSpeed desligada. O passo 5 não foi repetido.
 - **Correção ao resultado anterior:** a escrita no PMU não pega (`+0x704 00000000 -> 00000000`), o PHY segue isolado.
 - O `status` da chamada SMC é igual ao número da função; parece não reconhecida pelo firmware (não confirmado).
+
+## Referência no TWRP, USB ativo (`configured`, high-speed), só leitura
+
+[regdump completo](logs/2026-12-28-twrp-dwc3-regdump.log).
+
+| Registrador | TWRP (funciona) | HakiOS |
+|---|---|---|
+| GCTL | `30c12004` | `00012004` (como o boot deixou) |
+| GUSB2PHYCFG | `00102440` | `00102400` (no passo 3) |
+| GUSB3PIPECTL | `110e0002` | `010c0002` (no passo 3) |
+
+- No TWRP o bit 17 de `GUSB3PIPECTL` (suspensão do PHY SuperSpeed) está **ligado** e o USB funciona: a hipótese de
+  que essa suspensão impede o comando fica enfraquecida.
+- Outras diferenças, não testadas: `GCTL` bits altos (`PWRDNSCALE`), bit 28 de `GUSB3PIPECTL`, bit 6 de `GUSB2PHYCFG`.
+- **PMU `0x11860704` e USBCON `0x131D0000` não foram lidos:** o kernel do TWRP não tem `/dev/mem` nem `devmem`.
