@@ -22,7 +22,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 |---|---|
 | Controle de brilho no iOS | não funciona: a imagem não liga o driver (`lcd_bl=3` e o conserto dos pinos estão fora da `main`) |
 | Ícone de carregando | leitura do cabo escrita (commit `d4b4d0b`, ainda fora da `main`), não testada |
-| `/var` persistente | hoje na RAM; exige gravar `userdata` (apaga os dados do Android) e consertar o instalador |
+| `/var` persistente | hoje na RAM; instalador corrigido e volume de dados gerado, [falta gravar `userdata` e testar](INSTALACAO.md#privatevar-persistente) |
 | GPU com clock variável | não existe; [o que falta](GPU-DVFS.md); `mali_climb` só compila |
 | Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |

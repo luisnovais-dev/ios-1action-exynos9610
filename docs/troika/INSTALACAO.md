@@ -12,7 +12,11 @@ O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galax
 O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md](BOOT.md), já rodados no
 aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); no aparelho, o kernel leu o UFS ([log](logs/2026-12-27-ufs-b-console.log)) e o autoteste de escrita passou ([log](logs/2026-12-27-ufs-escrita-console.log)); faltam montar os volumes e o painel.
 
-**2026-12-28: a gravação por `dd` via `exec-in` no TWRP falhou e precisa de correção ([IOS-BOOT.md](IOS-BOOT.md)).** A tabela é o levantamento anterior.
+**2026-12-28: a gravação por `dd` via `adb exec-in` no TWRP falhou** ([IOS-BOOT.md](IOS-BOOT.md): ali o `dd` recusa
+`conv=`, o `head -c` para em 2 GB e o fim do arquivo foi cortado). **Corrigido no código, ainda não usado no aparelho:**
+o instalador manda o arquivo em pedaços de 256 MiB por `adb push` para o `/tmp` (RAM), confere o hash de cada um no
+TWRP, grava com `dd` sem `conv=` e no fim relê a faixa inteira da flash e compara o SHA-256. Testado só com o `adb` de
+mentira (`installer/troika/tests/run-tests.sh`, 53 verificações). A tabela é o levantamento anterior.
 
 Levantamento (antes dos testes):
 
@@ -89,6 +93,9 @@ Entre no bootloader (`adb reboot bootloader`). Os passos marcados (fb) partem do
 
        bash $I $O manifest xnu-troika.img system.apfs dados/
 
+   Com `system_b` já gravado (hoje foi por `fastboot flash`), o sistema é opcional:
+   `bash $I $O manifest xnu-troika.img dados/`, e só o `userdata` do passo 5 é possível.
+
 5. **Sistema e dados** (tw: `bash $I $O --execute twrp`): `bash $I $O --execute system` e `bash $I $O --execute userdata`.
    **Daqui em diante o Android do aparelho está destruído.** Cada gravação é relida e conferida por SHA-256.
 6. **Imagem final pela RAM** (fb): `adb reboot bootloader`, `ramboot`, `confirm-ramboot`.
@@ -99,6 +106,25 @@ Entre no bootloader (`adb reboot bootloader`). Os passos marcados (fb) partem do
 A VERIFICAR no passo 8: o bootloader A/B pode contar tentativas e marcar o slot como não inicializável, já que
 o XNU não se declara "successful". Antes e depois, olhe `fastboot getvar all` (`slot-successful:b`,
 `slot-retry-count:b`, `slot-unbootable:b`).
+
+## `/private/var` persistente
+
+Plano, **ainda não feito no aparelho**. O volume de dados foi gerado no macOS em 2026-12-28 (`newfs_hfs`, `python3
+core/tools/mkdatavol.py --userdata 29046503 dados/ newfs_hfs`), remontado a partir dos dois trechos e aprovado pelo
+`fsck_hfs -fn`.
+
+1. Com uma imagem já confirmada pela RAM, gravar só o `userdata` (passos 2 e 5). **Apaga os dados do Android.**
+2. Imagem de boot do iOS com estes argumentos a mais (o `mkimage.sh` os põe por cima do `ufs_native_ro=1`):
+
+       ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0
+
+   O XNU guarda cerca de 607 caracteres: partir da imagem de 7 núcleos sem toque e conferir o que o `mkimage.sh`
+   imprime. `ramboot` precisa de `--allow-disk-write`.
+3. Primeiro boot: no log, `/private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots` e
+   `run 1 on this data volume, its first`. Se aparecer `a memory filesystem instead`, nada persiste.
+4. `echo return` pela USB e o mesmo `ramboot` de novo: `run 2 on this data volume` prova que o dado sobreviveu.
+
+Não iniciar o Android do outro slot depois disso: ele não reconhece o `userdata` e pode formatá-lo.
 
 ## Restaurar
 
@@ -127,5 +153,5 @@ modem, então é decisão sua, fora deste script.
 - `getvar unlocked`/`securestate` respondem como o script espera (se não, ele para sem gravar).
 - TWRP pela RAM enxerga `/dev/block/by-name/` e `userdata` está em `sda` (LUN 0).
 - Desmontagem de `userdata` no TWRP (dm/criptografia): o script recusa se continuar presa.
-- `adb exec-in` com 2,5 GB no TWRP (há releitura por hash; falha não passa em silêncio).
+- `adb push` de pedaços de 256 MiB para o `/tmp` do TWRP e a releitura final (falha não passa em silêncio).
 - Contagem de tentativas do slot, retorno ao recovery, painel, e tudo da tabela de código acima.

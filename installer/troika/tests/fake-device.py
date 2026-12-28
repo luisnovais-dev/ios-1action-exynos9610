@@ -31,7 +31,7 @@ def fastboot(args):
 def shell(cmd):
     """Roda o comando do aparelho no bash local, com os caminhos levados para dentro de $FAKE."""
     for old, new in (("/dev/block/by-name/", f"{FAKE}/by-name/"), ("/dev/block/sda bs", f"{FAKE}/lun0 bs"),
-                     ("/tmp/troika.rc", f"{FAKE}/rc"), ("/proc/mounts /proc/swaps", f"{FAKE}/mounts"),
+                     ("/tmp/troika.chunk", f"{FAKE}/chunk"), ("/proc/sys/vm/drop_caches", f"{FAKE}/drop_caches"), ("/proc/mounts /proc/swaps", f"{FAKE}/mounts"),
                      ("/sys/class/block/", f"{FAKE}/sys/")):
         cmd = cmd.replace(old, new)
     if cmd.startswith("readlink -f "):
@@ -45,7 +45,9 @@ def shell(cmd):
         return 0
     if "of=" in cmd:
         log("adb dd " + cmd.split("of=")[1].split()[0].rsplit("/", 1)[1])
-    prelude = "umount(){ :; }; "
+    # como no TWRP 3.7 do troika: o dd dali recusa conv=
+    prelude = 'umount(){ :; }; dd(){ case " $* " in *" conv="*) echo "dd: conv= disabled" >&2; return 1;; esac; command dd "$@" conv=notrunc; }; '
+
     return subprocess.run(["bash", "-c", prelude + cmd]).returncode
 
 
@@ -53,8 +55,15 @@ def adb(args):
     if args[0] == "get-state":
         print("recovery")
         return 0
+    if args[0] == "push":
+        shutil.copyfile(args[1], f"{FAKE}/chunk")
+        if os.environ.get("FAKE_TRUNCATE"):
+            os.truncate(f"{FAKE}/chunk", os.path.getsize(f"{FAKE}/chunk") // 2)
+        return 0
+    if args[0] != "shell" and args[0] != "exec-out":
+        sys.exit(f"adb de mentira: {args[0]} não é usado")
     rc = shell(args[1])
-    if args[0] == "exec-in" and os.environ.get("FAKE_CORRUPT"):
+    if os.environ.get("FAKE_CORRUPT") and "of=/dev/block/by-name/" in args[1]:
         target = args[1].split("of=")[1].split()[0].replace("/dev/block/by-name/", f"{FAKE}/by-name/")
         with open(target, "r+b") as f:
             f.write(b"corrompido")

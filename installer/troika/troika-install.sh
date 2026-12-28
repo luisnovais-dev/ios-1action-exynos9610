@@ -5,7 +5,7 @@
 #
 #   troika-install.sh [opções] <comando>
 #
-#   manifest BOOT.img [SYSTEM.apfs PASTA_USERDATA]   cria o manifesto (-m) a partir das imagens
+#   manifest BOOT.img [[SYSTEM.apfs] PASTA_USERDATA]   cria o manifesto (-m) a partir das imagens
 #   check            fastboot: produto, desbloqueio e slot
 #   twrp             fastboot boot do TWRP (só na RAM)
 #   check-twrp       TWRP: aparelho, partições, vbmeta; anota userdata e ufs_native_ref_fnv
@@ -25,6 +25,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ADB=${ADB:-adb}
 FASTBOOT=${FASTBOOT:-fastboot}
+CHUNK=${TROIKA_CHUNK:-268435456} # múltiplo de 4096; cabe no /tmp (RAM) do TWRP
 EXECUTE=0 MANIFEST=troika-build.conf FILES= SLOT=b STATE=troika-state DISK=
 
 die() { echo "erro: $*" >&2; exit 1; }
@@ -49,6 +50,9 @@ done
 [ $# -gt 0 ] || usage
 CMD=$1; shift
 case $SLOT in a|b) ;; *) die "--slot deve ser a ou b" ;; esac
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/troika-work.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
 
 # ---- aparelho ---------------------------------------------------------------
 # run: qualquer comando que toque no aparelho e mude alguma coisa passa por aqui.
@@ -118,27 +122,33 @@ writable() {
 	esac
 }
 
-# put PARTIÇÃO BLOCO_INICIAL BYTES SHA256 comando-que-emite-os-dados...
+# put PARTIÇÃO BLOCO_INICIAL ARQUIVO SHA256   (ARQUIVO .gz é descomprimido no computador)
+# Em pedaços: adb push para a RAM do TWRP, confere o hash lá, grava com dd e no fim relê tudo da flash.
+# Sem `adb exec-in`, `head -c` nem `dd conv=`: no TWRP 3.7 do troika isso truncava o arquivo (IOS-BOOT.md).
 put() {
-	local part=$1 seek=$2 bytes=$3 sha=$4 rc= got i
-	shift 4
+	local part=$1 seek=$2 src=$3 sha=$4 bytes got n rc i=0
 	writable "$part"
+	bytes=$(py len "$src")
+	[ $((bytes % 4096)) = 0 ] && [ "$bytes" -gt 0 ] || die "$src: $bytes bytes, não é múltiplo de 4096"
 	if [ "$EXECUTE" != 1 ]; then
-		say "[simulação] $* | adb exec-in dd of=$(node "$part") bs=4096 seek=$seek  ($bytes bytes), depois releria e conferiria $sha"
+		say "[simulação] gravaria $src em $(node "$part") bs=4096 seek=$seek ($bytes bytes), em pedaços de $CHUNK, e releria: $sha"
 		return 0
 	fi
-	ash_ 'rm -f /tmp/troika.rc' >/dev/null
-	"$@" | "$ADB" exec-in "dd of=$(node "$part") bs=4096 seek=$seek conv=notrunc,fsync 2>/dev/null; echo \$? > /tmp/troika.rc"
-	for i in $(seq 1 600); do # exec-in pode voltar antes do dd terminar
-		rc=$(ash_ 'cat /tmp/troika.rc 2>/dev/null')
-		[ -n "$rc" ] && break
-		sleep 1
+	while :; do
+		n=$(py chunk "$src" "$i" "$CHUNK" "$WORK/chunk")
+		[ "$n" -gt 0 ] || break
+		"$ADB" push "$WORK/chunk" /tmp/troika.chunk >/dev/null || die "adb push falhou. NÃO reinicie; repita ou restaure."
+		got=$(ash_ 'sha256sum /tmp/troika.chunk' | cut -d' ' -f1)
+		[ "$got" = "$(py sha256 "$WORK/chunk")" ] || die "o pedaço $i chegou diferente ao TWRP. NÃO reinicie; repita."
+		rc=$(ash_ "dd if=/tmp/troika.chunk of=$(node "$part") bs=4096 seek=$((seek + i * (CHUNK / 4096))) 2>/dev/null; echo \$?")
+		[ "$rc" = 0 ] || die "a gravação em $part falhou (dd: ${rc:-sem resposta}). NÃO reinicie; restaure."
+		i=$((i + 1))
+		say "$part: $((i * CHUNK < bytes ? i * CHUNK : bytes)) de $bytes bytes"
 	done
-	[ "$rc" = 0 ] || die "a gravação em $part falhou (dd: ${rc:-sem resposta}). NÃO reinicie; restaure."
-	ash_ 'sync' >/dev/null
+	ash_ 'rm -f /tmp/troika.chunk; sync; echo 3 > /proc/sys/vm/drop_caches' >/dev/null
 	got=$(ash_ "dd if=$(node "$part") bs=4096 skip=$seek count=$((bytes / 4096)) 2>/dev/null | sha256sum" | cut -d' ' -f1)
 	[ "$got" = "$sha" ] || die "releitura de $part difere. NÃO reinicie; restaure."
-	say "$part: gravado e conferido"
+	say "$part: gravado e conferido (sha256 $sha)"
 }
 
 backup_boot() {
@@ -182,7 +192,7 @@ need_fastboot_boot() { # need_fastboot_boot imagem
 
 case $CMD in
 manifest)
-	[ $# = 1 ] || [ $# = 3 ] || die "uso: manifest BOOT.img [SYSTEM.apfs PASTA_USERDATA]"
+	[ $# -ge 1 ] && [ $# -le 3 ] || die "uso: manifest BOOT.img [[SYSTEM.apfs] PASTA_USERDATA]"
 	py manifest "$MANIFEST" "$@"
 	say "manifesto: $MANIFEST"
 	;;
@@ -226,10 +236,10 @@ system)
 	img=$(py get "$MANIFEST" SYSTEM_IMG)
 	confirm "APAGAR system_$SLOT" "Isto destrói o Android do slot $SLOT."
 	[ "$EXECUTE" != 1 ] || unmounted "system_$SLOT"
-	put "system_$SLOT" 0 "$(py size "$img")" "$(py get "$MANIFEST" SYSTEM_SHA256)" cat "$img"
+	put "system_$SLOT" 0 "$img" "$(py get "$MANIFEST" SYSTEM_SHA256)"
 	;;
 userdata)
-	py verify "$MANIFEST" full disk-write
+	py verify "$MANIFEST" userdata disk-write
 	backups_ok; ramboot_seen; check_twrp
 	blocks=$(py get "$MANIFEST" USERDATA_BLOCKS)
 	if [ "$EXECUTE" = 1 ]; then
@@ -238,12 +248,10 @@ userdata)
 	fi
 	head=$(py get "$MANIFEST" USERDATA_HEAD)
 	tail_img=$(py get "$MANIFEST" USERDATA_TAIL)
-	head_bytes=$(gzip -dc "$head" | wc -c | tr -d ' ')
 	confirm "APAGAR userdata" "Isto apaga TODOS os dados do Android."
 	[ "$EXECUTE" != 1 ] || unmounted userdata
-	put userdata 0 "$head_bytes" "$(py get "$MANIFEST" USERDATA_HEAD_SHA256)" gzip -dc "$head"
-	put userdata "$(py get "$MANIFEST" USERDATA_TAIL_SEEK)" "$(py size "$tail_img")" \
-		"$(py get "$MANIFEST" USERDATA_TAIL_SHA256)" cat "$tail_img"
+	put userdata 0 "$head" "$(py get "$MANIFEST" USERDATA_HEAD_SHA256)"
+	put userdata "$(py get "$MANIFEST" USERDATA_TAIL_SEEK)" "$tail_img" "$(py get "$MANIFEST" USERDATA_TAIL_SHA256)"
 	;;
 boot)
 	py verify "$MANIFEST" boot $DISK
@@ -257,14 +265,13 @@ boot)
 	check_twrp
 	img=$(py get "$MANIFEST" BOOT_IMG)
 	bytes=$(py size "$img")
-	padded=$(mktemp "${TMPDIR:-/tmp}/troika-boot.XXXXXX")
-	trap 'rm -f "$padded"' EXIT
+	padded=$WORK/boot-padded.img
 	# a partição inteira (64 MiB): nada da imagem anterior sobra e a releitura é exata
 	cat "$img" > "$padded"
 	dd if=/dev/zero bs=1 count=0 seek=67108864 of="$padded" 2>/dev/null
 	confirm "GRAVAR boot_$SLOT" "XNU em boot_$SLOT ($bytes bytes). O outro slot fica como está."
 	backup_boot
-	put "boot_$SLOT" 0 67108864 "$(py sha256 "$padded")" cat "$padded"
+	put "boot_$SLOT" 0 "$padded" "$(py sha256 "$padded")"
 	say "Para iniciar, o slot ativo precisa ser $SLOT. O script não reinicia."
 	;;
 restore-boot)
@@ -278,7 +285,7 @@ restore-boot)
 	img=$FILES/$rel
 	confirm "GRAVAR boot_$SLOT" "Devolve $rel a boot_$SLOT."
 	backup_boot
-	put "boot_$SLOT" 0 "$(py size "$img")" "$(py sha256 "$img")" cat "$img"
+	put "boot_$SLOT" 0 "$img" "$(py sha256 "$img")"
 	;;
 restore-factory)
 	[ $# = 1 ] || die "uso: restore-factory PASTA_EXTRAIDA"
