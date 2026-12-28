@@ -3698,8 +3698,9 @@ scsc_start(uint32_t steps)
 	fw = scsc_file("mx140.bin", &fw_size);
 	ka = hakios_image_file("fw", "scsc_ka.bin", &ka_size, NULL);
 	if (fw == NULL || ka == NULL || fw_size < 256 || memcmp(fw + 8, "smxf", 4) != 0) {
-		say("scsc: 3: no fw/mx140.bin (%llu bytes) or fw/scsc_ka.bin (%llu) in the small image (../fw-scsc, "
-		    "tools/a50-scsc-ka.py)\n", fw_size, ka_size);
+		/* (each said apart: with scsc_conf= and no scsc_ka.bin, this is the test of the read from VENDOR) */
+		say("scsc: 3: not started, nothing of the chip written: mx140.bin %s (%llu bytes), fw/scsc_ka.bin %s\n",
+		    fw == NULL ? "not found" : "read", fw_size, ka == NULL ? "missing (tools/a50-scsc-ka.py)" : "read");
 		return;
 	}
 	entry = *(const uint32_t *)(fw + 40);

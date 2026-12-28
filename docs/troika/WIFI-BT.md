@@ -58,18 +58,36 @@ Mesma imagem com `scsc=2`. Depois de 20 s, liga o WLBT sem iniciar o processador
 `scsc: 2: the mailbox answers with WLBT powered`. Se travar, segure power: a imagem estava só na RAM. A palavra de
 guarda em 0xEBBFF000 evita repetir o passo se a RAM sobreviver ao reinício (não confirmado na Motorola).
 
-## O que ainda depende do armazenamento
+## Terceiro teste: `scsc=3` sem `scsc_ka.bin` (lê o firmware do `vendor`)
 
-| Passo | Precisa de |
+O armazenamento já lê no aparelho ([UFS.md](UFS.md), testes A e B), então este teste pode ser feito agora, também
+com a imagem `hello`. Precisa do seu `ufs_native_ref_fnv` (não commitar nem publicar a imagem nem o valor):
+
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-scsc3.img \
+        cpus=1 tmu9610=3 tmu_log=5 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR \
+        scsc_conf=leman_s620_troika_dualfem scsc=3
+    fastboot boot xnu-troika-scsc3.img
+
+O `mkimage.sh` acrescenta `ufs_native_ro=1`. O `scsc_conf=` precisa estar na linha, porque os argumentos dados
+substituem os do defconfig. Esperado, uns 20 s depois do início:
+
+| Linha | Significado |
 |---|---|
-| `scsc=1`, `scsc=2` | nada além do `hello` |
-| `scsc=3` a `5` (firmware, serviço WLAN, uma varredura) | `scsc_ka.bin` em `fw/` da imagem pequena; `mx140.bin` e `.hcf` em `fw/` **ou** no `vendor` (UFS testado, `ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ro=1`, [UFS.md](UFS.md)) |
-| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`userdata`/`system`) e a imagem pequena de `userland/build.sh` |
-| `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
+| `ext4: vendor: ...` e `ext4: vendor:/etc/wifi/mx140.bin: 1835952 bytes ...` | o driver leu o firmware do aparelho |
+| `scsc: 3: not started, nothing of the chip written: mx140.bin read (...), fw/scsc_ka.bin missing` | **objetivo**: parou antes de tocar no chip |
 
-A imagem `hello` não tem `fw/`: mesmo com o UFS funcionando, falta um lugar para o `scsc_ka.bin`, que não está no
-`vendor`. A leitura de `mx140.bin` e dos `.hcf` pelo `vendor` (`scsc_conf=`, já no `troika_defconfig`) também não foi
-testada. O `vendor` gravado pelo firmware é `vendor_a`; o driver procura `vendor`, `vendor_a`, `vendor_b`.
+O tamanho é o do firmware de fábrica; se o aparelho recebeu uma atualização, pode diferir. O driver procura
+`vendor`, `vendor_a`, `vendor_b`, nessa ordem, e portanto lê `vendor_a` mesmo com o slot b ativo.
+
+## O que ainda falta para cada passo
+
+| Passo | Situação |
+|---|---|
+| `scsc=1`, `scsc=2` | nada falta: `hello` |
+| `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
+| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | `scsc_ka.bin` em `fw/` de uma imagem pequena (APFS). O armazenamento não resolve: a imagem `hello` não tem `fw/`, e o arquivo não está no `vendor` |
+| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, mas o sistema ainda não foi gravado nem iniciado |
+| `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
