@@ -1,6 +1,7 @@
 # Drivers necessários para o Motorola One Action (troika)
 
-Análise estática de 2026-12-27 (device tree, fontes, `boot_stock.img`); nada testado no aparelho.
+Análise estática de 2026-12-27 (device tree, fontes, `boot_stock.img`). A tabela é o levantamento de antes dos testes: o
+que já foi visto no aparelho está em [PORTAR.md](PORTAR.md), "O que está provado".
 Caminhos relativos a `core/`. **K** = `vizPilot/kernel_motorola_exynos9610` (branch `twelve`), ainda não aberto:
 caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável, P2 recursos, P3 adiar.
 

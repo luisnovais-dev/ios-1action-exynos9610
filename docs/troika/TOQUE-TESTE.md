@@ -2,7 +2,7 @@
 
 Driver: `core/drivers/input/hakios.himax_tp.c` (plano em [TOQUE.md](TOQUE.md)). Em 2026-12-27 o kernel do troika
 compilou com ele e a interpretação dos 56 bytes passou no computador (`core/tools/himax-report-test.sh`).
-**Nada dele rodou no aparelho.**
+**No aparelho: a leitura funciona (etapa 5); a publicação (etapa 6) não foi testada.** Resultado no fim.
 
 ## Gerar e rodar
 Como em [BOOT.md](BOOT.md) (só pela RAM, nunca `fastboot flash`), com os boot-args do toque. Argumentos dados ao

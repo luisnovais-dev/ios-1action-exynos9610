@@ -1,4 +1,4 @@
-# Layout do ramoops conferido no aparelho (2026-12-27): **difere do BOOT.md**
+# Layout do ramoops conferido no aparelho (2026-12-27): **não é o `log_pstore`**
 
 `/sys/module/ramoops/parameters/*` é atualizado pelo `ramoops_probe` com os valores em uso. No TWRP 3.7.0 e no
 Android com root, iguais:

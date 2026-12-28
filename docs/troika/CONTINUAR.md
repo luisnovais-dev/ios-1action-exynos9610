@@ -1,6 +1,6 @@
 # Continuar em outra máquina
 
-Leia nesta ordem: este arquivo, [README.md](README.md) (pesquisa e hardware) e [GUIA.md](GUIA.md) (root e restauração).
+Para portar outro aparelho, comece em [PORTAR.md](PORTAR.md). Para retomar o troika, leia: este arquivo, [README.md](README.md) (pesquisa e hardware) e [GUIA.md](GUIA.md) (root e restauração).
 
 ## 1. Copiar à mão (nunca publicar)
 A pasta local `troika/` (~3,4 GB): firmware de fábrica, imagens de boot, TWRP, Magisk, backups das partições
@@ -31,17 +31,16 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
 | Teclas | gpa1-6 volume-, gpa1-5 volume+, gpa1-7 power |
 
 ## 5. Próximos passos
-1. Shim, loader e kernel adaptados e imagem gerada: rodar o primeiro `fastboot boot` de [BOOT.md](BOOT.md), sem gravar.
-   Não usar o instalador do A50 (INSTALL.md): é de outro aparelho. O do troika está em [INSTALACAO.md](INSTALACAO.md)
-   (ainda não usado no aparelho).
-2. Armazenamento, toque, GPU, Wi-Fi; depois bateria e áudio.
-3. Depois de armazenamento e toque: usar os 4 GB de RAM. O XNU usa só 2 GB (o banco alto, 0x880000000), porque só
-   aceita uma faixa contínua; não há argumento de boot que resolva. Os outros 2 GB estão em três pedaços abaixo de
-   4 GB (968, 512 e 499 MiB), separados do banco alto por um vão grande. Exige mudar o gerenciamento de memória
-   (pmap) do kernel. O A50 tem o mesmo limite.
+Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está provado".
 
-Não verificado: se o shim inicia pelo bootloader da Motorola, onde ele desenha no framebuffer, e se a
-imagem do sistema cabe em `system` (3 GB).
+1. Sistema iOS a partir do IPSW e `/private/var`. Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
+   troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
+2. Publicar o toque ao sistema; tela sem rasgo; GPU, Wi-Fi; depois bateria e áudio.
+3. Usar os 4 GB de RAM. O XNU usa só 2 GB (o banco alto, 0x880000000), porque só aceita uma faixa contínua; não há
+   argumento de boot que resolva. Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e 499 MiB). Exige mudar
+   o pmap do kernel. O A50 tem o mesmo limite.
+
+Não verificado: se a imagem do sistema cabe em `system` (3 GB).
 
 ## Referências
 - https://github.com/Scion-Project/scion-kernel e https://github.com/Scion-Project/scion-starlte

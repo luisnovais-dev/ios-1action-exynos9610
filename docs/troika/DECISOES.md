@@ -1,0 +1,46 @@
+# Decisões e tropeços do port do troika
+
+Registro de 2026-12-27, tirado dos documentos, logs e `git log`. Passo a passo resultante: [PORTAR.md](PORTAR.md).
+
+## Decisões
+
+| Escolha | Por quê | Alternativas deixadas |
+|---|---|---|
+| Base: [nespaces/ios-a50-exynos9610](https://github.com/nespaces/ios-a50-exynos9610), iOS 16.5 (20F66) | mesmo SoC; GIC, UFS, GPU e Wi-Fi no mesmo lugar | outros ports: tabela em [README.md](README.md) |
+| Shim próprio, sem UEFI | o A50 já fazia assim; o UEFI alternativo do troika só tinha tela e shell, segundo o README dele | [vizPilot/edk2-troikane](https://github.com/vizPilot/edk2-troikane) |
+| Análise estática antes de compilar | saber o que o A50 faria de errado nesta placa (framebuffer, log, pinos) | compilar e ver |
+| Sonda antes do XNU | separar "a imagem não roda" de "o kernel falhou" | ir direto ao kernel |
+| Só `fastboot boot` | nada gravado: segurar o power desfaz | gravar em um slot |
+| Primeiro boot com um núcleo, sem armazenamento, sem watchdog armado | menos causas possíveis; o bit do PMU do 9610 não foi conferido | tudo ligado |
+| Framebuffer do bootloader, sem inicializar o display | em modo vídeo, escrever na memória já aparece ([DISPLAY.md](DISPLAY.md)) | driver DECON/DSIM |
+| Reconhecer a placa pelo `model` | o `compatible` é igual ao do A50 | argumento de boot |
+| Toque escrito do zero, só de fatos | GPL é incompatível com a APSL 2.0 do diretório | portar o driver da Motorola |
+| UFS: somente leitura por padrão e lista de permissão | as listas herdadas não tinham as partições da Motorola | só lista de proibição |
+| Um teste por vez, hash e log registrados | saber qual mudança causou o quê | juntar testes |
+| Sessões paralelas, cada uma em um branch | drivers independentes avançam juntos | uma sessão só |
+| XNU com 2 GB de RAM | só aceita uma faixa contínua; juntar exige mudar o pmap | adiado |
+
+## O que falhou e como foi achado
+
+| Sintoma | Como foi achado | Causa | Saída |
+|---|---|---|---|
+| `fastboot boot` do TWRP: "Booting FAILED" | mensagem do fastboot | verificação do `vbmeta` ligada | desativá-la ([GUIA.md](GUIA.md)) |
+| análise inicial apontava outro painel | sysfs e `dmesg` no Android | o nó `nt36672a` do DT não é o painel montado (é o HX83112A) | ler o aparelho, não só o DT |
+| framebuffer "em 0xEC000000" | desmontagem do bootloader; confirmado pela sonda | 0xEC000000 é o início da reserva; o desenho começa em 0xED000000 | `TROIKA_FB_BASE` |
+| sonda reiniciava em cerca de 1 s | ela aparecia na tela por um instante; depois, foto do relatório | `CNTFRQ_EL0 = 0`: toda espera acabava na hora | 26 MHz do device tree ([SONDA.md](SONDA.md)) |
+| pstore sem texto da sonda | `/sys/module/ramoops/parameters` | o ramoops em uso é `log_pstore_user` (0xF9410000), não `log_pstore` | endereço corrigido no shim, loader e sonda ([RAMOOPS.md](RAMOOPS.md)); o log da primeira imagem não aparecia no TWRP |
+| logs fora do repositório | notado depois do primeiro boot | regra `*.log` do `.gitignore` | copiados e adicionados à mão (758c13e) |
+| 2 núcleos: `EARLY KERNEL EXCEPTION esr=96000021` | `elr` caía no `ldp [x0]` de `other_cpu_entry`, falha de alinhamento | o EL3 da Motorola não entrega o `context_id` em `x0` | endereço calculado pelo PC (ed142e8) |
+| temperatura `-273000` | log do primeiro boot | driver fora do defconfig, sem `tmu9610=`, e sem se registrar em `kern.hakios.thermal_*` | os três corrigidos (76c5845) |
+| UFS herdado podia escrever onde não devia | leitura do código, antes de qualquer teste | listas da Samsung; o modo próprio não respeitava `ufs_native_ro=1` | lista de permissão (365bae6) |
+| pinos do A50 perigosos no troika | cruzamento do DT com os drivers | gpa1-3 é reset do toque; gpa2-1 é IRQ do S2MU106 | drivers fora do defconfig |
+| compilação do A50 falha em máquina limpa | ao gerar a linha de base | `uuid-dev`, `SHELL=/bin/bash`, `LC_ALL=C` e outras | tabela em [BOOT.md](BOOT.md) |
+
+## Em aberto
+
+- Toque: 174 de 3154 leituras com checksum errado, todas nos primeiros 60 s; 18 ms por leitura.
+- Sensor de temperatura 1 dá leitura inválida (-242,5). Causa provável: o campo lido está no deslocamento errado
+  ([17:9], não [24:16]). Há correção no commit 0005faf, no branch da temperatura: **fora da `main` e não testada no
+  aparelho**.
+- O desligamento por software nunca foi visto disparar.
+- Nada foi medido sob carga.
