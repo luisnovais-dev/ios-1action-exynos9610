@@ -1,0 +1,180 @@
+--- a/meson.build	2026-12-28 13:07:06
++++ b/meson.build	2026-12-28 13:07:08
+@@ -1716,7 +1716,7 @@
+   # dependencies (such as vk-runtime) linking to it
+   dep_libdrm = null_dep
+ endif
+-if host_machine.system() == 'darwin' and (with_gallium_freedreno or with_gallium_panfrost)
++if host_machine.system() == 'darwin' and (with_gallium_freedreno or with_gallium_panfrost or with_panfrost_vk)
+   # No DRM on this system: freedreno's requests go to the kernel's driver through a stand-in
+   # for libdrm (src/hakios-drm, put there by Darwin on redwood's tools/mk-mesa.sh; its one
+   # source file is built with freedreno's drm layer, src/freedreno/drm, or, without freedreno,
+--- a/src/panfrost/vulkan/panvk_physical_device.c	2025-05-28 12:20:23
++++ b/src/panfrost/vulkan/panvk_physical_device.c	2026-12-28 13:07:08
+@@ -10,8 +10,14 @@
+  */
+ 
+ #include <sys/stat.h>
++#ifdef __APPLE__
++#include "util/os_misc.h"
++#else
+ #include <sys/sysinfo.h>
+-#include <sys/sysmacros.h>
++#endif
++#ifndef __APPLE__
++#include <sys/sysmacros.h>   /* (Darwin: major() and minor() are in sys/types.h) */
++#endif
+ 
+ #include "util/disk_cache.h"
+ #include "git_sha1.h"
+@@ -457,6 +463,11 @@
+    if (arch >= 10)
+       return VK_MAKE_API_VERSION(0, 1, 1, VK_HEADER_VERSION);
+ 
++#ifdef __APPLE__
++   /* metal2vulkan refuses below 1.2. NOT conformant: what it needs of 1.2 is still to be checked on the device. */
++   return VK_MAKE_API_VERSION(0, 1, 2, VK_HEADER_VERSION);
++#endif
++
+    return VK_MAKE_API_VERSION(0, 1, 0, VK_HEADER_VERSION);
+ }
+ 
+@@ -951,7 +962,12 @@
+    switch (arch) {
+    case 6:
+    case 7:
++#ifdef __APPLE__
++      /* the only GPU this build is for is a v6: Metal's plug-in cannot set the variable in every process */
++      if (0) {
++#else
+       if (!getenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER")) {
++#endif
+          result = panvk_errorf(instance, VK_ERROR_INCOMPATIBLE_DRIVER,
+                                "WARNING: panvk is not well-tested on v%d, "
+                                "pass PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 "
+@@ -1085,10 +1101,15 @@
+ static uint64_t
+ get_system_heap_size()
+ {
++#ifdef __APPLE__
++   uint64_t total_ram = 0;
++   os_get_total_physical_memory(&total_ram);
++#else
+    struct sysinfo info;
+    sysinfo(&info);
+ 
+    uint64_t total_ram = (uint64_t)info.totalram * info.mem_unit;
++#endif
+ 
+    /* We don't want to burn too much ram with the GPU.  If the user has 4GiB
+     * or less, we use at most half.  If they have more than 4GiB, we use 3/4.
+--- a/src/panfrost/lib/kmod/meson.build	2026-12-28 13:07:06
++++ b/src/panfrost/lib/kmod/meson.build	2026-12-28 13:07:08
+@@ -11,6 +11,11 @@
+   libpankmod_lib_files += files('../../../hakios-drm/hakios.drm.c')
+ endif
+ 
++if host_machine.system() == 'darwin' and with_panfrost_vk
++  # the virtual render node and the sync objects the Vulkan driver needs (tools/mk-panvk.sh puts them there)
++  libpankmod_lib_files += files('../../../hakios-drm/hakios-native-posix.c', '../../../hakios-drm/hakios-native-sync.c')
++endif
++
+ libpankmod_lib = static_library(
+   'pankmod_lib',
+   [libpankmod_lib_files],
+--- a/src/vulkan/wsi/meson.build	2025-05-28 12:20:23
++++ b/src/vulkan/wsi/meson.build	2026-12-28 13:07:08
+@@ -5,7 +5,7 @@
+ links_vulkan_wsi = []
+ platform_deps = []
+ 
+-if dep_libdrm.found()
++if dep_libdrm.found() and host_machine.system() != 'darwin'
+   files_vulkan_wsi += files('wsi_common_drm.c')
+ endif
+ 
+--- a/src/vulkan/runtime/vk_image.h	2025-05-28 12:20:23
++++ b/src/vulkan/runtime/vk_image.h	2026-12-28 13:07:08
+@@ -75,7 +75,7 @@
+    /* wsi_image_create_info::scanout */
+    bool wsi_legacy_scanout;
+ 
+-#if DETECT_OS_LINUX || DETECT_OS_BSD
++#if DETECT_OS_LINUX || DETECT_OS_BSD || DETECT_OS_APPLE
+    /* VK_EXT_drm_format_modifier
+     *
+     * Initialized by vk_image_create/init() to DRM_FORMAT_MOD_INVALID.  It's
+--- a/src/vulkan/runtime/vk_image.c	2025-05-28 12:20:23
++++ b/src/vulkan/runtime/vk_image.c	2026-12-28 13:07:08
+@@ -23,7 +23,7 @@
+ 
+ #include "vk_image.h"
+ 
+-#if DETECT_OS_LINUX || DETECT_OS_BSD
++#if DETECT_OS_LINUX || DETECT_OS_BSD || DETECT_OS_APPLE
+ #include <drm-uapi/drm_fourcc.h>
+ #endif
+ 
+@@ -96,7 +96,7 @@
+       vk_find_struct_const(pCreateInfo->pNext, WSI_IMAGE_CREATE_INFO_MESA);
+    image->wsi_legacy_scanout = wsi_info && wsi_info->scanout;
+ 
+-#if DETECT_OS_LINUX || DETECT_OS_BSD
++#if DETECT_OS_LINUX || DETECT_OS_BSD || DETECT_OS_APPLE
+    image->drm_format_mod = ((1ULL << 56) - 1) /* DRM_FORMAT_MOD_INVALID */;
+ #endif
+ 
+@@ -168,7 +168,7 @@
+    vk_object_free(device, alloc, image);
+ }
+ 
+-#if DETECT_OS_LINUX || DETECT_OS_BSD
++#if DETECT_OS_LINUX || DETECT_OS_BSD || DETECT_OS_APPLE
+ VKAPI_ATTR VkResult VKAPI_CALL
+ vk_common_GetImageDrmFormatModifierPropertiesEXT(UNUSED VkDevice device,
+                                                  VkImage _image,
+--- a/src/panfrost/vulkan/panvk_instance.c	2025-05-28 12:20:23
++++ b/src/panfrost/vulkan/panvk_instance.c	2026-12-28 13:07:08
+@@ -155,6 +155,7 @@
+ 
+    assert(pCreateInfo->sType == VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO);
+ 
++#ifndef __APPLE__
+    const struct build_id_note *note =
+       build_id_find_nhdr_for_addr(panvk_CreateInstance);
+    if (!note) {
+@@ -167,6 +168,7 @@
+       return panvk_errorf(NULL, VK_ERROR_INITIALIZATION_FAILED,
+                           "build-id too short.  It needs to be a SHA");
+    }
++#endif
+ 
+    pAllocator = pAllocator ?: vk_default_allocator();
+    instance = vk_zalloc(pAllocator, sizeof(*instance), 8,
+@@ -206,7 +208,12 @@
+    VG(VALGRIND_CREATE_MEMPOOL(instance, 0, false));
+ 
+    STATIC_ASSERT(sizeof(instance->driver_build_sha) == SHA1_DIGEST_LENGTH);
++#ifdef __APPLE__
++   /* no ELF build-id in a Mach-O: it keys the pipeline cache, which this build does not have */
++   memcpy(instance->driver_build_sha, "hakios-panvk-25.0.7.", SHA1_DIGEST_LENGTH);
++#else
+    memcpy(instance->driver_build_sha, build_id_data(note), SHA1_DIGEST_LENGTH);
++#endif
+ 
+    *pInstance = panvk_instance_to_handle(instance);
+ 
+--- a/src/panfrost/vulkan/meson.build	2025-05-28 12:20:23
++++ b/src/panfrost/vulkan/meson.build	2026-12-28 13:07:08
+@@ -202,7 +202,10 @@
+     idep_mesautil,
+   ],
+   c_args : [no_override_init_args, panvk_flags],
+-  link_args : [ld_args_bsymbolic, ld_args_gc_sections, ld_args_build_id],
++  # Mach-O: Mesa's tables name every entry point weakly, and the ones panvk does not write stay undefined
++  # (tools/mk-panvk.sh checks that nothing else does)
++  link_args : [ld_args_bsymbolic, ld_args_gc_sections, ld_args_build_id] +
++    (host_machine.system() == 'darwin' ? ['-Wl,-undefined,dynamic_lookup'] : []),
+   install : true,
+ )
+ 

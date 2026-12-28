@@ -32,6 +32,12 @@
 
 #include "xf86drm.h"
 #include "drm-uapi/panfrost_drm.h"
+#ifdef HAKIOS_NATIVE_SYNC
+/* the Vulkan build (tools/mk-panvk.sh): the sync objects are hakios-native-sync.c's, which never takes a fence
+ * that was not submitted for a signalled one */
+#include "hakios-native-sync.h"
+static int wait_job(uint64_t seq, int64_t deadline);
+#endif
 
 #define HAKIOS_GPU_SURFACE     0x7e            /* the request that is not Linux's (both services) */
 #define HAKIOS_GPU_DESCRIBE    0xffffffffu     /* ... asked only what the buffer would be like */
@@ -91,6 +97,9 @@ drmOpenWithType(const char *name, const char *busid, int type)
 	IOObjectRelease(service);
 	opened = wanted;
 	connection_fd = open("/dev/null", O_RDWR);
+#ifdef HAKIOS_NATIVE_SYNC
+	hakios_native_sync_set_wait(wait_job);
+#endif
 	return dup(connection_fd);
 }
 
@@ -162,6 +171,14 @@ drmIoctl(int fd, unsigned long request, void *arg)
 	int error;
 
 	(void)fd;
+#ifdef HAKIOS_NATIVE_SYNC
+	int handled;
+	int result = hakios_native_sync_ioctl(fd, request, arg, &handled);
+
+	if (handled) {
+		return result;
+	}
+#endif
 	if (opened == PANFROST && number == DRM_COMMAND_BASE + DRM_PANFROST_SUBMIT) {
 		error = submit(arg);
 	} else if (opened == PANFROST && number == DRM_COMMAND_BASE + DRM_PANFROST_WAIT_BO) {
@@ -369,7 +386,9 @@ wait_job(uint64_t seq, int64_t deadline)
 	return error;
 }
 
+#ifndef HAKIOS_NATIVE_SYNC
 static uint64_t *syncobj(uint32_t handle);
+#endif
 
 /*
  * A job chain to the GPU. Linux's driver gives back nothing and puts the job's fence into the sync
@@ -381,8 +400,21 @@ static uint64_t *syncobj(uint32_t handle);
 static int
 submit(struct drm_panfrost_submit *request)
 {
-	uint64_t chain = request->jc, seq, *fence;
+	uint64_t chain = request->jc, seq;
+#ifdef HAKIOS_NATIVE_SYNC
+	void *cookie;
+	int error = hakios_native_sync_prepare((const uint32_t *)(uintptr_t)request->in_syncs,
+	    request->in_sync_count, request->out_sync, &cookie);
+
+	if (error != 0) {
+		return error;
+	}
+	error = call(DRM_COMMAND_BASE + DRM_PANFROST_SUBMIT, request, sizeof(*request));
+	hakios_native_sync_publish(cookie, error, error ? 0 : request->jc);
+#else
+	uint64_t *fence;
 	int error = call(DRM_COMMAND_BASE + DRM_PANFROST_SUBMIT, request, sizeof(*request));
+#endif
 
 	if (error != 0) {
 		return error;
@@ -391,9 +423,11 @@ submit(struct drm_panfrost_submit *request)
 	request->jc = chain;
 	pthread_mutex_lock(&lock);
 	submitted = seq > submitted ? seq : submitted;
+#ifndef HAKIOS_NATIVE_SYNC
 	if (request->out_sync != 0 && (fence = syncobj(request->out_sync)) != NULL) {
 		*fence = seq;
 	}
+#endif
 	pthread_mutex_unlock(&lock);
 	return 0;
 }
@@ -416,6 +450,9 @@ wait_buffer(struct drm_panfrost_wait_bo *request)
 	return error;
 }
 
+#define NONE(name, ...) int name(__VA_ARGS__) { return none(); }
+
+#ifndef HAKIOS_NATIVE_SYNC
 /* ---- sync objects ---------------------------------------------------------------------------- */
 
 /*
@@ -631,9 +668,6 @@ drmSyncobjImportSyncFile(int fd, uint32_t handle, int sync_file_fd)
  * Buffers and sync objects as file descriptors of their own, for handing them to other programs and
  * drivers, and timelines (panthor's): none of that here.
  */
-#define NONE(name, ...) int name(__VA_ARGS__) { return none(); }
-NONE(drmPrimeHandleToFD, __attribute__((unused)) int fd, __attribute__((unused)) uint32_t handle,
-    __attribute__((unused)) uint32_t flags, __attribute__((unused)) int *prime_fd)
 NONE(drmSyncobjFDToHandle, __attribute__((unused)) int fd, __attribute__((unused)) int obj_fd,
     __attribute__((unused)) uint32_t *handle)
 NONE(drmSyncobjHandleToFD, __attribute__((unused)) int fd, __attribute__((unused)) uint32_t handle,
@@ -645,3 +679,7 @@ NONE(drmSyncobjTimelineWait, __attribute__((unused)) int fd, __attribute__((unus
 NONE(drmSyncobjTransfer, __attribute__((unused)) int fd, __attribute__((unused)) uint32_t dst_handle,
     __attribute__((unused)) uint64_t dst_point, __attribute__((unused)) uint32_t src_handle,
     __attribute__((unused)) uint64_t src_point, __attribute__((unused)) uint32_t flags)
+#endif
+
+NONE(drmPrimeHandleToFD, __attribute__((unused)) int fd, __attribute__((unused)) uint32_t handle,
+    __attribute__((unused)) uint32_t flags, __attribute__((unused)) int *prime_fd)
