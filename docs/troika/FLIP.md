@@ -35,6 +35,25 @@ Não confirmado: o chip; os deslocamentos 0x40 e 0x60 de `gpm2`/`gpm3` (só lido
 clock de entrada de 200 MHz. Se o chip estiver em modo "só PWM" (o painel gerando o PWM por DCS 51), o driver avisa
 no log e não escreve: o brilho teria de ir por DCS.
 
+## Qual é o chip: como ter certeza
+
+O kernel de fábrica (`boot_stock.img`) traz **os dois** drivers, `lm36923` e `sgm37603a`, com mensagens
+`lm36923 chip` e `sgm37603 chip`: a Motorola usa um ou outro, e o device tree não diz qual. Nenhum log salvo nas
+partições cita qualquer um dos dois. Fecha-se isso no aparelho com o **Android de fábrica rodando com root (Magisk)**,
+só leitura, de preferência logo depois de ligar (o `dmesg` gira):
+
+    adb shell su -c "dmesg | grep -iE 'lm36923|sgm37603'"
+    adb shell su -c "ls -l /sys/bus/i2c/drivers/*/*-0036"
+
+A segunda linha mostra qual driver ficou ligado ao endereço 0x36. Enquanto isso não for feito, **não usar
+`lcd_bl=3`**: se o chip for o SGM37603A, os registradores 0x18/0x19 podem significar outra coisa.
+
+## O que o primeiro teste não mostra
+
+Com o ramdisk `hello` nada desenha quadros novos, então não há swap nem flip. O teste confirma a sondagem do DECON
+(modo vídeo, janela, DMA, contador) e a reserva dos buffers, **mas não a ausência de rasgo**. Isso só se vê com
+interface gráfica (window server) desenhando com `fb_flip=1`.
+
 ## Primeiro teste (só pela RAM, `fastboot boot`, nunca `fastboot flash`)
 
 Como em [BOOT.md](BOOT.md). Os argumentos dados ao `mkimage.sh` **substituem** os do defconfig. A linha abaixo leva o
@@ -60,7 +79,7 @@ Se o probe disser `left alone`, guardar as linhas `exynos_dpu:` e não seguir.
 1. `fps_log=1 fb_flip=1 lcd_bl=2` (só se a etapa 1 mostrou USI 4 e pinos em 3). Comparar o dump com o LM36923:
    `0x10` com o bit 0 ligado, `0x1F` zero, `0x19` diferente de zero. Se o aparelho travar, é o clock do HSI2C: segurar
    o power.
-2. Só com o dump coerente: `lcd_bl=3 lcd_bl_level=60`, depois `lcd_bl_level=255`. A tela deve escurecer e voltar, sem
+2. Só com o chip confirmado como LM36923 e o dump coerente: `lcd_bl=3 lcd_bl_level=60`, depois `lcd_bl_level=255`. A tela deve escurecer e voltar, sem
    passar do brilho do bootloader.
 3. Com interface gráfica desenhando: `fb_flip=1 fps_log=1`. Confirmar ausência de rasgo, nenhum
    `a flip not taken in 100 ms`, e a linha `fps:` com no máximo 55 flips por segundo.
