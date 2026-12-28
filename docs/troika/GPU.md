@@ -42,6 +42,9 @@ Aparelho frio, carregado, na mão. Só `fastboot boot` (RAM), nunca `flash`.
 
 Os argumentos dados ao `mkimage.sh` substituem os do defconfig: por isso `tmu9610=3` vai junto. A linha
 `mkimage.sh: boot-args:` deve mostrar os três. Se faltar `loader.efi` ou `userland/hello`, ver [BOOT.md](BOOT.md).
+Os oito núcleos já passaram no aparelho, mas os testes da GPU ficam em um só (o padrão), para mudar uma coisa por
+vez. Se o `make kernel` falhar em `lldbmacros` com `'python': No such file or directory`, ponha no `PATH` um `python`
+apontando para o `python3`.
 
 O passo 1 lê o PMU e o CMU_G3D. Não escreve e não lê a GPU.
 
