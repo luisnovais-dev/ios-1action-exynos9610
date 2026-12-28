@@ -28,4 +28,4 @@ Iniciada por `fastboot boot`, slot `b` ([trecho do log](logs/2026-12-28-ios-bril
 O usuário mexeu no controle e **a tela escureceu e clareou** (observado).
 
 Não verificado: brilho automático (sem sensor de luz), tela apagada e reacesa, e a imagem com GPU (`ios3-7n-gl`).
-O log só registra as cinco primeiras mudanças de cada carga da ponte.
+O log do kernel mostra o controle indo de 2 a 255 (ele registra só as primeiras 64 escritas no serviço de tela).
