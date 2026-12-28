@@ -99,22 +99,47 @@ Ressalvas sobre o `scsc=2`:
 
 O `scsc=3` confere o tamanho do `mx140.bin`, não o conteúdo.
 
+## Quarto teste: `scsc=3` com o patch embutido (inicia o chip)
+
+A imagem `hello` não tem `fw/`, então o `scsc_ka.bin` pode ir dentro do kernel, por um cabeçalho fora do git:
+
+    cd core
+    tools/troika-scsc-fw.py /caminho/troika/firmware/XT2013-1_TROIKA_*.xml.zip \
+        --kernel /caminho/kernel_motorola_exynos9610 --embed
+    make troika_defconfig && LC_ALL=C make kernel
+
+O `--embed` grava `core/drivers/wifi/hakios.scsc_ka.h`. **O kernel e as imagens feitos com ele não podem ser
+distribuídos** (trazem código GPL da Samsung junto do XNU). Para voltar ao normal, apague o cabeçalho e recompile.
+
+Depois, o mesmo comando do terceiro teste. Este **é o primeiro que escreve no chip**: liga o WLBT, carrega o
+`mx140.bin` e inicia o processador dele. Só `fastboot boot`; se travar, segure power. Esperado no log:
+
+| Linha | Significado |
+|---|---|
+| `scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (58 words)` | o cabeçalho entrou |
+| `scsc: 3: the shared DRAM at 0xea400000 ...` e `mailbox ISSR0-3 ...; WLBT_START next` | memória e mailbox prontos |
+| `scsc: 3: CFG_REQ after N ms` | **objetivo**: o chip ligou e pediu a configuração |
+| `scsc: 3: no CFG_REQ in 1 s (...)` | não ligou; guarde os valores dessa linha |
+| `scsc: 3: configured (...)` e o que vier depois | o driver espera a resposta do firmware |
+
+Compilado em 2026-12-28, **ainda não testado no aparelho**.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
 |---|---|
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
-| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | `scsc_ka.bin` em `fw/` de uma imagem pequena (APFS). O armazenamento não resolve: a imagem `hello` não tem `fw/`, e o arquivo não está no `vendor` |
+| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, mas o sistema ainda não foi gravado nem iniciado |
 | `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
-- Iniciar o chip (`scsc=3` com `scsc_ka.bin`): falta levar o arquivo até o kernel sem a imagem APFS.
+- **Rodar o quarto teste** (`scsc=3` com o patch embutido) e anotar o resultado.
 - **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
   estar em `system_b`/`userdata` e iniciar.
-- `scsc=4` e `5` dependem disso: o `scsc_ka.bin` vai em `fw/` de uma imagem pequena (APFS), que a `hello` não é.
+- `scsc=4` e `5`: depois de o quarto teste passar, com o mesmo kernel.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
