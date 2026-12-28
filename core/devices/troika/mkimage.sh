@@ -32,7 +32,11 @@ make -s -C devices/a50/soc/shim
 # them by name: giving arguments never drops the defaults
 grep -q '^CONFIG_DEVICE="troika"' .config 2>/dev/null || {
 	echo "mkimage.sh: .config is not the troika's: make troika_defconfig first" >&2; exit 1; }
-ARGS=$(python3 tools/hakios-config.py args --with "$*")
+RUN="$*"
+# one core asked for and no core named: the kernel stays on the loader's own core, as every one-core run so far did
+# (the defconfig's bootcpu=4 would move it to an A73 under watch, which has not been tried with one core)
+case " $RUN " in *" bootcpu="*) ;; *" cpus=1 "*) RUN="$RUN bootcpu=0" ;; esac
+ARGS=$(python3 tools/hakios-config.py args --with "$RUN")
 # every run: ARMv8.0 cores, the storage read only, the watchdog not armed (the shim stopped the boot loader's), the
 # panel's 55 Hz; PID 1 (userland/hello) stays 90 s so that the screen can be photographed
 # ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not

@@ -55,10 +55,11 @@ slot ativo. A imagem de boot não é alterada.
 
 Cabeçalho (lidos pelo shim): `scion.fb=0xed000000,1080,2520,4320 scion.kick=0 scion.con=1`.
 
-Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2`, mais
+Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=7 bootcpu=4 psci_low=0xDA400000 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2`, mais
 `loader_return_after=120`. Temperatura: [TEMPERATURA.md](TEMPERATURA.md).
 
-- `cpus=1`: kernel no mesmo núcleo do loader, sem depender de PSCI. Se o kernel travar, ninguém reinicia: power.
+- `cpus=7 bootcpu=4`: o kernel começa num A73 e o loader vigia do núcleo 0 ([SMP.md](SMP.md)). Para um núcleo só:
+  `cpus=1 bootcpu=0` (aí, se o kernel travar, ninguém reinicia: power).
 - `wdt=0`: o loader não arma o watchdog (o bit dele no PMU do 9610 não foi conferido).
 - Nenhum `ufs=`/`ufs_native=`: o driver de armazenamento não toca no UFS ([UFS.md](UFS.md)).
 
