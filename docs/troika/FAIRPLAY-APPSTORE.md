@@ -125,6 +125,15 @@ chaves de autorização da conta sozinho.
 6. **iCloud.** Login é a parte fácil no relato mais completo; sincronização não está pronta nem lá, e push
    depende de identidade importada.
 
+## Limitação conhecida
+
+Nenhum projeto encontrado gera a autorização FairPlay no próprio aparelho Android. Sem Secure Enclave e sem
+certificado de fábrica, não há de onde ela sair: abrir aplicativo protegido depende de autorização
+importada de um aparelho Apple do dono, e o login e a loja, hoje, apresentam o aparelho à Apple como Mac ou
+Configurator, não como iPhone. A referência principal desta investigação passa a ser o iDroid com iAuth,
+que reduz a dependência do outro aparelho a essa importação única, à frente do ios-hyper; a limitação,
+porém, é a mesma nos dois e fica registrada como conhecida, não como detalhe a esconder.
+
 ## A tensão com o limite de método, para decidir antes de implementar
 
 A solução conhecida encosta no limite registrado no [ROTEIRO.md](ROTEIRO.md). Descrever-se à Apple como um
