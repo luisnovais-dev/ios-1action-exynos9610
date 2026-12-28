@@ -295,6 +295,9 @@ mali_fastmap	k
 mali_flush	k
 mali_gov	k
 mali_gov_frame	k
+mali_gov_max	k
+mali_gov_min	k
+mali_gov_temp	k
 mali_mhz	k
 mali_nap_us	k
 mali_peek	k
@@ -303,6 +306,7 @@ mali_soc	k
 mali_trace	k
 mali_troika	k
 mali_uv	k
+mali_uv_most	k
 max77705	k
 max77705_haptic	k
 max77705_ipclk	k
