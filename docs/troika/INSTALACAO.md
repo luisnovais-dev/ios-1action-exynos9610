@@ -9,7 +9,7 @@ O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galax
 ## O que falta antes do primeiro uso (código)
 
 O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md](BOOT.md), ainda não rodado no
-aparelho); faltam as listas de proteção do armazenamento e o painel. A tabela é o levantamento anterior.
+aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); faltam o teste delas no aparelho e o painel. A tabela é o levantamento anterior.
 
 Sem isto não há imagem do troika para instalar:
 
@@ -26,10 +26,10 @@ Sem isto não há imagem do troika para instalar:
 
 Argumentos de boot de partida para o armazenamento (**A VERIFICAR**), em vez dos nomes em maiúsculas do A50:
 
-    system_apfs=ufs_system_b  ufs_native_write=userdata  ufs_native_data=1  var_hfs=ufs_userdata_data
-    ufs_native=4  ufs_native_ref_fnv=<o que check-twrp mostrar>
+    system_apfs=ufs_system_b  ufs_native_ro=0  ufs_native_write=userdata  ufs_native_data=1  var_hfs=ufs_userdata_data
+    ufs_native=4  ufs_native_soc=exynos9610  ufs_native_ref_fnv=<o que check-twrp mostrar>
 
-`ufs_native_write` só depois de corrigir as listas de proteção; o instalador recusa essa imagem em `ramboot`
+`ufs_native_write` só depois do teste somente leitura ([UFS.md](UFS.md)); o instalador recusa essa imagem em `ramboot`
 e `boot` sem `--allow-disk-write`. Antes disso, `ufs_native_ro=1` e `/var` na RAM.
 
 Na linha de comando do **cabeçalho** (lida pelo shim), para o primeiro teste:

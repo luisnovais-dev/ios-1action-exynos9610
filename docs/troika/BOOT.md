@@ -61,7 +61,7 @@ Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1 tmu9
 
 - `cpus=1`: kernel no mesmo núcleo do loader, sem depender de PSCI. Se o kernel travar, ninguém reinicia: power.
 - `wdt=0`: o loader não arma o watchdog (o bit dele no PMU do 9610 não foi conferido).
-- Nenhum `ufs=`/`ufs_native=`: o driver de armazenamento não é nem compilado.
+- Nenhum `ufs=`/`ufs_native=`: o driver de armazenamento não toca no UFS ([UFS.md](UFS.md)).
 
 ## Ler o log no TWRP (/sys/fs/pstore)
 
@@ -148,8 +148,7 @@ trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50;
 | `THE KERNEL HUNG on core 2` | o loader percebeu o travamento; o log vem em seguida |
 | `core 2 did not start` / `was started but never arrived` | o `CPU_ON` do núcleo do kernel falhou |
 
-Depois: ler o log no TWRP, como acima. Só então teclas, e o armazenamento somente após corrigir as listas de "nunca
-gravar" ([DRIVERS.md](DRIVERS.md)).
+Depois: ler o log no TWRP, como acima. Só então teclas, e o armazenamento, primeiro somente leitura ([UFS.md](UFS.md)).
 
 **Memória:** o XNU usa 2 GB (o banco de 0x880000000). Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e
 499 MiB), e o XNU só aceita uma faixa contínua; juntá-los exige mudar o pmap do kernel. O A50 tem o mesmo limite.
