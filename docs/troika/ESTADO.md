@@ -20,6 +20,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 
 | O quê | Situação |
 |---|---|
+| Apagar a tela de verdade e bloqueio automático | drivers prontos, **não testados** ([SONO.md](SONO.md)) |
 | Controle de brilho no iOS | não funciona: a imagem não liga o driver (`lcd_bl=3` e o conserto dos pinos estão fora da `main`) |
 | Ícone de carregando | leitura do cabo escrita (commit `d4b4d0b`, ainda fora da `main`), não testada |
 | `/var` persistente | hoje na RAM; exige gravar `userdata` (apaga os dados do Android) e consertar o instalador |
