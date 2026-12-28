@@ -1,5 +1,7 @@
 # Energia e clocks no troika
 
+Clocks da CPU (medir e subir), escalonador e núcleos: [CPU.md](CPU.md).
+
 Estado em 2026-12-27: **níveis 1 a 4 passaram no aparelho** ([ENERGIA-RESULTADOS.md](ENERGIA-RESULTADOS.md)); escritas não testadas. Código em `core/drivers/core/hakios.troika_pm.c`.
 PMIC: S2MPU09 (`s2mpu09mfd` no device tree do aparelho, atrás do SPEEDY, que é do processador APM; fala-se com ele
 por ACPM, `drivers/core/hakios.exynos_acpm.c`).
