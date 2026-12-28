@@ -1,0 +1,18 @@
+# trecho filtrado do log USB: iOS com ram_banks=1 (imagem 414a2b19bec9c4b3557eeb5d6a8d575c598f9a2b12c04fc9fb17f9f37da291d3)
+Darwin 22.5.0 iPhone10,3
+memory 3602 MB, page size 16384, 7 cpu
+init: up to 32768 vnodes
+com.apple.xpc.launchd|2026-12-28 16:57:43.984903 (user/501/com.apple.SpringBoard [8]) <Notice>: Successfully spawned SpringBoard[8] because system support
+cpu_test: hw.ncpu 7, hw.activecpu 4, hw.physicalcpu 4, hw.logicalcpu 4
+cpu_test: hw.ncpu 7, hw.activecpu 7, hw.physicalcpu 7, hw.logicalcpu 7
+usb> return
+psci: cpu 1 ends the system: the return to the boot loader is the boot processor's to make
+--- loader_return() from 0xfffffff007444410, unslid 0xfffffff007444410 ---
+com.apple.xpc.launchd|2026-12-28 16:57:43.644089 <Notice>: boot-args = debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g01e74658 loader_return_after=600 epoch=<omitido> usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=7 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem s2mu106=1 exynos_keys=2 usb_gadget=5 bootcpu=4 psci_low=0xDA400000 himax=1 himax_div16=1 himax_scale=15 himax_lift=1 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=<omitido> system_apfs=ufs_system_b restart_to=fastboot ram_banks=1
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: 0=50.5 1=47.6 2=55.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 55.0
+a50_tmu: 0=48.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.6
+a50_tmu: 0=49.5 1=47.6 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+a50_tmu: 0=47.6 1=45.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.0
+com.apple.xpc.launchd|2026-12-28 16:58:53.133574 (pid/33/com.apple.iBooks.BooksWidget.7C774003-153A-479C-A1AB-318796999992 [143]) <Notice>: exited with exit reason (namespace: 7 code: 0x3) - XPC_EXIT_REASON_EXTENSION_CHECK_IN_TIMEOUT | extension check-in timeout
+com.apple.xpc.launchd|2026-12-28 17:01:42.579661 (user/501/UIKitApplication:com.apple.mobilesafari[94da][rb-legacy] [235]) <Notice>: exited with exit reason (namespace: 15 code: 0xdead10cc) - OS_REASON_RUNNINGBOARD | <RBSTerminateContext| domain:15 code:0xDEAD10CC explanation:[application<com.apple.mobilesafari>:235] was suspended with locked system files:

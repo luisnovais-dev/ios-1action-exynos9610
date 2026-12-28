@@ -72,8 +72,10 @@ APFS_WRITE_LEN	arg	apfs_write_len	Storage and APFS	k	hakios.apfs_check.c	how man
 APFS_WRITE_PATH	arg	apfs_write_path	Storage and APFS	k	hakios.apfs_check.c	the file in it, by path from the volume's root
 APPLOG	arg	applog	CPU, memory and boot	k	(patch)	
 APPLOG_NAME	arg	applog_name	CPU, memory and boot	k	(patch)	
+AUTOLOCK	arg	autolock	Touch and buttons	k	hakios.input.c	
 AUTOUNLOCK	arg	autounlock	User space	u	inject_sb.c	
 AVF_EXIT	arg	avf_exit	User space	k	1001-avf-psci-system-off.patch	
+AW8695	arg	aw8695	User space	k	hakios.aw8695.c	
 BACKLIGHT	arg	backlight	GPU and display	k	hakios.backlight.cpp	
 BATTERY	arg	battery	Audio and battery	kl	hakios.adsp.c,hakios.battery.c,hakios.scfb_battery.c,loader.c	
 BATTMGR	arg	battmgr	Audio and battery	k	hakios.adsp.c	every property once, for the log (which number is which on this phone's firmware)
@@ -167,9 +169,10 @@ FB_DIFF	arg	fb_diff	GPU and display	k	MiniIOMobileFramebuffer.cpp	which pixels o
 FB_DPP	arg	fb_dpp	GPU and display	k	MiniIOMobileFramebuffer.cpp,hakios.s6sy761.c	three buffers of the display's size (the iPhone's 1125 x 2436): a frame is copied into one, not scaled
 FB_FILTER	arg	fb_filter	GPU and display	k	MiniIOMobileFramebuffer.cpp	the picture is scaled to the panel nearest neighbour, as it once was
 FB_FLIP	arg	fb_flip	GPU and display	k	MiniIOMobileFramebuffer.cpp	
-FB_HZ	arg	fb_hz	GPU and display	k	MiniIOMobileFramebuffer.cpp	
+FB_HZ	arg	fb_hz	GPU and display	k	1524-troika-screen-off-vsync.patch,MiniIOMobileFramebuffer.cpp	
 FB_MEASURE	arg	fb_measure	GPU and display	k	MiniIOMobileFramebuffer.cpp	how often the panel is really refreshed
 FB_NATIVEUI	arg	fb_nativeui	GPU and display	ku	MiniIOMobileFramebuffer.cpp,display_native.c	
+FB_OFF_HZ	arg	fb_off_hz	User space	k	1524-troika-screen-off-vsync.patch	
 FB_PRI	arg	fb_pri	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 FB_QUEUE	arg	fb_queue	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 FB_ROWBUF	arg	fb_rowbuf	User space	k	1520-a50-exynos9610.patch	
@@ -256,6 +259,7 @@ HIMAX_PRI	arg	himax_pri	User space	k	hakios.himax_tp.c
 HIMAX_SCALE	arg	himax_scale	User space	k	hakios.himax_tp.c	
 HIMAX_STEPS	arg	himax_steps	User space	k	hakios.himax_tp.c	
 HIMAX_TRACE	arg	himax_trace	User space	k	hakios.himax_tp.c	
+HX83112A	arg	hx83112a	User space	k	hakios.hx83112a.c	
 IMMEDIATE_NMI	arg	immediate_NMI	User space	k	1509-m3-diag-and-pan-off.patch	
 IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all, as the kernel was before this driver
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	
@@ -391,6 +395,7 @@ S2MU106_CABLE	arg	s2mu106_cable	User space	k	hakios.s2mu106.c
 S2MU106_SCALE	arg	s2mu106_scale	User space	k	hakios.s2mu106.c	
 S2MU106_STEPS	arg	s2mu106_steps	User space	k	hakios.s2mu106.c	
 S2MU106_TEMP	arg	s2mu106_temp	User space	k	hakios.s2mu106.c	
+S2MU106_TORCH	arg	s2mu106_torch	User space	k	hakios.s2mu106_torch.c	
 S6SY761	arg	s6sy761	Touch and buttons	k	hakios.s6sy761.c	every address below belongs to this phone
 S6SY761_IPCLK	arg	s6sy761_ipclk	Touch and buttons	k	hakios.s6sy761.c	the HSI2C's input clock, if step 1 says it is not the 200 MHz both other drivers assume
 S6SY761_LDO	arg	s6sy761_ldo	Touch and buttons	k	hakios.s6sy761.c	
@@ -425,6 +430,7 @@ SHUB_MS	arg	shub_ms	Sensors	k	hakios.ssp.c	their period in ms (default 20; light
 SHUB_REQ_LEN	arg	shub_req_len	Sensors	k	hakios.ssp.c	
 SHUB_REQ_RPC	arg	shub_req_rpc	Sensors	k	hakios.ssp.c	
 SHUB_SENSORS	arg	shub_sensors	Sensors	k	hakios.ssp.c	
+SLEEP_WAKE_AFTER	arg	sleep_wake_after	User space	k	1525-psci-system-sleep.patch	
 SM5713	arg	sm5713	User space	k	hakios.sm5713.c	
 SM5713_SCALE	arg	sm5713_scale	User space	k	hakios.sm5713.c	
 SM5713_STEPS	arg	sm5713_steps	User space	k	hakios.sm5713.c	
@@ -457,6 +463,8 @@ SYSSLEEP	arg	syssleep	CPU, memory and boot	k	(patch)
 SYSTEM_APFS	arg	system_apfs	User space	u	init.c	the root is to be the big system image (userland/system.apfs, a RAM boot's md0) on /dev/DEV, read
 SYSTRACE	arg	systrace	CPU, memory and boot	k	(patch),user_exception_trace.c	
 SYSTRACE_NAME	arg	systrace_name	CPU, memory and boot	k	(patch)	
+TCAM	arg	tcam	User space	k	hakios.troika_cam.c	read only: the pins of the four sensors and the clocks' registers
+TCAM_MASK	arg	tcam_mask	User space	k	hakios.troika_cam.c	
 TFA9872	arg	tfa9872	User space	k	hakios.tfa9872.c	
 THERMAL_LOG	arg	thermal_log	Chip, thermal and PMIC	k	hakios.thermal.c	a summary line this often (0: only on a rise; 60)
 THERMAL_TM0	arg	thermal_tm0	Chip, thermal and PMIC	k	hakios.thermal.c	
@@ -480,8 +488,21 @@ TOUCH_LAT	arg	touch_lat	GPU and display	ku	MiniIOMobileFramebuffer.cpp,eagl.c,ha
 TOUCH_POLL_US	arg	touch_poll_us	Touch and buttons	k	hakios.goodix.c	
 TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports twice as often (Xiaomi's game mode; 240 otherwise)
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
+TROIKA_CPU	arg	troika_cpu	User space	k	hakios.a50_tmu.c,hakios.troika_cpu.c	meter only, nothing written: every troika_cpu_ms (5000) one line with each core's clock as measured on
+TROIKA_CPU_BIG	arg	troika_cpu_big	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_CORES	arg	troika_cpu_cores	User space	k	hakios.troika_cpu.c	only those kernel processors compute (0x11: cpu0, an A73, and cpu4, an A53)
+TROIKA_CPU_LIT	arg	troika_cpu_lit	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_MS	arg	troika_cpu_ms	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_SLEEP	arg	troika_cpu_sleep	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_STEP	arg	troika_cpu_step	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_STEP_S	arg	troika_cpu_step_s	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c	
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
-TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_pm.c	
+TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_cpu.c,hakios.troika_pm.c	
+TROIKA_SND	arg	troika_snd	User space	k	hakios.troika_snd.c	
+TSENS	arg	tsens	User space	k	hakios.troika_sensors.c	
+TSENS_FORCE	arg	tsens_force	User space	k	hakios.troika_sensors.c	go on although the hub seems to be running
+TSENS_NEAR	arg	tsens_near	User space	k	hakios.troika_sensors.c	
 UCACHE_TRAP	arg	ucache_trap	User space	k	1511-m3-user-cache-pou.patch	
 UFS_BENCH	arg	ufs_bench	Storage and APFS	k	hakios.ufs.c	what one request through the loader costs, by size
 UFS_CHECK	arg	ufs_check	Storage and APFS	k	hakios.ufs.c	

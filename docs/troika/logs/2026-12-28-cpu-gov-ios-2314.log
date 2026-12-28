@@ -1,0 +1,928 @@
+a50_tmu: 0=47.6 1=45.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.0
+troika_cpu: level 4; boot PLL A53 1053 MHz, A73 1456 MHz
+troika_cpu: governor: up to A53 1950 and A73 2314 MHz, the ceiling down from 75 C
+a50_tmu: 0=52.5 1=49.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=52.5 1=50.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=52.5 1=50.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+a50_tmu: 0=52.5 1=50.5 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+a50_tmu: 0=54.5 1=51.5 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+a50_tmu: 0=55.4 1=52.5 2=80.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 80.0
+a50_tmu: 0=56.4 1=52.5 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=55.4 1=52.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=55.4 1=52.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=55.4 1=52.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=55.4 1=53.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+a50_tmu: 0=55.4 1=52.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=56.4 1=53.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+troika_cpu: gov: hottest 80 C, ceiling 3, 3 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 1 0 14 7 0 28 0 0
+troika_cpu: 71 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2070 MHz 0% cpu1(A73) 2078 MHz 0% cpu2(A73) 2078 MHz 0% cpu3(A73) 2078 MHz 0%
+a50_tmu: 0=56.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=56.4 1=53.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=54.5 1=51.5 2=78.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 78.0
+a50_tmu: 0=56.4 1=53.5 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=56.4 1=53.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=56.4 1=53.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+troika_cpu: gov: hottest 80 C, ceiling 2, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 4 24 17 0 5 0 0
+troika_cpu: 62 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1889 MHz 61% cpu1(A73) 1896 MHz 60% cpu2(A73) 1896 MHz 53% cpu3(A73) 1896 MHz 56%
+a50_tmu: 0=56.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+a50_tmu: 0=56.4 1=54.5 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=57.4 1=54.5 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=56.4 1=54.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+a50_tmu: 0=56.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=57.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=57.4 1=54.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=58.4 1=55.4 2=78.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 78.0
+a50_tmu: 0=58.4 1=55.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=58.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=58.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+troika_cpu: gov: hottest 78 C, ceiling 2, 4 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 32 18 0 0 0 0
+troika_cpu: 69 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1892 MHz 91% cpu1(A73) 1896 MHz 92% cpu2(A73) 1896 MHz 98% cpu3(A73) 1896 MHz 91%
+a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=58.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=58.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=58.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+fps: cpu: the render thread 8823 us a frame, 8823 at most, 1 frames, on cpus 0x2; gpu 9508 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 2 (2 for the last swap, 0 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=55.4 1=53.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+troika_cpu: gov: hottest 74 C, ceiling 4, 3 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 1 31 18 0 0 0 0
+troika_cpu: 60 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1762 MHz 77% cpu1(A73) 1767 MHz 76% cpu2(A73) 1766 MHz 74% cpu3(A73) 1766 MHz 71%
+a50_tmu: 0=56.4 1=53.5 2=80.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 80.0
+a50_tmu: 0=56.4 1=54.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=56.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+a50_tmu: 0=56.4 1=53.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+a50_tmu: 0=54.5 1=51.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+troika_cpu: gov: hottest 80 C, ceiling 5, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 12 15 10 5 5 3 0 0
+troika_cpu: 60 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 49% cpu1(A73) 2078 MHz 42% cpu2(A73) 2078 MHz 37% cpu3(A73) 2078 MHz 29%
+a50_tmu: 0=52.5 1=50.5 2=55.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 55.0
+troika_cpu: gov: hottest 61 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 18 19 13 0 0 0 0 0
+troika_cpu: 56 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1889 MHz 40% cpu1(A73) 1896 MHz 42% cpu2(A73) 1896 MHz 25% cpu3(A73) 1896 MHz 20% cpu4(A53) 1050 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1052 MHz 0%
+a50_tmu: 0=52.5 1=50.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=52.5 1=50.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=53.5 1=50.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=53.5 1=51.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+troika_cpu: gov: hottest 70 C, ceiling 7, 10 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 12 20 7 0 3 8 0 0
+troika_cpu: 60 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 39% cpu1(A73) 2311 MHz 46% cpu2(A73) 2313 MHz 25% cpu3(A73) 2311 MHz 19% cpu4(A53) 1051 MHz 1% cpu5(A53) 1051 MHz 1% cpu6(A53) 1052 MHz 1%
+a50_tmu: 0=53.5 1=51.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=54.5 1=52.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+a50_tmu: 0=54.5 1=52.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=54.5 1=52.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=55.4 1=52.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=55.4 1=52.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+troika_cpu: gov: hottest 67 C, ceiling 7, 6 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 0 5 45 0 0
+troika_cpu: 65 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 39% cpu1(A73) 2311 MHz 42% cpu2(A73) 2311 MHz 20% cpu3(A73) 2313 MHz 15% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+a50_tmu: 0=55.4 1=52.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=55.4 1=52.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+a50_tmu: 0=54.5 1=52.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+troika_cpu: gov: hottest 66 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 1 19 30 0 0
+troika_cpu: 61 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 40% cpu1(A73) 2183 MHz 38% cpu2(A73) 2183 MHz 18% cpu3(A73) 2181 MHz 18% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1048 MHz 0%
+a50_tmu: 0=55.4 1=52.5 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=56.4 1=53.5 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+a50_tmu: 0=58.4 1=57.4 2=81.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 81.0
+a50_tmu: 0=59.4 1=58.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+troika_cpu: screen off
+a50_tmu: 0=58.4 1=57.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=57.4 1=56.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+fps: cpu: the render thread 3222 us a frame, 3222 at most, 1 frames, on cpus 0xc; gpu 9340 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 4 (1 for the last swap, 1 the one before, 2 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 81 C, ceiling 2, 11 switches; tenths of a second at A53 42 0 1 0 0 3 0, A73 0 0 5 16 11 14 0 0
+troika_cpu: 61 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 46% cpu1(A73) 726 MHz 58% cpu2(A73) 727 MHz 33% cpu3(A73) 727 MHz 28% cpu4(A53) 402 MHz 17% cpu5(A53) 402 MHz 17% cpu6(A53) 402 MHz 17%
+a50_tmu: 0=52.5 1=51.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+troika_cpu: gov: hottest 60 C, ceiling 7, 0 switches; tenths of a second at A53 0 0 0 0 0 0 0, A73 0 0 0 0 0 0 0 0
+troika_cpu: 55 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: gov: hottest 56 C, ceiling 7, 0 switches; tenths of a second at A53 0 0 0 0 0 0 0, A73 0 0 0 0 0 0 0 0
+troika_cpu: 55 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 401 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: screen on
+a50_tmu: 0=54.5 1=52.5 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=56.4 1=56.4 2=80.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 80.0
+a50_tmu: 0=58.4 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=57.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=57.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x2; gpu 18733 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 1 (0 for the last swap, 0 the one before, 1 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+troika_cpu: gov: hottest 80 C, ceiling 3, 6 switches; tenths of a second at A53 0 0 13 3 0 5 0, A73 0 0 13 3 0 5 0 0
+troika_cpu: 73 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2070 MHz 100% cpu1(A73) 2078 MHz 100% cpu2(A73) 2078 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1732 MHz 100% cpu5(A53) 1737 MHz 100% cpu6(A53) 1740 MHz 100%
+a50_tmu: 0=59.4 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=59.4 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=59.4 1=58.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+a50_tmu: 0=59.4 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=59.4 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 16194 us a frame, 19129 at most, 14 frames, on cpus 0x3c; gpu 24544 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 26208 us a frame, 53450 at most, 23 frames, on cpus 0x7f; gpu 26254 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (26 for the last swap, 25 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 13708 us a frame, 21310 at most, 13 frames, on cpus 0x7f; gpu 11236 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 37 (18 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=58.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+fps: cpu: the render thread 33092 us a frame, 46647 at most, 5 frames, on cpus 0x4d; gpu 46717 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: 71 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1886 MHz 100% cpu1(A73) 1888 MHz 100% cpu2(A73) 1888 MHz 100% cpu3(A73) 1896 MHz 100% cpu4(A53) 1620 MHz 100% cpu5(A53) 1632 MHz 100% cpu6(A53) 1636 MHz 100%
+fps: cpu: the render thread 42866 us a frame, 50940 at most, 2 frames, on cpus 0xe; gpu 15686 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 12440 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xd; gpu 11431 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 11863 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=58.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x17; gpu 11983 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 73 C, ceiling 2, 0 switches; tenths of a second at A53 0 0 50 0 0 0 0, A73 0 0 50 0 0 0 0 0
+troika_cpu: 71 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1886 MHz 100% cpu1(A73) 1896 MHz 100% cpu2(A73) 1895 MHz 100% cpu3(A73) 1895 MHz 100% cpu4(A53) 1633 MHz 100% cpu5(A53) 1636 MHz 100% cpu6(A53) 1636 MHz 100%
+fps: cpu: the render thread 37108 us a frame, 39260 at most, 2 frames, on cpus 0xf; gpu 15523 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=59.4 1=57.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 11308 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (9 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=60.4 1=58.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+fps: cpu: the render thread 22797 us a frame, 22797 at most, 1 frames, on cpus 0xf; gpu 11558 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=59.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+fps: cpu: the render thread 32906 us a frame, 32906 at most, 1 frames, on cpus 0xf; gpu 14005 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=59.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 46129 us a frame, 58701 at most, 3 frames, on cpus 0x1f; gpu 12381 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 78 C, ceiling 2, 6 switches; tenths of a second at A53 8 5 33 4 0 0 0, A73 0 0 40 10 0 0 0 0
+troika_cpu: 72 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1890 MHz 96% cpu1(A73) 1897 MHz 97% cpu2(A73) 1896 MHz 96% cpu3(A73) 1896 MHz 95% cpu4(A53) 1633 MHz 70% cpu5(A53) 1636 MHz 74% cpu6(A53) 1636 MHz 74%
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 9363 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 9417 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 9426 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 10404 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 16943 us a frame, 20175 at most, 2 frames, on cpus 0xb; gpu 10432 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 74 C, ceiling 2, 0 switches; tenths of a second at A53 0 0 50 0 0 0 0, A73 0 0 50 0 0 0 0 0
+troika_cpu: 72 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1892 MHz 99% cpu1(A73) 1896 MHz 99% cpu2(A73) 1896 MHz 99% cpu3(A73) 1896 MHz 99% cpu4(A53) 1635 MHz 91% cpu5(A53) 1635 MHz 91% cpu6(A53) 1637 MHz 91%
+fps: cpu: the render thread 27940 us a frame, 32139 at most, 2 frames, on cpus 0xf; gpu 12754 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=58.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=60.4 1=58.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+fps: cpu: the render thread 15118 us a frame, 15629 at most, 2 frames, on cpus 0xf; gpu 12658 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=57.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xd; gpu 9848 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 16125 us a frame, 21401 at most, 15 frames, on cpus 0x1f; gpu 15632 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 42 (21 for the last swap, 21 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=56.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 9994 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 74 C, ceiling 5, 9 switches; tenths of a second at A53 27 5 18 0 0 0 0, A73 5 5 28 7 5 0 0 0
+troika_cpu: 59 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1886 MHz 62% cpu1(A73) 1896 MHz 57% cpu2(A73) 1896 MHz 57% cpu3(A73) 1893 MHz 47% cpu4(A53) 1047 MHz 26% cpu5(A53) 1052 MHz 26% cpu6(A53) 1051 MHz 26%
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 10018 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xd; gpu 9999 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xd; gpu 9514 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=55.4 1=52.5 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+a50_tmu: 0=56.4 1=54.5 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xb; gpu 9596 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=57.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=58.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=58.4 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x17; gpu 12385 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 81 C, ceiling 2, 7 switches; tenths of a second at A53 36 0 11 0 0 3 0, A73 27 5 14 0 0 4 0 0
+troika_cpu: 69 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1890 MHz 55% cpu1(A73) 1896 MHz 53% cpu2(A73) 1896 MHz 52% cpu3(A73) 1896 MHz 40% cpu4(A53) 1633 MHz 29% cpu5(A53) 1635 MHz 29% cpu6(A53) 1636 MHz 29%
+a50_tmu: 0=59.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 12414 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xb; gpu 12370 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xb; gpu 12327 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=58.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=60.4 1=58.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xb; gpu 13095 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=58.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xb; gpu 11729 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 77 C, ceiling 2, 13 switches; tenths of a second at A53 0 10 35 5 0 0 0, A73 0 0 42 8 0 0 0 0
+troika_cpu: 70 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1890 MHz 99% cpu1(A73) 1896 MHz 98% cpu2(A73) 1896 MHz 98% cpu3(A73) 1896 MHz 97% cpu4(A53) 1635 MHz 49% cpu5(A53) 1636 MHz 52% cpu6(A53) 1636 MHz 55%
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xb; gpu 12296 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x7; gpu 12285 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x1f; gpu 12294 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xe; gpu 12338 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=58.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 25544 us a frame, 37858 at most, 10 frames, on cpus 0x3e; gpu 13394 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 35 (17 for the last swap, 18 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 72 C, ceiling 2, 6 switches; tenths of a second at A53 2 22 26 0 0 0 0, A73 0 0 50 0 0 0 0 0
+troika_cpu: 71 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1888 MHz 99% cpu1(A73) 1896 MHz 99% cpu2(A73) 1896 MHz 99% cpu3(A73) 1892 MHz 97% cpu4(A53) 1633 MHz 51% cpu5(A53) 1636 MHz 54% cpu6(A53) 1636 MHz 59%
+fps: cpu: the render thread 25996 us a frame, 41265 at most, 34 frames, on cpus 0x7d; gpu 13846 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 69 (35 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 26160 us a frame, 35505 at most, 9 frames, on cpus 0x7e; gpu 13153 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 28 (14 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x3; gpu 71052 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (4 for the last swap, 5 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 40633 us a frame, 56797 at most, 7 frames, on cpus 0x2f; gpu 54147 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (9 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=62.3 1=60.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 22196 us a frame, 70919 at most, 24 frames, on cpus 0x7f; gpu 25825 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 50 (26 for the last swap, 24 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: 72 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1885 MHz 99% cpu1(A73) 1896 MHz 99% cpu2(A73) 1896 MHz 99% cpu3(A73) 1896 MHz 99% cpu4(A53) 1634 MHz 95% cpu5(A53) 1636 MHz 96% cpu6(A53) 1637 MHz 99%
+fps: cpu: the render thread 9311 us a frame, 11198 at most, 7 frames, on cpus 0x3b; gpu 19189 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 17 (8 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=62.3 1=60.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=62.3 1=60.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+fps: cpu: the render thread 40545 us a frame, 64680 at most, 13 frames, on cpus 0x3f; gpu 51877 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 41136 us a frame, 61479 at most, 23 frames, on cpus 0x7f; gpu 43010 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 46 (23 for the last swap, 23 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 41158 us a frame, 62301 at most, 22 frames, on cpus 0x7f; gpu 38362 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 44 (22 for the last swap, 22 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=62.3 1=60.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+fps: cpu: the render thread 37265 us a frame, 55240 at most, 24 frames, on cpus 0x7f; gpu 35644 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 48 (24 for the last swap, 24 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 76 C, ceiling 2, 0 switches; tenths of a second at A53 0 0 50 0 0 0 0, A73 0 0 50 0 0 0 0 0
+troika_cpu: 72 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1867 MHz 100% cpu1(A73) 1892 MHz 100% cpu2(A73) 1895 MHz 100% cpu3(A73) 1896 MHz 100% cpu4(A53) 1634 MHz 100% cpu5(A53) 1635 MHz 100% cpu6(A53) 1634 MHz 100%
+fps: cpu: the render thread 36692 us a frame, 48398 at most, 18 frames, on cpus 0x7f; gpu 45856 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 40 (20 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=63.3 1=60.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=63.3 1=60.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+fps: cpu: the render thread 39066 us a frame, 57255 at most, 7 frames, on cpus 0x1f; gpu 95075 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 22 (11 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=63.3 1=60.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=63.3 1=60.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 40207 us a frame, 50773 at most, 4 frames, on cpus 0x23; gpu 44338 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=62.3 1=59.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+fps: cpu: the render thread 29801 us a frame, 48947 at most, 9 frames, on cpus 0x7b; gpu 42464 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 32 (16 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=59.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+fps: cpu: the render thread 22100 us a frame, 44776 at most, 33 frames, on cpus 0x7f; gpu 11954 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 69 (35 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 76 C, ceiling 2, 4 switches; tenths of a second at A53 0 27 23 0 0 0 0, A73 0 27 23 0 0 0 0 0
+troika_cpu: 68 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1892 MHz 99% cpu1(A73) 1882 MHz 99% cpu2(A73) 1890 MHz 99% cpu3(A73) 1890 MHz 99% cpu4(A53) 1632 MHz 99% cpu5(A53) 1636 MHz 99% cpu6(A53) 1636 MHz 99%
+a50_tmu: 0=61.3 1=59.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 27123 us a frame, 57536 at most, 24 frames, on cpus 0x7f; gpu 29802 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (25 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 31884 us a frame, 41051 at most, 22 frames, on cpus 0x7f; gpu 40037 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 47 (24 for the last swap, 23 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 22940 us a frame, 35213 at most, 10 frames, on cpus 0x3e; gpu 47415 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 25 (12 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 42982 us a frame, 81993 at most, 4 frames, on cpus 0xf; gpu 62935 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: 72 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1892 MHz 99% cpu1(A73) 1896 MHz 99% cpu2(A73) 1896 MHz 99% cpu3(A73) 1896 MHz 99% cpu4(A53) 1633 MHz 83% cpu5(A53) 1635 MHz 84% cpu6(A53) 1637 MHz 96%
+fps: cpu: the render thread 25128 us a frame, 41013 at most, 24 frames, on cpus 0xf; gpu 31515 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (25 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=56.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+fps: cpu: the render thread 20402 us a frame, 21137 at most, 7 frames, on cpus 0xf; gpu 28661 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 15 (8 for the last swap, 7 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=55.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+fps: cpu: the render thread 20570 us a frame, 27845 at most, 26 frames, on cpus 0x1f; gpu 30305 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 55 (27 for the last swap, 28 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=58.4 1=56.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=58.4 1=55.4 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+fps: cpu: the render thread 19155 us a frame, 27555 at most, 9 frames, on cpus 0x8; gpu 27522 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 73 C, ceiling 5, 10 switches; tenths of a second at A53 33 8 9 0 0 0 0, A73 0 1 22 9 10 8 0 0
+troika_cpu: 57 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2172 MHz 53% cpu1(A73) 2183 MHz 49% cpu2(A73) 2183 MHz 47% cpu3(A73) 2183 MHz 41% cpu4(A53) 1051 MHz 13% cpu5(A53) 1052 MHz 12% cpu6(A53) 1052 MHz 11%
+a50_tmu: 0=57.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=59.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+fps: cpu: the render thread 16077 us a frame, 39692 at most, 6 frames, on cpus 0xf; gpu 52229 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (9 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=60.4 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=60.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=61.3 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+a50_tmu: 0=60.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=61.3 1=57.4 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+fps: cpu: the render thread 26373 us a frame, 39980 at most, 13 frames, on cpus 0xf; gpu 65738 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (16 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=61.3 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=58.4 1=55.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+fps: cpu: the render thread 24282 us a frame, 30635 at most, 5 frames, on cpus 0xf; gpu 27622 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 22 (11 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=59.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=60.4 1=56.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+a50_tmu: 0=61.3 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=61.3 1=56.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+fps: cpu: the render thread 24123 us a frame, 39663 at most, 19 frames, on cpus 0x4f; gpu 39475 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 44 (22 for the last swap, 22 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+a50_tmu: 0=59.4 1=56.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+fps: cpu: the render thread 12079 us a frame, 16037 at most, 33 frames, on cpus 0x7f; gpu 11105 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 68 (34 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 77 C, ceiling 7, 7 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 6 7 37 0 0
+troika_cpu: 73 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 54% cpu1(A73) 2302 MHz 52% cpu2(A73) 2311 MHz 46% cpu3(A73) 2313 MHz 44% cpu4(A53) 1027 MHz 13% cpu5(A53) 1051 MHz 12% cpu6(A53) 1028 MHz 11%
+a50_tmu: 0=60.4 1=56.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=60.4 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=62.3 1=58.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=62.3 1=58.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=62.3 1=58.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=62.3 1=58.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 21286 us a frame, 50822 at most, 29 frames, on cpus 0x3f; gpu 24720 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 61 (30 for the last swap, 31 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=57.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+a50_tmu: 0=62.3 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=62.3 1=58.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=62.3 1=58.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+fps: cpu: the render thread 19452 us a frame, 28268 at most, 35 frames, on cpus 0xf; gpu 28042 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 71 (36 for the last swap, 35 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=58.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=61.3 1=58.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=61.3 1=58.4 2=79.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 79.0
+a50_tmu: 0=62.3 1=58.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+fps: cpu: the render thread 18107 us a frame, 48729 at most, 13 frames, on cpus 0x4f; gpu 38290 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+a50_tmu: 0=61.3 1=57.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=60.4 1=57.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 29637 us a frame, 41254 at most, 2 frames, on cpus 0x7; gpu 50827 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 7 (4 for the last swap, 3 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=55.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+troika_cpu: gov: hottest 79 C, ceiling 6, 10 switches; tenths of a second at A53 39 6 5 0 0 0 0, A73 0 5 5 5 12 23 0 0
+troika_cpu: 55 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1760 MHz 41% cpu1(A73) 1766 MHz 41% cpu2(A73) 1766 MHz 41% cpu3(A73) 1766 MHz 39% cpu4(A53) 1051 MHz 15% cpu5(A53) 1051 MHz 13% cpu6(A53) 1052 MHz 10%
+a50_tmu: 0=55.4 1=52.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+fps: cpu: the render thread 22915 us a frame, 32549 at most, 24 frames, on cpus 0xf; gpu 31652 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (25 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=57.4 1=54.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+fps: cpu: the render thread 17540 us a frame, 19381 at most, 9 frames, on cpus 0xb; gpu 28486 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+a50_tmu: 0=58.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 20465 us a frame, 27778 at most, 25 frames, on cpus 0x1f; gpu 30271 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 54 (27 for the last swap, 27 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+a50_tmu: 0=58.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+fps: cpu: the render thread 18747 us a frame, 36019 at most, 11 frames, on cpus 0x8; gpu 28372 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 71 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 13 1 0 2 9 25 0 0
+troika_cpu: 56 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 33% cpu1(A73) 2183 MHz 31% cpu2(A73) 2181 MHz 29% cpu3(A73) 2181 MHz 29% cpu4(A53) 1051 MHz 7% cpu5(A53) 1052 MHz 4% cpu6(A53) 1052 MHz 3%
+a50_tmu: 0=55.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+fps: cpu: the render thread 18240 us a frame, 38533 at most, 5 frames, on cpus 0xf; gpu 49979 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 17 (8 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=54.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+a50_tmu: 0=59.4 1=55.4 2=78.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 78.0
+a50_tmu: 0=60.4 1=56.4 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+fps: cpu: the render thread 25784 us a frame, 35672 at most, 10 frames, on cpus 0xf; gpu 71755 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 21699 us a frame, 26520 at most, 5 frames, on cpus 0xf; gpu 27582 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 23 (12 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+a50_tmu: 0=57.4 1=55.4 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+fps: cpu: the render thread 22929 us a frame, 33561 at most, 15 frames, on cpus 0x2f; gpu 43806 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 38 (19 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+fps: cpu: the render thread 11877 us a frame, 16720 at most, 33 frames, on cpus 0x7f; gpu 11400 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 68 (34 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 78 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 7 8 35 0 0
+troika_cpu: 72 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2254 MHz 48% cpu1(A73) 2307 MHz 46% cpu2(A73) 2304 MHz 47% cpu3(A73) 2311 MHz 41% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 9% cpu6(A53) 1052 MHz 8%
+a50_tmu: 0=60.4 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+fps: cpu: the render thread 18834 us a frame, 39360 at most, 24 frames, on cpus 0x7f; gpu 28114 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 52 (26 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+fps: cpu: the render thread 18834 us a frame, 30698 at most, 37 frames, on cpus 0x3f; gpu 25857 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 74 (37 for the last swap, 37 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=61.3 1=57.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+a50_tmu: 0=61.3 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=61.3 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+a50_tmu: 0=61.3 1=57.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 16631 us a frame, 49589 at most, 12 frames, on cpus 0x3f; gpu 35734 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=57.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=59.4 1=56.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+fps: cpu: the render thread 28297 us a frame, 39820 at most, 3 frames, on cpus 0x1e; gpu 44366 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 76 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 4 5 8 33 0 0
+troika_cpu: 55 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1888 MHz 42% cpu1(A73) 1896 MHz 42% cpu2(A73) 1896 MHz 40% cpu3(A73) 1896 MHz 40% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 9% cpu6(A53) 1031 MHz 9%
+fps: cpu: the render thread 23001 us a frame, 32268 at most, 22 frames, on cpus 0xf; gpu 31554 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 48 (24 for the last swap, 24 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 18271 us a frame, 21962 at most, 11 frames, on cpus 0xf; gpu 28826 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 22 (11 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=56.4 1=53.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+fps: cpu: the render thread 20732 us a frame, 28744 at most, 24 frames, on cpus 0xf; gpu 30386 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (25 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+fps: cpu: the render thread 19012 us a frame, 23943 at most, 10 frames, on cpus 0x7; gpu 28522 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 21 (11 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 70 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 7 5 2 2 8 26 0 0
+troika_cpu: 56 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 33% cpu1(A73) 2183 MHz 29% cpu2(A73) 2183 MHz 28% cpu3(A73) 2183 MHz 29% cpu4(A53) 1050 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 3%
+fps: cpu: the render thread 17316 us a frame, 42160 at most, 4 frames, on cpus 0x7; gpu 45587 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 15 (7 for the last swap, 8 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=58.4 1=54.5 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=59.4 1=55.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+fps: cpu: the render thread 24468 us a frame, 39501 at most, 12 frames, on cpus 0xf; gpu 71633 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=55.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=60.4 1=56.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=59.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 23926 us a frame, 31761 at most, 8 frames, on cpus 0xf; gpu 31742 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 25 (13 for the last swap, 12 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 24307 us a frame, 35723 at most, 15 frames, on cpus 0xf; gpu 41772 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 38 (19 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=55.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+a50_tmu: 0=58.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+fps: cpu: the render thread 12151 us a frame, 16858 at most, 31 frames, on cpus 0x3d; gpu 13486 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 66 (33 for the last swap, 33 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 75 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 9 13 28 0 0
+troika_cpu: 71 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2296 MHz 46% cpu1(A73) 2300 MHz 48% cpu2(A73) 2313 MHz 47% cpu3(A73) 2313 MHz 39% cpu4(A53) 1047 MHz 11% cpu5(A53) 1027 MHz 10% cpu6(A53) 1027 MHz 9%
+fps: cpu: the render thread 19822 us a frame, 42807 at most, 33 frames, on cpus 0x7f; gpu 21410 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 67 (33 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=60.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 19877 us a frame, 31474 at most, 32 frames, on cpus 0xf; gpu 30028 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 64 (32 for the last swap, 32 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=62.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+fps: cpu: the render thread 17497 us a frame, 54004 at most, 18 frames, on cpus 0x3f; gpu 29857 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 42 (21 for the last swap, 21 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=56.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+fps: cpu: the render thread 15251 us a frame, 15251 at most, 1 frames, on cpus 0x5; gpu 63720 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 7 (4 for the last swap, 3 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=55.4 1=53.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+troika_cpu: gov: hottest 78 C, ceiling 5, 9 switches; tenths of a second at A53 43 7 0 0 0 0 0, A73 3 5 5 5 9 23 0 0
+troika_cpu: 55 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1450 MHz 45% cpu1(A73) 1454 MHz 43% cpu2(A73) 1454 MHz 41% cpu3(A73) 1454 MHz 40% cpu4(A53) 1030 MHz 13% cpu5(A53) 1052 MHz 11% cpu6(A53) 1052 MHz 10%
+a50_tmu: 0=55.4 1=52.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+fps: cpu: the render thread 23122 us a frame, 34875 at most, 20 frames, on cpus 0x1f; gpu 31796 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 44 (22 for the last swap, 22 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+a50_tmu: 0=56.4 1=54.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+a50_tmu: 0=56.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+fps: cpu: the render thread 17276 us a frame, 22657 at most, 13 frames, on cpus 0xc; gpu 27229 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 26 (13 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=55.4 1=53.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+fps: cpu: the render thread 20940 us a frame, 29994 at most, 22 frames, on cpus 0x2f; gpu 30353 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 47 (23 for the last swap, 24 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 17575 us a frame, 25275 at most, 12 frames, on cpus 0xd; gpu 26705 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 23 (12 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 70 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 14 0 0 3 8 25 0 0
+troika_cpu: 56 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 31% cpu1(A73) 2183 MHz 29% cpu2(A73) 2183 MHz 31% cpu3(A73) 2183 MHz 28% cpu4(A53) 1051 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 3%
+a50_tmu: 0=56.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+fps: cpu: the render thread 8485 us a frame, 9674 at most, 3 frames, on cpus 0xe; gpu 48556 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 11 (5 for the last swap, 6 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=54.5 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=59.4 1=55.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+fps: cpu: the render thread 27166 us a frame, 36854 at most, 9 frames, on cpus 0xf; gpu 73772 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 27 (14 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=55.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=60.4 1=55.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=57.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+fps: cpu: the render thread 23288 us a frame, 27975 at most, 8 frames, on cpus 0xf; gpu 33671 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 28 (14 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+a50_tmu: 0=59.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+fps: cpu: the render thread 23637 us a frame, 39624 at most, 14 frames, on cpus 0xf; gpu 37612 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 37 (18 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=55.4 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+troika_cpu: gov: hottest 76 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 6 15 29 0 0
+fps: cpu: the render thread 13431 us a frame, 40038 at most, 29 frames, on cpus 0x6f; gpu 14551 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 60 (30 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: 66 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2300 MHz 48% cpu1(A73) 2311 MHz 46% cpu2(A73) 2313 MHz 43% cpu3(A73) 2313 MHz 37% cpu4(A53) 1027 MHz 11% cpu5(A53) 1027 MHz 10% cpu6(A53) 1048 MHz 9%
+a50_tmu: 0=59.4 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=61.3 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+fps: cpu: the render thread 18450 us a frame, 52895 at most, 35 frames, on cpus 0x3f; gpu 20732 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 70 (35 for the last swap, 35 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 19270 us a frame, 29620 at most, 32 frames, on cpus 0x4f; gpu 30199 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 65 (33 for the last swap, 32 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 17555 us a frame, 51858 at most, 17 frames, on cpus 0x1f; gpu 28452 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 39 (19 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 25076 us a frame, 43835 at most, 3 frames, on cpus 0xd; gpu 60027 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 11 (6 for the last swap, 5 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=56.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.4
+troika_cpu: gov: hottest 76 C, ceiling 6, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 3 5 8 34 0 0
+troika_cpu: 55 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1892 MHz 45% cpu1(A73) 1896 MHz 44% cpu2(A73) 1896 MHz 43% cpu3(A73) 1896 MHz 40% cpu4(A53) 1051 MHz 12% cpu5(A53) 1052 MHz 11% cpu6(A53) 1030 MHz 10%
+fps: cpu: the render thread 23792 us a frame, 35093 at most, 19 frames, on cpus 0xf; gpu 31673 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 41 (20 for the last swap, 21 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 18913 us a frame, 27229 at most, 14 frames, on cpus 0xf; gpu 29208 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 20400 us a frame, 38235 at most, 21 frames, on cpus 0xf; gpu 29991 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 45 (22 for the last swap, 23 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+troika_cpu: gov: hottest 72 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 7 6 2 2 7 26 0 0
+troika_cpu: 57 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 33% cpu1(A73) 2181 MHz 31% cpu2(A73) 2183 MHz 30% cpu3(A73) 2181 MHz 27% cpu4(A53) 1051 MHz 5% cpu5(A53) 1052 MHz 6% cpu6(A53) 1052 MHz 4%
+fps: cpu: the render thread 19205 us a frame, 30338 at most, 14 frames, on cpus 0xf; gpu 28847 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 8137 us a frame, 9657 at most, 3 frames, on cpus 0xb; gpu 43801 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 11 (5 for the last swap, 6 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+a50_tmu: 0=59.4 1=55.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+a50_tmu: 0=59.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+fps: cpu: the render thread 24966 us a frame, 36601 at most, 11 frames, on cpus 0xf; gpu 74989 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 24107 us a frame, 31992 at most, 9 frames, on cpus 0xf; gpu 35311 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 27 (14 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 25505 us a frame, 38017 at most, 12 frames, on cpus 0xf; gpu 42757 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 34 (17 for the last swap, 17 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+a50_tmu: 0=58.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+troika_cpu: gov: hottest 76 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 8 10 32 0 0
+troika_cpu: 72 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 46% cpu1(A73) 2313 MHz 45% cpu2(A73) 2313 MHz 44% cpu3(A73) 2311 MHz 36% cpu4(A53) 1050 MHz 11% cpu5(A53) 1052 MHz 9% cpu6(A53) 1052 MHz 9%
+fps: cpu: the render thread 12384 us a frame, 23674 at most, 29 frames, on cpus 0x7f; gpu 14549 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 62 (31 for the last swap, 31 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 18179 us a frame, 38592 at most, 28 frames, on cpus 0x4f; gpu 21385 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 59 (29 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+a50_tmu: 0=61.3 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+fps: cpu: the render thread 19281 us a frame, 26233 at most, 33 frames, on cpus 0x6f; gpu 27906 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 68 (34 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 16637 us a frame, 48996 at most, 18 frames, on cpus 0x5f; gpu 27764 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 40 (20 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=56.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+fps: cpu: the render thread 30958 us a frame, 42637 at most, 2 frames, on cpus 0x1b; gpu 73779 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 76 C, ceiling 7, 8 switches; tenths of a second at A53 45 5 0 0 0 0 0, A73 0 2 5 5 7 31 0 0
+troika_cpu: 55 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1759 MHz 44% cpu1(A73) 1766 MHz 44% cpu2(A73) 1766 MHz 42% cpu3(A73) 1766 MHz 38% cpu4(A53) 1051 MHz 11% cpu5(A53) 1051 MHz 10% cpu6(A53) 1031 MHz 9%
+a50_tmu: 0=56.4 1=53.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+fps: cpu: the render thread 24513 us a frame, 34803 at most, 18 frames, on cpus 0xf; gpu 31948 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 39 (19 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 19185 us a frame, 25196 at most, 14 frames, on cpus 0xf; gpu 29885 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 21641 us a frame, 28453 at most, 20 frames, on cpus 0x2f; gpu 30409 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 43 (21 for the last swap, 22 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=56.4 1=54.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+troika_cpu: gov: hottest 70 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 12 4 0 3 6 25 0 0
+troika_cpu: 58 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 31% cpu1(A73) 2183 MHz 32% cpu2(A73) 2183 MHz 29% cpu3(A73) 2183 MHz 28% cpu4(A53) 1051 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+fps: cpu: the render thread 19858 us a frame, 33846 at most, 14 frames, on cpus 0xf; gpu 29341 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=56.4 1=53.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+fps: cpu: the render thread 9389 us a frame, 10428 at most, 4 frames, on cpus 0x16; gpu 34376 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 13 (6 for the last swap, 7 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=55.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+a50_tmu: 0=59.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+fps: cpu: the render thread 27901 us a frame, 37596 at most, 11 frames, on cpus 0xf; gpu 74484 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 27 (14 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 22878 us a frame, 30285 at most, 9 frames, on cpus 0xf; gpu 37273 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=57.4 1=54.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+fps: cpu: the render thread 22750 us a frame, 43795 at most, 14 frames, on cpus 0xf; gpu 39922 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 36 (18 for the last swap, 18 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 76 C, ceiling 7, 10 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 8 14 28 0 0
+troika_cpu: 71 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2294 MHz 46% cpu1(A73) 2311 MHz 46% cpu2(A73) 2313 MHz 43% cpu3(A73) 2311 MHz 35% cpu4(A53) 1007 MHz 9% cpu5(A53) 1027 MHz 10% cpu6(A53) 1046 MHz 8%
+fps: cpu: the render thread 13183 us a frame, 25015 at most, 28 frames, on cpus 0x4f; gpu 16027 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 60 (30 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 17861 us a frame, 42423 at most, 26 frames, on cpus 0x5f; gpu 21110 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 58 (29 for the last swap, 29 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=57.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+fps: cpu: the render thread 19623 us a frame, 28158 at most, 34 frames, on cpus 0x1f; gpu 29052 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 66 (33 for the last swap, 33 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=60.4 1=57.4 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+fps: cpu: the render thread 17063 us a frame, 50353 at most, 20 frames, on cpus 0xb; gpu 25242 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 45 (22 for the last swap, 23 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 32093 us a frame, 43847 at most, 2 frames, on cpus 0xf; gpu 71937 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 77 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 2 5 6 37 0 0
+troika_cpu: 55 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1890 MHz 46% cpu1(A73) 1896 MHz 42% cpu2(A73) 1896 MHz 42% cpu3(A73) 1896 MHz 40% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 11% cpu6(A53) 1052 MHz 8%
+fps: cpu: the render thread 23339 us a frame, 35103 at most, 16 frames, on cpus 0xf; gpu 31740 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 36 (18 for the last swap, 18 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 17694 us a frame, 22863 at most, 17 frames, on cpus 0xf; gpu 28328 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 34 (17 for the last swap, 17 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 19384 us a frame, 27080 at most, 18 frames, on cpus 0x2f; gpu 29859 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 39 (19 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+troika_cpu: gov: hottest 72 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 7 5 4 3 6 25 0 0
+troika_cpu: 57 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2170 MHz 30% cpu1(A73) 2183 MHz 30% cpu2(A73) 2183 MHz 29% cpu3(A73) 2183 MHz 28% cpu4(A53) 1027 MHz 5% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+fps: cpu: the render thread 19222 us a frame, 29479 at most, 16 frames, on cpus 0xf; gpu 29156 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 33 (17 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=55.4 1=53.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+a50_tmu: 0=56.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 8060 us a frame, 9348 at most, 3 frames, on cpus 0x7; gpu 34883 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (4 for the last swap, 5 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 27950 us a frame, 37007 at most, 10 frames, on cpus 0x2f; gpu 77903 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 28 (14 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=56.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+fps: cpu: the render thread 23993 us a frame, 31247 at most, 8 frames, on cpus 0xf; gpu 39607 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 25 (13 for the last swap, 12 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 25009 us a frame, 32796 at most, 9 frames, on cpus 0xf; gpu 34559 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=59.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+troika_cpu: gov: hottest 76 C, ceiling 7, 10 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 5 16 29 0 0
+troika_cpu: 69 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2274 MHz 46% cpu1(A73) 2313 MHz 42% cpu2(A73) 2311 MHz 42% cpu3(A73) 2304 MHz 36% cpu4(A53) 1051 MHz 10% cpu5(A53) 1052 MHz 9% cpu6(A53) 1052 MHz 9%
+fps: cpu: the render thread 12947 us a frame, 25149 at most, 26 frames, on cpus 0x7f; gpu 18995 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 57 (29 for the last swap, 28 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 17968 us a frame, 57762 at most, 36 frames, on cpus 0x5f; gpu 15978 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 73 (36 for the last swap, 37 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 20343 us a frame, 42032 at most, 30 frames, on cpus 0xf; gpu 33489 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 60 (30 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 15983 us a frame, 23425 at most, 26 frames, on cpus 0x2f; gpu 16363 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 55 (28 for the last swap, 27 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=58.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 9167 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (9 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+a50_tmu: 0=56.4 1=54.5 2=59.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 59.0
+troika_cpu: gov: hottest 76 C, ceiling 7, 8 switches; tenths of a second at A53 43 7 0 0 0 0 0, A73 0 4 5 5 7 29 0 0
+troika_cpu: 59 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1761 MHz 51% cpu1(A73) 1766 MHz 51% cpu2(A73) 1766 MHz 47% cpu3(A73) 1766 MHz 38% cpu4(A53) 1050 MHz 11% cpu5(A53) 1052 MHz 11% cpu6(A53) 1052 MHz 8%
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xd; gpu 9130 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x9; gpu 9155 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x9; gpu 9206 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  212.560601]: a50_tmu: 0=62.3 1=58.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  212.660681]: a50_tmu: 0=62.3 1=58.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  212.794090]: fps: cpu: the render thread 18107 us a frame, 48729 at most, 13 frames, on cpus 0x4f; gpu 38290 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  212.860774]: a50_tmu: 0=61.3 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  212.960861]: a50_tmu: 0=61.3 1=57.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  213.060936]: a50_tmu: 0=60.4 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  213.160998]: a50_tmu: 0=60.4 1=57.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  213.794238]: fps: cpu: the render thread 29637 us a frame, 41254 at most, 2 frames, on cpus 0x7; gpu 50827 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 7 (4 for the last swap, 3 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  214.261459]: a50_tmu: 0=55.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+[  214.818600]: troika_cpu: gov: hottest 79 C, ceiling 6, 10 switches; tenths of a second at A53 39 6 5 0 0 0 0, A73 0 5 5 5 12 23 0 0
+[  214.819346]: troika_cpu: 55 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1760 MHz 41% cpu1(A73) 1766 MHz 41% cpu2(A73) 1766 MHz 41% cpu3(A73) 1766 MHz 39% cpu4(A53) 1051 MHz 15% cpu5(A53) 1051 MHz 13% cpu6(A53) 1052 MHz 10%
+[  216.262334]: a50_tmu: 0=55.4 1=52.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  216.462434]: a50_tmu: 0=56.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  216.762602]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  216.801931]: fps: cpu: the render thread 22915 us a frame, 32549 at most, 24 frames, on cpus 0xf; gpu 31652 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (25 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  217.062761]: a50_tmu: 0=58.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  217.262863]: a50_tmu: 0=57.4 1=54.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  217.802070]: fps: cpu: the render thread 17540 us a frame, 19381 at most, 9 frames, on cpus 0xb; gpu 28486 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  218.163249]: a50_tmu: 0=56.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  218.263340]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  218.463450]: a50_tmu: 0=58.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  218.663564]: a50_tmu: 0=58.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  218.802226]: fps: cpu: the render thread 20465 us a frame, 27778 at most, 25 frames, on cpus 0x1f; gpu 30271 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 54 (27 for the last swap, 27 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  219.063727]: a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  219.163803]: a50_tmu: 0=58.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  219.263877]: a50_tmu: 0=58.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  219.802375]: fps: cpu: the render thread 18747 us a frame, 36019 at most, 11 frames, on cpus 0x8; gpu 28372 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 20 (10 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  219.824017]: troika_cpu: gov: hottest 71 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 13 1 0 2 9 25 0 0
+[  219.824683]: troika_cpu: 56 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 33% cpu1(A73) 2183 MHz 31% cpu2(A73) 2181 MHz 29% cpu3(A73) 2181 MHz 29% cpu4(A53) 1051 MHz 7% cpu5(A53) 1052 MHz 4% cpu6(A53) 1052 MHz 3%
+[  220.364319]: a50_tmu: 0=55.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  220.564581]: a50_tmu: 0=56.4 1=54.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  220.808194]: fps: cpu: the render thread 18240 us a frame, 38533 at most, 5 frames, on cpus 0xf; gpu 49979 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 17 (8 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  221.164927]: a50_tmu: 0=58.4 1=54.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  221.365042]: a50_tmu: 0=59.4 1=55.4 2=78.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 78.0
+[  221.465147]: a50_tmu: 0=60.4 1=56.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  221.765357]: a50_tmu: 0=60.4 1=56.4 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+[  221.810543]: fps: cpu: the render thread 25784 us a frame, 35672 at most, 10 frames, on cpus 0xf; gpu 71755 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  221.965483]: a50_tmu: 0=60.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  222.065538]: a50_tmu: 0=60.4 1=56.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  222.165664]: a50_tmu: 0=59.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  222.265782]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  222.365852]: a50_tmu: 0=58.4 1=55.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  222.465925]: a50_tmu: 0=58.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  222.812976]: fps: cpu: the render thread 21699 us a frame, 26520 at most, 5 frames, on cpus 0xf; gpu 27582 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 23 (12 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  222.866098]: a50_tmu: 0=57.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  222.966159]: a50_tmu: 0=57.4 1=55.4 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  223.066229]: a50_tmu: 0=57.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  223.466430]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  223.566504]: a50_tmu: 0=59.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  223.766638]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  223.813119]: fps: cpu: the render thread 22929 us a frame, 33561 at most, 15 frames, on cpus 0x2f; gpu 43806 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 38 (19 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  223.866723]: a50_tmu: 0=59.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  224.066841]: a50_tmu: 0=58.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  224.166924]: a50_tmu: 0=57.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  224.266999]: a50_tmu: 0=58.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  224.815433]: fps: cpu: the render thread 11877 us a frame, 16720 at most, 33 frames, on cpus 0x7f; gpu 11400 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 68 (34 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  224.829413]: troika_cpu: gov: hottest 78 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 7 8 35 0 0
+[  224.834853]: troika_cpu: 72 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2254 MHz 48% cpu1(A73) 2307 MHz 46% cpu2(A73) 2304 MHz 47% cpu3(A73) 2311 MHz 41% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 9% cpu6(A53) 1052 MHz 8%
+[  225.267629]: a50_tmu: 0=60.4 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  225.367713]: a50_tmu: 0=60.4 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  225.467767]: a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  225.567994]: a50_tmu: 0=60.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  225.768238]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  225.815579]: fps: cpu: the render thread 18834 us a frame, 39360 at most, 24 frames, on cpus 0x7f; gpu 28114 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 52 (26 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  226.068546]: a50_tmu: 0=60.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  226.468880]: a50_tmu: 0=61.3 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  226.569091]: a50_tmu: 0=61.3 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  226.815748]: fps: cpu: the render thread 18834 us a frame, 30698 at most, 37 frames, on cpus 0x3f; gpu 25857 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 74 (37 for the last swap, 37 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  227.169746]: a50_tmu: 0=60.4 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  227.369870]: a50_tmu: 0=61.3 1=57.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  227.469936]: a50_tmu: 0=61.3 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  227.569993]: a50_tmu: 0=61.3 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  227.670065]: a50_tmu: 0=61.3 1=57.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  227.815889]: fps: cpu: the render thread 16631 us a frame, 49589 at most, 12 frames, on cpus 0x3f; gpu 35734 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  227.870204]: a50_tmu: 0=60.4 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  227.970287]: a50_tmu: 0=61.3 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  228.070367]: a50_tmu: 0=61.3 1=57.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  228.170441]: a50_tmu: 0=60.4 1=57.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  228.270491]: a50_tmu: 0=59.4 1=56.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  228.816045]: fps: cpu: the render thread 28297 us a frame, 39820 at most, 3 frames, on cpus 0x1e; gpu 44366 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  229.270900]: a50_tmu: 0=55.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+[  229.838294]: troika_cpu: gov: hottest 76 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 4 5 8 33 0 0
+[  229.839005]: troika_cpu: 55 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1888 MHz 42% cpu1(A73) 1896 MHz 42% cpu2(A73) 1896 MHz 40% cpu3(A73) 1896 MHz 40% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 9% cpu6(A53) 1031 MHz 9%
+[  231.371782]: a50_tmu: 0=55.4 1=52.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  231.816278]: fps: cpu: the render thread 23001 us a frame, 32268 at most, 22 frames, on cpus 0xf; gpu 31554 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 48 (24 for the last swap, 24 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  231.872008]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  232.172161]: a50_tmu: 0=58.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  232.272240]: a50_tmu: 0=57.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  232.816415]: fps: cpu: the render thread 18271 us a frame, 21962 at most, 11 frames, on cpus 0xf; gpu 28826 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 22 (11 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  233.272698]: a50_tmu: 0=56.4 1=53.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  233.773034]: a50_tmu: 0=58.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  233.816551]: fps: cpu: the render thread 20732 us a frame, 28744 at most, 24 frames, on cpus 0xf; gpu 30386 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 51 (25 for the last swap, 26 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  233.873093]: a50_tmu: 0=58.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  234.273373]: a50_tmu: 0=57.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  234.816669]: fps: cpu: the render thread 19012 us a frame, 23943 at most, 10 frames, on cpus 0x7; gpu 28522 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 21 (11 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  234.843374]: troika_cpu: gov: hottest 70 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 7 5 2 2 8 26 0 0
+[  234.844053]: troika_cpu: 56 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 33% cpu1(A73) 2183 MHz 29% cpu2(A73) 2183 MHz 28% cpu3(A73) 2183 MHz 29% cpu4(A53) 1050 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 3%
+[  235.673938]: a50_tmu: 0=56.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  235.774117]: a50_tmu: 0=56.4 1=53.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  235.816820]: fps: cpu: the render thread 17316 us a frame, 42160 at most, 4 frames, on cpus 0x7; gpu 45587 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 15 (7 for the last swap, 8 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  236.174337]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  236.374448]: a50_tmu: 0=58.4 1=54.5 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  236.674633]: a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  236.774716]: a50_tmu: 0=59.4 1=55.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  236.821199]: fps: cpu: the render thread 24468 us a frame, 39501 at most, 12 frames, on cpus 0xf; gpu 71633 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  236.874792]: a50_tmu: 0=60.4 1=55.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  236.974849]: a50_tmu: 0=60.4 1=56.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  237.275046]: a50_tmu: 0=59.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  237.375111]: a50_tmu: 0=58.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  237.475190]: a50_tmu: 0=58.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  237.821342]: fps: cpu: the render thread 23926 us a frame, 31761 at most, 8 frames, on cpus 0xf; gpu 31742 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 25 (13 for the last swap, 12 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  238.275537]: a50_tmu: 0=58.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  238.475642]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  238.821509]: fps: cpu: the render thread 24307 us a frame, 35723 at most, 15 frames, on cpus 0xf; gpu 41772 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 38 (19 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  238.875814]: a50_tmu: 0=59.4 1=55.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  239.075941]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  239.176023]: a50_tmu: 0=58.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  239.276098]: a50_tmu: 0=58.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  239.376185]: a50_tmu: 0=58.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  239.832703]: fps: cpu: the render thread 12151 us a frame, 16858 at most, 31 frames, on cpus 0x3d; gpu 13486 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 66 (33 for the last swap, 33 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  239.849119]: troika_cpu: gov: hottest 75 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 9 13 28 0 0
+[  239.852702]: troika_cpu: 71 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2296 MHz 46% cpu1(A73) 2300 MHz 48% cpu2(A73) 2313 MHz 47% cpu3(A73) 2313 MHz 39% cpu4(A53) 1047 MHz 11% cpu5(A53) 1027 MHz 10% cpu6(A53) 1027 MHz 9%
+[  239.876497]: a50_tmu: 0=58.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  239.976586]: a50_tmu: 0=59.4 1=55.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  240.276843]: a50_tmu: 0=60.4 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  240.677056]: a50_tmu: 0=61.3 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  240.832874]: fps: cpu: the render thread 19822 us a frame, 42807 at most, 33 frames, on cpus 0x7f; gpu 21410 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 67 (33 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  240.877168]: a50_tmu: 0=61.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  240.977240]: a50_tmu: 0=61.3 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  241.077372]: a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  241.177489]: a50_tmu: 0=60.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  241.277572]: a50_tmu: 0=60.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  241.377661]: a50_tmu: 0=60.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  241.477735]: a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  241.577821]: a50_tmu: 0=60.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  241.842731]: fps: cpu: the render thread 19877 us a frame, 31474 at most, 32 frames, on cpus 0xf; gpu 30028 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 64 (32 for the last swap, 32 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  241.878059]: a50_tmu: 0=61.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  242.178336]: a50_tmu: 0=60.4 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  242.278555]: a50_tmu: 0=60.4 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  242.478680]: a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  242.578747]: a50_tmu: 0=62.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  242.678835]: a50_tmu: 0=61.3 1=57.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  242.842863]: fps: cpu: the render thread 17497 us a frame, 54004 at most, 18 frames, on cpus 0x3f; gpu 29857 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 42 (21 for the last swap, 21 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  242.878930]: a50_tmu: 0=60.4 1=56.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  243.079016]: a50_tmu: 0=60.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  243.179094]: a50_tmu: 0=60.4 1=56.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  243.379204]: a50_tmu: 0=59.4 1=56.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  243.843033]: fps: cpu: the render thread 15251 us a frame, 15251 at most, 1 frames, on cpus 0x5; gpu 63720 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 7 (4 for the last swap, 3 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  244.279572]: a50_tmu: 0=55.4 1=53.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.0
+[  244.857231]: troika_cpu: gov: hottest 78 C, ceiling 5, 9 switches; tenths of a second at A53 43 7 0 0 0 0 0, A73 3 5 5 5 9 23 0 0
+[  244.858026]: troika_cpu: 55 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1450 MHz 45% cpu1(A73) 1454 MHz 43% cpu2(A73) 1454 MHz 41% cpu3(A73) 1454 MHz 40% cpu4(A53) 1030 MHz 13% cpu5(A53) 1052 MHz 11% cpu6(A53) 1052 MHz 10%
+[  246.380480]: a50_tmu: 0=55.4 1=52.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  246.480691]: a50_tmu: 0=55.4 1=52.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  246.844061]: fps: cpu: the render thread 23122 us a frame, 34875 at most, 20 frames, on cpus 0x1f; gpu 31796 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 44 (22 for the last swap, 22 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  246.880912]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  246.980985]: a50_tmu: 0=57.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  247.381170]: a50_tmu: 0=56.4 1=54.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  247.481230]: a50_tmu: 0=56.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  247.844224]: fps: cpu: the render thread 17276 us a frame, 22657 at most, 13 frames, on cpus 0xc; gpu 27229 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 26 (13 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  248.281553]: a50_tmu: 0=55.4 1=53.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  248.381640]: a50_tmu: 0=56.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  248.844373]: fps: cpu: the render thread 20940 us a frame, 29994 at most, 22 frames, on cpus 0x2f; gpu 30353 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 47 (23 for the last swap, 24 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  249.081954]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  249.282138]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  249.382208]: a50_tmu: 0=57.4 1=55.4 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  249.844526]: fps: cpu: the render thread 17575 us a frame, 25275 at most, 12 frames, on cpus 0xd; gpu 26705 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 23 (12 for the last swap, 11 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  249.861763]: troika_cpu: gov: hottest 70 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 14 0 0 3 8 25 0 0
+[  249.862451]: troika_cpu: 56 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 31% cpu1(A73) 2183 MHz 29% cpu2(A73) 2183 MHz 31% cpu3(A73) 2183 MHz 28% cpu4(A53) 1051 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 3%
+[  250.582717]: a50_tmu: 0=55.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  250.682824]: a50_tmu: 0=56.4 1=53.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  250.782903]: a50_tmu: 0=56.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  250.844673]: fps: cpu: the render thread 8485 us a frame, 9674 at most, 3 frames, on cpus 0xe; gpu 48556 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 11 (5 for the last swap, 6 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  250.983102]: a50_tmu: 0=57.4 1=54.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  251.183207]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  251.483364]: a50_tmu: 0=58.4 1=54.5 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  251.583455]: a50_tmu: 0=59.4 1=55.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  251.683552]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  251.783630]: a50_tmu: 0=59.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  251.844822]: fps: cpu: the render thread 27166 us a frame, 36854 at most, 9 frames, on cpus 0xf; gpu 73772 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 27 (14 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  251.883715]: a50_tmu: 0=59.4 1=55.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  251.983804]: a50_tmu: 0=60.4 1=55.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  252.083905]: a50_tmu: 0=60.4 1=56.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  252.284010]: a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  252.384082]: a50_tmu: 0=58.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  252.484149]: a50_tmu: 0=58.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  252.684258]: a50_tmu: 0=57.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  252.845013]: fps: cpu: the render thread 23288 us a frame, 27975 at most, 8 frames, on cpus 0xf; gpu 33671 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 28 (14 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  252.984414]: a50_tmu: 0=57.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  253.084476]: a50_tmu: 0=56.4 1=54.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  253.284570]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  253.384680]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  253.584804]: a50_tmu: 0=59.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  253.784898]: a50_tmu: 0=59.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  253.855642]: fps: cpu: the render thread 23637 us a frame, 39624 at most, 14 frames, on cpus 0xf; gpu 37612 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 37 (18 for the last swap, 19 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  253.884975]: a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  253.985084]: a50_tmu: 0=59.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  254.085159]: a50_tmu: 0=58.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  254.185239]: a50_tmu: 0=58.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  254.285309]: a50_tmu: 0=57.4 1=55.4 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  254.485459]: a50_tmu: 0=58.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  254.585551]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  254.685638]: a50_tmu: 0=58.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  254.867519]: troika_cpu: gov: hottest 76 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 6 15 29 0 0
+[  254.868800]: fps: cpu: the render thread 13431 us a frame, 40038 at most, 29 frames, on cpus 0x6f; gpu 14551 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 60 (30 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  254.869401]: troika_cpu: 66 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2300 MHz 48% cpu1(A73) 2311 MHz 46% cpu2(A73) 2313 MHz 43% cpu3(A73) 2313 MHz 37% cpu4(A53) 1027 MHz 11% cpu5(A53) 1027 MHz 10% cpu6(A53) 1048 MHz 9%
+[  255.186242]: a50_tmu: 0=59.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  255.286321]: a50_tmu: 0=59.4 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  255.486483]: a50_tmu: 0=60.4 1=56.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  255.586568]: a50_tmu: 0=61.3 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  255.686631]: a50_tmu: 0=61.3 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  255.881387]: fps: cpu: the render thread 18450 us a frame, 52895 at most, 35 frames, on cpus 0x3f; gpu 20732 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 70 (35 for the last swap, 35 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  255.986768]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  256.387118]: a50_tmu: 0=59.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  256.881520]: fps: cpu: the render thread 19270 us a frame, 29620 at most, 32 frames, on cpus 0x4f; gpu 30199 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 65 (33 for the last swap, 32 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  257.287729]: a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  257.387797]: a50_tmu: 0=60.4 1=56.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  257.487869]: a50_tmu: 0=60.4 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  257.788031]: a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  257.881664]: fps: cpu: the render thread 17555 us a frame, 51858 at most, 17 frames, on cpus 0x1f; gpu 28452 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 39 (19 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  257.888086]: a50_tmu: 0=61.3 1=57.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  258.088184]: a50_tmu: 0=60.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  258.288296]: a50_tmu: 0=60.4 1=56.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  258.488400]: a50_tmu: 0=59.4 1=56.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  258.881808]: fps: cpu: the render thread 25076 us a frame, 43835 at most, 3 frames, on cpus 0xd; gpu 60027 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 11 (6 for the last swap, 5 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  259.288751]: a50_tmu: 0=56.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.4
+[  259.872922]: troika_cpu: gov: hottest 76 C, ceiling 6, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 3 5 8 34 0 0
+[  259.873633]: troika_cpu: 55 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1892 MHz 45% cpu1(A73) 1896 MHz 44% cpu2(A73) 1896 MHz 43% cpu3(A73) 1896 MHz 40% cpu4(A53) 1051 MHz 12% cpu5(A53) 1052 MHz 11% cpu6(A53) 1030 MHz 10%
+[  261.589736]: a50_tmu: 0=55.4 1=52.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  261.895303]: fps: cpu: the render thread 23792 us a frame, 35093 at most, 19 frames, on cpus 0xf; gpu 31673 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 41 (20 for the last swap, 21 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  262.189976]: a50_tmu: 0=58.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  262.390130]: a50_tmu: 0=57.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  262.490207]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  262.590284]: a50_tmu: 0=56.4 1=54.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  262.895507]: fps: cpu: the render thread 18913 us a frame, 27229 at most, 14 frames, on cpus 0xf; gpu 29208 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  263.490755]: a50_tmu: 0=56.4 1=53.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  263.690877]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  263.790945]: a50_tmu: 0=58.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  263.906087]: fps: cpu: the render thread 20400 us a frame, 38235 at most, 21 frames, on cpus 0xf; gpu 29991 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 45 (22 for the last swap, 23 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  263.991094]: a50_tmu: 0=58.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  264.091170]: a50_tmu: 0=58.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  264.191233]: a50_tmu: 0=59.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  264.291307]: a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  264.391379]: a50_tmu: 0=58.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  264.878883]: troika_cpu: gov: hottest 72 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 7 6 2 2 7 26 0 0
+[  264.879573]: troika_cpu: 57 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 33% cpu1(A73) 2181 MHz 31% cpu2(A73) 2183 MHz 30% cpu3(A73) 2181 MHz 27% cpu4(A53) 1051 MHz 5% cpu5(A53) 1052 MHz 6% cpu6(A53) 1052 MHz 4%
+[  264.906210]: fps: cpu: the render thread 19205 us a frame, 30338 at most, 14 frames, on cpus 0xf; gpu 28847 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  265.591838]: a50_tmu: 0=55.4 1=53.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  265.691914]: a50_tmu: 0=56.4 1=53.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  265.791976]: a50_tmu: 0=56.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  265.906337]: fps: cpu: the render thread 8137 us a frame, 9657 at most, 3 frames, on cpus 0xb; gpu 43801 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 11 (5 for the last swap, 6 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  265.992088]: a50_tmu: 0=57.4 1=54.5 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  266.192185]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  266.592418]: a50_tmu: 0=59.4 1=55.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  266.692482]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  266.792541]: a50_tmu: 0=59.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  266.892612]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  266.906477]: fps: cpu: the render thread 24966 us a frame, 36601 at most, 11 frames, on cpus 0xf; gpu 74989 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  267.292884]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  267.493033]: a50_tmu: 0=58.4 1=55.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  267.593106]: a50_tmu: 0=58.4 1=55.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  267.693176]: a50_tmu: 0=57.4 1=55.4 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  267.906633]: fps: cpu: the render thread 24107 us a frame, 31992 at most, 9 frames, on cpus 0xf; gpu 35311 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 27 (14 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  268.393534]: a50_tmu: 0=58.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  268.593647]: a50_tmu: 0=59.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  268.693706]: a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  268.906769]: fps: cpu: the render thread 25505 us a frame, 38017 at most, 12 frames, on cpus 0xf; gpu 42757 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 34 (17 for the last swap, 17 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  269.193971]: a50_tmu: 0=58.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  269.294044]: a50_tmu: 0=57.4 1=55.4 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  269.494211]: a50_tmu: 0=58.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  269.594329]: a50_tmu: 0=58.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  269.694414]: a50_tmu: 0=59.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  269.794567]: a50_tmu: 0=58.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  269.884975]: troika_cpu: gov: hottest 76 C, ceiling 7, 9 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 8 10 32 0 0
+[  269.885662]: troika_cpu: 72 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 46% cpu1(A73) 2313 MHz 45% cpu2(A73) 2313 MHz 44% cpu3(A73) 2311 MHz 36% cpu4(A53) 1050 MHz 11% cpu5(A53) 1052 MHz 9% cpu6(A53) 1052 MHz 9%
+[  269.894703]: a50_tmu: 0=59.4 1=56.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  269.910269]: fps: cpu: the render thread 12384 us a frame, 23674 at most, 29 frames, on cpus 0x7f; gpu 14549 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 62 (31 for the last swap, 31 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  269.994804]: a50_tmu: 0=59.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  270.795310]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  270.918289]: fps: cpu: the render thread 18179 us a frame, 38592 at most, 28 frames, on cpus 0x4f; gpu 21385 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 59 (29 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  271.195724]: a50_tmu: 0=60.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  271.395987]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  271.496108]: a50_tmu: 0=60.4 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  271.596210]: a50_tmu: 0=61.3 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  271.696298]: a50_tmu: 0=61.3 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  271.919045]: fps: cpu: the render thread 19281 us a frame, 26233 at most, 33 frames, on cpus 0x6f; gpu 27906 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 68 (34 for the last swap, 34 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  271.996516]: a50_tmu: 0=61.3 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  272.096647]: a50_tmu: 0=60.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  272.496852]: a50_tmu: 0=60.4 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  272.596910]: a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  272.696984]: a50_tmu: 0=61.3 1=57.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  272.797057]: a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  272.919174]: fps: cpu: the render thread 16637 us a frame, 48996 at most, 18 frames, on cpus 0x5f; gpu 27764 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 40 (20 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  272.997175]: a50_tmu: 0=60.4 1=56.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  273.197255]: a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  273.297333]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  273.497458]: a50_tmu: 0=59.4 1=56.4 2=63.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 63.0
+[  273.919316]: fps: cpu: the render thread 30958 us a frame, 42637 at most, 2 frames, on cpus 0x1b; gpu 73779 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  274.297801]: a50_tmu: 0=56.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.4
+[  274.889692]: troika_cpu: gov: hottest 76 C, ceiling 7, 8 switches; tenths of a second at A53 45 5 0 0 0 0 0, A73 0 2 5 5 7 31 0 0
+[  274.890432]: troika_cpu: 55 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1759 MHz 44% cpu1(A73) 1766 MHz 44% cpu2(A73) 1766 MHz 42% cpu3(A73) 1766 MHz 38% cpu4(A53) 1051 MHz 11% cpu5(A53) 1051 MHz 10% cpu6(A53) 1031 MHz 9%
+[  276.699102]: a50_tmu: 0=55.4 1=52.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  276.799262]: a50_tmu: 0=56.4 1=53.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  276.932568]: fps: cpu: the render thread 24513 us a frame, 34803 at most, 18 frames, on cpus 0xf; gpu 31948 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 39 (19 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  277.499575]: a50_tmu: 0=56.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  277.932712]: fps: cpu: the render thread 19185 us a frame, 25196 at most, 14 frames, on cpus 0xf; gpu 29885 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  278.600053]: a50_tmu: 0=56.4 1=53.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  278.800165]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  278.932846]: fps: cpu: the render thread 21641 us a frame, 28453 at most, 20 frames, on cpus 0x2f; gpu 30409 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 43 (21 for the last swap, 22 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  279.000264]: a50_tmu: 0=58.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  279.300405]: a50_tmu: 0=58.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  279.700655]: a50_tmu: 0=56.4 1=54.5 2=61.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 61.0
+[  279.895590]: troika_cpu: gov: hottest 70 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 12 4 0 3 6 25 0 0
+[  279.896266]: troika_cpu: 58 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 31% cpu1(A73) 2183 MHz 32% cpu2(A73) 2183 MHz 29% cpu3(A73) 2183 MHz 28% cpu4(A53) 1051 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+[  279.932971]: fps: cpu: the render thread 19858 us a frame, 33846 at most, 14 frames, on cpus 0xf; gpu 29341 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 29 (15 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  280.701073]: a50_tmu: 0=56.4 1=53.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  280.801153]: a50_tmu: 0=56.4 1=53.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  280.901217]: a50_tmu: 0=56.4 1=54.5 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  280.933089]: fps: cpu: the render thread 9389 us a frame, 10428 at most, 4 frames, on cpus 0x16; gpu 34376 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 13 (6 for the last swap, 7 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  281.101788]: a50_tmu: 0=57.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  281.401937]: a50_tmu: 0=58.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  281.702105]: a50_tmu: 0=59.4 1=55.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  281.802174]: a50_tmu: 0=60.4 1=55.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  281.902256]: a50_tmu: 0=59.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  281.933250]: fps: cpu: the render thread 27901 us a frame, 37596 at most, 11 frames, on cpus 0xf; gpu 74484 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 27 (14 for the last swap, 13 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  282.002329]: a50_tmu: 0=59.4 1=55.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  282.102405]: a50_tmu: 0=60.4 1=55.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  282.202502]: a50_tmu: 0=60.4 1=56.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  282.502661]: a50_tmu: 0=59.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  282.602742]: a50_tmu: 0=58.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  282.702811]: a50_tmu: 0=58.4 1=55.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  282.902923]: a50_tmu: 0=57.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  282.933418]: fps: cpu: the render thread 22878 us a frame, 30285 at most, 9 frames, on cpus 0xf; gpu 37273 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 30 (15 for the last swap, 15 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  283.103024]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  283.203096]: a50_tmu: 0=57.4 1=54.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  283.403185]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  283.933562]: fps: cpu: the render thread 22750 us a frame, 43795 at most, 14 frames, on cpus 0xf; gpu 39922 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 36 (18 for the last swap, 18 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  284.203611]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  284.303721]: a50_tmu: 0=58.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  284.603906]: a50_tmu: 0=58.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  284.703995]: a50_tmu: 0=58.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  284.902868]: troika_cpu: gov: hottest 76 C, ceiling 7, 10 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 8 14 28 0 0
+[  284.903598]: troika_cpu: 71 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2294 MHz 46% cpu1(A73) 2311 MHz 46% cpu2(A73) 2313 MHz 43% cpu3(A73) 2311 MHz 35% cpu4(A53) 1007 MHz 9% cpu5(A53) 1027 MHz 10% cpu6(A53) 1046 MHz 8%
+[  284.933714]: fps: cpu: the render thread 13183 us a frame, 25015 at most, 28 frames, on cpus 0x4f; gpu 16027 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 60 (30 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  285.604376]: a50_tmu: 0=60.4 1=56.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  285.704448]: a50_tmu: 0=60.4 1=56.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  285.933862]: fps: cpu: the render thread 17861 us a frame, 42423 at most, 26 frames, on cpus 0x5f; gpu 21110 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 58 (29 for the last swap, 29 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  286.104617]: a50_tmu: 0=60.4 1=56.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  286.304782]: a50_tmu: 0=60.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  286.705148]: a50_tmu: 0=61.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  286.805245]: a50_tmu: 0=60.4 1=57.4 2=73.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 73.0
+[  286.934047]: fps: cpu: the render thread 19623 us a frame, 28158 at most, 34 frames, on cpus 0x1f; gpu 29052 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 66 (33 for the last swap, 33 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  287.005443]: a50_tmu: 0=61.3 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  287.105578]: a50_tmu: 0=61.3 1=57.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  287.606097]: a50_tmu: 0=60.4 1=57.4 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+[  287.706184]: a50_tmu: 0=61.3 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  287.806247]: a50_tmu: 0=61.3 1=57.4 2=77.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 77.0
+[  287.906320]: a50_tmu: 0=61.3 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  287.934193]: fps: cpu: the render thread 17063 us a frame, 50353 at most, 20 frames, on cpus 0xb; gpu 25242 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 45 (22 for the last swap, 23 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  288.106396]: a50_tmu: 0=61.3 1=57.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  288.306491]: a50_tmu: 0=60.4 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  288.406561]: a50_tmu: 0=60.4 1=57.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  288.934330]: fps: cpu: the render thread 32093 us a frame, 43847 at most, 2 frames, on cpus 0xf; gpu 71937 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (5 for the last swap, 4 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  289.306919]: a50_tmu: 0=56.4 1=54.5 2=56.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 56.4
+[  289.907152]: troika_cpu: gov: hottest 77 C, ceiling 7, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 2 5 6 37 0 0
+[  289.907852]: troika_cpu: 55 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1890 MHz 46% cpu1(A73) 1896 MHz 42% cpu2(A73) 1896 MHz 42% cpu3(A73) 1896 MHz 40% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 11% cpu6(A53) 1052 MHz 8%
+[  291.607832]: a50_tmu: 0=55.4 1=52.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  291.707907]: a50_tmu: 0=56.4 1=53.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  291.934575]: fps: cpu: the render thread 23339 us a frame, 35103 at most, 16 frames, on cpus 0xf; gpu 31740 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 36 (18 for the last swap, 18 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  292.008071]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  292.108161]: a50_tmu: 0=57.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  292.508399]: a50_tmu: 0=57.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  292.608468]: a50_tmu: 0=57.4 1=54.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  292.708543]: a50_tmu: 0=56.4 1=54.5 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  292.934717]: fps: cpu: the render thread 17694 us a frame, 22863 at most, 17 frames, on cpus 0xf; gpu 28328 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 34 (17 for the last swap, 17 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  293.709036]: a50_tmu: 0=56.4 1=53.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  293.809141]: a50_tmu: 0=57.4 1=54.5 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  293.934858]: fps: cpu: the render thread 19384 us a frame, 27080 at most, 18 frames, on cpus 0x2f; gpu 29859 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 39 (19 for the last swap, 20 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  294.309399]: a50_tmu: 0=58.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  294.509512]: a50_tmu: 0=58.4 1=55.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  294.912305]: troika_cpu: gov: hottest 72 C, ceiling 7, 8 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 7 5 4 3 6 25 0 0
+[  294.912989]: troika_cpu: 57 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2170 MHz 30% cpu1(A73) 2183 MHz 30% cpu2(A73) 2183 MHz 29% cpu3(A73) 2183 MHz 28% cpu4(A53) 1027 MHz 5% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+[  294.934984]: fps: cpu: the render thread 19222 us a frame, 29479 at most, 16 frames, on cpus 0xf; gpu 29156 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 33 (17 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  295.710031]: a50_tmu: 0=55.4 1=53.5 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  295.810105]: a50_tmu: 0=56.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  295.910180]: a50_tmu: 0=56.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  295.935105]: fps: cpu: the render thread 8060 us a frame, 9348 at most, 3 frames, on cpus 0x7; gpu 34883 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 9 (4 for the last swap, 5 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  296.010258]: a50_tmu: 0=57.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  296.110321]: a50_tmu: 0=57.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  296.410488]: a50_tmu: 0=58.4 1=54.5 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  296.510557]: a50_tmu: 0=58.4 1=54.5 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  296.610621]: a50_tmu: 0=58.4 1=54.5 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  296.710680]: a50_tmu: 0=58.4 1=54.5 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  296.810848]: a50_tmu: 0=58.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  296.935262]: fps: cpu: the render thread 27950 us a frame, 37007 at most, 10 frames, on cpus 0x2f; gpu 77903 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 28 (14 for the last swap, 14 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  297.011021]: a50_tmu: 0=59.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  297.111079]: a50_tmu: 0=59.4 1=55.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  297.211178]: a50_tmu: 0=60.4 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  297.311277]: a50_tmu: 0=60.4 1=56.4 2=74.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 74.0
+[  297.411454]: a50_tmu: 0=60.4 1=56.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  297.511574]: a50_tmu: 0=60.4 1=56.4 2=70.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 70.0
+[  297.611657]: a50_tmu: 0=58.4 1=56.4 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  297.911799]: a50_tmu: 0=57.4 1=55.4 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  297.935419]: fps: cpu: the render thread 23993 us a frame, 31247 at most, 8 frames, on cpus 0xf; gpu 39607 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 25 (13 for the last swap, 12 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  298.312007]: a50_tmu: 0=57.4 1=54.5 2=65.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 65.0
+[  298.712218]: a50_tmu: 0=59.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  298.912388]: a50_tmu: 0=59.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  298.935560]: fps: cpu: the render thread 25009 us a frame, 32796 at most, 9 frames, on cpus 0xf; gpu 34559 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 31 (15 for the last swap, 16 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  299.012460]: a50_tmu: 0=59.4 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  299.212579]: a50_tmu: 0=59.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  299.312667]: a50_tmu: 0=59.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  299.412733]: a50_tmu: 0=58.4 1=55.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  299.512804]: a50_tmu: 0=57.4 1=55.4 2=60.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 60.0
+[  299.612892]: a50_tmu: 0=58.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  299.813019]: a50_tmu: 0=58.4 1=55.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  299.913155]: a50_tmu: 0=58.4 1=55.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  299.919607]: troika_cpu: gov: hottest 76 C, ceiling 7, 10 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 5 16 29 0 0
+[  299.924668]: troika_cpu: 69 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2274 MHz 46% cpu1(A73) 2313 MHz 42% cpu2(A73) 2311 MHz 42% cpu3(A73) 2304 MHz 36% cpu4(A53) 1051 MHz 10% cpu5(A53) 1052 MHz 9% cpu6(A53) 1052 MHz 9%
+[  299.937597]: fps: cpu: the render thread 12947 us a frame, 25149 at most, 26 frames, on cpus 0x7f; gpu 18995 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 57 (29 for the last swap, 28 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  300.013224]: a50_tmu: 0=59.4 1=55.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  300.515401]: a50_tmu: 0=60.4 1=56.4 2=76.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 76.0
+[  300.915569]: a50_tmu: 0=61.3 1=57.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  300.937792]: fps: cpu: the render thread 17968 us a frame, 57762 at most, 36 frames, on cpus 0x5f; gpu 15978 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 73 (36 for the last swap, 37 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  301.015638]: a50_tmu: 0=61.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  301.115741]: a50_tmu: 0=61.3 1=57.4 2=68.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 68.0
+[  301.415907]: a50_tmu: 0=61.3 1=57.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  301.616025]: a50_tmu: 0=60.4 1=56.4 2=69.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 69.0
+[  301.816183]: a50_tmu: 0=61.3 1=56.4 2=72.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 72.0
+[  301.949589]: fps: cpu: the render thread 20343 us a frame, 42032 at most, 30 frames, on cpus 0xf; gpu 33489 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 60 (30 for the last swap, 30 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  302.216567]: a50_tmu: 0=61.3 1=57.4 2=75.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 75.0
+[  302.316641]: a50_tmu: 0=61.3 1=57.4 2=71.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 71.0
+[  302.717112]: a50_tmu: 0=59.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  302.949744]: fps: cpu: the render thread 15983 us a frame, 23425 at most, 26 frames, on cpus 0x2f; gpu 16363 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 55 (28 for the last swap, 27 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  303.117293]: a50_tmu: 0=58.4 1=56.4 2=67.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 67.0
+[  303.317399]: a50_tmu: 0=58.4 1=56.4 2=64.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 64.0
+[  303.817679]: a50_tmu: 0=57.4 1=55.4 2=66.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 66.0
+[  303.917744]: a50_tmu: 0=57.4 1=55.4 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  303.949872]: fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xf; gpu 9167 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (9 for the last swap, 10 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  304.317958]: a50_tmu: 0=56.4 1=54.5 2=59.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 59.0
+[  304.418037]: a50_tmu: 0=56.4 1=54.5 2=62.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 62.0
+[  304.928996]: troika_cpu: gov: hottest 76 C, ceiling 7, 8 switches; tenths of a second at A53 43 7 0 0 0 0 0, A73 0 4 5 5 7 29 0 0
+[  304.929711]: troika_cpu: 59 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1761 MHz 51% cpu1(A73) 1766 MHz 51% cpu2(A73) 1766 MHz 47% cpu3(A73) 1766 MHz 38% cpu4(A53) 1050 MHz 11% cpu5(A53) 1052 MHz 11% cpu6(A53) 1052 MHz 8%
+[  304.958605]: fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0xd; gpu 9130 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 19 (10 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  305.958824]: fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x9; gpu 9155 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes
+[  306.958998]: fps: cpu: the render thread 0 us a frame, 0 at most, 0 frames, on cpus 0x9; gpu 9206 us a frame; zc: 0 surfaces in turn, 0 drawn into the one shown not copied; fb_zc_hold 3; swapwait: 18 (9 for the last swap, 9 the one before, 0 other), 0 waited 0 us each, 0 for 2 refreshes

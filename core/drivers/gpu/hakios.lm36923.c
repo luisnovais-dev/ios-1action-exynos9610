@@ -33,6 +33,7 @@ extern kern_return_t kernel_thread_start(thread_continue_t continuation, void *p
 extern void thread_deallocate(thread_t thread);
 int hakios_panel_register(const char *name, int (*set)(int level));
 void hakios_lm36923_init(void);
+int hakios_lm36923_power(int on);
 
 #define CHIP            0x36
 #define USI_MODE_PA     0x11C12004UL
@@ -71,6 +72,7 @@ static struct hakios_hsi2c bus = {
 };
 static lck_mtx_t *lock;
 static uint32_t ceiling;
+static bool ready;                      /* step 3 reached: the chip answered as expected */
 
 /* pin 0 of gpm2 and of gpm3 to function 3 with no pull, as the device tree's hsi2c3-bus says */
 static void
@@ -119,6 +121,28 @@ set_level(int level)
 	if (error != 0) {
 		say("lm36923: level %d (code %u) NOT SENT\n", level, code);
 	}
+	return error;
+}
+
+/*
+ * The light off and on (hakios.hx83112a.c, as iOS turns its screen off): the enable register's device bit (0x10 bit 0)
+ * alone; the strings and the brightness code stay, so it comes back at the level it had.
+ */
+int
+hakios_lm36923_power(int on)
+{
+	uint8_t enable = 0;
+	int error;
+
+	if (!ready) {
+		return ENODEV;
+	}
+	lck_mtx_lock(lock);
+	error = read_reg(REG_ENABLE, &enable);
+	if (error == 0) {
+		error = write_reg(REG_ENABLE, on ? (uint8_t)(enable | 1) : (uint8_t)(enable & ~1));
+	}
+	lck_mtx_unlock(lock);
 	return error;
 }
 
@@ -183,6 +207,7 @@ bring_up(void *argument, __unused wait_result_t result)
 	if (PE_parse_boot_argn("lcd_bl_level", &level, sizeof(level))) {
 		say("lm36923: lcd_bl_level=%u: %s\n", level, set_level((int)(level > 255 ? 255 : level)) ? "failed" : "set");
 	}
+	ready = true;
 	(void)hakios_panel_register("lm36923", set_level);
 }
 

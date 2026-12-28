@@ -11,24 +11,33 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Tela pela GPU (Mesa/Panfrost, `mali=9 mali_troika=1`) ou por software | 260 MHz por padrão; clock variável com `mali_gov=1` visto até 1053 MHz ([resultados](GPU-RESULTADOS.md)) |
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
+| Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
+| Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
-| UFS (leitura e autoteste de escrita), temperatura, brilho (`lcd_bl=3`), início do chip Wi-Fi | fora do iOS ([DRIVERS.md](DRIVERS.md)) |
+| UFS (leitura e autoteste de escrita), temperatura, início do chip Wi-Fi | também fora do iOS ([DRIVERS.md](DRIVERS.md)) |
+| `/var` persistente em `userdata` | dado de um boot presente no seguinte; corte no meio de escrita não testado ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)) |
+| Controle de brilho do iOS | `lcd_bl=3`; o usuário viu a tela escurecer e clarear ([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) |
+| Power apaga o painel e bloqueio automático | `hx83112a=2 autolock=30` ([SONO.md](SONO.md)) |
+| Wi-Fi 2,4 GHz no iOS (`scsc=6 wifi=1`) | conectou pelos Ajustes a uma rede WPA2 e o Safari abriu uma página ([WIFI-BT.md](WIFI-BT.md#sétimo-teste-scsc6-no-ios)) |
 
 ## Pendente
 
 | O quê | Situação |
 |---|---|
-| Controle de brilho no iOS | código na `main` (`lcd_bl=2`/`3` com o conserto dos pinos), imagem pronta, **não testado no aparelho** |
-| Ícone de carregando | leitura do cabo e despejo dos registradores (só leitura) na `main`, **não testados** |
-| `/var` persistente | hoje na RAM; instalador corrigido e volume de dados gerado, [falta gravar `userdata` e testar](INSTALACAO.md#privatevar-persistente) |
+| Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
+| Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
-| Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
-| Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
+| Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
+| Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |
+| Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
+| Sono com núcleos desligados (`syssleep=1`) e consumo | **carecem de teste**: só compilado, sem imagem; consumo não medido ([SONO.md](SONO.md)) |
+| Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |
 | Parada por temperatura (85 °C) | nunca exercitada |
-| 4 GB de RAM | `ram_banks=1` testado no QEMU, não no aparelho ([RAM.md](RAM.md)); hoje 2 GB |
+| Clock da CPU por carga (`troika_cpu=4`) | visto no iOS até 2314/1950, poucos minutos ([CPU.md](CPU.md)) |
+| 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB) e o iOS chegou à tela inicial com ele (3602 MiB, uns 7 min); uso longo e GPU não testados ([RAM.md](RAM.md)) |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
 | Modem | última etapa |
 | Margens da tela | o furo da câmera cobre o relógio |
@@ -39,15 +48,15 @@ Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/20
 **Cuidados:** segurar o power por 6 s já deixou o aparelho em bootloop e trocou o slot para o `a`
 (`fastboot set_active b` resolve). Para reiniciar, prefira `echo return > /dev/ttyACM0` ou volume para baixo + power.
 
-A `main` juntou em 2026-12-28 o trabalho de GPU, 4 GB, imagens no macOS, `/var`, brilho e carga. **O conjunto
-ainda não foi compilado nem iniciado depois da junção**; cada parte foi testada (ou não) no seu próprio branch. Em
-andamento, fora da `main`: energia, sensores e câmeras, áudio, CPU, Metal e Wi-Fi/Bluetooth ([ROTEIRO.md](ROTEIRO.md)).
+A `main` juntou em 2026-12-28 o trabalho dos branches e gerou a primeira imagem com o conjunto validado
+([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal entrou depois dela, sem teste. Alguns logs antigos do iOS
+(`ios1` a `ios7`) são citados mas nunca foram enviados ao repositório.
 
 ## Continuar pelo MacBook
 
 1. Atualize o clone: `git pull` na `main`.
-2. Kernel e imagens `hello` se compilam no Mac ([BOOT.md](BOOT.md)). **As imagens do iOS só foram geradas no Linux
-   x86-64** ([IMAGENS.md](IMAGENS.md); no Mac só parte das etapas foi testada, [no macOS](IMAGENS.md#no-macos)); copie as prontas pela rede local. Elas têm o `ref_fnv` do aparelho: não publicar.
+2. Kernel e imagens `hello` se compilam no Mac ([BOOT.md](BOOT.md)). **As imagens do iOS que rodaram foram geradas no Linux
+   x86-64** ([IMAGENS.md](IMAGENS.md); desde 2026-12-28 também [no macOS](IMAGENS.md#no-macos), sem boot no aparelho); copie as prontas pela rede local. Elas têm o `ref_fnv` do aparelho: não publicar.
 3. Boot: `fastboot getvar current-slot` (deve ser `b`) e `fastboot boot xnu-troika-....img`.
 4. No Mac a porta é `/dev/cu.usbmodem*`: `cat /dev/cu.usbmodem*` para o log, `echo return > /dev/cu.usbmodem*` para
    reiniciar, e `python3 core/tools/usb-shot.py -n 3 -o tela.png` para capturar a tela.

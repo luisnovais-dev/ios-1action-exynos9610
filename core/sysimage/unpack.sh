@@ -63,6 +63,16 @@ unzbm_all() { # unzbm_all DIR: expand every LZBITMAP file below DIR
 	[ "$left" -eq 0 ] || { echo "unpack.sh: $left files in $1 are still compressed"; exit 1; }
 }
 
+# 7-Zip 25 and newer does not make a symbolic link that points at another link ("Dangerous link via another link was
+# ignored", leaving an empty file): make those from the log. Seen with 7-Zip 26 (libstdc++.dylib in the OS cryptex).
+relink() { # relink DIR LOG
+	sed -n 's/^ERROR: Dangerous link via another link was ignored : \(.*\) : \(.*\)$/\1	\2/p' "$2" |
+		while IFS=$'\t' read -r file target; do
+			case $target in /*|../*) echo "unpack.sh: $1/$file -> $target left out" >&2; exit 1 ;; esac
+			ln -sfn "$target" "$1/$file"
+		done
+}
+
 # --- the root filesystem --------------------------------------------------------------------------
 if [ ! -f .done-rootfs ] || [ select-system.py -nt .done-rootfs ]; then
 	if [ ! -f rootfs.dmg ]; then
@@ -76,7 +86,8 @@ if [ ! -f .done-rootfs ] || [ select-system.py -nt .done-rootfs ]; then
 	python3 mkvarskel.py rootfs.slt > var.skel
 	echo "unpack.sh: extracting $(wc -l < system.files) files"
 	rm -rf rootfs
-	"$SEVENZ" x -y -orootfs rootfs.dmg @system.files > extract-system.log
+	"$SEVENZ" x -y -orootfs rootfs.dmg @system.files > extract-system.log 2>&1
+	relink rootfs extract-system.log
 	# the two fonts too big for the image as they are, made smaller in place (see select-system.py)
 	python3 ../tools/font_trim.py emoji rootfs/System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc \
 		rootfs/System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc 40,64,96
@@ -97,6 +108,7 @@ if [ ! -f .done-cryptex ]; then
 	rm -rf cryptex cryptex.cache $CACHE
 	# 7z reports every LZBITMAP file as an error ("Unsupported Method"): expected, unzbm_all checks the result
 	"$SEVENZ" x -y -ocryptex cryptex-os.dmg '-xr!com.apple.dyld' '-x!System/DriverKit' > extract-cryptex.log 2>&1 || true
+	relink cryptex extract-cryptex.log
 	unzbm_all cryptex
 	# the dyld shared cache; its .symbols file (0.6 GB) is never mapped and is left out
 	"$SEVENZ" x -y -ocryptex.cache cryptex-os.dmg System/Library/Caches/com.apple.dyld '-xr!*.symbols*' > extract-dyld.log 2>&1 || true
@@ -120,6 +132,7 @@ if [ ! -f .done-cryptex-app ]; then
 	echo "unpack.sh: extracting the App cryptex"
 	rm -rf cryptex-app
 	"$SEVENZ" x -y -ocryptex-app cryptex-app.dmg > extract-cryptex-app.log 2>&1 || true
+	relink cryptex-app extract-cryptex-app.log
 	unzbm_all cryptex-app
 	[ -f cryptex-app/usr/libexec/webbookmarksd ] || { echo "unpack.sh: the App cryptex is incomplete"; exit 1; }
 	touch .done-cryptex-app

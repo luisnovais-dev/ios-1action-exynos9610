@@ -1,0 +1,499 @@
+/*
+ * The Motorola One Action's sensors (troika, Exynos 9610), read by this kernel straight from the chips over I2C. Under
+ * Android they sit behind the SoC's sensor hub (CHUB, a Cortex-M4 running Motorola's firmware); here the hub is left in
+ * reset and nothing of that firmware is used. Only with boot-arg tsens=N; docs/troika/SENSORES.md has where each fact
+ * came from and what was seen.
+ *
+ *   the chips   LSM6DSM (accelerometer and gyroscope), MMC5603NJ (magnetometer), TMD3702 (proximity and light), BH1726
+ *               (light): named by the hub's own log under Android
+ *   the buses   the four HSI2C of CMGP that the device tree leaves disabled for Android (the hub's):
+ *               0x11D60000 (USI03, gpm12/13, function 2), 0x11D70000 (its I2C half, gpm14/15, function 3),
+ *               0x11D80000 (USI04, gpm16/17, function 2), 0x11D90000 (its I2C half, gpm18/19, function 3)
+ *               which chip is on which bus is not known before step 2: each is looked for on all four
+ *   the clocks  CMU_CMGP 0x11C00000: gates of each bus's IP and APB clocks and its Q-channel
+ *
+ * In steps, each said before it is made (boot-arg tsens=N):
+ *   1  read only: the hub's reset state in the PMU, the USI mode words, the eight pins, the clock gates
+ *   2  also the four buses set up (clocks, USI to I2C, pins) and each chip's identity register READ; nothing is
+ *      written to a chip
+ *   3  also the chips found configured and read for as long as the phone runs, their samples on /dev/hakios-sensors
+ *      (sys/hakios.sensors.h: iOS's side is userland/src/inject.c)
+ * tsens_force=1: go on although the hub seems to be running. tsens_accel=, tsens_mag=: how the chip's axes turn into
+ * the phone's (Android's frame: x right, y up, z out of the screen), three signed letters, "+x+y+z" by default (not
+ * measured yet). tsens_near=N: proximity counts above N are "near" (default 100, not calibrated).
+ *
+ * Facts from the chips' datasheets (register names and addresses) and this phone's device tree; the settings written
+ * are this file's own choices, not the vendor's tables.
+ */
+#include <kern/clock.h>
+#include <kern/locks.h>
+#include <kern/thread.h>
+#include <libkern/libkern.h>
+#include <mach/mach_time.h>
+#include <mach/mach_types.h>
+#include <miscfs/devfs/devfs.h>
+#include <pexpert/pexpert.h>
+#include <sys/conf.h>
+#include <sys/errno.h>
+#include <sys/hakios.exynos_hsi2c.h>
+#include <sys/hakios.input.h>
+#include <sys/hakios.sensors.h>
+#include <sys/proc.h>
+#include <sys/systm.h>
+#include <sys/uio.h>
+
+extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+extern void loader_log_line(const char *line);
+extern kern_return_t thread_terminate(thread_t thread);
+
+static int say(const char *format, ...) __printflike(1, 2);
+
+static int
+say(const char *format, ...)
+{
+	char line[300];
+	va_list list;
+
+	va_start(list, format);
+	vsnprintf(line, sizeof(line), format, list);
+	va_end(list);
+	loader_log_line(line);
+	return printf("%s", line);
+}
+
+/* ---- where things are ---- */
+#define PMU_CHUB_PA     0x11863000UL    /* +0xD20 configuration, +0xD24 status, +0xD28 option (bit 15: released) */
+#define SYSREG_CMGP_PA  0x11C10000UL
+#define PINCTRL_PA      0x11C20000UL    /* gpm(n) at n * 0x20: CON +0, DAT +4, PUD +8 */
+#define CMU_CMGP_PA     0x11C00000UL
+
+#define NBUS            4
+static struct hakios_hsi2c buses[NBUS] = {
+	{ .name = "tsens-usi03", .regs_pa = 0x11D60000, .usi_mode_pa = 0x11C12030, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2090, 0x2094, 0x2054 }, .ngates = 3, .qch = 0x3050, .div = 0x1814, .mux = 0x1014,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+	{ .name = "tsens-i2c03", .regs_pa = 0x11D70000, .usi_mode_pa = 0x11C12034, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2030, 0x2034, 0x2044 }, .ngates = 3, .qch = 0x3020, .div = 0x1804, .mux = 0x1004,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+	{ .name = "tsens-usi04", .regs_pa = 0x11D80000, .usi_mode_pa = 0x11C12040, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2098, 0x209c, 0x2058 }, .ngates = 3, .qch = 0x3054, .div = 0x1818, .mux = 0x1018,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+	{ .name = "tsens-i2c04", .regs_pa = 0x11D90000, .usi_mode_pa = 0x11C12044, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2038, 0x203c, 0x2044 }, .ngates = 3, .qch = 0x3024, .div = 0x1804, .mux = 0x1004,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+};
+/* bus i's SCL and SDA: pin 0 of gpm(first) and gpm(first + 1), and the function that makes them this bus's */
+static const struct { uint8_t first, function; } pins[NBUS] = { { 12, 2 }, { 14, 3 }, { 16, 2 }, { 18, 3 } };
+
+enum { LSM, MMC, TMD, BH, NCHIP };
+static const struct {
+	const char *name;
+	uint8_t addr[2], id_reg, id;
+} chips[NCHIP] = {
+	[LSM] = { "LSM6DSM", { 0x6a, 0x6b }, 0x0f, 0x6a },
+	[MMC] = { "MMC5603NJ", { 0x30, 0 }, 0x39, 0x10 },
+	[TMD] = { "TMD3702", { 0x39, 0 }, 0x92, 0x10 },
+	[BH]  = { "BH1726", { 0x29, 0x39 }, 0x92, 0x72 },     /* the ROHM part takes its registers with bit 7 set */
+};
+static struct {
+	struct hakios_hsi2c *bus;
+	uint8_t addr;
+} found[NCHIP];
+
+static vm_offset_t sysreg, pinctrl, pmu;
+static int axes_accel[3] = { 1, 2, 3 }, axes_mag[3] = { 1, 2, 3 };    /* +-1..3: which chip axis, its sign */
+static uint32_t near_counts = 100;
+
+static inline uint32_t
+rd(vm_offset_t a)
+{
+	return *(volatile uint32_t *)a;
+}
+
+static inline void
+wr(vm_offset_t a, uint32_t v)
+{
+	*(volatile uint32_t *)a = v;
+}
+
+static void
+sleep_ms(uint32_t ms)
+{
+	delay_for_interval(ms, NSEC_PER_MSEC);
+}
+
+/* ---- /dev/hakios-sensors, as hakios.ssp.c makes it on the Galaxy S9 (never both in one kernel's phone) ---- */
+#define QUEUE 256
+static LCK_GRP_DECLARE(tsens_grp, "hakios_tsens");
+static LCK_MTX_DECLARE(tsens_lock, &tsens_grp);
+static struct hakios_sensor_sample queue[QUEUE];
+static uint32_t q_head, q_tail, q_readers, q_lost;
+static bool q_waiting;
+
+static void
+post(uint32_t type, int32_t scale, int32_t x, int32_t y, int32_t z)
+{
+	struct hakios_sensor_sample o = { .time = mach_absolute_time(), .type = type, .scale = scale, .v = { x, y, z, 0 } };
+
+	absolutetime_to_nanoseconds(o.time, &o.hub_ns);
+	lck_mtx_lock(&tsens_lock);
+	if (q_readers > 0) {
+		if (q_head - q_tail >= QUEUE) {
+			q_tail++;
+			q_lost++;
+		}
+		queue[q_head++ % QUEUE] = o;
+		if (q_waiting) {
+			q_waiting = false;
+			wakeup(&q_head);
+		}
+	}
+	lck_mtx_unlock(&tsens_lock);
+}
+
+static int
+tsens_open(__unused dev_t dev, __unused int flags, __unused int devtype, __unused proc_t p)
+{
+	lck_mtx_lock(&tsens_lock);
+	q_readers++;
+	q_tail = q_head;
+	lck_mtx_unlock(&tsens_lock);
+	return 0;
+}
+
+static int
+tsens_close(__unused dev_t dev, __unused int flags, __unused int devtype, __unused proc_t p)
+{
+	lck_mtx_lock(&tsens_lock);
+	if (q_readers > 0) {
+		q_readers--;
+	}
+	lck_mtx_unlock(&tsens_lock);
+	return 0;
+}
+
+static int
+tsens_read(__unused dev_t dev, struct uio *uio, __unused int ioflag)
+{
+	int error = 0;
+
+	lck_mtx_lock(&tsens_lock);
+	while (q_head == q_tail) {
+		q_waiting = true;
+		error = msleep(&q_head, &tsens_lock, PZERO | PCATCH, HAKIOS_SENSORS_NAME, NULL);
+		if (error != 0) {
+			lck_mtx_unlock(&tsens_lock);
+			return error;
+		}
+	}
+	while (q_head != q_tail && uio_resid(uio) >= (user_ssize_t)sizeof(struct hakios_sensor_sample)) {
+		struct hakios_sensor_sample o = queue[q_tail++ % QUEUE];
+
+		lck_mtx_unlock(&tsens_lock);
+		error = uiomove((caddr_t)&o, sizeof(o), uio);
+		lck_mtx_lock(&tsens_lock);
+		if (error != 0) {
+			break;
+		}
+	}
+	lck_mtx_unlock(&tsens_lock);
+	return error;
+}
+
+static const struct cdevsw tsens_cdevsw = {
+	.d_open = tsens_open,
+	.d_close = tsens_close,
+	.d_read = tsens_read,
+	.d_write = eno_rdwrt,
+	.d_ioctl = eno_ioctl,
+	.d_stop = eno_stop,
+	.d_reset = eno_reset,
+	.d_select = eno_select,
+	.d_mmap = eno_mmap,
+	.d_strategy = eno_strat,
+	.d_type = 0,
+};
+
+/* ---- the chips ---- */
+static int
+chip_read(int c, uint8_t reg, uint8_t *buf, uint32_t len)
+{
+	if (c == BH) {
+		reg |= 0x80;
+	}
+	return hakios_hsi2c_read_reg(found[c].bus, found[c].addr, reg, buf, len) ? EIO : 0;
+}
+
+static int
+chip_write(int c, uint8_t reg, uint8_t value)
+{
+	uint8_t w[2] = { c == BH ? reg | 0x80 : reg, value };
+
+	return hakios_hsi2c_message(found[c].bus, found[c].addr, false, w, 2, true) ? EIO : 0;
+}
+
+/* a 16-bit little-endian pair */
+static inline int16_t
+le16(const uint8_t *p)
+{
+	return (int16_t)(p[0] | p[1] << 8);
+}
+
+static void
+turn(const int axes[3], const int32_t in[3], int32_t out[3])
+{
+	for (int i = 0; i < 3; i++) {
+		out[i] = axes[i] < 0 ? -in[-axes[i] - 1] : in[axes[i] - 1];
+	}
+}
+
+static void
+parse_axes(const char *arg, int axes[3])
+{
+	char s[16] = "";
+	int a[3];
+
+	if (!PE_parse_boot_argn(arg, s, sizeof(s))) {
+		return;
+	}
+	for (int i = 0; i < 3; i++) {
+		char sign = s[2 * i], letter = s[2 * i + 1];
+
+		if ((sign != '+' && sign != '-') || letter < 'x' || letter > 'z') {
+			say("tsens: %s=%s is not three signed axes: ignored\n", arg, s);
+			return;
+		}
+		a[i] = (letter - 'x' + 1) * (sign == '-' ? -1 : 1);
+	}
+	memcpy(axes, a, sizeof(a));
+}
+
+/* step 1: reads only */
+static bool
+look(void)
+{
+	vm_offset_t cmu = ml_io_map(CMU_CMGP_PA, 0x4000);
+
+	pmu = ml_io_map(PMU_CHUB_PA, 0x1000);
+	sysreg = ml_io_map(SYSREG_CMGP_PA + 0x2000, 0x1000);
+	pinctrl = ml_io_map(PINCTRL_PA, 0x1000);
+	if (!pmu || !sysreg || !pinctrl || !cmu) {
+		say("tsens: 1: a block could not be mapped\n");
+		return false;
+	}
+	say("tsens: 1: the hub: configuration %08x, status %08x, option %08x (bit 15: out of reset)\n", rd(pmu + 0xd20),
+	    rd(pmu + 0xd24), rd(pmu + 0xd28));
+	for (int i = 0; i < NBUS; i++) {
+		vm_offset_t a = pinctrl + pins[i].first * 0x20;
+
+		say("tsens: 1: %s: USI mode %x, gpm%u CON %x DAT %x PUD %x, gpm%u CON %x DAT %x PUD %x, gates %x %x, "
+		    "Q-channel %x\n", buses[i].name, rd(sysreg + (buses[i].usi_mode_pa & 0xfff)), pins[i].first, rd(a), rd(a + 4),
+		    rd(a + 8), pins[i].first + 1, rd(a + 0x20), rd(a + 0x24), rd(a + 0x28), rd(cmu + buses[i].gates[0]),
+		    rd(cmu + buses[i].gates[1]), rd(cmu + buses[i].qch));
+	}
+	return true;
+}
+
+static bool
+hub_running(void)
+{
+	return (rd(pmu + 0xd28) & (1u << 15)) != 0;
+}
+
+/* step 2: clocks, USI, pins and controller; then only identity registers are read */
+static void
+scan(void)
+{
+	for (int i = 0; i < NBUS; i++) {
+		if (!hakios_hsi2c_map(&buses[i], say)) {
+			continue;
+		}
+		hakios_hsi2c_power(&buses[i]);
+		for (int p = 0; p < 2; p++) {
+			vm_offset_t a = pinctrl + (pins[i].first + p) * 0x20;
+
+			wr(a, (rd(a) & ~0xfu) | pins[i].function);
+			wr(a + 8, rd(a + 8) & ~0xfu);
+		}
+		hakios_hsi2c_reset(&buses[i]);
+		for (int c = 0; c < NCHIP; c++) {
+			for (int k = 0; k < 2 && chips[c].addr[k] != 0 && !found[c].bus; k++) {
+				uint8_t reg = c == BH ? chips[c].id_reg | 0x80 : chips[c].id_reg, id = 0;
+				uint32_t error = hakios_hsi2c_read_reg(&buses[i], chips[c].addr[k], reg, &id, 1);
+
+				if (error != 0) {
+					continue;
+				}
+				say("tsens: 2: %s address %02x register %02x = %02x (%s wants %02x)\n", buses[i].name,
+				    chips[c].addr[k], reg, id, chips[c].name, chips[c].id);
+				if (id == chips[c].id) {
+					found[c].bus = &buses[i];
+					found[c].addr = chips[c].addr[k];
+				}
+			}
+		}
+	}
+	for (int c = 0; c < NCHIP; c++) {
+		say("tsens: 2: %s: %s\n", chips[c].name, found[c].bus ? found[c].bus->name : "not found");
+	}
+}
+
+/* step 3: what is written to the chips (all volatile: gone at power off) */
+static void
+configure(void)
+{
+	if (found[LSM].bus) {
+		(void)chip_write(LSM, 0x12, 0x01);      /* CTRL3_C: software reset */
+		sleep_ms(20);
+		(void)chip_write(LSM, 0x12, 0x44);      /* block data update, address increment */
+		(void)chip_write(LSM, 0x10, 0x4c);      /* accelerometer: 104 Hz, 8 g */
+		(void)chip_write(LSM, 0x11, 0x4c);      /* gyroscope: 104 Hz, 2000 dps */
+	}
+	if (found[TMD].bus) {
+		(void)chip_write(TMD, 0x81, 35);        /* ATIME: about 100 ms of light integration */
+		(void)chip_write(TMD, 0x80, 0x07);      /* ENABLE: power, light, proximity */
+	}
+	if (found[BH].bus) {
+		(void)chip_write(BH, 0x00, 0x03);       /* CONTROL: power and conversion on */
+	}
+}
+
+static void
+read_motion(void)
+{
+	uint8_t b[12];
+	int32_t in[3], out[3];
+
+	if (!found[LSM].bus || chip_read(LSM, 0x22, b, sizeof(b))) {
+		return;
+	}
+	for (int i = 0; i < 3; i++) {
+		in[i] = le16(b + 6 + 2 * i);
+	}
+	turn(axes_accel, in, out);
+	post(HAKIOS_SENSOR_ACCEL, 8, out[0], out[1], out[2]);
+	for (int i = 0; i < 3; i++) {
+		in[i] = le16(b + 2 * i);
+	}
+	turn(axes_accel, in, out);
+	/* 70 mdps a count at 2000 dps; iOS's side takes 1/16400 of a degree a second */
+	post(HAKIOS_SENSOR_GYRO, 0, out[0] * 1148, out[1] * 1148, out[2] * 1148);
+}
+
+static void
+read_compass(int32_t last[3])
+{
+	uint8_t status = 0, b[6];
+	int32_t in[3], out[3];
+
+	if (!found[MMC].bus || chip_write(MMC, 0x1b, 0x21)) {     /* one measurement, with the chip's set/reset */
+		return;
+	}
+	for (int i = 0; i < 5 && !(status & 0x40); i++) {
+		sleep_ms(4);
+		(void)chip_read(MMC, 0x18, &status, 1);
+	}
+	if (!(status & 0x40) || chip_read(MMC, 0x00, b, sizeof(b))) {
+		return;
+	}
+	/* 16 bits, offset 32768, 1024 counts a gauss; iOS's side takes 0.015 uT a count: 100 / 1024 / 0.015 = 6.510 */
+	for (int i = 0; i < 3; i++) {
+		in[i] = ((int32_t)(b[2 * i] << 8 | b[2 * i + 1]) - 32768) * 6510 / 1000;
+	}
+	turn(axes_mag, in, out);
+	memcpy(last, out, sizeof(out));
+	post(HAKIOS_SENSOR_MAG, 0, out[0], out[1], out[2]);
+}
+
+static void
+read_around(int32_t last[2])
+{
+	uint8_t b[2];
+	static bool near;
+
+	if (found[TMD].bus && !chip_read(TMD, 0x9c, b, 2)) {
+		uint32_t p = (uint32_t)(b[0] | b[1] << 8);
+
+		/* a quarter below the threshold to leave "near" again */
+		near = near ? p > near_counts * 3 / 4 : p > near_counts;
+		last[1] = (int32_t)p;
+		post(HAKIOS_SENSOR_PROXIMITY, 0, near, (int32_t)p, 0);
+	}
+	/* light: not calibrated, the clear channel's counts as lux */
+	if (found[BH].bus && !chip_read(BH, 0x14, b, 2)) {
+		last[0] = b[0] | b[1] << 8;
+	} else if (found[TMD].bus && !chip_read(TMD, 0x94, b, 2)) {
+		last[0] = b[0] | b[1] << 8;
+	} else {
+		return;
+	}
+	post(HAKIOS_SENSOR_LIGHT, 0, last[0], 0, 0);
+}
+
+static void
+tsens_thread(void *argument, __unused wait_result_t result)
+{
+	uint32_t step = (uint32_t)(uintptr_t)argument, force = 0;
+	int32_t mag[3] = { 0 }, around[2] = { 0 };
+
+	if (!look() || step < 2) {
+		return;
+	}
+	PE_parse_boot_argn("tsens_force", &force, sizeof(force));
+	if (hub_running() && !force) {
+		say("tsens: the hub is out of reset and would be on these buses too: stopped here (tsens_force=1 goes on)\n");
+		return;
+	}
+	scan();
+	if (step < 3) {
+		return;
+	}
+	configure();
+	sleep_ms(120);
+	for (uint32_t tick = 0;; tick++) {
+		read_motion();                  /* every 20 ms */
+		if (tick % 5 == 2) {
+			read_compass(mag);
+		}
+		if (tick % 10 == 5) {
+			read_around(around);
+		}
+		if (tick % 250 == 0) {          /* about every 5 s */
+			uint8_t b[6] = { 0 };
+
+			if (found[LSM].bus) {
+				(void)chip_read(LSM, 0x28, b, sizeof(b));
+			}
+			say("tsens: accel raw %d %d %d, mag %d %d %d, light %d, proximity %d, queue lost %u, bus errors %llu %llu "
+			    "%llu %llu\n", le16(b), le16(b + 2), le16(b + 4), mag[0], mag[1], mag[2], around[0], around[1], q_lost,
+			    buses[0].errors, buses[1].errors, buses[2].errors, buses[3].errors);
+		}
+		sleep_ms(20);
+	}
+}
+
+void
+hakios_troika_sensors_init(void)
+{
+	uint32_t step = 0;
+	thread_t thread;
+
+	if (!PE_parse_boot_argn("tsens", &step, sizeof(step)) || step == 0) {
+		return;
+	}
+	parse_axes("tsens_accel", axes_accel);
+	parse_axes("tsens_mag", axes_mag);
+	PE_parse_boot_argn("tsens_near", &near_counts, sizeof(near_counts));
+	if (step >= 3) {
+		/* now, so that backboardd finds it when it starts */
+		int major = cdevsw_add(-1, &tsens_cdevsw);
+
+		if (major < 0 || devfs_make_node(makedev(major, 0), DEVFS_CHAR, UID_ROOT, GID_WHEEL, 0666,
+		    HAKIOS_SENSORS_NAME) == NULL) {
+			say("tsens: /dev/%s could not be made\n", HAKIOS_SENSORS_NAME);
+		}
+	}
+	if (kernel_thread_start(tsens_thread, (void *)(uintptr_t)step, &thread) == KERN_SUCCESS) {
+		thread_deallocate(thread);
+	}
+}

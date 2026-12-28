@@ -167,9 +167,39 @@ keys_chord(void)
 	}
 }
 
+/*
+ * For the system's sleep (xnu patch 1525), when no thread runs: the power key read by the processor that waits for it,
+ * and the press that woke it told to the thread, which posts it so that iOS lights the screen even if it was short.
+ */
+static volatile bool woke;
+
+int
+hakios_keys_power_down(void)
+{
+	if (alive == 0 || !keyset[0].usable) {
+		return -1;
+	}
+	return key_held(&keyset[0]);
+}
+
+void
+hakios_keys_woke(void)
+{
+	woke = true;
+}
+
 static void
 keys_poll(void)
 {
+	if (woke) {
+		woke = false;
+		if (keyset[0].usable && !keyset[0].held) {
+			keyset[0].held = keyset[0].last = keyset[0].live = true;
+			keyset[0].presses++;
+			hakios_touch_post(HAKIOS_BUTTON_DOWN, keyset[0].button, 0, 0);
+			say("exynos_keys: power down (it woke the system)\n");
+		}
+	}
 	for (unsigned i = 0; i < NKEYS; i++) {
 		struct key *k = &keyset[i];
 		bool now = key_held(k);

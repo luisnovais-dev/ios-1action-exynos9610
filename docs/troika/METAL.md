@@ -1,0 +1,92 @@
+# Metal no troika: estado (2026-12-28)
+
+**Nada de Metal rodou no troika.** O que está aqui só compila, o driver Vulkan da Mali inclusive.
+
+## O caminho
+
+Aplicativo → Metal (plug-in `HakiosMetal.bundle`) → `libmetal2vulkan.dylib` ([metal2vulkan](https://github.com/steelbrain/metal2vulkan)
+em `720ef1ce`) → Vulkan **PanVk** (Mesa) → Mali-G72. O `core/` já tem esse caminho para outro aparelho (`METAL=vk`,
+[metal-plan.md](../../core/docs/metal-plan.md)); [`metal-wip/`](../../metal-wip/README.md) é a versão mais nova, testada
+no Galaxy S9+ pelo autor dela.
+
+## O driver Vulkan (PanVk)
+
+`core/tools/mk-panvk.sh` compila o `libhakios.vk.dylib` para iOS: o PanVk do Mesa 25.0.7 (o mesmo que o
+`mk-mesa.sh` fixa) sobre o libdrm do HakiosMali (`core/tools/mesa/hakios-drm`), com o nó de render virtual e os
+sync objects do [`metal-wip`](../../metal-wip/README.md), que entram só nesta build (`HAKIOS_NATIVE_SYNC`). As
+mudanças no Mesa estão em `core/tools/mesa/panvk/`. **Só compila e liga; nada rodou no aparelho.**
+
+Duas coisas que o driver faz aqui e o Mesa não faz:
+
+- não pede `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER` na Mali v6 (o Mesa não considera o PanVk testado nela);
+- anuncia Vulkan 1.2, porque o `metal2vulkan` recusa menos que isso. **Não é conforme** (o Mesa diz 1.0 na v6): o
+  que o runtime usar do 1.2 e o PanVk não tiver vai aparecer como falha no aparelho.
+
+Os pontos de entrada que o PanVk não implementa ficam indefinidos (no Mach-O, `-undefined dynamic_lookup`); o script
+confere que nada além deles ficou.
+
+## Teste no aparelho
+
+**Primeira rodada** (2026-12-28, `fastboot boot`, imagem `1a03b7e9…`): o kernel subiu a Mali (9 de 9 passos), o
+iOS carregou o plug-in no `metal_test` e o `m2v_test` rodou, mas os dois terminaram em `NoDevice`: o PanVk não
+entregou dispositivo, e sem dizer nada. Nada de Vulkan nem de Metal desenhou ou calculou.
+
+Causa: sem `HAVE_LIBDRM`, o `vk_instance.c` do Mesa usa o `util/libdrm.h`, cujo `drmGetDevices2` não acha
+nada. Corrigido em `panvk-darwin.patch`, que também faz o driver escrever no log os erros do Vulkan e o que achou
+(`hakios-vk:`). **A correção só compila; não foi vista no aparelho.**
+
+`core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
+
+- acrescenta o driver, a biblioteca e o `m2v_test`;
+- troca o executável do `HakiosMetal.bundle` pelo plug-in de Metal sobre Vulkan (`metal-wip/frontend/`). O volume de
+  sistema **não muda**: ele já aponta `/System/Library/Extensions/HakiosMetal.bundle` para o ramdisk (conferido no
+  `system.apfs`);
+- troca o `rc.jobs` por `m2v_test` (ponte: autoteste, três kernels e um triângulo, contra a CPU) e, depois, `metal_test`
+  (o que a API Metal da Apple faz com o plug-in).
+
+Iniciar com `metal=1`, que mostra o dispositivo só ao `metal_test`: o servidor de janelas não o usa e a tela segue no
+OpenGL ES. Metal nos aplicativos (`metal=2` e `metal=3`) só depois desse teste passar.
+
+A imagem comprimida com o `GL=1` e tudo isso deu 51 MB e o `mkimage.sh` aceitou: o limite de 64 MB, que o
+`userland/build.sh` cita contra juntar `METAL=vk` e `GL=1`, não impediu este caso.
+
+## Compilar (macOS)
+
+Biblioteca com o patch do `metal-wip` (ele substitui os patches do AdrenoMetal e os de `core/tools/metal/m2v/`),
+com o `rustup` da máquina e um toolchain que tenha o alvo `aarch64-apple-ios`:
+
+    cd core
+    M2V_WIP=1 HAKIOS_RUST=system RUST_VERSION=1.98.0 tools/metal/mk-metal2vulkan.sh ios
+
+Sem o componente Metal Toolchain do Xcode (`xcodebuild -downloadComponent MetalToolchain`, 840 MB) a biblioteca
+compila, mas sem os shaders do autoteste e sem o `m2v_test.metallib`. O driver:
+
+    tools/mk-panvk.sh
+
+| Peça | Resultado |
+|---|---|
+| `metal2vulkan-wip.patch` sobre `720ef1ce` | aplica limpo nos três crates (os dois arquivos de `docs/` ficam fora do checkout) |
+| `metal-wip/frontend/*.mm` | compila (SDK do Xcode, avisos de API obsoleta); usa só funções `nmb_*` que a ponte de `core/` tem |
+| Manutenção de cache em bloco no kernel (seletor `0x7b`) | compila no kernel do `troika_defconfig`; nada no userland chama ainda |
+
+A manutenção de cache serve para o PanVk importar um IOSurface com cache: uma chamada limpa o intervalo inteiro, em
+vez de uma por linha (163 ms para 12 MiB na medida do autor do `metal-wip`). O rascunho não compilava porque usava um
+membro `fTask` que o cliente não tinha.
+
+## Patches de tradução vindos do trabalho com Adreno
+
+Testados com `git apply --check` sobre o `metal2vulkan` já com o patch do `metal-wip`. Vieram do UniXNU (série
+`patches/metal2vulkan`, sobre outra revisão do `metal2vulkan`, `555b13d5`) e do OneiOS. **Nenhum foi incluído nem
+compilado.**
+
+| Patch | Aplica? | Depende da GPU? |
+|---|---|---|
+| `0040-rate-map-buffer-reflection` | sim | não (reflexão do AIR) |
+| `0041-opaque-indirect-pointer-reflection` | sim | não (reflexão) |
+| `0042-identity-texture-swizzle` | sim | não (formatos) |
+| `90102-blob-constant-gep-pointers` (OneiOS) | sim | não na regra; foi feito para um defeito visto na Adreno |
+| `0023-dont-care-store-switch` | sim | chave de diagnóstico, escrita para o Turnip |
+| `0015-unattached-color-reads` | não (conflita) | não; portar se um shader pedir |
+| `m2v-compile-deadline` | não | não; é pequeno de refazer |
+| `0012`, `0013`, `0019`, `0020`, `0027` a `0031`, `0033`, `0038`, `m2v-idle-memory`, `m2v-spare-command-pools` | não | memória e desempenho; não dependem da GPU em princípio (não conferido um a um) |
+| `0011`, `0017`, `0021`, `0024`, `0036`, `0037`, `90101`, `90110` | não | ajustados ao Turnip/Adreno |

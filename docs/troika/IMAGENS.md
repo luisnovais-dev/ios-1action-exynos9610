@@ -61,8 +61,13 @@ temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do si
 
 ## No macOS
 
-Estado em 2026-12-28, num Mac M1 (8 GB, Xcode 27.3, Python 3 do sistema). **Ainda não foi gerada uma imagem do iOS
-inteira no Mac** a partir do IPSW: faltam o IPSW e o SDK do iPhone, que não foram baixados. Nada foi ao aparelho.
+Em 2026-12-28 as imagens do iOS (`root.apfs`, `system.apfs` e o volume de dados) foram geradas do IPSW num Mac M1
+(8 GB, Xcode 27.3, 7-Zip 26, Python 3 do sistema). **Nenhuma delas foi iniciada nem gravada no aparelho.**
+
+`system.apfs` do Mac contra o do Linux: os mesmos 62 363 caminhos. Diferem o conteúdo de dois programas do projeto
+(`/sbin/launchd`, que é o `stage0`, e `HakiosTriangle`, compilados por outro compilador) e a permissão de 14 entradas
+que vêm do disco de quem gerou (`755`/`644` no Mac, `775`/`664` no Linux). O `7zz t` leu a imagem sem erro; o `apfsck`
+não rodou no Mac.
 
 ### Testado no Mac, comparando com o Linux
 
@@ -77,7 +82,7 @@ compilação dos programas. Para sair idêntico, o arquivo de saída precisa se 
 UUIDs do nome). O `mkapfs.py` passou a gravar os links simbólicos com permissão `0777`, como no Linux (no macOS eles
 nascem `0755`).
 
-| `system.apfs` do Linux (`6c128db59359...`) lido com o `apfs-tool` | 62 363 entradas; nenhum par de nomes difere só em maiúsculas |
+| `system.apfs` do Linux (`6c128db59359...`) lido com o `apfs-tool` | 62 363 entradas; na imagem pronta nenhum par de nomes difere só em maiúsculas |
 | Imagem de boot reconstruída a partir das partes de uma imagem do Linux | loader, kernel, ramdisk e argumentos iguais byte a byte; só mudam o shim (outro compilador) e o hash do cabeçalho |
 
 ### Imagem de boot no Mac sem o IPSW
@@ -94,30 +99,36 @@ Em `core/`, com `P` numa pasta fora do git:
 argumentos extras da imagem original estão em `"$P/cmdline"`; o arquivo tem o `ufs_native_ref_fnv`, e o `mkimage.sh`
 também o imprime: não colar em lugar público.
 
-### Procedimento (ainda não testado do IPSW até o fim)
+### Procedimento (testado)
 
-1. Ferramentas: `brew install sevenzip ldid openssl@3` (o `unpack.sh` aceita o `7zz` do Homebrew).
-2. `core/xnu-deps/setup.sh --stage1`: liga o `ld64` do Xcode e baixa o `iPhoneOS16.5.sdk` de github.com/theos/sdks
-   (uns 220 MB; baixa também os DriverKit do SDK do macOS 13.3, usados só pelo kernel).
-3. Trabalhe num clone dentro de um volume que diferencie maiúsculas, para a extração não juntar arquivos do iOS cujos
-   nomes só diferem nisso. No `system.apfs` pronto não há nenhum; na extração bruta do IPSW e do cache do `dyld` ainda
-   não foi medido:
+1. `brew install sevenzip ldid openssl@3`
+2. O IPSW de [Precisa](#precisa), com o SHA-256 `c1091c401f67e3aa7cdfeb2cc19e6c79be3c957aae4e097a019e9ccea07d52f2`.
+3. Um volume que diferencie maiúsculas, com um clone do repositório dentro (foi assim o teste):
 
-       hdiutil create -type SPARSE -fs "Case-sensitive APFS" -size 40g -volname troika troika.sparseimage
-       hdiutil attach troika.sparseimage
+       hdiutil create -type SPARSE -fs "Case-sensitive APFS" -size 40g -volname troikabuild troikabuild.sparseimage
+       hdiutil attach troikabuild.sparseimage
+       git clone URL_OU_PASTA /Volumes/troikabuild/repo
 
-4. Os passos de [Passos](#passos), sem o `ln` do `ld64` (o `setup.sh` já o faz), sem `source` manual (o `build.sh`
-   carrega o `xnu-env.sh`) e com `LDID=ldid`.
+4. Em `core/`:
 
-Espaço: cerca de 6,2 GB do IPSW, até 8 GB durante a extração e mais uns 5 GB para montar o `system.apfs`.
+       xnu-deps/setup.sh --stage1     # liga o ld64 do Xcode e baixa o iPhoneOS16.5.sdk (uns 220 MB)
+       sysimage/unpack.sh "$IPSW"     # uns 8 minutos
+       LDID=ldid ALONE=1 RC=rc.launchd REST=1 userland/build.sh     # uns 10 minutos
+       python3 tools/mkdatavol.py --userdata 29046503 "$OUT/dados"
+
+O `setup.sh --stage1` também baixa fontes para compilar o kernel; no teste ele foi interrompido depois do SDK, e as
+ligações do `ld64` e o `unzbm` foram feitos com as mesmas linhas do script.
+
+Espaço: IPSW 6,2 GB, mais uns 14 GB no volume. Com 8,8 GB livres depois da extração, a geração coube.
+
+O 7-Zip 26 não cria um link que aponta para outro link (`Dangerous link via another link`) e deixa um arquivo vazio
+(`usr/lib/libstdc++.dylib` no cryptex). O `unpack.sh` agora os recria a partir do log.
 
 ### Em aberto
 
-- Se o `7zz` do macOS grava os arquivos comprimidos do iOS do mesmo jeito que no Linux (o `unzbm` depende disso).
-- `GL=1`: o `mk-mesa.sh` usa `llvm-ar`, `stat -c` e um `bison` mais novo que o do sistema; o `PATH` foi ajustado, mas não rodou
-  no Mac.
+- `GL=1`: o `PATH` do `mk-mesa.sh` foi ajustado, mas ele não rodou no Mac.
 - O `apfsck` (`CHECK=1`) no macOS.
-- Gerar o `system.apfs` no Mac e comparar com o do Linux (SHA-256 `6c128db59359...`).
+- Iniciar no aparelho uma imagem gerada no Mac.
 
 ## Diferenças para o A50
 

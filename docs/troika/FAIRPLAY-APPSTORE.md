@@ -198,15 +198,16 @@ resolvida a favor de seguir, com Apple ID reserva e risco de conta assumido, e n
 enrollment ou identidade entra no repositório público. A segunda etapa implementada nesta branch é o estado
 de identidade: `core/tools/store-identity.py` cria e guarda, em diretório privado, a identidade sintética
 persistente e alinhada entre processos, com as camadas provisionadas marcadas sem guardar segredo de conta,
-testado em `core/tools/store-identity-test.py`. O que continua faltando para sair do computador é o que a
-fila de testes destrava: Wi-Fi estável dentro do iOS, `/var` persistente e relógio correto.
+testado em `core/tools/store-identity-test.py`. Atualização da mesma data: a `main` juntou os branches, o Wi-Fi dentro do iOS conectou pelos Ajustes e o
+Safari abriu página, o `/var` persistente está na `main` e o aparelho já liga do zero pelo `boot_b`. Os
+pré-requisitos de rede e persistência estão cumpridos; falta a rodada no aparelho com captura de log.
 
 A primeira etapa implementada nesta branch é o diagnóstico: `core/tools/store-diagnose.py` lê um log
 capturado do aparelho, redige e-mails, UUIDs, tokens e endereços, e diz em qual camada a tentativa parou,
 rede, bag, Anisette, login, catálogo, download ou FairPlay, com o iCloud separado em login, qualificação,
 sincronização e push. Testado no computador contra os formatos de falha do S9+ e do Note9
-(`core/tools/store-diagnose-test.py`); ainda não rodou sobre log do troika, porque Wi-Fi dentro do iOS e
-`/var` persistente são pré-requisitos anteriores e estão em branches da fila de testes.
+(`core/tools/store-diagnose-test.py`); ainda não rodou sobre log do troika; os pré-requisitos de Wi-Fi no iOS e `/var` persistente entraram na
+`main` em 2026-12-28, então a rodada depende só de autorização e captura.
 
 ## Pontos de costura no iOS 16.5, pelo que o upstream já mediu
 
@@ -238,7 +239,7 @@ A terceira etapa implementada nesta branch é o esqueleto do daemon: `core/tools
 só em loopback, saúde, identidade redigida e estado das camadas a partir do estado da etapa anterior, sem
 servir segredo nenhum e sem escrever nada. Testado no computador em `core/tools/store-bridged-test.py`.
 Provisionar as camadas atrás dessa superfície, códigos de login, sessão da loja, qualificação do iCloud e
-autorização importada do M1 do mantenedor, é trabalho no aparelho, depois dos pré-requisitos da fila.
+autorização importada do M1 do mantenedor, é trabalho no aparelho, com os pré-requisitos já na `main`.
 
 ## Rodada no aparelho, já com o que os outros mediram
 

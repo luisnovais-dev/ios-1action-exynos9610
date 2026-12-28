@@ -57,7 +57,8 @@ No mesmo chip, mas em outro barramento (`i2c@13840000`, gpp0-2 SDA e gpp0-3 SCL)
 Cabo = VBUS ou entrada boa. No cabo: `charging` (corrente entrando ou o carregador diz), `full` (fim de carga) ou
 `not charging`. Os fatos vêm de `s2mu106_charger.c` e `s2mu106-muic.c` do mesmo kernel, lidos e não copiados.
 
-**Não testado no aparelho**, e o I2C_1 nunca foi acessado por este kernel: se o boot parar depois de
+**Testado em 28/12 com o cabo num computador** (`cable: in`, I2C_1 respondeu; resultado em
+[CARGA.md](CARGA.md#situação-2812)). Faltam puxar e recolocar o cabo e o ícone no iOS. Se o boot parar depois de
 `s2mu106: cable: map I2C_1`, ligar com `s2mu106_cable=0`.
 
 Teste: boot pela RAM com o cabo no PC; esperar `s2mu106: cable: in; charger 0x0E ...`, `charger=1` no log do

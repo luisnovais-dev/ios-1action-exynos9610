@@ -1,0 +1,74 @@
+lm36923: step 3: USI mode 4 (4 is I2C), gpm2 CON 00000001, gpm3 CON 00000001 (pin 0 of each: 3 is this bus)
+lm36923: gpm2 CON 00000001 -> 00000003, PUD 00000000, DAT 00000001
+lm36923: gpm3 CON 00000001 -> 00000003, PUD 00000000, DAT 00000001
+lm36923: register 00 = 00
+lm36923: register 10 = 0f
+lm36923: register 11 = 65
+lm36923: register 12 = fa
+lm36923: register 13 = 6f
+lm36923: register 15 = 00
+lm36923: register 16 = 00
+lm36923: register 17 = 00
+lm36923: register 18 = 06
+lm36923: register 19 = cc
+lm36923: register 1e = 07
+lm36923: register 1f = 00
+lm36923: the boot loader's code 1638, control 65 (linear mapping, mode 3): ceiling 1228 of 2047
+hakios: panel brightness: lm36923 registered
+hakios: brightness: -[BrightnessSystemClient setProperty:forKey:] taken, its DisplayBrightness goes to the panel
+hakios: brightness: -[BrightnessSystem setProperty:forKey:] taken, its DisplayBrightness goes to the panel
+IOMobileFramebuffer: backboardd sets brightness = 128
+hakios: brightness 0.500 (128 of 255) to the display: 0
+hakios: brightness 0.502 (128 of 255) to the display: 0
+IOMobileFramebuffer: backboardd sets brightness = 148
+hakios: brightness 0.580 (148 of 255) to the display: 0
+IOMobileFramebuffer: backboardd sets brightness = 155
+hakios: brightness 0.608 (155 of 255) to the display: 0
+IOMobileFramebuffer: backboardd sets brightness = 173
+hakios: brightness 0.679 (173 of 255) to the display: 0
+IOMobileFramebuffer: backboardd sets brightness = 179
+IOMobileFramebuffer: backboardd sets brightness = 190
+IOMobileFramebuffer: backboardd sets brightness = 205
+IOMobileFramebuffer: backboardd sets brightness = 210
+IOMobileFramebuffer: backboardd sets brightness = 223
+IOMobileFramebuffer: backboardd sets brightness = 227
+IOMobileFramebuffer: backboardd sets brightness = 236
+IOMobileFramebuffer: backboardd sets brightness = 240
+IOMobileFramebuffer: backboardd sets brightness = 255
+IOMobileFramebuffer: backboardd sets brightness = 213
+IOMobileFramebuffer: backboardd sets brightness = 201
+IOMobileFramebuffer: backboardd sets brightness = 162
+IOMobileFramebuffer: backboardd sets brightness = 123
+IOMobileFramebuffer: backboardd sets brightness = 87
+IOMobileFramebuffer: backboardd sets brightness = 76
+IOMobileFramebuffer: backboardd sets brightness = 46
+IOMobileFramebuffer: backboardd sets brightness = 36
+IOMobileFramebuffer: backboardd sets brightness = 15
+IOMobileFramebuffer: backboardd sets brightness = 5
+IOMobileFramebuffer: backboardd sets brightness = 2
+IOMobileFramebuffer: backboardd sets brightness = 12
+IOMobileFramebuffer: backboardd sets brightness = 56
+IOMobileFramebuffer: backboardd sets brightness = 71
+IOMobileFramebuffer: backboardd sets brightness = 114
+IOMobileFramebuffer: backboardd sets brightness = 156
+IOMobileFramebuffer: backboardd sets brightness = 195
+IOMobileFramebuffer: backboardd sets brightness = 207
+IOMobileFramebuffer: backboardd sets brightness = 241
+IOMobileFramebuffer: backboardd sets brightness = 211
+IOMobileFramebuffer: backboardd sets brightness = 169
+IOMobileFramebuffer: backboardd sets brightness = 134
+IOMobileFramebuffer: backboardd sets brightness = 104
+IOMobileFramebuffer: backboardd sets brightness = 75
+IOMobileFramebuffer: backboardd sets brightness = 67
+IOMobileFramebuffer: backboardd sets brightness = 42
+IOMobileFramebuffer: backboardd sets brightness = 25
+IOMobileFramebuffer: backboardd sets brightness = 10
+IOMobileFramebuffer: backboardd sets brightness = 6
+IOMobileFramebuffer: backboardd sets brightness = 19
+IOMobileFramebuffer: backboardd sets brightness = 30
+IOMobileFramebuffer: backboardd sets brightness = 52
+IOMobileFramebuffer: backboardd sets brightness = 65
+IOMobileFramebuffer: backboardd sets brightness = 159
+IOMobileFramebuffer: backboardd sets brightness = 172
+IOMobileFramebuffer: backboardd sets brightness = 209
+IOMobileFramebuffer: backboardd sets brightness = 243
