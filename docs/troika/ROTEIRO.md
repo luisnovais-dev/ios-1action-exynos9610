@@ -12,7 +12,11 @@ GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho
 ([investigação](FAIRPLAY-APPSTORE.md)) e tela sem desenho esticado: o painel do troika é 1080x2520 e o do
 iPhone de referência, 1125x2436, proporções diferentes. Proposta do mantenedor (2026-12-28, a testar):
 desenhar 1080x2338 alinhado à base inferior, deixando as 182 linhas restantes como faixa preta no topo, na
-linha do furo da câmera, o que também tira o relógio de trás do furo. O toque usa o mesmo retângulo.
+linha do furo da câmera, o que também tira o relógio de trás do furo. Pontos a confirmar quando for a vez,
+sem prioridade agora: o mapeamento do toque usa o mesmo retângulo, com o deslocamento de 182 linhas no
+eixo vertical; a faixa preta é limpa de verdade nos buffers do flip, sem resto de quadro anterior nem do
+log; e o que acontece ao girar para paisagem, quando o alinhamento à base vira alinhamento lateral e a
+faixa pode ficar do lado errado em relação à câmera.
 
 ## Depois
 
