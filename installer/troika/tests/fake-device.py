@@ -22,7 +22,7 @@ def fastboot(args):
     if args[0] == "devices":
         print("FAKESERIAL\tfastboot")
     elif args[0] == "getvar":
-        value = {"product": os.environ.get("FAKE_PRODUCT", "troika"), "securestate": "unlocked", "current-slot": "b"}
+        value = {"partition-size:userdata": "0x40000000", "product": os.environ.get("FAKE_PRODUCT", "troika"), "securestate": "unlocked", "current-slot": "b"}
         print(f"{args[1]}: {value.get(args[1], '')}", file=sys.stderr)
     else:
         log("fastboot " + " ".join([args[0]] + [os.path.basename(a) for a in args[1:]]))
@@ -63,6 +63,8 @@ def adb(args):
     if args[0] != "shell" and args[0] != "exec-out":
         sys.exit(f"adb de mentira: {args[0]} não é usado")
     rc = shell(args[1])
+    if args[0] == "shell" and not sys.stdin.isatty():
+        sys.stdin.read()  # como o adb shell de verdade
     if os.environ.get("FAKE_CORRUPT") and "of=/dev/block/by-name/" in args[1]:
         target = args[1].split("of=")[1].split()[0].replace("/dev/block/by-name/", f"{FAKE}/by-name/")
         with open(target, "r+b") as f:
