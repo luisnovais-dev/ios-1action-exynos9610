@@ -20,7 +20,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c`, `.troika_pm.c` | leitura (`troika_pm=N`) testada no aparelho ([ENERGIA.md](ENERGIA.md)) | P1 |
 | Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | anexa no aparelho; `GET` devolve 0 kHz ([FVP.md](FVP.md)) | P1 |
 | Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | sensores 0, 1 e 2 lidos no aparelho (o 1 já corrigido, [log](logs/2026-12-27-gpu-9-console.log)); a parada a 85 °C não foi exercitada ([TEMPERATURA.md](TEMPERATURA.md)) | P1 |
-| Medidor de bateria | S2MU106, 0x3B em i2c 0x13830000 | SM5713 | `drivers/power/hakios.battery.c/.cpp` | `hakios.s2mu106.c` (só leitura), não testado ([BATERIA.md](BATERIA.md)) | P1 |
+| Medidor de bateria | S2MU106, 0x3B em i2c 0x13830000 | SM5713 | `drivers/power/hakios.battery.c/.cpp` | `hakios.s2mu106.c` (só leitura): leu uma vez no aparelho; ligado por padrão (`s2mu106=1`) ([BATERIA.md](BATERIA.md)) | P1 |
 | Carga, USB-PD/MUIC | S2MU106 + S2MCS02 | SM5713 | nenhum | escrever | P2 |
 | Flip sem tearing | DPU vídeo | comando com TE | `drivers/gpu/hakios.exynos_dpu.c` | adaptado, compilado, não testado ([FLIP.md](FLIP.md)) | P2 |
 | Brilho | I2C 0x36 em 0x11D10000 | DCS | `drivers/gpu/hakios.backlight.cpp` (interface) | `hakios.lm36923.c`, não testado ([FLIP.md](FLIP.md)); chip LM36923 visto no Android de fábrica ([BRILHO-CHIP.md](BRILHO-CHIP.md)) | P2 |
