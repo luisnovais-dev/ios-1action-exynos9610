@@ -402,6 +402,7 @@ scfb.addr	k
 scgpu.addr	k
 scgpu.size	k
 scsc	k
+scsc_conf	k
 scsc_mbox	k
 scsnd.addr	k
 scsnd.size	k

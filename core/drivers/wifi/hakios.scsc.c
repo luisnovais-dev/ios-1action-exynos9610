@@ -90,6 +90,38 @@ say(const char *format, ...)
 #define INTSR1                  0x028
 #define ISSR(n)                 (0x080 + 4 * (n))
 
+/*
+ * A firmware file of the chip: fw/<name> of the small image; else, with boot-arg scsc_conf=<directory>, the phone's own
+ * copy on its VENDOR partition (read only, hakios.ext4.c; needs the storage), where the .hcf files are under
+ * etc/wifi/mx140/conf/<directory> (the board's: leman_s620_troika_dualfem on the Motorola One Action).
+ */
+static const uint8_t *
+scsc_file(const char *name, uint64_t *size)
+{
+	const uint8_t *data = hakios_image_file("fw", name, size, NULL);
+	char conf[48] = "", path[128];
+	const char *kind;
+
+	if (data != NULL || !PE_parse_boot_arg_str("scsc_conf", conf, sizeof(conf)) || conf[0] == 0) {
+		return data;
+	}
+	if (strcmp(name, "mx140.bin") == 0) {
+		strlcpy(path, "/etc/wifi/mx140.bin", sizeof(path));
+	} else {
+		kind = strcmp(name, "mx140_bt.hcf") == 0 ? "bluetooth/bt.hcf" :
+		    strcmp(name, "mx140_wlan.hcf") == 0 ? "wlan/wlan.hcf" :
+		    strcmp(name, "mx140_wlan_sw.hcf") == 0 ? "wlan/wlan_sw.hcf" : NULL;
+		if (kind == NULL) {
+			return NULL;
+		}
+		snprintf(path, sizeof(path), "/etc/wifi/mx140/conf/%s/%s", conf, kind);
+	}
+	if (hakios_partition_file("vendor", "/vendor", path, 4u << 20, &data, size) != 0) {
+		return NULL;
+	}
+	return data;
+}
+
 static uint64_t
 scsc_smc(uint64_t function, uint64_t first, uint64_t second, uint64_t third)
 {
@@ -552,7 +584,7 @@ hip_make(vm_offset_t mem, uint8_t fh_bit, uint8_t th_bit)
 	h = (struct hip_control *)(mem + hip_ref);
 	for (int i = 0; i < 2; i++) {
 		uint64_t size = 0;
-		const uint8_t *f = hakios_image_file("fw", mibs[i], &size, NULL);
+		const uint8_t *f = scsc_file(mibs[i], &size);
 
 		if (f == NULL) {
 			say("scsc: 6: no fw/%s\n", mibs[i]);
@@ -3586,7 +3618,7 @@ static void
 scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge)
 {
 	uint64_t config_size = 0;
-	const uint8_t *config = hakios_image_file("fw", "mx140_bt.hcf", &config_size, NULL);
+	const uint8_t *config = scsc_file("mx140_bt.hcf", &config_size);
 	uint32_t start = (heap_next + 63) & ~63u;
 
 	if (!wlan_started || config == NULL || config_size == 0 || config_size > 4096 ||
@@ -3663,7 +3695,7 @@ scsc_start(uint32_t steps)
 		say("scsc: 3: a block could not be mapped\n");
 		return;
 	}
-	fw = hakios_image_file("fw", "mx140.bin", &fw_size, NULL);
+	fw = scsc_file("mx140.bin", &fw_size);
 	ka = hakios_image_file("fw", "scsc_ka.bin", &ka_size, NULL);
 	if (fw == NULL || ka == NULL || fw_size < 256 || memcmp(fw + 8, "smxf", 4) != 0) {
 		say("scsc: 3: no fw/mx140.bin (%llu bytes) or fw/scsc_ka.bin (%llu) in the small image (../fw-scsc, "

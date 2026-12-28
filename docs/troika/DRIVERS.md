@@ -22,7 +22,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Carga, USB-PD/MUIC | S2MU106 + S2MCS02 | SM5713 | nenhum | escrever | P2 |
 | Flip sem tearing | DPU vídeo | comando com TE | `drivers/gpu/hakios.exynos_dpu.c` | adaptar | P2 |
 | Brilho | I2C 0x36 em 0x11D10000 | DCS | `drivers/gpu/hakios.backlight.cpp` (interface) | escrever o chip | P2 |
-| Wi-Fi / Bluetooth | SCSC | igual | `drivers/wifi/`, `drivers/bluetooth/` | reaproveitar, com firmware do troika | P2 |
+| Wi-Fi / Bluetooth | SCSC | igual | `drivers/wifi/hakios.scsc.c` | ligado (`scsc=N`), não testado ([WIFI-BT.md](WIFI-BT.md)) | P2 |
 | Áudio SoC | ABOX 0x14A50000 | igual | `drivers/audio/hakios.exynos_abox.c` | adaptar rotas | P2 |
 | Alto-falante | CS35L41 (SPI) | TFA9872 | só o barramento SPI | escrever, com limite de ganho | P2 |
 | Codec | CS47L35 (SPI) | RT5665 | `drivers/audio/hakios.cs47l93.c` | adaptar | P2 |
@@ -47,5 +47,5 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 ## Não confirmado
 
 Início do shim pelo bootloader, início do framebuffer e SYSMMU, controlador de toque montado (DT traz Himax 0x48 e
-Novatek 0x62) e firmware dele, vibrador, chip de backlight, firmware `mx140*` do troika, reboot para recovery pelo PMU,
+Novatek 0x62) e firmware dele, vibrador, chip de backlight, reboot para recovery pelo PMU,
 tabelas ASV. Um nó no DT não prova que o chip está soldado.
