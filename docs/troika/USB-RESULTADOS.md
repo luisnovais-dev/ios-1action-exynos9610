@@ -40,3 +40,20 @@ Imagens `imagens2/usb*.img`, pela RAM, `cpus=1`. Cabo no Mac o tempo todo.
   que essa suspensão impede o comando fica enfraquecida.
 - Outras diferenças, não testadas: `GCTL` bits altos (`PWRDNSCALE`), bit 28 de `GUSB3PIPECTL`, bit 6 de `GUSB2PHYCFG`.
 - **PMU `0x11860704` e USBCON `0x131D0000` não foram lidos:** o kernel do TWRP não tem `/dev/mem` nem `devmem`.
+
+## Clocks do USB e PMU (Android, root, USB `configured`)
+
+```
+configured
+GATE_USB30DRD_QCH_USB30 rate=399750000 enable=2
+GATE_USB30DRD_QCH_USBPHY_20CTRL rate=399750000 enable=1
+GATE_USB30DRD_QCH_USBPHY_30CTRL_0 rate=399750000 enable=1
+GATE_USB30DRD_QCH_USBPHY_30CTRL_1 rate=399750000 enable=1
+MUX_CLKCMU_USB_DPGTC rate=399750000 enable=0
+MUX_CLKCMU_USB_USB30DRD rate=399750000 enable=4
+USB30DRD rate=49968750 enable=0
+```
+
+- **PMU `0x11860704` não lido:** não há `regmap` do PMU em `debugfs`, e não há `/dev/mem`.
+- **Não ler `clk_summary` no TWRP:** o `grep` sobre ele causou `SError` e `Kernel panic` aos 27 s; o aparelho reiniciou
+  no Android. Os valores acima vêm dos arquivos por clock, que o kernel guarda em memória.

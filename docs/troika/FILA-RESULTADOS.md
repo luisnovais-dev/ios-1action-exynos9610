@@ -14,3 +14,10 @@ Pela RAM, uma por boot.
 
 - Depois do 04 o Mac deixou de ver o aparelho pelo USB; ele estava no Android e o log foi recuperado.
 - Toque: o valor do medidor de bateria não foi comparado com o Android no mesmo momento.
+
+## Wi-Fi, quarto teste (`scsc=3` com o patch embutido), 06:53: **passou**
+Kernel do commit 3f3d352; imagem não distribuível (traz código GPL da Samsung). [Log](logs/2026-12-28-wifi4-console.log).
+
+- `CFG_REQ after 2 ms`; configurado, `CFG_ACK` dado.
+- `MM_START_IND`: o firmware do chip roda. `SM_MSG_START_CFM`: o serviço WLAN iniciou. Registro de panic zerado até +8 s.
+- Armazenamento só leitura. Ainda não testado: varrer redes, conectar, Bluetooth.
