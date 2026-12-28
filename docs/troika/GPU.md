@@ -23,7 +23,8 @@ daquele exemplar: não usar no troika. Neste chip, 683 MHz pede 700 mV e 260 MHz
 O troika é reconhecido pelo nome da plataforma do loader (`/arm-io` `device_type`). Vale para qualquer boot-arg:
 
 - Endereços do 9610, mesmo sem `mali_soc`/`acpm_soc`. Antes, `mali=1` sozinho usava os do S9.
-- A tensão nunca é escrita (`mali_uv` é ignorado) e a PLL_G3D nunca é programada: ficam como o bootloader
+- Sem `mali_climb` ([abaixo](#subir-o-clock-mali_climb)), a tensão nunca é escrita (`mali_uv` é ignorado) e a
+  PLL_G3D nunca é programada: ficam como o bootloader
   deixou. Antes, o padrão era subir o BUCK5 a 950 mV.
 - Sem governador (`mali_gov` ignorado).
 - ACPM só com `mali_acpm=1 acpm_soc=9610`, e só para ler o BUCK5.
@@ -100,6 +101,78 @@ avançar: guardar o log. No teste 5, `the GPU ran it` duas vezes.
 Se o teste 1 disser `off`, **parar** e revisar antes de usar `mali_troika=2`: ligar o domínio (PMU, SMC ao EL3,
 divisores de barramento) não foi conferido no troika.
 
+## Subir o clock (`mali_climb`)
+
+**Só compila; nenhum degrau rodou no aparelho.** Sem `mali_climb` nada muda: 260 MHz e a tensão do bootloader.
+
+Com `mali_climb=N` (1 a 5), depois do passo 8 o driver sobe os N primeiros degraus, um por vez, segura cada um por
+`mali_climb_s` segundos (10; de 1 a 60) repetindo o job pequeno e **volta a 260 MHz e à tensão do boot antes do
+passo 9**, sempre. A tensão de cada degrau vem da fvmap lida do APM na própria execução (os valores abaixo são os
+de [TABELA-DVFS.md](TABELA-DVFS.md)), arredondada para cima no passo de 6,25 mV, nunca abaixo da do boot e nunca
+acima de 700 mV. Sobe a tensão antes do clock; desce o clock antes da tensão. Para se o sensor mais quente chegar a
+`mali_climb_temp` (70 °C; de 45 a 80) ou deixar de ser lido, ou se um job falhar.
+
+| `mali_climb` | MHz | mV (deste chip) | Escreve |
+|---|---|---|---|
+| 1 | 338 | 581,25 | só a PLL_G3D |
+| 2 | 385 | 587,5 | PLL e BUCK5 |
+| 3 | 455 | 612,5 | PLL e BUCK5 |
+| 4 | 572 | 656,25 | PLL e BUCK5 |
+| 5 | 683 (feito como 682,5) | 700 | PLL e BUCK5 |
+
+764 MHz ou mais não são oferecidos.
+
+### Argumentos, um por imagem
+
+Aparelho frio, carregado, na mão, só `fastboot boot`. Cada imagem só depois do log da anterior.
+
+    devices/troika/mkimage.sh -b boot_stock.img -o gpu-clk1.img tmu_log=5 mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 mali_climb=1
+    devices/troika/mkimage.sh -b boot_stock.img -o gpu-clk2.img tmu_log=5 mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 troika_pm_write=1 mali_climb=2
+    devices/troika/mkimage.sh -b boot_stock.img -o gpu-clk3.img tmu_log=5 mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 troika_pm_write=1 mali_climb=3
+    devices/troika/mkimage.sh -b boot_stock.img -o gpu-clk4.img tmu_log=5 mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 troika_pm_write=1 mali_climb=4
+    devices/troika/mkimage.sh -b boot_stock.img -o gpu-clk5.img tmu_log=5 mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 troika_pm_write=1 mali_climb=5
+
+`troika_pm_write=1` destrava no filtro do ACPM as tensões e taxas que estão na fvmap ([ENERGIA.md](ENERGIA.md));
+só este driver pede uma escrita com estes argumentos.
+
+### O que esperar no log
+
+    mali: step 8: done
+    mali: climb: N rates, 10 s each, stop at 70 C; BUCK5 581250 uV, the GPU counts ~260 MHz, ... C
+    mali: climb: rate 1 of N: 338 MHz at 581250 uV
+    mali: climb: ACPM: BUCK5 OUT = 0x.. (... uV)          (só do degrau 2 em diante)
+    mali: climb: 338 MHz set; the GPU counts ~338 MHz
+    mali: climb: 338 MHz: ... jobs so far, ... C
+    mali: climb: 338 MHz: held after ... jobs, ... C
+    mali: climb: back at 260 MHz; BUCK5 581250 uV, the GPU counts ~260 MHz
+    mali: came up to step 9 of 9: the GPU is there for programs (HakiosMali)
+
+`the GPU counts` é o contador de ciclos da própria GPU em 10 ms. **Se ele não acompanhar o clock pedido**, o clock
+dos núcleos não vem da PLL_G3D como suposto: não avançar.
+
+| Linha | Significado |
+|---|---|
+| `climb: not made: ...` | faltou argumento, leitura ou temperatura; nada foi escrito |
+| `troika_pm: refused` seguido de `BUCK5 not written` | o filtro negou a tensão; o clock não subiu |
+| `TOO HOT or not read`, `job ... failed`, `STOPPED` | parou e voltou a 260 MHz; guardar o log e não avançar |
+| `260 MHz did NOT come back` | desligar o aparelho |
+
+### Risco de cada degrau
+
+- **1 (338 MHz):** primeira vez que o troika troca a PLL_G3D (vai ao oscilador, trava de novo e volta). Sem escrita de
+  tensão. Risco: a PLL não travar (o driver tenta repor) ou o SoC travar.
+- **2 (385 MHz):** primeira escrita no PMIC (BUCK5, um passo acima do boot). Risco: o APM recusar, escrever o
+  registrador e a fórmula de 300 mV + 6,25 mV estarem errados. A leitura do teste 2 bateu com a fvmap só em 260 MHz.
+- **3 a 5 (455 a 683 MHz):** mais tensão, corrente e calor. Os M/P/S são calculados aqui (os de 455 e 572 são do
+  port do S9+); os limites da PLL do 9610 não foram conferidos em documentação. Os divisores de barramento ficam como o
+  boot deixou (BUSD = PLL, BUSP = 1/4), então o barramento da GPU sobe junto. Risco maior de job falhar ou travar.
+- A carga é leve: o job grava uma palavra e quase não usa os núcleos de shader. **Passar aqui não prova que o clock é
+  estável nem que a temperatura é segura desenhando.**
+
+**Se travar:** segurar o power até reiniciar; não repetir a imagem. Nada é gravado, e tensão e PLL voltam ao que o
+bootloader põe. Deixe o aparelho desligado alguns minutos se estiver quente e recupere o `console-ramoops-0` pelo
+TWRP: a última linha `mali: climb:` diz o degrau.
+
 ## Riscos
 
 Na tensão e no clock do bootloader não há sobretensão. O risco é a GPU não responder: no S9, ler e resetar a GPU
@@ -107,8 +180,8 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver e acompanhar a temperatura com a GPU
-  sob carga ([TEMPERATURA.md](TEMPERATURA.md)).
+- Subir o clock: o driver tem os degraus ([acima](#subir-o-clock-mali_climb)), **compilados e não testados**. Falta
+  medir a temperatura com os núcleos de shader trabalhando, o que depende de um programa que desenhe.
 - Desenhar: **não provado**. Nenhum programa usou a GPU (0 jobs de programas). Depende do iOS rodando no aparelho com o
   driver gráfico (Mesa/panfrost e o driver Metal).
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.

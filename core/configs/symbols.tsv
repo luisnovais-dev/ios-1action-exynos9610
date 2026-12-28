@@ -274,6 +274,9 @@ MACHINE_NAME	arg	machine_name	CPU, memory and boot	k	GenericARMPE.cpp
 MALI	arg	mali	GPU and display	k	hakios.mali.c	the first N of the GPU's nine steps of bring-up (9: all, then served); 0 or none: left alone
 MALI_ACPM	arg	mali_acpm	GPU and display	k	hakios.mali.c	the rail not raised: the GPU is touched at the boot's voltage, which hung the S9+ (a test only)
 MALI_CACHE_PROFILE	arg	mali_cache_profile	GPU and display	k	hakios.mali.cpp	
+MALI_CLIMB	arg	mali_climb	GPU and display	k	hakios.mali.c	
+MALI_CLIMB_S	arg	mali_climb_s	GPU and display	k	hakios.mali.c	
+MALI_CLIMB_TEMP	arg	mali_climb_temp	GPU and display	k	hakios.mali.c	
 MALI_FASTMAP	arg	mali_fastmap	GPU and display	k	hakios.mali.c	the GPU walks its tables through its own caches, and every buffer entered is an UPDATE of AS 0
 MALI_FLUSH	arg	mali_flush	GPU and display	k	hakios.mali.cpp	
 MALI_GOV	arg	mali_gov	GPU and display	k	hakios.mali.c	

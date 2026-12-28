@@ -5,7 +5,7 @@ Lida em 2026-12-27 com `acpm_soc=9610 acpm9610=1` (passivo: nenhum pedido ao APM
 (`claude/friendly-nash-516397`). [Log](logs/2026-12-27-tabela-dvfs-console.log).
 
 Os valores são **deste chip**. Não mostram a tensão em que o bootloader deixou a GPU (teste 2 da GPU) e não autorizam
-subir clocks: o driver continua sem escrever tensão no troika.
+subir clocks. O driver da GPU só escreve tensão no troika com `mali_climb` ([GPU.md](GPU.md#subir-o-clock-mali_climb)), não testado.
 
 ## cpucl0 (A53)
 

@@ -288,6 +288,9 @@ machine_name	k
 mali	k
 mali_acpm	k
 mali_cache_profile	k
+mali_climb	k
+mali_climb_s	k
+mali_climb_temp	k
 mali_fastmap	k
 mali_flush	k
 mali_gov	k
