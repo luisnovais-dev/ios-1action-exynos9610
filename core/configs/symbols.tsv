@@ -257,6 +257,7 @@ HIMAX_PRI	arg	himax_pri	User space	k	hakios.himax_tp.c
 HIMAX_SCALE	arg	himax_scale	User space	k	hakios.himax_tp.c	
 HIMAX_STEPS	arg	himax_steps	User space	k	hakios.himax_tp.c	
 HIMAX_TRACE	arg	himax_trace	User space	k	hakios.himax_tp.c	
+HX83112A	arg	hx83112a	User space	k	hakios.hx83112a.c	
 IMMEDIATE_NMI	arg	immediate_NMI	User space	k	1509-m3-diag-and-pan-off.patch	
 IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all, as the kernel was before this driver
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	
@@ -282,6 +283,9 @@ MALI_FASTMAP	arg	mali_fastmap	GPU and display	k	hakios.mali.c	the GPU walks its 
 MALI_FLUSH	arg	mali_flush	GPU and display	k	hakios.mali.cpp	
 MALI_GOV	arg	mali_gov	GPU and display	k	hakios.mali.c	
 MALI_GOV_FRAME	arg	mali_gov_frame	GPU and display	k	hakios.mali.c	
+MALI_GOV_MAX	arg	mali_gov_max	GPU and display	k	hakios.mali.c	
+MALI_GOV_MIN	arg	mali_gov_min	GPU and display	k	hakios.mali.c	
+MALI_GOV_TEMP	arg	mali_gov_temp	GPU and display	k	hakios.mali.c	
 MALI_MHZ	arg	mali_mhz	GPU and display	k	hakios.mali.c	the GPU's clock: 260 (S-Boot's, the default), 455 or 572, the S9+ port's three rates
 MALI_NAP_US	arg	mali_nap_us	GPU and display	k	hakios.mali.c	
 MALI_PEEK	arg	mali_peek	GPU and display	k	hakios.mali.c	
@@ -290,6 +294,7 @@ MALI_SOC	arg	mali_soc	GPU and display	k	hakios.mali.c
 MALI_TRACE	arg	mali_trace	GPU and display	k	hakios.mali.c	a line for every job: "tl: j SEQ f|v q QUEUED b BEGAN e ENDED", in microseconds
 MALI_TROIKA	arg	mali_troika	GPU and display	k	hakios.mali.c	troika only (above): 1 allows the steps past 1, 2 also powers a G3D domain found off
 MALI_UV	arg	mali_uv	GPU and display	k	hakios.mali.c	BUCK6 target in microvolts, 300000..950000 in 6250-uV steps (default 950000)
+MALI_UV_MOST	arg	mali_uv_most	GPU and display	k	hakios.mali.c	
 MAX77705	arg	max77705	Audio and battery	k	hakios.max77705.c	
 MAX77705_HAPTIC	arg	max77705_haptic	Audio and battery	k	hakios.max77705.c	
 MAX77705_IPCLK	arg	max77705_ipclk	Audio and battery	k	hakios.max77705.c	
@@ -365,6 +370,7 @@ PRESS_POWER	arg	press_power	Touch and buttons	k	hakios.buttons.c	a short press o
 PRESS_POWER_MS	arg	press_power_ms	Touch and buttons	k	hakios.buttons.c	
 PRIVS	arg	privs	Security stand-ins	k	kern_minimac.c	
 PSCI_LOW	arg	psci_low	User space	k	1520-a50-exynos9610.patch	
+RAM_BANKS	arg	ram_banks	Loader	l	loader.c	the free RAM outside XNU's window is claimed from UEFI and given to the kernel too (docs/troika/RAM.md)
 RD	arg	rd	CPU, memory and boot	kl	(patch),1100-virtio-pci-transport.patch,loader.c	
 REC_MB	arg	rec_mb	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 REC_RING	arg	rec_ring	GPU and display	k	MiniIOMobileFramebuffer.cpp	
@@ -383,6 +389,7 @@ ROOT_APFS	arg	root_apfs	User space	u	init.c	the root is to be the Darwin root vo
 RT5665	arg	rt5665	User space	k	hakios.rt5665.c	
 RTC_PMIC	arg	rtc_pmic	User space	k	hakios.s2mps18_rtc.c	read the clock at start-up (the kernel's first ask for the time of day), log it, use it when valid
 S2MU106	arg	s2mu106	User space	k	hakios.s2mu106.c	
+S2MU106_CABLE	arg	s2mu106_cable	User space	k	hakios.s2mu106.c	
 S2MU106_SCALE	arg	s2mu106_scale	User space	k	hakios.s2mu106.c	
 S2MU106_STEPS	arg	s2mu106_steps	User space	k	hakios.s2mu106.c	
 S2MU106_TEMP	arg	s2mu106_temp	User space	k	hakios.s2mu106.c	
@@ -476,7 +483,7 @@ TOUCH_POLL_US	arg	touch_poll_us	Touch and buttons	k	hakios.goodix.c
 TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports twice as often (Xiaomi's game mode; 240 otherwise)
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
-TROIKA_PM_WRITE	arg	troika_pm_write	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	
+TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_pm.c	
 UCACHE_TRAP	arg	ucache_trap	User space	k	1511-m3-user-cache-pou.patch	
 UFS_BENCH	arg	ufs_bench	Storage and APFS	k	hakios.ufs.c	what one request through the loader costs, by size
 UFS_CHECK	arg	ufs_check	Storage and APFS	k	hakios.ufs.c	

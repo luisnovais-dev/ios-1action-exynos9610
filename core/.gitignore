@@ -112,6 +112,7 @@ __pycache__/
 /xnuloader/identity.h
 !/xnuloader/im4p.py
 !/xnuloader/mkidentity.sh
+!/xnuloader/rambanks.h
 
 # the phone vendor's UEFI drivers, and the UEFI image built with them: proprietary, so never tracked. They
 # stay on the disk of whoever extracted them from their own phone (uefi/README.md).
