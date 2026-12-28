@@ -450,6 +450,7 @@ shub_ms	k
 shub_req_len	k
 shub_req_rpc	k
 shub_sensors	k
+sleep_wake_after	k
 sm5713	k
 sm5713_scale	k
 sm5713_steps	k
