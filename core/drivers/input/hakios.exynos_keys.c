@@ -30,7 +30,8 @@
  * exynos_keys=2: the Galaxy A50's (SM-A505FN, Exynos 9610) instead -- its gpio_keys (TWRP's live device tree): all
  * three on gpa1 of the ALIVE block at 0x11850000 (bank +0x40: gpa0 +0x20, banks 0x20 apart, pinctrl-exynos-arm64.c's
  * exynos9610_pin_banks0), volume up pin 5, volume down pin 6, power pin 7; no Bixby key (home is the touch screen's
- * swipe up, as on the iPhone X).
+ * swipe up, as on the iPhone X). The Motorola One Action (troika, the same SoC) has its three keys on the same three
+ * pins, so it takes exynos_keys=2 too.
  */
 #include <kern/clock.h>
 #include <kern/thread.h>
@@ -224,7 +225,7 @@ keys_thread(__unused void *arg, __unused wait_result_t wr)
 		keys_poll();
 		if (tick % MINUTE_TICKS == 0) {
 			say("exynos_keys: a minute: presses power %u, volume-up %u, volume-down %u%s\n", keyset[0].presses,
-			    keyset[1].presses, keyset[2].presses, keyset == keys ? "" : " (the A50's)");
+			    keyset[1].presses, keyset[2].presses, keyset == keys ? "" : " (gpa1, Exynos 9610)");
 		}
 		delay_for_interval(POLL_MS, NSEC_PER_MSEC);
 	}

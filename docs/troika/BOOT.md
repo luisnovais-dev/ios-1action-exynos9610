@@ -56,7 +56,7 @@ slot ativo. A imagem de boot não é alterada.
 
 Cabeçalho (lidos pelo shim): `scion.fb=0xed000000,1080,2520,4320 scion.kick=0 scion.con=1`.
 
-Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1 tmu9610=3 tmu_log=5`, mais
+Kernel: `-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2`, mais
 `loader_return_after=120`. Temperatura: [TEMPERATURA.md](TEMPERATURA.md).
 
 - `cpus=1`: kernel no mesmo núcleo do loader, sem depender de PSCI. Se o kernel travar, ninguém reinicia: power.
@@ -148,7 +148,7 @@ trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50;
 | `THE KERNEL HUNG on core 2` | o loader percebeu o travamento; o log vem em seguida |
 | `core 2 did not start` / `was started but never arrived` | o `CPU_ON` do núcleo do kernel falhou |
 
-Depois: ler o log no TWRP, como acima. Só então teclas, e o armazenamento somente após corrigir as listas de "nunca
+Depois: ler o log no TWRP, como acima. Só então teclas ([TECLAS.md](TECLAS.md)), e o armazenamento somente após corrigir as listas de "nunca
 gravar" ([DRIVERS.md](DRIVERS.md)).
 
 **Memória:** o XNU usa 2 GB (o banco de 0x880000000). Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e
