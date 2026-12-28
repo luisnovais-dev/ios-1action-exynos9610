@@ -12,7 +12,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | GIC, timer, PSCI, SMP | igual | igual | loader/XNU | reaproveitar | P0 |
 | Watchdogs | 0x10050000 / 0x10060000 | igual | `shim.c`, `loader.c` | reaproveitar (bit do PMU não confirmado) | P0 |
 | UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | proteção adaptada, não testado ([UFS.md](UFS.md)) | P0 |
-| Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), não testado ([TECLAS.md](TECLAS.md)) | P1 |
+| Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), visto no aparelho pelo kernel ([TECLAS.md](TECLAS.md)) | P1 |
 | Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`, não testado | P1 |
 | GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | reaproveitar; conferir tensões | P1 |
 | PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c` | reaproveitar | P1 |
