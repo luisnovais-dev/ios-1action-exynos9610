@@ -13,6 +13,7 @@
 #   confirm-ramboot  anota que ESSA imagem iniciou como esperado
 #   system           TWRP: grava o sistema em system_<slot>
 #   userdata         TWRP: grava o volume /private/var em userdata
+#   userdata-fastboot  fastboot: o mesmo volume, sem o TWRP (imagem sparse; sem releitura por hash)
 #   boot             TWRP: grava o XNU em boot_<slot>
 #   restore-boot twrp|twrp-magisk|stock      TWRP: devolve boot_<slot>
 #   restore-factory PASTA_EXTRAIDA           fastboot: Android de fábrica no slot a (apaga userdata)
@@ -31,7 +32,7 @@ EXECUTE=0 MANIFEST=troika-build.conf FILES= SLOT=b STATE=troika-state DISK=
 die() { echo "erro: $*" >&2; exit 1; }
 say() { echo "$*"; }
 py() { python3 -I "$HERE/lib.py" "$@"; }
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 while [ $# -gt 0 ]; do
 	case $1 in
@@ -84,7 +85,8 @@ check_fastboot() {
 	say "fastboot: troika, desbloqueado, slot ativo $(getvar current-slot)"
 }
 
-ash_() { "$ADB" shell "$1" | tr -d '\r'; }
+# </dev/null: o adb shell de verdade lê a entrada padrão e engoliria a frase de confirmação
+ash_() { "$ADB" shell "$1" </dev/null | tr -d '\r'; }
 
 node() { echo "/dev/block/by-name/$1"; }
 
@@ -253,6 +255,19 @@ userdata)
 	[ "$EXECUTE" != 1 ] || unmounted userdata
 	put userdata 0 "$head" "$(py get "$MANIFEST" USERDATA_HEAD_SHA256)"
 	put userdata "$(py get "$MANIFEST" USERDATA_TAIL_SEEK)" "$tail_img" "$(py get "$MANIFEST" USERDATA_TAIL_SHA256)"
+	;;
+userdata-fastboot)
+	py verify "$MANIFEST" userdata disk-write
+	backups_ok; ramboot_seen; check_fastboot
+	blocks=$(py get "$MANIFEST" USERDATA_BLOCKS)
+	if [ "$EXECUTE" = 1 ]; then
+		size=$(getvar partition-size:userdata)
+		[ -n "$size" ] && [ $((size)) = $((blocks * 4096)) ] || die "o volume foi feito para $blocks blocos; userdata tem ${size:-?} bytes"
+	fi
+	py sparse "$(py get "$MANIFEST" USERDATA_HEAD)" "$(py get "$MANIFEST" USERDATA_TAIL)" "$blocks" \
+		"$(py get "$MANIFEST" USERDATA_TAIL_SEEK)" "$WORK/userdata.simg"
+	confirm "APAGAR userdata" "Isto apaga TODOS os dados do Android."
+	run "$FASTBOOT" flash userdata "$WORK/userdata.simg"
 	;;
 boot)
 	py verify "$MANIFEST" boot $DISK
