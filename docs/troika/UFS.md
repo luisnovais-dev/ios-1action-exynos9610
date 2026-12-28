@@ -109,3 +109,13 @@ Não conferido no troika: se `ufs_native_slots` maior que 1 funciona (o padrão 
 - B (`3de2ec6d…`): descritores iguais aos do bootloader (0 de 8192 bytes), GPT certa, 42 partições, `userdata` com
   29046503 blocos, `0 writes, 0 bytes written` ([log](logs/2026-12-27-ufs-b-console.log)).
 - Os logs publicados não têm o `ufs_native_ref_fnv`.
+
+## Autoteste de escrita (21:32): **PASSOU**
+Imagem `7c84e00414246f87f07c8e77f0283a6eb40eca34dbd98986dcc2e45bab7d7328` (`ufs_native_ro=0 ufs_native_write=userdata
+ufs_native_test=1`). [Log](logs/2026-12-27-ufs-escrita-console.log). `ufs-guard-test.sh` antes: 67 conferidos, 0 erros.
+
+- 47 recusas como esperado: todas as outras partições (na camada de partições) e, no controlador, o bloco antes e
+  depois de `userdata`, a outra unidade e o cabeçalho GPT.
+- 64 KB no começo, no meio e no fim de `userdata`: gravados, relidos iguais e restaurados. 393216 bytes, 0 erros,
+  `SYNCHRONIZE CACHE: 0`.
+- O Android iniciou normalmente depois.
