@@ -73,6 +73,7 @@ say(const char *format, ...)
 #define PIN_SCL1                3
 #define CHARGER                 0x3D
 #define MUIC                    0x3E
+#define SECOND_CHARGER          0x41    /* the S2MCS02, the parallel charger on the same bus */
 #define CHG_STATUS0             0x0E
 #define CHG_STATUS1             0x0F
 #define MUIC_DEVICE_APPLE       0x4E
@@ -404,6 +405,38 @@ cable_read(struct hakios_battery_state *b, struct s2mu106_cable_raw *c)
 	return ok;
 }
 
+/*
+ * Once, for docs/troika/CARGA.md: what the boot loader leaves in the two chargers' control registers. Reads only;
+ * the interrupt registers are left alone (reading them clears them).
+ */
+static void
+charger_dump(void)
+{
+	static const uint8_t mcs[] = { 0x07, 0x08, 0x09, 0x0E, 0x0F, 0x4A, 0x52, 0x54, 0x59, 0x5E, 0x5F, 0x60, 0x61 };
+	vm_offset_t gauge_bus = i2c;
+	uint8_t v;
+
+	if (!i2c1) {
+		return;
+	}
+	i2c = i2c1;
+	for (uint8_t reg = 0x0E; reg <= 0x25; reg++) {
+		if (bus_read(CHARGER, reg, &v, 1) != 0) {
+			say("s2mu106: charger: no answer at %#x (bus step %u)\n", reg, stats.last_error);
+			break;
+		}
+		say("s2mu106: charger %#x = %#x\n", reg, v);
+	}
+	for (unsigned n = 0; n < sizeof(mcs); n++) {
+		if (bus_read(SECOND_CHARGER, mcs[n], &v, 1) != 0) {
+			say("s2mu106: s2mcs02: no answer at %#x (bus step %u)\n", mcs[n], stats.last_error);
+			break;
+		}
+		say("s2mu106: s2mcs02 %#x = %#x\n", mcs[n], v);
+	}
+	i2c = gauge_bus;
+}
+
 static const char *
 status_name(int status)
 {
@@ -498,6 +531,7 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 		cable_start();
 		cable_ok = cable_read(&b, &cable);
 		say_cable(&b, &cable, cable_ok);
+		charger_dump();
 	}
 	if (++step >= steps) {
 		goto out;

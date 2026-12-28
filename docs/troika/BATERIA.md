@@ -62,7 +62,8 @@ Cabo = VBUS ou entrada boa. No cabo: `charging` (corrente entrando ou o carregad
 
 Teste: boot pela RAM com o cabo no PC; esperar `s2mu106: cable: in; charger 0x0E ...`, `charger=1` no log do
 SpringBoard e o ícone mostrando o cabo em até 5 s. Depois puxar o cabo: `cable: out` e o ícone sem o raio; e
-recolocar. Guardar as linhas `s2mu106:` das três situações. Corrente negativa no cabo significa que o aparelho gasta
+recolocar. Guardar as linhas `s2mu106:` das três situações. No mesmo boot, uma vez, saem os registradores de controle dos dois
+carregadores (`s2mu106: charger 0x.. = ..` e `s2mu106: s2mcs02 0x.. = ..`), para [CARGA.md](CARGA.md). Corrente negativa no cabo significa que o aparelho gasta
 mais do que entra (o driver não altera o limite de corrente).
 
 ## Primeiro teste
