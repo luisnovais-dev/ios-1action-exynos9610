@@ -1,6 +1,6 @@
 # Metal no troika: estado (2026-12-28)
 
-**Nada de Metal rodou no troika.** O que está aqui só compila. Falta o driver Vulkan da Mali (abaixo).
+**Nada de Metal rodou no troika.** O que está aqui só compila, o driver Vulkan da Mali inclusive.
 
 ## O caminho
 
@@ -9,16 +9,30 @@ em `720ef1ce`) → Vulkan **PanVk** (Mesa) → Mali-G72. O `core/` já tem esse 
 [metal-plan.md](../../core/docs/metal-plan.md)); [`metal-wip/`](../../metal-wip/README.md) é a versão mais nova, testada
 no Galaxy S9+ pelo autor dela.
 
-## O que falta: o PanVk
+## O driver Vulkan (PanVk)
 
-O `libhakios.vk.dylib` para a Mali **não está neste repositório**. O `metal-wip/native-vulkan/` traz só as peças de
-apoio (memória, sincronização, IOSurface) e os testes; as mudanças no Mesa e a configuração do build ficaram fora da
-publicação. O `core/tools/mk-mesa.sh` compila só o OpenGL ES (Panfrost), e o PanVk do Mesa fixado é Vulkan 1.0 na
-Mali-G72 ([metal-plan.md](../../core/docs/metal-plan.md)), abaixo do 1.2 que o runtime pede. Sem isso, não há teste
-no aparelho: é a próxima tarefa, e é grande.
+`core/tools/mk-panvk.sh` compila o `libhakios.vk.dylib` para iOS: o PanVk do Mesa 25.0.7 (o mesmo que o
+`mk-mesa.sh` fixa) sobre o libdrm do HakiosMali (`core/tools/mesa/hakios-drm`), com o nó de render virtual e os
+sync objects do [`metal-wip`](../../metal-wip/README.md), que entram só nesta build (`HAKIOS_NATIVE_SYNC`). As
+mudanças no Mesa estão em `core/tools/mesa/panvk/`. **Só compila e liga; nada rodou no aparelho.**
 
-Outro ponto a resolver depois: o `userland/build.sh` diz que `METAL=vk` e `GL=1` não cabem juntos nos
-64 MB que o loader leva, e a tela do troika usa o `GL=1`.
+Duas coisas que o driver faz aqui e o Mesa não faz:
+
+- não pede `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER` na Mali v6 (o Mesa não considera o PanVk testado nela);
+- anuncia Vulkan 1.2, porque o `metal2vulkan` recusa menos que isso. **Não é conforme** (o Mesa diz 1.0 na v6): o
+  que o runtime usar do 1.2 e o PanVk não tiver vai aparecer como falha no aparelho.
+
+Os pontos de entrada que o PanVk não implementa ficam indefinidos (no Mach-O, `-undefined dynamic_lookup`); o script
+confere que nada além deles ficou.
+
+## Primeiro teste no aparelho (ainda não feito)
+
+`core/tools/metal/test-ramdisk.sh` acrescenta o driver, a biblioteca e o `m2v_test` a um ramdisk já pronto do port
+(`root-boot-gl.apfs`) e troca o `rc.jobs` por esse teste: autoteste da ponte, três kernels e um triângulo,
+conferidos contra a CPU. Testa o runtime sobre o PanVk, **não** o plug-in de Metal dos aplicativos.
+
+Para os aplicativos ainda falta o `userland/build.sh METAL=vk` no Mac, que precisa do IPSW ([IMAGENS.md](IMAGENS.md)),
+e ele diz que `METAL=vk` e `GL=1` não cabem juntos nos 64 MB que o loader leva; a tela do troika usa o `GL=1`.
 
 ## Compilar (macOS)
 
@@ -28,8 +42,10 @@ com o `rustup` da máquina e um toolchain que tenha o alvo `aarch64-apple-ios`:
     cd core
     M2V_WIP=1 HAKIOS_RUST=system RUST_VERSION=1.98.0 tools/metal/mk-metal2vulkan.sh ios
 
-Sem o componente Metal Toolchain do Xcode a biblioteca compila, mas sem os shaders do autoteste e sem o
-`m2v_test.metallib`.
+Sem o componente Metal Toolchain do Xcode (`xcodebuild -downloadComponent MetalToolchain`, 840 MB) a biblioteca
+compila, mas sem os shaders do autoteste e sem o `m2v_test.metallib`. O driver:
+
+    tools/mk-panvk.sh
 
 | Peça | Resultado |
 |---|---|
