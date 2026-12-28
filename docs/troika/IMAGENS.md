@@ -95,31 +95,52 @@ A escala é separada em cada eixo: 0,96 na largura e 1,034 na altura. A imagem e
    `drawLayer`, e o toque precisa usar o mesmo retângulo.
 3. Perfil nativo 1080x2520: mudar `nativeArtworkIdentity` no kernel e `display_native.c`. É o mais trabalhoso.
 
-## Imagem de boot do iOS (ainda não gerada)
+## Imagem de boot do iOS
 
-1. Compilar o kernel do troika, como em [BOOT.md](BOOT.md):
+Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
 
-       cd core
-       make loader-open && make hello SHELL=/bin/bash
-       make troika_defconfig && LC_ALL=C make kernel
+| Arquivo em `imagens-troika/` | SHA-256 |
+|---|---|
+| `xnu-troika-ios.img` (32 030 720 bytes) | `4609de3692eb42ee8ea5d6d1b6dc628124eb6a96cd1ebe218fb24de15ed32c6b` |
+| `root-boot.apfs` (já dentro da imagem) | `ecd32f9b9e776687d9bc1ab1b571c0333f6d460fab7b2c3e3c79418cfa5c31ab` |
 
-   Num worktree novo, o primeiro `make kernel` baixa fontes. Para não baixar, copiar `core/xnu-deps` e
-   `core/xnu-src` (sem `BUILD`) de um worktree já compilado.
+Argumentos:
 
-2. Empacotar com o `root.apfs` como ramdisk (o loader acrescenta `rd=md0`):
+    usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=1 tmu9610=3
+    tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 ufs_native=4
+    ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR system_apfs=ufs_system_b
 
-       devices/troika/mkimage.sh -b boot_stock.img -r userland/root.apfs -o xnu-troika-ios.img -s 0 \
-         tmu9610=3 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR \
-         system_apfs=ufs_system_b
+mais `loader_return_after=600` e `epoch=`. Não há `ufs_native_write=`: nada é gravado, `/var` fica na RAM e some
+ao reiniciar. Depois de 600 s volta sozinha.
 
-   Os argumentos dados **substituem** os do defconfig: juntar os de teclas e toque ([TECLAS.md](TECLAS.md),
-   [TOQUE-TESTE.md](TOQUE-TESTE.md)). Assim o armazenamento fica só para leitura e `/var` na RAM. Para `/var`
-   gravável, depois de o instalador gravar `userdata`, acrescentar ([UFS.md](UFS.md)):
+**Precisa estar no aparelho:** `system.apfs` gravado em `system_b`. Sem isso a imagem não chega ao iOS. Essa
+gravação **destrói o Android do slot b** ([INSTALACAO.md](INSTALACAO.md)). `userdata` não precisa ser gravada.
 
-       ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data
+`ufs_native_ref_fnv` cobre o cabeçalho da GPT. Se o slot ativo mudar depois do teste do UFS, o valor pode mudar e
+o driver recusa o UFS: conferir com `check-twrp` e gerar de novo.
 
-3. Limites: o XNU guarda cerca de 607 caracteres de argumentos, e o instalador recusa shim + payload acima de
-   63,5 MiB. `system_apfs=` só funciona com `system.apfs` já gravado em `system_b`, o que **destrói o Android**
-   ([INSTALACAO.md](INSTALACAO.md)).
+Sem toque: o driver não está ligado. O teste 2 de [TOQUE-TESTE.md](TOQUE-TESTE.md) não rodou.
 
-A imagem leva o device tree do seu boot de fábrica: não publicar, não commitar. Rodar com `fastboot boot`.
+### Como foi gerada
+
+1. O iOS precisa do loader com a identidade do iPhone (`make loader`), **não** do `make loader-open`. O
+   `xnuloader/mkidentity.sh` decodifica a árvore do IPSW com LZFSE (`lzfse`, o módulo Python, ou um `git clone` que
+   ele mesmo faz). Aqui não havia nenhum dos três primeiros e nada foi baixado: o fluxo foi embrulhado num DMG
+   mínimo e aberto com o `7z` (ele avisa `Data Error`, mas a saída tem os 186 040 bytes declarados e os 259 nós),
+   e passado a `xnuloader/mkidentity.py`.
+2. `make loader && make troika_defconfig && LC_ALL=C make kernel SHELL=/bin/bash`, com um `python` no `PATH` e
+   `xnu-src` e `xnu-deps` copiados de um worktree já compilado (sem `BUILD`).
+3. O `build.sh` acima, de novo (o `inject.c` mudou; o `system.apfs` não mudou).
+4. Empacotar:
+
+       devices/troika/mkimage.sh -b boot_stock.img -r root-boot.apfs -o xnu-troika-ios.img -s 600 \
+         ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR system_apfs=ufs_system_b
+
+   Os argumentos entram por cima dos do defconfig, pelo nome.
+
+Para `/var` gravável (outra imagem, só depois de o instalador gravar `userdata`), acrescentar
+`ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0`
+([UFS.md](UFS.md)). Com vários núcleos, `cpus=7 bootcpu=4 psci_low=0xDA400000` ([SMP.md](SMP.md)); UFS só foi
+testado com um.
+
+A imagem leva o device tree do seu boot de fábrica e a identidade tirada do IPSW: não publicar, não commitar.
