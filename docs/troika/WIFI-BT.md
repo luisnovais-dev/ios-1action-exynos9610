@@ -122,7 +122,16 @@ Depois, o mesmo comando do terceiro teste. Este **é o primeiro que escreve no c
 | `scsc: 3: no CFG_REQ in 1 s (...)` | não ligou; guarde os valores dessa linha |
 | `scsc: 3: configured (...)` e o que vier depois | o driver espera a resposta do firmware |
 
-Compilado em 2026-12-28, **ainda não testado no aparelho**.
+**Passou no aparelho** (2026-12-28, relatado por quem rodou; o log ainda não está no repositório): `CFG_REQ` em
+2 ms, o firmware do chip rodou e o serviço WLAN iniciou (`SM_MSG_START_CFM`). Com isso o `scsc=2` fica confirmado: o
+chip liga com a sequência do A50.
+
+## Quinto teste: `scsc=5` (uma varredura passiva)
+
+Mesmo kernel e mesmo comando do quarto, trocando `scsc=3` por `scsc=5`: inclui o `scsc=4` (uma interface) e varre os
+canais só escutando. Os `.hcf` vêm do `vendor`. Na `hello` não há `scsc_country.bin` nem `mac.info`: o firmware fica
+sem país e o endereço é o de diagnóstico, o que não impede escutar. **O log traz nomes e endereços das redes
+vizinhas: não publicar sem apagá-los.**
 
 ## O que ainda falta para cada passo
 
@@ -136,10 +145,9 @@ Compilado em 2026-12-28, **ainda não testado no aparelho**.
 
 ## Pendências
 
-- **Rodar o quarto teste** (`scsc=3` com o patch embutido) e anotar o resultado.
+- **Rodar o quinto teste** (`scsc=5`) e anotar o resultado.
 - **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
   estar em `system_b`/`userdata` e iniciar.
-- `scsc=4` e `5`: depois de o quarto teste passar, com o mesmo kernel.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
