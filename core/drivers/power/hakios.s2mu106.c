@@ -1,0 +1,463 @@
+/*
+ * The battery of the Motorola One Action (troika, Exynos 9610): the fuel gauge of its Samsung S2MU106, address 0x3B on
+ * i2c_0 (0x13830000), handed to hakios_battery_report() (drivers/power/hakios.battery.c), the power source iOS reads.
+ * Only with boot-arg s2mu106=1: every address below belongs to this phone. docs/troika/BATERIA.md
+ *
+ * READ ONLY. Nothing of the charger, and no register of the gauge is written, with one exception that has to be asked
+ * for: s2mu106_temp=1 writes the gauge's output selector (0x0C) to see the chip's temperature, and puts back what it
+ * held. gpa2-1, the chip's interrupt line, is not touched: the gauge is polled.
+ * The pack's thermistor, which is where Android takes the battery's temperature from, is on the SoC's ADC: not read.
+ *
+ * The bus is the older Samsung I2C ("samsung,s3c2440-i2c"; hakios.sm5713.c's polled transfers, repeated here), its
+ * clock under hardware auto clock gating.
+ *   I2C_0     0x13830000   IICCON +0, IICSTAT +4, IICDS +0xC, IICLC +0x10
+ *   GPIO TOP  0x139B0000   gpp0 +0x00: pin 1 SCL, pin 0 SDA, function 2 (i2c0_bus of the phone's device tree)
+ * The registers and scales are in hakios.s2mu106_conv.h; they are facts of the chip, seen in Motorola's kernel for
+ * the phone (drivers/power/supply/s2mu106_fuelgauge.c), not copied.
+ *
+ * In steps, each said before it is made. Boot-arg s2mu106_steps=N stops after the first N:
+ *   1  map the blocks and read what they are set to          (nothing written)
+ *   2  the bus's pins to I2C
+ *   3  the bus set up: master, ack, the clock divided (s2mu106_scale=, default 3)
+ *   4  ask the chip once
+ *   5  report every 5 s (the default)
+ */
+#include <kern/clock.h>
+#include <kern/locks.h>
+#include <kern/thread.h>
+#include <libkern/libkern.h>
+#include <mach/mach_types.h>
+#include <pexpert/pexpert.h>
+#include <sys/hakios.input.h>
+#include <sys/systm.h>
+#include "hakios.s2mu106_conv.h"
+
+extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+extern kern_return_t thread_terminate(thread_t thread);
+extern void delay(int usec);
+
+/* (every line to the loader's log as well, as the other drivers do: see hakios.buttons.c) */
+extern void loader_log_line(const char *line);
+
+static int say(const char *format, ...) __printflike(1, 2);
+
+static int
+say(const char *format, ...)
+{
+	char line[400];
+	va_list list;
+
+	va_start(list, format);
+	vsnprintf(line, sizeof(line), format, list);
+	va_end(list);
+	loader_log_line(line);
+	return printf("%s", line);
+}
+
+/* ---- where things are ---- */
+#define I2C_PA                  0x13830000UL
+#define TOP_PA                  0x139B0000UL
+#define GPP0                    0x000
+#define GPIO_CON                0x0
+#define GPIO_DAT                0x4
+#define GPIO_PUD                0x8
+#define PIN_SDA                 0
+#define PIN_SCL                 1
+#define GAUGE                   0x3B
+
+/* ---- the bus (i2c-s3c2410.c's registers; the polled transfers of hakios.melfas_mss100.c) ---- */
+#define IICCON                  0x00
+#define IICSTAT                 0x04
+#define IICDS                   0x0c
+#define IICLC                   0x10
+#define CON_ACKEN               (1u << 7)
+#define CON_TXDIV_512           (1u << 6)
+#define CON_IRQEN               (1u << 5)
+#define CON_IRQPEND             (1u << 4)
+#define STAT_MASTER_RX          (2u << 6)
+#define STAT_MASTER_TX          (3u << 6)
+#define STAT_START              (1u << 5)
+#define STAT_TXRXEN             (1u << 4)
+#define STAT_ARBITR             (1u << 3)
+#define STAT_LASTBIT            (1u << 0)
+#define LC_FILTER_ON            (1u << 2)
+#define LC_SDA_DELAY5           (1u << 0)
+#define BYTE_TIMEOUT_US         5000
+
+/* ---- the gauge ---- */
+#define FG_VBAT                 0x04
+#define FG_CURRENT              0x06
+#define FG_SOC                  0x08
+#define FG_MONOUT               0x0A
+#define FG_MONOUT_SEL           0x0C
+#define FG_STATE_1E             0x1E    /* 0x03, and 0x1F 0, when the gauge has not been reset (diagnostic only) */
+#define FG_STATE_1F             0x1F
+#define SEL_TEMPERATURE         0x18
+#define POLL_MS                 5000
+
+static vm_offset_t i2c, top;
+static lck_mtx_t *bus_lock;
+static uint32_t scale = 3, temperature_asked;
+static struct {
+	uint64_t transfers, errors;
+	uint32_t last_error;
+} stats;
+
+static inline uint32_t
+rd(vm_offset_t base, uint32_t off)
+{
+	return *(volatile uint32_t *)(base + off);
+}
+
+static inline void
+wr(vm_offset_t base, uint32_t off, uint32_t v)
+{
+	*(volatile uint32_t *)(base + off) = v;
+}
+
+static void
+pin_field(vm_offset_t bank, uint32_t reg, uint32_t pin, uint32_t v)
+{
+	uint32_t shift = pin * 4;
+
+	wr(bank, reg, (rd(bank, reg) & ~(0xfu << shift)) | (v << shift));
+}
+
+static uint32_t
+bus_con(void)
+{
+	return CON_ACKEN | CON_TXDIV_512 | CON_IRQEN | (scale & 0xf);
+}
+
+static int
+bus_wait(void)
+{
+	for (uint32_t us = 0; us < BYTE_TIMEOUT_US; us++) {
+		if (rd(i2c, IICCON) & CON_IRQPEND) {
+			return 0;
+		}
+		delay(1);
+	}
+	return 1;
+}
+
+static void
+bus_stop(uint32_t mode)
+{
+	wr(i2c, IICSTAT, mode | STAT_TXRXEN);
+	wr(i2c, IICCON, bus_con());
+	for (uint32_t us = 0; us < BYTE_TIMEOUT_US && (rd(i2c, IICSTAT) & STAT_START); us++) {
+		delay(1);
+	}
+}
+
+/*
+ * One register read: its address written, a repeated start, `rlen` bytes read. 0 or the step that failed: 1 the bus
+ * busy, 2 no ACK of the address, 3 of the register, 4 of the read address, 5 a timeout, 6 the arbitration lost.
+ */
+static uint32_t
+bus_read(uint8_t chip, uint8_t reg, uint8_t *r, uint32_t rlen)
+{
+	uint32_t error = 0, con = bus_con();
+
+	lck_mtx_lock(bus_lock);
+	stats.transfers++;
+	for (uint32_t us = 0; us < BYTE_TIMEOUT_US && (rd(i2c, IICSTAT) & STAT_START); us++) {
+		delay(1);
+	}
+	if (rd(i2c, IICSTAT) & STAT_START) {
+		error = 1;
+		goto out;
+	}
+	wr(i2c, IICSTAT, STAT_MASTER_TX | STAT_TXRXEN);
+	wr(i2c, IICDS, (uint32_t)chip << 1);
+	delay(1);
+	wr(i2c, IICCON, con);
+	wr(i2c, IICSTAT, STAT_MASTER_TX | STAT_START | STAT_TXRXEN);
+	if (bus_wait()) {
+		error = 5;
+		goto stop_tx;
+	}
+	if (rd(i2c, IICSTAT) & STAT_ARBITR) {
+		error = 6;
+		goto stop_tx;
+	}
+	if (rd(i2c, IICSTAT) & STAT_LASTBIT) {
+		error = 2;
+		goto stop_tx;
+	}
+	wr(i2c, IICDS, reg);
+	delay(1);
+	wr(i2c, IICCON, con);
+	if (bus_wait()) {
+		error = 5;
+		goto stop_tx;
+	}
+	if (rd(i2c, IICSTAT) & STAT_LASTBIT) {
+		error = 3;
+		goto stop_tx;
+	}
+	wr(i2c, IICDS, (uint32_t)chip << 1 | 1);
+	delay(1);
+	wr(i2c, IICSTAT, STAT_MASTER_RX | STAT_START | STAT_TXRXEN);
+	wr(i2c, IICCON, con);
+	if (bus_wait()) {
+		error = 5;
+		goto stop_rx;
+	}
+	if (rd(i2c, IICSTAT) & STAT_LASTBIT) {
+		error = 4;
+		goto stop_rx;
+	}
+	for (uint32_t i = 0; i < rlen; i++) {
+		wr(i2c, IICCON, i + 1 == rlen ? con & ~CON_ACKEN : con);
+		if (bus_wait()) {
+			error = 5;
+			goto stop_rx;
+		}
+		r[i] = (uint8_t)rd(i2c, IICDS);
+	}
+stop_rx:
+	bus_stop(STAT_MASTER_RX);
+	goto out;
+stop_tx:
+	bus_stop(STAT_MASTER_TX);
+out:
+	if (error != 0) {
+		stats.errors++;
+		stats.last_error = error;
+	}
+	lck_mtx_unlock(bus_lock);
+	return error;
+}
+
+/* One register written: the chip's address, the register, the value. 0 or the step that failed (as bus_read). */
+static uint32_t
+bus_write(uint8_t chip, uint8_t reg, uint8_t value)
+{
+	uint32_t error = 0, con = bus_con();
+	const uint8_t bytes[2] = { reg, value };
+
+	lck_mtx_lock(bus_lock);
+	stats.transfers++;
+	for (uint32_t us = 0; us < BYTE_TIMEOUT_US && (rd(i2c, IICSTAT) & STAT_START); us++) {
+		delay(1);
+	}
+	if (rd(i2c, IICSTAT) & STAT_START) {
+		error = 1;
+		goto out;
+	}
+	wr(i2c, IICSTAT, STAT_MASTER_TX | STAT_TXRXEN);
+	wr(i2c, IICDS, (uint32_t)chip << 1);
+	delay(1);
+	wr(i2c, IICCON, con);
+	wr(i2c, IICSTAT, STAT_MASTER_TX | STAT_START | STAT_TXRXEN);
+	if (bus_wait()) {
+		error = 5;
+		goto stop;
+	}
+	if (rd(i2c, IICSTAT) & (STAT_ARBITR | STAT_LASTBIT)) {
+		error = (rd(i2c, IICSTAT) & STAT_ARBITR) ? 6 : 2;
+		goto stop;
+	}
+	for (unsigned i = 0; i < 2; i++) {
+		wr(i2c, IICDS, bytes[i]);
+		delay(1);
+		wr(i2c, IICCON, con);
+		if (bus_wait()) {
+			error = 5;
+			goto stop;
+		}
+		if (rd(i2c, IICSTAT) & STAT_LASTBIT) {
+			error = 3;
+			goto stop;
+		}
+	}
+stop:
+	bus_stop(STAT_MASTER_TX);
+out:
+	if (error != 0) {
+		stats.errors++;
+		stats.last_error = error;
+	}
+	lck_mtx_unlock(bus_lock);
+	return error;
+}
+
+static bool
+gauge_byte(uint8_t reg, uint8_t *v)
+{
+	return bus_read(GAUGE, reg, v, 1) == 0 || bus_read(GAUGE, reg, v, 1) == 0;
+}
+
+/* a 16-bit value, one byte at a time; the high byte read again so that a change between the two is not mixed */
+static bool
+gauge_word(uint8_t reg, uint16_t *v)
+{
+	uint8_t lo = 0, hi = 0, again = 0;
+
+	for (unsigned retry = 0; retry < 3; retry++) {
+		if (!gauge_byte(reg + 1, &hi) || !gauge_byte(reg, &lo) || !gauge_byte(reg + 1, &again)) {
+			return false;
+		}
+		if (hi == again) {
+			*v = (uint16_t)(lo | hi << 8);
+			return true;
+		}
+	}
+	return false;
+}
+
+/* The chip's temperature, if the selector is already on it, or (s2mu106_temp=1) put there for the read and put back. */
+static void
+temperature_read(struct s2mu106_raw *r)
+{
+	uint8_t sel = 0;
+
+	r->has_temperature = 0;
+	if (!gauge_byte(FG_MONOUT_SEL, &sel)) {
+		return;
+	}
+	if (sel == SEL_TEMPERATURE) {
+		r->has_temperature = gauge_word(FG_MONOUT, &r->temperature);
+		return;
+	}
+	if (!temperature_asked) {
+		return;
+	}
+	if (bus_write(GAUGE, FG_MONOUT_SEL, SEL_TEMPERATURE) == 0) {
+		delay_for_interval(50, NSEC_PER_MSEC);
+		r->has_temperature = gauge_word(FG_MONOUT, &r->temperature);
+	}
+	if (bus_write(GAUGE, FG_MONOUT_SEL, sel) != 0 && bus_write(GAUGE, FG_MONOUT_SEL, sel) != 0) {
+		say("s2mu106: the selector 0x0C could not be put back to %#x: no more writes\n", sel);
+		temperature_asked = 0;
+	}
+}
+
+static bool
+battery_read(struct hakios_battery_state *b, struct s2mu106_raw *r)
+{
+	memset(r, 0, sizeof(*r));
+	if (!gauge_word(FG_VBAT, &r->vbat) || !gauge_word(FG_CURRENT, &r->current) || !gauge_word(FG_SOC, &r->soc)) {
+		return false;
+	}
+	temperature_read(r);
+	return s2mu106_convert(r, b) == 0;
+}
+
+static void
+say_state(const char *when, const struct hakios_battery_state *b, const struct s2mu106_raw *r)
+{
+	int32_t t = b->temperature_hundredths;
+
+	say("s2mu106: %s: %d.%02d%%, %d mV, %d mA, %s; raw VBAT %#x CURRENT %#x SOC %#x\n", when,
+	    b->percent_hundredths / 100, b->percent_hundredths % 100, b->voltage_uv / 1000, b->current_ua / 1000,
+	    b->status == 1 ? "charging" : "not charging", r->vbat, r->current, r->soc);
+	if (r->has_temperature) {
+		say("s2mu106: %s: the chip at %s%d.%02d C (raw %#x)\n", when, t < 0 ? "-" : "",
+		    (t < 0 ? -t : t) / 100, (t < 0 ? -t : t) % 100, r->temperature);
+	}
+}
+
+static void
+battery_thread(void *arg, __unused wait_result_t wr_)
+{
+	uint32_t steps = (uint32_t)(uintptr_t)arg, step = 0, failed = 0;
+	int said_status = -1;
+	uint8_t sel = 0, s1e = 0, s1f = 0;
+	struct s2mu106_raw raw;
+	struct hakios_battery_state b;
+
+	say("s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to\n");
+	i2c = ml_io_map(I2C_PA, 0x1000);
+	top = ml_io_map(TOP_PA, 0x1000);
+	if (!i2c || !top) {
+		say("s2mu106: a block could not be mapped\n");
+		goto out;
+	}
+	say("s2mu106: I2C_0 IICCON %x IICSTAT %x IICLC %x; gpp0 CON %x DAT %x PUD %x\n", rd(i2c, IICCON),
+	    rd(i2c, IICSTAT), rd(i2c, IICLC), rd(top + GPP0, GPIO_CON), rd(top + GPP0, GPIO_DAT),
+	    rd(top + GPP0, GPIO_PUD));
+	if (++step >= steps) {
+		goto out;
+	}
+
+	say("s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)\n");
+	pin_field(top + GPP0, GPIO_CON, PIN_SDA, 2);
+	pin_field(top + GPP0, GPIO_CON, PIN_SCL, 2);
+	pin_field(top + GPP0, GPIO_PUD, PIN_SDA, 0);
+	pin_field(top + GPP0, GPIO_PUD, PIN_SCL, 0);
+	say("s2mu106: gpp0 CON now %x\n", rd(top + GPP0, GPIO_CON));
+	if (++step >= steps) {
+		goto out;
+	}
+
+	say("s2mu106: step 3: the bus: master, ACK, PERI / 512 / %u, filter on\n", scale + 1);
+	wr(i2c, IICSTAT, 0);
+	wr(i2c, IICLC, LC_FILTER_ON | LC_SDA_DELAY5);
+	wr(i2c, IICCON, bus_con());
+	wr(i2c, IICSTAT, STAT_TXRXEN);
+	if (++step >= steps) {
+		goto out;
+	}
+
+	say("s2mu106: step 4: ask the gauge (0x%x)\n", GAUGE);
+	if (!gauge_byte(FG_MONOUT_SEL, &sel) || !gauge_byte(FG_STATE_1E, &s1e) || !gauge_byte(FG_STATE_1F, &s1f)) {
+		say("s2mu106: the gauge does not answer (step %u failed; IICSTAT %x)\n", stats.last_error,
+		    rd(i2c, IICSTAT));
+		goto out;
+	}
+	say("s2mu106: selector 0x0C %#x, 0x1E %#x, 0x1F %#x\n", sel, s1e, s1f);
+	if (battery_read(&b, &raw)) {
+		say_state("now", &b, &raw);
+	} else {
+		say("s2mu106: no usable reading (bus step %u; raw VBAT %#x CURRENT %#x SOC %#x)\n", stats.last_error,
+		    raw.vbat, raw.current, raw.soc);
+		goto out;
+	}
+	if (++step >= steps) {
+		goto out;
+	}
+
+	say("s2mu106: step 5: reporting every %u s\n", POLL_MS / 1000);
+	for (unsigned tick = 0;; tick++) {
+		if (battery_read(&b, &raw)) {
+			hakios_battery_report(&b);
+			/* (a run is short, and the cable may be pulled during it) */
+			if (tick % 6 == 0 || b.status != said_status) {
+				say_state(b.status != said_status ? "changed" : "every 30 s", &b, &raw);
+				said_status = b.status;
+			}
+		} else if (failed++ % 60 == 0) {
+			say("s2mu106: a reading failed (%u so far; bus step %u)\n", failed, stats.last_error);
+		}
+		delay_for_interval(POLL_MS, NSEC_PER_MSEC);
+	}
+out:
+	if (steps < 5) {
+		say("s2mu106: stopping here (s2mu106_steps=%u)\n", steps);
+	}
+	thread_terminate(current_thread());
+}
+
+void
+hakios_s2mu106_init(void)
+{
+	uint32_t enabled = 0, steps = 5;
+	thread_t thread;
+
+	if (!PE_parse_boot_argn("s2mu106", &enabled, sizeof(enabled)) || enabled == 0) {
+		return;
+	}
+	PE_parse_boot_argn("s2mu106_steps", &steps, sizeof(steps));
+	PE_parse_boot_argn("s2mu106_scale", &scale, sizeof(scale));
+	PE_parse_boot_argn("s2mu106_temp", &temperature_asked, sizeof(temperature_asked));
+	if (steps == 0 || scale > 15) {
+		return;
+	}
+	bus_lock = lck_mtx_alloc_init(lck_grp_alloc_init("hakios.s2mu106", LCK_GRP_ATTR_NULL), LCK_ATTR_NULL);
+	if (kernel_thread_start(battery_thread, (void *)(uintptr_t)steps, &thread) == KERN_SUCCESS) {
+		thread_deallocate(thread);
+	}
+}

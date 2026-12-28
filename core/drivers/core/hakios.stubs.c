@@ -116,6 +116,9 @@ void hakios_himax_tp_init(void) {}
 #ifndef HAKIOS_MAX77705
 void hakios_max77705_init(void) {}
 #endif
+#ifndef HAKIOS_S2MU106
+void hakios_s2mu106_init(void) {}
+#endif
 #ifndef HAKIOS_SM5713
 void hakios_sm5713_init(void) {}
 #endif
