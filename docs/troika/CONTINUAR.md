@@ -33,7 +33,7 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
 ## 5. Próximos passos
 Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está provado".
 
-1. iOS com 7 núcleos e `/private/var` (o SpringBoard já iniciou com 1: [IOS-BOOT.md](IOS-BOOT.md)). Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
+1. iOS com 7 núcleos e `/private/var` (o iOS já iniciou com 1: [IOS-BOOT.md](IOS-BOOT.md)). Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
    troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
 2. Depois do primeiro boot: toque recebido pelo iOS, tela sem rasgo, desenho na GPU, redes Wi-Fi; depois carga e áudio
    ([DRIVERS.md](DRIVERS.md), "Ordem de trabalho").

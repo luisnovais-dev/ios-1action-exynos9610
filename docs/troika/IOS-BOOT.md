@@ -1,14 +1,25 @@
 # Primeiros boots do iOS no troika (2026-12-28)
 
-**O SpringBoard iniciou e a maçã apareceu na tela, com 1 núcleo.** Não se viu tela de bloqueio nem tela inicial
-registrada aqui, e nada se sabe sobre toque no iOS, `/private/var` no UFS ou estabilidade.
+**O iOS 16.5 iniciou no troika** no 2º boot: imagem `xnu-troika-ios2.img` (SHA-256
+`33dcdf87a455b7173c4c6d93ee563ae6b481f2568ff9601d5942bac4933f1971`, guia no commit 80a43e0), 1 núcleo, renderização
+por software (sem `gpu=` nos argumentos). O usuário confirmou na tela ("ios iniciou") e que o power acordou a tela.
+
+Do log do 2º boot:
+
+    [ ok ] mount a memory filesystem on /private/var
+    [BootUI] removeOverlayWithAnimationSettings: Removing the overlay
+    [Backlight] Setting CoreBrightness backlight factor:1.000000 with fade duration:0.185000
+    [SystemShell] System shell "com.apple.springboard" finished startup after 38.07s.
+
+**Limites:** sem toque no iOS, sem GPU, `/var` na RAM (some no reinício). Estabilidade não se sabe.
 
 ## Núcleos (decisão de 2026-12-28)
 
 - Daqui em diante o iOS vai com **7 núcleos**: `cpus=7 bootcpu=4 psci_low=0xDA400000` (o vigia fica no núcleo 0).
 - **8 núcleos** (`cpus=8 bootcpu=0`, sem vigia) só se os 7 ficarem estáveis com o iOS.
 - Substitui a ordem anterior, "primeiro boot com 1 núcleo" ([DECISOES.md](DECISOES.md)), que foi cumprida: os dois
-  boots abaixo usaram `cpus=1`. **O iOS ainda não rodou com 7 nem com 8.**
+  boots abaixo usaram `cpus=1`. **O iOS ainda não rodou com 7 nem com 8**; as imagens estão prontas (guia no commit 80a43e0) e não foram
+  iniciadas.
 
 ## O que os logs mostram
 

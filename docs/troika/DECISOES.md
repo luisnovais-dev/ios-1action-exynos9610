@@ -38,7 +38,7 @@ Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos document
 
 ## Núcleos no iOS (2026-12-28)
 
-O primeiro boot foi com 1 núcleo e chegou ao SpringBoard. Agora: **7 primeiro** (`cpus=7 bootcpu=4
+O primeiro boot foi com 1 núcleo e iniciou o iOS. Agora: **7 primeiro** (`cpus=7 bootcpu=4
 psci_low=0xDA400000`, com vigia); **8** (`bootcpu=0`, sem vigia) só se os 7 ficarem estáveis com o iOS
 ([IOS-BOOT.md](IOS-BOOT.md)).
 

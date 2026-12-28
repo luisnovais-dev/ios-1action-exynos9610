@@ -1,6 +1,6 @@
 # Port de iOS para o Motorola One Action (troika) — estado da pesquisa
 
-Atualizado em 2026-12-28. O SpringBoard do iOS já iniciou no aparelho, com 1 núcleo ([IOS-BOOT.md](IOS-BOOT.md)).
+Atualizado em 2026-12-28. O iOS 16.5 já iniciou no aparelho, com 1 núcleo e sem toque ([IOS-BOOT.md](IOS-BOOT.md)).
 
 [IOS-BOOT.md](IOS-BOOT.md) · [PORTAR.md](PORTAR.md) (o que está provado e como portar) · [DECISOES.md](DECISOES.md) · [BOOT.md](BOOT.md) ·
 [CONTINUAR.md](CONTINUAR.md) · [GUIA.md](GUIA.md) (root e restauração)
