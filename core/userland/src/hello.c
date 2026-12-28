@@ -36,6 +36,7 @@ syscall6(long num, long a, long b, long c, long d, long e, long f)
 
 #define SYS_exit    1
 #define SYS_fork    2
+#define SYS_wait4   7
 #define SYS_write   4
 #define SYS_open    5
 #define SYS_getpid  20
@@ -216,6 +217,38 @@ memory_test(int fd, long megabytes)
 	}
 	put(fd, "hello_mem: checked MB ");
 	put_number(fd, pieces * 64);
+	put(fd, ", wrong words ");
+	put_number(fd, wrong);
+	put(fd, "\n");
+
+	/*
+	 * 200 processes that write into the memory they share with this one (a copy of each page written) and exit: their
+	 * page tables are taken from free memory, in whichever bank, and given back.
+	 */
+	long ran = 0;
+	for (; ran < 200 && pieces > 0; ran++) {
+		register long x16 __asm__("x16") = SYS_fork;
+		register long x0 __asm__("x0") = 0;
+		register long x1 __asm__("x1") = 0;
+		long failed;
+
+		__asm__ volatile ("svc #0x80\n\tcset %2, cs" : "+r" (x0), "+r" (x1), "=r" (failed) : "r" (x16) : "memory", "cc");
+		if (failed) {
+			break;
+		}
+		if (x1 == 1) {
+			for (long i = 0; i < pieces; i++) {
+				*(volatile u64 *)piece[i] = 0;
+			}
+			syscall3(SYS_exit, 0, 0, 0);
+		}
+		syscall6(SYS_wait4, x0, 0, 0, 0, 0, 0);
+	}
+	for (long i = 0; i < pieces; i++) {
+		wrong += *(volatile u64 *)piece[i] != pattern(piece[i]);
+	}
+	put(fd, "hello_mem: processes run and ended: ");
+	put_number(fd, ran);
 	put(fd, ", wrong words ");
 	put_number(fd, wrong);
 	put(fd, "\n");

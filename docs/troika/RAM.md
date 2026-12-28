@@ -22,6 +22,11 @@ Os outros bancos entram depois:
    - um `assert` de `vm_map_enter_cpm` só aceitava páginas da janela;
    - a folga de endereço virtual da abertura física agora cresce com o número de bancos.
 
+O [port do S7](https://github.com/wardevsa/ios-a5xelte/tree/herolte) (patches 0326 a 0329) chegou por conta própria ao
+mesmo conserto do `pmap_object`. Ele também relata travamento por um `kprintf` antes de haver console (tirado daqui) e
+um erro com a abertura física desalinhada em 16 KiB quando o loader alinha em 4 KiB (o daqui alinha em 16 KiB). O
+repositório não tem licença: nada foi copiado.
+
 ## O que fica de fora no troika
 
 | Faixa | Motivo |
@@ -59,6 +64,7 @@ a mesma ordem do aparelho. `hello_mem=MB` faz o processo 1 alocar, escrever e co
 | `hello_mem=2000` (sem bancos) | `hw.memsize` 3232 MiB, 1984 MiB conferidos |
 | `ram_banks=1 hello_mem=5500` | `hw.memsize` 5974 MiB, 5440 MiB conferidos, 0 erros |
 | `ram_banks=1 cpus=2 hello_mem=4800` e `cpus=4 ... 5500` | 0 erros, **com a nota de depuração do `start.s` desligada** (abaixo) |
+| `ram_banks=1 hello_mem=5000`, depois 200 `fork`/`exit` | 4992 MiB conferidos antes e depois, 0 erros |
 | `cpus=2 ram_banks=1 hello_mem=4800`, kernel sem alteração | panic em `vm_page_grab_options` |
 
 O panic da última linha não vem dos bancos: o `start.s` e o trampolim de `psci_low` gravam, a cada núcleo secundário,
@@ -81,5 +87,5 @@ Testes de host: `cc core/tests/ram_banks_test.c -o /tmp/t && /tmp/t`.
     make loader-open hello SHELL=/bin/bash
     devices/troika/mkimage.sh -b boot_stock.img -o xnu-troika-ram.img -s 240 ram_banks=1 hello_mem=3000 usb_gadget=5
 
-Esperado no log: linhas `ram_banks: ...` do loader, `ram_banks: 7 claimed banks, ~3600 MiB managed` do kernel,
-`hello_mem: hw.memsize=` perto de 3600 e `hello_mem: checked MB 2944, wrong words 0` (mais que os 2048 da janela).
+Esperado no log: linhas `ram_banks: ...` do loader,
+`hello_mem: hw.memsize=` perto de 3600 e `hello_mem: checked MB 2944, wrong words 0` (mais que os 2048 da janela), depois `hello_mem: processes run and ended: 200, wrong words 0`.
