@@ -81,7 +81,7 @@
  *
  * Boot-args:
  *   usb_gadget=<1-5>      the steps (0, or none: nothing)
- *   usb_gadget_soc=<name> the glue (exynos9810, the only one; the default)
+ *   usb_gadget_soc=<name> the glue (exynos9810, the default; exynos9610)
  *   usb_gadget_clk=1      the glue may open a clock the boot left shut (Android's mux, divider and gate)
  *   usb_gadget_ldo=1      the glue puts the PHY's supplies into Android's USB mode (S9: S2MPS18 LDO9-14 mode 3, read back)
  *   usb_gadget_fs=1       full speed (12 Mbit/s) instead of high speed
@@ -1815,6 +1815,8 @@ usb_gadget_init(void)
 	}
 	if (strcmp(soc, "exynos9810") == 0) {
 		glue = hakios_usb_glue_exynos9810();
+	} else if (strcmp(soc, "exynos9610") == 0) {
+		glue = hakios_usb_glue_exynos9610();
 	}
 	if (glue == NULL) {
 		say("usb: usb_gadget=%u, but no glue for \"%s\" in this kernel; off\n", steps, soc);

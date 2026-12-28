@@ -127,6 +127,7 @@ SYSCTL_INT(_kern_hakios, OID_AUTO, orientation, CTLFLAG_RW | CTLFLAG_LOCKED | CT
     &orientation_now, 0, "UIDeviceOrientation chosen by holding both volume keys: 1 portrait, 3 landscape left, 2 upside down, 4 landscape right");
 
 extern void loader_return(void);
+extern void hakios_var_save_on_return(void);    /* drivers/storage/hakios.ufs.c: the data volume synced into the flash */
 
 /* The power key held for six seconds hands the phone back to the loader (TWRP): there is no power-off in the iOS here yet. */
 static void
@@ -137,6 +138,7 @@ keys_longpress(void)
 	if (keyset[0].held) {
 		if (++held_ticks == 6000 / POLL_MS) {
 			say("exynos_keys: the power key held for six seconds: back to the loader\n");
+			hakios_var_save_on_return();    /* first the data volume's last writes, as the five fingers do */
 			loader_return();
 		}
 	} else {

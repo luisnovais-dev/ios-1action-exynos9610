@@ -1,7 +1,8 @@
 # Tela do troika: do modo comando (A50) para o modo vídeo
 
 Escrito em 2026-12-27, só com leitura de código e do device tree salvo. **Nada foi compilado, gravado nem
-testado no aparelho**, e nenhum driver foi alterado.
+testado no aparelho**, e nenhum driver foi alterado. Depois disso, o endereço, o passo, o IDMA e o SysMMU desligado
+foram confirmados no aparelho ([SONDA.md](SONDA.md)); o passo B (troca de quadros) não foi feito.
 
 ## Resumo
 - A Motorola deixa o DECON **rodando em modo vídeo** com a imagem do bootloader na tela. Em modo vídeo ele lê a

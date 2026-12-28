@@ -28,18 +28,22 @@ for f in "$STOCK" "$L" "$K" "$RD"; do
 	[ -f "$f" ] || { echo "mkimage.sh: $f is missing (make kernel, make loader-open hello)" >&2; exit 1; }
 done
 make -s -C devices/a50/soc/shim
-ARGS="$*"
-if [ -z "$ARGS" ]; then
-	grep -q '^CONFIG_DEVICE="troika"' .config 2>/dev/null || {
-		echo "mkimage.sh: .config is not the troika's: make troika_defconfig first, or give the boot-arguments" >&2; exit 1; }
-	ARGS=$(python3 tools/hakios-config.py args)
-fi
+# the defconfig's boot-arguments (the temperatures and the 95 degree stop among them), with the ones given here over
+# them by name: giving arguments never drops the defaults
+grep -q '^CONFIG_DEVICE="troika"' .config 2>/dev/null || {
+	echo "mkimage.sh: .config is not the troika's: make troika_defconfig first" >&2; exit 1; }
+ARGS=$(python3 tools/hakios-config.py args --with "$*")
 # every run: ARMv8.0 cores, the storage read only, the watchdog not armed (the shim stopped the boot loader's), the
 # panel's 55 Hz; PID 1 (userland/hello) stays 90 s so that the screen can be photographed
 # ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not
 # added beside them): docs/troika/UFS.md
 case " $ARGS " in *" ufs_native_ro="*) ;; *) ARGS="ufs_native_ro=1 $ARGS" ;; esac
-ARGS="-v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
+# the temperature guard in every run, also with boot-arguments given by hand (they replace the defconfig's): nothing here
+# slows the clocks (docs/troika/TEMPERATURA.md). A tmu9610= or tmu_stop= given is kept.
+for a in tmu9610=3 tmu_stop=85; do
+	case " $ARGS " in *" ${a%%=*}="*) ;; *) ARGS="$a $ARGS" ;; esac
+done
+ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
 P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
 trap 'rm -f "$P"' EXIT
 python3 xnuloader/mkpayload.py -o "$P" loader.efi="$L" kernel="$K" ramdisk="$RD" \

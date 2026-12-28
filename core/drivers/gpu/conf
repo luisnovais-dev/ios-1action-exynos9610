@@ -47,3 +47,10 @@ driver EA8076
 	file    bsd/dev/hakios.ea8076.c
 	help    the Galaxy A50's panel brightness: DCS 51 to the EA8076 through DSIM0's command FIFO, Samsung's table of
 	help    levels (ea8076=1; iOS's brightness through hakios_panel_brightness())
+
+driver LM36923
+	file    bsd/dev/hakios.lm36923.c
+	requires EXYNOS_HSI2C
+	default n
+	help    the Motorola One Action's backlight, taken to be a TI LM36923 at 0x36 on the Exynos 9610's hsi2c@11D10000
+	help    (lcd_bl=1 look, 2 read the chip, 3 brightness; lcd_bl_level=, lcd_bl_max= percent, never above 80)

@@ -1,6 +1,8 @@
 # UFS no troika
 
-Estado em 2026-12-27: compilado e testado só no computador. **Nada disto rodou no aparelho.**
+Estado em 2026-12-27: **leitura e escrita passaram no aparelho** (testes A e B e o autoteste de escrita,
+[resultados](#resultado-no-aparelho-2125-e-2128-a-e-b-passaram-sem-gravar-nada)). Ainda não há volume do iOS montado
+nem `/private/var` no UFS, e a velocidade não foi medida ([o que falta](#o-que-ainda-não-foi-exercitado)).
 
 O troika não tem UEFI, então não há serviço de blocos do loader: o kernel usa o próprio driver
 (`core/drivers/storage/hakios.ufshc.c` e `hakios.ufs.c`), com `ufs_native=4 ufs_native_soc=exynos9610`, o mesmo
@@ -25,8 +27,10 @@ sem link startup, sem mexer em PHY ou clocks. No fim, a lista de transferências
 `system_b` e `boot_b` **não** estão liberadas para o kernel: quem as grava é o instalador, pelo TWRP
 ([INSTALACAO.md](INSTALACAO.md)).
 
-Teste no computador dos itens 2 e 3: `core/tools/ufs-guard-test.sh`. Os itens 1, 4 e 5 não têm teste no computador;
-a lista de comandos se testa sozinha no aparelho a cada início (linha `whitelist tried ... as it should`).
+Teste no computador dos itens 2 e 3: `core/tools/ufs-guard-test.sh`. Os itens 1, 4 e 5 não têm teste no computador.
+No aparelho, o item 1 apareceu nos testes A e B (`READ ONLY`) e os itens 2 a 4 no
+[autoteste de escrita](logs/2026-12-27-ufs-escrita-console.log); a escrita por `/dev/ufs_NOME` (item 5) não foi tentada.
+A lista de comandos também se testa sozinha a cada início (linha `whitelist tried ... as it should`).
 
 ## Primeiro teste (somente leitura, só pela RAM)
 
@@ -86,7 +90,7 @@ Depois o `hello` roda e o aparelho reinicia como no primeiro boot.
 Em todas essas falhas a lista original é devolvida e nada é gravado. Se aparecer `UEFI's list is NOT back`,
 reinicie pelo power.
 
-## Como a escrita seria ligada (não fazer antes do teste B passar)
+## Como ligar a escrita
 
 Argumentos, além dos do teste B:
 
@@ -100,9 +104,6 @@ Argumentos, além dos do teste B:
 - O sistema iOS vem de `system_apfs=ufs_system_b` (só leitura).
 - O instalador recusa uma imagem com `ufs_native_write=` sem `--allow-disk-write`.
 - A linha de comando do XNU guarda cerca de 607 caracteres: conferir o que o `mkimage.sh` imprime.
-
-Não conferido no troika: se `ufs_native_slots` maior que 1 funciona (o padrão é 1), a escrita em si, e o
-`SYNCHRONIZE CACHE` no fim.
 
 ## Resultado no aparelho (21:25 e 21:28): **A e B passaram, sem gravar nada**
 - A (`b8af0692…`): `step 1 done: looked, nothing changed` ([log](logs/2026-12-27-ufs-a-console.log)).
@@ -119,3 +120,68 @@ ufs_native_test=1`). [Log](logs/2026-12-27-ufs-escrita-console.log). `ufs-guard-
 - 64 KB no começo, no meio e no fim de `userdata`: gravados, relidos iguais e restaurados. 393216 bytes, 0 erros,
   `SYNCHRONIZE CACHE: 0`.
 - O Android iniciou normalmente depois.
+
+## O que os logs mostram
+
+| Ponto | No log | Leitura |
+|---|---|---|
+| estado entregue pelo bootloader | `HCE 00000001, HCS 0000010f`, PHY ligado, coherency `0x311` ([A](logs/2026-12-27-ufs-a-console.log)) | o driver não precisa inicializar o UFS |
+| descritores | PRDT de 16 bytes, 0 de 8192 bytes diferentes ([B](logs/2026-12-27-ufs-b-console.log)) | `ufs_native_prd=` não é necessário |
+| energia do dispositivo | `bCurrentPowerMode 33: waking it` ([B](logs/2026-12-27-ufs-b-console.log)) | o `START STOP UNIT` é parte necessária do caminho |
+| unidades | LUN 0 com a GPT (42 partições); LUN 1 e 2 são de boot, sem GPT | unidades de boot nunca recebem janela |
+| devolução do controlador | lista de volta a `ff256000`; `completion 00000000 ... at the switch 00000001, NOT AS IT WAS` ([B](logs/2026-12-27-ufs-b-console.log)) | o bit 0 do `UTRLCNR` que o bootloader deixou não é reposto. O Android iniciou depois do autoteste; nenhum efeito visto |
+
+## Desempenho (não medido)
+
+Os testes usaram **1 slot de 64 KB** e moveram menos de 1 MB. O `read 0.0 MB/s` do fim não é uma medida. O que há:
+leituras de 4 KB em 111 µs em média (3 amostras, [B](logs/2026-12-27-ufs-b-console.log)) e, no autoteste, 19
+requests com média de 183 µs e máximo de 441 µs ([escrita](logs/2026-12-27-ufs-escrita-console.log)).
+
+- **Medir antes de mudar.** `ufs_native_bench=1` só lê a partição `darwin`, que o troika não tem (`no darwin`).
+  Falta deixá-lo ler outra partição (somente leitura, por exemplo `system_b`).
+- **Uma mudança por imagem**, com `ufs_native_ro=1`: primeiro `ufs_native_slots=4` (o valor que o
+  [A50](../../core/devices/a50/README.md) usa; no S9, dois requests em voo travaram um slot antes de o `UTRLCNR` ser
+  tratado), depois `ufs_native_buffer=131072` e `262144` (o máximo: 64 entradas PRDT de 4 KB). A memória reservada de
+  4 MB comporta os buffers.
+- **Suspeita, não medida:** a lista e os buffers são mapeados sem cache (`write-combined`, em `0xDA000000`), e cada
+  leitura copia dali. Essa cópia pode limitar mais que o número de slots.
+
+## Próximo passo: `system_apfs`, depois `/var`
+
+Cada etapa depende da anterior. As duas primeiras gravam pelo TWRP ou não gravam nada pelo kernel.
+
+1. **Gerar as imagens** (`core/userland/build.sh`, precisa do IPSW): `system.apfs` (até 3 GiB, o tamanho de `system_b`)
+   e o `root.apfs` com `ALONE=1`, que vai na imagem de boot. O instalador recusa shim + payload acima de 63,5 MiB:
+   **conferir o tamanho**.
+2. **Gravar `system_b` pelo TWRP** (`troika-install.sh ... system`, [INSTALACAO.md](INSTALACAO.md)). Destrói o sistema
+   do slot b.
+3. **Montar o sistema, somente leitura**, pela RAM: `-r userland/root.apfs`, os argumentos do teste B e
+   `system_apfs=ufs_system_b`. Esperar `mount the system image read only` e
+   `the system image is the root`.
+4. **Gravar o volume de dados** (`mkdatavol.py --userdata 29046503`, depois `troika-install.sh ... userdata`). Apaga o
+   Android.
+5. **`/var`**: `ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0`.
+   Esperar `/private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots`. Se a montagem falhar, o `init` usa
+   memória e segue: **conferir essa linha**. Rodar duas vezes e ver se um arquivo persiste.
+6. Só então reiniciar no meio de uma escrita, para ver o journal do HFS+ recuperar o volume.
+
+Antes do passo 5, corrigir o item 1 de [pendências no código](#pendências-no-código).
+
+## O que ainda não foi exercitado
+
+- Montar APFS de `system_b`; o dispositivo `/dev/ufs_userdata_data`, o HFS+ sobre ele e o journal.
+- `SYNCHRONIZE CACHE` pedido pelo sistema de arquivos (só o do autoteste rodou) e o do fim de uma execução com dados
+  pendentes.
+- Mais de um slot, buffers maiores que 64 KB, leituras longas, carga sustentada e temperatura durante elas.
+- UFS com mais de um núcleo: os testes usaram `cpus=1`.
+- A escrita depois de um reboot: os blocos foram relidos na mesma execução e o conteúdo anterior foi devolvido.
+- `ufs_native_ref_fnv` depois de troca de slot. Ele cobre os blocos 0-1 da LUN 0, com o cabeçalho da GPT, que inclui o
+  CRC da tabela: se o bootloader regravar atributos de slot na GPT, o valor muda e o driver recusa o UFS (falha
+  segura, mas sem `/var`). Não sabemos se este bootloader faz isso; depois de trocar de slot, rodar `check-twrp`.
+
+## Pendências no código
+
+1. `ufs_own_init` aloca a tabela de partições com `Z_WAITOK` sem `Z_ZERO` (`hakios.ufs.c`), e `ufs_own_gpt` não
+   escreve o campo `flags` das partições. Nas execuções acima a memória veio zerada (as 42 partições apareceram), mas
+   nada garante: um `flags` com lixo esconderia a partição. Acrescentar `Z_ZERO`.
+2. Bench de leitura para o troika (acima).

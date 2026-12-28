@@ -1826,10 +1826,17 @@ ufs_native_bench(void)
 {
 	static const uint32_t sizes[] = { 4096, 32768, 131072, 524288 };
 	static const uint32_t threads[] = { 1, 2, 4, 8, 16, 31 };
-	uint32_t part = ufs_entry("darwin");
+	char name[40] = "darwin";       /* ufs_native_bench_part=NAME: another partition; the bench only reads */
+	uint32_t part;
 
+	PE_parse_boot_arg_str("ufs_native_bench_part", name, sizeof(name));
+	part = ufs_entry(name);
 	if (part >= BLOCK_MAX_PARTS || ufs_lun[part] == 0xff) {
-		printf("ufs: native bench: no darwin\n");
+		printf("ufs: native bench: no %s\n", name);
+		return;
+	}
+	if (ufs_part_bytes(part) < 524288) {
+		printf("ufs: native bench: %s is smaller than the largest request\n", name);
 		return;
 	}
 	for (unsigned z = 0; z < sizeof(sizes) / sizeof(sizes[0]); z++) {
@@ -2291,7 +2298,7 @@ ufs_own_init(uint32_t mode)
 		}
 		return;
 	}
-	ufs_own_table = kalloc_data(sizeof(struct loader_block), Z_WAITOK);
+	ufs_own_table = kalloc_data(sizeof(struct loader_block), Z_WAITOK | Z_ZERO);
 	if (ufs_own_table == NULL) {
 		return;
 	}
