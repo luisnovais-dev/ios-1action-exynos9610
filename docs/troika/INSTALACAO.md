@@ -118,8 +118,14 @@ core/tools/mkdatavol.py --userdata 29046503 dados/ newfs_hfs`), remontado a part
 
        ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0
 
-   O XNU guarda cerca de 607 caracteres: partir da imagem de 7 núcleos sem toque e conferir o que o `mkimage.sh`
-   imprime. `ramboot` precisa de `--allow-disk-write`.
+   Sem compilar nada, a partir de uma imagem pronta:
+
+       python3 core/tools/troika-reargs.py xnu-troika-ios3-7n.img xnu-troika-ios3-7n-var.img \
+           ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0
+
+   Saíram 474 caracteres de argumentos (o XNU guarda cerca de 607, com os do loader). Sem mudança nenhuma, a
+   ferramenta devolve a imagem idêntica byte a byte; a imagem com `/var` **ainda não foi iniciada**.
+   `ramboot` precisa de `--allow-disk-write`.
 3. Primeiro boot: no log, `/private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots` e
    `run 1 on this data volume, its first`. Se aparecer `a memory filesystem instead`, nada persiste.
 4. `echo return` pela USB e o mesmo `ramboot` de novo: `run 2 on this data volume` prova que o dado sobreviveu.
