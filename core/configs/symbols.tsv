@@ -243,11 +243,14 @@ GPU_LOG	arg	gpu_log	GPU and display	k	hakios.adreno.c
 GPU_RECOVER	arg	gpu_recover	GPU and display	k	hakios.adreno.c	a submission the core never finishes does not cost the rest of the run
 GPU_VA	arg	gpu_va	GPU and display	k	hakios.adreno.c	
 HALT_OFF	arg	halt_off	Chip, thermal and PMIC	k	hakios.exynos_poweroff.c	what a halt does: 0 the loader's way (the default), 1 panel off and PS_HOLD, 2 also the APM stopped first
+HANG_AFTER	arg	hang_after	CPU, memory and boot	k	loader_return.c	
 HANG_WATCH	arg	hang_watch	User space	k	1520-a50-exynos9610.patch	
 HAPTIC_EFFECT	arg	haptic_effect	Haptics and torch	k	hakios.haptic.c	
 HIMAX	arg	himax	User space	k	hakios.himax_tp.c	
+HIMAX_BAD	arg	himax_bad	User space	k	hakios.himax_tp.c	
 HIMAX_DIV16	arg	himax_div16	User space	k	hakios.himax_tp.c	
 HIMAX_IRQ	arg	himax_irq	User space	k	hakios.himax_tp.c	
+HIMAX_LIFT	arg	himax_lift	User space	k	hakios.himax_tp.c	
 HIMAX_MS	arg	himax_ms	User space	k	hakios.himax_tp.c	
 HIMAX_PRI	arg	himax_pri	User space	k	hakios.himax_tp.c	
 HIMAX_SCALE	arg	himax_scale	User space	k	hakios.himax_tp.c	
@@ -374,6 +377,10 @@ RETURN_PANIC	arg	return_panic	CPU, memory and boot	k	loader_return.c
 ROOT_APFS	arg	root_apfs	User space	u	init.c	the root is to be the Darwin root volume on /dev/DEV -- the phone's flash, read only
 RT5665	arg	rt5665	User space	k	hakios.rt5665.c	
 RTC_PMIC	arg	rtc_pmic	User space	k	hakios.s2mps18_rtc.c	read the clock at start-up (the kernel's first ask for the time of day), log it, use it when valid
+S2MU106	arg	s2mu106	User space	k	hakios.s2mu106.c	
+S2MU106_SCALE	arg	s2mu106_scale	User space	k	hakios.s2mu106.c	
+S2MU106_STEPS	arg	s2mu106_steps	User space	k	hakios.s2mu106.c	
+S2MU106_TEMP	arg	s2mu106_temp	User space	k	hakios.s2mu106.c	
 S6SY761	arg	s6sy761	Touch and buttons	k	hakios.s6sy761.c	every address below belongs to this phone
 S6SY761_IPCLK	arg	s6sy761_ipclk	Touch and buttons	k	hakios.s6sy761.c	the HSI2C's input clock, if step 1 says it is not the 200 MHz both other drivers assume
 S6SY761_LDO	arg	s6sy761_ldo	Touch and buttons	k	hakios.s6sy761.c	
@@ -392,6 +399,7 @@ SCFB_ADDR	arg	scfb.addr	User space	k	1200-avf-scfb-display.patch,1202-virtio-gpu
 SCGPU_ADDR	arg	scgpu.addr	User space	k	hakios.vgpu3d_xnu.c	
 SCGPU_SIZE	arg	scgpu.size	User space	k	hakios.vgpu3d_xnu.c	
 SCSC	arg	scsc	User space	k	hakios.scsc.c	one thread owns the HIP4 queues for the rest of the run
+SCSC_CONF	arg	scsc_conf	User space	k	hakios.scsc.c	
 SCSC_MBOX	arg	scsc_mbox	User space	k	hakios.scsc.c	
 SCSND_ADDR	arg	scsnd.addr	User space	k	hakios.scsnd.c	
 SCSND_SIZE	arg	scsnd.size	User space	k	hakios.scsnd.c	
@@ -462,13 +470,14 @@ TOUCH_LAT	arg	touch_lat	GPU and display	ku	MiniIOMobileFramebuffer.cpp,eagl.c,ha
 TOUCH_POLL_US	arg	touch_poll_us	Touch and buttons	k	hakios.goodix.c	
 TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports twice as often (Xiaomi's game mode; 240 otherwise)
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
-TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c	
-TROIKA_PM_WRITE	arg	troika_pm_write	User space	k	hakios.exynos_acpm.c	
+TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
+TROIKA_PM_WRITE	arg	troika_pm_write	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	
 UCACHE_TRAP	arg	ucache_trap	User space	k	1511-m3-user-cache-pou.patch	
 UFS_BENCH	arg	ufs_bench	Storage and APFS	k	hakios.ufs.c	what one request through the loader costs, by size
 UFS_CHECK	arg	ufs_check	Storage and APFS	k	hakios.ufs.c	
 UFS_NATIVE	arg	ufs_native	Storage and APFS	kl	hakios.ufs.c,hakios.ufshc.c,loader.c	this kernel's own UFS driver has the controller for the run, no loader (1: beside UEFI's; 5: only look)
 UFS_NATIVE_BENCH	arg	ufs_native_bench	Storage and APFS	k	hakios.ufs.c	
+UFS_NATIVE_BENCH_PART	arg	ufs_native_bench_part	Storage and APFS	k	hakios.ufs.c	
 UFS_NATIVE_BUFFER	hex	ufs_native_buffer	Storage and APFS	k	hakios.ufshc.c	
 UFS_NATIVE_CHECK	arg	ufs_native_check	Storage and APFS	k	hakios.ufs.c	what this kernel's own driver reads is what the loader reads, byte for byte
 UFS_NATIVE_DATA	arg	ufs_native_data	Storage and APFS	k	hakios.ufs.c	that partition, all of it, is also the data volume's block device, /dev/ufs_NAME_data (init: var_hfs=ufs_NAME_data), its writes through ufs_own_write

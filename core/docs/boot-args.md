@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **596 arguments**: 526 read by the kernel, 18 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **611 arguments**: 541 read by the kernel, 18 by the loader, 67 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -385,7 +385,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `touchscreen` | K | `hakios.buttons.c`, `hakios.goodix.c` | `CONFIG_TOUCHSCREEN` |  |
 | `virtio_input` | K | `hakios.virtio_input.c` | `CONFIG_VIRTIO_INPUT` |  |
 
-## Storage and APFS (56)
+## Storage and APFS (57)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -423,6 +423,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `ufs_check` | K | `hakios.ufs.c` | `CONFIG_UFS_CHECK` |  |
 | `ufs_native` | KL | `hakios.ufs.c`, `hakios.ufshc.c`, `loader.c` | `CONFIG_UFS_NATIVE` |  |
 | `ufs_native_bench` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_BENCH` |  |
+| `ufs_native_bench_part` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_BENCH_PART` |  |
 | `ufs_native_buffer` | K | `hakios.ufshc.c` | `CONFIG_UFS_NATIVE_BUFFER` |  |
 | `ufs_native_check` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_CHECK` |  |
 | `ufs_native_data` | K | `hakios.ufs.c` | `CONFIG_UFS_NATIVE_DATA` |  |
@@ -512,7 +513,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 |---|---|---|---|---|
 | `hakios_kver` | K | `hakios.version.c` |  | the loader (from the payload's kernel.ver) |
 
-## CPU, memory and boot (23)
+## CPU, memory and boot (24)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -525,6 +526,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `ddr_rest` | K | `hakios.cpufreq.c` | `CONFIG_DDR_REST` |  |
 | `ddr_vote` | K | `hakios.cpufreq.c` | `CONFIG_DDR_VOTE` |  |
 | `epoch` | K | `GenericARMPE.cpp` |  | xl (the host's clock) |
+| `hang_after` | K | `loader_return.c` | `CONFIG_HANG_AFTER` |  |
 | `hv_wdt_pet` | K | `loader_return.c` |  | the loader, when it has armed the watchdog (the runner also passes it) |
 | `loader_return_after` | KL | `loader.c`, `loader_return.c` |  | xl (XL_SECS) |
 | `machine_name` | K | `GenericARMPE.cpp` | `CONFIG_MACHINE_NAME` |  |
@@ -567,7 +569,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (123)
+## User space (135)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -630,8 +632,10 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `gpu3d_size` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_GPU3D_SIZE` |  |
 | `hang_watch` | K | `1520-a50-exynos9610.patch` | `CONFIG_HANG_WATCH` |  |
 | `himax` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX` |  |
+| `himax_bad` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_BAD` |  |
 | `himax_div16` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_DIV16` |  |
 | `himax_irq` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_IRQ` |  |
+| `himax_lift` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_LIFT` |  |
 | `himax_ms` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_MS` |  |
 | `himax_pri` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_PRI` |  |
 | `himax_scale` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_SCALE` |  |
@@ -662,6 +666,10 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `root_apfs` | U | `init.c` | `CONFIG_ROOT_APFS` |  |
 | `rt5665` | K | `hakios.rt5665.c` | `CONFIG_RT5665` |  |
 | `rtc_pmic` | K | `hakios.s2mps18_rtc.c` | `CONFIG_RTC_PMIC` |  |
+| `s2mu106` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106` |  |
+| `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
+| `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |
+| `s2mu106_temp` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_TEMP` |  |
 | `sb_async_cache` | U | `inject_sb.c` | `CONFIG_SB_ASYNC_CACHE` |  |
 | `sb_delay` | U | `inject_sb.c` |  | xl (XL_SB_DELAY) |
 | `sb_fps` | U | `inject_sb.c` | `CONFIG_SB_FPS` |  |
@@ -675,6 +683,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `scgpu.addr` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_SCGPU_ADDR` |  |
 | `scgpu.size` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_SCGPU_SIZE` |  |
 | `scsc` | K | `hakios.scsc.c` | `CONFIG_SCSC` |  |
+| `scsc_conf` | K | `hakios.scsc.c` | `CONFIG_SCSC_CONF` |  |
 | `scsc_mbox` | K | `hakios.scsc.c` | `CONFIG_SCSC_MBOX` |  |
 | `scsnd.addr` | K | `hakios.scsnd.c` | `CONFIG_SCSND_ADDR` |  |
 | `scsnd.size` | K | `hakios.scsnd.c` | `CONFIG_SCSND_SIZE` |  |
@@ -687,8 +696,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `tfa9872` | K | `hakios.tfa9872.c` | `CONFIG_TFA9872` |  |
 | `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |
-| `troika_pm` | K | `hakios.exynos_acpm.c` | `CONFIG_TROIKA_PM` |  |
-| `troika_pm_write` | K | `hakios.exynos_acpm.c` | `CONFIG_TROIKA_PM_WRITE` |  |
+| `troika_pm` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM` |  |
+| `troika_pm_write` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM_WRITE` |  |
 | `ucache_trap` | K | `1511-m3-user-cache-pou.patch` | `CONFIG_UCACHE_TRAP` |  |
 | `var_hfs` | U | `init.c` | `CONFIG_VAR_HFS` |  |
 | `var_seed` | U | `init.c` | `CONFIG_VAR_SEED` |  |

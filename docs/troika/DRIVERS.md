@@ -12,18 +12,18 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Framebuffer inicial | HX83112A, vídeo, 1080x2520 | EA8076, comando, 1080x2340 | shim | adaptar | P0 |
 | GIC, timer, PSCI, SMP | igual | igual | loader/XNU | reaproveitar | P0 |
 | Watchdogs | 0x10050000 / 0x10060000 | igual | `shim.c`, `loader.c` | reaproveitar (bit do PMU não confirmado) | P0 |
-| UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | proteção adaptada, não testado ([UFS.md](UFS.md)) | P0 |
+| UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | leitura e autoteste de escrita no aparelho ([UFS.md](UFS.md)); falta montar volumes e medir | P0 |
 | Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), visto no aparelho pelo kernel ([TECLAS.md](TECLAS.md)) | P1 |
 | Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`: lê no aparelho, publicação não testada | P1 |
-| GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | reaproveitar; conferir tensões | P1 |
+| GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | travas escritas, sem escrever tensão nem PLL, não testada ([GPU.md](GPU.md)); tabela do chip lida ([TABELA-DVFS.md](TABELA-DVFS.md)) | P1 |
 | PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c`, `.troika_pm.c` | leitura (`troika_pm=N`), não testada ([ENERGIA.md](ENERGIA.md)) | P1 |
-| Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | reaproveitar | P1 |
-| Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | reaproveitar (antes de subir clocks) | P1 |
+| Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | preparado, não testado ([FVP.md](FVP.md)) | P1 |
+| Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | lê no aparelho; correção do sensor 1 e parada a 85 °C não testadas ([TEMPERATURA.md](TEMPERATURA.md)) | P1 |
 | Medidor de bateria | S2MU106, 0x3B em i2c 0x13830000 | SM5713 | `drivers/power/hakios.battery.c/.cpp` | `hakios.s2mu106.c` (só leitura), não testado ([BATERIA.md](BATERIA.md)) | P1 |
 | Carga, USB-PD/MUIC | S2MU106 + S2MCS02 | SM5713 | nenhum | escrever | P2 |
 | Flip sem tearing | DPU vídeo | comando com TE | `drivers/gpu/hakios.exynos_dpu.c` | adaptado, compilado, não testado ([FLIP.md](FLIP.md)) | P2 |
-| Brilho | I2C 0x36 em 0x11D10000 | DCS | `drivers/gpu/hakios.backlight.cpp` (interface) | `hakios.lm36923.c` (chip não confirmado), não testado ([FLIP.md](FLIP.md)) | P2 |
-| Wi-Fi / Bluetooth | SCSC | igual | `drivers/wifi/`, `drivers/bluetooth/` | reaproveitar, com firmware do troika | P2 |
+| Brilho | I2C 0x36 em 0x11D10000 | DCS | `drivers/gpu/hakios.backlight.cpp` (interface) | `hakios.lm36923.c`, não testado ([FLIP.md](FLIP.md)); chip LM36923 visto no Android de fábrica ([BRILHO-CHIP.md](BRILHO-CHIP.md)) | P2 |
+| Wi-Fi / Bluetooth | SCSC | igual | `drivers/wifi/`, `drivers/bluetooth/` | ligado no kernel (`scsc=N`), não testado ([WIFI-BT.md](WIFI-BT.md)) | P2 |
 | Áudio SoC | ABOX 0x14A50000 | igual | `drivers/audio/hakios.exynos_abox.c` | adaptar rotas | P2 |
 | Alto-falante | CS35L41 (SPI) | TFA9872 | só o barramento SPI | escrever, com limite de ganho | P2 |
 | Codec | CS47L35 (SPI) | RT5665 | `drivers/audio/hakios.cs47l93.c` | adaptar | P2 |
