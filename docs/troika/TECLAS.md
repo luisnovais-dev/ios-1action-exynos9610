@@ -65,3 +65,11 @@ aparecem na tela, no meio do texto do kernel, e depois no `console-ramoops-0` pe
 | nomes trocados (volume+ diz `volume-down`) | corrigir a tabela `keys_a50` para o troika |
 
 As teclas vão para `/dev/hakios-touch`, mas este boot só leva o `hello`, que não lê a fila (falta o armazenamento).
+
+## Resultado no aparelho (21:15): **as três teclas funcionam**
+Imagem `13f71daee47fcba460f0f81167332b663e48257b349b0b9396eb0a8664847377` (dois núcleos).
+[Log](logs/2026-12-27-teclas-console.log).
+
+- Pinos e nomes certos: volume+ gpa1-5, volume- gpa1-6, power gpa1-7; `CON 0 (input)`.
+- Cada aperto gerou `down` e `up`; no primeiro minuto: power 6, volume+ 5, volume- 5.
+- Máximo de 38,7 °C. Não testados: power segurado por 6 s e os dois volumes juntos.
