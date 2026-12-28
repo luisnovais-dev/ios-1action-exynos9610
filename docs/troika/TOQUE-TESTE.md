@@ -3,34 +3,45 @@
 Driver: `core/drivers/input/hakios.himax_tp.c`. Protocolo e ligações: [TOQUE.md](TOQUE.md). Interpretação dos 56 bytes
 testada no computador: `core/tools/himax-report-test.sh`.
 
-## Próximo teste (teste 2: barramento rápido e arraste)
-Ainda **não rodado**. Como em [BOOT.md](BOOT.md) (só pela RAM, nunca `fastboot flash`). Argumentos dados ao
-`mkimage.sh` substituem os do defconfig:
+## Teste 2 (2026-12-28, barramento rápido e arraste): **arraste passou; checksum errado não caiu**
+`cpus=1 tmu9610=3 tmu_log=5 himax=1 himax_steps=5 himax_div16=1 himax_scale=15 himax_lift=1 himax_trace=60`
+([log](logs/2026-12-28-toque-3-console.log), 90 s; nada publicado). Quem testou deu como aprovado.
 
-    cd core
-    make loader-open && make troika_defconfig && LC_ALL=C make kernel
-    make hello SHELL=/bin/bash
-    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img \
-        cpus=1 tmu9610=3 tmu_log=5 himax=1 himax_steps=5 himax_div16=1 himax_scale=15 himax_lift=1 himax_trace=60
-    fastboot boot xnu-troika.img
+| Medido | Valor |
+|---|---|
+| `IICCON`, ICID | `af`, `0x83112a` |
+| tempo por leitura | 2785 µs em média, 2893 no máximo (antes 18311) |
+| leituras | 6920: 6351 boas, 569 com checksum errado (8,2%), 6 delas com cauda vazia; 0 zeradas, 0 ESD |
+| transferências com falha | 0 de 20763 |
+| toques | 43 até os 90 s, um dedo por vez; arrastes até as bordas, o mais longo de 5084 ms |
+| `no report for 1000 ms` | não apareceu |
 
-`himax_steps=5` não publica nada. São cerca de 90 s; filme a tela. Depois de `step 5`:
-1. três dedos **parados** por 3 s cada (um de cada vez);
-2. dez toques curtos no meio da tela;
-3. arrastes lentos, sem levantar: de cima a baixo, da esquerda à direita e nas duas diagonais.
+- O critério "menos que 5,5%" **não passou**. Os dois testes não tiveram os mesmos gestos, então as taxas não se comparam bem.
+- Dedo parado por 3 s não aparece no log (os contatos sem MOVE duram perto de 100 ms): **não verificado**.
+- A conta dos dois tempos (18311 e 2785 µs, divisores 2048 e 256) dá PERI perto de 67 MHz, SCL perto de 265 kHz e
+  uns 0,57 ms fixos por leitura. **Conta, não medida.** O driver ocupa uns 22% de um núcleo (2,8 ms a cada 13 ms).
+- O pânico no fim (`initproc failed to start`) vem depois dos 90 s do teste, do userspace, não do toque.
 
-| No log | Passa quando | Se não |
-|---|---|---|
-| `IICCON` no passo 3 | o bit 0x40 (divisor 512) está zerado, `IICCON af` | a imagem não levou `himax_div16` |
-| `ICID 0x83112a` | responde como antes | falha de I2C: tirar `himax_div16` e usar `himax_scale=1` (metade do tempo atual) |
-| `a read takes N us on average` | perto de 2300 (antes 18311) | anotar: dá o clock real do PERI |
-| `wrong checksum (M with an empty tail)` | menos que os 5,5% de antes | se não cair, o tempo de leitura não é a causa; guardar as linhas `wrong checksum` |
-| `contact: ... 3000 ms` nos dedos parados | um só contato por dedo | vários de ~1000 ms: o chip não repete o dedo parado e o limite de 1 s está curto |
-| `contact: ... N moves` nos arrastes | um contato por arraste, origem e fim coerentes | arraste partido: anotar o tempo e o `no report for` perto |
-| `no report for 1000 ms` | não aparece | o levantar do dedo não foi lido |
+### Checksum errado no barramento rápido
+As 8 leituras guardadas (`himax_bad`) têm todas o mesmo formato: X e Y plausíveis do dedo 0, `FF` nos outros pontos,
+largura 41 a 43, um dedo em `f1`, e a soma abaixo de zero por pouco (de −8 a −17, módulo 256).
 
-Passando o teste 2: `himax=1 himax_div16=1 himax_scale=15` (etapa 6, publica em `/dev/hakios-touch`; cinco dedos por
-1,5 s voltam ao loader). Isso **ainda não destrava o iOS**: falta o userspace que lê a fila.
+- **Medido:** nenhum `FF` nem zero corrompido. Não parece ruído do barramento mais rápido.
+- **Hipótese forte:** o chip troca o relatório no meio da leitura: os pontos são do quadro antigo e o byte 55 é do
+  novo. Todas as 8 são de um arraste para a direita (X crescendo, cerca de 1 px/ms), e a diferença é do tamanho do
+  avanço de X num quadro, com o sinal esperado.
+- **Não verificado:** não há amostra de arraste para a esquerda, onde a hipótese prevê soma **acima** de zero.
+- Efeito: a leitura é descartada e a seguinte vem uns 13 ms depois. Nenhum contato partido foi visto com certeza.
+
+### Próximas mudanças sugeridas (não feitas)
+1. Com checksum errado, reler **uma vez** na hora, e continuar descartando o que não soma. Contar quantas releituras
+   dão certo: isso também testa a hipótese.
+2. Comparar com `himax_irq=1` (ler quando o pino está baixo), que pode começar a leitura logo depois do quadro novo.
+3. Guardar leituras ruins de gestos diferentes (hoje as 8 se esgotam no primeiro arraste).
+4. Dedo parado por 3 s e dois a cinco dedos juntos, já em `himax_steps=6`.
+
+Próxima imagem, para publicar (etapa 6): `himax=1 himax_div16=1 himax_scale=15 himax_lift=1`. Isso **ainda não destrava
+o iOS**: falta o userspace que lê a fila.
 
 ## Teste 1 (2026-12-27, 21:11): **o toque lê**
 Imagem `e8fbe7d5411fde15353b306493e8197e8931196373de838a15618c4986eefbbe` (kernel do 5c6af6f,
@@ -55,7 +66,7 @@ A única leitura ruim guardada (14,9 s, levantar do primeiro toque):
 - **Medido:** dois toques (464,98 e 508,114) passaram 1 s sem nenhum relatório bom e foram soltos pelo limite.
 - **Hipótese:** ao levantar o dedo, o relatório novo não cobre os 4 primeiros bytes (ou o chip o reescreve durante a
   leitura de 18 ms) e às vezes fica assim até o toque seguinte. Explicaria os erros concentrados nos toques e o
-  levantar atrasado de 1 s. Há uma amostra só; o teste 2 guarda até 8 diferentes (`himax_bad=N`).
+  levantar atrasado de 1 s. Há uma amostra só; o teste 2 guardou 8 diferentes (abaixo do teste 2).
 - `himax_lift=1` (novo, desligado por padrão) aceita a leitura com essa cauda vazia como "nenhum dedo". A contagem
   `with an empty tail` sai com ou sem a opção.
 
