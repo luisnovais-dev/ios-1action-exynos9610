@@ -1,0 +1,31 @@
+scsc: no factory address (wifi_mac, fw/mac.info, EFS /wifi/.mac.info): diagnostic <MAC omitido>
+scsc: station registered (en0, 2.4 GHz). A join is WPA2-PSK with CCMP, or an open network.
+scsc: scan done, 7 network(s), debug indications 170
+net_test: wifi: en0 is there after 5.2 s
+net_test: wifi: configd has no network service for en0 (a kernel without its IOKit objects): DHCP asked for
+net_test: dhcp: IPConfiguration says of "<omitido>": 0 (done), service <omitido>
+scsc: scan done, 5 network(s), debug indications 278
+scsc: sta join BSSID <MAC omitido> WPA2, ssid <omitido>, passphrase 0 bytes
+scsc: joined (WPA2), link up
+scsc: scan done, 5 network(s), debug indications 704
+scsc: scan done, 6 network(s), debug indications 817
+scsc: scan done, 2 network(s), debug indications 858
+scsc: scan done, 5 network(s), debug indications 955
+scsc: scan done, 5 network(s), debug indications 1069
+scsc: sta join BSSID <MAC omitido> WPA2, ssid <omitido>, passphrase 0 bytes
+scsc: join failed (80)
+scsc: sta join BSSID <MAC omitido> WPA2, ssid <omitido>, passphrase 0 bytes
+scsc: join failed (80)
+scsc: scan done, 5 network(s), debug indications 1411
+scsc: scan done, 2 network(s), debug indications 1436
+scsc: scan done, 7 network(s), debug indications 1571
+net_test: waitaddr en0: NO address after 45.1 s
+net_test: wifi: no inet on en0 to publish
+scsc: scan done, 4 network(s), debug indications 1673
+scsc: scan done, 6 network(s), debug indications 1790
+scsc: scan done, 5 network(s), debug indications 1888
+scsc: scan done, 4 network(s), debug indications 1973
+scsc: sta join BSSID <MAC omitido> WPA2, ssid <omitido>, passphrase 0 bytes
+scsc: joined (WPA2), link up
+scsc: DHCP RX 352 bytes dest <IP omitido> -> broadcast
+scsc: DHCP RX 352 bytes dest <IP omitido> -> broadcast
