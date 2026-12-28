@@ -185,6 +185,7 @@ APM, nunca abaixo da do boot nem acima de 700 mV. Um nível acima da tensão do 
 | Argumento | Padrão | Faz |
 |---|---|---|
 | `mali_gov_max=<MHz>` | 338 | teto (260, 338, 385, 455, 572, 683); até 338 não escreve no PMIC |
+| `mali_uv_most=<uV>` | 700000 (até 950000) | maior tensão permitida; acima de 700000 entram 764, 839, 949 e 1053 MHz (também em `mali_climb`, agora até 9) |
 | `mali_gov_min=<MHz>` | 0 | piso, para testar um clock só (junto de `mali_gov_max`) |
 | `mali_gov_frame=<MHz>` | 338 | piso enquanto há quadros |
 | `mali_gov_temp=<C>` | 75 (45 a 80) | no limite, desce um nível a cada 2 s; 5 C acima ou sem leitura, 260 MHz; 5 C abaixo, volta um nível |

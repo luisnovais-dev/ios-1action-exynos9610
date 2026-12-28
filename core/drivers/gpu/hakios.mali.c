@@ -155,7 +155,7 @@
  * is not powered without mali_troika=2; a domain this driver powered stays on (the power-off's PMU offsets are the
  * 9810's). docs/troika/GPU.md.
  *
- * mali_climb=N (troika, 1 to 5; 0, the default: none): after step 8, at the boot's 260 MHz, a test that takes the GPU up
+ * mali_climb=N (troika, 1 to 9; 0, the default: none): after step 8, at the boot's 260 MHz, a test that takes the GPU up
  * one rate at a time (338, 385, 455, 572, 683 MHz), N of them, each held mali_climb_s seconds (10) with jobs, and then
  * back to 260 MHz and the boot's voltage, always. A rate's voltage is this phone's own, read from the APM's fvmap at
  * run time, never under the boot's and never over 700 mV; above the boot's it needs troika_pm_write=1. It stops at
@@ -323,6 +323,7 @@ static const char *mali_rail_name = "BUCK6";    /* the 9610's: BUCK5 */
 static uint32_t mali_climb, mali_climb_s = 10, mali_climb_c = 70;       /* the troika's (the header) */
 static bool job_quiet;                          /* the climb's repeated jobs: a line only when one fails */
 static bool rail_quiet;                         /* the troika governor's writes: a line only when one fails */
+static uint32_t climb_uv_most = 700000;         /* mali_uv_most (the climb and the governor) */
 static uint32_t mali_uv = 950000;
 static uint8_t b6out_target = B6OUT_950MV;
 static bool acpm_ok, rail_changed, b6out_known;  /* b6out_known: B6OUT was read before it was written */
@@ -1373,9 +1374,16 @@ static const struct g3d_rate climb_rates[] = {
 	{ 455, 140, 4, 1 },
 	{ 572, 176, 4, 1 },
 	{ 683, 315, 12, 0 },
+	/* g3d_rates' rows (the A50's): only with mali_uv_most over 700000 */
+	{ 764, 382, 13, 0 },
+	{ 839, 387, 12, 0 },
+	{ 949, 146, 4, 0 },
+	{ 1053, 486, 12, 0 },
 };
 #define CLIMB_LEVELS    ((uint32_t)(sizeof(climb_rates) / sizeof(climb_rates[0])))
-#define CLIMB_UV_MOST   700000u         /* the fvmap's voltage at 683 MHz on the phone read: nothing above it, ever */
+/* nothing above climb_uv_most: the fvmap's voltage at 683 MHz on the phone read, unless mali_uv_most says up to the 950000
+ * of its 1053 MHz */
+#define CLIMB_UV_MOST   climb_uv_most
 #define GPU_CYCLE_COUNT 0x090           /* panfrost: counts the GPU's clock between GPU_CMD 5 and 6 */
 
 static uint32_t
@@ -2628,6 +2636,8 @@ hakios_mali_init(void)
 		mali_pll = 0;
 		(void)PE_parse_boot_argn("mali_troika", &mali_troika_ok, sizeof(mali_troika_ok));
 		(void)PE_parse_boot_argn("mali_climb", &mali_climb, sizeof(mali_climb));
+		(void)PE_parse_boot_argn("mali_uv_most", &climb_uv_most, sizeof(climb_uv_most));
+		climb_uv_most = climb_uv_most > 950000u ? 950000u : climb_uv_most;
 		(void)PE_parse_boot_argn("mali_climb_s", &mali_climb_s, sizeof(mali_climb_s));
 		mali_climb_s = mali_climb_s < 1 ? 1 : mali_climb_s > 60 ? 60 : mali_climb_s;
 		(void)PE_parse_boot_argn("mali_climb_temp", &mali_climb_c, sizeof(mali_climb_c));
