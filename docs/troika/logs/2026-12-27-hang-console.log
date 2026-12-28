@@ -1,0 +1,214 @@
+== XNULOADER v3 ==
+
+   #   #   ###   #   #  #####   ###    ####
+   #   #  #   #  #  #     #    #   #  #
+   #####  #####  ###      #    #   #   ###
+   #   #  #   #  #  #     #    #   #      #
+   #   #  #   #  #   #  #####   ###   ####
+
+   hello hakios-kernel!
+   kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-gb14aa0f6
+
+CurrentEL=1 MIDR=410fd034 MMFR0=1122 CNTFRQ=0 image=a1000000
+display 1080 x 2520 at ed000000
+platform troika, GICv2
+watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)
+keep-out c0000000..c007ffff (seclog_mem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out e9400000..e97fffff (ABOX: abox_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ec000000..efffffff (bootloader_fb): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f0000000..f89fffff (CP: modem_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f9000000..faffffff (exynos snapshot and pstore): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fb000000..fb7fffff (gnss_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fd000000..fd04ffff (chub_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+payload entry 'loader.efi' size 16600
+payload entry 'kernel' size ea3228
+payload entry 'ramdisk' size 40b0
+payload entry 'cmdline' size ba
+payload entry 'kernel.ver' size 2e
+kernel va fffffff007004000..fffffff008297228 entry fffffff00743e5b0
+largest free block 880000000 size 80000000
+phys window 880000000 size 80000000, claim status 0
+kernel loaded at pa 883004000..884298000
+ramdisk at pa 884298000 size 8000
+layout: payload d0000000..d3ffffff (moved), kernel 883004000..884297fff, ramdisk 884298000..88429ffff, device tree 8842a0000..8842affff, boot_args 8842b0000, panic log d3f00000
+layout: XNU's RAM 880000000..8ffffffff (memSize 80000000); kept from XNU and UEFI: c0000000..c007ffff (seclog_mem) e9400000..e97fffff (ABOX: abox_rmem) ec000000..efffffff (bootloader_fb) f0000000..f89fffff (CP: modem_if) f9000000..faffffff (exynos snapshot and pstore) fb000000..fb7fffff (gnss_if) fd000000..fd04ffff (chub_rmem)
+return slot patched at 88343f7f0, checkpoint 0
+cmdline: 260 of 607 characters
+cores for the kernel, in the order it takes them: 100 101 102 103 3 2 1
+device tree 8842a0000 len 38dc, boot_args 8842b0000, top 8842b4000
+cmdline: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-gb14aa0f6 loader_return_after=120 epoch=1798422970 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=7 tmu9610=3 tmu_log=5 exynos_keys=2 bootcpu=4 psci_low=0xDA400000 hang_after=45
+the kernel will run on core 100 (this is core 0)
+jumping to 88343e5b0
+core 100: the firmware answers 0 to the request to start it
+2 s: the kernel has logged 2687 bytes, heartbeat 1; the last of it:
+the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-gb14aa0f6
+kern.hakios.thermal_sensors=0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+
+4 s: the kernel has logged 2687 bytes, heartbeat 1; the last of it:
+the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-gb14aa0f6
+kern.hakios.thermal_sensors=0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+
+6 s: the kernel has logged 2750 bytes, heartbeat 1; the last of it:
+1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-gb14aa0f6
+kern.hakios.thermal_sensors=0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+
+8 s: the kernel has logged 2849 bytes, heartbeat 1; the last of it:
+l_sensors=0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=43.6 1=-242.5 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+
+10 s: the kernel has logged 2849 bytes, heartbeat 1; the last of it:
+l_sensors=0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=43.6 1=-242.5 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+
+12 s: the kernel has logged 3011 bytes, heartbeat 2; the last of it:
+2.5 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+
+14 s: the kernel has logged 3011 bytes, heartbeat 2; the last of it:
+2.5 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+
+16 s: the kernel has logged 3074 bytes, heartbeat 2; the last of it:
+; hottest 43.6
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+
+18 s: the kernel has logged 3173 bytes, heartbeat 2; the last of it:
+; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+
+20 s: the kernel has logged 3173 bytes, heartbeat 2; the last of it:
+; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+
+22 s: the kernel has logged 3335 bytes, heartbeat 3; the last of it:
+2.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+
+24 s: the kernel has logged 3335 bytes, heartbeat 3; the last of it:
+2.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+
+THE KERNEL HUNG on core 100: no sign of life for 50 seconds; its log follows
+
+== KERNEL LOG ==
+
+== END OF LOG ==
+restart: INFORM2 0, INFORM3 4 (no reboot reason written); the PMU's software reset (SWRESET +400)
+
+== KERNEL LOG ==
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.0
+cpu 4 (phys id 0x3) is a slower core: the scheduler uses it after cpu 3 (phys id 0x103)
+cpu 5 (phys id 0x2) is a slower core: the scheduler uses it after cpu 2 (phys id 0x102)
+cpu 6 (phys id 0x1) is a slower core: the scheduler uses it after cpu 1 (phys id 0x101)
+psci: cpu 1 (MPIDR 0x101): the kernel's segments cleaned in 3084 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 59 us
+psci: cpu 1: stage 1 after 62 us
+psci: cpu 1: stage 3 after 1221 us
+psci: cpu 2 (MPIDR 0x102): the kernel's segments cleaned in 3085 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 2: the firmware answered 0 (success) in 49 us
+psci: cpu 2: stage 1 after 52 us
+psci: cpu 2: stage 3 after 1211 us
+psci: cpu 3 (MPIDR 0x103): the kernel's segments cleaned in 3085 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 3: the firmware answered 0 (success) in 49 us
+psci: cpu 3: stage 1 after 52 us
+psci: cpu 3: stage 3 after 1210 us
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-gb14aa0f6
+kern.hakios.thermal_sensors=0=43.6 1=-242.5 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=43.6 1=-242.5 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+psci: cpu 4 (MPIDR 0x3): the kernel's segments cleaned in 3086 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 4: the firmware answered 0 (success) in 56 us
+psci: cpu 4: stage 1 after 59 us
+psci: cpu 4: stage 3 after 1099 us
+psci: cpu 5 (MPIDR 0x2): the kernel's segments cleaned in 3087 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 5: the firmware answered 0 (success) in 47 us
+psci: cpu 5: stage 1 after 50 us
+psci: cpu 5: stage 3 after 1091 us
+psci: cpu 6 (MPIDR 0x1): the kernel's segments cleaned in 3087 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 6: the firmware answered 0 (success) in 45 us
+psci: cpu 6: stage 1 after 48 us
+psci: cpu 6: stage 3 after 1086 us
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+a50_tmu: 0=42.7 1=-242.5 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+kern.hakios.thermal_max_mc=42704
+kern.hakios.thermal_hottest=0
+hang_after: every core now masks its interrupts and spins (a test of the loader's watch)
+
+== END OF LOG ==
+

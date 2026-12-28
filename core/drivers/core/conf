@@ -48,6 +48,14 @@ driver EXYNOS_ACPM
 	help    the Exynos 9810's power processor asked through its ACPM firmware: the S2MPS18 PMIC's registers and the
 	help    clocks' DVFS rates (sys/hakios.exynos_acpm.h), for the Galaxy S9's GPU; nothing of its own on the command line
 
+driver TROIKA_PM
+	file    bsd/dev/hakios.troika_pm.c
+	requires EXYNOS_ACPM
+	default n
+	help    the Motorola One Action's power and clocks: ACPM's DVFS map, the S2MPU09's and the PLLs' registers, read only
+	help    (troika_pm=N of 4 levels, 4 attaches the fvp plugin), and the gate on every ACPM request (writes need troika_pm_write=1 and stay inside
+	help    the phone's own tables)
+
 driver EXYNOS_M3
 	file    bsd/dev/hakios.exynos_m3.c
 	requires EXYNOS_ACPM

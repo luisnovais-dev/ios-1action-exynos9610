@@ -7,7 +7,8 @@ usage: tools/a50-fvp.py STOCK [OUT]
     OUT    default drivers/core/hakios.exynos9610_fvp.h
 
 The plugin is Samsung's binary; it is not in this repository. Linux attaches it at boot and S-Boot does not, so
-HakiOS loads it into the APM's SRAM itself (drivers/core/hakios.exynos_acpm.c, acpm9610=6). The repository carries a
+HakiOS loads it into the APM's SRAM itself (drivers/core/hakios.exynos_acpm.c, acpm9610=6). The Motorola One
+Action's stock BOOT carries the same bytes: docs/troika/FVP.md. The repository carries a
 placeholder header of size 0, with which the driver leaves the plugin alone. This finds the 5120 bytes in the kernel
 built into the stock BOOT (they are there uncompressed), checks them by SHA-256 and writes the real header.
 Keep the result out of commits (git update-index --skip-worktree drivers/core/hakios.exynos9610_fvp.h).

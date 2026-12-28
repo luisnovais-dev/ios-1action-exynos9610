@@ -37,6 +37,9 @@
  * himax_irq=0 (default) reads the points every himax_ms (10) milliseconds: an edge on the pin would be missed by
  * looking at it. himax_irq=1 reads them while the pin is low (looked at every 4 ms). himax_trace=N says the first N
  * finger samples. himax_pri=N the thread's priority (92).
+ * himax_lift=1 takes a read with a wrong checksum but an empty report's tail as "no finger" (default 0: dropped, and
+ * a finger whose lifting is never read well is lifted after a second). himax_bad=N says the first N different wrong
+ * reads (8). With himax_steps=5 or himax_trace given, each contact is summed up in a line when it lifts.
  */
 #include <kern/clock.h>
 #include <kern/thread.h>
@@ -126,11 +129,15 @@ say(const char *format, ...)
 #define COUNTS_SAY_MS           30000
 
 static vm_offset_t i2c, top, alive;
-static uint32_t scale = 3, div16, irq_mode, poll_ms, trace_left;
+static uint32_t scale = 3, div16, irq_mode, poll_ms, trace_left, lift_tail, bad_left = 8, contacts_left;
+static struct {
+	uint32_t since, moves, x, y;
+} contact[HIMAX_FINGERS];
 static bool publish;
 static struct himax_fingers fingers;
 static struct {
-	uint64_t transfers, errors, reads, reports, zeros, bad, esd, downs, pin_low;
+	uint64_t transfers, errors, reads, reports, zeros, bad, tails, esd, downs, pin_low, read_us;
+	uint32_t read_us_max;
 	uint32_t last_error;
 } stats;
 
@@ -374,14 +381,26 @@ irq_low(void)
 static void
 touch(__unused void *context, uint32_t type, uint32_t finger, uint32_t x, uint32_t y)
 {
+	uint32_t px = (x * HIMAX_X_MAX + 32767) / 65535, py = (y * HIMAX_Y_MAX + 32767) / 65535;
+
 	if (type == HAKIOS_TOUCH_DOWN) {
 		stats.downs++;
+		contact[finger].since = now_ms();
+		contact[finger].moves = 0;
+		contact[finger].x = px;
+		contact[finger].y = py;
+	} else if (type == HAKIOS_TOUCH_MOVE) {
+		contact[finger].moves++;
+	} else if (contacts_left > 0) {
+		contacts_left--;
+		say("himax: contact: finger %u from %u,%u to %u,%u, %u moves, %u ms\n", finger, contact[finger].x,
+		    contact[finger].y, px, py, contact[finger].moves, now_ms() - contact[finger].since);
 	}
 	if (trace_left > 0) {
 		trace_left--;
 		say("himax: t %u ms: finger %u %s at %u,%u (of 1080x2520)\n", now_ms(), finger,
 		    type == HAKIOS_TOUCH_UP ? "up" : (type == HAKIOS_TOUCH_MOVE ? "moved" : "down"),
-		    (x * HIMAX_X_MAX + 32767) / 65535, (y * HIMAX_Y_MAX + 32767) / 65535);
+		    px, py);
 	}
 	if (publish) {
 		hakios_touch_post(type, finger, x, y);
@@ -411,7 +430,8 @@ say_report(const char *what, const uint8_t *r)
 static bool
 read_report(void)
 {
-	static bool said_report, said_bad, said_esd;
+	static bool said_report, said_esd;
+	static uint8_t said_bad[HIMAX_REPORT];
 	struct himax_fingers now;
 	uint8_t r[HIMAX_REPORT];
 	uint32_t error;
@@ -426,20 +446,33 @@ read_report(void)
 	if (error != 0) {
 		return false;
 	}
+	absolutetime_to_nanoseconds(mach_absolute_time() - start, &ns);
+	stats.read_us += ns / 1000;
+	if (ns / 1000 > stats.read_us_max) {
+		stats.read_us_max = (uint32_t)(ns / 1000);
+	}
 	if (stats.reads++ == 0) {
-		absolutetime_to_nanoseconds(mach_absolute_time() - start, &ns);
 		say("himax: a read of the event stack takes %llu us\n", ns / 1000);
 		say_report("the first read", r);
 	}
-	switch (himax_report_parse(r, &now)) {
+	enum himax_result result = himax_report_parse(r, &now);
+
+	switch (result) {
 	case HIMAX_REPORT_ZERO:
 		stats.zeros++;
 		return false;
 	case HIMAX_REPORT_BAD_SUM:
+	case HIMAX_REPORT_EMPTY_TAIL:
 		stats.bad++;
-		if (!said_bad) {
-			said_bad = true;
-			say_report("the first read with a wrong checksum", r);
+		stats.tails += result == HIMAX_REPORT_EMPTY_TAIL;
+		if (bad_left > 0 && memcmp(said_bad, r, sizeof(r)) != 0) {
+			bad_left--;
+			memcpy(said_bad, r, sizeof(r));
+			say_report(result == HIMAX_REPORT_EMPTY_TAIL ? "wrong checksum, empty tail" : "wrong checksum", r);
+		}
+		if (result == HIMAX_REPORT_EMPTY_TAIL && lift_tail) {
+			all_up();
+			return true;
 		}
 		return false;
 	case HIMAX_REPORT_ESD:
@@ -465,9 +498,12 @@ read_report(void)
 static void
 say_counts(uint32_t seconds)
 {
-	say("himax: %u s: %llu reads, %llu good reports, %llu zero, %llu wrong checksum, %llu ESD, %llu touches, "
-	    "pin seen low %llu times, %llu of %llu transfers failed (last %u)\n", seconds, stats.reads, stats.reports,
-	    stats.zeros, stats.bad, stats.esd, stats.downs, stats.pin_low, stats.errors, stats.transfers, stats.last_error);
+	say("himax: %u s: %llu reads, %llu good reports, %llu zero, %llu wrong checksum (%llu with an empty tail), %llu ESD, "
+	    "%llu touches, pin seen low %llu times, %llu of %llu transfers failed (last %u)\n", seconds, stats.reads,
+	    stats.reports, stats.zeros, stats.bad, stats.tails, stats.esd, stats.downs, stats.pin_low, stats.errors,
+	    stats.transfers, stats.last_error);
+	say("himax: a read takes %llu us on average, %u at most\n", stats.reads ? stats.read_us / stats.reads : 0,
+	    stats.read_us_max);
 }
 
 static void
@@ -618,12 +654,17 @@ hakios_himax_tp_init(void)
 		poll_ms = irq_mode ? POLL_LEVEL_MS : POLL_READ_MS;
 	}
 	PE_parse_boot_argn("himax_pri", &pri, sizeof(pri));
+	PE_parse_boot_argn("himax_lift", &lift_tail, sizeof(lift_tail));
+	PE_parse_boot_argn("himax_bad", &bad_left, sizeof(bad_left));
 	if (steps == 0 || scale > 15) {
 		return;
 	}
 	/* step 5 is there to be looked at */
 	if (steps == 5 && !trace_given) {
 		trace_left = 40;
+	}
+	if (steps == 5 || trace_given) {
+		contacts_left = 100;
 	}
 	if (kernel_thread_start_priority((thread_continue_t)touch_thread, (void *)(uintptr_t)steps, (integer_t)pri,
 	    &thread) == KERN_SUCCESS) {

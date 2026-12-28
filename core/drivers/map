@@ -32,6 +32,7 @@ storage  bsd/dev/hakios.virtio_blk.c
 gpu      bsd/dev/hakios.adreno.c
 gpu      bsd/dev/hakios.exynos_dpu.c
 gpu      bsd/dev/hakios.ea8076.c
+gpu      bsd/dev/hakios.lm36923.c
 gpu      bsd/dev/hakios.s6e3ha8.c
 gpu      bsd/dev/hakios.s6e3ha8_gamma.h
 gpu      iokit/Kernel/hakios.backlight.cpp
@@ -45,6 +46,7 @@ camera   bsd/dev/hakios.camera.c
 camera   bsd/dev/hakios.torch.c
 camera   bsd/dev/hakios.s2mpb02_torch.c
 camera   bsd/dev/hakios.exynos_camera.c
+camera   bsd/dev/hakios.campwr.c
 
 haptic   bsd/dev/hakios.haptic.c
 haptic   bsd/dev/hakios.gpio_vib.c
@@ -66,6 +68,8 @@ power    bsd/dev/hakios.battery.c
 power    iokit/Kernel/hakios.battery.cpp
 power    bsd/dev/hakios.max77705.c
 power    bsd/dev/hakios.sm5713.c
+power    bsd/dev/hakios.s2mu106.c
+power    bsd/dev/hakios.s2mu106_conv.h
 power    bsd/dev/hakios.exynos_cpufreq.c
 power    bsd/dev/hakios.a50_tmu.c
 power    bsd/dev/hakios.exynos_tmu.c
@@ -100,6 +104,7 @@ core     bsd/dev/hakios.stubs.c
 core     bsd/dev/hakios.exynos_hsi2c.c
 core     bsd/dev/hakios.exynos_spi.c
 core     bsd/dev/hakios.exynos_acpm.c
+core     bsd/dev/hakios.troika_pm.c
 core     bsd/dev/hakios.exynos9610_fvp.h
 core     bsd/dev/hakios.exynos_m3.c
 core     bsd/dev/hakios.dwc3.c

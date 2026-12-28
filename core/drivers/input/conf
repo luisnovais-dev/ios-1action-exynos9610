@@ -38,7 +38,7 @@ driver HIMAX_TP
 	file    bsd/dev/hakios.himax_tp.c
 	default n
 	help    the Motorola One Action's touch screen: a Himax HX83112A on the Exynos 9610's i2c_4, polled, no firmware sent
-	help    (himax=1; himax_steps=N, himax_irq=0|1, himax_ms=, himax_trace=N, himax_scale=, himax_div16=1)
+	help    (himax=1; himax_steps=N, himax_irq=0|1, himax_ms=, himax_trace=N, himax_scale=, himax_div16=1, himax_lift=1, himax_bad=N)
 
 driver SSP
 	file    bsd/dev/hakios.ssp.c

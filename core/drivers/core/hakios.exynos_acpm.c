@@ -206,12 +206,38 @@ drain(struct channel *c, uint32_t id)
 	wr(mbox, MBOX_INTCR1, 1u << id);
 }
 
+#ifdef HAKIOS_TROIKA_PM
+extern int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
+extern void hakios_troika_pm_start(void);
+void hakios_acpm_troika_fvp(void);
+int hakios_acpm_fvp_attached(void);
+static int fvp_attached;        /* the plugin is attached: the gate lets DVFS GETs through */
+
+/* the Motorola One Action: its device tree's places (acpm_ipc, acpm), and passive unless a boot-arg asks for requests */
+static void
+troika_places(void)
+{
+	uint32_t level = 0, allow = 0;
+
+	(void)PE_parse_boot_argn("troika_pm", &level, sizeof(level));
+	(void)PE_parse_boot_argn("troika_pm_write", &allow, sizeof(allow));
+	acpm_mbox_pa = 0x11900000UL;
+	acpm_sram_size = 0x15000;
+	acpm_initdata = 0x6F00;
+	acpm_fvmap = 0x6000;
+	acpm_passive = level < 2 && allow != 1;
+}
+#endif
+
 static bool
 acpm_setup(int (*say)(const char *, ...))
 {
 	uint32_t table, count, ap_max;
 	char version[26], built[26];
 
+#ifdef HAKIOS_TROIKA_PM
+	troika_places();
+#endif
 	mbox = ml_io_map(MBOX_PA, 0x1000);
 	sram = ml_io_map(SRAM_PA + SRAM_FIRST, SRAM_SIZE - SRAM_FIRST);
 	if (mbox == 0 || sram == 0) {
@@ -401,6 +427,12 @@ hakios_acpm_request(uint32_t id, uint32_t cmd[4])
 	if (!acpm_ready || id >= CHANNELS_MOST || !channels[id].usable || acpm_passive) {
 		return ENXIO;           /* (acpm9610=1: passive, nothing sent) */
 	}
+#ifdef HAKIOS_TROIKA_PM
+	error = hakios_troika_pm_check(id, cmd);
+	if (error != 0) {
+		return error;
+	}
+#endif
 	lck_mtx_lock(&acpm_lock);
 	error = channels[id].buffer ? request_buffer(&channels[id], id, cmd) : request_queue(&channels[id], id, cmd);
 	lck_mtx_unlock(&acpm_lock);
@@ -690,14 +722,15 @@ apm_diag(const char *when, uint32_t last)
 	}
 }
 
-static void
+/* true: the plugin is attached (by this or before), and channel 0 may be asked */
+static bool
 hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 {
 	uint32_t plugins = srd(INITDATA + ID_PLUGINS), count = srd(INITDATA + ID_NPLUGINS), fvp = 0, found = 0;
 
 	if (count == 0 || count > 32 || !sram_ok(plugins, count * PL_SIZE)) {
 		dvfs_say("acpm: fvp: the plugins' table (+%#x, %u) is not where it may be read\n", plugins, count);
-		return;
+		return false;
 	}
 	for (uint32_t i = 0; i < count; i++) {
 		uint32_t p = plugins + i * PL_SIZE, at_name = srd(p + PL_NAME);
@@ -716,7 +749,7 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 	}
 	if (found != 1) {
 		dvfs_say("acpm: fvp: %u descriptors with id %u: nothing done\n", found, FVP_ID);
-		return;
+		return false;
 	}
 	{
 		uint32_t base = srd(fvp + PL_BASE) & ~1u, size = srd(fvp + PL_FWSIZE), attached = srd8(fvp + PL_ATTACHED);
@@ -728,13 +761,13 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 			/* the repository's placeholder: tools/a50-fvp.py makes the real header from the phone's own stock BOOT */
 			dvfs_say("acpm: fvp: no plugin built in (hakios.exynos9610_fvp.h is the placeholder: tools/a50-fvp.py): "
 			    "nothing done\n");
-			return;
+			return false;
 		} else if (attached) {
 			dvfs_say("acpm: fvp: attached already: not loaded again\n");
 		} else if (base != FVP_BASE || size < HAKIOS_FVP_9610_SIZE || !sram_ok(base, HAKIOS_FVP_9610_SIZE)) {
 			dvfs_say("acpm: fvp: base %#x size %#x: not the slot expected (base %#x, at least %#x, inside the readable "
 			    "SRAM): nothing done\n", base, size, FVP_BASE, HAKIOS_FVP_9610_SIZE);
-			return;
+			return false;
 		} else {
 			for (uint32_t o = 0; o < HAKIOS_FVP_9610_SIZE; o += 4) {
 				swr(base + o, (uint32_t)hakios_fvp_9610[o] | (uint32_t)hakios_fvp_9610[o + 1] << 8 |
@@ -750,7 +783,7 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 			dvfs_say("acpm: fvp: %u bytes copied to SRAM +%#x, %u words differ on reading back\n", HAKIOS_FVP_9610_SIZE,
 			    base, diff);
 			if (diff != 0) {
-				return;
+				return false;
 			}
 			fvp_queues("before the attach");
 			e = hakios_acpm_request(HAKIOS_ACPM_CH_ACPM, cmd);
@@ -759,9 +792,12 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 			    "ops %#x/%#x\n", ACPM_ATTACH | (FVP_ID << ACPM_ID_SHIFT), HAKIOS_ACPM_CH_ACPM, e, cmd[0], cmd[1],
 			    srd8(fvp + PL_ATTACHED), srd(fvp + 0x08), srd(fvp + 0x0C));
 			if (e != 0) {
-				return;
+				return false;
 			}
 		}
+#ifdef HAKIOS_TROIKA_PM
+		fvp_attached = 1;
+#endif
 		for (uint32_t d = 0; d < 3; d++) {
 			uint32_t khz = 0;
 
@@ -769,7 +805,27 @@ hakios_acpm_fvp9610(uint32_t got[3], int got_e[3], const char *const names[3])
 			dvfs_say("acpm: fvp: GET %s: %u kHz (%d; before the attach %u kHz, %d)\n", names[d], khz, e, got[d], got_e[d]);
 		}
 	}
+	return true;
 }
+#ifdef HAKIOS_TROIKA_PM
+/* troika_pm=4 (drivers/core/hakios.troika_pm.c): the fvp plugin loaded and attached, then the three domains' rates asked */
+void
+hakios_acpm_troika_fvp(void)
+{
+	static const char *const names[] = { "cpucl0 (the A53s)", "cpucl1 (the A73s)", "g3d (the Mali)" };
+	uint32_t got[3] = { 0 };
+	int got_e[3] = { -1, -1, -1 };  /* nothing was asked before the attach */
+
+	(void)hakios_acpm_fvp9610(got, got_e, names);
+}
+
+int
+hakios_acpm_fvp_attached(void)
+{
+	return fvp_attached;
+}
+#endif
+
 /*
  * cpu9610=N (the Galaxy A50): the CPU clusters' rates set by this kernel, as hakios.mali.c sets the GPU's -- ACPM's DVFS
  * plugin, without Linux's set-up, answers a SET and changes nothing. The rail first, through ACPM's PMIC channel (S2MPU09
@@ -916,6 +972,11 @@ cpu9610(uint32_t level)
 void
 hakios_exynos_dvfs_start(void)
 {
+#ifdef HAKIOS_TROIKA_PM
+	/* the troika: none of what follows (other phones' rates and voltages), only its own reads */
+	hakios_troika_pm_start();
+	return;
+#endif
 	static const struct { const char *arg, *name; uint32_t index; } doms[] = {
 		{ "cpufreq_lit", "the A55s (cpucl0)", 2 }, { "cpufreq_big", "the M3s (cpucl1)", 3 },
 	};
@@ -978,7 +1039,10 @@ hakios_exynos_dvfs_start(void)
 				for (uint32_t d = 0; d < 3; d++) {
 					got_e[d] = -1;
 				}
-				hakios_acpm_fvp9610(got, got_e, names);
+				if (!hakios_acpm_fvp9610(got, got_e, names)) {
+					dvfs_say("acpm: 9610: fvp not attached: channel 0 is not asked (the APM would die)\n");
+					return;
+				}
 				/* every word of a GET's answer: cmd[0]'s low 16 bits are the DVFS plugin's result (the port's analysis notes) */
 				for (uint32_t d = 0; d < 3; d++) {
 					uint32_t cmd[4] = { 2 + d, 0, 1, 0 };

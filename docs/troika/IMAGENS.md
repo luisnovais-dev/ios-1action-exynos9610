@@ -1,0 +1,146 @@
+# Gerar as imagens do iOS para o troika
+
+Feito em 2026-12-27 num Linux x86-64, sem o celular. **Nenhuma destas imagens foi iniciada nem gravada.**
+Imagens e arquivos da Apple nunca vão para o git.
+
+## Precisa
+
+- IPSW `iPhone10,3,iPhone10,6_16.5_20F66_Restore.ipsw` (6 165 698 198 bytes).
+- theos em `~/theos` (toolchain Linux e `iPhoneOS16.5.sdk`), clang do sistema, `python3`, `7z` 23 ou mais novo,
+  `mkfs.hfsplus`, `cc`.
+- Uns 12 GB livres (a extração ocupa 5,3 GB depois de pronta).
+
+Não é preciso rodar `xnu-deps/setup.sh` nem compilar o kernel para estas imagens. Falta só o link `ld64`.
+
+## Passos
+
+Na raiz do repositório, com `IPSW` apontando para o arquivo e `OUT` para uma pasta fora do git:
+
+    cd core
+    ln -sfn ~/theos/toolchain/linux/iphone/bin/ld xnu-deps/host/bin/ld64
+    sysimage/unpack.sh "$IPSW"
+    LDID=~/theos/toolchain/linux/iphone/bin/ldid ALONE=1 RC=rc.launchd REST=1 userland/build.sh
+    python3 tools/mkdatavol.py --userdata 29046503 "$OUT/dados"
+    cp userland/system.apfs userland/root.apfs "$OUT/"
+
+`ALONE=1 RC=rc.launchd` faz o `root.apfs` servir de raiz até o `init` montar o sistema da partição
+(`system_apfs=`). Sem `ALONE=1` ele não tem `/sbin/launchd`.
+
+O `build.sh` deixa `userland/var/preferences/` na árvore (nome do aparelho, gerado): não commitar.
+
+A extração leva uns 15 minutos e o `system.apfs` mais uns 20, num computador com 13 GB de RAM.
+
+29046503 é o número de blocos de 4096 de `userdata`, confirmado pelo kernel no aparelho ([UFS.md](UFS.md)).
+
+## Resultado de 2026-12-27
+
+| Arquivo | Bytes | Destino |
+|---|---|---|
+| `system.apfs` | 2 504 351 744 | `system_b` (3 221 225 472): sobram 716 873 728 |
+| `root.apfs` | 4 194 304 | ramdisk dentro da imagem de boot |
+| `dados/userdata-head.img.gz` | 1 347 374 (1 385 664 512 descomprimido) | início de `userdata` |
+| `dados/userdata-tail.img` | 4 096 | bloco 29046502 de `userdata` |
+
+Nesta máquina estão em `~/Documentos/ios-sweet/imagens-troika/`, com `SHA256SUMS`.
+
+### Conferências
+
+- `7z t` leu `system.apfs` e `root.apfs` sem erro.
+- O leitor APFS do próprio kernel (`tools/apfs/apfs-tool`) leu os dois volumes inteiros:
+  - `root.apfs`: idêntico à árvore `userland/root` (nada falta, nada sobra, nada difere).
+  - `system.apfs`: 62 363 entradas. Os arquivos vindos de `sysimage/` têm o mesmo tamanho e conteúdo, menos
+    158: `/sbin/launchd` (trocado pelo `stage0`) e 157 `Info.plist` (alterados por `mkhighrate.py`).
+- `installer/troika/lib.py manifest` aceitou `system.apfs` e o volume de dados, junto de uma imagem de boot
+  antiga (de teste do UFS, sem iOS).
+- `apfsck -cw` (apfsprogs no commit fixado em `tools/apfs/check-image.sh`) saiu com 0 e sem mensagens nas
+  duas imagens.
+- **Não feito:** nenhum boot destas imagens.
+
+Sem `libssl-dev`, o `tools/apfs/build-tool.sh` não compila (falta `openssl/sha.h`). Aqui foi usado um cabeçalho
+temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do sistema.
+
+## Diferenças para o A50
+
+- O volume de sistema é o userland do iPhone X e não depende do aparelho.
+- Nenhum firmware do A50 entrou (`fw-scsc`, `fw-a50cam` e outros não existem aqui). Os drivers ficam no kernel
+  (`troika_defconfig`), não nestas imagens.
+- Sem `GL=1`: não há Mesa nem GPU Mali nas imagens. Para incluir, `tools/mk-mesa.sh` baixa e compila o Mesa, e
+  o `root.apfs` cresce.
+
+## GPU
+
+Estas imagens não têm Mesa. O driver da GPU está no branch `claude/friendly-nash-516397` (ainda fora da `main`,
+nada testado no aparelho); o `docs/troika/GPU.md` desse branch tem os testes, de `mali=1` a `mali=9`.
+
+`GL=1` põe o Mesa no `root.apfs`, que vai dentro da imagem de boot. O `system.apfs` só tem links para
+`/redwood`, então ligar a GPU não deve exigir regravar `system_b` (**A VERIFICAR**). Só vale gerar com `GL=1`
+depois de `mali=9` passar no aparelho:
+
+    LDID=... ALONE=1 RC=rc.launchd REST=1 GL=1 userland/build.sh
+
+Isso chama `tools/mk-mesa.sh`, que baixa e compila o Mesa. Depois, conferir que o kernel (shim incluído) mais o
+`root.apfs` ficam abaixo de 63,5 MiB.
+
+## Tela 1080x2520
+
+**Não passar `fbwidth=`, `fbheight=` nem `fb_nativeui=`.** O kernel apresenta ao iOS a tela do iPhone X
+(1125x2436), a única para a qual ele tem interface, e escala cada quadro para o painel
+(`MiniIOMobileFramebuffer.cpp`). Outro tamanho vira uma classe de tela desconhecida.
+
+A escala é separada em cada eixo: 0,96 na largura e 1,034 na altura. A imagem enche o painel, mas fica cerca de
+8% mais alta que o normal. Opções, para decidir depois de ver na tela:
+
+1. Deixar como está (nada a mudar).
+2. Manter a proporção: desenhar em 1080x2338 e deixar 182 linhas pretas. É uma mudança pequena em
+   `drawLayer`, e o toque precisa usar o mesmo retângulo.
+3. Perfil nativo 1080x2520: mudar `nativeArtworkIdentity` no kernel e `display_native.c`. É o mais trabalhoso.
+
+## Imagem de boot do iOS
+
+Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
+
+| Arquivo em `imagens-troika/` | SHA-256 |
+|---|---|
+| `xnu-troika-ios.img` (32 030 720 bytes) | `4609de3692eb42ee8ea5d6d1b6dc628124eb6a96cd1ebe218fb24de15ed32c6b` |
+| `root-boot.apfs` (já dentro da imagem) | `ecd32f9b9e776687d9bc1ab1b571c0333f6d460fab7b2c3e3c79418cfa5c31ab` |
+
+Argumentos:
+
+    usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=1 tmu9610=3
+    tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 ufs_native=4
+    ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR system_apfs=ufs_system_b
+
+mais `loader_return_after=600` e `epoch=`. Não há `ufs_native_write=`: nada é gravado, `/var` fica na RAM e some
+ao reiniciar. Depois de 600 s volta sozinha.
+
+**Precisa estar no aparelho:** `system.apfs` gravado em `system_b`. Sem isso a imagem não chega ao iOS. Essa
+gravação **destrói o Android do slot b** ([INSTALACAO.md](INSTALACAO.md)). `userdata` não precisa ser gravada.
+
+`ufs_native_ref_fnv` cobre o cabeçalho da GPT. Se o slot ativo mudar depois do teste do UFS, o valor pode mudar e
+o driver recusa o UFS: conferir com `check-twrp` e gerar de novo.
+
+Sem toque: o driver não está ligado. O teste 2 de [TOQUE-TESTE.md](TOQUE-TESTE.md) não rodou.
+
+### Como foi gerada
+
+1. O iOS precisa do loader com a identidade do iPhone (`make loader`), **não** do `make loader-open`. O
+   `xnuloader/mkidentity.sh` decodifica a árvore do IPSW com LZFSE (`lzfse`, o módulo Python, ou um `git clone` que
+   ele mesmo faz). Aqui não havia nenhum dos três primeiros e nada foi baixado: o fluxo foi embrulhado num DMG
+   mínimo e aberto com o `7z` (ele avisa `Data Error`, mas a saída tem os 186 040 bytes declarados e os 259 nós),
+   e passado a `xnuloader/mkidentity.py`.
+2. `make loader && make troika_defconfig && LC_ALL=C make kernel SHELL=/bin/bash`, com um `python` no `PATH` e
+   `xnu-src` e `xnu-deps` copiados de um worktree já compilado (sem `BUILD`).
+3. O `build.sh` acima, de novo (o `inject.c` mudou; o `system.apfs` não mudou).
+4. Empacotar:
+
+       devices/troika/mkimage.sh -b boot_stock.img -r root-boot.apfs -o xnu-troika-ios.img -s 600 \
+         ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR system_apfs=ufs_system_b
+
+   Os argumentos entram por cima dos do defconfig, pelo nome.
+
+Para `/var` gravável (outra imagem, só depois de o instalador gravar `userdata`), acrescentar
+`ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0`
+([UFS.md](UFS.md)). Com vários núcleos, `cpus=7 bootcpu=4 psci_low=0xDA400000` ([SMP.md](SMP.md)); UFS só foi
+testado com um.
+
+A imagem leva o device tree do seu boot de fábrica e a identidade tirada do IPSW: não publicar, não commitar.

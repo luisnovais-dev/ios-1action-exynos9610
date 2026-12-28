@@ -1,0 +1,704 @@
+== XNULOADER v3 ==
+
+   #   #   ###   #   #  #####   ###    ####
+   #   #  #   #  #  #     #    #   #  #
+   #####  #####  ###      #    #   #   ###
+   #   #  #   #  #  #     #    #   #      #
+   #   #  #   #  #   #  #####   ###   ####
+
+   hello hakios-kernel!
+   kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g168610a5
+
+CurrentEL=1 MIDR=410fd034 MMFR0=1122 CNTFRQ=0 image=a1000000
+display 1080 x 2520 at ed000000
+platform troika, GICv2
+watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)
+keep-out c0000000..c007ffff (seclog_mem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out e9400000..e97fffff (ABOX: abox_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ea400000..ebbfffff (WLBT shared DRAM): 24576 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ec000000..efffffff (bootloader_fb): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f0000000..f89fffff (CP: modem_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f9000000..faffffff (exynos snapshot and pstore): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fb000000..fb7fffff (gnss_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fd000000..fd04ffff (chub_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+payload entry 'loader.efi' size 16600
+payload entry 'kernel' size ec7310
+payload entry 'ramdisk' size 40b0
+payload entry 'cmdline' size 12c
+payload entry 'kernel.ver' size 2e
+kernel va fffffff007004000..fffffff00830b310 entry fffffff0074465b0
+largest free block 880000000 size 80000000
+phys window 880000000 size 80000000, claim status 0
+kernel loaded at pa 883004000..88430c000
+ramdisk at pa 88430c000 size 8000
+layout: payload d0000000..d3ffffff (moved), kernel 883004000..88430bfff, ramdisk 88430c000..884313fff, device tree 884314000..884323fff, boot_args 884324000, panic log d3f00000
+layout: XNU's RAM 880000000..8ffffffff (memSize 80000000); kept from XNU and UEFI: c0000000..c007ffff (seclog_mem) e9400000..e97fffff (ABOX: abox_rmem) ea400000..ebbfffff (WLBT shared DRAM) ec000000..efffffff (bootloader_fb) f0000000..f89fffff (CP: modem_if) f9000000..faffffff (exynos snapshot and pstore) fb000000..fb7fffff (gnss_if) fd000000..fd04ffff (chub_rmem)
+return slot patched at 8834477f0, checkpoint 0
+cmdline: 374 of 607 characters
+cores for the kernel, in the order it takes them: 0 1 2 3 100 101 102 103
+device tree 884314000 len 3ae4, boot_args 884324000, top 884328000
+cmdline: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g168610a5 loader_return_after=120 epoch=1798451619 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=1 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=REDIGIDO scsc=3
+jumping to 8834465b0
+kernel returned: log at 883b6c9d4, 64279 bytes
+
+== KERNEL LOG ==
+
+== END OF LOG ==
+restart: INFORM2 0, INFORM3 4 (no reboot reason written); the PMU's software reset (SWRESET +400)
+
+== KERNEL LOG ==
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]scsc: the SCSC S620 (Wi-Fi, Bluetooth), 3 step(s)
+scsc: 1: PMU WLBT_CTRL_NS (0x11860050) = 0x3804a0
+scsc: 1: PMU WLBT_CTRL_S (0x11860054) = 0
+scsc: 1: PMU WLBT_DEBUG (0x1186005c) = 0
+scsc: 1: PMU CENTRAL_SEQ_WLBT_CONFIGURATION (0x11860180) = 0x10000
+scsc: 1: PMU CENTRAL_SEQ_WLBT_STATUS (0x11860184) = 0
+scsc: 1: PMU RESET_AHEAD_WLBT_SYS_PWR_REG (0x11861360) = 0xfffffffc
+scsc: 1: PMU CLEANY_BUS_WLBT_SYS_PWR_REG (0x11861364) = 0xffffffff
+scsc: 1: PMU LOGIC_RESET_WLBT_SYS_PWR_REG (0x11861368) = 0xfffffffc
+scsc: 1: PMU TCXO_GATE_WLBT_SYS_PWR_REG (0x1186136c) = 0xffffffff
+scsc: 1: PMU WLBT_DISABLE_ISO_SYS_PWR_REG (0x11861370) = 0xffffffff
+scsc: 1: PMU WLBT_RESET_ISO_SYS_PWR_REG (0x11861374) = 0xffffffff
+scsc: 1: WLBT is not powered, its reset released (WLBT_CTRL_NS PWRON 0 RESET_SET 0 MASK_PWR_REQ 0)
+scsc: 1: the mailbox is not read (scsc_mbox=1 reads it)
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x7270 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g168610a5
+kern.hakios.thermal_sensors=0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+ext4: vendor: 4096-byte blocks, 193485 of them, 6 groups, features 0x42
+a50_tmu: 0=41.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+ext4: vendor:/etc/wifi/mx140.bin: 1835952 bytes in 67 ms
+scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (58 words)
+scsc: 3: mx140.bin 1835952 bytes: header 1.0, entry 0x1a9, runtime 0x355d50 bytes, R4 panic record at +0x24398c; O|6906|2021-04-19 20:39:35 UTC|leman_s620|S620_E9610_R3-1_Y21W16A
+scsc: 3: the shared DRAM at 0xea400000 (16 MB), the firmware copied to its start
+scsc: 4: mxconf at +0x355d80 (240 bytes), the heap after it to +0x35c5c4; mxmgmt to the AP: buffer +0x355e80, indices +0x356080 +0x3560c0
+scsc: 3: mailbox ISSR0-3 0x1a9 0x355d80 0xbcdeedcb 0; WLBT_START next
+scsc: 3: CFG_REQ after 2 ms (WLBT_CTRL_S 0x1, CENTRAL_SEQ_WLBT_STATUS 0)
+scsc: 3: SMC CONN_IF (the TZPC to non-secure) answered 0
+scsc: 3: WLBT_REMAP 0x80000, CHIP_VERSION_ID 0xa4800000 -> 0xa4942824
+scsc: 3: configured (DBUS -> 0xea400000, 58 words of keep-alive patch), CFG_ACK given, the power given back
+scsc: 4: from the chip: channel 0: 00 00 00 00 00 ff ff ff -- MM_START_IND: Maxwell's firmware runs
+scsc: log: 101 words (read 0, write 101)
+scsc: log 0000: 96690202 0000367a 0000136b 96690002 00003685 000000fb 96690202 00003687
+scsc: log 0008: 0000012c 96690204 00003697 000006b4 a4800000 00000032 96690005 000036ae
+scsc: log 0010: 00000098 00000000 0c00012c 00c08002 96690005 000036b0 00000098 00000001
+scsc: log 0018: 0c010148 00c04002 96690005 000036b2 00000098 00000002 0c020149 00c04002
+scsc: log 0020: 96690005 000036b3 00000098 00000003 0c03014a 00c04002 96690005 000036b4
+scsc: log 0028: 00000098 00000004 0c0401a9 00808002 96690003 000036f7 00000043 00000000
+scsc: log 0030: 96690003 0000373d 00000043 00000001 96690003 00003784 00000043 00000002
+scsc: log 0038: 96690003 000037cb 00000043 00000003 96690003 00003811 00000043 00000004
+scsc: log 0040: 96690202 00003818 00000169 96690005 0000381b 00000098 00000005 0c050154
+scsc: log 0048: 00c08002 96690005 0000381c 00000098 00000006 0c060156 00c08002 96690005
+scsc: log 0050: 0000381d 00000098 00000007 0c070157 00c08002 96690003 0000385d 00000043
+scsc: log 0058: 00000005 96690003 000038a4 00000043 00000006 96690003 000038eb 00000043
+scsc: log 0060: 00000007 96690203 000038f5 00000352 00000000
+scsc: 3: +500 ms: CFG_REQ pending 0, mailbox INTSR0 0x410000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+ext4: vendor:/etc/wifi/mx140/conf/leman_s620_troika_dualfem/wlan/wlan.hcf: 3544 bytes in 3 ms
+scsc: 6: MIB file mx140_wlan.hcf: 3544 bytes, 3476 of records after its header (first PSID 0x93f)
+ext4: vendor:/etc/wifi/mx140/conf/leman_s620_troika_dualfem/wlan/wlan_sw.hcf: 222 bytes in 3 ms
+scsc: 6: MIB file mx140_wlan_sw.hcf: 222 bytes, 142 of records after its header (first PSID 0x1788)
+scsc: 6: HIP4 at +0x35d000 (2.5 MB), the MIB 3618 bytes; bits: from the AP 5, to the AP 7
+scsc: 6: SM_MSG_START_REQ for the WLAN service (HIP4 at +0x35d000): sent
+scsc: 3: +1000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 4: from the chip: channel 1: 01 01 00 00 00 00 ff ff -- SM_MSG_START_CFM: the service started
+scsc: 3: +1500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: log: 48 words (read 101, write 149)
+scsc: log 0065: 96690005 0013d431 00000098 00000008 0c080155 00c08002 96690005 0013d434
+scsc: log 006d: 00000098 00000009 0c090158 00c08002 96690005 0013d436 00000098 0000000a
+scsc: log 0075: 0c0a0159 00c08002 96690005 0013d437 00000098 0000000b 0c0b018b 00c05502
+scsc: log 007d: 96690003 0013d479 00000043 00000008 96690003 0013d4c0 00000043 00000009
+scsc: log 0085: 96690003 0013d506 00000043 0000000a 96690003 0013d54e 00000043 0000000b
+scsc: log 008d: 96690202 0013d557 000001ff 96690204 001680a0 000003ed 00000001 00000000
+scsc: 3: +2000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +2500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +3000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +3500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +4000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +4500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +5000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+scsc: 3: +5500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+scsc: 3: +6000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +6500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +7000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +7500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: log: 0 words (read 149, write 149)
+scsc: 3: +8000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=41.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+kern.hakios.thermal_max_mc=41721
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+kern.hakios.thermal_max_mc=41000
+kern.hakios.thermal_hottest=2
+
+--- panic on MPIDR 0x0000000000000000: initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+--- the last exception: ESR_EL1 0x0000000056000080 FAR_EL1 0x000000016fdffef8 ELR_EL1 0xfffffff00740f4d0
+--- panic() called from
+  0xfffffff0077fdc78
+--- frames (nm on the unstripped kernel names them)
+  0xfffffff0072b43a4
+  0xfffffff007ab9f78
+  0xfffffff0077fdc78
+  0xfffffff0077fd244
+  0xfffffff0077fd074
+  0xfffffff00796af98
+  0xfffffff007443f34
+  0xfffffff0074435a4
+  0x0000000000000000
+---
+ufs: native: what happened in this run, again:
+> ufs: native: whitelist tried on 94 made-up commands, never sent (24 pass, 70 refused; shared: reads of LUN 0; own: + NOP, query reads, wake, writes in the window), and on 7 of this file's: as it should
+> ufs: own: exynos9610: step 5 of 5 (1 look, 2 the link, 3 NOP OUT, 4 READ CAPACITY, 5 the GPTs and the devices), this controller's default
+> ufs: own: exynos9610 controller at 13520000: CAP 1303ff0f (16 slots, 64-bit yes), VER 00000210, HCE 00000001, HCS 0000010f, IS 00000000, IE 00000000; transfer list 00000000:ff256000, doorbell 00000000, run 00000001; task doorbell 00000000
+> ufs: own: exynos: PMU UFS_PHY_CONTROL 00000001 (isolation bypassed: the PHY is on), SYSREG_FSYS0 coherency 00000311 (bits 8-9 set: coherent), GPIO_OUT 00000001 (the device out of reset), CLKSTOP_CTRL 00000000, FORCE_HCS 00000de0, UFS_ACG_DISABLE 00000001, IOP_ACG_DISABLE 00000000, MPHY_REFCLK_SEL 00000000, 1US_TO_C
+> ufs: own: exynos: TXPRDT_ENTRY_SIZE 0000000c, RXPRDT_ENTRY_SIZE 0000000c, UTRL_NEXUS_TYPE 0000ffff, UTMRL_NEXUS_TYPE 0000000f, SW_RST 00000000, DATA_REORDER 0000000a, AXIDMA_RWDATA_BURST_LEN 18000003, CLKSTOP_CTRL 00000000, FORCE_HCS 00000de0
+> ufs: own: memory: 4096 KB at da000000, physical memory outside XNU's RAM, mapped write-combined
+> ufs: own: 1 slots of 64 KB, command descriptors of 2432 bytes, PRDT entries of 16 bytes and 4 KB at most, offsets in bytes, all below 4 GB
+> ufs: native: slot 0: done by its UTRLCNR bit, 7 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 20 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: own: NOP IN: the device answers through this kernel's list
+> ufs: native: slot 0: done by its UTRLCNR bit, 12 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 36 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: own: bCurrentPowerMode 33: waking it (START STOP UNIT, ACTIVE, to the device's unit)
+> ufs: native: slot 0: done by its descriptor and response, 35 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: native: slot 0: done by its UTRLCNR bit, 13 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: native: slot 0: done by its UTRLCNR bit, 102 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: own: layout read: FNV-1a REDIGIDO, the host's ufs_native_ref_fnv=REDIGIDO
+> ufs: own: layout read: LUN 0's blocks 0-1 through this driver's descriptor (PRDT entries of 16 bytes, offsets in bytes): THE SAME as the loader's (0 of 8192 bytes differ0; here 00 00 00 00 ... 55 aa at 510)
+> ufs: native: slot 0: done by its descriptor and response, 14 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 36 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: own: LUN 0: descriptor: enabled 1, boot LU 0, write protect 0, block size 2^12, 31240192 blocks
+> ufs: native: slot 0: done by its UTRLCNR bit, 13 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: native: slot 0: done by its doorbell bit clear, 247 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+> ufs: own: LUN 0: 31240192 blocks of 4096 (122032 MB)
+> ufs: own: LUN 1: descriptor: enabled 1, boot LU 1, write protect 0, block size 2^12, 1024 blocks
+> ufs: own: LUN 1: 1024 blocks of 4096 (4 MB), a boot unit
+> ufs: own: LUN 2: descriptor: enabled 1, boot LU 2, write protect 0, block size 2^12, 1024 blocks
+> ufs: own: LUN 2: 1024 blocks of 4096 (4 MB), a boot unit
+> ufs: own: LUN 3: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+> ufs: own: LUN 4: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+> ufs: own: LUN 5: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+> ufs: own: LUN 6: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+> ufs: own: LUN 7: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+ufs: native: at the end: entered with doorbell 00000000, 0 requests of this kernel's in flight, its list in
+ufs: native: at the end: 164 requests (0 writes, 0 bytes written), 0 errors, 2142208 bytes, 30 ms waiting (summed over reads), at most 1 in flight, 0 refused, 0 protocol errors, list in 1 times and out 1 times, 0 proofs
+ufs: native: at the end: 49273 doorbell reads while waiting (300 a request), 0 waits for a free slot (0 ms), 0 ms taking the slots' lock; requests put in with 1 in flight 164, 2 0, 3-4 0, 5-8 0, 9-16 0, more 0
+ufs: native: at the end: waiters spin 2000 us, then sleep in 1 ms steps: 1 slept
+ufs: native: at the end: completion: done by the doorbell bit 67, by UTRLCNR 47 (used), by the descriptor and response 69; doorbell bits cleared with UTRLCLR 0; not finished at once 0
+ufs: native: speed: the last 30 s: read 0.0 MB/s (0 MB), written 0.0 MB/s (0 MB); doorbell to done: 164 requests, average 190 us, at most 3027 us; 4 KB reads: 138, average 128 us, at most 1233 us
+
+--- loader_return() from 0xfffffff0072b48ac, unslid 0xfffffff0072b48ac ---
+
+--- kernel message buffer ---
+[    5.497135]:  vm_cache_geometry_colors: 1
+[    5.497148]: do_cacheid() - 65536 bytes Unknown cache (I:32768 D:32768 (separate)), 16-way assoc, 64 bytes/line
+[    5.497973]: kprintf initialized
+[    5.498085]: initialize_screen: b=ED000000, w=00000438, h=000009D8, r=000010E0, d=00000000
+[    5.498222]: pe_arm_init_interrupts: args: 0xfffffff007b1a720
+[    5.498237]: pe_arm_map_interrupt_controller: soc_phys:  0x10000000
+[    5.498251]: pe_arm_map_interrupt_controller: failed to find the interrupt-controller.
+[    5.498268]: pe_arm_init_debug: failed to find cpu-debug-interface
+[    5.498295]: gic: v2, distributor 0xfffffff0aaee5000, CPU interface 0xfffffff0aaeea000, cpu 0 is interface 0, virtual timer on PPI 27
+[    5.498311]: gic: v2, cpu 0: ISENABLER0 0x48007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[    5.498376]: Darwin Kernel Version 22.5.0: Mon Dec 28 06:43:22 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[    5.521467]: pmap_startup() init/release time: 20912 microsec
+[    5.521494]: pmap_startup() delayed init/release of 0 pages
+[    5.521515]: vm_page_bootstrap: 126249 free pages, 4823 wired pages, (up to 0 of which are delayed free)
+[    5.540279]: VM boostrap: 102 maps, 204 entries and 512 holes available
+[    5.540375]: Maximum number of VM swap files: 5
+[    5.540769]: bsd_pageable            : 0xfffffff00240c000 - 0xfffffff002d54000 (9M)
+[    5.540791]: gIOKitPageableFixed3    : 0xfffffff0ac000000 - 0xfffffff0b2000000 (96M)
+[    5.540809]: ipc_kernel_map          : 0xfffffff0b2000000 - 0xfffffff0b4000000 (32M)
+[    5.540828]: gIOKitPageableFixed1    : 0xfffffff0b4000000 - 0xfffffff0ba000000 (96M)
+[    5.540847]: gIOKitPageableFixed0    : 0xfffffff0ba000000 - 0xfffffff0c0000000 (96M)
+[    5.540865]: gIOKitPageableFixed2    : 0xfffffff0c0000000 - 0xfffffff0c6000000 (96M)
+[    5.540883]: ipc_kernel_copy_map     : 0xfffffff0c6000000 - 0xfffffff0c6800000 (8M)
+[    5.540901]: mb                      : 0xfffffff0c6800000 - 0xfffffff0ca800000 (64M)
+[    5.540919]: zone_meta               : 0xfffffff0ca800000 - 0xfffffff0cc5f0000 (29M)
+[    5.540937]: bufferhdr               : 0xfffffff0cc5f0000 - 0xfffffff0cc760000 (1472K)
+[    5.540956]: kmem_ptr_range_meta     : 0xfffffff0cc760000 - 0xfffffff0cc83c000 (880K)
+[    5.540974]: compressor              : 0xfffffff0cc83c000 - 0xfffffff17486c000 (2688M)
+[    5.540993]: kmem_sprayqtn_range     : 0xfffffff17486c000 - 0xfffffff1b26bc000 (990M)
+[    5.541011]: zones                   : 0xfffffff1b26bc000 - 0xfffffff7b26bc000 (24G)
+[    5.541030]: kmem_data_range         : 0xfffffff7b26bc000 - 0xfffffffadc454000 (12G)
+[    5.541048]: kmem_ptr_range          : 0xfffffffadc454000 - 0xfffffffbfecb4000 (4648M)
+[    5.541067]: io_submap               : 0xfffffffbfecb4000 - 0xfffffffbff4b4000 (8M)
+[    5.541180]: kmem_large_ranges[1]    : 0 - 0 (0B)
+[    5.541193]: kmem_large_ranges[2]    : 0 - 0 (0B)
+[    5.541205]: kmem_large_ranges[3]    : 0 - 0 (0B)
+[    5.541220]: kmem_large_ranges[4]    : 0xfffffff17c436000 - 0xfffffff1b26bc000 (866M)
+[    5.541238]: kmem_large_ranges[5]    : 0xfffffff817a6f000 - 0xfffffffadc454000 (11G)
+[    5.541278]: "vm_compressor_mode" is 2
+[    5.541415]: zone_init: pgzalloc  0xfffffff1b26bc000:0xfffffff1b3638000 (15M) [495 slots]
+[    5.541457]: zone_init: map VM    0xfffffff1b3638000:0xfffffff299a48000 (3684M)
+[    5.541496]: zone_init: map RO    0xfffffff299a48000:0xfffffff2e664c000 (1228M)
+[    5.541533]: zone_init: map GEN0  0xfffffff2e664c000:0xfffffff3cca60000 (3684M)
+[    5.541571]: zone_init: map GEN1  0xfffffff3cca60000:0xfffffff4b2e74000 (3684M)
+[    5.541609]: zone_init: map GEN2  0xfffffff4b2e74000:0xfffffff599288000 (3684M)
+[    5.541647]: zone_init: map GEN3  0xfffffff599288000:0xfffffff67f69c000 (3684M)
+[    5.541681]: zone_init: map DATA  0xfffffff67f69c000:0xfffffff7b26bc000 (4912M)
+[    5.541710]: zone_init: metadata  0xfffffff0ca810000:0xfffffff0cc010000 (24M)
+[    5.541728]: zone_init: metabits  0xfffffff0cc010000:0xfffffff0cc5e0000 (5M)
+[    5.541741]: zone_init: extra     0:0 (0B)
+[    5.542720]: VM bootstrap done: 90 maps, 163 entries and 500 holes left
+[    5.559804]: IOKit IOMD setownership ENABLED
+[    5.559840]: ATM subsystem is initialized
+[    5.562298]: Log queues configured: slot count: 8, per-slot size: 32768, total size: 262144
+[    5.562320]: OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+[    5.562334]: OSLog stream verification: 0
+[    5.562391]: Long logs support configured: size: 16384
+[    5.562742]: Firehose configured: 16 chunks, 8 io pages
+[    5.562798]: Telemetry: Sampling all tasks once per 1 second
+[    5.562843]: Scheduler: Default of clutch
+[    5.562858]: Setting scheduler priority decay band limit 18
+[    5.562888]: standard timeslicing quantum is 10000 us
+[    5.562900]: standard background quantum is 2500 us
+[    5.563343]: BANK subsystem is initialized
+[    5.563401]: mig_table_max_displ = 54 mach_kobj_count = 371
+[    5.572467]: panic_trace: PE_arm_debug_enable_trace enter
+[    5.572490]: panic_trace: PE_arm_debug_enable_trace exit
+[    5.572526]: kdp_core zlib memory 0x8000
+[    5.572913]: Registered coredump handler for kernel
+[    5.572941]: Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+[    5.572952]: Initializing serial KDP
+[    5.598031]: iBoot version: iBoot-8422.100.650
+[    5.598150]: iBoot Stage 2 version: 
+[    5.609038]: IONVRAM.cpp:initImageFormat:1364 - NVRAM size is 8192 bytes
+[    5.609485]: IONVRAM.cpp:getNVRAMProperties:1176 - _bankSize=0x2000, _bankCount=0x1, _currentBank=0
+[    5.610109]: IONVRAMCHRPHandler.cpp:unserializeImage:479 - NVRAM : commonPartitionOffset - 0x30, commonPartitionSize - 0x1fd0, systemPartitionOffset - 0xffffffff, systemPartitionSize - 0
+[    5.611918]: ulock_initialize>thread_max=1536, ull_hash_buckets=512
+[    5.612539]: minicrypto: registered (md5, sha1, sha2, hmac, aes-ecb/cbc/ctr, hmac-drbg prng); no xts/gcm, no RSA
+[    5.614764]: hakios-kernel: 15 drivers built in (.config): guard bcm4361_bt exynos_hsi2c exynos_spi exynos_acpm mali exynos_dpu s6e3ha8 exynos_keys himax_tp exynos_poweroff a50_tmu ufs wifi_sta scsc
+[    5.615241]: commpage: isa_floor: user space told the ARMv8.0 set the Exynos M3 has
+[    5.615446]: calling mpo_policy_init for vnguard
+[    5.615678]: Security policy loaded: Guarded vnode policy (vnguard)
+[    5.615819]: calling mpo_policy_init for AMFI
+[    5.616099]: Security policy loaded: Apple Mobile File Integrity (stand-in) (AMFI)
+[    5.616251]: calling mpo_policy_init for Sandbox
+[    5.616526]: Security policy loaded: Seatbelt sandbox policy (stand-in) (Sandbox)
+[    5.617255]: security: bringup (boot-arg security=full|bringup|off): AMFI stand-in, Sandbox stand-in; privileges by entitlement; dyld freedoms for everyone; code-signing enforcement shared cache only
+[    5.624713]: No POST boot-arg set.
+[    5.625806]: scsc: the SCSC S620 (Wi-Fi, Bluetooth), 3 step(s)
+[    5.626057]: scsc: 1: PMU WLBT_CTRL_NS (0x11860050) = 0x3804a0
+[    5.626235]: scsc: 1: PMU WLBT_CTRL_S (0x11860054) = 0
+[    5.626408]: scsc: 1: PMU WLBT_DEBUG (0x1186005c) = 0
+[    5.626681]: scsc: 1: PMU CENTRAL_SEQ_WLBT_CONFIGURATION (0x11860180) = 0x10000
+[    5.626905]: scsc: 1: PMU CENTRAL_SEQ_WLBT_STATUS (0x11860184) = 0
+[    5.627184]: scsc: 1: PMU RESET_AHEAD_WLBT_SYS_PWR_REG (0x11861360) = 0xfffffffc
+[    5.627459]: scsc: 1: PMU CLEANY_BUS_WLBT_SYS_PWR_REG (0x11861364) = 0xffffffff
+[    5.627738]: scsc: 1: PMU LOGIC_RESET_WLBT_SYS_PWR_REG (0x11861368) = 0xfffffffc
+[    5.628009]: scsc: 1: PMU TCXO_GATE_WLBT_SYS_PWR_REG (0x1186136c) = 0xffffffff
+[    5.628288]: scsc: 1: PMU WLBT_DISABLE_ISO_SYS_PWR_REG (0x11861370) = 0xffffffff
+[    5.628559]: scsc: 1: PMU WLBT_RESET_ISO_SYS_PWR_REG (0x11861374) = 0xffffffff
+[    5.628958]: scsc: 1: WLBT is not powered, its reset released (WLBT_CTRL_NS PWRON 0 RESET_SET 0 MASK_PWR_REQ 0)
+[    5.629198]: scsc: 1: the mailbox is not read (scsc_mbox=1 reads it)
+[    5.629614]: a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+[    5.629965]: a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x7270 TRIMINFO0 0x829f12 (two-point)
+[    5.630210]: a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+[    5.630530]: a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+[    5.630849]: a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+[    5.631168]: a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+[    5.631588]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[    5.632835]: PMRD: PMTraceWorker 0x635663b84db126d5
+[    5.633966]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+[    5.636488]: GenericARMPE: platform "device-tree"
+[    5.636754]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[    5.636770]: [0]ml_processor_register>cpu_id 0xfffffff4b2fa0b80 cluster_id 0 cpu_number 0 is type 0
+[    5.636872]: GenericARMCPU: cpu 0 (phys id 0x0) registered
+[    5.637846]: Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+[    5.637867]: bsd_init: calling kauth_init
+[    5.638293]: bsd_init: calling process_name
+[    5.638306]: bsd_init: calling get_bsdthread_info
+[    5.638468]: MAC Framework successfully initialized
+[    5.639191]: bsd_init: calling kauth_cred_create
+[    5.639201]: bsd_init: calling chgproccnt
+[    5.639210]: bsd_init: calling kmem_suballoc
+[    5.639240]: bsd_init: calling bsd_bufferinit
+[    5.641490]: using 2535 buffer headers and 2535 cluster IO buffer headers
+[    5.641671]: bsd_init: calling IOKitInitializeTime
+[    5.641769]: clock_initialize_calendar system does not have monotonic clock
+[    5.641784]: bsd_init: calling vfsinit
+[    5.642955]: ktriage_register_subsystem_strings: set subsystem 8 strings
+[    5.643179]: bsd_init: calling proc_uuid_policy_init()
+[    5.644638]: mcache: 1 CPU(s), 64 bytes CPU cache line size
+[    5.644649]: bsd_init: calling mbinit
+[    5.645689]: mbinit: done [64 MB total pool size, (42/21) split]
+[    5.645711]: bsd_init: calling knote_init
+[    5.645718]: bsd_init: calling eventhandler_init
+[    5.645725]: bsd_init: calling aio_init
+[    5.645884]: bsd_init: calling pshm_cache_init
+[    5.645893]: bsd_init: calling psem_cache_init
+[    5.645939]: bsd_init: calling nwk_wq_init
+[    5.645993]: bsd_init: calling dlil_init
+[    5.646034]: SK: netagent is enabled by default for this platform
+[    5.647889]: DLIL: running SUM16 self-tests ... PASSED
+[    5.649154]: dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+[    5.649502]: PMRD: power event 7 args 0x635663ba1a215885 0x0
+[    5.649534]: PMRD: power event 7 args 0x635663ba1a213445 0x0
+[    5.650766]: PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+[    5.650839]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    5.650850]: PMRD: sysPowerDownHandler cap f -> f (flags 1)
+[    5.651447]: dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+[    5.651463]: bsd_init: calling socketinit
+[    5.651554]: bsd_init: calling domaininit
+[    5.652955]: bsd_init: calling skywalk_init
+[    5.653279]: SK[0]: skmem_region_init              seg_size 16384, md_seg_size 16384, drv_buf_seg_size 65536 [eff 65536], usr_buf_seg_size 16384
+[    5.658178]: Skywalk: running self-tests
+[    5.658193]: Skywalk: sk_copy64_8 ... PASSED
+[    5.658202]: Skywalk: sk_copy32_8 ... PASSED
+[    5.658211]: Skywalk: sk_copy64_16 ... PASSED
+[    5.658220]: Skywalk: sk_copy32_16 ... PASSED
+[    5.658229]: Skywalk: sk_copy64_20 ... PASSED
+[    5.658238]: Skywalk: sk_copy64_24 ... PASSED
+[    5.658247]: Skywalk: sk_copy64_32 ... PASSED
+[    5.658256]: Skywalk: sk_copy32_32 ... PASSED
+[    5.658265]: Skywalk: sk_copy64_40 ... PASSED
+[    5.658274]: Skywalk: sk_copy64_64x ... PASSED
+[    5.658284]: Skywalk: sk_copy64_32x ... PASSED
+[    5.658293]: Skywalk: sk_copy64_8x ... PASSED
+[    5.658303]: Skywalk: sk_copy64_4x ... PASSED
+[    5.658312]: Skywalk: sk_zero_16 ... PASSED
+[    5.658321]: Skywalk: sk_zero_32 ... PASSED
+[    5.658329]: Skywalk: sk_zero_48 ... PASSED
+[    5.658338]: Skywalk: sk_zero_128 ... PASSED
+[    5.658446]: Skywalk: memcmp mask ... PASSED
+[    5.661427]: bsd_init: calling memorystatus_freeze_init
+[    5.661435]: bsd_init: calling memorystatus_init
+[    5.661728]: bsd_init: calling sysctl_mib_init
+[    5.661739]: bsd_init: calling bsd_autoconf
+[    5.661746]: bsd_autoconf: calling kminit
+[    5.671555]: bsd_init: calling loopattach
+[    5.673444]: ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+[    5.673484]: bsd_init: calling ether_family_init
+[    5.673837]: bsd_init: calling net_init_run
+[    5.674671]: skip attaching fsw to lo0 using legacy TX modelReinit'd ND information for interface lo0
+[    5.676359]: bsd_init: calling inittodr
+[    5.676368]: bsd_init: calling setconf
+[    5.676766]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    5.676783]: PMRD: sysPowerDownHandler cap f -> f (flags 2)
+[    5.676807]: PMRD: tellChangeUp OFF_STATE->ON_STATE
+[    5.676835]: PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+[    5.676844]: PMRD: Force re-evaluating aggressiveness
+[    5.676855]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 30002)
+[    5.676900]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+[    5.676914]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    5.676924]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+[    5.676949]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    5.676959]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x50064
+[    5.676986]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    5.677004]: PMRD: adjustPowerState ON_STATE, asap 0, idleSleepEnabled 0
+[    5.677016]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 60008)
+[    5.677044]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x30002
+[    5.677056]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    5.677076]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60008
+[    5.677088]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    5.677477]: cpu_start() cpu: 0
+[    5.678726]: MiniIOMobileFramebuffer: display 1125x2436 on a panel of 1080x2520 (4320 bytes per row)
+[    5.679147]: MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+[    5.679965]: MiniIOMobileFramebuffer: IOMFBDisplayRefresh: 55 Hz (the panel: 55), an interval of 78090314 (2^-32 s), 472727 ticks
+[    5.682665]: MiniIOAESAccelerator: IOAESAccelerator up: AES-CBC 128/192/256 in software (libkern's AES), known answers passed; software keys only
+[    5.777477]: !BSD
+[    5.777987]: Added memory device md0/rmd0 (01000000/0D000000) at FFFFFFF00830C000 for 0000000000008000
+[    5.778012]: BSD root: md0, major 1, minor 0
+[    5.778155]: bsd_init: vfs_mountroot
+[    5.779100]: bsd_init: calling VFS_ROOT
+[    5.779159]: bsd_init: calling devfs_kernel_mount
+[    5.780125]: hakios-kernel: version 2.1.13-hakios-darwin22.5-exynos9610-g168610a5
+[    5.780488]: ufs: own: READ ONLY (ufs_native_ro=1)
+[    5.781313]: ufs: native: whitelist tried on 94 made-up commands, never sent (24 pass, 70 refused; shared: reads of LUN 0; own: + NOP, query reads, wake, writes in the window), and on 7 of this file's: as it should
+[    5.781913]: ufs: own: exynos9610: step 5 of 5 (1 look, 2 the link, 3 NOP OUT, 4 READ CAPACITY, 5 the GPTs and the devices), this controller's default
+[    5.782887]: ufs: own: exynos9610 controller at 13520000: CAP 1303ff0f (16 slots, 64-bit yes), VER 00000210, HCE 00000001, HCS 0000010f, IS 00000000, IE 00000000; transfer list 00000000:ff256000, doorbell 00000000, run 00000001; task doorbell 00000000
+[    5.783914]: ufs: own: exynos: PMU UFS_PHY_CONTROL 00000001 (isolation bypassed: the PHY is on), SYSREG_FSYS0 coherency 00000311 (bits 8-9 set: coherent), GPIO_OUT 00000001 (the device out of reset), CLKSTOP_CTRL 00000000, FORCE_HCS 00000de0, UFS_ACG_DISABLE 00000001, IOP_ACG_DISABLE 00000000, MPHY_REFCLK_SEL 00000000, 1US_TO_CNT
+[    5.784885]: ufs: own: exynos: TXPRDT_ENTRY_SIZE 0000000c, RXPRDT_ENTRY_SIZE 0000000c, UTRL_NEXUS_TYPE 0000ffff, UTMRL_NEXUS_TYPE 0000000f, SW_RST 00000000, DATA_REORDER 0000000a, AXIDMA_RWDATA_BURST_LEN 18000003, CLKSTOP_CTRL 00000000, FORCE_HCS 00000de0
+[    5.787452]: ufs: own: memory: 4096 KB at da000000, physical memory outside XNU's RAM, mapped write-combined
+[    5.788502]: ufs: own: 1 slots of 64 KB, command descriptors of 2432 bytes, PRDT entries of 16 bytes and 4 KB at most, offsets in bytes, all below 4 GB
+[    5.789522]: ufs: native: slot 0: done by its UTRLCNR bit, 7 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 20 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.812927]: ufs: own: NOP IN: the device answers through this kernel's list
+[    5.825515]: ufs: native: slot 0: done by its UTRLCNR bit, 12 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 36 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.849212]: ufs: own: bCurrentPowerMode 33: waking it (START STOP UNIT, ACTIVE, to the device's unit)
+[    5.862010]: ufs: native: slot 0: done by its descriptor and response, 35 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.886226]: exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+[    5.898326]: exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+[    5.910357]: exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+[    5.922382]: ufs: native: slot 0: done by its UTRLCNR bit, 13 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.922559]: ufs: native: slot 0: done by its UTRLCNR bit, 102 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.922761]: ufs: own: layout read: FNV-1a REDIGIDO, the host's ufs_native_ref_fnv=REDIGIDO
+[    5.922789]: ufs: own: layout read: LUN 0's blocks 0-1 through this driver's descriptor (PRDT entries of 16 bytes, offsets in bytes): THE SAME as the loader's (0 of 8192 bytes differ0; here 00 00 00 00 ... 55 aa at 510)
+[    5.922859]: ufs: native: slot 0: done by its descriptor and response, 14 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 36 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.922903]: ufs: own: LUN 0: descriptor: enabled 1, boot LU 0, write protect 0, block size 2^12, 31240192 blocks
+[    5.922962]: ufs: native: slot 0: done by its UTRLCNR bit, 13 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.923274]: ufs: native: slot 0: done by its doorbell bit clear, 247 us after its doorbell (UTRLCNR at the doorbell 00000000, then 00000000; now doorbell 00000000, UTRLCNR 00000001, IS 00000001, OCS 0, response 21 tag 0 status 00); IS acknowledged, UTRLCNR written (then 00000000), UTRLCLR not needed: doorbell 00000000
+[    5.923312]: ufs: own: LUN 0: 31240192 blocks of 4096 (122032 MB)
+[    5.923360]: ufs: own: LUN 1: descriptor: enabled 1, boot LU 1, write protect 0, block size 2^12, 1024 blocks
+[    5.923438]: ufs: own: LUN 1: 1024 blocks of 4096 (4 MB), a boot unit
+[    5.923488]: ufs: own: LUN 2: descriptor: enabled 1, boot LU 2, write protect 0, block size 2^12, 1024 blocks
+[    5.923564]: ufs: own: LUN 2: 1024 blocks of 4096 (4 MB), a boot unit
+[    5.923613]: ufs: own: LUN 3: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+[    5.923666]: ufs: own: LUN 4: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+[    5.923717]: ufs: own: LUN 5: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+[    5.923768]: ufs: own: LUN 6: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+[    5.923818]: ufs: own: LUN 7: descriptor: enabled 0, boot LU 0, write protect 0, block size 2^0, 0 blocks
+[    5.924517]: ufs: own: LUN 0: GPT right (header and table CRCs, 90 entries, usable 6..31240186, backup at 31240190): 42 partitions
+[    5.924730]: ufs: own: LUN 1: no partitions read: no GPT header
+[    5.924911]: ufs: own: LUN 2: no partitions read: no GPT header
+[    5.926992]: ufs: own: 42 partitions on 3 logical units as /dev/ufs_NAME and /dev/rufs_NAME, read by this kernel's own UFS driver; nothing asked of the loader
+[    5.927015]: ufs: own: fat          LUN 0, blocks 6..51205 (200 MB)
+[    5.927030]: ufs: own: efs          LUN 0, blocks 51206..56325 (20 MB)
+[    5.927045]: ufs: own: efsbk        LUN 0, blocks 56326..61445 (20 MB)
+[    5.927060]: ufs: own: persist      LUN 0, blocks 61446..69637 (32 MB)
+[    5.927076]: ufs: own: persist2     LUN 0, blocks 69638..71685 (8 MB)
+[    5.927090]: ufs: own: proinfo      LUN 0, blocks 71686..72709 (4 MB)
+[    5.927106]: ufs: own: proinfo_back LUN 0, blocks 72710..73733 (4 MB)
+[    5.927121]: ufs: own: metadata     LUN 0, blocks 73734..77829 (16 MB)
+[    5.927136]: ufs: own: slotinfo     LUN 0, blocks 77830..78085 (1 MB)
+[    5.927151]: ufs: own: misc         LUN 0, blocks 78086..78341 (1 MB)
+[    5.927166]: ufs: own: utags        LUN 0, blocks 78342..78469 (0 MB)
+[    5.927181]: ufs: own: utagsBackup  LUN 0, blocks 78470..78597 (0 MB)
+[    5.927196]: ufs: own: frp          LUN 0, blocks 78598..78725 (0 MB)
+[    5.927211]: ufs: own: cid          LUN 0, blocks 78726..78757 (0 MB)
+[    5.927226]: ufs: own: carrier      LUN 0, blocks 78758..82853 (16 MB)
+[    5.927242]: ufs: own: kpan         LUN 0, blocks 82854..84901 (8 MB)
+[    5.927257]: ufs: own: logs         LUN 0, blocks 84902..85413 (2 MB)
+[    5.927272]: ufs: own: hw           LUN 0, blocks 85414..87461 (8 MB)
+[    5.927287]: ufs: own: sp           LUN 0, blocks 87462..89509 (8 MB)
+[    5.927301]: ufs: own: boot_a       LUN 0, blocks 89510..105893 (64 MB)
+[    5.927317]: ufs: own: boot_b       LUN 0, blocks 105894..122277 (64 MB)
+[    5.927332]: ufs: own: dtbo_a       LUN 0, blocks 122278..122533 (1 MB)
+[    5.927347]: ufs: own: dtbo_b       LUN 0, blocks 122534..122789 (1 MB)
+[    5.927363]: ufs: own: vbmeta_a     LUN 0, blocks 122790..122805 (0 MB)
+[    5.927378]: ufs: own: vbmeta_b     LUN 0, blocks 122806..122821 (0 MB)
+[    5.927393]: ufs: own: logo_a       LUN 0, blocks 122822..131177 (32 MB)
+[    5.927409]: ufs: own: logo_b       LUN 0, blocks 131178..139533 (32 MB)
+[    5.927425]: ufs: own: modem_a      LUN 0, blocks 139534..165133 (100 MB)
+[    5.927440]: ufs: own: modem_b      LUN 0, blocks 165134..190733 (100 MB)
+[    5.927456]: ufs: own: bootloader_a LUN 0, blocks 190734..191757 (4 MB)
+[    5.927471]: ufs: own: bootloader_b LUN 0, blocks 191758..192781 (4 MB)
+[    5.927486]: ufs: own: ldfw_a       LUN 0, blocks 192782..193805 (4 MB)
+[    5.927501]: ufs: own: ldfw_b       LUN 0, blocks 193806..194829 (4 MB)
+[    5.927517]: ufs: own: keystorage_a LUN 0, blocks 194830..194831 (0 MB)
+[    5.927532]: ufs: own: keystorage_b LUN 0, blocks 194832..194833 (0 MB)
+[    5.927548]: ufs: own: vendor_a     LUN 0, blocks 194834..391441 (768 MB)
+[    5.927566]: ufs: own: vendor_b     LUN 0, blocks 391442..588049 (768 MB)
+[    5.927582]: ufs: own: system_a     LUN 0, blocks 588050..1374481 (3072 MB)
+[    5.927598]: ufs: own: system_b     LUN 0, blocks 1374482..2160913 (3072 MB)
+[    5.927613]: ufs: own: oem_a        LUN 0, blocks 2160914..2177297 (64 MB)
+[    5.927629]: ufs: own: oem_b        LUN 0, blocks 2177298..2193681 (64 MB)
+[    5.927645]: ufs: own: userdata     LUN 0, blocks 2193682..31240184 (113462 MB)
+[    5.927662]: ufs: own: unit0        LUN 0, blocks 0..31240191 (122032 MB), the whole unit
+[    5.927864]: bsd_init: calling siginit
+[    5.927872]: bsd_init: calling bsd_utaskbootstrap
+[    5.941298]: bsd_init: calling mountroot_post_hook
+[    5.941319]: bsd_init: done
+[    5.941327]: vm_free_delayed_pages: initialized 0 free pages
+[    5.942113]: VM Swap Subsystem is ON
+[    6.160336]: exynos_keys: watching every 10 ms: power is the side button
+[    6.573621]: No POST boot-arg set.
+[    6.573643]: bsd_init: bsd_do_post - doneload_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+[    6.911024]: load_init_program: attempting to load /sbin/launchd
+[   11.644807]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   15.657116]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   21.669558]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   25.642656]: ext4: vendor: 4096-byte blocks, 193485 of them, 6 groups, features 0x42
+[   25.697443]: a50_tmu: 0=41.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   25.709945]: ext4: vendor:/etc/wifi/mx140.bin: 1835952 bytes in 67 ms
+[   25.722170]: scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (58 words)
+[   25.746759]: scsc: 3: mx140.bin 1835952 bytes: header 1.0, entry 0x1a9, runtime 0x355d50 bytes, R4 panic record at +0x24398c; O|6906|2021-04-19 20:39:35 UTC|leman_s620|S620_E9610_R3-1_Y21W16A
+[   25.767096]: scsc: 3: the shared DRAM at 0xea400000 (16 MB), the firmware copied to its start
+[   25.793751]: scsc: 4: mxconf at +0x355d80 (240 bytes), the heap after it to +0x35c5c4; mxmgmt to the AP: buffer +0x355e80, indices +0x356080 +0x3560c0
+[   25.806120]: scsc: 3: mailbox ISSR0-3 0x1a9 0x355d80 0xbcdeedcb 0; WLBT_START next
+[   25.820614]: scsc: 3: CFG_REQ after 2 ms (WLBT_CTRL_S 0x1, CENTRAL_SEQ_WLBT_STATUS 0)
+[   25.833095]: scsc: 3: SMC CONN_IF (the TZPC to non-secure) answered 0
+[   25.845466]: scsc: 3: WLBT_REMAP 0x80000, CHIP_VERSION_ID 0xa4800000 -> 0xa4942824
+[   25.858251]: scsc: 3: configured (DBUS -> 0xea400000, 58 words of keep-alive patch), CFG_ACK given, the power given back
+[   26.370988]: scsc: 4: from the chip: channel 0: 00 00 00 00 00 ff ff ff -- MM_START_IND: Maxwell's firmware runs
+[   26.383371]: scsc: log: 101 words (read 0, write 101)
+[   26.395984]: scsc: log 0000: 96690202 0000367a 0000136b 96690002 00003685 000000fb 96690202 00003687
+[   26.408599]: scsc: log 0008: 0000012c 96690204 00003697 000006b4 a4800000 00000032 96690005 000036ae
+[   26.421191]: scsc: log 0010: 00000098 00000000 0c00012c 00c08002 96690005 000036b0 00000098 00000001
+[   26.433761]: scsc: log 0018: 0c010148 00c04002 96690005 000036b2 00000098 00000002 0c020149 00c04002
+[   26.446308]: scsc: log 0020: 96690005 000036b3 00000098 00000003 0c03014a 00c04002 96690005 000036b4
+[   26.458859]: scsc: log 0028: 00000098 00000004 0c0401a9 00808002 96690003 000036f7 00000043 00000000
+[   26.471355]: scsc: log 0030: 96690003 0000373d 00000043 00000001 96690003 00003784 00000043 00000002
+[   26.483770]: scsc: log 0038: 96690003 000037cb 00000043 00000003 96690003 00003811 00000043 00000004
+[   26.496157]: scsc: log 0040: 96690202 00003818 00000169 96690005 0000381b 00000098 00000005 0c050154
+[   26.508432]: scsc: log 0048: 00c08002 96690005 0000381c 00000098 00000006 0c060156 00c08002 96690005
+[   26.520587]: scsc: log 0050: 0000381d 00000098 00000007 0c070157 00c08002 96690003 0000385d 00000043
+[   26.532648]: scsc: log 0058: 00000005 96690003 000038a4 00000043 00000006 96690003 000038eb 00000043
+[   26.544505]: scsc: log 0060: 00000007 96690203 000038f5 00000352 00000000
+[   26.568370]: scsc: 3: +500 ms: CFG_REQ pending 0, mailbox INTSR0 0x410000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   27.094054]: ext4: vendor:/etc/wifi/mx140/conf/leman_s620_troika_dualfem/wlan/wlan.hcf: 3544 bytes in 3 ms
+[   27.106040]: scsc: 6: MIB file mx140_wlan.hcf: 3544 bytes, 3476 of records after its header (first PSID 0x93f)
+[   27.121371]: ext4: vendor:/etc/wifi/mx140/conf/leman_s620_troika_dualfem/wlan/wlan_sw.hcf: 222 bytes in 3 ms
+[   27.133320]: scsc: 6: MIB file mx140_wlan_sw.hcf: 222 bytes, 142 of records after its header (first PSID 0x1788)
+[   27.145161]: scsc: 6: HIP4 at +0x35d000 (2.5 MB), the MIB 3618 bytes; bits: from the AP 5, to the AP 7
+[   27.156894]: scsc: 6: SM_MSG_START_REQ for the WLAN service (HIP4 at +0x35d000): sent
+[   27.180417]: scsc: 3: +1000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   27.692300]: scsc: 4: from the chip: channel 1: 01 01 00 00 00 00 ff ff -- SM_MSG_START_CFM: the service started
+[   27.715739]: scsc: 3: +1500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   28.227197]: scsc: log: 48 words (read 101, write 149)
+[   28.238819]: scsc: log 0065: 96690005 0013d431 00000098 00000008 0c080155 00c08002 96690005 0013d434
+[   28.250452]: scsc: log 006d: 00000098 00000009 0c090158 00c08002 96690005 0013d436 00000098 0000000a
+[   28.262042]: scsc: log 0075: 0c0a0159 00c08002 96690005 0013d437 00000098 0000000b 0c0b018b 00c05502
+[   28.273556]: scsc: log 007d: 96690003 0013d479 00000043 00000008 96690003 0013d4c0 00000043 00000009
+[   28.284956]: scsc: log 0085: 96690003 0013d506 00000043 0000000a 96690003 0013d54e 00000043 0000000b
+[   28.296300]: scsc: log 008d: 96690202 0013d557 000001ff 96690204 001680a0 000003ed 00000001 00000000
+[   28.318953]: scsc: 3: +2000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   28.841710]: scsc: 3: +2500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   29.364485]: scsc: 3: +3000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   29.887283]: scsc: 3: +3500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   30.410054]: scsc: 3: +4000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   30.932778]: scsc: 3: +4500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   31.455710]: scsc: 3: +5000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   31.716039]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   31.978795]: scsc: 3: +5500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   32.501435]: scsc: 3: +6000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   33.024035]: scsc: 3: +6500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   33.546605]: scsc: 3: +7000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   33.678514]: cpu_start() cpu: 0
+[   33.678532]: GenericARMPE: the slower cores started too: 1 processors running
+[   34.068982]: scsc: 3: +7500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   34.579901]: scsc: log: 0 words (read 149, write 149)
+[   34.602023]: scsc: 3: +8000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+[   35.727490]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   41.738913]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   45.750519]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   51.762208]: a50_tmu: 0=41.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   55.637573]: memory: free 2001, files 0, programs 0, wired 46 (0 surfaces 0, ramfs 0), compressor 0 (holding 0) MB; available 2001, kills below 99 (the idle) and 99 (anybody)
+[   55.773883]: a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   61.785783]: a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   65.797832]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   67.445439]: exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+[   71.810111]: a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   75.822488]: a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   81.835101]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   85.847751]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   91.860587]: a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[   95.873611]: a50_tmu: 0=40.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.0
+[   97.525036]: pid 1 exited -- no exit reason available -- (signal 0, exit 0)
+[   97.537951]: coredump (launchd, pid 1): writing core to /private/var/cores/launchd.core
+[   97.550978]: coredump (launchd, pid 1): failed to open core dump file /private/var/cores/launchd.core: error 2
+[   97.576313]: coredump (launchd, pid 1): core dump failed: error 2
+
+[   97.589240]: Failed to generate core file for pid: 1: error 2, took 0.051 seconds
+
+--- panic buffer ---
+panic(cpu 0 caller 0xfffffff0077fdc78): initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+Debugger message: panic
+Device: Not set yet
+Hardware Model: Not set yet
+ECID: 0000052445730001
+Boot args: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g168610a5 loader_return_after=120 epoch=1798451619 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=1 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=REDIGIDO scsc=3
+Memory ID: 0x0
+OS release type: Not set yet
+OS version: Not set yet
+Kernel version: Darwin Kernel Version 22.5.0: Mon Dec 28 06:43:22 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+Kernel UUID: B8666120-F04E-37AC-94C5-BE62EEA018AD
+Boot session UUID: 2F82EADE-C5A9-4FFC-A591-B5D1728CE08F
+iBoot version: iBoot-8422.100.650
+iBoot Stage 2 version: 
+secure boot?: NO
+roots installed: 0
+Paniclog version: 14
+Kernel text base:  0xfffffff007004000
+mach_absolute_time: 0x9825d617
+Epoch Time:        sec       usec
+  Boot    : 0x6b3231a3 0x00000000
+  Sleep   : 0x00000000 0x00000000
+  Wake    : 0x00000000 0x00000000
+  Calendar: 0x6b3231ff 0x00082d37
+
+Zone info:
+  Zone map: 0xfffffff1b26bc000 - 0xfffffff7b26bc000
+  . PGZ   : 0xfffffff1b26bc000 - 0xfffffff1b3638000
+  . VM    : 0xfffffff1b3638000 - 0xfffffff299a48000
+  . RO    : 0xfffffff299a48000 - 0xfffffff2e664c000
+  . GEN0  : 0xfffffff2e664c000 - 0xfffffff3cca60000
+  . GEN1  : 0xfffffff3cca60000 - 0xfffffff4b2e74000
+  . GEN2  : 0xfffffff4b2e74000 - 0xfffffff599288000
+  . GEN3  : 0xfffffff599288000 - 0xfffffff67f69c000
+  . DATA  : 0xfffffff67f69c000 - 0xfffffff7b26bc000
+  Metadata: 0xfffffff0ca810000 - 0xfffffff0cc010000
+  Bitmaps : 0xfffffff0cc010000 - 0xfffffff0cc5e0000
+  Extra   : 0 - 0
+
+TPIDRx_ELy = {1: 0xfffffff5992c6d30  0: 0x0000000000000000  0ro: 0x0000000000000000 }
+CORE 0 is the one that panicked. Check the full backtrace for details.
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Panicked task 0xfffffff4b2f54270: 2 pages, 1 threads: pid 1: launchd
+Panicked thread: 0xfffffff5992c6d30, backtrace: 0xfffffff174a6b500, tid: 176
+		  lr: 0xfffffff0072b3ea0  fp: 0xfffffff174a6b590
+		  lr: 0xfffffff007454e30  fp: 0xfffffff174a6b5b0
+		  lr: 0xfffffff007444fac  fp: 0xfffffff174a6b620
+		  lr: 0xfffffff007443e44  fp: 0xfffffff174a6b740
+		  lr: 0xfffffff0074435a4  fp: 0xfffffff174a6b750
+		  lr: 0xfffffff0072b34ec  fp: 0xfffffff174a6bb00
+		  lr: 0xfffffff0072b465c  fp: 0xfffffff174a6bb80
+		  lr: 0xfffffff007ab9f78  fp: 0xfffffff174a6bba0
+		  lr: 0xfffffff0077fdc78  fp: 0xfffffff174a6bcd0
+		  lr: 0xfffffff0077fd244  fp: 0xfffffff174a6bd60
+		  lr: 0xfffffff0077fd074  fp: 0xfffffff174a6bd70
+		  lr: 0xfffffff00796af98  fp: 0xfffffff174a6bdf0
+		  lr: 0xfffffff007443f34  fp: 0xfffffff174a6bf10
+		  lr: 0xfffffff0074435a4  fp: 0xfffffff174a6bf20
+

@@ -3,7 +3,7 @@
 
 Rules (each one is a way the layout went wrong while it was being made):
   - every line of drivers/map is "<subsystem> <path in the XNU tree>", the subsystem is a known one, the path is
-    in bsd/dev/ or iokit/Kernel/ and begins with "hakios.";
+    in bsd/dev/ or iokit/Kernel/ (a header may be in bsd/sys/) and begins with "hakios.";
   - no file is listed twice, and no two files share a name (they would sit in one directory under it);
   - every listed file exists as drivers/<subsystem>/<name>;
   - every file under drivers/<subsystem>/ is listed (README.md excepted): an unlisted file would not reach the kernel;
@@ -39,7 +39,7 @@ def read_map(root):
             sub, tree = parts
             if sub not in SUBSYSTEMS:
                 problems.append("drivers/map:%d: unknown subsystem %r (known: %s)" % (number, sub, " ".join(sorted(SUBSYSTEMS))))
-            if not tree.startswith(TREE_DIRS) or not os.path.basename(tree).startswith("hakios."):
+            if not (tree.startswith(TREE_DIRS) or (tree.startswith("bsd/sys/") and tree.endswith(".h"))) or not os.path.basename(tree).startswith("hakios."):
                 problems.append("drivers/map:%d: %r is not a hakios.* file of bsd/dev/ or iokit/Kernel/" % (number, tree))
             entries.append((sub, tree))
     return entries, problems

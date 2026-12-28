@@ -1565,18 +1565,20 @@ input_thread(__unused void *arg)
 			say("hakios: input: a HID client of type %d may not create services\n", types[i]);
 		}
 	}
-	if (screen != NULL) {
+	/* the keys do not depend on the screen: without one they are still the way to wake the phone */
+	if (client != NULL) {
 		buttons = make_service(client, "HakiOS buttons", HID_PAGE_CONSUMER, HID_USAGE_CONSUMER_CONTROL, false, NULL);
 	}
 	say("hakios: input: touch screen service %p, buttons %p\n", (void *)screen, (void *)buttons);
 	hid_client = client;            /* the sensors' services are made on it too (sensors_thread()) */
 	dispatch_semaphore_signal(input_services_made); /* see wait_for_als_arrival() */
-	if (screen == NULL) {
-		return NULL;
+	if (screen != NULL) {
+		screen = keep_screen(client, screen, screen_made);
+		if (screen == NULL) {
+			say("hakios: input: no touch screen service after making it again\n");
+		}
 	}
-	screen = keep_screen(client, screen, screen_made);
-	if (screen == NULL) {
-		say("hakios: input: no touch screen service after making it again\n");
+	if (screen == NULL && buttons == NULL) {
 		return NULL;
 	}
 
@@ -1605,7 +1607,7 @@ input_thread(__unused void *arg)
 			if (t.type == HAKIOS_TOUCH_UP) {
 				waking &= ~(1u << (t.finger & 31));
 			}
-		} else {
+		} else if (screen != NULL) {
 			send_touch(screen, &t);
 			if (touch_latency) {
 				say("tl: i %u posted %llu read %llu sent %llu\n", t.type, micros(t.time), micros(read_at),

@@ -48,6 +48,7 @@ void hakios_melfas_mss100_init(void);  /* boot-arg melfas=1: the Galaxy A50's to
 void hakios_himax_tp_init(void);      /* boot-arg himax=1: the Motorola One Action's touch screen (I2C) */
 void hakios_s6e3ha8_init(void);        /* boot-arg panel=1: the Galaxy S9's panel brightness (kern.hakios.brightness) */
 void hakios_ea8076_init(void);         /* boot-arg ea8076=1: the Galaxy A50's panel brightness (DCS 51) */
+void hakios_lm36923_init(void);        /* boot-arg lcd_bl=: the Motorola One Action's backlight */
 void hakios_s2mpb02_torch_init(void);  /* boot-arg torch=N on the Galaxy S9: its flashlight (/dev/hakios-torch) */
 void hakios_exynos_pcie_init(void);    /* boot-arg wifi_pcie=N on the Galaxy S9: PCIe to the BCM4361, stage 1 */
 const char *hakios_bcm4361_module(void); /* the S9's radio module, "murata" or "semco", once Wi-Fi read its OTP; or NULL */
@@ -95,6 +96,7 @@ struct hakios_battery_state {
 void hakios_battery_report(const struct hakios_battery_state *state);
 void hakios_scfb_battery_init(void);  /* scfb.addr=: the phone's battery under AVF, from the Scion app (hakios.scfb_battery.c) */
 void hakios_sm5713_init(void);         /* boot-arg sm5713=1: the Galaxy A50's fuel gauge and MUIC; torch=1: flashlight */
+void hakios_s2mu106_init(void);        /* boot-arg s2mu106=1: the Motorola One Action's fuel gauge (read only) */
 void hakios_max77705_init(void);       /* boot-arg max77705=1: the Galaxy S9's fuel gauge and charger (I2C), read only */
 void hakios_net_init(void);            /* en0, if there is something to carry its frames: sys/hakios.net.h */
 void hakios_cpufreq_init(void);        /* boot-arg cpufreq=1: the phone's processor at full speed */

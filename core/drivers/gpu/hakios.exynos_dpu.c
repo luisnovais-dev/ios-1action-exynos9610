@@ -206,8 +206,17 @@ static inline void wr(vm_offset_t base, uint32_t offset, uint32_t value) { *(vol
  * 0x14892000, 0x14896000, 0x14895000). S-Boot's framebuffer 0xCA000000, 1080 x 2340. Only fb_flip here: the block that
  * reads S-Boot's buffer is found by its base address, and flips write that block alone; no scaler, no fb_zc pool (the
  * S9's pool, 0xDEC00000 up, runs past the end of this phone's bank at 0xE0000000).
+ *
+ * The Motorola One Action (troika, the same SoC and DPU) is the same path in MIPI video mode: its boot loader leaves the
+ * DECON reading 0xED000000 (1080 x 2520) every refresh, with no TE and no trigger; the shadow update is taken at the
+ * vsync and the request cleared then, so the flips and hakios_scanout_latched() are the same code (docs/troika/FLIP.md;
+ * not yet run on the phone). Its two extra buffers are in the boot loader's own reserved framebuffer region
+ * (0xEC000000 + 64 MB, kept from XNU by the loader). No register is written by its probe.
  */
-static bool soc9610;
+#define TROIKA_FB_PA            0xED000000ULL
+#define TROIKA_SCAN_PA          0xEE000000ULL   /* above the boot buffer (0xED000000 + 0xA61D00) */
+#define TROIKA_SCAN_END         0xF0000000ULL   /* the end of bootloader_fb */
+static bool soc9610, troika;
 static vm_offset_t idma9610;
 /* each dpp node's FIRST reg is its IDMA (the second its DPP: dpu20 dpp_drv.c), in the nodes' order */
 static const uint64_t dma9610_pa[4] = { 0x14881000ULL, 0x14882000ULL, 0x14883000ULL, 0x14884000ULL };
@@ -273,9 +282,22 @@ probe9610(uint64_t fb_phys, uint32_t width, uint32_t height)
 	say("exynos_dpu: 9610: DECON_F control %x (%s mode, %s), trigger %x, shadow request %x, windows %x (%u on), "
 	    "channels %x, frame count %u\n", gc, (gc & GC_CMD_MODE) ? "command" : "video", (gc & GC_RUN) ? "running" :
 	    "NOT running", rd(decon, TRIG_CONTROL), rd(decon, SHADOW_REQ), path0, on, path1, rd(decon, FRAME_COUNT));
-	if (on != 1 || !(gc & GC_CMD_MODE) || !(gc & GC_RUN)) {
-		say("exynos_dpu: 9610: not one window in command mode, running: the DECON is left alone\n");
+	if (on != 1 || !(gc & GC_CMD_MODE) != troika || !(gc & GC_RUN)) {
+		say("exynos_dpu: 9610: not one window in %s mode, running: the DECON is left alone\n",
+		    troika ? "video" : "command");
 		return -1;
+	}
+	if (troika) {
+		/* video mode: the frames go on by themselves; 500 ms of them is about 27 at 55 Hz */
+		uint32_t before = rd(decon, FRAME_COUNT), counted;
+
+		IOSleep(500);
+		counted = rd(decon, FRAME_COUNT) - before;
+		say("exynos_dpu: troika: %u frames in 500 ms\n", counted);
+		if (counted == 0) {
+			say("exynos_dpu: troika: the frame count does not move: the DECON is left alone\n");
+			return -1;
+		}
 	}
 	for (unsigned k = 0; k < 4; k++) {
 		vm_offset_t m = ml_io_map(dma9610_pa[k], 0x1000);
@@ -294,10 +316,10 @@ probe9610(uint64_t fb_phys, uint32_t width, uint32_t height)
 		}
 	}
 	if (found < 0) {
-		say("exynos_dpu: 9610: no DMA block reads S-Boot's buffer: the DECON is left alone\n");
+		say("exynos_dpu: 9610: no DMA block reads the boot framebuffer: the DECON is left alone\n");
 		return -1;
 	}
-	{
+	if (!troika) {
 		/* the block's first 0x100 bytes and a write of IN_BASE_ADDR_Y read back (the same address: nothing changes) */
 		uint32_t w[64];
 
@@ -339,6 +361,10 @@ hakios_scanout_probe(uint64_t fb_phys, uint32_t width, uint32_t height, uint32_t
 	}
 	probed = -1;
 	if (fb_phys == 0xCA000000ULL && width == 1080 && height == 2340 && rowbytes == 1080 * 4) {
+		return probe9610(fb_phys, width, height);
+	}
+	if (fb_phys == TROIKA_FB_PA && width == 1080 && height == 2520 && rowbytes == 1080 * 4) {
+		troika = true;
 		return probe9610(fb_phys, width, height);
 	}
 	if (fb_phys != 0xCC000000ULL || width != 1440 || height != 2960 || rowbytes != 1440 * 4) {
@@ -446,16 +472,18 @@ hakios_scanout_memory(uint64_t bytes, unsigned count, uint64_t *phys)
 		say("exynos_dpu: memory: not the S9's DECON as expected: no buffers of its own\n");
 		return -1;
 	}
-	if (SCAN_MEMORY_PA + step * count > SCAN_MEMORY_END) {
+	uint64_t from = troika ? TROIKA_SCAN_PA : SCAN_MEMORY_PA, to = troika ? TROIKA_SCAN_END : SCAN_MEMORY_END;
+
+	if (from + step * count > to) {
 		say("exynos_dpu: memory: %u buffers of %llu bytes do not fit between %#llx and %#llx\n", count, bytes,
-		    SCAN_MEMORY_PA, SCAN_MEMORY_END);
+		    from, to);
 		return -1;
 	}
 	for (unsigned k = 0; k < count; k++) {
-		phys[k] = SCAN_MEMORY_PA + step * k;
+		phys[k] = from + step * k;
 	}
 	say("exynos_dpu: memory: %u buffers of %llu bytes at %#llx to %#llx (of %#llx to %#llx)\n", count, bytes,
-	    SCAN_MEMORY_PA, SCAN_MEMORY_PA + step * count, SCAN_MEMORY_PA, SCAN_MEMORY_END);
+	    from, from + step * count, from, to);
 	return 0;
 }
 

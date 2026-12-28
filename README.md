@@ -1,4 +1,17 @@
-# HakiOS on the Samsung Galaxy A50 (SM-A505F*, Exynos 9610)
+# iOS 16.5 (XNU) no Motorola One Action (troika, XT2013-1, Exynos 9610)
+
+Fork para um aparelho **sem Qualcomm e sem UEFI**. No aparelho, só pela RAM: XNU até o `Hello from user space on Darwin!` (um programa próprio como PID 1, não o
+`launchd` da Apple),
+8 núcleos, temperatura, teclas, leitura do toque e UFS. **O iOS ainda não foi iniciado nele.**
+
+Comece por [AGENTS.md](AGENTS.md) · [como portar](docs/troika/PORTAR.md) · [documentos do troika](docs/troika/README.md).
+
+*English: a fork porting to the Motorola One Action. Everything below this section describes the upstream Galaxy A50 port
+it is derived from; its status table and flashing steps are for the A50, **not** for the troika.*
+
+---
+
+# Projeto de origem: HakiOS on the Samsung Galaxy A50 (SM-A505F*, Exynos 9610)
 
 A port of [HakiOS](core/README.md) — Apple's open-source XNU kernel with the Darwin/iOS 16.5 user space — to the
 Galaxy A50, built on the Galaxy S9+ work in [danstronics/ios-s9plus-exynos](https://github.com/danstronics/ios-s9plus-exynos)
@@ -56,7 +69,7 @@ first** — this erases Android.
   generated files (`identity.h`, `*.apfs`) are git-ignored.
 - Samsung: no S-Boot, no ACPM plugins, no vendor firmware (audio DSP, Wi-Fi, camera). The `fvp` plugin header in
   the tree is a placeholder; `tools/a50-fvp.py` makes the real one from the builder's own stock BOOT.
-- Nothing of any one phone: no serial numbers, IMEI, MAC addresses, partition dumps or logs. The UFS layout check
+- Nothing of any one phone: no serial numbers, IMEI, MAC addresses, partition dumps or logs (this fork adds boot logs of its test phone under `docs/troika/logs/`, without identifiers). The UFS layout check
   (`ufs_native_ref_fnv`) is computed by each builder from their own phone.
 
 ## Licenses

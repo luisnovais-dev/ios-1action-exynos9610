@@ -1,78 +1,116 @@
 # Temperatura no troika
 
-Estado em 2026-12-27: **testado no aparelho; a leitura funciona** (ver "Resultado").
+Estado em 2026-12-27: **a leitura funciona no aparelho com 2, 4, 7 e 8 núcleos, sempre em repouso** (`hello` parado).
+Depois desses testes o driver mudou (sensor 1 e parada a 85 °C): **compilado, não testado no aparelho**.
 
-## Por que o primeiro boot mostrava -273000
+## Confirmado no aparelho
 
-1. `core/devices/troika/configs/troika.config` deixava o driver fora (`# CONFIG_HAKIOS_A50_TMU is not set`).
-2. Mesmo com ele, faltava o argumento `tmu9610=N`: sem ele `core/drivers/power/hakios.a50_tmu.c` não faz nada
-   (`a50_tmu_init`).
-3. O `hello` lê `kern.hakios.thermal_max_mc` (`core/userland/src/hello.c`), que só tem valor quando um driver se
-   registra em `hakios.thermal_provider.c`. O do TMU do 9610 não se registrava (só publicava `kern.hakios.temp.*`),
-   então nem no A50 esse nome teria leitura.
+| Log | Núcleos | Sensores 0 e 2 |
+|---|---|---|
+| [tmu](logs/2026-12-27-tmu-console.log) | 2 (`bootcpu=2`) | 35,0 a 37,7 °C |
+| [nucleos-4](logs/2026-12-27-nucleos-4-console.log) | 4 (`bootcpu=4`, A73) | 39,7 a 42,0 °C |
+| [nucleos-7](logs/2026-12-27-nucleos-7-console.log) | 7 (`bootcpu=4`) | 40,0 a 43,0 °C |
+| [nucleos-8](logs/2026-12-27-nucleos-8-console.log) | 8 (`bootcpu=0`) | 40,0 a 42,7 °C |
 
-Agora: driver ligado, `CONFIG_BOOTARGS="tmu9610=3 tmu_log=5"` e o driver se registra a partir do passo 2.
+As execuções não partiram da mesma temperatura: a tabela **não** mede o custo de cada núcleo. A primeira partiu com a
+bateria a 25,4 °C (imagem `9eed174df765a6055bf25821d1f09f7ae155ea1b781884cf853091fade7fbba2`).
 
-## Rodar
+Nos quatro logs:
+- TMU já ligado pelo firmware: `CONTROL 0x9403`, two-point, **`hardware trip ARMED`** (bit 12, modo 4).
+- Limites lidos: sensor 0 114/114 °C, sensor 1 124/114, sensor 2 125/115 (RISE7/RISE6, pelo mapa do 9810).
+- `kern.hakios.thermal_max_mc` chega ao espaço de usuário.
+- Sensores 3 a 7: sem leitura. A resolução é de cerca de 1 °C por código.
+- Nenhuma parada por temperatura.
+
+## Sensor 1: o -242,5 era erro do driver
+
+`hakios.a50_tmu.c` lia o sensor 1 nos bits [24:16] do registrador 0x40. Os campos têm 9 bits e o do sensor 1 fica em
+[17:9] (`tmu_temp_shift()` em `hakios.exynos_tmu.h`, do S9, mesmo bloco da Samsung). Lendo no deslocamento 16
+sobram os 2 bits altos do campo: com código 2 a conta dá exatamente -242,5. Corrigido; vale também para o A50, onde
+só 0 e 2 apareciam. **Não testado.** Esperado no próximo boot: `1=` com valor próximo dos outros dois.
+
+## Qual sensor é o quê
+
+Inferido do device tree do aparelho (nós `samsung,exynos9610-tmu`, propriedade `sensors` lida como máscara).
+**Não medido.**
+
+| Zona | `sensors` | Sensor | Limites do Android (°C): controle / `hot` |
+|---|---|---|---|
+| G3D (GPU) | 0x1 | 0 | 88 / 115 |
+| LITTLE (A53) | 0x2 | 1 | 76 (primeiro alerta) / 115 |
+| ISP (câmera) | 0x2 | 1 | 76 (primeiro alerta) / 115 |
+| BIG (A73) | 0x4 | 2 | 83 / 115 |
+
+Consequência se o mapa estiver certo: até a correção, **os A53 não eram vigiados** por software (o trip de hardware
+continuava armado). A parada usa o maior dos sensores, então não depende do mapa.
+
+## Proteção térmica
+
+| Camada | Estado |
+|---|---|
+| Software: 3 leituras seguidas (2 s cada) no limite ou acima devolvem ao loader | troika agora em **85 °C** (`tmu_stop=85`); nunca visto disparar |
+| Redução de clock | **não existe** |
+| Hardware: trip do TMU | **armado** pelo firmware; limiar exato e efeito não testados |
+| Fim por tempo (`loader_return_after=120`) | ativo nos testes |
+
+Limitações da parada por software:
+- morre junto com o kernel; travado, resta o hardware (114 °C ou mais);
+- se todas as leituras falharem no meio da execução, não dispara;
+- não salva `/var` antes de sair (`hakios.thermal.c` salva; este driver não).
+
+O `mkimage.sh` do troika acrescenta `tmu9610=3 tmu_stop=85` mesmo quando recebe argumentos à mão; um valor dado
+explicitamente é mantido.
+
+## Próximo teste (sem carga)
 
     cd core
     make troika_defconfig && LC_ALL=C make kernel
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img
     fastboot boot xnu-troika.img
 
-A linha `mkimage.sh: boot-args:` deve conter `tmu9610=3`. Primeiro teste: aparelho frio, teste curto, na mão.
-Depois, ler o log pelo TWRP ([BOOT.md](BOOT.md)).
+A linha `mkimage.sh: boot-args:` deve conter `tmu9610=3 tmu_log=5 tmu_stop=85`. No log
+(`grep -E "a50_tmu|thermal_"`), o esperado é `0=`, `1=` e `2=` entre 30 e 50 °C. Se `1=` vier absurdo ou a parada
+disparar com o aparelho frio, anote a linha e volte ao kernel anterior.
 
-## O que esperar no log (`grep -E "a50_tmu|thermal_"`)
+Passa se: `1=` fica a poucos graus de `0=` e `2=`, `thermal_max_mc` acompanha o maior dos três e a execução vai até o
+fim sem `TOO HOT`. Aparelho frio, na mão, bateria carregada.
 
-| Linha | Significado |
-|---|---|
-| `a50_tmu: CMU_PERI BUSIF_TMU PCLK gate ...` | o driver rodou |
-| `a50_tmu: CONTROL ... STATUS ... TRIMINFO0 ...` | o bloco respondeu |
-| `a50_tmu: hardware trip ARMED / not armed` | proteção do próprio chip (ver abaixo) |
-| `a50_tmu: sensor N thresholds ...` | limites deixados pelo bootloader/firmware |
-| `a50_tmu: 0=NN.N 1=... degrees; hottest NN.N` | leitura, a cada 5 s. `-273.0`: sensor sem leitura |
-| `kern.hakios.thermal_max_mc=NNNNN` | o mesmo valor visto do espaço de usuário (milésimos de grau) |
+## Teste sob carga (plano; falta o gerador de carga)
 
-No A50 só os sensores 0 e 2 respondem. Espere valores plausíveis (perto de 30 a 50 °C com o aparelho frio, subindo
-pouco). Valor fora disso, ou parado, não serve de proteção.
+Não há hoje um programa de carga que rode só com o `hello`. Ele precisa: ocupar um número escolhido de núcleos por um
+tempo limitado e permitir escolher o cluster (A53 ou A73). Sem isso não se pode confirmar o mapa acima.
 
-### Se não houver temperatura
+1. Antes: o próximo teste acima mostra os três sensores.
+2. Aparelho frio, fora da capa, sem carregador, na mão; `loader_return_after=60`; `tmu_poll=500 tmu_log=1
+   tmu_stop=75` (parada em cerca de 1,5 s).
+3. Um núcleo A53 por 30 s; depois um A73; depois 2, 4 e 8, um boot por passo. Só avance se o passo anterior ficou
+   abaixo de 65 °C.
+4. O sensor que mais sobe em cada caso identifica o cluster.
+5. Segurar o power se a tela congelar ou o aparelho esquentar ao toque.
 
-| Última mensagem | Causa | Próximo passo |
+## Redução de clock (não implementada)
+
+Ordem sugerida, cada passo dependendo do anterior:
+1. Depois do teste sob carga, saber quanto esquenta e em quanto tempo no clock que o bootloader deixa.
+2. Ler as frequências atuais pelo ACPM sem escrever (`hakios.exynos_acpm.c`). O transporte usa o plugin `fvp` do boot
+   de fábrica; no A50 é o da Samsung (`tools/a50-fvp.py`), e o do troika não foi conferido.
+3. Só então um degrau no driver: acima de um limite (por exemplo 75 °C nos A73) pedir uma frequência menor, voltar com
+   histerese de 5 °C, mantendo a parada a 85 °C.
+
+**Não subir clocks** antes disso.
+
+## Por que o primeiro boot mostrava -273000
+
+1. `troika.config` deixava o driver fora (`# CONFIG_HAKIOS_A50_TMU is not set`).
+2. Faltava o argumento `tmu9610=N`, sem o qual o driver não faz nada.
+3. O driver não se registrava em `hakios.thermal_provider.c`, de onde vem o `kern.hakios.thermal_max_mc` que o `hello`
+   imprime.
+
+## Se a temperatura sumir
+
+| Última mensagem `a50_tmu` | Causa | Próximo passo |
 |---|---|---|
-| nenhuma `a50_tmu` | imagem sem o argumento ou kernel antigo | refazer `troika_defconfig` e o kernel |
-| `the gate is forced shut` | o bootloader deixou o relógio do bloco fechado | abrir o gate em `CMU_PERI + 0x2024` (escrita; ainda não implementada) |
-| `the block is not running (CORE_EN clear)` | o bootloader da Motorola não ligou o TMU | ver o plano abaixo |
-| `NO sensor reads` | bloco ligado, códigos zerados | anotar `CONTROL` e `STATUS`; mesmo plano |
-| trava logo após `gate` | o acesso ao bloco falhou | tirar `tmu9610` e anotar |
-
-Plano para os casos de TMU parado: no Android quem inicia e lê o TMU é o firmware APM, por ACPM
-(nó `acpm_tmu`, `acpm-ipc-channel = 7` no device tree). O kernel já tem o transporte ACPM
-(`drivers/core/hakios.exynos_acpm.c`); faltaria o comando de inicialização do TMU, tirado do BSP do 9610. A
-alternativa é configurar o bloco direto (fusíveis, `CONTROL`, `CORE_EN`), como o `hakios.exynos_tmu.c` do S9. Os dois
-escrevem no hardware e devem vir depois de ver o log.
-
-## Proteção térmica
-
-- **Software, novo:** com `tmu9610=3`, três leituras seguidas (2 s cada) a 95 °C ou mais (`tmu_stop=`, 50 a 110)
-  devolvem o aparelho ao loader, que reinicia. Não visto disparar. Só vale se houver leitura e se o kernel estiver vivo.
-- **Redução de clock:** não há. O port não troca frequências aqui (`CPUFREQ` desligado).
-- **Hardware:** o TMU pode desligar o aparelho sozinho (`CONTROL` bit 12, `THERM_TRIP_EN`). **Não se sabe** se o
-  bootloader o arma; a linha `hardware trip` responde. Os limites são impressos supondo o mapa de registradores do
-  9810, não confirmado no 9610.
-- O device tree do aparelho descreve limites para o Android (BIG até `big-hot` 115 °C), aplicados pelo Linux; aqui
-  ninguém os aplica.
-
-**Não subir clocks** antes de ver leituras que acompanhem a carga.
-
-## Resultado no aparelho (21:02)
-Imagem `9eed174df765a6055bf25821d1f09f7ae155ea1b781884cf853091fade7fbba2`, dois núcleos, bateria 100% e 25,4 °C.
-[Log](logs/2026-12-27-tmu-console.log), lido no TWRP.
-
-- TMU já ligado pelo firmware: `CONTROL 0x9403`, **`hardware trip ARMED`** (modo 4; limites lidos 114 a 125 °C,
-  pelo mapa de registradores do 9810, não confirmado no 9610).
-- Sensores **0 e 2** respondem: 35,8 a 37,7 °C em 96 s, subindo devagar. Sensor 1: -242,5 (leitura inválida);
-  3 a 7 sem leitura. Igual ao A50.
-- `kern.hakios.thermal_max_mc` chega ao espaço de usuário.
-- O desligamento por software (95 °C) não foi visto disparar.
+| nenhuma | imagem sem o argumento ou kernel antigo | refazer `troika_defconfig` e o kernel |
+| `the gate is forced shut` | relógio do bloco fechado | abrir em `CMU_PERI + 0x2024` (escrita, não implementada) |
+| `the block is not running` | TMU não ligado pelo firmware | iniciar por ACPM (`acpm_tmu`, canal 7) ou direto, como o S9 |
+| `NO sensor reads` | códigos zerados | anotar `CONTROL` e `STATUS` |
