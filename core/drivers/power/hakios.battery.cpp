@@ -132,7 +132,10 @@ HakiosBattery::report(const struct hakios_battery_state * b)
 	setVoltage(b->voltage_uv > 0 ? (unsigned) (b->voltage_uv / 1000) : 0);
 	setAmperage(b->current_ua / 1000);
 	number("InstantAmperage", b->current_ua / 1000);
-	number("Temperature", b->temperature_hundredths);
+	/* (below -273 C it is "not known", as from the S2MU106: no key rather than a frozen battery) */
+	if (b->temperature_hundredths > -27300) {
+		number("Temperature", b->temperature_hundredths);
+	}
 	if (b->charge_uah > 0) {
 		number("AppleRawCurrentCapacity", b->charge_uah / 1000);
 	}
