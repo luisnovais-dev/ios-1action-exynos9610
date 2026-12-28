@@ -10,15 +10,16 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Boot shim | ABL Motorola | S-Boot | `devices/a50/soc/shim/` | adaptar | P0 |
 | Plataforma do loader (memória, pstore, keep-out, reboot) | 9610 Motorola | 9610 Samsung | `xnuloader/loader.c` | adaptar (criar `troika`) | P0 |
 | Framebuffer inicial | HX83112A, vídeo, 1080x2520 | EA8076, comando, 1080x2340 | shim | adaptar | P0 |
-| GIC, timer, PSCI, SMP | igual | igual | loader/XNU | reaproveitar | P0 |
+| GIC, timer, PSCI, SMP | igual | igual | loader/XNU | 2, 4, 7 e 8 núcleos, carga, vigia e leitura do UFS com 7 no aparelho ([SMP.md](SMP.md)). Padrão: 1 núcleo | P0 |
 | Watchdogs | 0x10050000 / 0x10060000 | igual | `shim.c`, `loader.c` | reaproveitar (bit do PMU não confirmado) | P0 |
+| Memória RAM (4 GB) | mapa próprio | | `xnuloader/loader.c` | o XNU usa só 2 GB ([log](logs/2026-12-27-primeiro-hello-console.log)); o resto exige mudar o pmap ([CONTINUAR.md](CONTINUAR.md)) | P1 |
 | UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | leitura e autoteste de escrita no aparelho ([UFS.md](UFS.md)); falta montar volumes e medir | P0 |
 | Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), visto no aparelho pelo kernel ([TECLAS.md](TECLAS.md)) | P1 |
-| Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`: lê no aparelho, publicação não testada | P1 |
+| Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`: lê e publica em `/dev/hakios-touch` no aparelho ([TOQUE-TESTE.md](TOQUE-TESTE.md)). Falta o arraste no barramento rápido e o iOS receber | P1 |
 | GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | testes 1 a 5 passaram: passo 9 de 9, dois jobs a 260 MHz ([GPU.md](GPU.md)). Pendente: desenhar (precisa do iOS) e subir o clock | P1 |
 | PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c`, `.troika_pm.c` | leitura (`troika_pm=N`) testada no aparelho ([ENERGIA.md](ENERGIA.md)) | P1 |
 | Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | anexa no aparelho; `GET` devolve 0 kHz ([FVP.md](FVP.md)) | P1 |
-| Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | lê no aparelho; correção do sensor 1 e parada a 85 °C não testadas ([TEMPERATURA.md](TEMPERATURA.md)) | P1 |
+| Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | sensores 0, 1 e 2 lidos no aparelho (o 1 já corrigido, [log](logs/2026-12-27-gpu-9-console.log)); a parada a 85 °C não foi exercitada ([TEMPERATURA.md](TEMPERATURA.md)) | P1 |
 | Medidor de bateria | S2MU106, 0x3B em i2c 0x13830000 | SM5713 | `drivers/power/hakios.battery.c/.cpp` | `hakios.s2mu106.c` (só leitura), não testado ([BATERIA.md](BATERIA.md)) | P1 |
 | Carga, USB-PD/MUIC | S2MU106 + S2MCS02 | SM5713 | nenhum | escrever | P2 |
 | Flip sem tearing | DPU vídeo | comando com TE | `drivers/gpu/hakios.exynos_dpu.c` | adaptado, compilado, não testado ([FLIP.md](FLIP.md)) | P2 |
@@ -31,7 +32,18 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | USB (log serial) | dwc3 0x13200000 | igual | `drivers/core/hakios.dwc3.c`, `.exynos_usb.c` | adaptado (`usb_gadget=`), não testado ([USB.md](USB.md)) | P2 |
 | RTC | SoC / S2MPU09 | igual | `drivers/power/hakios.s2mps18_rtc.c` | adaptar | P3 |
 | Lanterna, sensores, câmeras, digital (ET320), NFC, SAR (SX933x), microSD | | | parcial ou nenhum | escrever | P3 |
-| Modem, GNSS, FM | | | nenhum | fora do escopo | P3 |
+| Modem (rede celular) | | | nenhum | escrever, como última etapa do port | P4 |
+| GNSS, FM | | | nenhum | fora do escopo | P3 |
+
+## Ordem de trabalho (decidida em 2026-12-28)
+
+1. Log por USB ([USB.md](USB.md)): prioridade, porque facilita depurar o iOS.
+2. Armazenamento: medir a leitura, também com vários núcleos ([UFS.md](UFS.md)).
+3. Primeiro boot do iOS com **1 núcleo** (`cpus=1`), para ter menos variáveis se falhar. Passar a 7 depois.
+4. Depois do primeiro boot: carga, alto-falante, vibração, sensores, câmeras e digital.
+5. Por último: modem.
+
+A parada a 85 °C fica para conferir no uso real, acompanhando o log e a temperatura.
 
 ## Riscos antes do primeiro boot
 
