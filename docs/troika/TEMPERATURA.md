@@ -50,7 +50,7 @@ continuava armado). A parada usa o maior dos sensores, então não depende do ma
 | Camada | Estado |
 |---|---|
 | Software: 3 leituras seguidas (2 s cada) no limite ou acima devolvem ao loader | troika agora em **85 °C** (`tmu_stop=85`); nunca visto disparar |
-| Redução de clock | **não existe** |
+| Redução de clock | só da GPU, com `mali_gov=1` (`mali_gov_temp`, 75 °C) |
 | Hardware: trip do TMU | **armado** pelo firmware; limiar exato e efeito não testados |
 | Fim por tempo (`loader_return_after=120`) | ativo nos testes |
 
@@ -91,7 +91,9 @@ tempo limitado e permitir escolher o cluster (A53 ou A73). Sem isso não se pode
 4. O sensor que mais sobe em cada caso identifica o cluster.
 5. Segurar o power se a tela congelar ou o aparelho esquentar ao toque.
 
-## Redução de clock (não implementada)
+## Redução de clock (só a da CPU falta)
+
+A GPU já reduz o clock pela temperatura ([resultados](GPU-RESULTADOS.md)). A CPU continua sem redução.
 
 Ordem sugerida, cada passo dependendo do anterior:
 1. Depois do teste sob carga, saber quanto esquenta e em quanto tempo no clock que o bootloader deixa.
