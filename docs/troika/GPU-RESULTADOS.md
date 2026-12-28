@@ -10,3 +10,11 @@ Imagem `41aa58123e97a8e8fa72a6051123c59526d9978557dbf4ffa62a24c8b3599598` (2f7fb
 - PLL_G3D **enabled, stable, 260 MHz** (M 160, P 4, S 2); a G3D está na PLL.
 - Os registradores da GPU não foram lidos. A tabela deste chip pede 581,25 mV em 260 MHz
   ([TABELA-DVFS.md](TABELA-DVFS.md)); a tensão deixada pelo bootloader ainda não foi medida (teste 2).
+
+## Teste 2 (`mali=1 mali_acpm=1 acpm_soc=9610`), 23:10: passou
+Imagem `d54e6369aa5e525e456aa6f249bc67e7169be0f13f2a18ea94468f9e587bf13e` (fe508d4).
+[Log](logs/2026-12-27-gpu-2-console.log).
+
+- O APM respondeu pelo ACPM, sem plugin `fvp`.
+- **BUCK5 (vdd_g3d): CTRL 0x98, OUT 0x2d = 581 mV**, igual ao nível de 260 MHz da tabela deste chip.
+- Condições do teste 3 (domínio ligado, PLL estável) atendidas. O teste 3 ainda não rodou.
