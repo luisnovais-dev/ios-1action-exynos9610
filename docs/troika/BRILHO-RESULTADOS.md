@@ -10,3 +10,19 @@ Kernel do commit 6669e66, pela RAM.
 
 Código do bootloader 1638 de 2047; teto do driver 1228 (60 %). O chip é tratado como LM36923: o Android usa o driver
 `lm36923` ([BRILHO-CHIP.md](BRILHO-CHIP.md)), os registradores são coerentes e a escrita mudou o brilho.
+
+## No iOS (controle deslizante): imagem pronta, ainda não iniciada
+
+O caminho não precisou de código novo. O `libhakios.dylib` dos ramdisks atuais já leva a ponte
+(`userland/src/brightness_bridge.inc`): no `backboardd`, o `DisplayBrightness` vira a propriedade `brightness` (2 a 255)
+do serviço de tela `disp0`; o `MiniIOMobileFramebuffer` a entrega a `hakios_panel_brightness()`, onde o `lm36923` se
+registra com `lcd_bl=3`. Faltavam o kernel com o conserto dos pinos (commit `6669e66`) e o argumento. **Não** passar
+`brightness_bridge=` (troca para a ponte do `SpringBoard`, que escreve num `sysctl` que este aparelho não tem).
+
+Imagem de 2026-12-28, gerada no Mac a partir das partes da `xnu-troika-ios3-7n-toque.img` ([IMAGENS.md](IMAGENS.md)),
+com o kernel novo e `lcd_bl=3`: `xnu-troika-ios3-7n-toque-brilho.img` (33 124 352 bytes), SHA-256
+`ef088ead6f73029b23ef710cce219b0a154e3ed70490d26846af5ac28286ed03`.
+
+No log, esperar: `lm36923: gpm2 CON ... -> ...3`, `hakios: panel brightness: lm36923 registered`,
+`hakios: brightness: -[... setProperty:...] taken` e, ao mexer no controle (Central de Controle ou Ajustes, Tela e
+Brilho), `hakios: brightness X (N of 255) to the display: 0`. A tela deve escurecer e clarear.
