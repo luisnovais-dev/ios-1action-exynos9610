@@ -65,6 +65,31 @@ declarado é descobrir por que o pedido real de catálogo falha, antes de login,
 Isso é o dado mais útil para o troika: **ter Wi-Fi e HTTPS não basta**. A falha, nessa linhagem e nessa
 versão, está na camada de bag, Anisette e registro, antes de qualquer conta.
 
+### iDroid com iAuth: login e loja no aparelho, FairPlay ainda importado
+
+O [iDroid](https://github.com/tiann/iDroid) roda o userland do iOS 27.2.1 dentro de um aplicativo Android,
+sem root, e o pacote [iAuth](https://github.com/tiann/iauth) (GPL 3.0, versões de 25 a 28/12/2026) afirma
+login de Apple Account e iCloud com dois fatores direto nos Ajustes, catálogo, compra, download e
+instalação pela App Store, **sem Mac conectado**. Há vídeo público do login e relatos de usuários, além do
+README e do código. É a prova relatada mais forte de que as camadas 1 a 3 não precisam de dispositivo
+externo.
+
+Duas ressalvas importam para o troika. A primeira é o método: os downloads passam pelo endpoint da Mac App
+Store, para aplicativos universais compatíveis com Mac Apple Silicon, com reserva pelo canal do Apple
+Configurator para aplicativos só de iOS. Ou seja, o aparelho não se apresenta como iPhone; apresenta-se como
+Mac ou Configurator, que é o mesmo tipo de método do ios-hyper, só que sem o Mac físico. A segunda é o
+FairPlay: aplicativo cifrado instala, mas não abre sem autorização importada, um arquivo `.fpauth` exportado
+de um Mac Apple Silicon ou uma credencial de 16 bytes de um iPhone com jailbreak, da mesma conta que baixou
+o aplicativo. O próprio projeto diz que o iDroid não gera essa autorização sozinho. E o ambiente é outro:
+iOS 27.2.1 hospedado sobre Android, com injeção de tweaks, não XNU bare-metal em iOS 16.5.
+
+O mesmo padrão aparece nos outros dois relatos recentes. O NamiOS, port nativo de iOS 27.3 para Snapdragon,
+afirma login, iCloud Fotos e aplicativos da App Store instalando e rodando, mas o daemon de FairPlay dele
+usa uma chave de conta de 16 bytes do dono, fora do git, e o shim da loja se apresenta como Configurator
+com GUID sintético. Um aplicativo Android de loja para o iDroid baixa e descriptografa, mas exige importar
+a autorização `.fpauth` de um Mac Apple Silicon, dizendo com todas as letras que um Android não gera as
+chaves de autorização da conta sozinho.
+
 ### Os demais
 
 - Um port em runtime hospedado sobre Android relata catálogo navegável sem Apple ID, com requisições
@@ -91,8 +116,12 @@ versão, está na camada de bag, Anisette e registro, antes de qualquer conta.
 4. **Identidade sem SEP.** Não há certificado de fábrica nem UID de hardware. Nos projetos em que o login
    funciona, ele funciona gerando códigos próprios e apresentando-se como outro tipo de equipamento Apple,
    com risco de conta declarado pelo próprio projeto.
-5. **FairPlay.** Sem SEP, abrir aplicativo protegido depende, em todos os relatos, de enrollment vindo de
-   um Mac do próprio usuário. Nenhum projeto investigado tem FairPlay nativo funcionando em Android.
+5. **FairPlay.** Sem SEP, abrir aplicativo protegido depende, em todos os relatos, de autorização vinda de
+   um aparelho Apple do próprio usuário: enrollment de Mac, arquivo `.fpauth` de Mac Apple Silicon ou
+   credencial de 16 bytes de iPhone com jailbreak. Nenhum projeto investigado gera essa autorização no
+   próprio aparelho Android, e nenhum tem FairPlay nativo funcionando nele. Login, catálogo e download, ao
+   contrário, já foram relatados sem dispositivo externo, ao preço de o aparelho se apresentar como Mac ou
+   Configurator.
 6. **iCloud.** Login é a parte fácil no relato mais completo; sincronização não está pronta nem lá, e push
    depende de identidade importada.
 
