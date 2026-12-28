@@ -1,15 +1,18 @@
 # Log do kernel pela USB (serial CDC-ACM), lido no Mac
 
-Estado em 2026-12-28: **ainda não funciona**. No aparelho o passo 3 falha
-([USB-RESULTADOS.md](USB-RESULTADOS.md)); a correção abaixo **compila e não foi testada**. Desligado sem `usb_gadget=N`.
+Estado em 2026-12-28: **o passo 3 passa no aparelho** (teste D, [log](logs/2026-12-28-usbD-console.log):
+`2a: PMU +0x704 00000000 -> 00010003`, `3: reset done`, `DWC3 set up`). Passos 4 e 5 (enumerar e enviar o log) ainda
+não rodaram com a correção. Desligado sem `usb_gadget=N`.
 
-## A causa provável e o teste D
+**Próximo teste (E):** `usb_gadget=5`, com o cabo no computador que vai ler.
+
+## A causa e o teste D
 
 O driver escrevia o bit errado para tirar o PHY do isolamento. O kernel original do aparelho é compilado com
 `phy-exynos-usbdrd3.c` (`CONFIG_PHY_EXYNOS_USBDRD3=y`, lido no `boot_stock.img`), que usa o `pmu_mask = 0x3` do DT
 como máscara (**bits 0 e 1**) e liga também o **bit 16** (buffer do TCXO para o USB). Escrevíamos o bit 3, que lia de
-volta 0 (`2a: PMU +0x704 00000000 -> 00000000`): o PHY ficou isolado em todos os testes. Que isso explique o
-`SETTRANSFRESOURCE` sem resposta é hipótese até o teste.
+volta 0 (`2a: PMU +0x704 00000000 -> 00000000`): o PHY ficou isolado em todos os testes. Com os bits certos o `SETTRANSFRESOURCE`
+responde (teste D).
 
 O kernel do TWRP confirma o valor (log dele, com o driver original): `exynos_usbdrd_utmi_phy_isol val : 0x3 / mask :
 0x3`, `exynos_usbdrd_usb_txco_enable ... USB DEVCTRL reg 0x10003` (o PMU `0x704`) e `USB3.0 PHY is isolated`.
