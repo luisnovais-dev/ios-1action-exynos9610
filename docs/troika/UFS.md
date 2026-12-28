@@ -103,3 +103,9 @@ Argumentos, além dos do teste B:
 
 Não conferido no troika: se `ufs_native_slots` maior que 1 funciona (o padrão é 1), a escrita em si, e o
 `SYNCHRONIZE CACHE` no fim.
+
+## Resultado no aparelho (21:25 e 21:28): **A e B passaram, sem gravar nada**
+- A (`b8af0692…`): `step 1 done: looked, nothing changed` ([log](logs/2026-12-27-ufs-a-console.log)).
+- B (`3de2ec6d…`): descritores iguais aos do bootloader (0 de 8192 bytes), GPT certa, 42 partições, `userdata` com
+  29046503 blocos, `0 writes, 0 bytes written` ([log](logs/2026-12-27-ufs-b-console.log)).
+- Os logs publicados não têm o `ufs_native_ref_fnv`.
