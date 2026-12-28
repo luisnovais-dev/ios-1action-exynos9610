@@ -81,7 +81,7 @@ Entre no bootloader (`adb reboot bootloader`). Os passos marcados (fb) partem do
 
    Se você viu a imagem iniciar: `bash $I $O --execute confirm-ramboot`. Sem isso, `system` e `userdata`
    recusam rodar. Se não iniciar, segure o power para reiniciar; nada foi gravado.
-4. **Volumes.** Sistema: `system.apfs` de `core/userland/build.sh` (até 3 GiB; a do A50 tem 2,5 GB,
+4. **Volumes** (comandos e tamanhos em [IMAGENS.md](IMAGENS.md)). Sistema: `system.apfs` de `core/userland/build.sh` (até 3 GiB; a do A50 tem 2,5 GB,
    **A VERIFICAR**). Dados: `python3 core/tools/mkdatavol.py --userdata BLOCOS dados/`.
    Imagem final, com o sistema nos argumentos de boot, e o manifesto completo:
 
