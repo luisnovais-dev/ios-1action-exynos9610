@@ -208,6 +208,38 @@ sincronização e push. Testado no computador contra os formatos de falha do S9+
 (`core/tools/store-diagnose-test.py`); ainda não rodou sobre log do troika, porque Wi-Fi dentro do iOS e
 `/var` persistente são pré-requisitos anteriores e estão em branches da fila de testes.
 
+## Pontos de costura no iOS 16.5, pelo que o upstream já mediu
+
+Levantamento de 2026-12-28 a partir das notas do próprio fork, `core/docs/ru/notes.md`, que registram
+sessões reais da App Store nesta linhagem. É o mapa de onde a identidade precisa ser servida, sem precisar
+redescobrir no escuro:
+
+- A App Store abre e desenha a interface sem Apple ID, e o bag responde 200 por Wi-Fi. O conteúdo da aba
+  Hoje não vem porque o pedido de conteúdo exige assinatura FairPlay: `com.apple.fairplayd.H2` morre na
+  hora, 26 vezes numa sessão, com saída limpa, antes de registrar o serviço, e a conexão XPC cai no meio.
+  Ou seja, na nossa versão o primeiro muro do catálogo é o daemon de assinatura ausente, não a rede nem o
+  bag. Segurar esse daemon vivo, ou responder no lugar dele, é a primeira costura.
+- `appstored`, `itunesstored`, `installcoordinationd`, `amsaccountsd` e `accountsd` existem na imagem e
+  trabalham; `amsaccountsd` responde cookies ao `appstored`. A vitrine, porém, não se entrega de fora do
+  processo: o experimento anterior do upstream precisou injetar dentro do `appstored` para a vitrine ser
+  respondida, e mesmo assim o pedido do bag não virava transporte. A costura da loja é dentro do processo,
+  como no desenho de hooks do iAuth, e aqui o mecanismo de injeção já existe no userland do fork.
+- O login esbarra na ativação: `mobileactivationd` não cria a chave do aparelho sem Secure Enclave, então
+  não há registro de ativação nem certificado, `apsd` não recebe token de push e `akd` não faz check-in,
+  embora já fale com o servidor de autenticação pela rede. A identidade inventada pelo loader é coerente e
+  estável, mas os nós de Secure Enclave simplesmente não são publicados. A costura do login é servir a
+  identidade sintética persistente, da etapa anterior, onde hoje se lê a inventada, e não travar esperando
+  ativação e push que não vêm.
+- `apsd` é o serviço mais procurado pelos daemons de conta; mantê-lo de pé, mesmo sem token, já foi feito
+  no upstream e destrava o restante da camada de conta. Push de verdade continua dependendo de identidade
+  própria, como no desenho de identidade APNs local do AppleAuthStore, ainda sem prova em aparelho.
+
+A terceira etapa implementada nesta branch é o esqueleto do daemon: `core/tools/store-bridged.py` serve,
+só em loopback, saúde, identidade redigida e estado das camadas a partir do estado da etapa anterior, sem
+servir segredo nenhum e sem escrever nada. Testado no computador em `core/tools/store-bridged-test.py`.
+Provisionar as camadas atrás dessa superfície, códigos de login, sessão da loja, qualificação do iCloud e
+autorização importada do M1 do mantenedor, é trabalho no aparelho, depois dos pré-requisitos da fila.
+
 ## Como reaproveitar sem copiar
 
 Decisão do mantenedor, 2026-12-28: inspirar-se nos projetos existentes e fazer similar, mas não igual,
