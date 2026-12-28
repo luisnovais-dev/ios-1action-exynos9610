@@ -1,0 +1,5 @@
+hx83112a: step 2: iOS's screen off and on reach the backlight and the panel
+memory 3594 MB, page size 16384, 7 cpu
+  /private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots
+mali: dvfs: on: 10 levels up to 1053 MHz, floor 260 MHz, 338 MHz while frames come, down from 75 C (60.0 C now)
+com.apple.xpc.launchd|2026-12-28 17:41:06.076866 <Notice>: boot-args = debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g5a8618f8-dirty loader_return_after=36000 epoch=1798490463 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=

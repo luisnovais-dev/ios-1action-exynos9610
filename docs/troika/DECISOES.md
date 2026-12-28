@@ -46,8 +46,8 @@ psci_low=0xDA400000`, com vigia); **8** (`bootcpu=0`, sem vigia) só se os 7 fic
 ## Decisões de 2026-12-28
 
 - O objetivo é um aparelho utilizável, com fluidez.
-- O XNU vai morar em `boot_b`; iniciar pela RAM continua sendo o caminho de teste. A gravação ainda não funcionou
-  ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b-falhou)).
+- O XNU vai morar em `boot_b`; iniciar pela RAM continua sendo o caminho de teste. Gravado e iniciado em 2026-12-28
+  ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)).
 - O 8º núcleo não está descartado; a vigia sem ocupar núcleo é o watchdog de hardware.
 - Imagem completa: GPU até 1053 MHz, bloqueio em 30 s, volta ao fastboot após 600 min.
 

@@ -63,4 +63,4 @@ Os branches `claude/*` foram juntados à `main` em 2026-12-28. Ficam fora, por d
 `investigacao/fairplay-appstore` e `investigacao/watchdog-hardware`.
 
 Falta testar: sono com núcleos desligados (`syssleep=1`, acordar por power e por alarme) e consumo; Bluetooth no iOS;
-áudio, vibração e lanterna; sensores e câmeras; Metal; a imagem completa em uso longo; gravação no `boot_b`.
+áudio, vibração e lanterna; sensores e câmeras; Metal; a imagem completa em uso longo; ligar do zero pelo `boot_b`.

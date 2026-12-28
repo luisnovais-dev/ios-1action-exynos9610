@@ -27,13 +27,25 @@ carga. A temperatura da bateria não é vigiada.
 
 A data (`epoch=`) é a de quando a imagem foi montada: gravada numa partição, o relógio volta a ela a cada boot.
 
-## Gravação no `boot_b` falhou
+## Gravação no `boot_b`
 
-2026-12-28, de um Mac (fastboot 37.0.3). O `vbmeta_b` com a verificação desativada gravou com `OKAY`. O
-`fastboot flash boot_b` com a imagem de 40 923 136 bytes falhou duas vezes: `Sending` com `OKAY` e
-`Writing 'boot_b' FAILED (usb_read failed with status e00002ed)`; o bootloader passou a informar
-`reason: Last time flashing failed`. Depois da primeira, `fastboot reboot` não iniciou o XNU. **O conteúdo do `boot_b`
-é desconhecido** e não deve ser usado; `fastboot boot` e o TWRP do `boot_a` são os caminhos.
+2026-12-28, de um Mac (fastboot 37.0.3), com o `vbmeta_b` gravado antes com a verificação desativada
+(`fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta_stock.img`).
 
-Hipótese não testada: as imagens que já gravaram neste aparelho têm 64 MB (o tamanho da partição) e rodapé AVB, e a
-nossa não tem nenhum dos dois.
+| Imagem | Resultado |
+|---|---|
+| 40 923 136 bytes, sem rodapé AVB | falhou 2 vezes: `Writing 'boot_b' FAILED (usb_read failed with status e00002ed)`, `reason: Last time flashing failed` |
+| completada a 64 MB, com rodapé AVB (SHA-256 `97974aa3…`) | `Sending` e `Writing` com `OKAY` na primeira tentativa |
+
+**O aparelho iniciou pela partição** (`fastboot reboot`): a porta USB apareceu em 8 s, com `memory 3594 MB, 7 cpu`,
+`/private/var` de `userdata` e o governador da GPU ligado ([trecho do log](logs/2026-12-28-boot-b-usb.log)). O
+mantenedor informou o boot completo.
+
+A imagem de 64 MB é a de 41 MB, zeros até o fim da partição, o bloco `vbmeta` copiado do rodapé do `boot_stock.img`
+logo depois do conteúdo e, nos últimos 64 bytes, o rodapé `AVBf` apontando para ele. O hash desse bloco não é o da
+nossa imagem: só serve com o aparelho desbloqueado e a verificação desativada. O que o bootloader exige (tamanho,
+rodapé ou os dois) não foi separado.
+
+**Não conferido:** ligar o aparelho do zero, sem cabo e sem computador; quantas vezes o bootloader aceita um slot que
+nunca se declara bem-sucedido (se o slot voltar para `a`, `fastboot set_active b`). Para voltar ao estado anterior:
+`fastboot flash boot_b boot_b_twrp_magisk.img`.
