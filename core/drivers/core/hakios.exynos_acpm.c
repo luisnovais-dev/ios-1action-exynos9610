@@ -209,6 +209,7 @@ drain(struct channel *c, uint32_t id)
 #ifdef HAKIOS_TROIKA_PM
 extern int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
 extern void hakios_troika_pm_start(void);
+extern void hakios_troika_cpu_start(void);
 void hakios_acpm_troika_fvp(void);
 int hakios_acpm_fvp_attached(void);
 static int fvp_attached;        /* the plugin is attached: the gate lets DVFS GETs through */
@@ -975,6 +976,7 @@ hakios_exynos_dvfs_start(void)
 #ifdef HAKIOS_TROIKA_PM
 	/* the troika: none of what follows (other phones' rates and voltages), only its own reads */
 	hakios_troika_pm_start();
+	hakios_troika_cpu_start();
 	return;
 #endif
 	static const struct { const char *arg, *name; uint32_t index; } doms[] = {

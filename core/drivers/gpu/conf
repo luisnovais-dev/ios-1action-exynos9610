@@ -48,6 +48,13 @@ driver EA8076
 	help    the Galaxy A50's panel brightness: DCS 51 to the EA8076 through DSIM0's command FIFO, Samsung's table of
 	help    levels (ea8076=1; iOS's brightness through hakios_panel_brightness())
 
+driver HX83112A
+	file    bsd/dev/hakios.hx83112a.c
+	requires LM36923
+	default n
+	help    the Motorola One Action's screen off and on as iOS asks: the backlight (hx83112a=1), and the HX83112A panel
+	help    put to sleep through DSIM0 as well (hx83112a=2)
+
 driver LM36923
 	file    bsd/dev/hakios.lm36923.c
 	requires EXYNOS_HSI2C

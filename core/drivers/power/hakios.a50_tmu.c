@@ -187,7 +187,8 @@ tmu_thread(__unused void *arg, __unused wait_result_t wr)
 		}
 		tick++;
 		if (steps >= 3 && max_mc >= (int)stop_c * 1000) {
-			if (++strikes >= 3) {
+			/* 3 readings in a row, and never less than 1.5 s of them (a fast tmu_poll=) */
+			if (++strikes >= 3 && strikes * poll_ms >= 1500) {
 				say("a50_tmu: TOO HOT (%d.%d degrees at or over %u): handing the phone back to the loader\n", max_mc / 1000, max_mc / 100 % 10, stop_c);
 				loader_return();
 			}
@@ -207,7 +208,11 @@ a50_tmu_init(void)
 	if (!PE_parse_boot_argn("tmu9610", &steps, sizeof(steps)) || steps == 0) {
 		return;
 	}
-	if (PE_parse_boot_argn("tmu_poll", &value, sizeof(value)) && value >= 500 && value <= 60000) {
+	/* the troika's CPU governor (hakios.troika_cpu.c, troika_cpu=4) acts on this reading: 2 s old is too old for it */
+	if (PE_parse_boot_argn("troika_cpu", &value, sizeof(value)) && value == 4) {
+		poll_ms = 100;
+	}
+	if (PE_parse_boot_argn("tmu_poll", &value, sizeof(value)) && value >= 100 && value <= 60000) {
 		poll_ms = value;
 	}
 	if (PE_parse_boot_argn("tmu_log", &value, sizeof(value)) && value >= 1 && value <= 3600) {

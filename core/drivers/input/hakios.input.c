@@ -3,6 +3,7 @@
  */
 #include <kern/clock.h>
 #include <kern/locks.h>
+#include <kern/thread.h>
 #include <kern/thread_call.h>
 #include <libkern/libkern.h>
 #include <miscfs/devfs/devfs.h>
@@ -117,6 +118,67 @@ count_fingers(uint32_t type, uint32_t finger)
 	}
 }
 
+/*
+ * Auto-lock (boot-arg autolock=SECONDS; off without it). SpringBoard's own idle timer never fires here (its active timer
+ * is SBDisabledIdleTimer: README.md), so the kernel does it: with the screen on and nothing posted to the queue for that
+ * long, one press of the lock button, as the side button would give it. Once, until something is touched or pressed or the
+ * screen comes on again: a press iOS ignored must not be followed by another, which would toggle the screen. It knows
+ * nothing of video or calls: they are locked too.
+ */
+static volatile uint64_t last_activity;
+
+static void
+autolock_thread(void *parameter, __unused wait_result_t result)
+{
+	uint64_t idle;
+	bool armed = true, was_on = true;
+	uint64_t seen = 0;
+
+	nanoseconds_to_absolutetime((uint64_t)(uintptr_t)parameter * NSEC_PER_SEC, &idle);
+	last_activity = mach_absolute_time();
+	for (;;) {
+		bool on = hakios_panel_is_on();
+
+		if (on && !was_on) {
+			last_activity = mach_absolute_time();
+		}
+		was_on = on;
+		if (last_activity != seen) {
+			seen = last_activity;
+			armed = true;
+		}
+		if (on && armed && mach_absolute_time() - seen >= idle) {
+			char line[80];
+
+			snprintf(line, sizeof(line), "autolock: idle for %u s: the lock button pressed\n",
+			    (unsigned)(uintptr_t)parameter);
+			loader_log_line(line);
+			printf("%s", line);
+			armed = false;
+			hakios_touch_post(HAKIOS_BUTTON_DOWN, HAKIOS_BUTTON_LOCK, 0, 0);
+			delay_for_interval(100, NSEC_PER_MSEC);
+			hakios_touch_post(HAKIOS_BUTTON_UP, HAKIOS_BUTTON_LOCK, 0, 0);
+			seen = last_activity;   /* its own press is not somebody's */
+		}
+		delay_for_interval(500, NSEC_PER_MSEC);
+	}
+}
+
+static void
+autolock_start(void)
+{
+	uint32_t seconds = 0;
+	thread_t thread;
+
+	if (!PE_parse_boot_argn("autolock", &seconds, sizeof(seconds)) || seconds == 0) {
+		return;
+	}
+	seconds = seconds < 5 ? 5 : seconds > 3600 ? 3600 : seconds;
+	if (kernel_thread_start(autolock_thread, (void *)(uintptr_t)seconds, &thread) == KERN_SUCCESS) {
+		thread_deallocate(thread);
+	}
+}
+
 static void
 touch_post(uint32_t type, uint32_t finger, uint32_t x, uint32_t y, bool from_driver, uint64_t when)
 {
@@ -126,6 +188,7 @@ touch_post(uint32_t type, uint32_t finger, uint32_t x, uint32_t y, bool from_dri
 	t = hakios_touch_queue_slot(touch_queue, TOUCH_QUEUE, &touch_head, &touch_tail,
 	    type, finger, touch_coalesce, &touch_coalesced);
 	t->time = when != 0 ? when : mach_absolute_time();
+	last_activity = mach_absolute_time();
 	if (latency_lines()) {
 		uint64_t ns;
 
@@ -256,6 +319,8 @@ hakios_input_init(void)
 	hakios_s6e3ha8_init();
 	hakios_ea8076_init();
 	hakios_lm36923_init();
+	hakios_hx83112a_init();
+	autolock_start();
 	hakios_s2mpb02_torch_init();
 	hakios_exynos_abox_init();
 	hakios_battery_init();

@@ -72,6 +72,7 @@ APFS_WRITE_LEN	arg	apfs_write_len	Storage and APFS	k	hakios.apfs_check.c	how man
 APFS_WRITE_PATH	arg	apfs_write_path	Storage and APFS	k	hakios.apfs_check.c	the file in it, by path from the volume's root
 APPLOG	arg	applog	CPU, memory and boot	k	(patch)	
 APPLOG_NAME	arg	applog_name	CPU, memory and boot	k	(patch)	
+AUTOLOCK	arg	autolock	Touch and buttons	k	hakios.input.c	
 AUTOUNLOCK	arg	autounlock	User space	u	inject_sb.c	
 AVF_EXIT	arg	avf_exit	User space	k	1001-avf-psci-system-off.patch	
 BACKLIGHT	arg	backlight	GPU and display	k	hakios.backlight.cpp	
@@ -256,6 +257,7 @@ HIMAX_PRI	arg	himax_pri	User space	k	hakios.himax_tp.c
 HIMAX_SCALE	arg	himax_scale	User space	k	hakios.himax_tp.c	
 HIMAX_STEPS	arg	himax_steps	User space	k	hakios.himax_tp.c	
 HIMAX_TRACE	arg	himax_trace	User space	k	hakios.himax_tp.c	
+HX83112A	arg	hx83112a	User space	k	hakios.hx83112a.c	
 IMMEDIATE_NMI	arg	immediate_NMI	User space	k	1509-m3-diag-and-pan-off.patch	
 IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all, as the kernel was before this driver
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	

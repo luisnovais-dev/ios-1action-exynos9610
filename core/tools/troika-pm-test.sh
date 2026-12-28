@@ -9,8 +9,13 @@ cat > "$T/pexpert/pexpert.h" <<'H'
 #include <stdbool.h>
 #include <stdint.h>
 typedef uintptr_t vm_offset_t, vm_size_t;
+#include <sys/cdefs.h>
+#ifndef __printflike
 #define __printflike(a, b) __attribute__((format(printf, a, b)))
+#endif
+#ifndef __unused
 #define __unused __attribute__((unused))
+#endif
 bool PE_parse_boot_argn(const char *, void *, int);
 H
 : > "$T/kern/clock.h"
