@@ -9,6 +9,8 @@ GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho
 
 ## Depois
 
+**Pendência de segurança, adiada em 2026-12-28:** ler e vigiar a temperatura da bateria ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)).
+
 1. Modem: rede celular, chamadas, SMS, dados e o GPS do modem.
 2. Espaço real do aparelho mostrado pelo iOS; depois, espaço por aplicativo (depende do `/var` persistente).
 3. Por último: digital (ET320) e NFC.

@@ -65,3 +65,17 @@ não escrever nada. O que acontece sem o watchdog limpo e fora da faixa de tempe
   aparelho estava no fastboot, antes dos 600 s. O mantenedor confirmou que ele **reiniciou sozinho**, sem tocar em
   botão. O log desse boot não foi lido; a causa não se sabe (um boot só, não repetido).
 - A temperatura da bateria não é lida por nenhum software nosso.
+
+## Pendência: temperatura da bateria (adiada)
+
+Decisão do mantenedor em 2026-12-28: **implementar depois**. Até lá, **nenhum software nosso lê nem vigia a
+temperatura da bateria**, acordado ou dormindo, e não se sabe o que o carregador faz sozinho se ela esquentar.
+Não deixar o aparelho carregando no iOS sem alguém por perto.
+
+Quando for feito, nesta ordem:
+
+1. Ler o termistor (ADC do SoC, canal 1), só leitura, e conferir no aparelho.
+2. Avisar acima de 45 °C e encerrar a execução do iOS aos 60 °C (isso não garante que a carga pare).
+3. Só com autorização à parte, e com os valores ditos antes, reduzir ou cortar a carga escrevendo no carregador.
+
+Um vigia por software não roda com o aparelho dormindo.
