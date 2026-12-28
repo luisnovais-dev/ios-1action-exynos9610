@@ -49,10 +49,10 @@ for a in tmu9610=3 tmu_stop=85; do
 done
 case " $ARGS " in *" hello_wait="*) ;; *) ARGS="hello_wait=90 $ARGS" ;; esac
 ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 $ARGS"
-# XNU keeps 608 characters of command line (BOOT_LINE_LENGTH), after the loader's own (debug, rd, hakios_kver: about 90):
+# XNU keeps 1024 characters of command line (BOOT_LINE_LENGTH), after the loader's own (debug, rd, hakios_kver: about 90):
 # what does not fit is cut off without a word, and the last arguments are the ones given here
 CMDLINE="loader_return_after=$SECS epoch=$(date +%s) $ARGS"
-[ ${#CMDLINE} -le 510 ] || { echo "mkimage.sh: the command line has ${#CMDLINE} characters, over 510: XNU would cut its end" >&2; exit 1; }
+[ ${#CMDLINE} -le 920 ] || { echo "mkimage.sh: the command line has ${#CMDLINE} characters, over 920: XNU would cut its end" >&2; exit 1; }
 P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
 trap 'rm -f "$P"' EXIT
 python3 xnuloader/mkpayload.py -o "$P" loader.efi="$L" kernel="$K" ramdisk="$RD" \

@@ -463,6 +463,8 @@ SYSSLEEP	arg	syssleep	CPU, memory and boot	k	(patch)
 SYSTEM_APFS	arg	system_apfs	User space	u	init.c	the root is to be the big system image (userland/system.apfs, a RAM boot's md0) on /dev/DEV, read
 SYSTRACE	arg	systrace	CPU, memory and boot	k	(patch),user_exception_trace.c	
 SYSTRACE_NAME	arg	systrace_name	CPU, memory and boot	k	(patch)	
+TCAM	arg	tcam	User space	k	hakios.troika_cam.c	read only: the pins of the four sensors and the clocks' registers
+TCAM_MASK	arg	tcam_mask	User space	k	hakios.troika_cam.c	
 TFA9872	arg	tfa9872	User space	k	hakios.tfa9872.c	
 THERMAL_LOG	arg	thermal_log	Chip, thermal and PMIC	k	hakios.thermal.c	a summary line this often (0: only on a rise; 60)
 THERMAL_TM0	arg	thermal_tm0	Chip, thermal and PMIC	k	hakios.thermal.c	
@@ -486,9 +488,21 @@ TOUCH_LAT	arg	touch_lat	GPU and display	ku	MiniIOMobileFramebuffer.cpp,eagl.c,ha
 TOUCH_POLL_US	arg	touch_poll_us	Touch and buttons	k	hakios.goodix.c	
 TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports twice as often (Xiaomi's game mode; 240 otherwise)
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
+TROIKA_CPU	arg	troika_cpu	User space	k	hakios.a50_tmu.c,hakios.troika_cpu.c	meter only, nothing written: every troika_cpu_ms (5000) one line with each core's clock as measured on
+TROIKA_CPU_BIG	arg	troika_cpu_big	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_CORES	arg	troika_cpu_cores	User space	k	hakios.troika_cpu.c	only those kernel processors compute (0x11: cpu0, an A73, and cpu4, an A53)
+TROIKA_CPU_LIT	arg	troika_cpu_lit	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_MS	arg	troika_cpu_ms	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_SLEEP	arg	troika_cpu_sleep	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_STEP	arg	troika_cpu_step	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_STEP_S	arg	troika_cpu_step_s	User space	k	hakios.troika_cpu.c	
+TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c	
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
-TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_pm.c	
+TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_cpu.c,hakios.troika_pm.c	
 TROIKA_SND	arg	troika_snd	User space	k	hakios.troika_snd.c	
+TSENS	arg	tsens	User space	k	hakios.troika_sensors.c	
+TSENS_FORCE	arg	tsens_force	User space	k	hakios.troika_sensors.c	go on although the hub seems to be running
+TSENS_NEAR	arg	tsens_near	User space	k	hakios.troika_sensors.c	
 UCACHE_TRAP	arg	ucache_trap	User space	k	1511-m3-user-cache-pou.patch	
 UFS_BENCH	arg	ufs_bench	Storage and APFS	k	hakios.ufs.c	what one request through the loader costs, by size
 UFS_CHECK	arg	ufs_check	Storage and APFS	k	hakios.ufs.c	
