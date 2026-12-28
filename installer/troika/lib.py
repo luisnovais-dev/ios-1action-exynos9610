@@ -95,8 +95,8 @@ def check_boot(path, disk_write=False):
         if key in A50_DRIVER_ARGS and value != "0":
             die(f"{path}: argumento {arg} é de driver do A50; no troika aciona pinos errados")
     if not disk_write and any(a.startswith("ufs_native_write=") for a in args):
-        die(f"{path}: o XNU gravaria no disco (ufs_native_write) e as listas de proteção do driver são da "
-            "Samsung. Use ufs_native_ro=1, ou --allow-disk-write depois de corrigir o driver")
+        die(f"{path}: o XNU gravaria no disco (ufs_native_write) e a escrita ainda não foi "
+            "testada no aparelho (docs/troika/UFS.md). Use ufs_native_ro=1, ou --allow-disk-write")
 
 
 def manifest_read(path):

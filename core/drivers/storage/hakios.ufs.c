@@ -82,6 +82,7 @@
 #include <sys/sysctl.h>
 #include <sys/uio.h>
 #include <sys/hakios.input.h>
+#include <sys/hakios.ufs_guard.h>
 #include <libkern/crc.h>
 #include <stdarg.h>
 #include <vm/memory_types.h>
@@ -1897,32 +1898,6 @@ SYSCTL_QUAD(_kern_hakios, OID_AUTO, ufs_native_fallbacks, CTLFLAG_RD | CTLFLAG_L
 
 /* ---- own mode (ufs_native=4): the GPTs read here, one partition that takes writes ---- */
 
-/*
- * Never written, whatever ufs_native_write= says. The Galaxy S9's: EFS (the IMEI and the radio's
- * calibration: losing it is permanent), SEC_EFS, BOOT, RECOVERY, PARAM -- and with them, as a
- * precaution, the other partitions of a Samsung phone's boot chain and device-unique data. The
- * POCO's: its modem file systems, persist and the boot chain's images. Compared without case; a
- * slot suffix (_a, _b) does not make a name another. Any name with "efs" in it is refused too.
- */
-static const char *const ufs_never_written[] = {
-	"EFS", "SEC_EFS", "CPEFS", "BOOT", "RECOVERY", "PARAM", "UP_PARAM", "BOTA0", "BOTA1", "RADIO", "CP_DEBUG",
-	"PERSISTENT", "STEADY", "KEYSTORAGE", "KEYREFUGE", "DNT", "NAD_REFER", "DQMDBG", "VBMETA", "DTBO", "DTB",
-	"modemst1", "modemst2", "fsg", "fsc", "persist", "modem", "xbl", "xbl_config", "abl", "aop", "tz", "hyp",
-	"devcfg", "keymaster", "cmnlib", "cmnlib64", "qupfw", "uefisecapp", "imagefv", "shrm", "cpucp", "vendor_boot",
-	"init_boot", "vbmeta_system", "frp", "devinfo", "secdata", "logdump",
-};
-
-static bool
-ufs_name_is(const char *name, const char *ref)
-{
-	size_t n = strlen(ref);
-
-	if (strncasecmp(name, ref, n) != 0) {
-		return false;
-	}
-	return name[n] == 0 || (name[n] == '_' && (name[n + 1] == 'a' || name[n + 1] == 'b') && name[n + 2] == 0);
-}
-
 /* why the partition may not take writes; NULL: it may */
 static const char *
 ufs_own_unwritable(uint32_t part)
@@ -1930,15 +1905,8 @@ ufs_own_unwritable(uint32_t part)
 	const char *name = (const char *)ufs_page->part[part].name;
 	const struct ufshc_unit *u = ufshc_unit((uint8_t)ufs_page->part[part].unit);
 
-	for (unsigned i = 0; i < sizeof(ufs_never_written) / sizeof(ufs_never_written[0]); i++) {
-		if (ufs_name_is(name, ufs_never_written[i])) {
-			return "it is one that is never written";
-		}
-	}
-	for (const char *c = name; *c != 0; c++) {
-		if (strncasecmp(c, "efs", 3) == 0) {
-			return "its name has \"efs\" in it";
-		}
+	if (ufs_name_write_refusal(name) != NULL) {
+		return ufs_name_write_refusal(name);
 	}
 	if (ufs_page->part[part].flags & BLOCK_PART_UNIT) {
 		return "it is a whole logical unit";
@@ -2305,6 +2273,16 @@ ufs_own_init(uint32_t mode)
 	char wname[40] = "";
 	uint32_t test = 0, made, units = 0;
 
+	/*
+	 * Writing is off unless ufs_native_write= names a partition, and ufs_native_ro=1 keeps it off whatever it says.
+	 * Said to the controller's whitelist before it takes anything: then no data goes to the device at all.
+	 */
+	PE_parse_boot_arg_str("ufs_native_write", wname, sizeof(wname));
+	if (ufs_nufs_ro || wname[0] == 0) {
+		ufshc_force_ro();
+		printf("ufs: own: READ ONLY (%s)\n", ufs_nufs_ro ? "ufs_native_ro=1" : "no ufs_native_write=");
+		wname[0] = 0;
+	}
 	if (!ufshc_own_probe()) {
 		if (ufshc_own_stopped()) {
 			printf("ufs: own: stopped at the step ufs_native_step= asked for: no storage from it in this run\n");
@@ -2356,7 +2334,7 @@ ufs_own_init(uint32_t mode)
 	}
 
 	/* ufs_native_write=NAME: own mode: the one partition that takes writes, through /dev/rufs_NAME (never EFS, BOOT, PARAM ...) */
-	if (PE_parse_boot_arg_str("ufs_native_write", wname, sizeof(wname)) && wname[0] != 0) {
+	if (wname[0] != 0) {
 		uint32_t part = ufs_entry(wname);
 		const char *why = part == BLOCK_MAX_PARTS ? "there is no partition of that name" : ufs_own_unwritable(part);
 
@@ -2592,33 +2570,6 @@ nufs_summary_thread(__unused void *arg, __unused wait_result_t wr)
 		IOSleep(30 * 1000);
 		hakios_ufs_summary("every 30 s", HAKIOS_UFS_SAY_LOG | HAKIOS_UFS_SAY_PRINTF);
 	}
-}
-
-/* The partitions that are never written, whatever is asked (and ufs_never_written's besides) */
-static const char *const ufs_nufs_protected[] = {
-	"EFS", "SEC_EFS", "CPEFS", "RADIO", "CP_DEBUG", "PERSISTENT", "KEYSTORAGE", "PARAM", "UP_PARAM", "STEADY",
-	"BOTA0", "BOTA1", "BOTA2", "DTB", "DTBO", "BOOT", "RECOVERY", "NAD_REFER", "OMR", "HIDDEN",
-};
-
-static bool
-ufs_nufs_is_protected(const char *name)
-{
-	for (unsigned i = 0; i < sizeof(ufs_nufs_protected) / sizeof(ufs_nufs_protected[0]); i++) {
-		if (ufs_name_is(name, ufs_nufs_protected[i])) {
-			return true;
-		}
-	}
-	for (unsigned i = 0; i < sizeof(ufs_never_written) / sizeof(ufs_never_written[0]); i++) {
-		if (ufs_name_is(name, ufs_never_written[i])) {
-			return true;
-		}
-	}
-	for (const char *c = name; *c != 0; c++) {
-		if (strncasecmp(c, "efs", 3) == 0) {
-			return true;
-		}
-	}
-	return false;
 }
 
 #define NUFS_HEAD_MAX      64u                  /* blocks of a unit's head kept: MBR, header, table */
@@ -3024,7 +2975,7 @@ nufs_fences(int data_unit_lun)
 	for (uint32_t i = 0; i < ufs_parts; i++) {
 		volatile struct loader_block_part *e = &ufs_page->part[i];
 
-		if ((e->flags & BLOCK_PART_UNIT) || ufs_lun[i] == 0xff || !ufs_nufs_is_protected((const char *)e->name)) {
+		if ((e->flags & BLOCK_PART_UNIT) || ufs_lun[i] == 0xff || !ufs_name_is_protected((const char *)e->name)) {
 			continue;
 		}
 		all &= ufshc_deny(ufs_lun[i], e->start_lba, e->blocks, (const char *)e->name) == 0;
@@ -3047,7 +2998,7 @@ nufs_fences(int data_unit_lun)
 	for (uint32_t i = 0; i < ufs_parts; i++) {
 		volatile struct loader_block_part *e = &ufs_page->part[i];
 
-		if ((e->flags & BLOCK_PART_UNIT) == 0 && ufs_lun[i] != 0xff && ufs_nufs_is_protected((const char *)e->name)) {
+		if ((e->flags & BLOCK_PART_UNIT) == 0 && ufs_lun[i] != 0xff && ufs_name_is_protected((const char *)e->name)) {
 			nufs_say("ufs: nufs: protected: %-12s LUN %u blocks %llu..%llu\n", (const char *)e->name, ufs_lun[i],
 			    e->start_lba, e->start_lba + e->blocks - 1);
 		}
@@ -3096,7 +3047,7 @@ nufs_prove_fences(int data_unit_lun, bool window)
 		if (why0 == NULL || why1 == NULL) {
 			nufs_say("ufs: nufs: fence test: a write into %s WOULD PASS\n", (const char *)e->name);
 			right = false;
-		} else if (ufs_nufs_is_protected((const char *)e->name)) {
+		} else if (ufs_name_is_protected((const char *)e->name)) {
 			nufs_say("ufs: nufs: fence test: %s refused (%s)\n", (const char *)e->name, why0);
 		}
 	}
