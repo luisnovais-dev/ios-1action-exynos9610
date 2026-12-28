@@ -131,9 +131,30 @@ de bateria não foi medida.
 
 Não provado: uso longo, jogo, consumo de bateria, aparelho na capa ou carregando.
 
+## Clock por carga (`troika_cpu=4 troika_pm_write=1`)
+
+A cada 100 ms cada cluster segue a carga do seu núcleo mais ocupado (sobe na hora; desce um degrau após meio segundo
+de folga), sob um teto que segue o sensor mais quente: um degrau a menos a cada 300 ms a partir de 75 °C
+(`troika_cpu_temp=`), no máximo 1898/1638 a partir de 80 e os clocks do boot a partir de 83. O `tmu_poll` passa a 100 ms
+e a parada a 85 °C exige pelo menos 1,5 s de leituras. `troika_cpu_sleep=1` vale aqui também. Teto padrão: **2314/1950**
+(`troika_cpu_big=`, `troika_cpu_lit=`).
+
+A fvmap dá a mesma tensão (1181,25 mV) a 2314, 2496, 2600 e 2704 MHz: acima de 2314 o clock sobe sem a tensão subir.
+
+| Teste | Teto | Resultado |
+|---|---|---|
+| Estresse, 7 núcleos a 100% por cerca de 7 min ([log](logs/2026-12-28-cpu-gov-estresse.log)) | 2600/2054 | sem erro; pico de 80 °C no início, depois 67 a 75 °C alternando entre 1456 e 1768 MHz |
+| iOS ([log](logs/2026-12-28-cpu-gov-ios-2600-queda1.log)) | 2600/2054 | **o `launchd` morreu (SIGBUS)** 3 s após ligar; o aparelho reiniciou sozinho |
+| iOS, mesma imagem ([log](logs/2026-12-28-cpu-gov-ios-2600-queda2.log)) | 2600/2054 | a mesma queda após cerca de 4 min, com os A73 quase sempre em 2496 e 2600 |
+| iOS ([log](logs/2026-12-28-cpu-gov-ios-2314.log)) | 2314/1950, 300 µs para a tensão | sem queda; CPU por quadro 19,6 ms (hoje 27,9: -30%), 18 quadros/s, pico de 81 °C |
+
+Uma execução de cada, de poucos minutos. No iOS os A53 quase não saíram de 1053 MHz: a carga fica nos A73. A escalada
+com 2 núcleos passou em 2600 porque só fazia contas inteiras; não vale como prova para o sistema. Não se sabe se a
+queda é só do clock acima de 2314 (a imagem que passou também mudou o tempo de espera da tensão).
+
 ## O que falta
 
-- Clock por carga e redução por temperatura em degraus (hoje o clock é fixo e só volta ao do boot).
+- Uso longo do clock por carga (só minutos até aqui) e torná-lo padrão.
 - Medir bateria e temperatura em uso longo a 1898 / 1638.
 - Saber por que os quadros por segundo não sobem com a CPU mais rápida e por que há carga com a tela apagada.
 - 8º núcleo; prender a thread de desenho aos A73.

@@ -14,8 +14,8 @@
  *               troika_cpu_step=N (1 to 8) asks for the climb's step N instead: 2 is 1898/1638, 5 is 2314/1950.
  * troika_cpu=4  the governor, for use (needs troika_pm_write=1). Every 100 ms: each cluster's clock follows its busiest
  *               core (up at once, to the top when a core had no time left; down a level after half a second of less),
- *               under a ceiling that follows the hottest sensor: troika_cpu_big= and troika_cpu_lit= at most (2600 and
- *               2054), one level less every 300 ms from troika_cpu_temp= (75), at once no more than 1898/1638 from 5
+ *               under a ceiling that follows the hottest sensor: troika_cpu_big= and troika_cpu_lit= at most (2314 and
+ *               1950), one level less every 300 ms from troika_cpu_temp= (75), at once no more than 1898/1638 from 5
  *               degrees over it and the boot clocks from 8 over, one level back each second 5 under it. No
  *               temperature: the boot clocks. tmu_poll is 100 ms by itself with this.
  * troika_cpu_sleep=1 (with troika_cpu=2): while iOS has the screen off (hakios_panel_is_on()), both clusters at the
@@ -584,7 +584,7 @@ gov_set(unsigned int i, uint32_t level)
 			if (!rail_set(c, govs[i].out[level])) {
 				return false;
 			}
-			delay(100);
+			delay(300);     /* the supply settles before the clock rises */
 		}
 		wr(c->cmu, ACLK_DIV, aclk);
 		(void)wait_bits(c->cmu, ACLK_DIV, 1u << 16, 0, 1000);
@@ -763,10 +763,11 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 
 		if (!PE_parse_boot_argn("troika_cpu_step", &step, sizeof(step))) {
 			if (!PE_parse_boot_argn("troika_cpu_big", &big, sizeof(big))) {
-				big = 2600;
+				/* the fvmap gives 2314 to 2704 the same voltage; above 2314 iOS's launchd died twice */
+				big = 2314;
 			}
 			if (!PE_parse_boot_argn("troika_cpu_lit", &lit, sizeof(lit))) {
-				lit = 2054;
+				lit = 1950;
 			}
 		}
 		PE_parse_boot_argn("troika_cpu_sleep", &sleep, sizeof(sleep));
