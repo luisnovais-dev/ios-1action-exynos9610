@@ -76,6 +76,7 @@ applog_name	k
 autolock	k
 autounlock	u
 avf_exit	k
+aw8695	k
 backlight	k
 battery	kl
 battery_shared_pa	k
@@ -415,6 +416,7 @@ s2mu106_cable	k
 s2mu106_scale	k
 s2mu106_steps	k
 s2mu106_temp	k
+s2mu106_torch	k
 s6sy761	k
 s6sy761_ipclk	k
 s6sy761_ldo	k
@@ -514,6 +516,7 @@ touch_spi_hz	k
 touchscreen	k
 troika_pm	k
 troika_pm_write	k
+troika_snd	k
 ucache_trap	k
 ufs	kl
 ufs_bench	k

@@ -128,6 +128,9 @@ void hakios_himax_tp_init(void) {}
 #ifndef HAKIOS_MAX77705
 void hakios_max77705_init(void) {}
 #endif
+#ifndef HAKIOS_TROIKA_SND
+void hakios_troika_snd_init(void) {}
+#endif
 #ifndef HAKIOS_S2MU106
 void hakios_s2mu106_init(void) {}
 #endif
@@ -380,13 +383,13 @@ void hakios_mic_dsp_down(void) {}
 void hakios_mic_quiesce(void) {}
 #endif
 
-#if !defined(HAKIOS_HAPTIC) && !defined(HAKIOS_GPIO_VIB)
+#if !defined(HAKIOS_HAPTIC) && !defined(HAKIOS_GPIO_VIB) && !defined(HAKIOS_AW8695)
 void hakios_haptic_init(void) {}
 void hakios_haptic_quiesce(void) {}
 void hakios_haptic_pretend(__unused uint32_t peak) {}
 #endif
 
-#if !defined(HAKIOS_TORCH) && !defined(HAKIOS_SM5713)
+#if !defined(HAKIOS_TORCH) && !defined(HAKIOS_SM5713) && !defined(HAKIOS_S2MU106_TORCH)
 void hakios_torch_init(void) {}
 void hakios_torch_quiesce(void) {}
 #endif

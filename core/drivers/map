@@ -46,11 +46,13 @@ gpu      iokit/Kernel/hakios.mali_cpu_cache.h
 camera   bsd/dev/hakios.camera.c
 camera   bsd/dev/hakios.torch.c
 camera   bsd/dev/hakios.s2mpb02_torch.c
+camera   bsd/dev/hakios.s2mu106_torch.c
 camera   bsd/dev/hakios.exynos_camera.c
 camera   bsd/dev/hakios.campwr.c
 
 haptic   bsd/dev/hakios.haptic.c
 haptic   bsd/dev/hakios.gpio_vib.c
+haptic   bsd/dev/hakios.aw8695.c
 
 audio    bsd/dev/hakios.adsp.c
 audio    bsd/dev/hakios.audio.c
@@ -141,3 +143,4 @@ power   bsd/dev/hakios.scfb_battery.c
 gpu     bsd/sys/hakios.viewport.h
 input   bsd/sys/hakios.touch_queue.h
 input    bsd/dev/hakios.himax_report.h
+audio    bsd/dev/hakios.troika_snd.c

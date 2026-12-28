@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **625 arguments**: 553 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **624 arguments**: 552 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -34,7 +34,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `fb_dpp` | K | `MiniIOMobileFramebuffer.cpp`, `hakios.s6sy761.c` | `CONFIG_FB_DPP` |  |
 | `fb_filter` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_FILTER` |  |
 | `fb_flip` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_FLIP` |  |
-| `fb_hz` | K | `1524-troika-screen-off-vsync.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_HZ` |  |
+| `fb_hz` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_HZ` |  |
 | `fb_measure` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_MEASURE` |  |
 | `fb_nativeui` | KU | `MiniIOMobileFramebuffer.cpp`, `display_native.c` | `CONFIG_FB_NATIVEUI` |  |
 | `fb_pri` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_PRI` |  |
@@ -369,11 +369,10 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `shub_req_rpc` | K | `hakios.ssp.c` | `CONFIG_SHUB_REQ_RPC` |  |
 | `shub_sensors` | K | `hakios.ssp.c` | `CONFIG_SHUB_SENSORS` |  |
 
-## Touch and buttons (20)
+## Touch and buttons (19)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
-| `autolock` | K | `hakios.input.c` | `CONFIG_AUTOLOCK` |  |
 | `buttons` | K | `hakios.buttons.c` | `CONFIG_BUTTONS` |  |
 | `buttons_steps` | K | `hakios.buttons.c` | `CONFIG_BUTTONS_STEPS` |  |
 | `exynos_keys` | K | `hakios.exynos_keys.c` | `CONFIG_EXYNOS_KEYS` |  |
@@ -590,6 +589,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `acpm_g3d` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_G3D` |  |
 | `autounlock` | U | `inject_sb.c` | `CONFIG_AUTOUNLOCK` |  |
 | `avf_exit` | K | `1001-avf-psci-system-off.patch` | `CONFIG_AVF_EXIT` |  |
+| `aw8695` | K | `hakios.aw8695.c` | `CONFIG_AW8695` |  |
 | `brightness_bridge` | U | `inject_sb.c` | `CONFIG_BRIGHTNESS_BRIDGE` |  |
 | `bt` | K | `hakios.bcm4361_bt.c`, `hakios.bt.c` | `CONFIG_BT` |  |
 | `bt_again` | K | `hakios.bt.c` | `CONFIG_BT_AGAIN` |  |
@@ -626,7 +626,6 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `early_log` | K | `1503-early-log-and-panic.patch` | `CONFIG_EARLY_LOG` |  |
 | `esslog` | K | `1507-esslog-exynos-snapshot.patch`, `1509-m3-diag-and-pan-off.patch`, `1520-a50-exynos9610.patch` | `CONFIG_ESSLOG` |  |
 | `fb_bench` | K | `1520-a50-exynos9610.patch` | `CONFIG_FB_BENCH` |  |
-| `fb_off_hz` | K | `1524-troika-screen-off-vsync.patch` | `CONFIG_FB_OFF_HZ` |  |
 | `fb_rowbuf` | K | `1520-a50-exynos9610.patch` | `CONFIG_FB_ROWBUF` |  |
 | `gl` | U | `inject.c`, `inject_sb.c` | `CONFIG_GL` |  |
 | `glcompile` | U | `inject.c` | `CONFIG_GLCOMPILE` |  |
@@ -653,7 +652,6 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `himax_scale` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_SCALE` |  |
 | `himax_steps` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_STEPS` |  |
 | `himax_trace` | K | `hakios.himax_tp.c` | `CONFIG_HIMAX_TRACE` |  |
-| `hx83112a` | K | `hakios.hx83112a.c` | `CONFIG_HX83112A` |  |
 | `immediate_NMI` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_IMMEDIATE_NMI` |  |
 | `ioaes` | K | `MiniIOAESAccelerator.cpp` | `CONFIG_IOAES` |  |
 | `isa_floor` | K | `1510-isa-floor.patch` | `CONFIG_ISA_FLOOR` |  |
@@ -684,6 +682,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
 | `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |
 | `s2mu106_temp` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_TEMP` |  |
+| `s2mu106_torch` | K | `hakios.s2mu106_torch.c` | `CONFIG_S2MU106_TORCH` |  |
 | `sb_async_cache` | U | `inject_sb.c` | `CONFIG_SB_ASYNC_CACHE` |  |
 | `sb_delay` | U | `inject_sb.c` |  | xl (XL_SB_DELAY) |
 | `sb_fps` | U | `inject_sb.c` | `CONFIG_SB_FPS` |  |
@@ -702,7 +701,6 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `scsnd.addr` | K | `hakios.scsnd.c` | `CONFIG_SCSND_ADDR` |  |
 | `scsnd.size` | K | `hakios.scsnd.c` | `CONFIG_SCSND_SIZE` |  |
 | `security` | K | `1002-avf-security-level.patch` | `CONFIG_SECURITY` |  |
-| `sleep_wake_after` | K | `1525-psci-system-sleep.patch` | `CONFIG_SLEEP_WAKE_AFTER` |  |
 | `sm5713` | K | `hakios.sm5713.c` | `CONFIG_SM5713` |  |
 | `sm5713_scale` | K | `hakios.sm5713.c` | `CONFIG_SM5713_SCALE` |  |
 | `sm5713_steps` | K | `hakios.sm5713.c` | `CONFIG_SM5713_STEPS` |  |
@@ -712,6 +710,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |
 | `troika_pm` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM` |  |
+| `troika_snd` | K | `hakios.troika_snd.c` | `CONFIG_TROIKA_SND` |  |
 | `ucache_trap` | K | `1511-m3-user-cache-pou.patch` | `CONFIG_UCACHE_TRAP` |  |
 | `var_hfs` | U | `init.c` | `CONFIG_VAR_HFS` |  |
 | `var_seed` | U | `init.c` | `CONFIG_VAR_SEED` |  |

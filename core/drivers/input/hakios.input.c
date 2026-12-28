@@ -328,6 +328,7 @@ hakios_input_init(void)
 	hakios_max77705_init();
 	hakios_sm5713_init();
 	hakios_s2mu106_init();
+	hakios_troika_snd_init();
 	hakios_exynos_camera_init();
 	hakios_ufs_init();
 	hakios_net_init();

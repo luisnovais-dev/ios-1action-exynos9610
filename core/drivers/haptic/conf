@@ -11,3 +11,10 @@ driver GPIO_VIB
 	file    bsd/dev/hakios.gpio_vib.c
 	help    the Galaxy A50's vibration motor: an eccentric-mass motor whose supply a pin switches (sec_vib, gpa2-1),
 	help    run while Darwin's Actuator plays (vib=1); instead of HAPTIC, never with it
+
+driver AW8695
+	file    bsd/dev/hakios.aw8695.c
+	requires EXYNOS_HSI2C
+	default n
+	help    the Motorola One Action's vibration motor: an Awinic AW8695 on CMGP's hsi2c_6, boost bypassed (aw8695=1 its
+	help    ID, 2 one buzz, 3 /dev/hakios-haptic); instead of HAPTIC and GPIO_VIB, never with them
