@@ -428,6 +428,7 @@ SHUB_MS	arg	shub_ms	Sensors	k	hakios.ssp.c	their period in ms (default 20; light
 SHUB_REQ_LEN	arg	shub_req_len	Sensors	k	hakios.ssp.c	
 SHUB_REQ_RPC	arg	shub_req_rpc	Sensors	k	hakios.ssp.c	
 SHUB_SENSORS	arg	shub_sensors	Sensors	k	hakios.ssp.c	
+SLEEP_WAKE_AFTER	arg	sleep_wake_after	User space	k	1525-psci-system-sleep.patch	
 SM5713	arg	sm5713	User space	k	hakios.sm5713.c	
 SM5713_SCALE	arg	sm5713_scale	User space	k	hakios.sm5713.c	
 SM5713_STEPS	arg	sm5713_steps	User space	k	hakios.sm5713.c	
