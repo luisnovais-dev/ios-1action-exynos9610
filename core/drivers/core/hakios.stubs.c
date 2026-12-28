@@ -255,6 +255,8 @@ int hakios_psci_cpu_on_prepare(__unused int cpu, __unused uint32_t mpidr) { retu
 struct hakios_usb_glue;
 const struct hakios_usb_glue *hakios_usb_glue_exynos9810(void);
 const struct hakios_usb_glue *hakios_usb_glue_exynos9810(void) { return NULL; }     /* usb_gadget= then says there is no glue */
+const struct hakios_usb_glue *hakios_usb_glue_exynos9610(void);
+const struct hakios_usb_glue *hakios_usb_glue_exynos9610(void) { return NULL; }
 #endif
 
 #ifndef HAKIOS_UFS

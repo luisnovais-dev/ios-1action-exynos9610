@@ -43,7 +43,7 @@ case " $ARGS " in *" ufs_native_ro="*) ;; *) ARGS="ufs_native_ro=1 $ARGS" ;; esa
 for a in tmu9610=3 tmu_stop=85; do
 	case " $ARGS " in *" ${a%%=*}="*) ;; *) ARGS="$a $ARGS" ;; esac
 done
-ARGS="-v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
+ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
 P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
 trap 'rm -f "$P"' EXIT
 python3 xnuloader/mkpayload.py -o "$P" loader.efi="$L" kernel="$K" ramdisk="$RD" \

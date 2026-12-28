@@ -28,7 +28,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Alto-falante | CS35L41 (SPI) | TFA9872 | só o barramento SPI | escrever, com limite de ganho | P2 |
 | Codec | CS47L35 (SPI) | RT5665 | `drivers/audio/hakios.cs47l93.c` | adaptar | P2 |
 | Vibração | `aw8695` 0x5A (há também `s2mu106-haptic`) | ERM em gpa2-1 | não serve | escrever | P2 |
-| USB (log serial) | dwc3 0x13200000 | igual | `drivers/core/hakios.dwc3.c`, `.exynos_usb.c` | adaptar (P1 se tela e pstore falharem) | P2 |
+| USB (log serial) | dwc3 0x13200000 | igual | `drivers/core/hakios.dwc3.c`, `.exynos_usb.c` | adaptado (`usb_gadget=`), não testado ([USB.md](USB.md)) | P2 |
 | RTC | SoC / S2MPU09 | igual | `drivers/power/hakios.s2mps18_rtc.c` | adaptar | P3 |
 | Lanterna, sensores, câmeras, digital (ET320), NFC, SAR (SX933x), microSD | | | parcial ou nenhum | escrever | P3 |
 | Modem, GNSS, FM | | | nenhum | fora do escopo | P3 |
