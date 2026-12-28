@@ -40,6 +40,8 @@ O XNU já para cada núcleo ocioso com `WFI` (padrão do kernel; lido no código
 (PSCI `CPU_SUSPEND`, desligar um cluster) não foram feitos: exigem retomar o núcleo pelo EL3 da Motorola, nunca testado.
 O clock mais baixo com a tela apagada está no branch da CPU, à parte.
 
+Desligar os núcleos ao dormir: [SONO-NUCLEOS.md](SONO-NUCLEOS.md).
+
 ## Medir o consumo
 Falta. O medidor da bateria (S2MU106) só dá o nível; ligado por cabo, o aparelho está carregando. Para comparar, deixar
 sem cabo por tempo fixo com a tela acesa e apagada e ler a percentagem.
