@@ -1,0 +1,95 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1905,8 +1905,9 @@
+ 	static_memory_end = phystokv(args->topOfKernelData);
+ 	physmap_end = physmap_base + real_phys_size + hakios_ram_extra_bytes();
+ #else
+-	static_memory_end = physmap_base + mem_size + (8 * ARM_TT_TWIG_SIZE); // worst possible case for block alignment
+-	physmap_end = physmap_base + real_phys_size + hakios_ram_extra_bytes() + (8 * ARM_TT_TWIG_SIZE);
++	/* one more for each segment of the aperture that the extra RAM banks add (hakios_managed_ram.count is 0 without them) */
++	static_memory_end = physmap_base + mem_size + ((8 + hakios_managed_ram.count) * ARM_TT_TWIG_SIZE); // worst possible case for block alignment
++	physmap_end = physmap_base + real_phys_size + hakios_ram_extra_bytes() + ((8 + hakios_managed_ram.count) * ARM_TT_TWIG_SIZE);
+ #endif // ARM_LARGE_MEMORY
+ #endif
+ 
+--- a/osfmk/vm/vm_resident.c
++++ b/osfmk/vm/vm_resident.c
+@@ -5935,6 +5935,13 @@
+ 		assert(!m->vmp_private);
+ 
+ 		if (max_pnum && VM_PAGE_GET_PHYS_PAGE(m) > max_pnum) {
++#if defined(__arm64__)
++			/* extra RAM banks come after the first one in vm_pages[] and may be below it: look further */
++			if (hakios_managed_ram.count > 1) {
++				RESET_STATE_OF_RUN();
++				continue;
++			}
++#endif
+ 			/* no more low pages... */
+ 			break;
+ 		}
+--- a/osfmk/vm/vm_map.c
++++ b/osfmk/vm/vm_map.c
+@@ -5203,7 +5203,8 @@
+ 		assert(!m->vmp_tabled);
+ 		assert(VM_PAGE_WIRED(m));
+ 		assert(m->vmp_busy);
+-		assert(VM_PAGE_GET_PHYS_PAGE(m) >= (avail_start >> PAGE_SHIFT) && VM_PAGE_GET_PHYS_PAGE(m) <= (avail_end >> PAGE_SHIFT));
++		/* (not avail_start..avail_end: extra RAM banks lie outside that range) */
++		assert(pmap_valid_page(VM_PAGE_GET_PHYS_PAGE(m)));
+ 
+ 		m->vmp_busy = FALSE;
+ 		vm_page_insert(m, cpm_obj, offset);
+--- a/osfmk/arm/pmap/pmap_data.h
++++ b/osfmk/arm/pmap/pmap_data.h
+@@ -119,6 +119,19 @@
+ 	return vm_first_phys + (pmap_paddr_t)ptoa(index);
+ }
+ 
++/*
++ * A page's offset in pmap_object, which is mem_size long. With extra RAM banks below gPhysBase the address less
++ * gPhysBase wraps and is past the object's end (a panic in vm_page_insert); the compact index does not.
++ */
++static inline uint64_t
++pmap_object_offset(pmap_paddr_t pa)
++{
++#if defined(__arm64__)
++	if (hakios_managed_ram.count > 1) return (uint64_t)pa_index(pa) << PAGE_SHIFT;
++#endif
++	return pa - gPhysBase;
++}
++
+ static inline unsigned int
+ pmap_managed_page_count(void)
+ {
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -1222,7 +1222,7 @@
+ 	vm_object_lock(pmap_object);
+ 	while (mem != VM_PAGE_NULL) {
+ 		const vm_object_offset_t offset =
+-		    (vm_object_offset_t) ((ptoa(VM_PAGE_GET_PHYS_PAGE(mem))) - gPhysBase);
++		    (vm_object_offset_t) pmap_object_offset(ptoa(VM_PAGE_GET_PHYS_PAGE(mem)));
+ 
+ 		vm_page_insert_wired(mem, pmap_object, offset, VM_KERN_MEMORY_PTE);
+ 		m_prev = mem;
+@@ -1545,7 +1545,7 @@
+ 		 * Remove the page from the pmap's VM object and return it back to the
+ 		 * VM's global free list of pages.
+ 		 */
+-		mem = vm_page_lookup(pmap_object, (pa - gPhysBase));
++		mem = vm_page_lookup(pmap_object, pmap_object_offset(pa));
+ 		assert(mem != VM_PAGE_NULL);
+ 		assert(VM_PAGE_WIRED(mem));
+ 		vm_page_lock_queues();
+--- a/osfmk/arm/pmap/pmap_ppl_interface.c
++++ b/osfmk/arm/pmap/pmap_ppl_interface.c
+@@ -144,7 +144,7 @@
+ 		 */
+ 		vm_object_lock(pmap_object);
+ 
+-		mem = vm_page_lookup(pmap_object, (pa - gPhysBase));
++		mem = vm_page_lookup(pmap_object, pmap_object_offset(pa));
+ 		assert(mem != VM_PAGE_NULL);
+ 		assert(VM_PAGE_WIRED(mem));
+ 

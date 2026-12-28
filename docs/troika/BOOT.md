@@ -133,5 +133,5 @@ travamento) pode apagá-la; isso não foi testado. Sem `console-ramoops-0` com t
 [SMP.md](SMP.md). O `psci_low` vem do port do A50; sem ele o segundo núcleo não entrou no troika. Depois vêm as teclas ([TECLAS.md](TECLAS.md)) e o armazenamento, primeiro somente leitura
 ([UFS.md](UFS.md)).
 
-**Memória:** o XNU usa 2 GB (o banco de 0x880000000). Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e
-499 MiB), e o XNU só aceita uma faixa contínua; juntá-los exige mudar o pmap do kernel. O A50 tem o mesmo limite.
+**Memória:** sem argumento, o XNU usa 2 GB (o banco de 0x880000000). Com `ram_banks=1` entram também os pedaços livres
+abaixo de 4 GB (cerca de 1,6 GB); testado só no QEMU: [RAM.md](RAM.md).

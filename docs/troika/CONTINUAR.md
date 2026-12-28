@@ -39,9 +39,7 @@ Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está prova
    troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
 2. Depois do primeiro boot: toque recebido pelo iOS, tela sem rasgo, desenho na GPU, redes Wi-Fi; depois carga e áudio
    ([DRIVERS.md](DRIVERS.md), "Ordem de trabalho").
-3. Usar os 4 GB de RAM. O XNU usa só 2 GB (o banco alto, 0x880000000), porque só aceita uma faixa contínua; não há
-   argumento de boot que resolva. Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e 499 MiB). Exige mudar
-   o pmap do kernel. O A50 tem o mesmo limite.
+3. Usar os 4 GB de RAM: `ram_banks=1` está implementado e testado no QEMU, **não no aparelho** ([RAM.md](RAM.md)).
 
 A imagem de sistema (2 504 351 744 bytes) cabe em `system` (3 GB) e serve de raiz em `system_b` ([IOS-BOOT.md](IOS-BOOT.md)).
 

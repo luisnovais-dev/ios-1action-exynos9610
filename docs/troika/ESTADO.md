@@ -28,6 +28,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
 | Carga e USB-PD | o kernel não controla a carga |
 | Parada por temperatura (85 °C) | nunca exercitada |
+| 4 GB de RAM | `ram_banks=1` testado no QEMU, não no aparelho ([RAM.md](RAM.md)); hoje 2 GB |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
 | Modem | última etapa |
 | Margens da tela | o furo da câmera cobre o relógio |

@@ -385,6 +385,7 @@ press_power	k
 press_power_ms	k
 privs	k
 psci_low	k
+ram_banks	l
 rd	kl
 rec_mb	k
 rec_ring	k

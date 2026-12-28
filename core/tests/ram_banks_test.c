@@ -3,10 +3,34 @@
 #include <stdio.h>
 #include <string.h>
 #include "../xnu/files/osfmk/arm64/hakios_ram_banks.h"
+#include "../xnuloader/rambanks.h"
+
+/* what the loader claims besides XNU's window (boot-arg ram_banks=1) */
+static void
+loader_carve(void)
+{
+    struct ram_range out[RAM_EXTRA_MAX];
+    /* skipped: one in the middle, one at the start of a block, one reaching past its end, one of size 0 */
+    const struct ram_range skip[] = {
+        { 0xDA000000, 0x00600000 }, { 0x80000000, 0x00100000 }, { 0xEC000000, 0x08000000 }, { 0x90000000, 0 } };
+    int n = 0;
+
+    assert(ram_extra_add(out, &n, 0x80000000, 0xBC800000, skip, 4) == 0);
+    assert(n == 1 && out[0].base == 0x80200000 && out[0].size == 0x3C600000);
+    n = 0;
+    assert(ram_extra_add(out, &n, 0xD0000000, 0xF0000000, skip, 4) == 0);
+    assert(n == 2 && out[0].base == 0xD0000000 && out[0].size == 0x0A000000);
+    assert(out[1].base == 0xDA600000 && out[1].size == 0x11A00000);
+    n = 0;                                      /* too small, and unaligned edges rounded inwards */
+    assert(ram_extra_add(out, &n, 0x80100000, 0x81F00000, skip, 4) == 0 && n == 0);
+    n = RAM_EXTRA_MAX;                          /* a full list says what it left out */
+    assert(ram_extra_add(out, &n, 0x40000000, 0x50000000, skip, 4) == 0x10000000);
+}
 
 int main(void)
 {
     struct hakios_ram_banks table;
+    loader_carve();
     assert(hakios_ram_banks_init(&table, 14) == HAKIOS_RAM_OK);
     /* S9+ high DRAM addresses; split adjacent firmware descriptors coalesce. */
     assert(hakios_ram_bank_add(&table, UINT64_C(0x880000000), UINT64_C(0x80000000)) == HAKIOS_RAM_OK);
