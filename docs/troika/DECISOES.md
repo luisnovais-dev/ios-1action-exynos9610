@@ -43,6 +43,14 @@ O primeiro boot foi com 1 núcleo e iniciou o iOS. Agora: **7 primeiro** (`cpus=
 psci_low=0xDA400000`, com vigia); **8** (`bootcpu=0`, sem vigia) só se os 7 ficarem estáveis com o iOS
 ([IOS-BOOT.md](IOS-BOOT.md)).
 
+## Decisões de 2026-12-28
+
+- O objetivo é um aparelho utilizável, com fluidez.
+- O XNU vai morar em `boot_b`; iniciar pela RAM continua sendo o caminho de teste. A gravação ainda não funcionou
+  ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b-falhou)).
+- O 8º núcleo não está descartado; a vigia sem ocupar núcleo é o watchdog de hardware.
+- Imagem completa: GPU até 1053 MHz, bloqueio em 30 s, volta ao fastboot após 600 min.
+
 ## Em aberto
 
 - Toque: no barramento rápido a leitura leva 2,8 ms e os arrastes saem inteiros, mas 569 de 6920 leituras tiveram

@@ -25,6 +25,8 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | O quê | Situação |
 |---|---|
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
+| XNU gravado em `boot_b` | **não funciona**: a escrita falhou duas vezes ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b-falhou)) |
+| Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
 | Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |
@@ -33,6 +35,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Sono com núcleos desligados (`syssleep=1`) e consumo | **carecem de teste**: só compilado, sem imagem; consumo não medido ([SONO.md](SONO.md)) |
 | Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |
 | Parada por temperatura (85 °C) | nunca exercitada |
+| Clock da CPU por carga (`troika_cpu=4`) | visto no iOS até 2314/1950, poucos minutos ([CPU.md](CPU.md)) |
 | 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB) e o iOS chegou à tela inicial com ele (3602 MiB, uns 7 min); uso longo e GPU não testados ([RAM.md](RAM.md)) |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
 | Modem | última etapa |
@@ -45,7 +48,8 @@ Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/20
 (`fastboot set_active b` resolve). Para reiniciar, prefira `echo return > /dev/ttyACM0` ou volume para baixo + power.
 
 A `main` juntou em 2026-12-28 o trabalho dos branches e gerou a primeira imagem com o conjunto validado
-([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal segue no seu branch.
+([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal entrou depois dela, sem teste. Alguns logs antigos do iOS
+(`ios1` a `ios7`) são citados mas nunca foram enviados ao repositório.
 
 ## Continuar pelo MacBook
 

@@ -20,7 +20,20 @@ Compilar exige `xnuloader/identity.h` (gerado do seu IPSW) e `drivers/wifi/hakio
 `userdata`, governador da GPU ligado, governador da CPU com o teto caindo a 75 °C ou mais (pico lido de 81 °C), painel
 apagando e o chip Wi-Fi iniciando o serviço WLAN. Nenhum panic nos primeiros 90 s.
 
-**Ainda não conferido nesta imagem:** toque, brilho e conexão Wi-Fi pelo usuário; uso longo; 4 GB, GPU e `/var` sob
+Depois, o mantenedor informou que a imagem funcionou na tela ([trecho do log](logs/2026-12-28-imagem-completa-usb.log)).
+
+**Ainda não conferido:** uso longo; 4 GB, GPU e `/var` sob
 carga. A temperatura da bateria não é vigiada.
 
 A data (`epoch=`) é a de quando a imagem foi montada: gravada numa partição, o relógio volta a ela a cada boot.
+
+## Gravação no `boot_b` falhou
+
+2026-12-28, de um Mac (fastboot 37.0.3). O `vbmeta_b` com a verificação desativada gravou com `OKAY`. O
+`fastboot flash boot_b` com a imagem de 40 923 136 bytes falhou duas vezes: `Sending` com `OKAY` e
+`Writing 'boot_b' FAILED (usb_read failed with status e00002ed)`; o bootloader passou a informar
+`reason: Last time flashing failed`. Depois da primeira, `fastboot reboot` não iniciou o XNU. **O conteúdo do `boot_b`
+é desconhecido** e não deve ser usado; `fastboot boot` e o TWRP do `boot_a` são os caminhos.
+
+Hipótese não testada: as imagens que já gravaram neste aparelho têm 64 MB (o tamanho da partição) e rodapé AVB, e a
+nossa não tem nenhum dos dois.

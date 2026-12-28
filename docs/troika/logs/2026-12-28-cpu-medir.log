@@ -1,0 +1,49 @@
+a50_tmu: 0=38.7 1=36.8 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+troika_cpu: level 1; boot PLL A53 1053 MHz, A73 1456 MHz
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1441 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+a50_tmu: 0=37.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.0
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1446 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1052 MHz 0%
+[   63.738936]: a50_tmu: 0=38.7 1=36.8 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+[   63.993271]: troika_cpu: level 1; boot PLL A53 1053 MHz, A73 1456 MHz
+[   68.998308]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+[   69.743503]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[   73.747040]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[   74.003343]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+[   79.008456]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1441 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+[   79.750700]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[   83.754268]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[   84.013622]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+[   89.018863]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0%
+[   89.758076]: a50_tmu: 0=37.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.0
+[   93.761819]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[   94.041728]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+[   99.057103]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1446 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+[   99.765525]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  103.769187]: a50_tmu: 0=37.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.0
+[  104.072855]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  109.088525]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  109.773030]: a50_tmu: 0=37.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.0
+[  113.776885]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  114.104606]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  119.120773]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+[  119.780816]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  123.784704]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  124.136589]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  129.152682]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  129.788679]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  133.792638]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  134.169286]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  139.186291]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+[  139.796836]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  143.800968]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  144.203363]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1052 MHz 0%
+[  149.220614]: troika_cpu: 38 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 0% cpu1(A73) 1454 MHz 0% cpu2(A73) 1454 MHz 0% cpu3(A73) 1454 MHz 0% cpu4(A53) 1052 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1052 MHz 0%
+[  149.805246]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7
+[  153.809523]: a50_tmu: 0=38.7 1=36.8 2=38.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 38.7

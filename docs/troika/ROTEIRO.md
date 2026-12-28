@@ -57,22 +57,10 @@ Não tem Metal, sensores, câmera traseira, modem nem deep sleep. Tem, e pode or
 a tela apagada e limite térmico (0330–0331), vibração no kernel (0339, 0341), alto-falante, Bluetooth e câmera
 frontal. Não vi arquivo de licença: conferir antes de copiar código.
 
-## Pausa em 2026-12-28: onde retomar
+## Próximo turno (em outro dispositivo)
 
-Trabalho ainda fora da `main`, todo enviado ao remoto (juntar e compilar antes de usar):
+Os branches `claude/*` foram juntados à `main` em 2026-12-28. Ficam fora, por decisão do mantenedor,
+`investigacao/fairplay-appstore` e `investigacao/watchdog-hardware`.
 
-| Branch | Commits fora da `main` | Último |
-|---|---|---|
-| `claude/epic-franklin-5b5602` | 14 | wip(troika): despertar do sono por alarme, incompleto; nao compilado nem testado |
-| `claude/frosty-lamport-aa05a5` | 19 | feat(troika): teto padrão do troika_cpu=4 em 2314/1950; resultados do governador no aparelho |
-| `claude/metal` | 7 | wip(metal): o ramdisk de teste leva o plug-in de Metal sobre Vulkan e roda o metal_test (metal=1) |
-| `claude/nice-blackwell-a20c6f` | 2 | docs(troika): decisão de não recuperar as reservas do modem e da imagem de boot |
-| `claude/nifty-nightingale-ae5bda` | 2 | docs(troika): /private/var persistente em userdata, visto no aparelho |
-| `claude/recursing-mestorf-7a5e19` | 1 | troika: imagens do iOS geradas do IPSW no macOS |
-| `claude/troika-brilho-ios` | 2 | docs(troika): faixa vista no log do brilho |
-| `claude/upbeat-heyrovsky-2db89f` | 3 | docs(troika): registra como pendentes o sensor de profundidade, a imagem das câmeras e o iOS |
-| `claude/wifi-bt` | 1 | docs(troika): varredura Wi-Fi passiva (scsc=5) passou no aparelho |
-| `claude/wizardly-mendeleev-d4885b` | 3 | feat(troika): lanterna pelo barramento da bateria, documentação dos periféricos e catálogo de boot-args |
-
-Fila do aparelho: carregamento (interrompido), Metal, Bluetooth (`scsc=7`/`8`); com o mantenedor presente, sleep/wake e
-a troca do cabo. Não iniciar Android: `userdata` é o `/var`.
+Falta testar: sono com núcleos desligados (`syssleep=1`, acordar por power e por alarme) e consumo; Bluetooth no iOS;
+áudio, vibração e lanterna; sensores e câmeras; Metal; a imagem completa em uso longo; gravação no `boot_b`.

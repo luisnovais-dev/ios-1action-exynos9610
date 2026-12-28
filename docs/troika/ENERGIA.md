@@ -93,4 +93,4 @@ travamento.
 ## Depois
 
 Subir clocks só com as três leituras conferidas e a temperatura acompanhando a carga ([TEMPERATURA.md](TEMPERATURA.md)).
-Não há redução de clock por temperatura, só o desligamento por software a 85 °C ([TEMPERATURA.md](TEMPERATURA.md)).
+Com `troika_cpu=4` a CPU reduz o clock pela temperatura ([CPU.md](CPU.md)); sem ele, só há o desligamento por software a 85 °C ([TEMPERATURA.md](TEMPERATURA.md)).

@@ -1,0 +1,103 @@
+hx83112a: step 2: iOS's screen off and on reach the backlight and the panel
+troika_cpu: level 4; boot PLL A53 1053 MHz, A73 1456 MHz
+troika_cpu: governor: up to A53 1950 and A73 2314 MHz, the ceiling down from 75 C
+memory 3594 MB, page size 16384, 7 cpu
+  /private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots
+mali: dvfs: level 0: 260 MHz at 581250 uV
+mali: dvfs: level 1: 338 MHz at 581250 uV
+mali: dvfs: level 2: 385 MHz at 587500 uV
+mali: dvfs: level 3: 455 MHz at 612500 uV
+mali: dvfs: level 4: 572 MHz at 656250 uV
+mali: dvfs: level 5: 683 MHz at 700000 uV
+mali: dvfs: level 6: 764 MHz at 743750 uV
+mali: dvfs: level 7: 839 MHz at 781250 uV
+mali: dvfs: level 8: 949 MHz at 856250 uV
+mali: dvfs: level 9: 1053 MHz at 950000 uV
+mali: dvfs: on: 10 levels up to 1053 MHz, floor 260 MHz, 338 MHz while frames come, down from 75 C (60.0 C now)
+=== 38 checks, 0 failed ===
+com.apple.xpc.launchd|2026-12-28 17:41:06.059204 <Notice>: boot-args = debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g5a8618f8-dirty loader_return_after=36000 epoch=1798490463 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=
+hakios-gl: 8 of 8 methods of EAGLContext are ours; OpenGL ES by Mesa, off-screentroika_cpu: gov: hottest 80 C, ceiling 3, 3 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 1 0 12 2 0 35 0 0
+troika_cpu: 67 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2070 MHz 0% cpu1(A73) 2078 MHz 0% cpu2(A73) 2078 MHz 0% cpu3(A73) 2078 MHz 0%
+troika_cpu: gov: hottest 75 C, ceiling 3, 2 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 10 40 0 0 0 0
+troika_cpu: 72 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2071 MHz 90% cpu1(A73) 2078 MHz 92% cpu2(A73) 2078 MHz 96% cpu3(A73) 2078 MHz 94%
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 72.0 C, 0 switches (0 up, 0 down, 0 capped, 0 us at most); ms per MHz: 260:11552 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+troika_cpu: screen off
+hx83112a: screen off: backlight off, panel asleep (28, 10)
+troika_cpu: gov: hottest 75 C, ceiling 3, 1 switches; tenths of a second at A53 42 0 0 0 0 0 0, A73 0 0 14 28 0 0 0 0
+troika_cpu: 55 C, PLL A53 403 A73 728 MHz; cpu0(A73) 727 MHz 100% cpu1(A73) 726 MHz 100% cpu2(A73) 726 MHz 100% cpu3(A73) 727 MHz 100%
+scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (58 words)
+scsc: 3: mx140.bin 1835952 bytes: header 1.0, entry 0x1a9, runtime 0x355d50 bytes, R4 panic record at +0x24398c; O|6906|2021-04-19 20:39:35 UTC|leman_s620|S620_E9610_R3-1_Y21W16A
+scsc: 3: the shared DRAM at 0xea400000 (16 MB), the firmware copied to its start
+scsc: 4: mxconf at +0x355d80 (240 bytes), the heap after it to +0x35c5c4; mxmgmt to the AP: buffer +0x355e80, indices +0x356080 +0x3560c0
+scsc: 3: mailbox ISSR0-3 0x1a9 0x355d80 0xbcdeedcb 0; WLBT_START next
+scsc: 3: CFG_REQ after 2 ms (WLBT_CTRL_S 0x1, CENTRAL_SEQ_WLBT_STATUS 0)
+scsc: 3: SMC CONN_IF (the TZPC to non-secure) answered 0
+scsc: 3: WLBT_REMAP 0x80000, CHIP_VERSION_ID 0xa4800000 -> 0xa4942824
+scsc: 3: configured (DBUS -> 0xea400000, 58 words of keep-alive patch), CFG_ACK given, the power given back
+troika_cpu: gov: hottest 55 C, ceiling 7, 0 switches; tenths of a second at A53 0 0 0 0 0 0 0, A73 0 0 0 0 0 0 0 0
+troika_cpu: 51 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 722 MHz 100% cpu2(A73) 726 MHz 100% cpu3(A73) 726 MHz 100%
+scsc: 4: from the chip: channel 0: 00 00 00 00 00 ff ff ff -- MM_START_IND: Maxwell's firmware runs
+scsc: 3: +500 ms: CFG_REQ pending 0, mailbox INTSR0 0x410000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 6: MIB file mx140_wlan.hcf: 3544 bytes, 3476 of records after its header (first PSID 0x93f)
+scsc: 6: MIB file mx140_wlan_sw.hcf: 222 bytes, 142 of records after its header (first PSID 0x1788)
+scsc: 6: HIP4 at +0x35d000 (2.5 MB), the MIB 3618 bytes; bits: from the AP 5, to the AP 7
+scsc: 6: SM_MSG_START_REQ for the WLAN service (HIP4 at +0x35d000): sent
+scsc: 3: +1000 ms: CFG_REQ pending 0, mailbox INTSR0 0x410000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 4: from the chip: channel 1: 01 01 00 00 00 00 ff ff -- SM_MSG_START_CFM: the service started
+scsc: 3: +1500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +2000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +2500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +3000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +3500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +4000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +4500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +5000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+troika_cpu: gov: hottest 51 C, ceiling 7, 0 switches; tenths of a second at A53 0 0 0 0 0 0 0, A73 0 0 0 0 0 0 0 0
+troika_cpu: 50 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100%
+scsc: 3: +5500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +6000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +6500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+troika_cpu: screen on
+hx83112a: screen on: backlight on, panel awake (11, 29)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 65.0 C, 2 switches (1 up, 1 down, 0 capped, 117 us at most); ms per MHz: 260:13572 338:664 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+scsc: 3: +7000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +7500 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+scsc: 3: +8000 ms: CFG_REQ pending 0, mailbox INTSR0 0x430000 INTSR1 0 ISSR0-7 0x11110011 0x355d80 0xbcdeedcb 0 0x11110011 0x355d80 0xbcdeedcb 0; panic record 0 0 0 0
+troika_cpu: gov: hottest 80 C, ceiling 3, 6 switches; tenths of a second at A53 15 0 12 3 0 6 0, A73 0 0 12 3 0 21 0 0
+troika_cpu: 71 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2073 MHz 100% cpu1(A73) 2078 MHz 100% cpu2(A73) 2078 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1737 MHz 0% cpu5(A53) 1740 MHz 0% cpu6(A53) 1740 MHz 0%
+troika_cpu: gov: hottest 77 C, ceiling 2, 2 switches; tenths of a second at A53 0 0 13 37 0 0 0, A73 0 0 13 37 0 0 0 0
+troika_cpu: 69 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1892 MHz 100% cpu1(A73) 1896 MHz 100% cpu2(A73) 1896 MHz 100% cpu3(A73) 1896 MHz 100% cpu4(A53) 1635 MHz 100% cpu5(A53) 1634 MHz 100% cpu6(A53) 1635 MHz 100%
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 9%, 73.0 C, 25 switches (16 up, 9 down, 0 capped, 1312 us at most); ms per MHz: 260:2543 338:2591 385:1066 455:0 572:464 683:196 764:0 839:280 949:582 1053:2186
+troika_cpu: gov: hottest 76 C, ceiling 2, 4 switches; tenths of a second at A53 0 0 35 15 0 0 0, A73 0 0 35 15 0 0 0 0
+troika_cpu: 69 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1892 MHz 100% cpu1(A73) 1893 MHz 100% cpu2(A73) 1896 MHz 100% cpu3(A73) 1896 MHz 100% cpu4(A53) 1631 MHz 100% cpu5(A53) 1635 MHz 100% cpu6(A53) 1636 MHz 100%
+troika_cpu: gov: hottest 76 C, ceiling 2, 8 switches; tenths of a second at A53 0 0 15 35 0 0 0, A73 0 0 15 35 0 0 0 0
+troika_cpu: 76 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1889 MHz 99% cpu1(A73) 1895 MHz 99% cpu2(A73) 1896 MHz 98% cpu3(A73) 1896 MHz 98% cpu4(A53) 1633 MHz 88% cpu5(A53) 1637 MHz 88% cpu6(A53) 1636 MHz 89%
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 24%, 74.0 C, 56 switches (38 up, 18 down, 0 capped, 2530 us at most); ms per MHz: 260:0 338:1185 385:207 455:539 572:400 683:221 764:244 839:589 949:478 1053:5995
+troika_cpu: gov: hottest 76 C, ceiling 4, 9 switches; tenths of a second at A53 15 16 19 0 0 0 0, A73 0 0 14 21 15 0 0 0
+troika_cpu: 71 C, PLL A53 1456 A73 2184 MHz; cpu0(A73) 2172 MHz 84% cpu1(A73) 2183 MHz 79% cpu2(A73) 2183 MHz 75% cpu3(A73) 2181 MHz 79% cpu4(A53) 1454 MHz 36% cpu5(A53) 1453 MHz 35% cpu6(A53) 1448 MHz 34%
+mali: dvfs: 81.0 C: 260 MHz at most now
+troika_cpu: gov: hottest 79 C, ceiling 4, 7 switches; tenths of a second at A53 45 1 0 0 1 3 0, A73 0 0 0 0 11 39 0 0
+troika_cpu: 70 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 79% cpu1(A73) 2181 MHz 57% cpu2(A73) 2183 MHz 60% cpu3(A73) 2183 MHz 52% cpu4(A53) 1047 MHz 24% cpu5(A53) 1048 MHz 22% cpu6(A53) 1048 MHz 20%
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 32%, 71.0 C, 79 switches (55 up, 24 down, 1 capped, 2530 us at most); ms per MHz: 260:2893 338:129 385:74 455:0 572:1171 683:1016 764:16 839:233 949:230 1053:4122
+mali: dvfs: 69.0 C: 338 MHz at most now
+troika_cpu: gov: hottest 78 C, ceiling 4, 10 switches; tenths of a second at A53 31 15 0 1 3 0 0, A73 0 0 0 20 30 0 0 0
+troika_cpu: 70 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 84% cpu1(A73) 2183 MHz 77% cpu2(A73) 2183 MHz 77% cpu3(A73) 2183 MHz 77% cpu4(A53) 1050 MHz 38% cpu5(A53) 1051 MHz 37% cpu6(A53) 1051 MHz 32%
+mali: dvfs: 64.0 C: 385 MHz at most now
+troika_cpu: gov: hottest 69 C, ceiling 7, 1 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 0 4 46 0 0
+troika_cpu: 67 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2302 MHz 45% cpu1(A73) 2311 MHz 48% cpu2(A73) 2311 MHz 16% cpu3(A73) 2311 MHz 26% cpu4(A53) 1047 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1048 MHz 1%
+troika_cpu: gov: hottest 71 C, ceiling 7, 0 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 0 0 50 0 0
+troika_cpu: 64 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2309 MHz 77% cpu1(A73) 2313 MHz 15% cpu2(A73) 2311 MHz 14% cpu3(A73) 2313 MHz 19% cpu4(A53) 1051 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: gov: hottest 69 C, ceiling 7, 0 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 0 0 0 0 0 50 0 0
+troika_cpu: 63 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 67% cpu1(A73) 2311 MHz 18% cpu2(A73) 2311 MHz 13% cpu3(A73) 2313 MHz 23% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+mali: dvfs: 52.0 C: 455 MHz at most now
+mali: dvfs: 260 MHz (at most 455), 581250 uV, load 10%, 52.0 C, 81 switches (56 up, 25 down, 1 capped, 2530 us at most); ms per MHz: 260:20980 338:2200 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+troika_cpu: gov: hottest 67 C, ceiling 7, 6 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 9 5 5 5 5 21 0 0
+troika_cpu: 59 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2294 MHz 27% cpu1(A73) 2313 MHz 22% cpu2(A73) 2313 MHz 11% cpu3(A73) 2313 MHz 9% cpu4(A53) 1047 MHz 1% cpu5(A53) 1051 MHz 1% cpu6(A53) 1051 MHz 0%
+mali: dvfs: 66.0 C: 572 MHz at most now
+troika_cpu: gov: hottest 81 C, ceiling 2, 3 switches; tenths of a second at A53 42 0 3 0 0 5 0, A73 0 0 3 0 0 47 0 0
+troika_cpu: 66 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1892 MHz 71% cpu1(A73) 1896 MHz 68% cpu2(A73) 1897 MHz 69% cpu3(A73) 1896 MHz 62% cpu4(A53) 1615 MHz 30% cpu5(A53) 1631 MHz 27% cpu6(A53) 1633 MHz 25%
+mali: dvfs: 57.0 C: 338 MHz at most now
+mali: dvfs: 338 MHz (at most 338), 581250 uV, load 64%, 68.0 C, 88 switches (61 up, 27 down, 2 capped, 2530 us at most); ms per MHz: 260:2324 338:2826 385:17 455:1961 572:2731 683:0 764:0 839:0 949:0 1053:0
+troika_cpu: gov: hottest 71 C, ceiling 6, 10 switches; tenths of a second at A53 38 10 2 0 0 0 0, A73 0 0 9 12 11 18 0 0
+troika_cpu: 67 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 54% cpu1(A73) 2307 MHz 51% cpu2(A73) 2311 MHz 47% cpu3(A73) 2311 MHz 43% cpu4(A53) 1051 MHz 13% cpu5(A53) 1045 MHz 11% cpu6(A53) 1045 MHz 8%
+mali: dvfs: 61.0 C: 385 MHz at most now

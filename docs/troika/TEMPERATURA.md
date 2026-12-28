@@ -50,7 +50,7 @@ continuava armado). A parada usa o maior dos sensores, então não depende do ma
 | Camada | Estado |
 |---|---|
 | Software: 3 leituras seguidas (2 s cada) no limite ou acima devolvem ao loader | troika agora em **85 °C** (`tmu_stop=85`); nunca visto disparar |
-| Redução de clock | só da GPU, com `mali_gov=1` (`mali_gov_temp`, 75 °C) |
+| Redução de clock | GPU com `mali_gov=1` (`mali_gov_temp`, 75 °C); CPU com `troika_cpu=4` (teto desce a partir de 75 °C, [CPU.md](CPU.md#clock-por-carga-troika_cpu4-troika_pm_write1)) |
 | Hardware: trip do TMU | **armado** pelo firmware; limiar exato e efeito não testados |
 | Fim por tempo (`loader_return_after=120`) | ativo nos testes |
 
@@ -91,18 +91,11 @@ tempo limitado e permitir escolher o cluster (A53 ou A73). Sem isso não se pode
 4. O sensor que mais sobe em cada caso identifica o cluster.
 5. Segurar o power se a tela congelar ou o aparelho esquentar ao toque.
 
-## Redução de clock (só a da CPU falta)
+## Redução de clock
 
-A GPU já reduz o clock pela temperatura ([resultados](GPU-RESULTADOS.md)). A CPU continua sem redução.
-
-Ordem sugerida, cada passo dependendo do anterior:
-1. Depois do teste sob carga, saber quanto esquenta e em quanto tempo no clock que o bootloader deixa.
-2. Ler as frequências atuais pelo ACPM sem escrever (`hakios.exynos_acpm.c`). O transporte usa o plugin `fvp` do boot
-   de fábrica; no A50 é o da Samsung (`tools/a50-fvp.py`), e o do troika não foi conferido.
-3. Só então um degrau no driver: acima de um limite (por exemplo 75 °C nos A73) pedir uma frequência menor, voltar com
-   histerese de 5 °C, mantendo a parada a 85 °C.
-
-**Não subir clocks** antes disso.
+A GPU ([resultados](GPU-RESULTADOS.md)) e a CPU, com `troika_cpu=4` ([CPU.md](CPU.md)), reduzem o clock pela
+temperatura; sem esses argumentos não há redução, só a parada a 85 °C. Uso longo não foi medido. A temperatura da
+bateria não é lida ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)).
 
 ## Por que o primeiro boot mostrava -273000
 
