@@ -14,15 +14,18 @@ No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27:
 | 2, 4, 7 e 8 núcleos | [2](logs/2026-12-27-smp-2-console.log), [4](logs/2026-12-27-nucleos-4-console.log), [7](logs/2026-12-27-nucleos-7-console.log), [8](logs/2026-12-27-nucleos-8-console.log) |
 | temperatura do SoC (sensores 0 e 2) | [log](logs/2026-12-27-tmu-console.log) |
 | teclas (volume+, volume-, power) | [log](logs/2026-12-27-teclas-console.log) |
-| toque Himax lido, coordenadas certas (nada publicado ao sistema) | [log](logs/2026-12-27-toque-1-console.log) |
+| toque Himax lido, coordenadas certas (nada publicado ao sistema; 5,5% com checksum errado; arraste não verificado) | [log](logs/2026-12-27-toque-1-console.log) |
 | UFS: controlador, tabelas de partições | [A](logs/2026-12-27-ufs-a-console.log), [B](logs/2026-12-27-ufs-b-console.log) |
 | UFS: autoteste de escrita em `userdata`, recusas nas outras | [log](logs/2026-12-27-ufs-escrita-console.log) |
+
+Resumo de cada teste: [PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md) (boot e núcleos), [TEMPERATURA.md](TEMPERATURA.md),
+[TECLAS.md](TECLAS.md), [TOQUE-TESTE.md](TOQUE-TESTE.md) e [UFS.md](UFS.md).
 
 **Só compila ou foi testado no computador:** publicar o toque em `/dev/hakios-touch`; o instalador
 ([INSTALACAO.md](INSTALACAO.md), do qual só `check-twrp`, que apenas lê, rodou no aparelho).
 
 **Não feito ou não sabido no troika:** carregar o iOS (sistema em `system`, `/private/var`, SpringBoard), troca de
-quadros sem rasgo, GPU, Wi-Fi, Bluetooth, áudio, bateria, brilho, usar os 4 GB de RAM (o XNU usa 2).
+quadros sem rasgo, plugin `fvp`, GPU, gestão de energia, USB, Wi-Fi, Bluetooth, áudio, bateria, brilho, usar os 4 GB de RAM (o XNU usa 2).
 
 **O que isso diz sobre outro chipset.** A evidência própria é de **um SoC** (Exynos 9610, o mesmo do Galaxy A50 de
 onde o port veio) em **outra placa e outro bootloader**. Ela mostra que o método não depende de Qualcomm nem de UEFI,
