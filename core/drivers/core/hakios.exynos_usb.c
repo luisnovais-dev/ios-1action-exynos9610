@@ -64,7 +64,8 @@
  * S2MPU09: the supplies are neither read nor changed (usb_gadget_ldo does nothing). The dividers Android sets are not
  * known: usb_gadget_clk=1 opens a shut gate and selects the user mux, and leaves mux and divider as the boot left them.
  * The PMU is written only if the bit is not already set (the boot loader's fastboot had the port up). BSP facts from
- * vizPilot/kernel_motorola_exynos9610 (twelve), GPL-2.0: read for facts only, no code taken. Not yet run on the phone.
+ * vizPilot/kernel_motorola_exynos9610 (twelve), GPL-2.0: read for facts only, no code taken. First run 28 December:
+ * steps 1 and 2 ran, the PMU write read back 0, step 3's first SETTRANSFRESOURCE got no answer (docs/troika/USB.md).
  *
  * Status (the 9810's): run on the phone since 1 November (usb_gadget=5 max77705_usbsw=1, the S9's default: the USB log and
  * console); not in QEMU (which has no such PHY). Compiled in and out.
@@ -181,6 +182,30 @@ wr(vm_offset_t base, uint32_t off, uint32_t value)
 {
 	*(volatile uint32_t *)(base + off) = value;
 	__asm__ volatile ("dsb sy" ::: "memory");
+}
+
+/*
+ * PMU registers through EL3 (usb_gadget_pmu=1): the function and its operations as mainline Linux uses them on
+ * Google's Exynos-based GS101 (drivers/soc/samsung/gs101-pmu.c, TENSOR_SMC_PMU_SEC_REG). Not known to exist on the
+ * 9610's firmware: an unknown function answers an error, and nothing is then written.
+ */
+#define PMU_SMC                 0x82000504u
+#define PMU_SMC_READ            0u
+#define PMU_SMC_RMW             2u
+
+static uint64_t
+pmu_smc(uint64_t reg_pa, uint64_t op, uint64_t mask, uint64_t value, uint64_t *out)
+{
+	register uint64_t x0 __asm__("x0") = PMU_SMC;
+	register uint64_t x1 __asm__("x1") = reg_pa;
+	register uint64_t x2 __asm__("x2") = op;
+	register uint64_t x3 __asm__("x3") = mask;
+	register uint64_t x4 __asm__("x4") = value;
+
+	__asm__ volatile ("smc #0" : "+r" (x0), "+r" (x1), "+r" (x2), "+r" (x3), "+r" (x4) : : "x5", "x6", "x7", "x8", "x9",
+	    "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
+	*out = x2;
+	return x0;
 }
 
 static bool
@@ -348,8 +373,24 @@ exynos_phy_on(usb_glue_say_t say, uint32_t flags)
 		wr(pmu, soc->pmu_phy, iso | soc->pmu_phy_bit);
 		deisolated = true;
 	}
-	say("usb: %s: 2a: PMU +%#x %08x -> %08x (the PHY out of isolation)\n", soc->name, soc->pmu_phy, iso,
-	    rd(pmu, soc->pmu_phy));
+	uint32_t now = rd(pmu, soc->pmu_phy);
+	say("usb: %s: 2a: PMU +%#x %08x -> %08x (%s)\n", soc->name, soc->pmu_phy, iso, now,
+	    (now & soc->pmu_phy_bit) ? "the PHY out of isolation" : "NOT as written: the PHY stays isolated");
+	if (!(now & soc->pmu_phy_bit) && (flags & USB_GLUE_PMU) && !soc->s2mps18) {
+		uint64_t pa = soc->pmu_pa + soc->pmu_phy, value = 0;
+
+		say("usb: %s: 2a: usb_gadget_pmu=1: asking EL3 (SMC %#x) to read the register\n", soc->name, PMU_SMC);
+		uint64_t status = pmu_smc(pa, PMU_SMC_READ, 0, 0, &value);
+		say("usb: %s: 2a: EL3 read: status %#llx value %#llx\n", soc->name, status, value);
+		if (status == 0) {
+			status = pmu_smc(pa, PMU_SMC_RMW, soc->pmu_phy_bit, soc->pmu_phy_bit, &value);
+			now = rd(pmu, soc->pmu_phy);
+			if (now & soc->pmu_phy_bit) {
+				deisolated = true;      /* (lifted through EL3: phy_off's plain write may not undo it) */
+			}
+			say("usb: %s: 2a: EL3 set bit: status %#llx, the register now reads %08x\n", soc->name, status, now);
+		}
+	}
 
 	/* b: the Q-channel workaround (phy-exynos-usb3p1.c exynos_cal_usbphy_q_ch(, 1)) */
 	uint32_t v = rd(usbcon, LINK_CTRL);
@@ -382,6 +423,9 @@ exynos_phy_on(usb_glue_say_t say, uint32_t flags)
 	change(say, "j", "LINK_PORT", LINK_PORT, LP_SEL_OCD_U3 | LP_SEL_OCD_U2, 0);            /* j */
 	change(say, "l", "LINK_CTRL", LINK_CTRL, LC_PIPE3_FORCE_EN | LC_FORCE_RX_ELEC_IDLE, LC_FORCE_PHY_STATUS);   /* l */
 	change(say, "l", "COMBO_PMA_CTRL", COMBO_PMA_CTRL, PMA_LOW_PWRN, 0);
+	if (flags & USB_GLUE_PCLK) {
+		change(say, "m (usb_gadget_pclk=1)", "CLKRST", CLKRST, CR_LINK_PCLK_SEL, 0);
+	}
 	say_usbcon(say, "after");
 	return 0;
 }
@@ -413,12 +457,12 @@ exynos_phy_off(void)
 	}
 }
 
-#define EXYNOS_GLUE(soc_name, pa) { \
-	.name = soc_name, .dwc3_pa = pa, .dwc3_size = DWC3_SIZE, \
+#define EXYNOS_GLUE(soc_name, pa, awake) { \
+	.name = soc_name, .dwc3_pa = pa, .dwc3_size = DWC3_SIZE, .u3_awake = awake, \
 	.look = exynos_look, .phy_on = exynos_phy_on, .phy_state = exynos_phy_state, .phy_off = exynos_phy_off }
 
-static const struct hakios_usb_glue exynos9810_glue = EXYNOS_GLUE("exynos9810", 0x10C00000u);
-static const struct hakios_usb_glue exynos9610_glue = EXYNOS_GLUE("exynos9610", 0x13200000u);
+static const struct hakios_usb_glue exynos9810_glue = EXYNOS_GLUE("exynos9810", 0x10C00000u, false);
+static const struct hakios_usb_glue exynos9610_glue = EXYNOS_GLUE("exynos9610", 0x13200000u, true);
 
 const struct hakios_usb_glue *
 hakios_usb_glue_exynos9810(void)

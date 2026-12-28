@@ -11,6 +11,8 @@
 
 #define USB_GLUE_CLK    0x1u    /* usb_gadget_clk=1: open the controller's clocks where the boot left them shut */
 #define USB_GLUE_LDO    0x2u    /* usb_gadget_ldo=1: the PHY's supplies into Android's USB mode */
+#define USB_GLUE_PCLK   0x4u    /* usb_gadget_pclk=1: the link's PIPE clock from the SoC's other source (9610) */
+#define USB_GLUE_PMU    0x8u    /* usb_gadget_pmu=1: the PHY's isolation lifted through EL3 where the write is ignored (9610) */
 
 typedef int (*usb_glue_say_t)(const char *format, ...);
 
@@ -18,6 +20,7 @@ struct hakios_usb_glue {
 	const char      *name;
 	uint64_t        dwc3_pa;        /* the DWC3's registers (its global ones at +0xc100) */
 	uint32_t        dwc3_size;
+	bool            u3_awake;       /* no SuperSpeed PHY is set up: GUSB3PIPECTL SUSPHY cleared before any command */
 	/* step 1: read what the boot left and say it; true when the DWC3's registers can be read without a bus hang */
 	bool            (*look)(usb_glue_say_t say, uint32_t flags);
 	/* step 2: power, clocks, the PHY up in device mode (high speed; the SuperSpeed lanes held idle); 0 or an errno */
