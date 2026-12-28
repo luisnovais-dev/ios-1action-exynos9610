@@ -640,6 +640,9 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `immediate_NMI` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_IMMEDIATE_NMI` |  |
 | `ioaes` | K | `MiniIOAESAccelerator.cpp` | `CONFIG_IOAES` |  |
 | `isa_floor` | K | `1510-isa-floor.patch` | `CONFIG_ISA_FLOOR` |  |
+| `lcd_bl` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL` |  |
+| `lcd_bl_level` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL_LEVEL` |  |
+| `lcd_bl_max` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL_MAX` |  |
 | `lpm9610` | K | `1520-a50-exynos9610.patch` | `CONFIG_LPM9610` |  |
 | `m3_diag` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_M3_DIAG` |  |
 | `m3_flush` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_M3_FLUSH` |  |

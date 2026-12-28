@@ -258,6 +258,9 @@ IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	
 KSAMPLE	arg	ksample	Debugging	k	user_exception_trace.c	
 KSAMPLE_US	arg	ksample_us	Debugging	k	user_exception_trace.c	
+LCD_BL	arg	lcd_bl	User space	k	hakios.lm36923.c	
+LCD_BL_LEVEL	arg	lcd_bl_level	User space	k	hakios.lm36923.c	
+LCD_BL_MAX	arg	lcd_bl_max	User space	k	hakios.lm36923.c	
 LOADER_PLATFORM	arg	loader_platform	Loader	l	loader.c	
 LPM9610	arg	lpm9610	User space	k	1520-a50-exynos9610.patch	
 M3_DIAG	arg	m3_diag	User space	k	1509-m3-diag-and-pan-off.patch	

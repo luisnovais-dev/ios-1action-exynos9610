@@ -32,6 +32,7 @@ storage  bsd/dev/hakios.virtio_blk.c
 gpu      bsd/dev/hakios.adreno.c
 gpu      bsd/dev/hakios.exynos_dpu.c
 gpu      bsd/dev/hakios.ea8076.c
+gpu      bsd/dev/hakios.lm36923.c
 gpu      bsd/dev/hakios.s6e3ha8.c
 gpu      bsd/dev/hakios.s6e3ha8_gamma.h
 gpu      iokit/Kernel/hakios.backlight.cpp

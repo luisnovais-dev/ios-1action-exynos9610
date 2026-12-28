@@ -271,6 +271,9 @@ ioaes	k
 isa_floor	k
 ksample	k
 ksample_us	k
+lcd_bl	k
+lcd_bl_level	k
+lcd_bl_max	k
 loader_platform	l
 loader_return_after	kl
 lpm9610	k
