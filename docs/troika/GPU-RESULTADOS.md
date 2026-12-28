@@ -63,3 +63,13 @@ lida de volta e voltou a 581,25 mV no fim; 48 °C no máximo.
   segundo quase não mudaram, e a thread de desenho gasta cerca de 31 ms de processador por quadro. O gargalo nessas
   cenas é a CPU. As execuções de 455 a 764 mostraram cenas mais leves: não compare as linhas como mesma carga.
 - **Não se sabe:** estabilidade em uso longo, temperatura em jogo ou carga pesada contínua, consumo, e outro aparelho.
+
+### A observar conforme o projeto avança
+
+| O quê | Como ver |
+|---|---|
+| Estabilidade em uso longo | linha `mali: step 9 of 9; ... (M failed)` com `M` em 0; `mali: dvfs:` sem `the governor stops` |
+| Temperatura em jogo ou carga pesada contínua | `mali: dvfs:` e `a50_tmu:` |
+| Limite de 75 °C e parada de 85 °C | `mali: dvfs: ... MHz at most now`; `TOO HOT` |
+| Clock voltando a subir depois de esfriar | outra linha `MHz at most now` com um teto maior |
+| Consumo de bateria | `s2mu106:`, comparando tetos com o mesmo uso |
