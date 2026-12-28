@@ -159,11 +159,12 @@
  * one rate at a time (338, 385, 455, 572, 683 MHz), N of them, each held mali_climb_s seconds (10) with jobs, and then
  * back to 260 MHz and the boot's voltage, always. A rate's voltage is this phone's own, read from the APM's fvmap at
  * run time, never under the boot's and never over 700 mV; above the boot's it needs troika_pm_write=1. It stops at
- * mali_climb_temp degrees (70) on the hottest sensor (tmu9610=2 or more). NOT YET RUN ON THE PHONE.
+ * mali_climb_temp degrees (70) on the hottest sensor (tmu9610=2 or more).
  *
  * mali_gov=1 (troika; off by default): the clock follows the load, 260 MHz up to mali_gov_max (338 unless said, at most
  * 683), voltage from the fvmap, limited by the temperature (mali_gov_temp, 75 C); tdv_start() below says the rest.
- * The levels over the boot's voltage need troika_pm_write=1. NOT YET RUN ON THE PHONE.
+ * The levels over the boot's voltage need troika_pm_write=1. Run on the phone up to
+ * 1053 MHz (docs/troika/GPU-RESULTADOS.md).
  *
  * The user client is opened by the window server's process, backboardd, which does not run as root (PixOS learned that
  * on another phone): nothing here or in hakios.mali.cpp asks for root.

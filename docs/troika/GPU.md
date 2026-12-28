@@ -104,7 +104,7 @@ divisores de barramento) não foi conferido no troika.
 
 ## Subir o clock (`mali_climb`)
 
-**Só compila; nenhum degrau rodou no aparelho.** Sem `mali_climb` nada muda: 260 MHz e a tensão do bootloader.
+**Os nove degraus rodaram no aparelho** ([resultados](GPU-RESULTADOS.md)). Sem `mali_climb` nada muda: 260 MHz e a tensão do bootloader.
 
 Com `mali_climb=N` (1 a 5), depois do passo 8 o driver sobe os N primeiros degraus, um por vez, segura cada um por
 `mali_climb_s` segundos (10; de 1 a 60) repetindo o job pequeno e **volta a 260 MHz e à tensão do boot antes do
@@ -176,7 +176,7 @@ TWRP: a última linha `mali: climb:` diz o degrau.
 
 ## Clock variável (`mali_gov=1`)
 
-**Compila (no macOS); não rodou no aparelho.** Sem `mali_gov=1` nada muda.
+**Rodou no aparelho em 2026-12-28, até 1053 MHz** ([resultados](GPU-RESULTADOS.md)). Sem `mali_gov=1` nada muda.
 
 O governador usa 260 MHz e os degraus da tabela deste chip até `mali_gov_max`. A cada 16 ms mede a carga: sobe na hora
 (tensão antes do clock) e desce depois de 12 janelas seguidas (clock antes da tensão). A tensão vem da fvmap lida do
@@ -202,6 +202,9 @@ Com `fps_log=1`, as linhas `fps:` dão os quadros por segundo, o clock e a tempe
     devices/troika/mkimage.sh ... mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 mali_gov=1 fps_log=1
     devices/troika/mkimage.sh ... mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 troika_pm_write=1 mali_gov=1 mali_gov_max=455 fps_log=1
 
+O XNU corta a linha de comando em 608 caracteres. Uma imagem do iOS com esses argumentos passa disso se levar também
+os de Wi-Fi e bateria; o `mkimage.sh` agora recusa a linha longa demais.
+
 ## Riscos
 
 Na tensão e no clock do bootloader não há sobretensão. O risco é a GPU não responder: no S9, ler e resetar a GPU
@@ -209,9 +212,7 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Clock variável (DVFS): [`mali_gov=1`](#clock-variável-mali_gov1), não testado; a ordem dos testes está em [GPU-DVFS.md](GPU-DVFS.md).
-- Subir o clock: o driver tem os degraus ([acima](#subir-o-clock-mali_climb)), **compilados e não testados**. Falta
-  medir a temperatura com os núcleos de shader trabalhando, com o iOS desenhando.
+- Clock variável (DVFS): [`mali_gov=1`](#clock-variável-mali_gov1) funciona; falta uso longo e carga pesada.
 - Desenhar: o CoreAnimation usou a GPU numa execução do iOS, sem falha no log
   ([IOS-BOOT.md](IOS-BOOT.md#com-gpu-mesa-panfrost-na-mali-g72)). Carga, fluidez, uso longo e Metal não foram medidos.
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.

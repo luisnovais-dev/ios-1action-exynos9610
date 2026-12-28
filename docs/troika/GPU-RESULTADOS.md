@@ -35,3 +35,31 @@ Imagem `87fa148e68bd12892e43a4ed472b84f7b7100a35e4bfe49b453531c48102c28f` (kerne
 - Trabalho em modo identidade e outro pelas tabelas de páginas da GPU: `the GPU ran it` nos dois.
 - `came up to step 9 of 9`; HakiosMali iniciado. 0 jobs de programas (não há userspace que desenhe). Máx. 41,7 °C.
 - Ainda não provado: desenhar de verdade (precisa do iOS). O clock continua em 260 MHz.
+
+## Clock variável: `mali_climb` e `mali_gov=1`, 2026-12-28: passaram
+
+Branch `claude/kind-proskuriakova-94541b`, só `fastboot boot`. Logs filtrados em [logs/](logs/), `2026-12-28-gpu-climb*`
+e `2026-12-28-ios-dvfs*`.
+
+**Degraus** (carga leve: o job quase não usa os shaders): 338, 385, 455, 572 e 683 MHz, um boot por degrau
+([5](logs/2026-12-28-gpu-climb5-usb.log)), e depois os nove até 1053 MHz a 950 mV num boot só, com
+`mali_uv_most=950000` ([log](logs/2026-12-28-gpu-climb9-usb.log)). A GPU contou o clock pedido em todos, a tensão foi
+lida de volta e voltou a 581,25 mV no fim; 48 °C no máximo.
+
+**iOS desenhando**, um boot por teto, cerca de 5 min de toques pela USB em cada:
+
+| `mali_gov_max` | Jobs falhos | Sensor mais quente | Quadros/s em movimento (mediana) | Log |
+|---|---|---|---|---|
+| 338 | 0 | 57 °C | 23 | [log](logs/2026-12-28-ios-dvfs338-usb.log) |
+| 455 | 0 | 59 °C | 20 | [log](logs/2026-12-28-ios-dvfs455-usb.log) |
+| 683 | 0 | 60 °C | 20 | [log](logs/2026-12-28-ios-dvfs683-usb.log) |
+| 764 | 0 | 59 °C | 20 | [log](logs/2026-12-28-ios-dvfs764-usb.log) |
+| 1053 | 0 | 60 °C | 24 | [log](logs/2026-12-28-ios-dvfs1053-usb.log) |
+
+- O clock alternou com a carga; a troca mais lenta, com tensão, levou 3,4 ms.
+- **Limite térmico** (`mali_gov_temp=45`): a 58 °C o teto caiu para 260 MHz e ficou
+  ([log](logs/2026-12-28-ios-dvfs45-usb.log)). A volta ao clock maior não foi vista, nem o limite de 75 °C.
+- **Fluidez:** em 338 e em 1053 MHz o tempo de GPU por quadro caiu de cerca de 32 para 13 ms, mas os quadros por
+  segundo quase não mudaram, e a thread de desenho gasta cerca de 31 ms de processador por quadro. O gargalo nessas
+  cenas é a CPU. As execuções de 455 a 764 mostraram cenas mais leves: não compare as linhas como mesma carga.
+- **Não se sabe:** estabilidade em uso longo, temperatura em jogo ou carga pesada contínua, consumo, e outro aparelho.
