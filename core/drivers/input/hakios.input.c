@@ -125,8 +125,6 @@ count_fingers(uint32_t type, uint32_t finger)
  * screen comes on again: a press iOS ignored must not be followed by another, which would toggle the screen. It knows
  * nothing of video or calls: they are locked too.
  */
-extern bool hakios_panel_is_on(void);   /* drivers/gpu/hakios.backlight.cpp: as iOS last asked */
-
 static volatile uint64_t last_activity;
 
 static void

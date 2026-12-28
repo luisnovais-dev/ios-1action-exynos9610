@@ -13,6 +13,7 @@
 #ifndef _SYS_HAKIOS_INPUT_H_
 #define _SYS_HAKIOS_INPUT_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define HAKIOS_TOUCH_DEVICE    "/dev/hakios-touch"
@@ -60,6 +61,11 @@ void hakios_s2mpb02_torch_quiesce(void); /* loader_return(): the S9's flashlight
 void hakios_exynos_camera_init(void);   /* boot-arg cam_s9=N on the Galaxy S9: its front camera, stage 1 */
 void hakios_exynos_camera_quiesce(void); /* loader_return(): the S9's front camera powered down, if it was powered */
 void hakios_exynos_pcie_quiesce(void); /* loader_return(): the S9's Wi-Fi chip in reset and unpowered, if it was powered */
+/*
+ * Whether the screen is on, as iOS last asked (IOMobileFramebuffer's selector 12; true until it asks), with a panel driver
+ * or without. For any driver that saves power with the screen off; drivers/gpu/hakios.backlight.cpp, always built.
+ */
+bool hakios_panel_is_on(void);
 int hakios_panel_brightness(int level);        /* 0-255; 0 where a panel driver is built in, started and took it */
 void hakios_ufs_init(void);           /* ufs=2 to xnuloader: the phone's storage, read only, through the loader (ufs_shared_pa=) */
 void hakios_ufs_report(const char *when); /* where reading the storage has spent its time so far */
