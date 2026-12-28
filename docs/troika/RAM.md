@@ -1,6 +1,6 @@
 # Os 4 GB de RAM (`ram_banks=1`)
 
-**Estado em 2026-12-28: testado só no computador (QEMU). Não rodou no aparelho.** Sem `ram_banks=1` nada muda: o XNU
+**Estado em 2026-12-28: funciona no aparelho com o programa de teste `hello`; o iOS com `ram_banks=1` ainda não rodou.** Sem `ram_banks=1` nada muda: o XNU
 usa só o banco de 0x880000000 (2 GB).
 
 ## Como funciona
@@ -54,6 +54,17 @@ As regiões protegidas pela TrustZone já ficam fora dos nós `memory` do device
 | 0xFD200000 | 46 MiB |
 | **Soma, além dos 2048 MiB da janela** | **1588 MiB (3636 MiB no total)** |
 
+## Visto no aparelho
+
+Um `fastboot boot` (imagem SHA-256 `16dba482...`, 7 núcleos, `ram_banks=1 hello_mem=3000`; [log](logs/2026-12-28-ram-banks-usb.log)):
+
+- `hw.memsize` = **3606 MiB** (a previsão era 3636, antes das alocações do UEFI);
+- 2944 MiB escritos e conferidos, 0 palavras erradas; mais que os 2048 da janela;
+- 200 processos criados e encerrados, 0 erros;
+- o panic `initproc failed to start` no fim é esperado (o processo 1 sai aos 90 s), e o aparelho voltou ao fastboot.
+
+As linhas `ram_banks:` do loader não saem pela USB; o tamanho de cada banco no aparelho não foi registrado.
+
 ## Testado no computador (QEMU `virt`, macOS)
 
 Kernel do troika, loader e `hello`; 6 GB de RAM; a janela ficou em 0xF4000000 com três bancos abaixo dela (2742 MiB),
@@ -75,13 +86,12 @@ Testes de host: `cc core/tests/ram_banks_test.c -o /tmp/t && /tmp/t`.
 
 ## O que não se sabe
 
-- Se o aparelho inicia com `ram_banks=1`. Uma região protegida que o device tree não declare apareceria como reinício
-  ou SError na primeira escrita.
-- Se algum DMA do bootloader (a USB do fastboot, por exemplo) ainda escreve em RAM baixa depois que o loader a toma.
-- Drivers com páginas abaixo de 4 GB (antes nunca tinham): UFS, USB, GPU, tela, Wi-Fi.
-- iOS completo, desempenho e a alocação contígua abaixo de 4 GB (nenhum teste a exercita).
+- O iOS completo com `ram_banks=1`, e o desempenho.
+- Drivers com páginas abaixo de 4 GB (antes nunca tinham): UFS, GPU, tela, Wi-Fi. No teste só a USB do log trabalhou.
+- Os cerca de 660 MiB que o teste não alocou.
+- A alocação contígua abaixo de 4 GB (nenhum teste a exercita).
 
-## Teste no aparelho (um `fastboot boot`, nada é gravado)
+## Repetir o teste (um `fastboot boot`, nada é gravado)
 
     make troika_defconfig && LC_ALL=C make kernel
     make loader-open hello SHELL=/bin/bash

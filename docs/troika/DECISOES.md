@@ -18,7 +18,7 @@ Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos document
 | UFS: somente leitura por padrão e lista de permissão | as listas herdadas não tinham as partições da Motorola | só lista de proibição |
 | Um teste por vez, hash e log registrados | saber qual mudança causou o quê | juntar testes |
 | Sessões paralelas, cada uma em um branch | drivers independentes avançam juntos | uma sessão só |
-| 4 GB de RAM por `ram_banks=1`, desligado por padrão | a janela continua contínua; os outros bancos entram pelo pmap ([RAM.md](RAM.md)) | só no QEMU |
+| 4 GB de RAM por `ram_banks=1`, desligado por padrão | a janela continua contínua; os outros bancos entram pelo pmap ([RAM.md](RAM.md)) | visto no aparelho sem o iOS |
 
 ## O que falhou e como foi achado
 
