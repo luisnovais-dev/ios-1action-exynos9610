@@ -26,9 +26,8 @@ Nenhuma partição é escrita. Do `vendor`, só leitura.
 `core/fw-scsc/` e `core/fw-wifi/` ficam fora do git. Não publicar, nem imagens feitas com eles.
 
 `--kernel` é o fonte GPL do aparelho ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), branch
-`twelve`), de onde sai o `scsc_ka.bin` (`platform_mif_9610.c`). **Ainda não foi baixado**: a extração de `ka_patch[]`
-desse fonte não foi testada, e sem o arquivo `scsc=3` em diante não começa. O resto do script foi testado com o
-firmware de fábrica.
+`twelve`), de onde sai o `scsc_ka.bin` (`platform_mif_9610.c`, o único arquivo dele que o script lê). Em 2026-12-27
+o script rodou inteiro com o firmware de fábrica e esse arquivo: `scsc_ka.bin` com 58 palavras (232 bytes).
 
 ## Primeiro teste: `scsc=1` (só leitura)
 
@@ -91,6 +90,10 @@ O tamanho é o do firmware de fábrica; se o aparelho recebeu uma atualização,
 
 ## Pendências
 
+- **Rodar `scsc=1`, `scsc=2` e `scsc=3` (sem `scsc_ka.bin`) no aparelho** e anotar aqui o resultado.
+- **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
+  estar em `system_b`/`userdata` e iniciar.
+- `scsc=3` a `5` com o chip iniciado precisam do `scsc_ka.bin` dentro de uma imagem pequena (APFS), que a `hello` não é.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
