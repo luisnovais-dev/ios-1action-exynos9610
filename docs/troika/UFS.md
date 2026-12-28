@@ -2,7 +2,8 @@
 
 Estado em 2026-12-27: **leitura e escrita passaram no aparelho** (testes A e B e o autoteste de escrita,
 [resultados](#resultado-no-aparelho-2125-e-2128-a-e-b-passaram-sem-gravar-nada)). Ainda não há volume do iOS montado
-nem `/private/var` no UFS, e a velocidade não foi medida ([o que falta](#o-que-ainda-não-foi-exercitado)).
+nem `/private/var` no UFS. A leitura foi medida em 2026-12-28 ([UFS-BENCH-RESULTADOS.md](UFS-BENCH-RESULTADOS.md));
+o que falta está [aqui](#o-que-ainda-não-foi-exercitado).
 
 O troika não tem UEFI, então não há serviço de blocos do loader: o kernel usa o próprio driver
 (`core/drivers/storage/hakios.ufshc.c` e `hakios.ufs.c`), com `ufs_native=4 ufs_native_soc=exynos9610`, o mesmo
@@ -51,7 +52,7 @@ Ele identifica o aparelho: **não commitar nem publicar**. A imagem também não
     make hello SHELL=/bin/bash
     make troika_defconfig && LC_ALL=C make kernel
 
-Os argumentos dados ao `mkimage.sh` substituem os do defconfig, por isso `tmu9610=3 tmu_log=5` se repetem.
+Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c).
 
 **Teste A: só olhar** (nenhum registrador do controlador é alterado, nenhum comando vai ao UFS):
 
@@ -140,7 +141,10 @@ ufs_native_test=1`). [Log](logs/2026-12-27-ufs-escrita-console.log). `ufs-guard-
 | unidades | LUN 0 com a GPT (42 partições); LUN 1 e 2 são de boot, sem GPT | unidades de boot nunca recebem janela |
 | devolução do controlador | lista de volta a `ff256000`; `completion 00000000 ... at the switch 00000001, NOT AS IT WAS` ([B](logs/2026-12-27-ufs-b-console.log)) | o bit 0 do `UTRLCNR` que o bootloader deixou não é reposto. O Android iniciou depois do autoteste; nenhum efeito visto |
 
-## Desempenho (não medido)
+## Desempenho
+
+**Medido em 2026-12-28:** pico de 171 MB/s com 7 núcleos e 95 MB/s com 1
+([UFS-BENCH-RESULTADOS.md](UFS-BENCH-RESULTADOS.md)). O texto abaixo é o plano anterior à medição.
 
 Os testes usaram **1 slot de 64 KB** e moveram menos de 1 MB. O `read 0.0 MB/s` do fim não é uma medida. O que há:
 leituras de 4 KB em 111 µs em média (3 amostras, [B](logs/2026-12-27-ufs-b-console.log)) e, no autoteste, 19

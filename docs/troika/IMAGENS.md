@@ -69,8 +69,8 @@ temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do si
 
 ## GPU
 
-Estas imagens não têm Mesa. O driver da GPU está no branch `claude/friendly-nash-516397` (ainda fora da `main`,
-nada testado no aparelho); o `docs/troika/GPU.md` desse branch tem os testes, de `mali=1` a `mali=9`.
+Estas imagens não têm Mesa. O driver da GPU está na `main` e os testes 1 a 5 passaram no aparelho
+([GPU-RESULTADOS.md](GPU-RESULTADOS.md)); nada foi desenhado ainda.
 
 `GL=1` põe o Mesa no `root.apfs`, que vai dentro da imagem de boot. O `system.apfs` só tem links para
 `/redwood`, então ligar a GPU não deve exigir regravar `system_b` (**A VERIFICAR**). Só vale gerar com `GL=1`

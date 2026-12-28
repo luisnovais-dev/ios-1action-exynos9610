@@ -6,7 +6,7 @@ Passo a passo tirado do port do Motorola One Action (troika, Exynos 9610). Os gu
 
 ## O que está provado, e o que não está
 
-No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27:
+No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27 e 28:
 
 | Confirmado no aparelho | Log |
 |---|---|
@@ -14,18 +14,28 @@ No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27:
 | 2, 4, 7 e 8 núcleos | [2](logs/2026-12-27-smp-2-console.log), [4](logs/2026-12-27-nucleos-4-console.log), [7](logs/2026-12-27-nucleos-7-console.log), [8](logs/2026-12-27-nucleos-8-console.log) |
 | temperatura do SoC (sensores 0 e 2) | [log](logs/2026-12-27-tmu-console.log) |
 | teclas (volume+, volume-, power) | [log](logs/2026-12-27-teclas-console.log) |
-| toque Himax lido, coordenadas certas (nada publicado ao sistema; 5,5% com checksum errado; arraste não verificado) | [log](logs/2026-12-27-toque-1-console.log) |
+| toque Himax lido, coordenadas certas | [log](logs/2026-12-27-toque-1-console.log) |
+| toque publicado em `/dev/hakios-touch`; arraste no barramento rápido (8,2% das leituras com checksum errado) | [publicação](logs/2026-12-27-toque-2-console.log), [arraste](logs/2026-12-28-toque-3-console.log) |
 | UFS: controlador, tabelas de partições | [A](logs/2026-12-27-ufs-a-console.log), [B](logs/2026-12-27-ufs-b-console.log) |
 | UFS: autoteste de escrita em `userdata`, recusas nas outras | [log](logs/2026-12-27-ufs-escrita-console.log) |
+| UFS: leitura até 171 MB/s com 7 núcleos, 95 com 1 (uma execução de cada) | [resultados](UFS-BENCH-RESULTADOS.md) |
+| carga de cerca de 90 s com 7 núcleos e reinício sozinho após travamento | [resultados](SMP-RESULTADOS.md) |
+| GPU: testes 1 a 5, dois jobs a 260 MHz (nada desenhado) | [resultados](GPU-RESULTADOS.md) |
+| energia: leitura do PMIC e dos clocks; o `fvp` anexa, mas `GET` devolve 0 kHz | [resultados](ENERGIA-RESULTADOS.md) |
+| sonda do flip (27 quadros em 500 ms) e brilho (`lcd_bl=3`) | [flip](logs/2026-12-28-14-brilho1-console.log), [brilho](BRILHO-RESULTADOS.md) |
+| medidor de bateria lido (não comparado com o Android) | [log](logs/2026-12-28-04-bateria-console.log) |
+| log do kernel por USB (`usb_gadget=5`), lido num PC | [USB.md](USB.md), [log](logs/2026-12-28-usbE-serial.log) |
+| Wi-Fi: o chip e o serviço WLAN iniciam (`scsc=3`; o código usado, commit 3f3d352, **não está na `main`**) | [log](logs/2026-12-28-wifi4-console.log) |
 
 Resumo de cada teste: [PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md) (boot e núcleos), [TEMPERATURA.md](TEMPERATURA.md),
 [TECLAS.md](TECLAS.md), [TOQUE-TESTE.md](TOQUE-TESTE.md) e [UFS.md](UFS.md).
 
-**Só compila ou foi testado no computador:** publicar o toque em `/dev/hakios-touch`; o instalador
-([INSTALACAO.md](INSTALACAO.md), do qual só `check-twrp`, que apenas lê, rodou no aparelho).
+**Só compila ou foi testado no computador:** o instalador ([INSTALACAO.md](INSTALACAO.md), do qual só `check-twrp`,
+que apenas lê, rodou no aparelho).
 
 **Não feito ou não sabido no troika:** carregar o iOS (sistema em `system`, `/private/var`, SpringBoard), troca de
-quadros sem rasgo, plugin `fvp`, GPU, gestão de energia, USB, Wi-Fi, Bluetooth, áudio, bateria, brilho, usar os 4 GB de RAM (o XNU usa 2).
+quadros sem rasgo com algo desenhando, desenhar com a GPU, subir clocks, redes Wi-Fi e Bluetooth, áudio, carga da
+bateria, usar os 4 GB de RAM (o XNU usa 2).
 
 **O que isso diz sobre outro chipset.** A evidência própria é de **um SoC** (Exynos 9610, o mesmo do Galaxy A50 de
 onde o port veio) em **outra placa e outro bootloader**. Ela mostra que o método não depende de Qualcomm nem de UEFI,
@@ -148,7 +158,7 @@ o que esperar linha a linha: [BOOT.md](BOOT.md). Câmera pronta; **nunca `fastbo
 
 ## 9. Drivers, um por vez
 
-Ordem usada: temperatura (antes de qualquer subida de clock), teclas, toque, armazenamento. Para cada um:
+Ordem usada no começo: temperatura (antes de qualquer subida de clock), teclas, toque, armazenamento. Para cada um:
 
 1. achar no seu DT e na fonte GPL os fatos (endereço, pinos, IRQ); **não copiar código GPL** para `core/drivers`, que é
    APSL 2.0 ([TOQUE.md](TOQUE.md), "Licença");

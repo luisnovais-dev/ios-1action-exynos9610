@@ -1,7 +1,7 @@
 # Vários núcleos no troika (Exynos 9610: 4x A53 + 4x A73)
 
-Estado em 2026-12-27: **2, 4, 7 e 8 núcleos partiram no aparelho**, com o `hello` parado. Nada disso foi testado sob
-carga. Cada afirmação confirmada cita o arquivo e a linha do log (`logs/2026-12-27-<nome>-console.log`, abreviado
+Estado em 2026-12-28: **2, 4, 7 e 8 núcleos partiram no aparelho**; a tabela abaixo é com o `hello` parado, e a carga
+(cerca de 90 s, 7 núcleos) está mais adiante. Cada afirmação confirmada cita o arquivo e a linha do log (`logs/2026-12-27-<nome>-console.log`, abreviado
 `<nome>:linha`).
 
 Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
@@ -67,9 +67,9 @@ Resumo em [SMP-RESULTADOS.md](SMP-RESULTADOS.md). O reinício sozinho foi observ
 
 ## Não testado
 
-- **Carga longa.** Cerca de 90 s não provam estabilidade em uso contínuo; a parada a 95 °C nunca foi alcançada e não há
+- **Carga longa.** Cerca de 90 s não provam estabilidade em uso contínuo; a parada por temperatura (95 °C nesses testes, 85 °C hoje) nunca foi alcançada e não há
   redução de clock.
-- **Escrita no UFS com vários núcleos**, e leitura contínua com os sete ativos.
+- **Escrita no UFS com vários núcleos.** A leitura com 7 foi medida ([UFS-BENCH-RESULTADOS.md](UFS-BENCH-RESULTADOS.md)).
 - `cpus=5` e `cpus=6`.
 - Estabilidade: cada contagem rodou uma vez, por cerca de 96 s.
 
@@ -87,7 +87,7 @@ UFS passaram com 7 núcleos; decidido em 2026-12-28: o primeiro boot do iOS vai 
 ## Gerar
 
 O `mkimage.sh` parte dos argumentos do defconfig (`cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2`) e põe os da linha de
-comando por cima, pelo nome: dar argumentos não tira mais a leitura de temperatura nem a parada a 95 °C. Exige o
+comando por cima, pelo nome: dar argumentos não tira mais a leitura de temperatura nem a parada a 85 °C. Exige o
 `.config` do troika. A linha `mkimage.sh: boot-args:` mostra o resultado.
 
     cd core
@@ -128,7 +128,7 @@ Precisam de kernel e `hello` recompilados (`make troika_defconfig && LC_ALL=C ma
 
 1. **Carga com temperatura** (`hello_burn=N`: N processos só calculando até o fim do teste; o máximo é 64). Primeiro
    `burn1`, depois `burn7`. O log diz `hello_burn: processes computing: N`. Passa se `a50_tmu:` e
-   `kern.hakios.thermal_max_mc` estabilizarem abaixo de 95 °C e o `hello` terminar os 90 s. Se chegar a 95 °C, o
+   `kern.hakios.thermal_max_mc` estabilizarem abaixo de 85 °C e o `hello` terminar os 90 s. Se chegar a 85 °C, o
    aparelho deve voltar ao loader (essa parada nunca foi exercitada). Ficar com o power à mão; não há redução de clock.
 2. **UFS com vários núcleos, somente leitura.** Sem código novo: o teste B de [UFS.md](UFS.md) trocando `cpus=1` por
    `cpus=7 bootcpu=4 psci_low=0xDA400000`, sem nenhum argumento de escrita. Passa com o mesmo `FNV-1a`, o GPT certo e

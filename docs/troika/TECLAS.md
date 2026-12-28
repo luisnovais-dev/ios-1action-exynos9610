@@ -80,7 +80,7 @@ Como em [BOOT.md](BOOT.md) (só pela RAM, nunca `fastboot flash`). O `exynos_key
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img
     fastboot boot xnu-troika.img
 
-Se passar argumentos ao `mkimage.sh`, eles **substituem** os do defconfig: inclua `exynos_keys=2`, por exemplo
+Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c): o `exynos_keys=2` continua. Por exemplo
 `cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5 exynos_keys=2`. A linha `mkimage.sh: boot-args:` deve
 conter `exynos_keys=2`.
 

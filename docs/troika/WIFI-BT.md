@@ -1,8 +1,8 @@
 # Wi-Fi e Bluetooth no troika
 
 Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610. Driver:
-`core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. **Nada disto rodou no troika.** Em 2026-12-27 o
-kernel (`troika_defconfig`, com o driver) e o loader compilaram.
+`core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
+iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)); redes e Bluetooth não foram testados.
 
 ## O que difere do A50
 
@@ -31,8 +31,7 @@ o script rodou inteiro com o firmware de fábrica e esse arquivo: `scsc_ka.bin` 
 
 ## Primeiro teste: `scsc=1` (só leitura)
 
-Serve a imagem `hello`, sem armazenamento e sem firmware. Como argumentos dados ao `mkimage.sh` substituem os da
-configuração, repita os de sempre:
+Serve a imagem `hello`, sem armazenamento e sem firmware. Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c):
 
     cd core
     make loader-open                 # o loader também mudou (reserva a memória do chip)
@@ -67,8 +66,7 @@ com a imagem `hello`. Precisa do seu `ufs_native_ref_fnv` (não commitar nem pub
         scsc_conf=leman_s620_troika_dualfem scsc=3
     fastboot boot xnu-troika-scsc3.img
 
-O `mkimage.sh` acrescenta `ufs_native_ro=1`. O `scsc_conf=` precisa estar na linha, porque os argumentos dados
-substituem os do defconfig. Esperado, uns 20 s depois do início:
+O `mkimage.sh` acrescenta `ufs_native_ro=1`. Esperado, uns 20 s depois do início:
 
 | Linha | Significado |
 |---|---|
@@ -78,22 +76,86 @@ substituem os do defconfig. Esperado, uns 20 s depois do início:
 O tamanho é o do firmware de fábrica; se o aparelho recebeu uma atualização, pode diferir. O driver procura
 `vendor`, `vendor_a`, `vendor_b`, nessa ordem, e portanto lê `vendor_a` mesmo com o slot b ativo.
 
+## Resultado no aparelho (2026-12-28)
+
+Imagem `hello`, um núcleo, `ufs_native_ro=1`. Os três logs terminam no pânico `initproc failed to start`, que também
+aparece em logs de outros testes com a `hello`; nenhum parou no driver.
+
+| Teste | O que o log mostra |
+|---|---|
+| `scsc=1` | `WLBT_CTRL_NS` 0x3804a0 (PWRON 0, RESET_SET 0, MASK_PWR_REQ 0), `WLBT_CTRL_S` 0, `CENTRAL_SEQ_WLBT_STATUS` 0: o bootloader deixa o WLBT sem energia e com o reset solto |
+| `scsc=2` | `WLBT_CTRL_NS` passa a 0x3c04a0; o mailbox é lido sem travar, com `INTMR`, `INTSR` e `ISSR0-3` em 0 |
+| `scsc=3` | `vendor:/etc/wifi/mx140.bin`, 1835952 bytes em 66 ms; UFS sem erros e sem escritas; parou em `fw/scsc_ka.bin missing` |
+
+Ressalvas sobre o `scsc=2`:
+
+- O bit 1 (PWRON) de `WLBT_CTRL_NS` continua 0 depois do passo. A frase `the mailbox answers with WLBT powered` é do
+  driver, que não confere esse bit: o que o teste prova é que a leitura do mailbox retornou.
+- Mudaram os bits 18 (o `MASK_PWR_REQ`, escrito pelo driver) e 22 (não escrito pelo driver; sentido desconhecido).
+- Só zeros não distingue um bloco ligado e zerado de um que não responde de verdade. A primeira prova forte será o
+  `CFG_REQ` do passo 3, com o chip iniciado.
+
+O `scsc=3` confere o tamanho do `mx140.bin`, não o conteúdo.
+
+## Quarto teste: `scsc=3` com o patch embutido (inicia o chip)
+
+**O `--embed` e o kernel usado neste teste (commit 3f3d352) estão no branch `claude/amazing-einstein-3bc412`, não na
+`main`.** Os comandos abaixo só funcionam com aquele código.
+
+A imagem `hello` não tem `fw/`, então o `scsc_ka.bin` pode ir dentro do kernel, por um cabeçalho fora do git:
+
+    cd core
+    tools/troika-scsc-fw.py /caminho/troika/firmware/XT2013-1_TROIKA_*.xml.zip \
+        --kernel /caminho/kernel_motorola_exynos9610 --embed
+    make troika_defconfig && LC_ALL=C make kernel
+
+O `--embed` grava `core/drivers/wifi/hakios.scsc_ka.h`. **O kernel e as imagens feitos com ele não podem ser
+distribuídos** (trazem código GPL da Samsung junto do XNU). Para voltar ao normal, apague o cabeçalho e recompile.
+
+Depois, o mesmo comando do terceiro teste. Este **é o primeiro que escreve no chip**: liga o WLBT, carrega o
+`mx140.bin` e inicia o processador dele. Só `fastboot boot`; se travar, segure power. Esperado no log:
+
+| Linha | Significado |
+|---|---|
+| `scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (58 words)` | o cabeçalho entrou |
+| `scsc: 3: the shared DRAM at 0xea400000 ...` e `mailbox ISSR0-3 ...; WLBT_START next` | memória e mailbox prontos |
+| `scsc: 3: CFG_REQ after N ms` | **objetivo**: o chip ligou e pediu a configuração |
+| `scsc: 3: no CFG_REQ in 1 s (...)` | não ligou; guarde os valores dessa linha |
+| `scsc: 3: configured (...)` e o que vier depois | o driver espera a resposta do firmware |
+
+**Passou no aparelho** (2026-12-28, [log](logs/2026-12-28-wifi4-console.log)):
+
+- `CFG_REQ after 2 ms`, `CFG_ACK` dado; o `mx140.bin` de fábrica (S620_E9610, de 2021-04-19) veio do `vendor`.
+- `MM_START_IND` (o firmware do chip roda) e `SM_MSG_START_CFM` (o serviço WLAN iniciou).
+- Registro de panic do chip zerado nas 16 leituras, até +8 s. Depois disso o log não diz nada sobre o chip.
+- As linhas `scsc: 4:` e `scsc: 6:` aparecem já no `scsc=3`: são rótulos do driver. Os MIB (`.hcf`) do `vendor` foram
+  aceitos, porque vão junto do início do serviço.
+
+O `scsc=3` faz a própria sequência de energia, então o chip funciona no troika. O bit PWRON visto no `scsc=2`
+continua sem explicação, mas não impede nada.
+
+## Quinto teste: `scsc=5` (uma varredura passiva)
+
+Mesmo kernel e mesmo comando do quarto, trocando `scsc=3` por `scsc=5`: inclui o `scsc=4` (uma interface) e varre os
+canais só escutando. Os `.hcf` vêm do `vendor`. Na `hello` não há `scsc_country.bin` nem `mac.info`: o firmware fica
+sem país e o endereço é o de diagnóstico, o que não impede escutar. **O log traz nomes e endereços das redes
+vizinhas: não publicar sem apagá-los.**
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
 |---|---|
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
-| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | `scsc_ka.bin` em `fw/` de uma imagem pequena (APFS). O armazenamento não resolve: a imagem `hello` não tem `fw/`, e o arquivo não está no `vendor` |
+| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, mas o sistema ainda não foi gravado nem iniciado |
 | `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
-- **Rodar `scsc=1`, `scsc=2` e `scsc=3` (sem `scsc_ka.bin`) no aparelho** e anotar aqui o resultado.
+- **Rodar o quinto teste** (`scsc=5`) e anotar o resultado.
 - **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
   estar em `system_b`/`userdata` e iniciar.
-- `scsc=3` a `5` com o chip iniciado precisam do `scsc_ka.bin` dentro de uma imagem pequena (APFS), que a `hello` não é.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.

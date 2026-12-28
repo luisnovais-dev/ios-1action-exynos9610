@@ -3,7 +3,7 @@
 Estado em 2026-12-28: **o driver lê o toque no aparelho** (etapas 1 a 5, sem publicar), com ICID `0x83112a`, sem reset
 e sem enviar firmware ([log](logs/2026-12-27-toque-1-console.log), [resultados e próximo teste](TOQUE-TESTE.md)).
 No barramento rápido (2,8 ms por leitura) os arrastes saem inteiros
-([log](logs/2026-12-28-toque-3-console.log)). Falta: as leituras com checksum errado (8,2% no teste 2), dedo parado,
+([log](logs/2026-12-28-toque-3-console.log)). Falta: as leituras com checksum errado (8,2% nesse log), dedo parado,
 etapa 6 com alguém lendo a fila, etapa 7. Sem toque
 a tela de bloqueio do iOS não destrava.
 

@@ -15,10 +15,10 @@ Depois de copiar, dentro de `troika/`:
 - adb e fastboot. No primeiro uso, autorize a depuração USB na tela do celular.
 - Compilação: ver `core/docs/getting-started/building.md` (Linux ou macOS; no Windows, usar Linux/WSL2, não testado).
 - Gerar as imagens do iOS e rodar no QEMU pede Linux x86-64 (`core/docs/getting-started/qemu.md`).
-- IPSW **ainda não baixado**: iPhone10,3/10,6, iOS 16.5 (20F66).
+- IPSW iPhone10,3/10,6, iOS 16.5 (20F66): cada um baixa o seu; como as imagens foram geradas: [IMAGENS.md](IMAGENS.md).
 - Os fontes da Apple/Mesa são obtidos pelos scripts citados no README da raiz.
 
-## 3. Estado do aparelho (2026-12-27)
+## 3. Estado do aparelho (registrado em 2026-12-27)
 Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b; vbmeta_b sem verificação.
 `adb reboot recovery` abre o TWRP.
 
@@ -35,12 +35,13 @@ Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está prova
 
 1. Sistema iOS a partir do IPSW e `/private/var`. Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
    troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
-2. Publicar o toque ao sistema; tela sem rasgo; GPU, Wi-Fi; depois bateria e áudio.
+2. Depois do primeiro boot: toque recebido pelo iOS, tela sem rasgo, desenho na GPU, redes Wi-Fi; depois carga e áudio
+   ([DRIVERS.md](DRIVERS.md), "Ordem de trabalho").
 3. Usar os 4 GB de RAM. O XNU usa só 2 GB (o banco alto, 0x880000000), porque só aceita uma faixa contínua; não há
    argumento de boot que resolva. Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e 499 MiB). Exige mudar
    o pmap do kernel. O A50 tem o mesmo limite.
 
-Não verificado: se a imagem do sistema cabe em `system` (3 GB).
+A imagem de sistema gerada (2 504 351 744 bytes) cabe em `system` (3 GB); não foi gravada nem iniciada ([IMAGENS.md](IMAGENS.md)).
 
 ## Referências
 - https://github.com/Scion-Project/scion-kernel e https://github.com/Scion-Project/scion-starlte

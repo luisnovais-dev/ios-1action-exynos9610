@@ -1,6 +1,7 @@
 # Plugin `fvp` do ACPM no troika
 
-Estado em 2026-12-27: **preparado no computador; nada disto foi testado no aparelho.**
+Estado em 2026-12-27: **no aparelho o `fvp` anexa, mas `GET` devolve 0 kHz** ([FVP-RESULTADOS.md](FVP-RESULTADOS.md),
+[ENERGIA-RESULTADOS.md](ENERGIA-RESULTADOS.md)). O roteiro abaixo é o de antes dos testes.
 
 O `fvp` é o intermediário do canal DVFS do APM (o processador de energia). O Linux o carrega no boot; o bootloader
 não. Sem ele, perguntar uma frequência trava o APM até o reboot (visto no A50). O binário é da Samsung: sai do

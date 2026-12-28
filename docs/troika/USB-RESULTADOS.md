@@ -1,5 +1,7 @@
 # Log por USB no aparelho, 2026-12-28, 00:06 a 00:16
 
+**Histórico: tentativas que falharam.** A causa foi achada depois e o log por USB funciona: [USB.md](USB.md).
+
 Imagens `imagens2/usb*.img`, pela RAM, `cpus=1`. Cabo no Mac o tempo todo.
 
 | `usb_gadget=` | Terminou e voltou | Resultado | Log |
@@ -9,7 +11,7 @@ Imagens `imagens2/usb*.img`, pela RAM, `cpus=1`. Cabo no Mac o tempo todo.
 | 3 | sim | `reset done in 10 us`, depois `endpoint 0 command 2: no answer in 5 ms (DEPCMD 00000402)`, `3: failed (5); off` | [usb3](logs/2026-12-28-usb3-console.log) |
 | 5 | sim | mesma falha no passo 3; **nenhuma porta no Mac** | [usb5](logs/2026-12-28-usb5-console.log) |
 
-- **O log por USB ainda não funciona.**
+- Nestes testes o log por USB não funcionou.
 - O critério do degrau 2 no [USB.md](USB.md) (sem `NOT as written`) não foi cumprido; 3 e 5 rodaram porque o anterior terminou.
 - `usb_gadget_clk=1` não foi tentado (o reset terminou). Hipótese não testada: falta um clock ao controlador para
   aceitar comandos de endpoint.

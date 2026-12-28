@@ -1,6 +1,8 @@
 # Flip sem tearing e brilho no troika: o que foi feito e o primeiro teste
 
-Escrito em 2026-12-27. **Compilado, nada rodado no aparelho.**
+Escrito em 2026-12-27. **No aparelho, em 2026-12-28, a sonda do flip passou
+(27 quadros em 500 ms, [log](logs/2026-12-28-14-brilho1-console.log)) e o brilho funcionou
+([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)). O flip com algo desenhando não foi testado.**
 
 ## Flip (`core/drivers/gpu/hakios.exynos_dpu.c`, boot-arg `fb_flip=1`)
 
@@ -56,7 +58,7 @@ interface gráfica (window server) desenhando com `fb_flip=1`.
 
 ## Primeiro teste (só pela RAM, `fastboot boot`, nunca `fastboot flash`)
 
-Como em [BOOT.md](BOOT.md). Os argumentos dados ao `mkimage.sh` **substituem** os do defconfig. A linha abaixo leva o
+Como em [BOOT.md](BOOT.md). Os argumentos dados ao `mkimage.sh` entram por cima dos do defconfig, pelo nome (desde o commit 9729f3c). A linha abaixo leva o
 probe do flip e a etapa 1 do brilho (só leitura):
 
     cd core
@@ -75,6 +77,9 @@ Esperado no log (tela ou `console-ramoops-0`):
 Se o probe disser `left alone`, guardar as linhas `exynos_dpu:` e não seguir.
 
 ## Depois, um passo por vez
+
+Os passos 1 e 2 já rodaram ([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)): na etapa 1 os CON de `gpm2`/`gpm3` liam 1, não 3,
+e o `lcd_bl=2` os passou a 3. Falta o passo 3.
 
 1. `fps_log=1 fb_flip=1 lcd_bl=2` (só se a etapa 1 mostrou USI 4 e pinos em 3). Comparar o dump com o LM36923:
    `0x10` com o bit 0 ligado, `0x1F` zero, `0x19` diferente de zero. Se o aparelho travar, é o clock do HSI2C: segurar
