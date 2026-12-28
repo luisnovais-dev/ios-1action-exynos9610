@@ -10,7 +10,7 @@ No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27 e 28:
 
 | Confirmado no aparelho | Log |
 |---|---|
-| **iOS 16.5 iniciado sobre `system_b` (1 núcleo, renderização por software, `/var` na RAM, sem toque)** | [IOS-BOOT.md](IOS-BOOT.md) (log fora do repositório) |
+| **iOS 16.5 iniciado até a tela inicial sobre `system_b` (1 núcleo, renderização por software, `/var` na RAM, sem toque)** | [IOS-BOOT.md](IOS-BOOT.md) (log fora do repositório) |
 | bootloader da Motorola → shim → loader → XNU 22.5 → `Hello from user space on Darwin!`, com o `userland/hello` como PID 1, no lugar do `launchd` (nesse teste o `launchd` da Apple não rodou) | [console](logs/2026-12-27-primeiro-hello-console.log), [dmesg](logs/2026-12-27-primeiro-hello-dmesg.log) |
 | 2, 4, 7 e 8 núcleos | [2](logs/2026-12-27-smp-2-console.log), [4](logs/2026-12-27-nucleos-4-console.log), [7](logs/2026-12-27-nucleos-7-console.log), [8](logs/2026-12-27-nucleos-8-console.log) |
 | temperatura do SoC (sensores 0 e 2) | [log](logs/2026-12-27-tmu-console.log) |

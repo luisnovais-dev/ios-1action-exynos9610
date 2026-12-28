@@ -19,6 +19,8 @@ Depois de copiar, dentro de `troika/`:
 - Os fontes da Apple/Mesa são obtidos pelos scripts citados no README da raiz.
 
 ## 3. Estado do aparelho (registrado em 2026-12-27)
+Depois disso `system_b` foi regravado com o sistema do iOS, então não há Android no slot b ([IOS-BOOT.md](IOS-BOOT.md)).
+
 Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b; vbmeta_b sem verificação.
 `adb reboot recovery` abre o TWRP.
 

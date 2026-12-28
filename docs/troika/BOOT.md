@@ -1,6 +1,6 @@
 # Primeiro boot do port no troika (só pela RAM)
 
-Estado em 2026-12-27: **o primeiro boot chegou ao `hello` no aparelho** ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)). `fastboot boot` carrega a
+Estado em 2026-12-27: **o primeiro boot chegou ao `hello` no aparelho** ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)). O iOS já iniciou depois disso: [IOS-BOOT.md](IOS-BOOT.md). `fastboot boot` carrega a
 imagem na RAM: nada é gravado, e o armazenamento fica desligado.
 
 ## Gerar a imagem

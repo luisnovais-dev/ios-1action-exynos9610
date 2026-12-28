@@ -1,7 +1,7 @@
 # Teclas no troika
 
-Estado em 2026-12-27: **as três teclas funcionam no aparelho, no kernel.** O iOS ainda não as recebe (falta o
-userspace). Driver: `core/drivers/input/hakios.exynos_keys.c`, com `exynos_keys=2` (o mesmo do A50), já no defconfig.
+Estado em 2026-12-27: **as três teclas funcionam no aparelho, no kernel.** No iOS, o usuário viu o power acordar a tela ([IOS-BOOT.md](IOS-BOOT.md));
+os volumes no iOS não foram observados. Driver: `core/drivers/input/hakios.exynos_keys.c`, com `exynos_keys=2` (o mesmo do A50), já no defconfig.
 Ele só lê os registradores: não muda nenhum pino.
 
 | Tecla | Pino | Registrador |

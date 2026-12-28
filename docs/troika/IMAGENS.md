@@ -97,7 +97,7 @@ A escala é separada em cada eixo: 0,96 na largura e 1,034 na altura. A imagem e
 
 ## Imagem de boot do iOS
 
-Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
+Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Esta nunca foi iniciada**; o iOS iniciou com imagens posteriores ([IOS-BOOT.md](IOS-BOOT.md)).
 
 | Arquivo em `imagens-troika/` | SHA-256 |
 |---|---|

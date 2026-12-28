@@ -148,14 +148,13 @@ vizinhas: não publicar sem apagá-los.**
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, mas o sistema ainda não foi gravado nem iniciado |
+| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, o iOS já iniciou de `system_b` ([IOS-BOOT.md](IOS-BOOT.md)), mas com `/var` na RAM e sem toque; o Wi-Fi nele não foi testado |
 | `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
 - **Rodar o quinto teste** (`scsc=5`) e anotar o resultado.
-- **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
-  estar em `system_b`/`userdata` e iniciar.
+- **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS**, que já inicia, mas não foram testados nele.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.

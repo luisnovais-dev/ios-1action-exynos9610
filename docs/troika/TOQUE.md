@@ -1,11 +1,11 @@
 # Toque do troika: Himax HX83112A por I2C
 
-Estado em 2026-12-28: **o driver lê o toque no aparelho** (etapas 1 a 5, sem publicar), com ICID `0x83112a`, sem reset
+Estado em 2026-12-28: **o driver lê o toque e o publica na fila no aparelho**; o iOS ainda não o recebe. Etapas 1 a 5, com ICID `0x83112a`, sem reset
 e sem enviar firmware ([log](logs/2026-12-27-toque-1-console.log), [resultados e próximo teste](TOQUE-TESTE.md)).
 No barramento rápido (2,8 ms por leitura) os arrastes saem inteiros
 ([log](logs/2026-12-28-toque-3-console.log)). Falta: as leituras com checksum errado (8,2% nesse log), dedo parado,
 etapa 6 com alguém lendo a fila, etapa 7. Sem toque
-a tela de bloqueio do iOS não destrava.
+não dá para usar o iOS, que já chegou à tela inicial ([IOS-BOOT.md](IOS-BOOT.md)).
 
 ## Resumo
 - Não encontramos driver XNU para o HX83112 **por I2C**. Há ports iOS com Himax **por SPI**, inclusive um HX83112A.
@@ -134,8 +134,8 @@ EINT/GIC: os outros drivers de toque do port também sondam. O tempo de barramen
 | 2 | pinos em I2C, IRQ como entrada | registradores mudam | passou (`gpp1 CON 22`) |
 | 3 | configurar o barramento | sem bus busy | passou (`IICSTAT 10`) |
 | 4 | ler o ICID | `0x83112a` | passou, sem reset |
-| 5 | ler o 0x30 | coordenadas seguem o dedo | passou nos quatro cantos; arraste a verificar |
-| 6 | publicar com `hakios_touch_post` | destravar a tela do iOS | escrito, não rodado |
+| 5 | ler o 0x30 | coordenadas seguem o dedo | passou nos quatro cantos; arraste verificado depois, no barramento rápido |
+| 6 | publicar com `hakios_touch_post` | destravar a tela do iOS | publica na fila ([TOQUE-TESTE.md](TOQUE-TESTE.md)); o iOS não recebeu |
 | 7 | recuperação (ESD, reset) e sleep | volta sozinho | não escrito |
 
 Boot-args em [TOQUE-TESTE.md](TOQUE-TESTE.md). Registro do driver como o do Melfas; o arquivo não se chama

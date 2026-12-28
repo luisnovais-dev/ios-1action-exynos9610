@@ -11,6 +11,16 @@ Do log do 2º boot:
     [Backlight] Setting CoreBrightness backlight factor:1.000000 with fade duration:0.185000
     [SystemShell] System shell "com.apple.springboard" finished startup after 38.07s.
 
+## Tela inicial (observação do usuário, por foto não publicada)
+
+| Visto | |
+|---|---|
+| Certos | ícones, dock, relógio e data |
+| Com defeito | o relógio da barra de status fica coberto pelo furo da câmera; os widgets Weather e Calendar saem em branco; o ícone de bateria aparece vazio |
+| Não é do port | as listras na tela são defeito físico do painel deste aparelho |
+
+A causa dos widgets em branco e da bateria vazia não foi investigada.
+
 **Limites:** sem toque no iOS, sem GPU, `/var` na RAM (some no reinício). Estabilidade não se sabe.
 
 ## Núcleos (decisão de 2026-12-28)
