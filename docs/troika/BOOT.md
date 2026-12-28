@@ -137,7 +137,7 @@ liga o núcleo 3, e o loader fica no núcleo 0 vigiando:
         cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5
     fastboot boot xnu-troika-smp.img
 
-`psci_low`: o EL3 do 9610 guarda só 32 bits da entrada do `CPU_ON` e o XNU fica acima de 4 GB; o núcleo entra por um
+`psci_low`: no A50 o EL3 guarda só 32 bits da entrada do `CPU_ON` (no troika não testado sem ele) e o XNU fica acima de 4 GB; o núcleo entra por um
 trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50, confirmado no troika.
 
 | Na tela | Significado |

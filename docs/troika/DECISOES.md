@@ -39,5 +39,8 @@ Registro de 2026-12-27, tirado dos documentos, logs e `git log`. Passo a passo r
 ## Em aberto
 
 - Toque: 174 de 3154 leituras com checksum errado, todas nos primeiros 60 s; 18 ms por leitura.
-- Sensor de temperatura 1 dá leitura inválida; o desligamento por software nunca foi visto disparar.
+- Sensor de temperatura 1 dá leitura inválida (-242,5). Causa provável: o campo lido está no deslocamento errado
+  ([17:9], não [24:16]). Há correção no commit 0005faf, no branch da temperatura: **fora da `main` e não testada no
+  aparelho**.
+- O desligamento por software nunca foi visto disparar.
 - Nada foi medido sob carga.

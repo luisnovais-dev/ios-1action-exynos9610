@@ -3,8 +3,8 @@
 Este fork porta o iOS 16.5 (XNU) para o **Motorola One Action** (`troika`, Exynos 9610): aparelho **sem Qualcomm e sem
 UEFI**. Deriva do port do Galaxy A50 e do HakiOS (créditos no [README](README.md)).
 
-*English: this fork ports to a non-Qualcomm, non-UEFI phone. The user-space `Hello from user space on Darwin!` has run
-on the device; iOS itself has not been booted on it. Docs under `docs/troika/` are in Portuguese.*
+*English: this fork ports to a non-Qualcomm, non-UEFI phone. XNU has run on the device with our own `hello` program as PID 1 (not Apple's
+`launchd`); iOS itself has not been booted on it. Docs under `docs/troika/` are in Portuguese.*
 
 ## Leia nesta ordem
 
@@ -17,7 +17,8 @@ on the device; iOS itself has not been booted on it. Docs under `docs/troika/` a
 
 - Peça autorização antes de gravar, apagar, desbloquear ou bloquear qualquer coisa no aparelho.
 - Teste com `fastboot boot` (RAM). Um teste por vez; registre hash da imagem e log.
-- Nunca escrever em `persist`, `persist2`, `efs`, `modem`, `bootloader`, `utags`, `proinfo`, `cid`, `hw`.
+- Nunca escrever em partições de identidade, calibração ou boot: a lista completa (com os sufixos `_a`/`_b`) é
+  `ufs_never_written` em [hakios.ufs_guard.h](core/xnu/files/bsd/sys/hakios.ufs_guard.h).
 - Diga separado o que foi visto no aparelho, o que só compila e o que não se sabe.
 - O repositório é público: sem IMEI, serial, MAC, `ufs_native_ref_fnv`, nomes, e-mails, caminhos da máquina ou
   endereços de rede; nada da Apple, do fabricante ou da pasta local `troika/`.

@@ -10,7 +10,7 @@ No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27:
 
 | Confirmado no aparelho | Log |
 |---|---|
-| bootloader da Motorola → shim → loader → XNU 22.5 → `launchd` → `Hello from user space on Darwin!` | [console](logs/2026-12-27-primeiro-hello-console.log), [dmesg](logs/2026-12-27-primeiro-hello-dmesg.log) |
+| bootloader da Motorola → shim → loader → XNU 22.5 → `Hello from user space on Darwin!`, com o `userland/hello` como PID 1, no lugar do `launchd` (o `launchd` da Apple não rodou) | [console](logs/2026-12-27-primeiro-hello-console.log), [dmesg](logs/2026-12-27-primeiro-hello-dmesg.log) |
 | 2, 4, 7 e 8 núcleos | [2](logs/2026-12-27-smp-2-console.log), [4](logs/2026-12-27-nucleos-4-console.log), [7](logs/2026-12-27-nucleos-7-console.log), [8](logs/2026-12-27-nucleos-8-console.log) |
 | temperatura do SoC (sensores 0 e 2) | [log](logs/2026-12-27-tmu-console.log) |
 | teclas (volume+, volume-, power) | [log](logs/2026-12-27-teclas-console.log) |
@@ -31,6 +31,23 @@ quadros sem rasgo, plugin `fvp`, GPU, gestão de energia, USB, Wi-Fi, Bluetooth,
 onde o port veio) em **outra placa e outro bootloader**. Ela mostra que o método não depende de Qualcomm nem de UEFI,
 não que qualquer SoC funcione. Outros projetos relatam ports para Exynos 7580 e 8890
 ([REFERENCIAS.md](REFERENCIAS.md)) e MediaTek ([TOQUE.md](TOQUE.md)); não os verificamos.
+
+### Outros chips no repositório de origem
+
+**Relatado pelo projeto de origem, não verificado por nós.** O estado é o que cada `device.conf` declara (páginas em
+[core/docs/devices](../../core/docs/devices/index.md)).
+
+| Aparelho | SoC | Como inicia | Declarado |
+|---|---|---|---|
+| [POCO X5 Pro 5G](../../core/docs/devices/redwood.md) | Qualcomm SC7280 | UEFI | tela, toque, 8 núcleos, GPU, armazenamento, áudio, Wi-Fi funcionam |
+| [Galaxy S9](../../core/docs/devices/starlte.md) | Exynos 9810 | UEFI | tela, toque, armazenamento, Wi-Fi funcionam; CPU (6 núcleos) e GPU parciais |
+| [Galaxy A50](../../README.md) | Exynos 9610 | shim, sem UEFI | o README da raiz relata até o SpringBoard; o [device.conf](../../core/devices/a50/device.conf) está mais atrasado (quase tudo ausente) |
+| [Pixel 10](../../core/docs/devices/frankel.md) | Google Tensor G5 | shim, sem UEFI | tela e CPU parciais: tela escrita e não vista, 8 núcleos só no QEMU |
+| [Galaxy S9+](../../core/docs/devices/star2lte.md), [Note9](../../core/docs/devices/crownlte.md) | Exynos 9810 | UEFI emprestado do S9 | nada visto no aparelho |
+| [QEMU virt](../../core/docs/devices/qemu.md) | nenhum | UEFI | funciona (sem GPU) |
+
+Ou seja: há relatos do projeto de origem em Qualcomm e em Exynos; fora dessas famílias (Tensor) o que está declarado é
+parcial. Cada SoC novo ainda exige o seu próprio levantamento.
 
 ## Antes de começar: serve o seu aparelho?
 
@@ -113,16 +130,20 @@ Não copie o que é do fabricante do outro (no troika: não escrever `INFORM2/3`
 
 ## 7. Primeiro boot
 
-Um núcleo, armazenamento somente leitura, watchdog não armado, PID 1 = `userland/hello`, sem nada da Apple. Comandos e
+Um núcleo, armazenamento somente leitura, watchdog não armado, PID 1 = `userland/hello`, posto em `/sbin/launchd` (nenhum binário da Apple). Comandos e
 o que esperar linha a linha: [BOOT.md](BOOT.md). Câmera pronta; **nunca `fastboot flash`**.
 
 **Pronto quando** o `hello` aparece e o log sai no pstore. Resultado do troika: [PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md).
 
 ## 8. Os outros núcleos
 
-`cpus=N bootcpu=K`, subindo aos poucos (2, 4, todos). No 9610 o EL3 guarda 32 bits da entrada do `CPU_ON`
-(`psci_low=`, um trampolim em RAM livre abaixo de 4 GB) e o da Motorola não entrega o `context_id` em `x0`
-([DECISOES.md](DECISOES.md)).
+`cpus=N bootcpu=K`, subindo aos poucos (2, 4, todos).
+
+- `psci_low=` (um trampolim em RAM livre abaixo de 4 GB): vem do port do A50, onde o EL3 da Samsung guarda só 32 bits
+  da entrada do `CPU_ON` ([README do A50](../../core/devices/a50/README.md)). No troika funcionou **com** `psci_low`;
+  sem ele não foi testado, então não se sabe se o EL3 da Motorola tem o mesmo limite.
+- Visto no troika: o EL3 não entregou o `context_id` em `x0` ([log](logs/2026-12-27-smp-1-console.log),
+  [DECISOES.md](DECISOES.md)).
 
 ## 9. Drivers, um por vez
 
