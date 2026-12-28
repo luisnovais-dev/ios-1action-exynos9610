@@ -66,6 +66,11 @@ não escrever nada. O que acontece sem o watchdog limpo e fora da faixa de tempe
   botão. O log desse boot não foi lido; a causa não se sabe (um boot só, não repetido).
 - A temperatura da bateria não é lida por nenhum software nosso.
 
+**Segunda tentativa da troca do cabo (2026-12-28, mesma imagem):** passou. Com o iOS rodando, o cabo ficou fora por
+cerca de 14 s; o kernel registrou `cable: out` e depois `cable: in`, a carga voltou e o aparelho **não reiniciou**
+([log](logs/2026-12-28-cabo-troca-usb.log)). O reinício da primeira tentativa não se repetiu e segue sem causa. Se o
+iOS mudou o ícone com o cabo fora não foi capturado (a porta USB some junto).
+
 ## Pendência: temperatura da bateria (adiada)
 
 Decisão do mantenedor em 2026-12-28: **implementar depois**. Até lá, **nenhum software nosso lê nem vigia a
