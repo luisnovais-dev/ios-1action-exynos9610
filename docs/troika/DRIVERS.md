@@ -10,7 +10,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Boot shim | ABL Motorola | S-Boot | `devices/a50/soc/shim/` | adaptar | P0 |
 | Plataforma do loader (memória, pstore, keep-out, reboot) | 9610 Motorola | 9610 Samsung | `xnuloader/loader.c` | adaptar (criar `troika`) | P0 |
 | Framebuffer inicial | HX83112A, vídeo, 1080x2520 | EA8076, comando, 1080x2340 | shim | adaptar | P0 |
-| GIC, timer, PSCI, SMP | igual | igual | loader/XNU | 2, 4, 7 e 8 núcleos, carga, vigia e leitura do UFS com 7 no aparelho ([SMP.md](SMP.md)). Padrão: 1 núcleo | P0 |
+| GIC, timer, PSCI, SMP | igual | igual | loader/XNU | 2, 4, 7 e 8 núcleos, carga, vigia e leitura do UFS com 7 no aparelho ([SMP.md](SMP.md)). Padrão: 7 núcleos | P0 |
 | Watchdogs | 0x10050000 / 0x10060000 | igual | `shim.c`, `loader.c` | reaproveitar (bit do PMU não confirmado) | P0 |
 | Memória RAM (4 GB) | mapa próprio | | `xnuloader/loader.c` | o XNU usa só 2 GB ([log](logs/2026-12-27-primeiro-hello-console.log)); o resto exige mudar o pmap ([CONTINUAR.md](CONTINUAR.md)) | P1 |
 | UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | leitura, velocidade e autoteste de escrita no aparelho ([UFS.md](UFS.md), [bench](UFS-BENCH-RESULTADOS.md)); falta montar volumes | P0 |

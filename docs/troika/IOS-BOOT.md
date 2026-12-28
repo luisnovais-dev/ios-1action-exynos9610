@@ -53,7 +53,28 @@ A primeira, a segunda e a terceira são do 1º boot; a quarta, do 2º. A maçã 
 log. O log do 2º boot termina sem pânico registrado; como a execução acabou não se sabe por ele.
 
 A correção das permissões é o commit 5859419 (`chmod -R go-w` no ramdisk, branch `claude/infallible-shamir-c5f969`,
-**fora da `main`**). O `restart_to=fastboot` está no branch `claude/volta-fastboot`, também fora da `main`.
+já na `main`), assim como o `restart_to=fastboot`.
+
+## 7 núcleos (uma execução completa)
+
+Imagem `xnu-troika-ios2-7n.img` (SHA-256 `df7217af657b8d543b6bf3a2e3e060417c3909ce0953026d5eaeb5b22d9816a2`,
+`cpus=7 bootcpu=4 psci_low=0xDA400000`), [log](logs/2026-12-28-ios4-7nucleos-usb.log):
+
+- o `SpringBoard` terminou a inicialização em **20,90 s** (38,07 s com 1 núcleo); o usuário viu a interface desenhar
+  muito mais rápido;
+- os widgets Weather e Calendar desenharam ("No weather data", "Monday 28"), e o papel de parede apareceu;
+- sensor de temperatura mais alto: 57 °C;
+- um teste durante o boot mostrou `hw.ncpu 7` e `hw.activecpu 4`; a entrada dos 3 núcleos restantes **não aparece no
+  log**;
+- **com defeito:** texto de log desenhado por cima da tela inicial; relógio atrás do furo da câmera; sem toque (a imagem
+  não liga o driver `himax`).
+
+Uma tentativa anterior foi interrompida aos 14 s porque o power foi segurado por 6 s
+([log](logs/2026-12-28-ios3-7nucleos-interrompido-usb.log)). Nessa vez o aparelho não caiu no fastboot: ficou
+reiniciando, e o bootloader trocou o slot ativo para o `a`, onde recusa `fastboot boot`. `fastboot set_active b`
+resolveu. Por que o reinício não caiu no fastboot não se sabe.
+
+Logs com 1 núcleo: [1º boot](logs/2026-12-28-ios1-1nucleo-usb.log), [2º boot](logs/2026-12-28-ios2-1nucleo-usb.log).
 
 ## Relatado pelo usuário, sem log no repositório
 

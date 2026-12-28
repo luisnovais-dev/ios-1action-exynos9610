@@ -133,7 +133,7 @@ contar com o sistema.
 `00504e1a73867913c09662ee303fac832e5b227972087331689dc10f7e3a3702`.
 
 Os mesmos argumentos da anterior mais `restart_to=fastboot`, com o `loader.c` do commit `3df462f` (branch
-`claude/volta-fastboot`, ainda fora da `main`); kernel, `root-boot.apfs` e `system.apfs` são os mesmos. O
+`claude/volta-fastboot`, já na `main`); kernel, `root-boot.apfs` e `system.apfs` são os mesmos. O
 `restart_to=fastboot` passou no aparelho com outra imagem; **esta nunca foi iniciada**. Com ela, a volta depois dos
 600 s deve parar no fastboot em vez de tentar o slot b.
 
