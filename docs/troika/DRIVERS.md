@@ -11,7 +11,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Framebuffer inicial | HX83112A, vídeo, 1080x2520 | EA8076, comando, 1080x2340 | shim | adaptar | P0 |
 | GIC, timer, PSCI, SMP | igual | igual | loader/XNU | reaproveitar | P0 |
 | Watchdogs | 0x10050000 / 0x10060000 | igual | `shim.c`, `loader.c` | reaproveitar (bit do PMU não confirmado) | P0 |
-| UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | proteção adaptada, não testado ([UFS.md](UFS.md)) | P0 |
+| UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | leitura e escrita no aparelho ([UFS.md](UFS.md)); falta montar volumes e medir | P0 |
 | Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), não testado ([TECLAS.md](TECLAS.md)) | P1 |
 | Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`, não testado | P1 |
 | GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | reaproveitar; conferir tensões | P1 |
@@ -42,7 +42,9 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 4. Pinos perigosos: `torch=1` (sm5713) aciona gpa1-3, o reset do toque; `vib=1` aciona gpa2-1, o IRQ do S2MU106.
    Não ligar `melfas`, `sm5713`, `ea8076`, `tfa9872`, `rt5665`, `campwr` nem `vib`.
 5. Armazenamento: as listas de proteção já têm as partições do troika e a escrita é por lista de permissão
-   ([UFS.md](UFS.md)). Falta o primeiro teste no aparelho, somente leitura.
+   ([UFS.md](UFS.md)). Leitura
+   ([log](logs/2026-12-27-ufs-b-console.log)) e autoteste de escrita
+   ([log](logs/2026-12-27-ufs-escrita-console.log)) passaram no aparelho. Falta montar `system_b` e `/var`.
 
 ## Não confirmado
 
