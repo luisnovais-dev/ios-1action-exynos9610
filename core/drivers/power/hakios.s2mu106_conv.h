@@ -16,6 +16,36 @@
 /* below this either way the current says nothing about a cable */
 #define S2MU106_CHARGING_UA     10000
 
+/*
+ * The cable, from two other parts of the same chip (read only):
+ *   charger, 0x3D  0x0E bits 2:0  the USB input: 3 or 5 is a good supply; bits 7:5 = 0xA0 or 0x60 while it charges
+ *                  0x0F           bit 7 not charging; bit 1 top-off, bit 0 done
+ *   MUIC,    0x3E  0x4E bit 1     there is voltage on VBUS
+ */
+struct s2mu106_cable_raw {
+	uint8_t status0, status1, apple;
+};
+
+/* over what s2mu106_convert() made: the cable as the chip sees it, not as the current suggests */
+static inline void
+s2mu106_cable(const struct s2mu106_cable_raw *c, struct hakios_battery_state *b)
+{
+	unsigned input = c->status0 & 0x07, charge = c->status0 & 0xE0;
+
+	b->external = (c->apple & 0x02) != 0 || input == 3 || input == 5;
+	if (!b->external) {
+		b->status = 2;          /* POWER_SUPPLY_STATUS_DISCHARGING */
+	} else if (b->current_ua > S2MU106_CHARGING_UA) {
+		b->status = 1;          /* CHARGING: the gauge sees it going in */
+	} else if ((c->status1 & 0x80) == 0 && (c->status1 & 0x03) != 0) {
+		b->status = 4;          /* FULL */
+	} else if ((c->status1 & 0x80) == 0 && (charge == 0xA0 || charge == 0x60)) {
+		b->status = 1;
+	} else {
+		b->status = 3;          /* NOT_CHARGING: on the cable, the battery not taking charge */
+	}
+}
+
 struct s2mu106_raw {
 	uint16_t vbat, current, soc, temperature;
 	int has_temperature;            /* temperature was read with MONOUT on the sensor */

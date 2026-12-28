@@ -58,7 +58,7 @@ driver S2MU106
 	requires BATTERY
 	default n
 	help    the Motorola One Action's battery: the fuel gauge of its S2MU106, read only, over i2c_0 (s2mu106=1;
-	help    s2mu106_steps=N, s2mu106_scale=, s2mu106_temp=1)
+	help    s2mu106_steps=N, s2mu106_scale=, s2mu106_temp=1); the cable from its charger and MUIC over i2c_1 (s2mu106_cable=0: not)
 
 driver SM5713
 	file    bsd/dev/hakios.sm5713.c

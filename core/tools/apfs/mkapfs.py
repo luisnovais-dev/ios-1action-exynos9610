@@ -134,7 +134,8 @@ def read_tree(path, name=''):
     if stat.S_ISREG(st.st_mode):
         return Node(name, st.st_mode, source=path)
     if stat.S_ISLNK(st.st_mode):
-        return Node(name, st.st_mode, target=os.fsencode(os.readlink(path)))
+        # (a symbolic link's permissions are 0777 on Linux, whatever the umask made of them on macOS)
+        return Node(name, stat.S_IFLNK | 0o777, target=os.fsencode(os.readlink(path)))
     return None                         # device nodes, FIFOs, sockets: /dev is devfs
 
 

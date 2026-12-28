@@ -10,6 +10,7 @@
  *   - exits boot services, turns the MMU off and jumps to the kernel entry
  */
 #include "efi.h"
+#include "rambanks.h"
 #include "identity.h"         /* who Darwin shall think we are: from the iPhone's own device tree (mkidentity.py) */
 
 /* ------------------------------------------------------------------------ */
@@ -700,6 +701,7 @@ dt_end(struct dt_writer *w)
 /* Platform description                                                     */
 
 #define PLATFORM_KEEP_OUT_MAX 16
+#define PLATFORM_BANK_SKIP_MAX 4
 
 struct platform {
 	const char *name;
@@ -734,6 +736,8 @@ struct platform {
 	uint8_t affinity_unreliable;     /* PSCI AFFINITY_INFO says "on" of cores that are off: CPU_ON's answer is what counts */
 	uint64_t payload_home;           /* not 0: the payload is moved here (or a 64 MiB step above) from PAYLOAD_BASE at the start */
 	struct { uint64_t base, size; const char *what; } keep_out[PLATFORM_KEEP_OUT_MAX];
+	/* RAM free in the UEFI map that ram_banks=1 must not give the kernel: a driver or the kernel uses it by address */
+	struct ram_range bank_skip[PLATFORM_BANK_SKIP_MAX];
 	const char *data_part;           /* a port with no darwin: the one partition, by name, ufs_write=1 may write (block_is_data_part) */
 	const struct platform *sibling_of; /* not NULL: told apart from this one only by loader_platform= (platform_sibling) */
 };
@@ -1057,6 +1061,8 @@ static const struct platform platform_troika = {
 		{ 0xFB000000, 0x00800000, "gnss_if" },
 		{ 0xFD000000, 0x00050000, "chub_rmem" },
 	},
+	/* the UFS driver's own memory (hakios.ufshc.c, 0xDA000000 + 4 MB) and psci_low's trampoline at 0xDA400000 */
+	.bank_skip = { { 0xDA000000, 0x00600000 } },
 };
 
 static const struct platform platform_qemu_lga = {
@@ -4118,6 +4124,8 @@ static struct {
 	uint32_t width, height, stride;
 } SCREEN;
 static uint64_t win_base, win_size; /* XNU's physical memory window, claimed once */
+static struct ram_range extra_bank[RAM_EXTRA_MAX]; /* ram_banks=1: claimed once, as the window is */
+static int extra_banks;
 static uint64_t resident_rd_size;   /* root image kept at win_base + RESIDENT_RD_OFFSET, 0 if none */
 static char last_result[64] = "idle";
 
@@ -4251,6 +4259,60 @@ choose_window(const struct payload_info *pi)
 }
 
 /*
+ * ram_banks=1: the free RAM outside XNU's window is claimed from UEFI and given to the kernel too (docs/troika/RAM.md).
+ * The kernel takes the list from /chosen "hakios-ram-banks"; the window stays boot_args' physBase and memSize.
+ */
+static void
+claim_extra_banks(void)
+{
+	static uint8_t map_buf[65536];
+	static int claimed;
+	uint64_t map_size = sizeof(map_buf), map_key, desc_size, dropped = 0, total = 0;
+	uint32_t desc_ver;
+	struct ram_range skip[2 + PLATFORM_KEEP_OUT_MAX + PLATFORM_BANK_SKIP_MAX] = {
+		{ PAYLOAD_BASE, PAYLOAD_MAX_SIZE }, { payload_base, PAYLOAD_MAX_SIZE },
+	};
+	struct ram_range found[RAM_EXTRA_MAX];
+	int nskip = 2, nfound = 0;
+
+	if (claimed) {
+		return;
+	}
+	for (int k = 0; k < PLATFORM_KEEP_OUT_MAX; k++) {
+		skip[nskip].base = PLAT->keep_out[k].base;
+		skip[nskip++].size = PLAT->keep_out[k].size;
+	}
+	for (int k = 0; k < PLATFORM_BANK_SKIP_MAX; k++) {
+		skip[nskip++] = PLAT->bank_skip[k];
+	}
+	if (EFI_ERROR(BS->get_memory_map(&map_size, map_buf, &map_key, &desc_size, &desc_ver))) {
+		print("ram_banks: GetMemoryMap failed: the window alone\n");
+		return;
+	}
+	claimed = 1;
+	for (uint64_t off = 0; off < map_size; off += desc_size) {
+		efi_memory_descriptor *d = (efi_memory_descriptor *)(map_buf + off);
+
+		if (d->type == EfiConventionalMemory) {
+			dropped += ram_extra_add(found, &nfound, d->phys_start, d->phys_start + (d->pages << 12), skip, nskip);
+		}
+	}
+	for (int i = 0; i < nfound; i++) {
+		uint64_t at = found[i].base;
+
+		if (EFI_ERROR(BS->allocate_pages(AllocateAddress, EfiLoaderData, found[i].size >> 12, &at))) {
+			print("ram_banks: %x..%x not claimed\n", found[i].base, found[i].base + found[i].size - 1);
+			continue;
+		}
+		extra_bank[extra_banks++] = found[i];
+		total += found[i].size;
+		print("ram_banks: %x..%x, %d MB\n", found[i].base, found[i].base + found[i].size - 1, found[i].size >> 20);
+	}
+	print("ram_banks: %d banks and %d MB besides the window; %d MB did not fit in the list\n", (uint64_t)extra_banks,
+	    total >> 20, dropped >> 20);
+}
+
+/*
  * Load and run the kernel from the payload. Returns when the kernel comes
  * back (panic, checkpoint, early exception); the combined log is staged and
  * written to the log partition. Returns 0 if the kernel could not be started.
@@ -4340,6 +4402,13 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	}
 	if (!choose_window(&pi)) {
 		return 0;
+	}
+	int ram_banks = 0;
+	for (const char *c = pi.cmdline; *c; c++) {
+		ram_banks |= starts_with(c, "ram_banks=1") && (c[11] == ' ' || c[11] == 0) && (c == pi.cmdline || c[-1] == ' ');
+	}
+	if (ram_banks) {
+		claim_extra_banks();
 	}
 
 	uint64_t phys_base = win_base;
@@ -4718,6 +4787,15 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	dt_prop(&w, "random-seed", seed, sizeof(seed));
 	dt_prop_u64(&w, "dram-base", phys_base);
 	dt_prop_u64(&w, "dram-size", win_size);
+	if (ram_banks && extra_banks != 0) {
+		/* pairs of (base, bytes), the window first: hakios_ram_banks.inc checks it against boot_args */
+		struct ram_range list[1 + RAM_EXTRA_MAX] = { { win_base, win_size } };
+
+		for (int i = 0; i < extra_banks; i++) {
+			list[1 + i] = extra_bank[i];
+		}
+		dt_prop(&w, "hakios-ram-banks", list, (uint32_t)((1 + extra_banks) * sizeof(list[0])));
+	}
 	dt_prop_u32(&w, "debug-enabled", 1);
 	/* what MobileGestalt answers "main screen scale" from: 3 device pixels per point */
 	dt_prop_u32(&w, "display-scale", 3);
@@ -4994,6 +5072,13 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 				if (d->phys_start >= win_base && d->phys_start < win_base + win_size) {
 					continue;
 				}
+				int bank = 0;
+				for (int i = 0; i < extra_banks; i++) {
+					bank |= d->phys_start >= extra_bank[i].base && d->phys_start < extra_bank[i].base + extra_bank[i].size;
+				}
+				if (bank) {
+					continue;
+				}
 				if ((d->type >= 1 && d->type <= 6) || d->type == 9 || d->type == 10) {
 					clean_dcache(d->phys_start, d->phys_start + (d->pages << 12));
 				}
@@ -5002,6 +5087,10 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 		uint64_t sp_now = (uint64_t)(uintptr_t)__builtin_frame_address(0);
 		clean_dcache(sp_now - 0x2000, sp_now + 0x2000);
 		flush_dcache(phys_base, top);
+		/* no line of ours may be left to be written back over what the kernel puts in its other banks */
+		for (int i = 0; ram_banks && i < extra_banks; i++) {
+			flush_dcache(extra_bank[i].base, extra_bank[i].base + extra_bank[i].size);
+		}
 		if (checkpoint == CHECKPOINT_SELFTEST) {
 			/* Do not enter the kernel at all: exercise only the return path. */
 			jump_to_kernel((uint64_t)(uintptr_t)&loader_return_stub, 0);

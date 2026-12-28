@@ -25,14 +25,14 @@ referência, com mapa de registradores não verificado. Por isso ele é em etapa
 | `lcd_bl=` | Faz |
 |---|---|
 | 1 | lê a palavra de modo do USI (0x11C12004) e o CON de `gpm2`/`gpm3`; não toca no controlador I2C |
-| 2 | configura o controlador (100 kHz) e lê os registradores do chip; nada escrito no chip |
+| 2 | passa `gpm2-0`/`gpm3-0` para a função 3, sem pull, configura o controlador (100 kHz) e lê os registradores do chip; nada escrito no chip |
 | 3 | também aceita brilho (só os registradores 0x18 e 0x19), pela interface de `hakios.backlight.cpp` |
 
 Limite: o menor entre o código que o bootloader deixou e `lcd_bl_max` por cento do fundo de escala (padrão 60, nunca
 acima de 80; 25 mA por string no LM36923). Nível 0 vira 1/50 do teto: o driver não apaga a tela.
 `lcd_bl_level=0..255` aplica um nível na partida (etapa 3).
 
-Não confirmado: o chip; os deslocamentos 0x40 e 0x60 de `gpm2`/`gpm3` (só lidos); os clocks do HSI2C estarem ligados
+Não confirmado: o chip; os clocks do HSI2C estarem ligados
 (o driver não mexe na CMU, e **um acesso a bloco sem clock pode travar o SoC**: por isso a etapa 1 vem antes);
 clock de entrada de 200 MHz. Se o chip estiver em modo "só PWM" (o painel gerando o PWM por DCS 51), o driver avisa
 no log e não escreve: o brilho teria de ir por DCS.
@@ -72,7 +72,11 @@ Esperado no log (tela ou `console-ramoops-0`):
 - `exynos_dpu: 9610: DECON_F control ... (video mode, running)` e um `(1 on)`;
 - `exynos_dpu: troika: N frames in 500 ms`, N perto de 27;
 - um bloco DMA com `base ed000000 img 09d80438`, e `probe: window ... reading 0xed000000`;
-- `lm36923: step 1: USI mode 4 ...`, com o nibble baixo dos dois CON igual a 3.
+- `lm36923: step 1: USI mode 4 ...` e os CON dos dois pinos.
+
+Resultado (teste 14, `lcd_bl=1`): USI 4 e **CON 1 nos dois**: o bootloader deixa os pinos como saída GPIO, não no
+barramento. Por isso a etapa 2 passa os dois para a função 3 antes de usar o controlador (como o `hakios.tfa9872.c` faz
+com os mesmos pinos no A50).
 
 Se o probe disser `left alone`, guardar as linhas `exynos_dpu:` e não seguir.
 

@@ -22,6 +22,9 @@ O governador não pode ser só religado:
 5. Depende de `mali_pll=1`, que o troika força a 0.
 6. Os limites de 85 e 95 °C são do S9. O `tmu_stop=85` das imagens devolve o aparelho antes de chegar a 95.
 
+**Atualização (2026-12-28): o DVFS existe e rodou no aparelho** ([`mali_gov=1`](GPU.md#clock-variável-mali_gov1),
+[resultados](GPU-RESULTADOS.md)). O texto abaixo é o levantamento anterior ao código, mantido como registro.
+
 ## Ordem dos testes no aparelho
 
 O teste 0 rodou uma vez ([IOS-BOOT.md](IOS-BOOT.md#com-gpu-mesa-panfrost-na-mali-g72)): o CoreAnimation usou o
