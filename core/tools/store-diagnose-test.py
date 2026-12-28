@@ -53,6 +53,22 @@ check("redact uuid", "123e4567" not in clean)
 check("redact hex/token", "deadbeef" not in clean)
 check("redact ip", "10.0.0.5" not in clean)
 
+# The upstream 16.5 shape, from core/docs/ru/notes.md: bag and jetpack 200,
+# fairplayd.H2 dying 26 times, XPC 4099, catalog content never requested.
+upstream = [
+    "AppStore: task 0 COMPLETED status 200, 56859 bytes, application/json, bag.xml",
+    "AppStore: task 2 COMPLETED status 200, 177786 bytes, https://apps.mzstatic.com/content/ios-appstore.jetpack",
+    "com.apple.fairplayd.H2: Service only ran for 0 seconds, exited due to exit(0)",
+    "NSCocoaErrorDomain 4099 NSXPCConnectionInterrupted",
+    "akd gsa.apple.com reachable",
+    "apsd copyTokenForDomain push.apple.com (null)",
+]
+store, icloud = tool.report(upstream)
+check("upstream bag reached", store["bag"][0] > 0)
+check("upstream fairplay failures", store["fairplay"][1] > 0)
+check("upstream catalog no evidence", store["catalog"][0] == 0)
+check("upstream push no token is failure", icloud["push"][1] > 0)
+
 check("empty log classifies nothing", all(h == 0 for h, _, _ in tool.scan([], tool.LAYERS).values()))
 check("unreadable input exits 2", tool.main(["store-diagnose.py", "/nonexistent/log"]) == 2)
 

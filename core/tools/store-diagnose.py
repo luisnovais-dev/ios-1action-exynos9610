@@ -24,26 +24,29 @@ LAYERS = [
     ("network", [r"\ben0\b.*\b(inet|dhcp|up)\b", r"Wi-?Fi.*(joined|connected|associated)",
                  r"NWPath.*satisfied", r"dns.*(resolved|answer)"]),
     ("bag", [r"bag\.itunes\.apple\.com", r"init\.itunes\.apple\.com", r"\bbag\b.*\b200\b",
-             r"storefront.*(loaded|changed)"]),
+             r"storefront.*(loaded|changed)", r"BAG FETCH", r"x-set-apple-store-front",
+             r"ios-appstore\.jetpack", r"task \d+ COMPLETED status 200"]),
     ("anisette", [r"anisette", r"X-Apple-I-MD", r"ADI.*(provision|otp|mid)", r"machineID"]),
-    ("login", [r"GSA.*(auth|login)", r"appleid.*(auth|sign)", r"AKAppleIDSession",
+    ("login", [r"GSA.*(auth|login)", r"gsa\.apple\.com", r"appleid.*(auth|sign)", r"AKAppleIDSession",
                r"two.factor|2FA|trusted device", r"accountsd.*(authenticated|signed in)"]),
     ("catalog", [r"AppStore.*(today|search|charts)", r"catalog.*(loaded|200)",
                  r"mzstore.*(search|lookup)", r"software.*lookup.*200"]),
     ("download", [r"appstored.*(download|install)", r"installd.*(install|staged)",
                   r"ASD.*(download|progress)", r"\.ipa\b.*(downloaded|installed)"]),
     ("fairplay", [r"fairplayd", r"FairPlayIOKit", r"cryptid", r"sinf|SC_Info",
-                  r"code signature.*(invalid|failed)"]),
+                  r"code signature.*(invalid|failed)", r"AMSFairPlayGetDeviceType",
+                  r"NSCocoaErrorDomain 4099", r"Service only ran for 0 seconds"]),
 ]
 ICLOUD = [
     ("login", [r"iCloud.*(signed in|login)", r"CKAccount.*(available|signed)"]),
     ("qualification", [r"Absinthe|NAC.*(qualif|sign)", r"account.*qualification"]),
     ("sync", [r"bird.*(sync|upload|download)", r"CloudKit.*(fetch|push|sync)",
               r"fileproviderd.*(sync|materializ)"]),
-    ("push", [r"apsd.*(token|connected)", r"push token"]),
+    ("push", [r"apsd.*(token|connected)", r"push token", r"copyTokenForDomain"]),
 ]
-FAILURE = re.compile(r"\b(error|failed|failure|cannot connect|timed out|timeout|denied|"
-                     r"invalid|missing|unavailable|refused|403|400|401)\b", re.I)
+FAILURE = re.compile(r"(error|failed|failure|cannot connect|timed out|timeout|denied|"
+                     r"invalid|missing|unavailable|refused|\(null\)|exited|interrupted|"
+                     r"only ran for 0 seconds|403|400|401)", re.I)
 
 REDACTIONS = [
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "<email>"),
@@ -99,7 +102,11 @@ def report(lines):
         print(f"  {name:<14} {mark:<12} {hits}/{failures}")
         if evidence:
             print(f"               e.g. {evidence}")
-    if stopped:
+    signing_dead = store["fairplay"][1] > 0 and store["bag"][0] > 0 and store["catalog"][0] == 0
+    if signing_dead:
+        print("verdict: bag reached, signing daemon dying, catalog content never requested")
+        print("         (the upstream 16.5 shape: fairplayd.H2 exits, XPC 4099, Cannot Connect)")
+    elif stopped:
         print(f"verdict: stopped at {stopped} (every evidence line there is a failure)")
     elif reached:
         print(f"verdict: furthest layer with evidence: {reached[-1]}; no layer is all-failure")

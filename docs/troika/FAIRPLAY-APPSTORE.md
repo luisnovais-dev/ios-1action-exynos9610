@@ -240,6 +240,29 @@ servir segredo nenhum e sem escrever nada. Testado no computador em `core/tools/
 Provisionar as camadas atrás dessa superfície, códigos de login, sessão da loja, qualificação do iCloud e
 autorização importada do M1 do mantenedor, é trabalho no aparelho, depois dos pré-requisitos da fila.
 
+## Rodada no aparelho, já com o que os outros mediram
+
+Para a primeira rodada não ser crua, o diagnóstico já reconhece as assinaturas que o upstream mediu nesta
+linhagem e as que os outros projetos relataram: bag e `jetpack` com 200, `fairplayd.H2` saindo com
+“Service only ran for 0 seconds”, `NSCocoaErrorDomain 4099`, `akd` alcançando o servidor de autenticação e
+`apsd` sem token. Com bag alcançado, daemon de assinatura morrendo e conteúdo do catálogo nunca pedido, o
+veredito nomeia esse formato diretamente, em vez de só listar camadas. Os testes cobrem os três formatos
+conhecidos: S9+ parando no Anisette, Note9 parando no FairPlay depois de instalar e upstream parando no
+daemon de assinatura antes do catálogo.
+
+Roteiro da rodada, um teste por vez e pela RAM, quando Wi-Fi e `/var` estiverem juntados:
+
+1. Capturar o log desde a junção ao Wi-Fi, não depois dela, com relógio conferido. Abrir a App Store,
+   passar pelo primeiro uso e tocar na aba Hoje, porque o upstream mediu que sem esses toques o conteúdo
+   nem é pedido e o log mente por omissão.
+2. Rodar `store-diagnose.py` sobre o log e registrar o veredito com hash da imagem. O esperado, pelo
+   upstream, é bag alcançado e daemon de assinatura morrendo; se o veredito for outro, é notícia e muda a
+   ordem do trabalho.
+3. Só então atacar a camada nomeada, na ordem que os outros projetos validaram: primeiro não travar
+   esperando o daemon de assinatura, depois identidade alinhada servida aos daemons de conta e loja,
+   depois login com Apple ID reserva, e por último a autorização importada do M1 para aplicativo
+   protegido. Catálogo sem login é a meta intermediária mensurável, como no asoft e no HakiOS.
+
 ## Como reaproveitar sem copiar
 
 Decisão do mantenedor, 2026-12-28: inspirar-se nos projetos existentes e fazer similar, mas não igual,
