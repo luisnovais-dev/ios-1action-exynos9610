@@ -20,6 +20,9 @@ extern "C" {
 #include <kern/clock.h>
 #include <kern/thread_call.h>
 
+#include <IOKit/pwr_mgt/IOPMPrivate.h>
+#include <IOKit/pwr_mgt/RootDomain.h>
+
 #include "MiniDrivers.h"
 
 extern "C" {
@@ -49,6 +52,9 @@ void gic_v3_irq_signal(uint32_t phys_id);
  */
 extern "C" void psci_smp_sleep_boot_cpu(void);
 extern "C" uint64_t hakios_slept_us;
+extern "C" uint32_t hakios_sleep_wake_in;
+static void scheduledWake(void);
+static void registerWakeSettings(void);
 
 class GenericARMCPU : public IOCPU
 {
@@ -153,6 +159,7 @@ GenericARMCPU::quiesceCPU(void)
 		return;
 	}
 	/* the boot processor comes here only for the system's sleep, last (patch 1525) */
+	scheduledWake();
 	psci_smp_sleep_boot_cpu();
 }
 
@@ -305,6 +312,7 @@ GenericARMPE::start(IOService * provider)
 
 	/* BSD looks the platform expert up by class (IOSecureBSDRoot). */
 	registerService();
+	registerWakeSettings();
 
 	/* Stand-ins for the closed graphics drivers that the Darwin window server talks to. */
 	MiniIOSurfaceStart(this);
@@ -378,8 +386,112 @@ GenericARMPE::setGMTTimeOfDay(long secs)
 	clock_usec_t usecs;
 
 	clock_get_system_microtime(&uptime, &usecs);
-	gBootEpoch = secs - (long) uptime;
+	gBootEpoch = secs - (long) uptime - (long)(hakios_slept_us / 1000000);
 	gBootEpochKnown = true;
+}
+
+/*
+ * The wakes asked for while the system sleeps: alarms and powerd's maintenance, which on an iPhone the real-time clock's
+ * driver takes, as settings of the power management's root domain -- a date for each kind, and the debug wake so many
+ * seconds after sleeping. The earliest goes to the sleeping processor (patch 1525) as seconds from the moment of sleeping.
+ * From oosexgang/hakios-xnu-kernel (drivers/iokit/GenericARMPE.cpp, APSL 2.0).
+ */
+enum { kWakeCalendar, kWakeMaintenance, kWakeSleepService, kWakeKinds };
+static long gWakeUTC[kWakeKinds];       /* seconds since 1970; 0: none */
+static long gWakeRelative;              /* seconds after sleeping; 0: none */
+
+/* the time of day, as getGMTTimeOfDay() says it; 0 before it is known */
+static long
+calendarNow(void)
+{
+	clock_sec_t secs;
+	clock_usec_t usecs;
+
+	if (gBootEpoch == 0) {
+		return 0;
+	}
+	clock_get_system_microtime(&secs, &usecs);
+	return gBootEpoch + (long) secs + (long)(hakios_slept_us / 1000000);
+}
+
+/* An IOPMCalendarStruct (UTC) in seconds since 1970; 0 for one without a year (a wake taken back). */
+static long
+calendarSeconds(const IOPMCalendarStruct * c)
+{
+	long y = (long) c->year, m = c->month, d = c->day;
+
+	if (c->year == 0 || m < 1 || m > 12 || d < 1 || d > 31) {
+		return 0;
+	}
+	/* days from 1970-01-01 to that date (the proleptic Gregorian calendar, Howard Hinnant's days_from_civil) */
+	y -= m <= 2;
+	long era = (y >= 0 ? y : y - 399) / 400;
+	long yoe = y - era * 400;
+	long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+
+	return (era * 146097 + doe - 719468) * 86400 + c->hour * 3600 + c->minute * 60 + c->second;
+}
+
+static IOReturn
+wakeSetting(OSObject * target, const OSSymbol * type, OSObject * value, uintptr_t refcon)
+{
+	OSData * data = OSDynamicCast(OSData, value);
+	OSNumber * number = OSDynamicCast(OSNumber, value);
+	long secs = 0;
+
+	if (data != NULL && data->getLength() == sizeof(IOPMCalendarStruct)) {
+		secs = calendarSeconds((const IOPMCalendarStruct *) data->getBytesNoCopy());
+	}
+	if (refcon < kWakeKinds) {
+		gWakeUTC[refcon] = secs;
+	} else if (number != NULL) {
+		gWakeRelative = (long) number->unsigned32BitValue();
+	}
+	IOLog("GenericARMPE: a wake asked for: %s, %ld s from now\n", type->getCStringNoCopy(),
+	    refcon < kWakeKinds ? (secs != 0 ? secs - calendarNow() : 0) : gWakeRelative);
+	return kIOReturnSuccess;
+}
+
+static void
+registerWakeSettings(void)
+{
+	static const char * const names[kWakeKinds + 1] = {
+		kIOPMSettingAutoWakeCalendarKey, kIOPMSettingMaintenanceWakeCalendarKey, kIOPMSettingSleepServiceWakeCalendarKey,
+		kIOPMSettingDebugWakeRelativeKey,
+	};
+	IOPMrootDomain * root = IOService::getPMRootDomain();
+	OSObject * handle = NULL;
+
+	for (uintptr_t i = 0; root != NULL && i <= kWakeKinds; i++) {
+		const OSSymbol * one[2] = { OSSymbol::withCString(names[i]), NULL };
+
+		if (root->registerPMSettingController(one, wakeSetting, NULL, i, &handle) != kIOReturnSuccess) {
+			IOLog("GenericARMPE: %s cannot be taken\n", names[i]);
+		}
+		/* (the handle is kept for the system's life: nothing here gives the settings back) */
+		one[0]->release();
+	}
+}
+
+/* At the system's sleep, on the boot processor alone: the earliest wake asked for, in seconds from now. */
+static void
+scheduledWake(void)
+{
+	long now = calendarNow(), earliest = 0;
+
+	for (int i = 0; now != 0 && i < kWakeKinds; i++) {
+		/* (one more than a minute past was never taken back: not waited for, or it would end every sleep) */
+		if (gWakeUTC[i] >= now - 60 && (earliest == 0 || gWakeUTC[i] < earliest)) {
+			earliest = gWakeUTC[i];
+		}
+	}
+	long in = earliest == 0 ? 0 : (earliest > now ? earliest - now : 1);
+
+	if (gWakeRelative > 0 && (in == 0 || gWakeRelative < in)) {
+		in = gWakeRelative;
+	}
+	hakios_sleep_wake_in = (uint32_t) in;
 }
 
 /* Device-tree nodes to drop entirely. */
