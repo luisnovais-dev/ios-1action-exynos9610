@@ -107,6 +107,8 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver.
-- Desenhar: depende do userspace (Mesa/panfrost no iOS).
+- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver e acompanhar a temperatura com a GPU
+  sob carga ([TEMPERATURA.md](TEMPERATURA.md)).
+- Desenhar: **não provado**. Nenhum programa usou a GPU (0 jobs de programas). Depende do iOS rodando no aparelho com o
+  driver gráfico (Mesa/panfrost e o driver Metal).
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.
