@@ -19,6 +19,7 @@ Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos document
 | Um teste por vez, hash e log registrados | saber qual mudança causou o quê | juntar testes |
 | Sessões paralelas, cada uma em um branch | drivers independentes avançam juntos | uma sessão só |
 | 4 GB de RAM por `ram_banks=1`, desligado por padrão | a janela continua contínua; os outros bancos entram pelo pmap ([RAM.md](RAM.md)) | visto no aparelho sem o iOS |
+| Não recuperar as reservas do modem e da imagem de boot | sem respaldo em outros ports ([RAM.md](RAM.md)) | decidido |
 
 ## O que falhou e como foi achado
 

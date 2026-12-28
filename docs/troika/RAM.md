@@ -27,6 +27,22 @@ mesmo conserto do `pmap_object`. Ele também relata travamento por um `kprintf` 
 um erro com a abertura física desalinhada em 16 KiB quando o loader alinha em 4 KiB (o daqui alinha em 16 KiB). O
 repositório não tem licença: nada foi copiado.
 
+## Decisão: não recuperar as reservas por enquanto (2026-12-28)
+
+Dos cerca de 420 MiB fora do XNU, não se vai atrás da região do modem (138 MiB) nem da imagem de boot (64 MiB). Primeiro,
+testar o iOS com o que `ram_banks=1` já dá.
+
+- **Modem:** o [port do S7](https://github.com/wardevsa/ios-a5xelte/blob/herolte/tools/herolte-adt-ram-banks.py) deixa
+  essa região de fora mesmo sem modem funcionando. Uma [proposta para o Linux](https://patchew.org/linux/20250914-exynos9610-devicetree-v1-0-2000fc3bbe0b@chimac.ro/20250914-exynos9610-devicetree-v1-3-2000fc3bbe0b@chimac.ro)
+  para o Galaxy Tab S6 Lite (também 9610) a trata como RAM, mas é outro aparelho e não se viu teste. Não se sabe se há
+  proteção por hardware, e o modem ainda está nos planos.
+- **Imagem de boot:** não se achou exemplo externo. Pelo código, uns 63 MiB parecem reaproveitáveis (o último MiB é o
+  log de panic), depois de confirmar que o loader não os lê com o kernel rodando.
+
+O S7 também relata memória corrompida por áreas que o bootloader reservava só na linha de comando. No device tree lido
+deste aparelho há `bcm_setup` e `reserve-fimc` com endereços; os 32 bits baixos caem em faixas já não usadas, mas essa
+leitura do endereço não foi confirmada.
+
 ## O que fica de fora no troika
 
 | Faixa | Motivo |
