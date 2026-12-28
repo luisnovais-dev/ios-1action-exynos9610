@@ -24,9 +24,14 @@ O governador não pode ser só religado:
 
 ## Ordem dos testes no aparelho
 
+O teste 0 rodou uma vez ([IOS-BOOT.md](IOS-BOOT.md#com-gpu-mesa-panfrost-na-mali-g72)): o CoreAnimation usou o
+OpenGL ES do Mesa na Mali-G72, sem falha de GPU no log, sensor mais quente em 57 °C. **Não se sabe** quanto a GPU
+fica ocupada (os sysctls `kern.hakios.mali_*` dão `EPERM` pelo console USB, e nenhuma linha `mali: GPU busy` foi
+registrada), nem como é o comportamento além dessa execução.
+
 | # | Teste | Para avançar |
 |---|---|---|
-| 0 | iOS com `mali=9 mali_troika=1` (260 MHz) | passo 9; linhas `mali: GPU busy N%` (o iOS usa a GPU?), sem job falho; temperatura nas linhas `a50_tmu:` |
+| 0 | iOS com `mali=9 mali_troika=1` (260 MHz) | **feito em parte.** Falta guardar as linhas `mali: GPU busy N%` e a contagem de jobs falhos usando a interface por 10 min |
 | 1 | `mali_climb=1` | a contagem da GPU acompanha 338 MHz |
 | 2 | `mali_climb=2` | primeira escrita no BUCK5 lida de volta igual |
 | 3 | `mali_climb=3`, `4`, `5`, um por boot | idem, sem job falho |
@@ -35,9 +40,20 @@ O governador não pode ser só religado:
 | 6 | governador com tensão, subindo o teto um degrau por vez (falta código) | idem |
 | 7 | limite térmico: baixar o limiar por boot-arg e ver o clock descer | desce e volta |
 
-O teste 0 decide o resto: se o iOS não mandar jobs à GPU, o DVFS não tem carga para seguir. Os testes 1 a 3 não
-dependem do iOS; o 4 em diante depende. 260 e 338 MHz usam a mesma tensão (581,25 mV), então o passo 5 dá o primeiro
-DVFS útil sem escrever no PMIC.
+Os testes 1 a 3 não dependem do iOS; o 4 em diante depende. 260 e 338 MHz usam a mesma tensão (581,25 mV), então o
+passo 5 dá o primeiro DVFS útil sem escrever no PMIC. As imagens dos testes 1 a 3, com o que esperar e o que fazer se
+travar, estão em [GPU.md](GPU.md#argumentos-um-por-imagem).
+
+As linhas a guardar no teste 0:
+
+| Linha | Diz |
+|---|---|
+| `mali: came up to step 9 of 9` | o driver serve os programas |
+| `mali: GPU busy N% of 5 s: ...` | a carga, por tipo de job (só sai quando há jobs) |
+| `mali: step 9 of 9; ... N job chains (M failed)` | uma por minuto; `M` tem de ficar em 0 |
+| `a50_tmu: ... hottest X` | a temperatura |
+
+A carga decide o resto: se a GPU passar quase todo o tempo parada a 260 MHz, o DVFS ganha pouco.
 
 ## Tensão (ACPM e `troika_pm`)
 
@@ -72,3 +88,16 @@ Itens 1 a 4 antes dos testes; o 5 só depois do teste 2, que mostra se a escrita
 | Pânico ou reinício com a tensão alta | não se sabe se o PMIC volta sozinho ao valor do boot | desligar por completo antes do próximo teste |
 | Troca da PLL com a GPU ocupada | travamento | trocar só entre jobs, sob `mali_job_lock` (já é assim) |
 | M/P/S calculados aqui, limites da PLL do 9610 não conferidos | PLL não trava | `pll_switch` repõe a anterior |
+
+## Onde está no código
+
+| O quê | Onde (`core/`) |
+|---|---|
+| Degraus do `mali_climb` | `drivers/gpu/hakios.mali.c`: `climb_rates`, `climb_rail()`, `climb()` |
+| Troca da PLL | idem: `pll_switch()`, `pll_is()` |
+| Governador | idem: `gov_start()`, `gov_set()`, `gov_window()`, `hakios_mali_frame()` |
+| O que o troika força (sem PLL, sem governador) | idem: `hakios_mali_init()` |
+| Thread dos jobs, que chama o governador | idem: `mali_worker()` |
+| Filtro de escritas do ACPM | `drivers/core/hakios.troika_pm.c`: `hakios_troika_pm_check()` |
+| Substituto vazio da temperatura do S9 | `drivers/core/hakios.stubs.c`: `hakios_exynos_tmu_zone_mc()` |
+| Temperatura do troika | `drivers/power/hakios.a50_tmu.c`, lida por `hakios_thermal_max_mc()` |

@@ -1,6 +1,7 @@
 # GPU do troika (Mali-G72): estado e primeiro teste
 
-Estado em 2026-12-27: **os testes 1 a 5 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)): Mali-G72 r0p1 com 3 núcleos, passo 9 de 9 e dois jobs executados, a 260 MHz. Desenhar de verdade ainda não foi provado. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
+Estado em 2026-12-27: **os testes 1 a 5 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)): Mali-G72 r0p1 com 3 núcleos, passo 9 de 9 e dois jobs executados, a 260 MHz. Com o iOS, o CoreAnimation usou o OpenGL ES do Mesa na GPU
+([IOS-BOOT.md](IOS-BOOT.md#com-gpu-mesa-panfrost-na-mali-g72)). O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
 com travas próprias para o troika. Sem `mali=N` ele não toca em nada.
 
 ## Device tree do troika contra o port do A50
@@ -182,7 +183,7 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 - Clock variável (DVFS): o que falta e em que ordem está em [GPU-DVFS.md](GPU-DVFS.md).
 - Subir o clock: o driver tem os degraus ([acima](#subir-o-clock-mali_climb)), **compilados e não testados**. Falta
-  medir a temperatura com os núcleos de shader trabalhando, o que depende de um programa que desenhe.
-- Desenhar: **não provado**. Nenhum programa usou a GPU (0 jobs de programas). Depende do iOS rodando no aparelho com o
-  driver gráfico (Mesa/panfrost e o driver Metal).
+  medir a temperatura com os núcleos de shader trabalhando, com o iOS desenhando.
+- Desenhar: o CoreAnimation usou a GPU numa execução do iOS, sem falha no log
+  ([IOS-BOOT.md](IOS-BOOT.md#com-gpu-mesa-panfrost-na-mali-g72)). Carga, fluidez, uso longo e Metal não foram medidos.
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.
