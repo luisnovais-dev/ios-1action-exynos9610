@@ -8,7 +8,7 @@ This is a catalogue of what exists and who reads it, not a manual. What an argum
 
 Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl kern.bootargs`).
 
-## GPU and display (114)
+## GPU and display (115)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -107,6 +107,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `mali_pll` | K | `hakios.mali.c` | `CONFIG_MALI_PLL` |  |
 | `mali_soc` | K | `hakios.mali.c` | `CONFIG_MALI_SOC` |  |
 | `mali_trace` | K | `hakios.mali.c` | `CONFIG_MALI_TRACE` |  |
+| `mali_troika` | K | `hakios.mali.c` | `CONFIG_MALI_TROIKA` |  |
 | `mali_uv` | K | `hakios.mali.c` | `CONFIG_MALI_UV` |  |
 | `mcp` | K | `hakios.mali.cpp` | `CONFIG_MCP` |  |
 | `mcs` | K | `hakios.mali.cpp` | `CONFIG_MCS` |  |

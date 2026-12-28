@@ -135,6 +135,7 @@
  *   mali_acpm=0      the rail not raised: the GPU is touched at the boot's voltage, which hung the S9+ (a test only)
  *   mali_uv=UV       BUCK6 target in microvolts, 300000..950000 in 6250-uV steps (default 950000).
  *                    Select from this phone's stock ASV table; our SM-G965F's maximum is 750000.
+ *   mali_troika=1|2  troika only (above): 1 allows the steps past 1, 2 also powers a G3D domain found off
  *   mali_fastmap=0   the GPU walks its tables through its own caches, and every buffer entered is an UPDATE of AS 0
  *   mali_trace=1     a line for every job: "tl: j SEQ f|v q QUEUED b BEGAN e ENDED", in microseconds
  *   mali_gov=1       the GPU's clock follows its load (gov_window()): 260, 455 or 572 MHz, the lowest at which the
@@ -145,6 +146,14 @@
  *   mali_nap_us=US   a job not done after its first 200 us of polling is looked at every US microseconds (50 unless
  *                    said; 200 before): the GPU's interrupts are not used, and a job's end was seen 100 us late on
  *                    average, a frame of CoreAnimation's being a dozen jobs and more
+ *
+ * THE MOTOROLA ONE ACTION (troika, the loader's platform of that name). An Exynos 9610 as the A50, but its voltages are
+ * its own chip's (ASV): none is in its device tree but the regulator's limits (vdd_g3d, BUCK5: 500000 to 1200000 uV),
+ * and the A50's (mali_uv=750000 at 683 MHz) are not to be used on it. So on a troika, whatever else is said: the 9610's
+ * addresses; the rail is never written, and PLL_G3D never set (the boot loader's voltage and clock); no governor; ACPM
+ * only if asked (mali_acpm=1 with acpm_soc=9610), and only read; only step 1 without mali_troika=1; a domain found off
+ * is not powered without mali_troika=2; a domain this driver powered stays on (the power-off's PMU offsets are the
+ * 9810's). docs/troika/GPU.md.
  *
  * The user client is opened by the window server's process, backboardd, which does not run as root (PixOS learned that
  * on another phone): nothing here or in hakios.mali.cpp asks for root.
@@ -157,6 +166,7 @@
 #include <kern/thread.h>
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
+#include <pexpert/device_tree.h>
 #include <pexpert/pexpert.h>
 #include <sys/hakios.exynos_acpm.h>
 #include <sys/hakios.input.h>
@@ -296,6 +306,9 @@ static uint8_t mali_rail_ctrl = 0x2a, mali_rail_out = 0x2b, mali_rail_most = 0x6
 #define RAIL_SETTLE_US          200
 #define RAIL_TRIES              10              /* 100 ms apart: the APM may not answer at once */
 static uint32_t mali_acpm = 1;
+static bool mali_troika;                        /* the Motorola One Action (the header): mali_troika_ok, boot-arg */
+static uint32_t mali_troika_ok;                 /* mali_troika=1: past step 1; 2: a domain found off powered too */
+static const char *mali_rail_name = "BUCK6";    /* the 9610's: BUCK5 */
 static uint32_t mali_uv = 950000;
 static uint8_t b6out_target = B6OUT_950MV;
 static bool acpm_ok, rail_changed, b6out_known;  /* b6out_known: B6OUT was read before it was written */
@@ -909,10 +922,10 @@ rail_read(const char *when, uint8_t *out)
 		error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, B6OUT, &vsel);
 	}
 	if (error != 0) {
-		say("mali: %u: ACPM: BUCK6 (vdd_g3d) %s: NOT READ, error %d\n", step, when, error);
+		say("mali: %u: ACPM: %s (vdd_g3d) %s: NOT READ, error %d\n", step, mali_rail_name, when, error);
 		return false;
 	}
-	say("mali: %u: ACPM: BUCK6 (vdd_g3d) %s: B6CTRL %#x ([7:6] = %u: %s), B6OUT %#x = %u mV\n", step, when, ctrl,
+	say("mali: %u: ACPM: %s (vdd_g3d) %s: CTRL %#x ([7:6] = %u: %s), OUT %#x = %u mV\n", step, mali_rail_name, when, ctrl,
 	    (ctrl >> 6) & 3, (ctrl >> 6) == 3 ? "always on" : (ctrl >> 6) == 2 ? "the G3D power pin's" : (ctrl >> 6) == 1 ?
 	    "on in standby" : "OFF", vsel, 300 + vsel * 25 / 4);
 	*out = vsel;
@@ -928,7 +941,7 @@ rail_set(uint8_t vsel)
 {
 	uint8_t now = 0;
 
-	if (vsel > B6OUT_MOST) {
+	if (mali_troika || vsel > B6OUT_MOST) {        /* a troika's rail is never written */
 		return false;
 	}
 	for (int attempt = 1; attempt <= RAIL_TRIES; attempt++) {
@@ -1088,8 +1101,14 @@ step_power(void)
 		say("mali: 2: the domain is neither on nor off (status %#x): left alone\n", rd(pmu, PMU_G3D_STATUS));
 		return false;
 	}
+	if (mali_troika && status == 0 && mali_troika_ok < 2) {
+		say("mali: 2: troika: the G3D domain is off, and powering it needs mali_troika=2: nothing written\n");
+		return false;
+	}
 	/* the rail first, before the clock moves and before anything of the GPU is touched */
-	if (!mali_acpm) {
+	if (mali_troika) {
+		say("mali: 2: troika: the rail is left as the boot loader set it\n");
+	} else if (!mali_acpm) {
 		say("mali: 2: mali_acpm=0: BUCK6 left as found -- the GPU will be touched at the boot's voltage\n");
 	} else if (!acpm_ok) {
 		say("mali: 2: no ACPM: BUCK6 cannot be raised; the GPU is not touched at the boot's voltage\n");
@@ -2096,7 +2115,8 @@ hakios_mali_wait(uint64_t seq, uint64_t timeout_ns)
 static void
 mali_thread(__unused void *parameter, __unused wait_result_t result)
 {
-	say("mali: the Galaxy S9's Mali-G72: steps 1 to %u of %u (mali=%u)\n", last_step, STEPS, last_step);
+	say("mali: the %s's Mali-G72: steps 1 to %u of %u (mali=%u)\n", mali_troika ? "Motorola One Action" : "Galaxy S9",
+	    last_step, STEPS, last_step);
 	for (step = 1; step <= last_step; step++) {
 		say("mali: step %u: %s\n", step, steps[step - 1].name);
 		if (!steps[step - 1].make()) {
@@ -2120,7 +2140,9 @@ mali_thread(__unused void *parameter, __unused wait_result_t result)
 		job_page = 0;
 	}
 	if (reached < STEPS) {
-		if (powered_here) {
+		if (powered_here && mali_troika) {
+			say("mali: troika: the G3D domain powered here is left on until the phone restarts\n");
+		} else if (powered_here) {
 			g3d_off();
 		} else if (reached >= 2) {
 			say("mali: the G3D domain was on when found: left on%s\n", rail_changed ? ", and BUCK6 at the selected voltage" : "");
@@ -2171,6 +2193,19 @@ mali_thread(__unused void *parameter, __unused wait_result_t result)
 	}
 }
 
+/* The loader's platform is "troika" (its name, the device_type of /arm-io in the tree it makes for XNU). */
+static bool
+on_troika(void)
+{
+	DTEntry node;
+	void const *prop;
+	unsigned int size;
+
+	return SecureDTLookupEntry(NULL, "/arm-io", &node) == kSuccess &&
+	       SecureDTGetProperty(node, "device_type", &prop, &size) == kSuccess && size >= sizeof("troika") &&
+	       strncmp(prop, "troika", sizeof("troika")) == 0;
+}
+
 /* From hakios_input_init() (drivers/input/hakios.input.c), while the system starts: the steps go on in a thread. */
 void
 hakios_mali_init(void)
@@ -2186,6 +2221,22 @@ hakios_mali_init(void)
 		(void)PE_parse_boot_argn("acpm_soc", &mali_soc, sizeof(mali_soc));    /* the A50: acpm_soc=9610 says it */
 	}
 	(void)PE_parse_boot_argn("mali_peek", &mali_peek, sizeof(mali_peek));
+	mali_troika = on_troika();
+	if (mali_troika) {
+		/* (the header): the 9610, the boot loader's voltage and clock, ACPM only when asked for and pointed at the 9610 */
+		uint32_t acpm_soc = 0;
+
+		mali_soc = 9610;
+		(void)PE_parse_boot_argn("acpm_soc", &acpm_soc, sizeof(acpm_soc));
+		if (!PE_parse_boot_argn("mali_acpm", &mali_acpm, sizeof(mali_acpm)) || acpm_soc != 9610) {
+			mali_acpm = 0;
+		}
+		mali_pll = 0;
+		(void)PE_parse_boot_argn("mali_troika", &mali_troika_ok, sizeof(mali_troika_ok));
+		if (mali_troika_ok == 0) {
+			mali_peek = 0;  /* step 1 alone never reads the GPU */
+		}
+	}
 	if (mali_soc == 9610) {
 		mali_pmu_phys = 0x11860000UL;
 		mali_pmu_cfg = 0x4060;
@@ -2201,8 +2252,12 @@ hakios_mali_init(void)
 		mali_rail_ctrl = 0x20;
 		mali_rail_out = 0x21;
 		mali_rail_most = 0x6f;
+		mali_rail_name = "BUCK5";
 	}
 	(void)PE_parse_boot_argn("mali_gov", &mali_gov, sizeof(mali_gov));
+	if (mali_troika) {
+		mali_gov = 0;
+	}
 	(void)PE_parse_boot_argn("mali_nap_us", &mali_nap_us, sizeof(mali_nap_us));
 	mali_nap_us = mali_nap_us < 10 ? 10 : mali_nap_us > 1000 ? 1000 : mali_nap_us;
 	if (!PE_parse_boot_argn("mali", &last_step, sizeof(last_step)) || last_step == 0) {
@@ -2221,6 +2276,10 @@ hakios_mali_init(void)
 	}
 	if (last_step > STEPS) {
 		last_step = STEPS;
+	}
+	if (mali_troika && last_step > 1 && mali_troika_ok == 0) {
+		say("mali: troika: past step 1 only with mali_troika=1 (docs/troika/GPU.md): mali=%u made 1\n", last_step);
+		last_step = 1;
 	}
 	if (mali_soc == 9610 && last_step > 1 && mali_pll != 0 && !mali_acpm) {
 		/* past step 1 only with the boot's clock and supply (mali_pll=0; ACPM is off on the 9610): the 1052X rates and

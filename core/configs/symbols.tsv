@@ -278,6 +278,7 @@ MALI_PEEK	arg	mali_peek	GPU and display	k	hakios.mali.c
 MALI_PLL	arg	mali_pll	GPU and display	k	hakios.mali.c	PLL_G3D left as the boot left it (the step stops if it does not run)
 MALI_SOC	arg	mali_soc	GPU and display	k	hakios.mali.c	
 MALI_TRACE	arg	mali_trace	GPU and display	k	hakios.mali.c	a line for every job: "tl: j SEQ f|v q QUEUED b BEGAN e ENDED", in microseconds
+MALI_TROIKA	arg	mali_troika	GPU and display	k	hakios.mali.c	troika only (above): 1 allows the steps past 1, 2 also powers a G3D domain found off
 MALI_UV	arg	mali_uv	GPU and display	k	hakios.mali.c	BUCK6 target in microvolts, 300000..950000 in 6250-uV steps (default 950000)
 MAX77705	arg	max77705	Audio and battery	k	hakios.max77705.c	
 MAX77705_HAPTIC	arg	max77705_haptic	Audio and battery	k	hakios.max77705.c	

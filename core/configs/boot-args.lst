@@ -292,6 +292,7 @@ mali_peek	k
 mali_pll	k
 mali_soc	k
 mali_trace	k
+mali_troika	k
 mali_uv	k
 max77705	k
 max77705_haptic	k
