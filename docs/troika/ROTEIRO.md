@@ -36,6 +36,8 @@ Levantamento por leitura; nada disto foi compilado nem testado no troika.
 
 ### Metal nos aplicativos
 
+Estado, o que compila e o que falta: [METAL.md](METAL.md).
+
 - [`metal-wip/`](../../metal-wip/README.md), já neste fork, é o ponto de partida: Metal sobre Vulkan (PanVk) na Mali.
   O próprio README relata 104 verificações aprovadas num build de desenvolvimento e o que falta: manutenção de cache
   em bloco (163 ms para 12 MiB linha a linha), travadas em widgets e desfoques e a última compilação do kernel de

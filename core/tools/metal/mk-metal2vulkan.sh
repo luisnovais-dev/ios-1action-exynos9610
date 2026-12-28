@@ -26,12 +26,15 @@
 #
 # Rust: rustup, toolchain RUST_VERSION (metal2vulkan's own pin, rust-toolchain.toml) with the aarch64-apple-ios target, kept apart
 # from the machine's own Rust: RUSTUP_HOME and CARGO_HOME under HAKIOS_RUST (default xnu-deps/rust), installed there when missing.
+# HAKIOS_RUST=system uses the machine's rustup instead (RUST_VERSION=<toolchain> picks one).
 #
 # Disk: the toolchain about 0.6 GB; the sources 0.1 GB; a build's intermediates about 1 GB each for mac and ios, removed after the
 # build unless KEEP=1 (a later build then starts from nothing: some minutes).
 #
 #   M2V_REV, ADRENOMETAL_REV   the pins
 #   M2V_PATCHES=0              without AdrenoMetal's patches (the bridge then does not build: it uses PaddedReadsPolicy::AliasWrites)
+#   M2V_WIP=1                  ../metal-wip/metal2vulkan-wip.patch on the pristine revision INSTEAD of AdrenoMetal's patches
+#                              and ours (it carries the bridge's runtime work and more; only compiled so far)
 #   VK_ICD                     the mac test's driver (/opt/homebrew/lib/libvulkan_lvp.dylib; MoltenVK and KosmicKrisp work the same)
 #   SDK                        the iOS SDK (default: THEOS's iPhoneOS16.5.sdk, else Xcode's)
 set -e
@@ -48,6 +51,8 @@ PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '/xnu-deps/host/bin$' | paste -sd: -
 XCRUN=/usr/bin/xcrun
 mkdir -p "$B"
 cd "$B"
+WIP=
+[ "${M2V_WIP:-0}" = 1 ] && WIP=$ROOT/../metal-wip/metal2vulkan-wip.patch
 
 # ---- the sources: metal2vulkan's three crates (a sparse checkout) and AdrenoMetal's patches ----
 if [ ! -d AdrenoMetal/.git ]; then
@@ -61,32 +66,46 @@ if [ ! -d src/.git ]; then
 	git clone -q --filter=blob:none --no-checkout https://github.com/steelbrain/metal2vulkan.git src
 	git -C src sparse-checkout set --cone crates/metal2vulkan crates/metal2vulkan-air crates/metal2vulkan-runtime
 fi
-PATCHES=$( { echo "$M2V_REV ${M2V_PATCHES:-1}"; [ "${M2V_PATCHES:-1}" = 0 ] || cat AdrenoMetal/bridge/patches/*.patch;
-	cat "$ROOT"/tools/metal/m2v/*.patch 2>/dev/null || true; } | shasum -a 256 | cut -c1-16)
+PATCHES=$( if [ -n "$WIP" ]; then { echo "$M2V_REV wip"; cat "$WIP"; }; else
+	{ echo "$M2V_REV ${M2V_PATCHES:-1}"; [ "${M2V_PATCHES:-1}" = 0 ] || cat AdrenoMetal/bridge/patches/*.patch;
+	cat "$ROOT"/tools/metal/m2v/*.patch 2>/dev/null || true; }; fi | shasum -a 256 | cut -c1-16)
 if [ "$(cat src/.hakios-patches 2>/dev/null)" != "$PATCHES" ]; then
 	git -C src cat-file -e "$M2V_REV^{commit}" 2>/dev/null || git -C src fetch -q origin
 	git -C src checkout -q -f --detach "$M2V_REV"
 	git -C src clean -q -fdx
-	if [ "${M2V_PATCHES:-1}" != 0 ]; then
-		for p in AdrenoMetal/bridge/patches/*.patch; do patch -s -p1 --no-backup-if-mismatch -d src < "$p"; done
+	if [ -n "$WIP" ]; then
+		# its two docs/ files are outside the sparse checkout
+		git -C src apply --whitespace=nowarn --include='crates/*' "$WIP"
+	else
+		if [ "${M2V_PATCHES:-1}" != 0 ]; then
+			for p in AdrenoMetal/bridge/patches/*.patch; do patch -s -p1 --no-backup-if-mismatch -d src < "$p"; done
+		fi
+		for p in "$ROOT"/tools/metal/m2v/*.patch; do
+			[ -f "$p" ] && patch -s -p1 --no-backup-if-mismatch -d src < "$p"
+		done
 	fi
-	for p in "$ROOT"/tools/metal/m2v/*.patch; do
-		[ -f "$p" ] && patch -s -p1 --no-backup-if-mismatch -d src < "$p"
-	done
 	echo "$PATCHES" > src/.hakios-patches
 	echo "mk-metal2vulkan.sh: metal2vulkan $M2V_REV, patches $PATCHES"
 fi
 [ "$WHAT" = fetch ] && exit 0
 
 # ---- Rust, private to this tree ----
-export RUSTUP_HOME=$RUST/rustup CARGO_HOME=$RUST/cargo RUSTUP_TOOLCHAIN=$RUST_VERSION
-if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
-	mkdir -p "$RUST"
-	curl -sSf --proto '=https' --tlsv1.2 -o "$RUST/rustup-init.sh" https://sh.rustup.rs
-	sh "$RUST/rustup-init.sh" -y -q --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --target aarch64-apple-ios
+if [ "${HAKIOS_RUST:-}" = system ]; then
+	# the machine's own rustup, with RUST_VERSION naming one of its toolchains that has the iOS target
+	export RUSTUP_TOOLCHAIN=$RUST_VERSION
+	# by path: another rustc earlier in PATH (Homebrew's) has no iOS target
+	CARGO=$(rustup which --toolchain "$RUST_VERSION" cargo)
+	export RUSTC=$(rustup which --toolchain "$RUST_VERSION" rustc)
+else
+	export RUSTUP_HOME=$RUST/rustup CARGO_HOME=$RUST/cargo RUSTUP_TOOLCHAIN=$RUST_VERSION
+	if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
+		mkdir -p "$RUST"
+		curl -sSf --proto '=https' --tlsv1.2 -o "$RUST/rustup-init.sh" https://sh.rustup.rs
+		sh "$RUST/rustup-init.sh" -y -q --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --target aarch64-apple-ios
+	fi
+	CARGO=$CARGO_HOME/bin/cargo
+	"$CARGO_HOME/bin/rustup" target list --installed | grep -q aarch64-apple-ios || "$CARGO_HOME/bin/rustup" target add aarch64-apple-ios
 fi
-CARGO=$CARGO_HOME/bin/cargo
-"$CARGO_HOME/bin/rustup" target list --installed | grep -q aarch64-apple-ios || "$CARGO_HOME/bin/rustup" target add aarch64-apple-ios
 
 # ---- the bridge, beside the sources (its manifest names them as ../src) ----
 rm -rf bridge
@@ -96,8 +115,12 @@ cp bridge/NativeMetalObjects.h bridge/NativeMetalBridge.h out/include/
 export M2V_RUNTIME_ID="metal2vulkan-${M2V_REV:0:12}-$PATCHES"
 
 # the self-test's shaders as AIR bitcode, for the platform the library is for
+HAVE_METAL=1
+$XCRUN -sdk iphoneos metal --version >/dev/null 2>&1 || HAVE_METAL=
+[ -n "$HAVE_METAL" ] || echo "mk-metal2vulkan.sh: no Metal toolchain: no self-test shaders, no test metallib" >&2
 air() {
 	local sdk=$1 target=$2
+	[ -n "$HAVE_METAL" ] || return 0
 	for s in m2v_selftest m2v_constant; do
 		$XCRUN -sdk "$sdk" metal -target "$target" -c -o "air/$s.$sdk.air" "$ROOT/tools/metal/$s.metal"
 	done
@@ -107,7 +130,7 @@ air() {
 case "$WHAT" in
 mac)
 	air macosx air64-apple-macos13.0
-	(cd bridge && CARGO_TARGET_DIR="$B/target-mac" "$CARGO" build -q --locked --release)
+	(cd bridge && CARGO_TARGET_DIR="$B/target-mac" $CARGO build -q --locked --release)
 	mkdir -p out/mac
 	cp target-mac/release/libmetal2vulkan_bridge.dylib out/mac/libmetal2vulkan.dylib
 	$XCRUN install_name_tool -id @rpath/libmetal2vulkan.dylib out/mac/libmetal2vulkan.dylib
@@ -131,7 +154,7 @@ ios)
 	# xcrun's iPhoneOS SDK first, and the later -isysroot is the one the linker takes.
 	(cd bridge && IPHONEOS_DEPLOYMENT_TARGET=16.0 M2V_INSTALL_NAME=/redwood/lib/libmetal2vulkan.dylib \
 		CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS="-C link-arg=-isysroot -C link-arg=$SDK" \
-		CARGO_TARGET_DIR="$B/target-ios" "$CARGO" build -q --locked --release --target aarch64-apple-ios)
+		CARGO_TARGET_DIR="$B/target-ios" $CARGO build -q --locked --release --target aarch64-apple-ios)
 	mkdir -p out/ios
 	# Xcode's strip (a GNU strip found first on PATH turns a Mach-O into nonsense); -x keeps the exported symbols
 	$XCRUN strip -x -o out/ios/libmetal2vulkan.dylib target-ios/aarch64-apple-ios/release/libmetal2vulkan_bridge.dylib
@@ -142,8 +165,10 @@ ios)
 		../tools/metal/m2v_test.c ../tools/metal/m2v/*.patch 2>/dev/null | sha256sum) > out/ios/built-from-tree
 	# the same test as on the Mac, for the guest (userland/build.sh METAL=vk puts it in /redwood/bin, its metallib in /redwood/share;
 	# userland/rc.jobs.metalvk runs it on the guest's Vulkan driver)
-	$XCRUN -sdk iphoneos metal -target air64-apple-ios16.0 -c -o air/m2v_test.iphoneos.air "$ROOT/tools/metal/m2v_test.metal"
-	$XCRUN -sdk iphoneos metallib -o out/ios/m2v_test.metallib air/m2v_test.iphoneos.air
+	if [ -n "$HAVE_METAL" ]; then
+		$XCRUN -sdk iphoneos metal -target air64-apple-ios16.0 -c -o air/m2v_test.iphoneos.air "$ROOT/tools/metal/m2v_test.metal"
+		$XCRUN -sdk iphoneos metallib -o out/ios/m2v_test.metallib air/m2v_test.iphoneos.air
+	fi
 	$XCRUN clang -target arm64-apple-ios16.0 -isysroot "$SDK" -O1 -Wall -Wextra -Iout/include -o out/ios/m2v_test \
 		"$ROOT/tools/metal/m2v_test.c" out/ios/libmetal2vulkan.dylib
 	echo "mk-metal2vulkan.sh: $B/out/ios/libmetal2vulkan.dylib ($(stat -f %z out/ios/libmetal2vulkan.dylib) bytes," \
