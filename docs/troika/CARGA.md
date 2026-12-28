@@ -50,3 +50,17 @@ No S2MCS02: 0x52 corrente de carga, 0x61 limite de entrada, 0x60 liga o carregad
 
 Hoje o carregador funciona sozinho com o que o bootloader deixou. Se isso for seguro e suficiente, a melhor escolha é
 não escrever nada. O que acontece sem o watchdog limpo e fora da faixa de temperatura ainda não se sabe.
+
+## Visto no aparelho (2026-12-28)
+
+`xnu-troika-ios3-cabo.img` (SHA-256 `e645656b…`) por `fastboot boot`, no cabo do computador
+([log](logs/2026-12-28-cabo-usb.log)). Nada foi escrito no carregador.
+
+- O kernel viu o cabo (`cable: in`) e o iOS mostrou 86% com o raio de carregando (captura pela USB, não publicada).
+- O kernel informou `full, on the cable` com 86%, 4198 mV e -6 mA.
+- O carregador respondeu em 0x0E–0x25; o S2MCS02 não respondeu (`no answer at 0x7`).
+- **Leitura pelas fórmulas acima, não conferida:** `0x1D=0x3c` é tensão final de 4200 mV, o que explicaria o "cheio" em
+  4198 mV; `0x19=0x2e` seria limite de entrada de 1200 mA, acima dos 500 mA de porta de computador.
+- Tirar e recolocar o cabo: **inconclusivo**. O Mac viu a porta sumir e voltar (24 s), e menos de 1 minuto depois o
+  aparelho estava no fastboot, antes dos 600 s. O log desse boot não foi lido; a causa não se sabe.
+- A temperatura da bateria não é lida por nenhum software nosso.
