@@ -182,6 +182,16 @@ Testar a sem GPU primeiro. Riscos da GPU: nunca desenhou neste aparelho (só doi
 desenho falhar, a tela pode ficar preta. O clock fica em 260 MHz, sem redução por temperatura. Toque (`himax`) fora, de
 propósito, para não misturar causas.
 
+### Com toque
+
+`imagens-troika/xnu-troika-ios3-7n-toque.img` (32 030 720 bytes), SHA-256
+`696ab801e7905602cc4ba642c9d8c6130eda023401ac3c8c916d72a4f42b3a5a`.
+
+A `ios3-7n` mais `himax=1 himax_div16=1 himax_scale=15 himax_lift=1` (uns 515 dos 607 caracteres). Quem lê
+`/dev/hakios-touch` é o `libhakios.dylib` dentro do `backboardd` (`userland/src/inject.c`), já no `root.apfs`: no boot
+de um núcleo o log mostrou o serviço de toque criado. `system.apfs` **não muda**. **Nunca foi iniciada**, e o toque
+nunca chegou ao iOS neste aparelho: o barramento rápido só rodou sem publicar (`himax_steps=5`, [TOQUE-TESTE.md](TOQUE-TESTE.md)).
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
