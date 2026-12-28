@@ -27,13 +27,11 @@ seal(uint8_t *r)
 	r[55] = (uint8_t)(0x100 - (sum & 0xff));
 }
 
-/* no finger: every point 0xFFFF, the count 0xFF */
+/* no finger, as the phone sends it: 55 bytes of 0xFF and the checksum */
 static void
 empty(uint8_t *r)
 {
-	memset(r, 0, HIMAX_REPORT);
-	memset(r, 0xff, 40);
-	r[52] = 0xff;
+	memset(r, 0xff, HIMAX_REPORT);
 	seal(r);
 }
 
@@ -71,8 +69,17 @@ main(void)
 	r[55]++;
 	assert(himax_report_parse(r, &f) == HIMAX_REPORT_BAD_SUM);
 	empty(r);
+	assert(r[55] == HIMAX_EMPTY_SUM);
 	feed(&was, r);
 	assert(n == 0 && was.down == 0);
+
+	/* the wrong read kept from the phone (docs/troika/logs/2026-12-27-toque-1-console.log, 14.9 s) */
+	r[0] = 0x00, r[1] = 0x7e, r[2] = 0x00, r[3] = 0xef;
+	assert(himax_report_parse(r, &f) == HIMAX_REPORT_EMPTY_TAIL);
+	r[52] = 1;                              /* a count: not an empty tail */
+	assert(himax_report_parse(r, &f) == HIMAX_REPORT_BAD_SUM);
+	r[52] = 0xff, r[55] = 0x38;
+	assert(himax_report_parse(r, &f) == HIMAX_REPORT_BAD_SUM);
 
 	/* down (big-endian: 0x0102 = 258, 0x0304 = 772), still, move, up */
 	finger(r, 0, 258, 772);

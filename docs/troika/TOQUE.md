@@ -1,7 +1,9 @@
 # Toque do troika: Himax HX83112A por I2C
 
-Escrito em 2026-12-27, só com leitura de código e do device tree salvo. **Na data do plano nada tinha sido
-compilado nem testado. O driver já foi escrito e a leitura funcionou no aparelho: [TOQUE-TESTE.md](TOQUE-TESTE.md).** Sem toque a tela de bloqueio do iOS não destrava.
+Estado em 2026-12-27: **o driver lê o toque no aparelho** (etapas 1 a 5, sem publicar), com ICID `0x83112a`, sem reset
+e sem enviar firmware ([log](logs/2026-12-27-toque-1-console.log), [resultados e próximo teste](TOQUE-TESTE.md)).
+Falta: arraste, leituras com checksum errado, barramento rápido, etapa 6 com alguém lendo a fila, etapa 7. Sem toque
+a tela de bloqueio do iOS não destrava.
 
 ## Resumo
 - Não encontramos driver XNU para o HX83112 **por I2C**. Há ports iOS com Himax **por SPI**, inclusive um HX83112A.
@@ -98,26 +100,17 @@ No primeiro teste **não resetar**: o bootloader deixa o painel (e o chip) funci
 dar um pulso de 20 ms e esperar 50 ms, observando se a imagem sofre.
 
 ## Firmware
-No kernel do troika, `HX_ZERO_FLASH` e `HX_AUTO_UPDATE_FW` estão comentados (`himax_common.h`): o driver assume o
-firmware já gravado na memória flash do chip, não envia nada depois do reset e não atualiza no boot. Existe
-atualização manual (`Himax_firmware.bin`, pelo `/proc`); não vimos se o userspace da Motorola a usa.
-
-Isso não vale para todo Himax: o A22 (HX83112F) e os tablets com HX83102E não têm flash. Se no aparelho o ICID
-responder mas não vierem relatórios, o plano B é o host carregar o firmware, obtido **do próprio aparelho ou do
-pacote de fábrica dele** (partição `vendor`), convertido na compilação como o `mktouchfw.py` do A22. Nunca commitar
-o binário. É um trabalho bem maior que o driver.
+No kernel do troika, `HX_ZERO_FLASH` e `HX_AUTO_UPDATE_FW` estão comentados (`himax_common.h`): o driver Android não
+envia nada depois do reset. O vendor traz `himax-hix83112a-hx83112a-0C00-208-troika.bin`
+([dados](toque/README.md)). **No aparelho** o chip respondeu e relatou toques sem receber firmware do port, como o
+bootloader o deixou. Se isso mudar (depois de um reset ou de cortar a energia), o plano B é o host carregar o
+binário do próprio aparelho, nunca commitado.
 
 ## Interrupção ou sondagem
-O driver da Motorola escolhe entre nível baixo e borda de descida conforme um campo lido do próprio firmware.
-- **Nível baixo:** olhar gpa2-4 a cada 4 a 8 ms e ler enquanto estiver baixo, como o Melfas.
-- **Borda (pulso curto):** olhar o pino perde eventos; ler o 0x30 periodicamente (10 ms) e descartar pelo checksum
-  ou pelos zeros. O port do A22 teve de fazer assim.
-
-Fazer as duas, com boot-arg para escolher. Não usar EINT/GIC: os outros drivers de toque do port também sondam.
-
-Tempo de barramento: cada relatório são uns 60 bytes mais as duas escritas em `0x11`. Com o divisor do Melfas
-(PERI / 512 / 4) isso pode levar vários milissegundos; o clock real não está confirmado. Se o toque atrasar, usar
-o divisor de 16 em vez de 512, até os 400 kHz do device tree.
+No Android o IRQ é do tipo borda ([dados](toque/README.md)); o driver lê o 0x30 a cada 10 ms (`himax_irq=1` para
+nível). No teste 1 o pino foi visto baixo em 275 de 3154 amostras; não concluímos daí se é pulso ou nível. Não usamos
+EINT/GIC: os outros drivers de toque do port também sondam. O tempo de barramento está em
+[TOQUE-TESTE.md](TOQUE-TESTE.md).
 
 ## Alimentação e sleep do painel
 - O nó Himax não tem regulador nem GPIO de 3,3 V: a energia é a do painel. No `dsim`, na ordem do device tree:
@@ -131,21 +124,20 @@ o divisor de 16 em vez de 512, até os 400 kHz do device tree.
   esperar o `11`/`29`, resetar e voltar a ler o ICID, soltando antes todos os dedos.
 
 ## Plano em etapas
-Arquivo novo `core/drivers/input/hakios.himax_tp.c` (`hakios.himax.c` já é o nome usado no port gaokun3; e
-`hakios.hx83112a.c` está reservado em DISPLAY.md para o brilho). Boot-args `himax=1`, `himax_steps=N`,
-`himax_trace=N`, `himax_irq=0|1`. Registrar em `drivers/input/conf`, `hakios.input.c`, `bsd/sys/hakios.input.h` e
-`drivers/core/hakios.stubs.c`, como o Melfas.
 
-| Etapa | Faz | Passa quando |
-|---|---|---|
-| 0 | Sem código: coletar do Android ou TWRP (lista abaixo) | valores anotados |
-| 1 | Mapear e **só ler** I2C, gpp1, gpa1, gpa2, gpg3 | reset em nível alto, pinos coerentes |
-| 2 | Pinos em I2C, IRQ como entrada. Sem reset, sem alimentação | registradores mudam como esperado |
-| 3 | Configurar o barramento | sem bus busy |
-| 4 | Ler o ICID; se falhar, um pulso de reset e tentar de novo | `0x83112a`, tela intacta |
-| 5 | Ler o 0x30 com `himax_trace` | checksum certo, coordenadas seguem o dedo |
-| 6 | Publicar com `hakios_touch_post` (escala para 0 a 65535) | destravar a tela do iOS |
-| 7 | Recuperação (ESD, muitos erros, reset) e depois sleep | volta sozinho |
+| Etapa | Faz | Passa quando | Estado |
+|---|---|---|---|
+| 0 | dados do Android | valores anotados | feito ([toque/](toque/README.md)) |
+| 1 | mapear e só ler I2C e GPIOs | reset em nível alto | passou no aparelho |
+| 2 | pinos em I2C, IRQ como entrada | registradores mudam | passou (`gpp1 CON 22`) |
+| 3 | configurar o barramento | sem bus busy | passou (`IICSTAT 10`) |
+| 4 | ler o ICID | `0x83112a` | passou, sem reset |
+| 5 | ler o 0x30 | coordenadas seguem o dedo | passou nos quatro cantos; arraste a verificar |
+| 6 | publicar com `hakios_touch_post` | destravar a tela do iOS | escrito, não rodado |
+| 7 | recuperação (ESD, reset) e sleep | volta sozinho | não escrito |
+
+Boot-args em [TOQUE-TESTE.md](TOQUE-TESTE.md). Registro do driver como o do Melfas; o arquivo não se chama
+`hakios.himax.c` (port gaokun3) nem `hakios.hx83112a.c` (reservado em DISPLAY.md para o brilho).
 
 A separação entre transporte e protocolo permite testar no computador a função que interpreta os 56 bytes (checksum,
 0xFFFF, DOWN/MOVE/UP), no molde de `core/tools/touch-queue-test.c`. O resto só no aparelho: o QEMU não tem o 9610.
@@ -153,17 +145,8 @@ A separação entre transporte e protocolo permite testar no computador a funç�
 Na etapa 6, a imagem do iOS sai esticada na vertical (1080x2520 contra a proporção do iPhone X). Como o toque é
 normalizado, acompanha a imagem. Se um dia houver faixas pretas, o mapeamento do toque muda junto.
 
-## Só se confirma no aparelho
-Coletar antes, com o Android no ar e root, só leitura (nada foi feito ainda):
-- `dmesg | grep HXTP`: ICID, versão do firmware, `HX_X_RES`/`HX_Y_RES`, `HX_MAX_PT`, `HX_INT_IS_EDGE` e se o
-  Himax (e não o Novatek) foi o que respondeu;
-- `/proc/interrupts` e `/sys/kernel/debug/gpio` (ou pinctrl) com a tela ligada e apagada;
-- arquivos `*himax*`/`*Himax*` em `/vendor/firmware` e `/vendor/bin`, para saber se a Motorola atualiza o chip.
+## Confirmado no aparelho e em aberto
+Confirmado: I2C_4 com clock depois do bootloader; o chip varre sem inicialização; 0,0 no canto superior esquerdo.
 
-Só com o port rodando:
-- se o I2C_4 está com clock depois do bootloader da Motorola (no A50 é automático) e o divisor real;
-- se o chip está em varredura sem nenhuma inicialização;
-- nível ou pulso no gpa2-4;
-- se um pulso de reset no toque perturba a imagem;
-- orientação e origem das coordenadas;
-- se o toque sobrevive a `51 00 00`, a `28`/`10` e ao corte dos trilhos.
+Em aberto: clock real do PERI; pulso ou nível no gpa2-4; se um reset do toque perturba a imagem; se o toque sobrevive
+a `51 00 00`, a `28`/`10` e ao corte dos trilhos.
