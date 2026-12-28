@@ -36,6 +36,12 @@ Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos document
 | pinos do A50 perigosos no troika | cruzamento do DT com os drivers | gpa1-3 é reset do toque; gpa2-1 é IRQ do S2MU106 | drivers fora do defconfig |
 | compilação do A50 falha em máquina limpa | ao gerar a linha de base | `uuid-dev`, `SHELL=/bin/bash`, `LC_ALL=C` e outras | tabela em [BOOT.md](BOOT.md) |
 
+## Núcleos no iOS (2026-12-28)
+
+O primeiro boot foi com 1 núcleo e chegou ao SpringBoard. Agora: **7 primeiro** (`cpus=7 bootcpu=4
+psci_low=0xDA400000`, com vigia); **8** (`bootcpu=0`, sem vigia) só se os 7 ficarem estáveis com o iOS
+([IOS-BOOT.md](IOS-BOOT.md)).
+
 ## Em aberto
 
 - Toque: no barramento rápido a leitura leva 2,8 ms e os arrastes saem inteiros, mas 569 de 6920 leituras tiveram

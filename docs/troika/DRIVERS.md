@@ -39,8 +39,9 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 
 1. ~~Log por USB~~ feito ([USB.md](USB.md)).
 2. ~~Medir a leitura do armazenamento, também com vários núcleos~~ feito ([UFS-BENCH-RESULTADOS.md](UFS-BENCH-RESULTADOS.md)).
-3. **Próximo:** primeiro boot do iOS com **1 núcleo** (`cpus=1`), para ter menos variáveis se falhar. Passar a 7 depois.
-4. Depois do primeiro boot: carga, alto-falante, vibração, sensores, câmeras e digital.
+3. ~~Primeiro boot do iOS com 1 núcleo~~ SpringBoard iniciou ([IOS-BOOT.md](IOS-BOOT.md)).
+   **Próximo:** iOS com 7 núcleos; 8 só se os 7 ficarem estáveis.
+4. Depois: carga, alto-falante, vibração, sensores, câmeras e digital.
 5. Por último: modem.
 
 A parada a 85 °C fica para conferir no uso real, acompanhando o log e a temperatura.
@@ -54,7 +55,7 @@ Continuam valendo:
 
 - Pinos perigosos: `torch=1` (sm5713) aciona gpa1-3, o reset do toque; `vib=1` aciona gpa2-1, o IRQ do S2MU106.
   Não ligar `melfas`, `sm5713`, `ea8076`, `tfa9872`, `rt5665`, `campwr` nem `vib`.
-- Armazenamento: a proteção é por lista de proibição e de permissão ([UFS.md](UFS.md)). Falta montar `system_b` e
+- Armazenamento: a proteção é por lista de proibição e de permissão ([UFS.md](UFS.md)). `system_b` já serve de raiz; falta
   `/var`.
 
 ## Não confirmado

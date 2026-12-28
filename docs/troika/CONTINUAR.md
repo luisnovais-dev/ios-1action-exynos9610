@@ -33,7 +33,7 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
 ## 5. Próximos passos
 Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está provado".
 
-1. Sistema iOS a partir do IPSW e `/private/var`. Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
+1. iOS com 7 núcleos e `/private/var` (o SpringBoard já iniciou com 1: [IOS-BOOT.md](IOS-BOOT.md)). Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
    troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
 2. Depois do primeiro boot: toque recebido pelo iOS, tela sem rasgo, desenho na GPU, redes Wi-Fi; depois carga e áudio
    ([DRIVERS.md](DRIVERS.md), "Ordem de trabalho").
@@ -41,7 +41,7 @@ Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está prova
    argumento de boot que resolva. Os outros 2 GB estão em três pedaços abaixo de 4 GB (968, 512 e 499 MiB). Exige mudar
    o pmap do kernel. O A50 tem o mesmo limite.
 
-A imagem de sistema gerada (2 504 351 744 bytes) cabe em `system` (3 GB); não foi gravada nem iniciada ([IMAGENS.md](IMAGENS.md)).
+A imagem de sistema (2 504 351 744 bytes) cabe em `system` (3 GB) e serve de raiz em `system_b` ([IOS-BOOT.md](IOS-BOOT.md)).
 
 ## Referências
 - https://github.com/Scion-Project/scion-kernel e https://github.com/Scion-Project/scion-starlte

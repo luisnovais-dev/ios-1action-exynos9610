@@ -10,7 +10,8 @@ No troika, no aparelho, só pela RAM (`fastboot boot`), em 2026-12-27 e 28:
 
 | Confirmado no aparelho | Log |
 |---|---|
-| bootloader da Motorola → shim → loader → XNU 22.5 → `Hello from user space on Darwin!`, com o `userland/hello` como PID 1, no lugar do `launchd` (o `launchd` da Apple não rodou) | [console](logs/2026-12-27-primeiro-hello-console.log), [dmesg](logs/2026-12-27-primeiro-hello-dmesg.log) |
+| **iOS: `launchd` da Apple sobre `system_b`, SpringBoard iniciado e a maçã na tela (1 núcleo)** | [IOS-BOOT.md](IOS-BOOT.md) (log fora do repositório) |
+| bootloader da Motorola → shim → loader → XNU 22.5 → `Hello from user space on Darwin!`, com o `userland/hello` como PID 1, no lugar do `launchd` (nesse teste o `launchd` da Apple não rodou) | [console](logs/2026-12-27-primeiro-hello-console.log), [dmesg](logs/2026-12-27-primeiro-hello-dmesg.log) |
 | 2, 4, 7 e 8 núcleos | [2](logs/2026-12-27-smp-2-console.log), [4](logs/2026-12-27-nucleos-4-console.log), [7](logs/2026-12-27-nucleos-7-console.log), [8](logs/2026-12-27-nucleos-8-console.log) |
 | temperatura do SoC (sensores 0 e 2) | [log](logs/2026-12-27-tmu-console.log) |
 | teclas (volume+, volume-, power) | [log](logs/2026-12-27-teclas-console.log) |
@@ -33,7 +34,7 @@ Resumo de cada teste: [PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md) (boot e núcleos), [T
 **Só compila ou foi testado no computador:** o instalador ([INSTALACAO.md](INSTALACAO.md), do qual só `check-twrp`,
 que apenas lê, rodou no aparelho).
 
-**Não feito ou não sabido no troika:** carregar o iOS (sistema em `system`, `/private/var`, SpringBoard), troca de
+**Não feito ou não sabido no troika:** usar o iOS além do SpringBoard iniciado (`/private/var`, toque, 7 núcleos), troca de
 quadros sem rasgo com algo desenhando, desenhar com a GPU, subir clocks, redes Wi-Fi e Bluetooth, áudio, carga da
 bateria, usar os 4 GB de RAM (o XNU usa 2).
 
@@ -179,11 +180,11 @@ Um erro aqui apaga IMEI e calibração. Antes da primeira escrita ([UFS.md](UFS.
   autoteste de escrita numa partição que pode ser perdida;
 - o identificador do aparelho (`ufs_native_ref_fnv`) nunca vai para o repositório.
 
-## 11. Daqui em diante (ainda não percorrido no troika)
+## 11. O iOS
 
-Imagens do iOS a partir do **seu** IPSW ([qemu.md](../../core/docs/getting-started/qemu.md)), sistema numa partição e
-`/private/var` noutra ([INSTALACAO.md](INSTALACAO.md)), depois SpringBoard. O A50 e o projeto base relatam esse
-caminho; no troika ainda não há resultado registrado.
+Imagens a partir do **seu** IPSW ([qemu.md](../../core/docs/getting-started/qemu.md), [IMAGENS.md](IMAGENS.md)),
+sistema numa partição e `/private/var` noutra ([INSTALACAO.md](INSTALACAO.md)). No troika o SpringBoard iniciou com o
+sistema em `system_b`; `/private/var` no UFS ainda não tem resultado registrado ([IOS-BOOT.md](IOS-BOOT.md)).
 
 ## Antes de publicar
 

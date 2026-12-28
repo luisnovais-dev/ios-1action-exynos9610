@@ -82,7 +82,8 @@ Resumo em [SMP-RESULTADOS.md](SMP-RESULTADOS.md). O reinício sozinho foi observ
 | Os oito | `cpus=8 bootcpu=0 psci_low=0xDA400000` | **sem vigia**: se travar, só o power, e o log pode se perder |
 
 O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**. Carga, vigia e leitura do
-UFS passaram com 7 núcleos; decidido em 2026-12-28: o primeiro boot do iOS vai com 1 núcleo, e os 7 entram depois.
+UFS passaram com 7 núcleos; o primeiro boot do iOS foi com 1 núcleo; decidido em 2026-12-28: agora 7, e 8 só se os 7 ficarem estáveis
+([IOS-BOOT.md](IOS-BOOT.md)).
 
 ## Gerar
 

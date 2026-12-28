@@ -3,7 +3,8 @@
 Fork para um aparelho **sem Qualcomm e sem UEFI**. No aparelho, só pela RAM: XNU até o `Hello from user space on Darwin!` (um programa próprio como PID 1, não o
 `launchd` da Apple),
 8 núcleos, temperatura, teclas, toque, UFS, GPU (sem desenhar), brilho, medidor de bateria, log por USB e início do chip
-Wi-Fi (com código ainda fora da `main`). **O iOS ainda não foi iniciado nele.**
+Wi-Fi (com código ainda fora da `main`). **No iOS, o SpringBoard já iniciou e a maçã apareceu (1 núcleo)**
+([resultados](docs/troika/IOS-BOOT.md)).
 
 Comece por [AGENTS.md](AGENTS.md) · [como portar](docs/troika/PORTAR.md) · [documentos do troika](docs/troika/README.md).
 
