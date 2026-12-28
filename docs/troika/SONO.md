@@ -30,10 +30,15 @@ Só `fastboot boot`, um de cada vez (SHA-256 das imagens na tabela; ficam fora d
 No log: `hx83112a: screen off` / `screen on`, `autolock: idle for`. Sem toque físico, pela USB: `button lock`.
 Se a tela não voltar no nível 2, segurar o power 6 s (volta ao loader).
 
+## Desenho com a tela apagada
+Com a tela apagada o kernel avisa o iOS de um quadro novo 5 vezes por segundo em vez de 55 (`fb_off_hz=N`; 0 mantém o
+ritmo; patch 1524), como faz o port do S7. **Não se sabe** quanto o iOS desenha apagado sem isso: ele pode já desligar
+o aviso sozinho. Ao acender, o primeiro aviso pode atrasar até 0,2 s. Não está nas imagens `sono1` e `sono2` acima.
+
 ## CPU parada (idle)
 O XNU já para cada núcleo ocioso com `WFI` (padrão do kernel; lido no código, não medido aqui). Estados mais fundos
 (PSCI `CPU_SUSPEND`, desligar um cluster) não foram feitos: exigem retomar o núcleo pelo EL3 da Motorola, nunca testado.
-Clock e tensão da CPU são tratados à parte.
+O clock mais baixo com a tela apagada está no branch da CPU, à parte.
 
 ## Medir o consumo
 Falta. O medidor da bateria (S2MU106) só dá o nível; ligado por cabo, o aparelho está carregando. Para comparar, deixar
