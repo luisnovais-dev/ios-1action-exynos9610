@@ -8,6 +8,9 @@ A captura do teste E começa depois da abertura da porta, não na primeira linha
 começo, mande `log` ao console: `echo log | sudo tee /dev/ttyACM0`. No Linux, leia com
 `sudo sh -c 'stty -F /dev/ttyACM0 raw -echo; cat /dev/ttyACM0'`.
 
+Pela mesma porta se captura a tela, se simulam toques e botões e se encerra a execução:
+[IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico).
+
 ## A causa e o teste D
 
 O driver escrevia o bit errado para tirar o PHY do isolamento. O kernel original do aparelho é compilado com

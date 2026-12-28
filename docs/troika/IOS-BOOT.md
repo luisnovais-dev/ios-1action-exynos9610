@@ -76,6 +76,38 @@ resolveu. Por que o reinício não caiu no fastboot não se sabe.
 
 Logs com 1 núcleo: [1º boot](logs/2026-12-28-ios1-1nucleo-usb.log), [2º boot](logs/2026-12-28-ios2-1nucleo-usb.log).
 
+## Com GPU: Mesa (Panfrost) na Mali-G72
+
+Imagem `xnu-troika-ios3-7n-gl.img` (SHA-256 `dea6b929b40b249ffab9b71939ed6ec4fec5c1b2c9cf12743ff7d20b6c24f48c`,
+7 núcleos, `mali=9 mali_troika=1`, GPU no clock do boot, 260 MHz). Uma execução:
+
+- o `SpringBoard` terminou a inicialização em **13,94 s** (12,93 s na imagem igual sem GPU: a partida não ficou mais
+  rápida; a fluidez não foi medida);
+- o log mostra o CoreAnimation usando OpenGL ES 3.1 do Mesa 25.0.7, `Mali-G72 (Panfrost)`, fora da tela;
+- nenhuma falha de GPU apareceu no log; sensor mais quente: 57 °C.
+
+## Controlar o iOS pela USB, sem toque físico
+
+Com `usb_gadget=5`, a porta `/dev/ttyACM0` aceita linhas de comando (lista completa: `help`). Testados em 2026-12-28
+na imagem com GPU:
+
+| Comando | O que aconteceu |
+|---|---|
+| `shot 3` (use `core/tools/usb-shot.py -n 3 -o tela.png`) | captura de 360×840 da imagem enviada ao painel, sem os defeitos físicos dele |
+| `touch 614 710` (milésimos da tela) | tocou no ícone Settings: **os Ajustes abriram** |
+| `swipe u 1 300` | a lista dos Ajustes rolou |
+| `button home` | voltou à tela inicial |
+| `return` | encerrou a execução; o aparelho voltou ao fastboot em cerca de 6 s (`restart_to=fastboot`) |
+
+Uso:
+
+    echo "touch 614 710" > /dev/ttyACM0
+    python3 core/tools/usb-shot.py -n 3 -o tela.png --log usb.log
+
+Só um programa pode ler a porta por vez: pare o `cat` do log antes do `usb-shot.py`. O console não alcança os sysctls
+`kern.hakios.mali_*` (`EPERM`), então a carga da GPU não se lê por ele. As capturas não estão no repositório (mostram a
+interface da Apple). Isto testa a entrada do iOS, **não** o driver de toque `himax`.
+
 ## Relatado pelo usuário, sem log no repositório
 
 - Segurar o power por 6 s levou o aparelho de volta ao **fastboot**.
