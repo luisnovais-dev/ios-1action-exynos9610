@@ -44,6 +44,7 @@ gpu      bsd/dev/hakios.mali.c
 gpu      bsd/dev/hakios.mali_va.h
 gpu      iokit/Kernel/hakios.mali.cpp
 gpu      iokit/Kernel/hakios.mali_cpu_cache.h
+gpu      iokit/Kernel/hakios.mali_host_sync.h
 
 camera   bsd/dev/hakios.camera.c
 camera   bsd/dev/hakios.torch.c

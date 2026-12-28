@@ -19,8 +19,27 @@
 
 #define DRM_NODE_PRIMARY        0
 #define DRM_NODE_RENDER         2
+/* the device as libdrm describes it, of a platform bus only (Vulkan's build: hakios-native-posix.c) */
+#define DRM_NODE_MAX            3
+#define DRM_BUS_PLATFORM        2
+#define DRM_DEVICE_GET_PCI_REVISION     (1 << 0)
 #define DRM_CLOEXEC             O_CLOEXEC
 #define DRM_RDWR                O_RDWR
+
+typedef struct _drmPlatformBusInfo { char fullname[512]; } drmPlatformBusInfo, *drmPlatformBusInfoPtr;
+typedef struct _drmPlatformDeviceInfo { char **compatible; } drmPlatformDeviceInfo, *drmPlatformDeviceInfoPtr;
+typedef struct _drmDevice {
+	char **nodes;
+	int available_nodes;
+	int bustype;
+	union { drmPlatformBusInfoPtr platform; } businfo;
+	union { drmPlatformDeviceInfoPtr platform; } deviceinfo;
+} drmDevice, *drmDevicePtr;
+int drmGetDevices2(uint32_t flags, drmDevicePtr devices[], int max_devices);
+int drmGetDevice2(int fd, uint32_t flags, drmDevicePtr *device);
+void drmFreeDevice(drmDevicePtr *device);
+void drmFreeDevices(drmDevicePtr devices[], int count);
+int drmDevicesEqual(drmDevicePtr a, drmDevicePtr b);
 
 typedef struct _drmVersion {
 	int version_major, version_minor, version_patchlevel;
@@ -63,6 +82,11 @@ int drmSyncobjHandleToFD(int fd, uint32_t handle, int *obj_fd);
 int drmSyncobjImportSyncFile(int fd, uint32_t handle, int sync_file_fd);
 int drmSyncobjExportSyncFile(int fd, uint32_t handle, int *sync_file_fd);
 /* (timelines: only for the Malis with a command stream frontend, panthor's, which are not here) */
+/* the sync objects of the Vulkan build only (hakios-native-sync.c) */
+int drmSyncobjSignal(int fd, const uint32_t *handles, uint32_t count);
+int drmSyncobjTimelineSignal(int fd, const uint32_t *handles, uint64_t *points, uint32_t count);
+int drmSyncobjQuery(int fd, uint32_t *handles, uint64_t *points, uint32_t count);
+int drmSyncobjQuery2(int fd, uint32_t *handles, uint64_t *points, uint32_t count, uint32_t flags);
 int drmSyncobjTimelineWait(int fd, uint32_t *handles, uint64_t *points, unsigned count, int64_t timeout_nsec,
     unsigned flags, uint32_t *first_signaled);
 int drmSyncobjTransfer(int fd, uint32_t dst_handle, uint64_t dst_point, uint32_t src_handle, uint64_t src_point,

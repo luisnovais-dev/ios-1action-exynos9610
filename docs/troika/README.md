@@ -4,7 +4,7 @@ Atualizado em 2026-12-28. O iOS 16.5 roda no aparelho com 7 núcleos, GPU e toqu
 [ESTADO.md](ESTADO.md).**
 
 [IOS-BOOT.md](IOS-BOOT.md) · [PORTAR.md](PORTAR.md) (o que está provado e como portar) · [DECISOES.md](DECISOES.md) · [BOOT.md](BOOT.md) ·
-[CONTINUAR.md](CONTINUAR.md) · [GUIA.md](GUIA.md) (root e restauração)
+[CONTINUAR.md](CONTINUAR.md) · [GUIA.md](GUIA.md) (root e restauração) · [METAL.md](METAL.md)
 
 As seções abaixo são a pesquisa feita antes do primeiro boot; o que já foi visto no aparelho está em [PORTAR.md](PORTAR.md).
 
