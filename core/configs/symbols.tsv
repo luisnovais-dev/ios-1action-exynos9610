@@ -245,6 +245,14 @@ GPU_VA	arg	gpu_va	GPU and display	k	hakios.adreno.c
 HALT_OFF	arg	halt_off	Chip, thermal and PMIC	k	hakios.exynos_poweroff.c	what a halt does: 0 the loader's way (the default), 1 panel off and PS_HOLD, 2 also the APM stopped first
 HANG_WATCH	arg	hang_watch	User space	k	1520-a50-exynos9610.patch	
 HAPTIC_EFFECT	arg	haptic_effect	Haptics and torch	k	hakios.haptic.c	
+HIMAX	arg	himax	User space	k	hakios.himax_tp.c	
+HIMAX_DIV16	arg	himax_div16	User space	k	hakios.himax_tp.c	
+HIMAX_IRQ	arg	himax_irq	User space	k	hakios.himax_tp.c	
+HIMAX_MS	arg	himax_ms	User space	k	hakios.himax_tp.c	
+HIMAX_PRI	arg	himax_pri	User space	k	hakios.himax_tp.c	
+HIMAX_SCALE	arg	himax_scale	User space	k	hakios.himax_tp.c	
+HIMAX_STEPS	arg	himax_steps	User space	k	hakios.himax_tp.c	
+HIMAX_TRACE	arg	himax_trace	User space	k	hakios.himax_tp.c	
 IMMEDIATE_NMI	arg	immediate_NMI	User space	k	1509-m3-diag-and-pan-off.patch	
 IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all, as the kernel was before this driver
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	
@@ -270,6 +278,7 @@ MALI_PEEK	arg	mali_peek	GPU and display	k	hakios.mali.c
 MALI_PLL	arg	mali_pll	GPU and display	k	hakios.mali.c	PLL_G3D left as the boot left it (the step stops if it does not run)
 MALI_SOC	arg	mali_soc	GPU and display	k	hakios.mali.c	
 MALI_TRACE	arg	mali_trace	GPU and display	k	hakios.mali.c	a line for every job: "tl: j SEQ f|v q QUEUED b BEGAN e ENDED", in microseconds
+MALI_TROIKA	arg	mali_troika	GPU and display	k	hakios.mali.c	troika only (above): 1 allows the steps past 1, 2 also powers a G3D domain found off
 MALI_UV	arg	mali_uv	GPU and display	k	hakios.mali.c	BUCK6 target in microvolts, 300000..950000 in 6250-uV steps (default 950000)
 MAX77705	arg	max77705	Audio and battery	k	hakios.max77705.c	
 MAX77705_HAPTIC	arg	max77705_haptic	Audio and battery	k	hakios.max77705.c	

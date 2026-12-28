@@ -257,6 +257,14 @@ halt_off	k
 hang_watch	k
 haptic	k
 haptic_effect	k
+himax	k
+himax_div16	k
+himax_irq	k
+himax_ms	k
+himax_pri	k
+himax_scale	k
+himax_steps	k
+himax_trace	k
 hv_wdt_pet	k
 immediate_NMI	k
 ioaes	k
@@ -284,6 +292,7 @@ mali_peek	k
 mali_pll	k
 mali_soc	k
 mali_trace	k
+mali_troika	k
 mali_uv	k
 max77705	k
 max77705_haptic	k
