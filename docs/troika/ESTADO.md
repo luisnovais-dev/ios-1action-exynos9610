@@ -28,6 +28,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Áudio, vibração, impressão digital | sem driver |
 | Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
+| Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |
 | Parada por temperatura (85 °C) | nunca exercitada |
 | 4 GB de RAM | `ram_banks=1` testado no QEMU, não no aparelho ([RAM.md](RAM.md)); hoje 2 GB |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
