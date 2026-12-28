@@ -134,4 +134,4 @@ travamento) pode apagá-la; isso não foi testado. Sem `console-ramoops-0` com t
 ([UFS.md](UFS.md)).
 
 **Memória:** sem argumento, o XNU usa 2 GB (o banco de 0x880000000). Com `ram_banks=1` entram também os pedaços livres
-abaixo de 4 GB (cerca de 1,6 GB); testado só no QEMU: [RAM.md](RAM.md).
+abaixo de 4 GB (cerca de 1,5 GB); visto no aparelho com o `hello`, não com o iOS: [RAM.md](RAM.md).
