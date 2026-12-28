@@ -109,7 +109,9 @@ o XNU não se declara "successful". Antes e depois, olhe `fastboot getvar all` (
 
 ## `/private/var` persistente
 
-Plano, **ainda não feito no aparelho**. O volume de dados foi gerado no macOS em 2026-12-28 (`newfs_hfs`, `python3
+Plano, **ainda não feito no aparelho**. Visto nele em 2026-12-28, sem gravar nada: `twrp` e `check-twrp` passaram
+(`userdata` com 29046503 blocos, `vbmeta_b` sem verificação, o `ref_fnv` da imagem confere, `/tmp` de 1,7 GB). O
+bootloader responde `securestate: unlocked`, que o `check` agora aceita. O volume de dados foi gerado no macOS em 2026-12-28 (`newfs_hfs`, `python3
 core/tools/mkdatavol.py --userdata 29046503 dados/ newfs_hfs`), remontado a partir dos dois trechos e aprovado pelo
 `fsck_hfs -fn`.
 

@@ -79,7 +79,8 @@ check_fastboot() {
 	product=$(getvar product)
 	[ "$product" = troika ] || die "product=$product, este instalador é só do troika"
 	unlocked=$(getvar unlocked); secure=$(getvar securestate)
-	[ "$unlocked" = yes ] || [ "$secure" = flashing_unlocked ] || die "bootloader não aparece como desbloqueado"
+	# no troika o bootloader responde "securestate: unlocked" e não tem a variável "unlocked"
+	[ "$unlocked" = yes ] || [ "$secure" = flashing_unlocked ] || [ "$secure" = unlocked ] || die "bootloader não aparece como desbloqueado"
 	say "fastboot: troika, desbloqueado, slot ativo $(getvar current-slot)"
 }
 

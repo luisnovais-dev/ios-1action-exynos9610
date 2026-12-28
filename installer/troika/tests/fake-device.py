@@ -22,7 +22,7 @@ def fastboot(args):
     if args[0] == "devices":
         print("FAKESERIAL\tfastboot")
     elif args[0] == "getvar":
-        value = {"product": os.environ.get("FAKE_PRODUCT", "troika"), "unlocked": "yes", "current-slot": "b"}
+        value = {"product": os.environ.get("FAKE_PRODUCT", "troika"), "securestate": "unlocked", "current-slot": "b"}
         print(f"{args[1]}: {value.get(args[1], '')}", file=sys.stderr)
     else:
         log("fastboot " + " ".join([args[0]] + [os.path.basename(a) for a in args[1:]]))
