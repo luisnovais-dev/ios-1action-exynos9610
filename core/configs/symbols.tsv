@@ -257,7 +257,6 @@ HIMAX_PRI	arg	himax_pri	User space	k	hakios.himax_tp.c
 HIMAX_SCALE	arg	himax_scale	User space	k	hakios.himax_tp.c	
 HIMAX_STEPS	arg	himax_steps	User space	k	hakios.himax_tp.c	
 HIMAX_TRACE	arg	himax_trace	User space	k	hakios.himax_tp.c	
-HX83112A	arg	hx83112a	User space	k	hakios.hx83112a.c	
 IMMEDIATE_NMI	arg	immediate_NMI	User space	k	1509-m3-diag-and-pan-off.patch	
 IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all, as the kernel was before this driver
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	
@@ -476,7 +475,6 @@ TOUCH_LAT	arg	touch_lat	GPU and display	ku	MiniIOMobileFramebuffer.cpp,eagl.c,ha
 TOUCH_POLL_US	arg	touch_poll_us	Touch and buttons	k	hakios.goodix.c	
 TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports twice as often (Xiaomi's game mode; 240 otherwise)
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
-TROIKA_GOV	arg	troika_gov	User space	k	hakios.troika_pm.c	
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
 TROIKA_PM_WRITE	arg	troika_pm_write	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	
 UCACHE_TRAP	arg	ucache_trap	User space	k	1511-m3-user-cache-pou.patch	

@@ -11,12 +11,6 @@
  *              docs/troika/FVP.md) and the three DVFS rates asked. No CMU read, no rate or voltage set.
  * Nothing without the boot-argument.
  *
- * troika_gov= (needs troika_pm=4 troika_pm_write=1) scales the two CPU clusters through the APM's DVFS, never above the
- * rate the boot loader left (A53 1053000 kHz, A73 1456000 kHz), so never above the voltage that goes with it:
- *   1  a probe: each cluster one level down and back, the PLL read after each request; then nothing else
- *   2  the governor: the boot rate while any core is busy, down a level at a time when all are idle, lower when hot
- *      (75 degrees: a level a second; 80: the floor at once; no temperature read: the floor). Stops on a refused request.
- *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
  * cpucl0/cpucl1/g3d inside both the device tree's regulator range and the domain's DVFS map, or a DVFS rate that is in
  * the domain's map. Everything else that would change a clock or a voltage is refused.
@@ -26,18 +20,13 @@
 #include <pexpert/pexpert.h>
 #include <stdarg.h>
 #include <kern/clock.h>
-#include <kern/thread.h>
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
 #include <sys/errno.h>
 #include <sys/hakios.exynos_acpm.h>
-#include "hakios.thermal_provider.h"
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void loader_log_line(const char *line);
-extern bool ml_cpu_idle_time(int cpu_id, uint64_t *idle);
-extern kern_return_t kernel_thread_start(thread_continue_t continuation, void *parameter, thread_t *new_thread);
-extern void thread_deallocate(thread_t thread);
 void hakios_troika_pm_start(void);
 int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
 extern void hakios_acpm_troika_fvp(void);
@@ -182,192 +171,6 @@ pll_read(const char *name, uint64_t cmu_pa, uint32_t offset)
 	    p ? (26 * m / p) >> s : 0, (v & (1u << 31)) ? "enabled" : "off", (v & (1u << 4)) ? "PLL" : "oscillator");
 }
 
-/* the rate a cluster's PLL is set to, in kHz; 0: not mapped */
-static uint32_t
-pll_khz(unsigned cluster)
-{
-	static vm_offset_t cmu[2];
-	uint32_t v, p;
-
-	if (cmu[cluster] == 0) {
-		cmu[cluster] = ml_io_map(cluster ? 0x10800000ULL : 0x10900000ULL, 0x1000);
-		if (cmu[cluster] == 0) {
-			return 0;
-		}
-	}
-	v = *(volatile uint32_t *)(cmu[cluster] + (cluster ? 0x120 : 0x140));
-	p = v >> 8 & 0x3f;
-	return p ? (uint32_t)(26000ull * (v >> 16 & 0x3ff) / p) >> (v & 7) : 0;
-}
-
-#define GOV_CPUS        8
-#define GOV_MS          100
-#define GOV_DOWN        10              /* quiet windows before a level down */
-
-static struct cluster {
-	uint32_t index, top, floor;     /* top: the boot loader's rate, never passed */
-	uint32_t khz[LEVELS_MOST];      /* the levels from top to floor, fastest first */
-	uint32_t n, at;
-} clusters[2] = {
-	{ .index = 2, .top = 1053000, .floor = 702000 },
-	{ .index = 3, .top = 1456000, .floor = 936000 },
-};
-
-static bool
-gov_set(struct cluster *c, uint32_t at)
-{
-	int error;
-
-	if (at == c->at) {
-		return true;
-	}
-	error = hakios_acpm_dvfs_set(c->index, c->khz[at]);
-	if (error != 0) {
-		say("troika_gov: domain %u to %u kHz refused or failed (%d)\n", c->index, c->khz[at], error);
-		return false;
-	}
-	c->at = at;
-	return true;
-}
-
-/* the busiest core's share of the window it was not idle, in percent */
-static unsigned
-gov_load(uint64_t window)
-{
-	static uint64_t last[GOV_CPUS];
-	unsigned most = 0;
-
-	for (int i = 0; i < GOV_CPUS; i++) {
-		uint64_t idle = 0, slept;
-		unsigned load;
-
-		if (!ml_cpu_idle_time(i, &idle) || idle == 0) {
-			continue;       /* not a core of the kernel's, or never idle yet */
-		}
-		slept = idle - last[i];
-		last[i] = idle;
-		load = slept >= window ? 0 : (unsigned)(100 - slept * 100 / window);
-		most = load > most ? load : most;
-	}
-	return most;
-}
-
-static void
-gov_thread(void *parameter, __unused wait_result_t result)
-{
-	uint32_t mode = (uint32_t)(uintptr_t)parameter, uv[LEVELS_MOST], khz[LEVELS_MOST];
-	unsigned quiet_windows = 0, ticks = 0, cap = 0, changes = 0;
-	uint64_t before, now;
-
-	delay_for_interval(5, NSEC_PER_SEC);
-	for (unsigned k = 0; k < 2; k++) {
-		struct cluster *c = &clusters[k];
-		uint32_t n = hakios_acpm_dvfs_table(c->index, khz, uv, LEVELS_MOST, quiet);
-
-		c->n = c->at = 0;
-		for (uint32_t l = 0; l < n; l++) {
-			if (khz[l] <= c->top && khz[l] >= c->floor) {
-				c->khz[c->n++] = khz[l];
-			}
-		}
-		if (c->n < 2 || c->khz[0] != c->top || pll_khz(k) + 20000 < c->top || pll_khz(k) > c->top + 20000) {
-			say("troika_gov: domain %u: %u levels, PLL %u kHz, not the boot rate %u kHz expected: nothing done\n",
-			    c->index, c->n, pll_khz(k), c->top);
-			return;
-		}
-	}
-	if (mode == 1) {
-		for (unsigned k = 0; k < 2; k++) {
-			struct cluster *c = &clusters[k];
-
-			for (unsigned step = 0; step < 2; step++) {
-				uint32_t at = step == 0 ? 1 : 0;
-
-				if (!gov_set(c, at)) {
-					return;
-				}
-				delay_for_interval(100, NSEC_PER_MSEC);
-				say("troika_gov: probe: domain %u asked %u kHz, PLL %u kHz\n", c->index, c->khz[at], pll_khz(k));
-			}
-		}
-		say("troika_gov: probe done\n");
-		return;
-	}
-	say("troika_gov: A53 %u-%u kHz, A73 %u-%u kHz\n", clusters[0].khz[clusters[0].n - 1], clusters[0].khz[0],
-	    clusters[1].khz[clusters[1].n - 1], clusters[1].khz[0]);
-	before = mach_absolute_time();
-	(void)gov_load(1);
-	for (;;) {
-		uint64_t window;
-		unsigned load, most;
-		int heat;
-
-		delay_for_interval(GOV_MS, NSEC_PER_MSEC);
-		now = mach_absolute_time();
-		window = now - before;
-		before = now;
-		load = gov_load(window);
-		heat = hakios_thermal_max_mc();
-		most = clusters[0].n > clusters[1].n ? clusters[0].n : clusters[1].n;
-		if (heat == HAKIOS_THERMAL_NOT_READ_MC || heat >= 80000) {
-			cap = most;
-		} else if (++ticks % (1000 / GOV_MS) == 0) {
-			if (heat >= 75000 && cap < most) {
-				cap++;
-			} else if (heat < 70000 && cap > 0) {
-				cap--;
-			}
-		}
-		quiet_windows = load < 30 ? quiet_windows + 1 : 0;
-		for (unsigned k = 0; k < 2; k++) {
-			struct cluster *c = &clusters[k];
-			uint32_t at = c->at;
-
-			if (load >= 60) {
-				at = 0;
-			} else if (quiet_windows >= GOV_DOWN && at + 1 < c->n) {
-				at++;
-			}
-			at = at < cap ? cap : at;
-			at = at >= c->n ? c->n - 1 : at;
-			if (at != c->at) {
-				if (!gov_set(c, at)) {
-					return;
-				}
-				if (++changes <= 8) {
-					say("troika_gov: domain %u asked %u kHz, PLL %u kHz (load %u%%, %d mC)\n", c->index,
-					    c->khz[at], pll_khz(k), load, heat);
-				}
-			}
-		}
-		if (quiet_windows >= GOV_DOWN) {
-			quiet_windows = 0;
-		}
-		if (ticks % (10000 / GOV_MS) == 0) {
-			say("troika_gov: A53 %u kHz, A73 %u kHz, load %u%%, %d mC, cap %u, %u changes\n",
-			    clusters[0].khz[clusters[0].at], clusters[1].khz[clusters[1].at], load, heat, cap, changes);
-		}
-	}
-}
-
-static void
-gov_start(void)
-{
-	uint32_t mode = 0;
-	thread_t thread;
-
-	if (!PE_parse_boot_argn("troika_gov", &mode, sizeof(mode)) || mode == 0) {
-		return;
-	}
-	if (!hakios_acpm_fvp_attached()) {
-		say("troika_gov: needs troika_pm=4 with the plugin attached: nothing done\n");
-		return;
-	}
-	if (kernel_thread_start(gov_thread, (void *)(uintptr_t)mode, &thread) == KERN_SUCCESS) {
-		thread_deallocate(thread);
-	}
-}
-
 void
 hakios_troika_pm_start(void)
 {
@@ -397,7 +200,6 @@ hakios_troika_pm_start(void)
 	}
 	if (level == 4) {
 		hakios_acpm_troika_fvp();
-		gov_start();
 	}
 	say("troika_pm: done\n");
 }

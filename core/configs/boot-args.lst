@@ -270,7 +270,6 @@ himax_scale	k
 himax_steps	k
 himax_trace	k
 hv_wdt_pet	k
-hx83112a	k
 immediate_NMI	k
 ioaes	k
 isa_floor	k
@@ -504,7 +503,6 @@ touch_poll_us	k
 touch_rate	k
 touch_spi_hz	k
 touchscreen	k
-troika_gov	k
 troika_pm	k
 troika_pm_write	k
 ucache_trap	k
