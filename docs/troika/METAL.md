@@ -25,7 +25,15 @@ Duas coisas que o driver faz aqui e o Mesa não faz:
 Os pontos de entrada que o PanVk não implementa ficam indefinidos (no Mach-O, `-undefined dynamic_lookup`); o script
 confere que nada além deles ficou.
 
-## Primeiro teste no aparelho (ainda não feito)
+## Teste no aparelho
+
+**Primeira rodada** (2026-12-28, `fastboot boot`, imagem `1a03b7e9…`): o kernel subiu a Mali (9 de 9 passos), o
+iOS carregou o plug-in no `metal_test` e o `m2v_test` rodou, mas os dois terminaram em `NoDevice`: o PanVk não
+entregou dispositivo, e sem dizer nada. Nada de Vulkan nem de Metal desenhou ou calculou.
+
+Causa: sem `HAVE_LIBDRM`, o `vk_instance.c` do Mesa usa o `util/libdrm.h`, cujo `drmGetDevices2` não acha
+nada. Corrigido em `panvk-darwin.patch`, que também faz o driver escrever no log os erros do Vulkan e o que achou
+(`hakios-vk:`). **A correção só compila; não foi vista no aparelho.**
 
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
