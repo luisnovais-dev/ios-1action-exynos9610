@@ -53,7 +53,7 @@ driver TROIKA_PM
 	requires EXYNOS_ACPM
 	default n
 	help    the Motorola One Action's power and clocks: ACPM's DVFS map, the S2MPU09's and the PLLs' registers, read only
-	help    (troika_pm=N of 3 levels), and the gate on every ACPM request (writes need troika_pm_write=1 and stay inside
+	help    (troika_pm=N of 4 levels, 4 attaches the fvp plugin), and the gate on every ACPM request (writes need troika_pm_write=1 and stay inside
 	help    the phone's own tables)
 
 driver EXYNOS_M3
