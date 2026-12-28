@@ -36,6 +36,7 @@
 extern "C" {
 #include <console/video_console.h>
 extern struct vc_info vinfo;            /* the boot framebuffer, as the text console knows it */
+extern "C" int disableConsoleOutput;       /* osfmk/console/video_console.c */
 }
 
 #include <IOKit/IOBufferMemoryDescriptor.h>
@@ -2409,6 +2410,13 @@ IOMobileFramebuffer::show(const uint8_t * swap, MiniIOSurface ** surfaces)
 				/* the first picture: the kernel's text console must stop drawing over it */
 				fGraphics = true;
 				PE_initialize_console(NULL, kPEGraphicsMode);
+				/*
+				 * A verbose boot (-v) took the screen for text, and graphics mode alone does not take it
+				 * back: launchd's lines were drawn over the home screen (seen on the troika). Releasing the
+				 * screen stops the drawing; it also stops the console's output, which the log still needs.
+				 */
+				PE_initialize_console(NULL, kPEReleaseScreen);
+				disableConsoleOutput = 0;
 			}
 			drawLayer(s, src, dst);
 			if (layer == 0) {
