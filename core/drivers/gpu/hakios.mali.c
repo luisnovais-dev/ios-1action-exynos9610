@@ -150,10 +150,16 @@
  * THE MOTOROLA ONE ACTION (troika, the loader's platform of that name). An Exynos 9610 as the A50, but its voltages are
  * its own chip's (ASV): none is in its device tree but the regulator's limits (vdd_g3d, BUCK5: 500000 to 1200000 uV),
  * and the A50's (mali_uv=750000 at 683 MHz) are not to be used on it. So on a troika, whatever else is said: the 9610's
- * addresses; the rail is never written, and PLL_G3D never set (the boot loader's voltage and clock); no governor; ACPM
+ * addresses; the rail is never written, and PLL_G3D never set (the boot loader's voltage and clock), but by mali_climb (below); no governor; ACPM
  * only if asked (mali_acpm=1 with acpm_soc=9610), and only read; only step 1 without mali_troika=1; a domain found off
  * is not powered without mali_troika=2; a domain this driver powered stays on (the power-off's PMU offsets are the
  * 9810's). docs/troika/GPU.md.
+ *
+ * mali_climb=N (troika, 1 to 5; 0, the default: none): after step 8, at the boot's 260 MHz, a test that takes the GPU up
+ * one rate at a time (338, 385, 455, 572, 683 MHz), N of them, each held mali_climb_s seconds (10) with jobs, and then
+ * back to 260 MHz and the boot's voltage, always. A rate's voltage is this phone's own, read from the APM's fvmap at
+ * run time, never under the boot's and never over 700 mV; above the boot's it needs troika_pm_write=1. It stops at
+ * mali_climb_temp degrees (70) on the hottest sensor (tmu9610=2 or more). NOT YET RUN ON THE PHONE.
  *
  * The user client is opened by the window server's process, backboardd, which does not run as root (PixOS learned that
  * on another phone): nothing here or in hakios.mali.cpp asks for root.
@@ -176,6 +182,7 @@
 #include <vm/vm_kern.h>
 
 #include "hakios.mali_va.h"
+#include "hakios.thermal_provider.h"
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern uint64_t kvtophys(vm_offset_t va);                       /* pmap_paddr_t */
@@ -309,6 +316,8 @@ static uint32_t mali_acpm = 1;
 static bool mali_troika;                        /* the Motorola One Action (the header): mali_troika_ok, boot-arg */
 static uint32_t mali_troika_ok;                 /* mali_troika=1: past step 1; 2: a domain found off powered too */
 static const char *mali_rail_name = "BUCK6";    /* the 9610's: BUCK5 */
+static uint32_t mali_climb, mali_climb_s = 10, mali_climb_c = 70;       /* the troika's (the header) */
+static bool job_quiet;                          /* the climb's repeated jobs: a line only when one fails */
 static uint32_t mali_uv = 950000;
 static uint8_t b6out_target = B6OUT_950MV;
 static bool acpm_ok, rail_changed, b6out_known;  /* b6out_known: B6OUT was read before it was written */
@@ -622,9 +631,11 @@ run_write_job(vm_offset_t page, uint64_t gpu, const char *what)
 
 	FlushPoC_DcacheRegion(page, PAGE_SIZE);
 	ok = *target == 0xc0ffee01u;
-	say("mali: %u: %s: interrupts %#x, slot status %#x, MMU fault %#x, job status %#x, the word %#x%s\n", step, what,
-	    rd(mali, JOB_INT_RAWSTAT), rd(mali, JS1 + JS_STATUS), rd(mali, AS0 + AS_FAULTSTATUS), job[0], *target,
-	    ok ? " -- the GPU ran it" : " -- NOT WRITTEN");
+	if (!job_quiet || !ok) {
+		say("mali: %u: %s: interrupts %#x, slot status %#x, MMU fault %#x, job status %#x, the word %#x%s\n", step, what,
+		    rd(mali, JOB_INT_RAWSTAT), rd(mali, JS1 + JS_STATUS), rd(mali, AS0 + AS_FAULTSTATUS), job[0], *target,
+		    ok ? " -- the GPU ran it" : " -- NOT WRITTEN");
+	}
 	wr(mali, JOB_INT_CLEAR, 0xffffffffu);
 	return ok;
 }
@@ -1344,6 +1355,173 @@ step_job_tables(void)
 	    pt_transcfg());
 	as0_update(pt_transtab, pt_transcfg());
 	return run_write_job(job_page, FIRST_JOB_GPU, "second job, through the GPU's page tables");
+}
+
+/*
+ * ---- the troika's climb (mali_climb, the header) ----
+ * The rates are of this phone's fvmap; M, P, S on the 26 MHz oscillator, the reference (26 / P) between 2 and 8 MHz and
+ * the VCO between 600 and 1200 MHz. 455 and 572 are the rows above; 683 is made as 682.5, to keep the VCO in that range.
+ */
+static const struct g3d_rate climb_rates[] = {
+	{ 338, 104, 4, 1 },
+	{ 385, 385, 13, 1 },
+	{ 455, 140, 4, 1 },
+	{ 572, 176, 4, 1 },
+	{ 683, 315, 12, 0 },
+};
+#define CLIMB_LEVELS    ((uint32_t)(sizeof(climb_rates) / sizeof(climb_rates[0])))
+#define CLIMB_UV_MOST   700000u         /* the fvmap's voltage at 683 MHz on the phone read: nothing above it, ever */
+#define GPU_CYCLE_COUNT 0x090           /* panfrost: counts the GPU's clock between GPU_CMD 5 and 6 */
+
+static uint32_t
+rail_uv(uint8_t vsel)
+{
+	return 300000u + 6250u * vsel;
+}
+
+/* BUCK5 to `vsel` and read back: never under what the boot left, never over CLIMB_UV_MOST; hakios_troika_pm_check()
+ * refuses the write without troika_pm_write=1. */
+static bool
+climb_rail(uint8_t vsel)
+{
+	uint8_t now = 0;
+	int error = 0;
+
+	if (vsel < b6out_found || (vsel != b6out_found && rail_uv(vsel) > CLIMB_UV_MOST)) {
+		return false;
+	}
+	if (hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, B6OUT, &now) == 0 && now == vsel) {
+		return true;
+	}
+	say("mali: climb: ACPM: BUCK5 OUT = %#x (%u uV)\n", vsel, rail_uv(vsel));
+	error = hakios_acpm_pmic_write(HAKIOS_ACPM_PMIC_PMIC, B6OUT, vsel);
+	if (error == 0) {
+		error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, B6OUT, &now);
+	}
+	if (error != 0 || now != vsel) {
+		say("mali: climb: BUCK5 not written: error %d, OUT reads %#x\n", error, now);
+		return false;
+	}
+	pause_us(RAIL_SETTLE_US);
+	return true;
+}
+
+/* the hottest sensor, under the limit; an unread one is as a hot one */
+static bool
+climb_cool(int *mc)
+{
+	*mc = hakios_thermal_max_mc();
+	return *mc != HAKIOS_THERMAL_NOT_READ_MC && *mc < (int)mali_climb_c * 1000;
+}
+
+/* the GPU's clock as its own cycle counter sees it over 10 ms, MHz */
+static uint32_t
+climb_measure(void)
+{
+	uint32_t a, b;
+
+	wr(mali, GPU_CMD, 5);
+	a = rd(mali, GPU_CYCLE_COUNT);
+	pause_us(10000);
+	b = rd(mali, GPU_CYCLE_COUNT);
+	wr(mali, GPU_CMD, 6);
+	return (b - a) / 10000;
+}
+
+/* one rate held: jobs one after another, the temperature looked at between them */
+static bool
+climb_hold(uint32_t mhz)
+{
+	uint64_t deadline, say_at, second;
+	uint32_t jobs = 0;
+	int mc = 0;
+	bool ok = true;
+
+	clock_interval_to_deadline(mali_climb_s, NSEC_PER_SEC, &deadline);
+	nanoseconds_to_absolutetime(2 * NSEC_PER_SEC, &second);
+	say_at = mach_absolute_time() + second;
+	job_quiet = true;
+	while (ok && mach_absolute_time() < deadline) {
+		if (!climb_cool(&mc)) {
+			say("mali: climb: %u MHz: TOO HOT or not read (%d mC, limit %u C)\n", mhz, mc, mali_climb_c);
+			ok = false;
+		} else if (!run_write_job(job_page, FIRST_JOB_GPU, "climb job")) {
+			say("mali: climb: %u MHz: job %u failed\n", mhz, jobs + 1);
+			ok = false;
+		} else if (++jobs % 100 == 0) {
+			delay_for_interval(1, NSEC_PER_MSEC);
+		}
+		if (ok && mach_absolute_time() >= say_at) {
+			say("mali: climb: %u MHz: %u jobs so far, %d.%d C\n", mhz, jobs, mc / 1000, mc / 100 % 10);
+			say_at += second;
+		}
+	}
+	job_quiet = false;
+	say("mali: climb: %u MHz: %s after %u jobs, %d.%d C\n", mhz, ok ? "held" : "STOPPED", jobs, mc / 1000, mc / 100 % 10);
+	return ok;
+}
+
+/* The climb. False only if 260 MHz did not come back: the GPU is then not served. */
+static bool
+climb(void)
+{
+	uint32_t khz[32], uv[32], n, boot_uv = 0, levels = mali_climb < CLIMB_LEVELS ? mali_climb : CLIMB_LEVELS;
+	int mc = 0;
+
+	if (!mali_acpm || !acpm_ok || !b6out_known || !pll_is(&g3d_rates[0])) {
+		say("mali: climb: not made: it needs mali_acpm=1 acpm_soc=9610, BUCK5 read (troika_pm=2) and the PLL at 260 MHz\n");
+		return true;
+	}
+	if (!climb_cool(&mc)) {
+		say("mali: climb: not made: the temperature is %d mC (tmu9610=2 or more; under %u C)\n", mc, mali_climb_c);
+		return true;
+	}
+	n = hakios_acpm_dvfs_table(4, khz, uv, 32, say);
+	for (uint32_t l = 0; l < n; l++) {
+		boot_uv = khz[l] == 260000 ? uv[l] : boot_uv;
+	}
+	if (boot_uv == 0 || rail_uv(b6out_found) < boot_uv) {
+		say("mali: climb: not made: the fvmap says %u uV at 260 MHz and BUCK5 is at %u uV\n", boot_uv, rail_uv(b6out_found));
+		return true;
+	}
+	say("mali: climb: %u rates, %u s each, stop at %u C; BUCK5 %u uV, the GPU counts %u MHz, %d.%d C\n", levels,
+	    mali_climb_s, mali_climb_c, rail_uv(b6out_found), climb_measure(), mc / 1000, mc / 100 % 10);
+	for (uint32_t i = 0; i < levels; i++) {
+		const struct g3d_rate *r = &climb_rates[i];
+		uint32_t want_uv = 0;
+		uint8_t vsel;
+
+		for (uint32_t l = 0; l < n; l++) {
+			want_uv = khz[l] == r->mhz * 1000 ? uv[l] : want_uv;
+		}
+		if (want_uv == 0 || want_uv > CLIMB_UV_MOST) {
+			say("mali: climb: %u MHz: the fvmap says %u uV (0: no such level; limit %u): stopping\n", r->mhz, want_uv,
+			    CLIMB_UV_MOST);
+			break;
+		}
+		vsel = (uint8_t)((want_uv - 300000 + 6249) / 6250);
+		vsel = vsel < b6out_found ? b6out_found : vsel;
+		say("mali: climb: rate %u of %u: %u MHz at %u uV\n", i + 1, levels, r->mhz, rail_uv(vsel));
+		/* up: the voltage first */
+		if (!climb_rail(vsel) || !pll_switch(r)) {
+			break;
+		}
+		say("mali: climb: %u MHz set; the GPU counts %u MHz\n", r->mhz, climb_measure());
+		if (!climb_hold(r->mhz)) {
+			break;
+		}
+	}
+	/* down: the clock first, and the voltage only once the clock is down */
+	if (!pll_is(&g3d_rates[0]) && !pll_switch(&g3d_rates[0])) {
+		say("mali: climb: 260 MHz did NOT come back: the voltage is left as it is; turn the phone off\n");
+		return false;
+	}
+	if (!climb_rail(b6out_found)) {
+		say("mali: climb: BUCK5 not put back (%u uV): the GPU is at 260 MHz over a higher voltage until restart\n",
+		    rail_uv(b6out_found));
+	}
+	say("mali: climb: back at 260 MHz; BUCK5 %u uV, the GPU counts %u MHz\n", rail_uv(b6out_found), climb_measure());
+	return true;
 }
 
 /* 9: there for programs. */
@@ -2125,6 +2303,9 @@ mali_thread(__unused void *parameter, __unused wait_result_t result)
 		}
 		reached = step;
 		say("mali: step %u: done\n", step);
+		if (step == 8 && mali_troika && mali_climb != 0 && !climb()) {
+			break;
+		}
 	}
 	if (job_page != 0) {
 		/* (after step 9 programs may be at the GPU already: under the locks, as any change of the tables) */
@@ -2233,6 +2414,11 @@ hakios_mali_init(void)
 		}
 		mali_pll = 0;
 		(void)PE_parse_boot_argn("mali_troika", &mali_troika_ok, sizeof(mali_troika_ok));
+		(void)PE_parse_boot_argn("mali_climb", &mali_climb, sizeof(mali_climb));
+		(void)PE_parse_boot_argn("mali_climb_s", &mali_climb_s, sizeof(mali_climb_s));
+		mali_climb_s = mali_climb_s < 1 ? 1 : mali_climb_s > 60 ? 60 : mali_climb_s;
+		(void)PE_parse_boot_argn("mali_climb_temp", &mali_climb_c, sizeof(mali_climb_c));
+		mali_climb_c = mali_climb_c < 45 ? 45 : mali_climb_c > 80 ? 80 : mali_climb_c;
 		if (mali_troika_ok == 0) {
 			mali_peek = 0;  /* step 1 alone never reads the GPU */
 		}
