@@ -43,7 +43,8 @@ O fim do log é um `panic ... initproc failed to start ... exit status 0` aos ~9
   Um pulso que só uma leitura vê é ignorado. O log não mostra o que foi filtrado; não há motivo para mudar.
 - **Repetição:** só há `down` e `up`. Segurar não gera eventos: a repetição do volume fica com o iOS (não visto aqui).
 - **Tecla presa no início:** só vale depois de ser vista solta uma vez.
-- **Power por 6 s:** chama `loader_return()`.
+- **Power por 6 s:** sincroniza o volume de dados (`hakios_var_save_on_return()`) e chama `loader_return()`. O sync
+  entrou depois da execução acima: compilado, não visto no aparelho.
 - **Dois volumes por 0,7 s:** troca `kern.hakios.orientation`; os dois `down` também vão para a fila. É um arranjo do
   A50, sem acelerômetro.
 
@@ -51,8 +52,8 @@ O fim do log é um `panic ... initproc failed to start ... exit status 0` aos ~9
 
 1. **Armazenamento:** o sistema (`system_apfs=ufs_system_b`) e o `/private/var` montados. Estado em [UFS.md](UFS.md).
 2. **Userspace com o `inject.c` no `backboardd`** (`etc/inject.conf`): ele lê `/dev/hakios-touch`, cria o serviço HID
-   "HakiOS buttons" e envia power, volume+ e volume-. No código atual esse serviço só é criado **depois** que o da
-   tela de toque é criado com sucesso.
+   "HakiOS buttons" e envia power, volume+ e volume-. Esse serviço é criado mesmo se o da tela de toque falhar
+   (compilado; não rodado em aparelho nem no QEMU).
 3. **Toque** ([TOQUE-TESTE.md](TOQUE-TESTE.md)): não há quarta tecla (o "home" do S9 é a Bixby), então voltar à tela
    inicial e desbloquear dependem do gesto na tela.
 4. Conferir no aparelho, nesta ordem: volume curto (aparece o indicador), volume segurado (repete), power curto
@@ -66,7 +67,6 @@ O driver é o mesmo do A50: cada mudança precisa manter o comportamento dele.
 
 | Pendência | Por quê | Sem regressão |
 |---|---|---|
-| **Antes de ligar a escrita no UFS com `/private/var`:** o power de 6 s deve chamar `hakios_var_save_on_return()` antes de `loader_return()` | hoje ele pula o sync que o gesto dos cinco dedos (`hakios.input.c`) e o fim do tempo fazem; as últimas escritas podem se perder | a função não faz nada sem partição liberada para escrita |
 | Descartar a fila quando o `inject.c` abrir `/dev/hakios-touch` | apertos feitos durante o boot ficam na fila (512 registros) e chegariam atrasados ao iOS. Hipótese pelo código | não descartar o que o `rwtouch` grava para testes; conferir no QEMU |
 | Decidir os gestos do driver quando o iOS rodar | 6 s de power e os dois volumes podem colidir com desligar/SOS e captura do iPhone X | deixar como está até ver no aparelho; se mudar, por boot-arg, com o padrão atual |
 
