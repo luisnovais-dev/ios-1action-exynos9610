@@ -27,7 +27,7 @@ LAYERS = [
              r"storefront.*(loaded|changed)", r"BAG FETCH", r"x-set-apple-store-front",
              r"ios-appstore\.jetpack", r"task \d+ COMPLETED status 200"]),
     ("anisette", [r"anisette", r"X-Apple-I-MD", r"ADI.*(provision|otp|mid)", r"machineID"]),
-    ("login", [r"GSA.*(auth|login)", r"gsa\.apple\.com", r"appleid.*(auth|sign)", r"AKAppleIDSession",
+    ("login", [r"GSA.*(auth|login)", r"appleid.*(auth|sign)", r"AKAppleIDSession",
                r"two.factor|2FA|trusted device", r"accountsd.*(authenticated|signed in)"]),
     ("catalog", [r"AppStore.*(today|search|charts)", r"catalog.*(loaded|200)",
                  r"mzstore.*(search|lookup)", r"software.*lookup.*200"]),
@@ -46,7 +46,7 @@ ICLOUD = [
 ]
 FAILURE = re.compile(r"(error|failed|failure|cannot connect|timed out|timeout|denied|"
                      r"invalid|missing|unavailable|refused|\(null\)|exited|interrupted|"
-                     r"only ran for 0 seconds|403|400|401)", re.I)
+                     r"only ran for 0 seconds|\b403\b|\b400\b|\b401\b)", re.I)
 
 REDACTIONS = [
     (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "<email>"),
@@ -54,6 +54,9 @@ REDACTIONS = [
     (re.compile(r"\b[0-9a-fA-F]{32,}\b"), "<hex>"),
     (re.compile(r"\b[A-Za-z0-9+/=_-]{40,}\b"), "<token>"),
     (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<ip>"),
+    (re.compile(r"\b(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b"), "<mac>"),
+    (re.compile(r"\b\d{15}\b"), "<imei>"),
+    (re.compile(r"(?i)\b(serial|guid|storefront)[=:\s]+[A-Za-z0-9-]{6,}"), r"\1=<redacted>"),
 ]
 
 
@@ -75,7 +78,7 @@ def scan(lines, layers):
                 hits += 1
                 if FAILURE.search(line):
                     failures += 1
-                if evidence is None:
+                if evidence is None or (FAILURE.search(line) and not FAILURE.search(evidence)):
                     evidence = redact(line)[:160]
         out[name] = (hits, failures, evidence)
     return out

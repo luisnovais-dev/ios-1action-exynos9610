@@ -42,8 +42,10 @@ def init(state_dir):
     if os.path.exists(path(state_dir)):
         print("store-identity: identity already exists; refusing to overwrite", file=sys.stderr)
         return 2
+    existed = os.path.isdir(state_dir)
     os.makedirs(state_dir, mode=0o700, exist_ok=True)
-    os.chmod(state_dir, 0o700)
+    if not existed:
+        os.chmod(state_dir, 0o700)
     identity = {
         "version": 1,
         "device_uuid": str(uuid.uuid4()),

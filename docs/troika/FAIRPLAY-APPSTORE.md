@@ -5,8 +5,9 @@ como parte do objetivo de aparelho utilizável. Fora do escopo é o método de c
 apresentar o aparelho aos servidores da Apple com chaves ou identidade copiadas de outro equipamento
 ([ROTEIRO.md](ROTEIRO.md)).
 
-Este documento é investigação, não implementação. Ele separa o que um projeto afirma, o que foi relatado
-no aparelho e o que só existe em código. Nada aqui foi testado no troika.
+Este documento é a investigação e o registro das etapas implementadas nesta branch. Ele separa o que um
+projeto afirma, o que foi relatado no aparelho e o que só existe em código. Nada aqui foi testado no
+aparelho ainda; as ferramentas foram testadas no computador.
 
 ## As camadas, separadas
 
@@ -105,10 +106,9 @@ chaves de autorização da conta sozinho.
 
 ## Bloqueios para o troika, em ordem
 
-1. **Pré-requisitos no aparelho.** Sem Wi-Fi estável dentro do iOS, `/var` persistente e relógio correto,
-   nem o diagnóstico do S9+ se reproduz de forma confiável. Assinaturas e sessões são sensíveis a hora
-   errada e a estado que some a cada boot. Hoje, na `main`, Wi-Fi no iOS não foi testado e o `/var` está na
-   RAM; fora da `main`, a varredura passiva passou e o `/var` persistente foi visto no aparelho.
+1. **Pré-requisitos no aparelho, cumpridos em 2026-12-28.** Wi-Fi dentro do iOS conectou pelos Ajustes e
+   o Safari abriu página, o `/var` persistente está na `main` e o aparelho liga do zero pelo `boot_b`.
+   Resta conferir o relógio na rodada, porque assinaturas e sessões são sensíveis a hora errada.
 2. **Catálogo e Anisette.** É o primeiro muro real em iOS 16.5 em Exynos, e ainda não tem solução pública
    nessa linhagem.
 3. **Versão.** Os componentes maduros de conta e loja são de iOS 26/27; o troika é 16.5. Portar é trabalho
@@ -146,7 +146,8 @@ mantenedor precisa decidir, com os riscos ditos:
 - e o que nunca entra no repositório público: nenhuma credencial, enrollment ou identidade, de quem quer
   que seja, coerente com a regra que já vale para o fork.
 
-Enquanto essa decisão não existir, o trabalho nesta frente é só diagnóstico e leitura.
+Decisão tomada em 2026-12-28, registrada adiante: apresentar-se como Mac está aceito, com M1 próprio do
+mantenedor para a importação de autorização e Apple ID reserva.
 
 ## Caminho de investigação sugerido
 
@@ -251,7 +252,7 @@ veredito nomeia esse formato diretamente, em vez de só listar camadas. Os teste
 conhecidos: S9+ parando no Anisette, Note9 parando no FairPlay depois de instalar e upstream parando no
 daemon de assinatura antes do catálogo.
 
-Roteiro da rodada, um teste por vez e pela RAM, quando Wi-Fi e `/var` estiverem juntados:
+Roteiro da rodada, um teste por vez e pela RAM, com Wi-Fi e `/var` já na `main`:
 
 1. Capturar o log desde a junção ao Wi-Fi, não depois dela, com relógio conferido. Abrir a App Store,
    passar pelo primeiro uso e tocar na aba Hoje, porque o upstream mediu que sem esses toques o conteúdo

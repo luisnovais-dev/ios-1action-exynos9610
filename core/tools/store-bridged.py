@@ -48,17 +48,18 @@ def make_handler(state_dir):
         def do_GET(self):
             try:
                 identity = load_identity(state_dir)
-            except (OSError, ValueError):
+            except (OSError, ValueError, KeyError, TypeError):
                 return self.reply({"ok": False, "error": "no identity state"}, 503)
-            if self.path == "/health":
+            path = self.path.split("?", 1)[0]
+            if path == "/health":
                 return self.reply({"ok": True, "presentation": identity["presentation"]})
-            if self.path == "/identity":
+            if path == "/identity":
                 return self.reply({
                     "presentation": identity["presentation"],
                     "store_guid_suffix": identity["store_guid"][-4:],
                     "provisioned": identity["provisioned"],
                 })
-            if self.path == "/layers":
+            if path == "/layers":
                 return self.reply({"layers": [
                     {"name": layer, "provisioned": bool(identity["provisioned"].get(layer))}
                     for layer in LAYERS]})
