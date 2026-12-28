@@ -150,16 +150,21 @@
  * THE MOTOROLA ONE ACTION (troika, the loader's platform of that name). An Exynos 9610 as the A50, but its voltages are
  * its own chip's (ASV): none is in its device tree but the regulator's limits (vdd_g3d, BUCK5: 500000 to 1200000 uV),
  * and the A50's (mali_uv=750000 at 683 MHz) are not to be used on it. So on a troika, whatever else is said: the 9610's
- * addresses; the rail is never written, and PLL_G3D never set (the boot loader's voltage and clock), but by mali_climb (below); no governor; ACPM
- * only if asked (mali_acpm=1 with acpm_soc=9610), and only read; only step 1 without mali_troika=1; a domain found off
+ * addresses; the rail is never written, and PLL_G3D never set (the boot loader's voltage and clock), but by mali_climb and by
+ * mali_gov=1 (below); ACPM only if asked (mali_acpm=1 with acpm_soc=9610); only step 1 without mali_troika=1; a domain found off
  * is not powered without mali_troika=2; a domain this driver powered stays on (the power-off's PMU offsets are the
  * 9810's). docs/troika/GPU.md.
  *
- * mali_climb=N (troika, 1 to 5; 0, the default: none): after step 8, at the boot's 260 MHz, a test that takes the GPU up
+ * mali_climb=N (troika, 1 to 9; 0, the default: none): after step 8, at the boot's 260 MHz, a test that takes the GPU up
  * one rate at a time (338, 385, 455, 572, 683 MHz), N of them, each held mali_climb_s seconds (10) with jobs, and then
  * back to 260 MHz and the boot's voltage, always. A rate's voltage is this phone's own, read from the APM's fvmap at
  * run time, never under the boot's and never over 700 mV; above the boot's it needs troika_pm_write=1. It stops at
- * mali_climb_temp degrees (70) on the hottest sensor (tmu9610=2 or more). NOT YET RUN ON THE PHONE.
+ * mali_climb_temp degrees (70) on the hottest sensor (tmu9610=2 or more).
+ *
+ * mali_gov=1 (troika; off by default): the clock follows the load, 260 MHz up to mali_gov_max (338 unless said, at most
+ * 683), voltage from the fvmap, limited by the temperature (mali_gov_temp, 75 C); tdv_start() below says the rest.
+ * The levels over the boot's voltage need troika_pm_write=1. Run on the phone up to
+ * 1053 MHz (docs/troika/GPU-RESULTADOS.md).
  *
  * The user client is opened by the window server's process, backboardd, which does not run as root (PixOS learned that
  * on another phone): nothing here or in hakios.mali.cpp asks for root.
@@ -318,6 +323,8 @@ static uint32_t mali_troika_ok;                 /* mali_troika=1: past step 1; 2
 static const char *mali_rail_name = "BUCK6";    /* the 9610's: BUCK5 */
 static uint32_t mali_climb, mali_climb_s = 10, mali_climb_c = 70;       /* the troika's (the header) */
 static bool job_quiet;                          /* the climb's repeated jobs: a line only when one fails */
+static bool rail_quiet;                         /* the troika governor's writes: a line only when one fails */
+static uint32_t climb_uv_most = 700000;         /* mali_uv_most (the climb and the governor) */
 static uint32_t mali_uv = 950000;
 static uint8_t b6out_target = B6OUT_950MV;
 static bool acpm_ok, rail_changed, b6out_known;  /* b6out_known: B6OUT was read before it was written */
@@ -1368,9 +1375,16 @@ static const struct g3d_rate climb_rates[] = {
 	{ 455, 140, 4, 1 },
 	{ 572, 176, 4, 1 },
 	{ 683, 315, 12, 0 },
+	/* g3d_rates' rows (the A50's): only with mali_uv_most over 700000 */
+	{ 764, 382, 13, 0 },
+	{ 839, 387, 12, 0 },
+	{ 949, 146, 4, 0 },
+	{ 1053, 486, 12, 0 },
 };
 #define CLIMB_LEVELS    ((uint32_t)(sizeof(climb_rates) / sizeof(climb_rates[0])))
-#define CLIMB_UV_MOST   700000u         /* the fvmap's voltage at 683 MHz on the phone read: nothing above it, ever */
+/* nothing above climb_uv_most: the fvmap's voltage at 683 MHz on the phone read, unless mali_uv_most says up to the 950000
+ * of its 1053 MHz */
+#define CLIMB_UV_MOST   climb_uv_most
 #define GPU_CYCLE_COUNT 0x090           /* panfrost: counts the GPU's clock between GPU_CMD 5 and 6 */
 
 static uint32_t
@@ -1393,7 +1407,9 @@ climb_rail(uint8_t vsel)
 	if (hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, B6OUT, &now) == 0 && now == vsel) {
 		return true;
 	}
-	say("mali: climb: ACPM: BUCK5 OUT = %#x (%u uV)\n", vsel, rail_uv(vsel));
+	if (!rail_quiet) {
+		say("mali: climb: ACPM: BUCK5 OUT = %#x (%u uV)\n", vsel, rail_uv(vsel));
+	}
 	error = hakios_acpm_pmic_write(HAKIOS_ACPM_PMIC_PMIC, B6OUT, vsel);
 	if (error == 0) {
 		error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, B6OUT, &now);
@@ -2007,10 +2023,212 @@ gov_level_now(void)
 	return GOV_LEVELS;
 }
 
+/*
+ * ---- the troika's governor (mali_gov=1 on a troika: DVFS) ----
+ * Levels: 260 MHz at the boot's voltage, then the climb's rates up to mali_gov_max (338 unless said: the same voltage as
+ * 260, no PMIC write), each with this phone's voltage from the fvmap, never under the boot's nor over 700 mV; a level over
+ * the boot's voltage only with troika_pm_write=1. Load as the S9's governor; up at once (voltage first), down after
+ * TDV_DOWN windows (clock first). mali_gov_min (MHz) holds a floor, to test one rate. Temperature: the hottest sensor
+ * (tmu9610, every 2 s); at mali_gov_temp (75 C) or over, one level down every TDV_HEAT_MS, 5 C over it or not read: 260;
+ * 5 C under it, one level back. A failed switch or job: 260 MHz, the boot's voltage, and the governor stops.
+ */
+#define TDV_DOWN        12
+#define TDV_HEAT_MS     2000
+#define TDV_SAY_MS      10000
+static uint32_t tdv_max_mhz = 338, tdv_min_mhz, tdv_temp_c = 75;
+static struct tdv_level {
+	const struct g3d_rate *rate;
+	uint32_t uv;
+	uint8_t vsel;
+	uint64_t ms;            /* time at this level since the last line */
+} tdv[CLIMB_LEVELS + 1];
+static unsigned tdv_count, tdv_floor;
+static uint32_t tdv_slowest_us, tdv_failed_jobs;
+static uint64_t tdv_load_ms;           /* ms * load% since the last line */
+static uint64_t tdv_heat_at, tdv_said_at;
+
+/* the clock and the voltage to level `to`: up, the voltage first; down, the clock first. False: it did not get there. */
+static bool
+tdv_switch(unsigned to)
+{
+	uint64_t began = mach_absolute_time(), ns;
+	bool up = to > gov_level, ok;
+
+	lck_mtx_lock(&mali_job_lock);
+	pll_quiet = rail_quiet = true;
+	ok = up ? climb_rail(tdv[to].vsel) && pll_switch(tdv[to].rate) : pll_switch(tdv[to].rate) && climb_rail(tdv[to].vsel);
+	pll_quiet = rail_quiet = false;
+	lck_mtx_unlock(&mali_job_lock);
+	absolutetime_to_nanoseconds(mach_absolute_time() - began, &ns);
+	tdv_slowest_us = ns / 1000 > tdv_slowest_us ? (uint32_t)(ns / 1000) : tdv_slowest_us;
+	return ok;
+}
+
+static void
+tdv_stop(const char *why)
+{
+	gov_on = false;
+	lck_mtx_lock(&mali_job_lock);
+	if (!pll_is(tdv[0].rate) && !pll_switch(tdv[0].rate)) {
+		say("mali: dvfs: %s; 260 MHz did NOT come back: the voltage is left as it is; turn the phone off\n", why);
+	} else if (!climb_rail(b6out_found)) {
+		say("mali: dvfs: %s; BUCK5 not put back: 260 MHz over a higher voltage until restart\n", why);
+	} else {
+		say("mali: dvfs: %s: back at 260 MHz and %u uV; the governor stops\n", why, rail_uv(b6out_found));
+	}
+	lck_mtx_unlock(&mali_job_lock);
+	gov_level = 0;
+}
+
+static void
+tdv_start(void)
+{
+	uint32_t khz[32], uv[32], n, write = 0, boot_uv = 0;
+	int mc = hakios_thermal_max_mc();
+
+	(void)PE_parse_boot_argn("mali_gov_max", &tdv_max_mhz, sizeof(tdv_max_mhz));
+	(void)PE_parse_boot_argn("mali_gov_min", &tdv_min_mhz, sizeof(tdv_min_mhz));
+	(void)PE_parse_boot_argn("mali_gov_temp", &tdv_temp_c, sizeof(tdv_temp_c));
+	tdv_temp_c = tdv_temp_c < 45 ? 45 : tdv_temp_c > 80 ? 80 : tdv_temp_c;
+	gov_frame_mhz = 338;
+	(void)PE_parse_boot_argn("mali_gov_frame", &gov_frame_mhz, sizeof(gov_frame_mhz));
+	(void)PE_parse_boot_argn("troika_pm_write", &write, sizeof(write));
+	if (!mali_acpm || !acpm_ok || !b6out_known || !pll_is(&g3d_rates[0]) || mc == HAKIOS_THERMAL_NOT_READ_MC) {
+		say("mali: dvfs: not started: it needs mali_acpm=1 acpm_soc=9610, BUCK5 read (troika_pm=2), the PLL at 260 MHz and "
+		    "a temperature (tmu9610=2 or more: %d mC)\n", mc);
+		return;
+	}
+	n = hakios_acpm_dvfs_table(4, khz, uv, 32, say);
+	for (uint32_t l = 0; l < n; l++) {
+		boot_uv = khz[l] == 260000 ? uv[l] : boot_uv;
+	}
+	if (boot_uv == 0 || rail_uv(b6out_found) < boot_uv) {
+		say("mali: dvfs: not started: the fvmap says %u uV at 260 MHz and BUCK5 is at %u uV\n", boot_uv, rail_uv(b6out_found));
+		return;
+	}
+	tdv[0] = (struct tdv_level){ &g3d_rates[0], rail_uv(b6out_found), b6out_found, 0 };
+	tdv_count = 1;
+	for (uint32_t i = 0; i < CLIMB_LEVELS && climb_rates[i].mhz <= tdv_max_mhz; i++) {
+		uint32_t want = 0;
+		uint8_t vsel;
+
+		for (uint32_t l = 0; l < n; l++) {
+			want = khz[l] == climb_rates[i].mhz * 1000 ? uv[l] : want;
+		}
+		if (want == 0 || want > CLIMB_UV_MOST) {
+			break;
+		}
+		vsel = (uint8_t)((want - 300000 + 6249) / 6250);
+		vsel = vsel < b6out_found ? b6out_found : vsel;
+		if (vsel != b6out_found && write != 1) {
+			break;
+		}
+		tdv[tdv_count++] = (struct tdv_level){ &climb_rates[i], rail_uv(vsel), vsel, 0 };
+	}
+	for (tdv_floor = 0; tdv_floor + 1 < tdv_count && tdv[tdv_floor].rate->mhz < tdv_min_mhz; tdv_floor++) {
+	}
+	for (unsigned i = 0; i < tdv_count; i++) {
+		say("mali: dvfs: level %u: %u MHz at %u uV\n", i, tdv[i].rate->mhz, tdv[i].uv);
+	}
+	gov_level = 0;
+	gov_cap = tdv_count - 1;
+	tdv_failed_jobs = gMaliFailed;
+	gov_since = tdv_said_at = mach_absolute_time();
+	gov_on = tdv_count > 1;
+	say("mali: dvfs: %s: %u levels up to %u MHz, floor %u MHz, %u MHz while frames come, down from %u C (%d.%d C now)\n",
+	    gov_on ? "on" : "not started, one level only", tdv_count, tdv[tdv_count - 1].rate->mhz, tdv[tdv_floor].rate->mhz,
+	    gov_frame_mhz, tdv_temp_c, mc / 1000, mc / 100 % 10);
+}
+
+static void
+tdv_window(uint64_t now, uint64_t elapsed, uint32_t load)
+{
+	uint64_t ns, span;
+	int mc = hakios_thermal_max_mc(), limit = (int)tdv_temp_c * 1000;
+	unsigned want, cap = gov_cap;
+
+	absolutetime_to_nanoseconds(elapsed, &ns);
+	tdv[gov_level].ms += ns / 1000000;
+	tdv_load_ms += ns / 1000000 * load;
+	if (gMaliFailed != tdv_failed_jobs) {
+		tdv_stop("a job failed");
+		return;
+	}
+	nanoseconds_to_absolutetime((uint64_t)TDV_HEAT_MS * NSEC_PER_MSEC, &span);
+	if (mc == HAKIOS_THERMAL_NOT_READ_MC || mc >= limit + 5000) {
+		cap = 0;
+	} else if (now - tdv_heat_at >= span) {
+		if (mc >= limit && cap > 0) {
+			cap--;
+		} else if (mc < limit - 5000 && cap + 1 < tdv_count) {
+			cap++;
+		}
+		tdv_heat_at = now;
+	}
+	if (cap != gov_cap) {
+		say("mali: dvfs: %d.%d C: %u MHz at most now\n", mc / 1000, mc / 100 % 10, tdv[cap].rate->mhz);
+		gov_capped += cap < gov_cap;
+		gov_cap = cap;
+		tdv_heat_at = now;
+	}
+	for (want = 0; want + 1 < tdv_count &&
+	    (uint64_t)load * tdv[gov_level].rate->mhz > (uint64_t)GOV_TARGET * tdv[want].rate->mhz; want++) {
+	}
+	nanoseconds_to_absolutetime((uint64_t)GOV_FRAME_MS * NSEC_PER_MSEC, &span);
+	uint64_t last = __atomic_load_n(&gov_frame_last, __ATOMIC_RELAXED);
+	if (last != 0 && now - last < span) {
+		while (want + 1 < tdv_count && tdv[want].rate->mhz < gov_frame_mhz) {
+			want++;
+		}
+	}
+	want = want < tdv_floor ? tdv_floor : want;
+	want = want > cap ? cap : want;
+	if (want > gov_level || gov_level > cap) {
+		gov_down = 0;
+	} else if (want == gov_level || ++gov_down < TDV_DOWN) {
+		gov_down = want == gov_level ? 0 : gov_down;
+		want = gov_level;
+	} else {
+		gov_down = 0;
+	}
+	if (want != gov_level) {
+		if (!tdv_switch(want)) {
+			tdv_stop("a switch of the clock or the voltage failed");
+			return;
+		}
+		gov_ups += want > gov_level;
+		gov_downs += want < gov_level;
+		gov_switches++;
+		gov_level = want;
+	}
+	nanoseconds_to_absolutetime((uint64_t)TDV_SAY_MS * NSEC_PER_MSEC, &span);
+	if (now - tdv_said_at >= span) {
+		char text[160];
+		unsigned used = 0;
+		uint64_t total = 0;
+
+		for (unsigned i = 0; i < tdv_count; i++) {
+			total += tdv[i].ms;
+			used += (unsigned)snprintf(text + used, sizeof(text) - used, " %u:%llu", tdv[i].rate->mhz, tdv[i].ms);
+			tdv[i].ms = 0;
+		}
+		say("mali: dvfs: %u MHz (at most %u), %u uV, load %llu%%, %d.%d C, %u switches (%u up, %u down, %u capped, "
+		    "%u us at most); ms per MHz:%s\n", tdv[gov_level].rate->mhz, tdv[gov_cap].rate->mhz, tdv[gov_level].uv,
+		    total ? tdv_load_ms / total : 0, mc / 1000, mc / 100 % 10, gov_switches, gov_ups, gov_downs,
+		    gov_capped, tdv_slowest_us, text);
+		tdv_load_ms = 0;
+		tdv_said_at = now;
+	}
+}
+
 static void
 gov_start(void)
 {
 	if (!mali_gov) {
+		return;
+	}
+	if (mali_troika) {
+		tdv_start();
 		return;
 	}
 	if (!mali_pll || !mali_acpm || !acpm_ok || (gov_level = gov_level_now()) >= GOV_LEVELS) {
@@ -2075,6 +2293,10 @@ gov_window(uint64_t now, uint64_t busy)
 	load = (uint32_t)(gov_busy >= elapsed ? 100 : gov_busy * 100 / elapsed);
 	gov_since = now;
 	gov_busy = 0;
+	if (mali_troika) {
+		tdv_window(now, elapsed, load);
+		return;
+	}
 	mc = hakios_exynos_tmu_zone_mc(2);
 	cap = GOV_LEVELS - 1;
 	if (mc != GOV_NOT_READ_MC) {
@@ -2149,7 +2371,7 @@ hakios_mali_second(uint64_t *busy_ns, uint32_t *jobs, uint64_t *queued_ns, uint3
 	absolutetime_to_nanoseconds(queued, queued_ns);
 	*mhz = pll_mhz();
 	*switches = gov_on ? gov_switches : 0;
-	*g3d_mc = hakios_exynos_tmu_zone_mc(2);
+	*g3d_mc = mali_troika ? hakios_thermal_max_mc() : hakios_exynos_tmu_zone_mc(2);
 	HakiosMaliCacheSecond();
 	return gov_on ? 2 : 1;
 }
@@ -2415,6 +2637,8 @@ hakios_mali_init(void)
 		mali_pll = 0;
 		(void)PE_parse_boot_argn("mali_troika", &mali_troika_ok, sizeof(mali_troika_ok));
 		(void)PE_parse_boot_argn("mali_climb", &mali_climb, sizeof(mali_climb));
+		(void)PE_parse_boot_argn("mali_uv_most", &climb_uv_most, sizeof(climb_uv_most));
+		climb_uv_most = climb_uv_most > 950000u ? 950000u : climb_uv_most;
 		(void)PE_parse_boot_argn("mali_climb_s", &mali_climb_s, sizeof(mali_climb_s));
 		mali_climb_s = mali_climb_s < 1 ? 1 : mali_climb_s > 60 ? 60 : mali_climb_s;
 		(void)PE_parse_boot_argn("mali_climb_temp", &mali_climb_c, sizeof(mali_climb_c));
@@ -2441,9 +2665,6 @@ hakios_mali_init(void)
 		mali_rail_name = "BUCK5";
 	}
 	(void)PE_parse_boot_argn("mali_gov", &mali_gov, sizeof(mali_gov));
-	if (mali_troika) {
-		mali_gov = 0;
-	}
 	(void)PE_parse_boot_argn("mali_nap_us", &mali_nap_us, sizeof(mali_nap_us));
 	mali_nap_us = mali_nap_us < 10 ? 10 : mali_nap_us > 1000 ? 1000 : mali_nap_us;
 	if (!PE_parse_boot_argn("mali", &last_step, sizeof(last_step)) || last_step == 0) {

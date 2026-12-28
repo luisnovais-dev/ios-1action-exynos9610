@@ -95,7 +95,6 @@ hakios_ram_boot_memory_size(boot_args *args, uint64_t limit)
         panic("ram_banks: extra banks require the generic non-KASAN pmap configuration");
 #endif
     uint64_t bytes = hakios_managed_ram.total_pages << PAGE_SHIFT;
-    kprintf("ram_banks: %u claimed banks, %llu MiB managed, primary %llu MiB\n",
-            hakios_managed_ram.count, bytes >> 20, hakios_managed_ram.bank[0].pages >> (20 - PAGE_SHIFT));
+    /* no kprintf here: arm_vm_init runs before there is a console (the loader lists the banks) */
     return bytes;
 }

@@ -113,4 +113,4 @@ interface da Apple). Isto testa a entrada do iOS, **não** o driver de toque `hi
 - Segurar o power por 6 s levou o aparelho de volta ao **fastboot**.
 - `system_b` foi gravado com `fastboot flash` e conferido por SHA-256.
 - A gravação por `dd` via `exec-in` no TWRP **falhou**: a opção `conv=` está desativada ali, o `head -c` não passou de
-  2 GB e o fim do arquivo foi cortado. **O instalador ([INSTALACAO.md](INSTALACAO.md)) precisa de correção.**
+  2 GB e o fim do arquivo foi cortado. O instalador foi corrigido depois ([INSTALACAO.md](INSTALACAO.md)), sem uso no aparelho ainda.
