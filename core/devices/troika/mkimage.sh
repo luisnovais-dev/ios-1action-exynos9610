@@ -39,7 +39,7 @@ fi
 # ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not
 # added beside them): docs/troika/UFS.md
 case " $ARGS " in *" ufs_native_ro="*) ;; *) ARGS="ufs_native_ro=1 $ARGS" ;; esac
-ARGS="-v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
+ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
 P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
 trap 'rm -f "$P"' EXIT
 python3 xnuloader/mkpayload.py -o "$P" loader.efi="$L" kernel="$K" ramdisk="$RD" \
