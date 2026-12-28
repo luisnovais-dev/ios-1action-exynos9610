@@ -23,7 +23,7 @@ O governador não pode ser só religado:
 6. Os limites de 85 e 95 °C são do S9. O `tmu_stop=85` das imagens devolve o aparelho antes de chegar a 95.
 
 **Atualização:** os itens 1 a 6 de [O que dá para escrever](#o-que-dá-para-escrever-já-sem-o-aparelho) estão escritos
-como [`mali_gov=1`](GPU.md#clock-variável-mali_gov1), ainda sem compilar nem rodar. A tabela abaixo descreve o código
+como [`mali_gov=1`](GPU.md#clock-variável-mali_gov1), compila, ainda sem rodar. A tabela abaixo descreve o código
 de antes; os testes 4 a 7 passam a usar `mali_gov_min`, `mali_gov_max` e `mali_gov_temp`.
 
 ## Ordem dos testes no aparelho

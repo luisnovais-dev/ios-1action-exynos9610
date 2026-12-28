@@ -176,7 +176,7 @@ TWRP: a última linha `mali: climb:` diz o degrau.
 
 ## Clock variável (`mali_gov=1`)
 
-**Escrito; não compilado nem rodado no aparelho.** Sem `mali_gov=1` nada muda.
+**Compila (no macOS); não rodou no aparelho.** Sem `mali_gov=1` nada muda.
 
 O governador usa 260 MHz e os degraus da tabela deste chip até `mali_gov_max`. A cada 16 ms mede a carga: sobe na hora
 (tensão antes do clock) e desce depois de 12 janelas seguidas (clock antes da tensão). A tensão vem da fvmap lida do
