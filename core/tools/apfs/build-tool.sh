@@ -20,6 +20,15 @@ done
 mkdir -p "$(dirname "$OUT")"
 # TOOL_CFLAGS: more for the compiler, e.g. "-fsanitize=thread -g" with APFS_TOOL_THREADS
 TOOL_CFLAGS=${TOOL_CFLAGS:-}
+# macOS has no OpenSSL headers of its own: Homebrew's, where it is installed
+if [ "$(uname)" = Darwin ]; then
+	for ssl in /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3; do
+		if [ -f "$ssl/include/openssl/sha.h" ]; then
+			export CPATH=$ssl/include${CPATH:+:$CPATH} LIBRARY_PATH=$ssl/lib${LIBRARY_PATH:+:$LIBRARY_PATH}
+			break
+		fi
+	done
+fi
 OBJ=$(mktemp -d)
 trap 'rm -rf "$OBJ"' EXIT
 # (libdeflate as released compares signed with unsigned in a few places; -Wextra says so)

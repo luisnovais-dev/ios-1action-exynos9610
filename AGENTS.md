@@ -18,6 +18,8 @@ Mesa, touch works, `/var` in RAM; status: `docs/troika/ESTADO.md`). Docs under `
 
 - Peça autorização antes de gravar, apagar, desbloquear ou bloquear qualquer coisa no aparelho.
 - Teste com `fastboot boot` (RAM). Um teste por vez; registre hash da imagem e log.
+- Toda imagem de teste leva `restart_to=fastboot`. Sem ele, o reinício (inclusive após um panic esperado) tenta o slot
+  `b`, que não inicia o Android: o aparelho entra em bootloop e troca para o slot `a` (`fastboot set_active b` resolve).
 - Nunca escrever em partições de identidade, calibração ou boot: a lista completa (com os sufixos `_a`/`_b`) é
   `ufs_never_written` em [hakios.ufs_guard.h](core/xnu/files/bsd/sys/hakios.ufs_guard.h).
 - Diga separado o que foi visto no aparelho, o que só compila e o que não se sabe.

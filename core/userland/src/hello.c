@@ -36,11 +36,13 @@ syscall6(long num, long a, long b, long c, long d, long e, long f)
 
 #define SYS_exit    1
 #define SYS_fork    2
+#define SYS_wait4   7
 #define SYS_write   4
 #define SYS_open    5
 #define SYS_getpid  20
 #define SYS_getuid  24
 #define SYS_select  93
+#define SYS_mmap    197
 #define SYS_sysctlbyname 274
 #define O_RDWR      2
 
@@ -167,6 +169,91 @@ burn(int fd, long n)
 	put(fd, "\n");
 }
 
+static u64
+pattern(u64 address)
+{
+	return address * 0x9E3779B97F4A7C15UL;
+}
+
+/*
+ * hello_mem=MB: take that much memory in 64 MB pieces, write every 16 KB page of it (a word each 256 bytes, made from its
+ * own address), then read it all back. More than the bank XNU boots in holds shows that other banks are in use
+ * (ram_banks=1, docs/troika/RAM.md). Stops at the first piece the kernel refuses.
+ */
+static void
+memory_test(int fd, long megabytes)
+{
+	static u64 piece[128];
+	const u64 bytes = 64UL << 20;
+	long pieces = 0, wrong = 0;
+	u64 size = sizeof(u64), memsize = 0;
+
+	if (syscall6(SYS_sysctlbyname, (long)"hw.memsize", 10, (long)&memsize, (long)&size, 0, 0) == 0) {
+		put(fd, "hello_mem: hw.memsize=");
+		put_number(fd, (long)(memsize >> 20));
+		put(fd, " MB\n");
+	}
+	while (pieces < 128 && (pieces + 1) * 64 <= megabytes) {
+		/* mmap: PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANON; an error comes back as a small errno */
+		u64 at = (u64)syscall6(SYS_mmap, 0, bytes, 3, 0x1002, -1, 0);
+
+		if (at < 0x100000000UL) {
+			break;
+		}
+		for (u64 a = at; a < at + bytes; a += 256) {
+			*(volatile u64 *)a = pattern(a);
+		}
+		piece[pieces++] = at;
+		if (pieces % 8 == 0) {
+			put(fd, "hello_mem: written MB ");
+			put_number(fd, pieces * 64);
+			put(fd, "\n");
+		}
+	}
+	for (long i = 0; i < pieces; i++) {
+		for (u64 a = piece[i]; a < piece[i] + bytes; a += 256) {
+			wrong += *(volatile u64 *)a != pattern(a);
+		}
+	}
+	put(fd, "hello_mem: checked MB ");
+	put_number(fd, pieces * 64);
+	put(fd, ", wrong words ");
+	put_number(fd, wrong);
+	put(fd, "\n");
+
+	/*
+	 * 200 processes that write into the memory they share with this one (a copy of each page written) and exit: their
+	 * page tables are taken from free memory, in whichever bank, and given back.
+	 */
+	long ran = 0;
+	for (; ran < 200 && pieces > 0; ran++) {
+		register long x16 __asm__("x16") = SYS_fork;
+		register long x0 __asm__("x0") = 0;
+		register long x1 __asm__("x1") = 0;
+		long failed;
+
+		__asm__ volatile ("svc #0x80\n\tcset %2, cs" : "+r" (x0), "+r" (x1), "=r" (failed) : "r" (x16) : "memory", "cc");
+		if (failed) {
+			break;
+		}
+		if (x1 == 1) {
+			for (long i = 0; i < pieces; i++) {
+				*(volatile u64 *)piece[i] = 0;
+			}
+			syscall3(SYS_exit, 0, 0, 0);
+		}
+		syscall6(SYS_wait4, x0, 0, 0, 0, 0, 0);
+	}
+	for (long i = 0; i < pieces; i++) {
+		wrong += *(volatile u64 *)piece[i] != pattern(piece[i]);
+	}
+	put(fd, "hello_mem: processes run and ended: ");
+	put_number(fd, ran);
+	put(fd, ", wrong words ");
+	put_number(fd, wrong);
+	put(fd, "\n");
+}
+
 void
 start(void)
 {
@@ -205,6 +292,10 @@ start(void)
 	 * hello_wait=N: stay N seconds, and say once in five how warm the SoC is. Process 1 is not supposed to exit (doing so
 	 * panics the kernel, which ends the test run), so this is also how a run is made to last.
 	 */
+	long megabytes = boot_number("hello_mem");
+	if (megabytes > 0) {
+		memory_test(fd, megabytes);
+	}
 	long load = boot_number("hello_burn");
 	if (load > 0) {
 		burn(fd, load);

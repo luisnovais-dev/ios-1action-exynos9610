@@ -52,6 +52,11 @@ VERSION=25.0.7
 SHA256=592272df3cf01e85e7db300c449df5061092574d099da275d19e97ef0510f8a6
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 source "$ROOT/xnu-env.sh"
+# macOS: GNU stat's "-c" (tools/macos-bin), a bison newer than the system's 2.3 and llvm-ar/llvm-strip from Homebrew
+# (brew install bison llvm meson ninja). Not yet run on a Mac.
+if [ "$XNU_HOST_OS" = Darwin ]; then
+	export PATH=$ROOT/tools/macos-bin:/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/llvm/bin:$PATH
+fi
 B=$ROOT/xnu-deps/build/mesa
 SDK=$THEOS/sdks/iPhoneOS16.5.sdk
 CC=$ROOT/xnu-deps/host/bin/xnu-clang

@@ -1,0 +1,66 @@
+a50_tmu: 0=41.7 1=39.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.0
+mali: the Motorola One Action's Mali-G72: steps 1 to 9 of 9 (mali=9)
+mali: step 1: what the boot left, read only
+mali: step 1: done
+mali: step 2: the supply, the clock, power
+mali: step 2: done
+mali: step 3: after a power-on: the DTZPC restore, the bus dividers
+mali: step 3: done
+mali: step 4: GPU_ID and what the GPU has
+mali: step 4: done
+mali: step 5: a reset
+mali: step 5: done
+mali: step 6: the cores
+mali: step 6: done
+mali: step 7: a job in identity mode
+mali: 7: address space 0 in identity mode (AS_TRANSCFG 2); one job on slot 1 at 0x885cd0000
+mali: 7: first job, identity mode: interrupts 0x2, slot status 0, MMU fault 0, job status 0x1, the word 0xc0ffee01 -- the GPU ran it
+mali: step 7: done
+mali: step 8: a job through page tables
+mali: 8: the page at GPU address 0x100000 in the GPU's tables (AS_TRANSTAB 0x885cd8000, four levels, AS_TRANSCFG 0x10001c6), address space 0 on them; the same job again
+mali: 8: second job, through the GPU's page tables: interrupts 0x2, slot status 0, MMU fault 0, job status 0x1, the word 0xc0ffee01 -- the GPU ran it
+mali: step 8: done
+mali: climb: 3 rates, 10 s each, stop at 70 C; BUCK5 581250 uV, the GPU counts 260 MHz, 42.0 C
+mali: climb: rate 1 of 3: 338 MHz at 581250 uV
+mali: 8: PLL_G3D to 338 MHz (M 104, P 4, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa0680411: M 104, P 4, S 1, 338.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 338 MHz set; the GPU counts 338 MHz
+a50_tmu: 0=42.7 1=40.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=42.7 1=40.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+mali: climb: 338 MHz: held after 297743 jobs, 43.0 C
+mali: climb: rate 2 of 3: 385 MHz at 587500 uV
+mali: climb: ACPM: BUCK5 OUT = 0x2e (587500 uV)
+mali: 8: PLL_G3D to 385 MHz (M 385, P 13, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 1950, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa1810d11: M 385, P 13, S 1, 385.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 385 MHz set; the GPU counts 385 MHz
+a50_tmu: 0=42.7 1=40.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=42.7 1=40.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+mali: climb: 385 MHz: held after 307179 jobs, 43.0 C
+mali: climb: rate 3 of 3: 455 MHz at 612500 uV
+mali: climb: ACPM: BUCK5 OUT = 0x32 (612500 uV)
+mali: 8: PLL_G3D to 455 MHz (M 140, P 4, S 1): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa08c0411: M 140, P 4, S 1, 455.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: 455 MHz set; the GPU counts 455 MHz
+a50_tmu: 0=42.7 1=40.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=42.7 1=40.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+mali: climb: 455 MHz: held after 319300 jobs, 43.0 C
+mali: 8: PLL_G3D to 260 MHz (M 160, P 4, S 2): PLL_CON2 = 0x30000003, PLL_LOCKTIME = 600, the G3D on the oscillator, the PLL relocked, the G3D back on it
+mali: 8: PLL_G3D switched: PLL_CON0 0xa0a00412: M 160, P 4, S 2, 260.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: climb: ACPM: BUCK5 OUT = 0x2d (581250 uV)
+mali: climb: back at 260 MHz; BUCK5 581250 uV, the GPU counts 260 MHz
+mali: step 9: HakiosMali
+mali: 9: HakiosMali started: programs can draw with the GPU (Mesa's panfrost; drivers/gpu/hakios.mali.cpp)
+mali: step 9: done
+mali: came up to step 9 of 9: the GPU is there for programs (HakiosMali)
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=40.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+a50_tmu: 0=41.7 1=39.7 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
