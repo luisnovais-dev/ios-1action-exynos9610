@@ -36,7 +36,10 @@ if [ -z "$ARGS" ]; then
 fi
 # every run: ARMv8.0 cores, the storage read only, the watchdog not armed (the shim stopped the boot loader's), the
 # panel's 55 Hz; PID 1 (userland/hello) stays 90 s so that the screen can be photographed
-ARGS="-v isa_floor=1 ufs_native_ro=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
+# ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not
+# added beside them): docs/troika/UFS.md
+case " $ARGS " in *" ufs_native_ro="*) ;; *) ARGS="ufs_native_ro=1 $ARGS" ;; esac
+ARGS="-v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
 P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
 trap 'rm -f "$P"' EXIT
 python3 xnuloader/mkpayload.py -o "$P" loader.efi="$L" kernel="$K" ramdisk="$RD" \
