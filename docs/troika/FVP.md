@@ -64,7 +64,8 @@ Com as imagens antigas (`acpm9610=1/6`, antes do `troika_pm`), o plugin foi copi
 ([FVP-RESULTADOS.md](FVP-RESULTADOS.md)). O `GET` do DVFS respondeu com **0 kHz** nos três domínios. Hipótese, não
 confirmada: o plugin só devolve uma frequência que alguém já pediu a ele (no A50, um `SET` sem o preparo do Linux
 também não muda nada). Então o `GET` não serve para ler a frequência atual; para isso, ler o PLL na CMU
-(`troika_pm=3`, [ENERGIA.md](ENERGIA.md)). O `troika_pm=4` ainda não rodou no aparelho.
+(`troika_pm=3`, [ENERGIA.md](ENERGIA.md)). Com `troika_pm=4` o resultado no aparelho foi o mesmo: anexou e o `GET`
+devolveu 0 kHz; com `troika_pm=3` o PLL deu A53 1053 MHz e A73 1456 MHz ([ENERGIA-RESULTADOS.md](ENERGIA-RESULTADOS.md)).
 
 ## Testado no computador
 
