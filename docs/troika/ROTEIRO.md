@@ -2,10 +2,17 @@
 
 Ordem pedida pelo mantenedor. O que já funciona está em [ESTADO.md](ESTADO.md).
 
+Objetivo (decisão do mantenedor, 2026-12-28): **aparelho utilizável, com fluidez**. O XNU vai morar em
+`boot_b`; iniciar pela RAM continua sendo o caminho de teste.
+
 ## Em andamento
 
 GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho, cabo e carga, Wi-Fi e Bluetooth,
-áudio/microfone/vibração/lanterna, sleep/wake e energia, sensores e câmeras.
+áudio/microfone/vibração/lanterna, sleep/wake e energia, sensores e câmeras, FairPlay/App Store
+([investigação](FAIRPLAY-APPSTORE.md)) e tela sem desenho esticado: o painel do troika é 1080x2520 e o do
+iPhone de referência, 1125x2436, proporções diferentes. Proposta do mantenedor (2026-12-28, a testar):
+desenhar 1080x2338 alinhado à base inferior, deixando as 182 linhas restantes como faixa preta no topo, na
+linha do furo da câmera, o que também tira o relógio de trás do furo. O toque usa o mesmo retângulo.
 
 ## Depois
 
@@ -24,11 +31,22 @@ GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho
 | Metal nos aplicativos | port do A50, aberto |
 | Brilho automático, proximidade na chamada, levantar para acordar | [ios-hyper](https://github.com/melvincarroz/ios-hyper) |
 | 8 núcleos, widgets em branco, furo da câmera sobre o relógio | [ESTADO.md](ESTADO.md), [WIDGETS.md](WIDGETS.md) |
+| Tela sem desenho esticado, apesar da proporção diferente da do iPhone | decisão do mantenedor, 2026-12-28 |
 
-## Fora do escopo
+O 8º núcleo não está descartado: hoje o padrão é 7 núcleos, com o núcleo 0 no loader vigiando travamentos.
+Usar os 8 pede uma vigia que não ocupe um núcleo só para isso (proposta do mantenedor, 2026-12-28): o
+watchdog de hardware do cluster, alimentado pelo kernel só enquanto houver progresso, em vez do loader
+residente. Falta conferir o bit do PMU no 9610, hoje herdado do 9810 e desligado com `wdt=0`, e provar que
+o reset dele cai no fastboot sem trocar de slot.
 
-Contornar o FairPlay ou apresentar o aparelho aos servidores da Apple como um equipamento Apple (login, App Store,
-iCloud) com chaves ou identidade copiadas de outro.
+## Escopo: FairPlay, login, App Store e iCloud
+
+FairPlay, login, App Store e iCloud **estão no escopo** (decisão do mantenedor, 2026-12-28). A investigação,
+a partir do [ios-hyper](https://github.com/melvincarroz/ios-hyper) e de outros ports, está em
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
+
+Fora do escopo é o método, não o objetivo: contornar o FairPlay ou apresentar o aparelho aos servidores da
+Apple como um equipamento Apple com chaves ou identidade copiadas de outro equipamento.
 
 ## Referências avaliadas para Metal e outros itens (2026-12-28)
 
@@ -70,3 +88,8 @@ Trabalho ainda fora da `main`, todo enviado ao remoto (juntar e compilar antes d
 
 Fila do aparelho: carregamento (interrompido), Metal, Bluetooth (`scsc=7`/`8`); com o mantenedor presente, sleep/wake e
 a troca do cabo. Não iniciar Android: `userdata` é o `/var`.
+
+Nota de registro: o controle de clock da CPU por temperatura, com o teto descendo em degraus até esfriar
+(`troika_cpu=4`), foi testado no aparelho e está registrado no `docs/troika/CPU.md` do branch
+`claude/frosty-lamport-aa05a5`, ainda fora da `main`. Na `main`, e também no `ENERGIA.md` e no
+`TEMPERATURA.md` desse branch, ainda se lê que nada reduz o clock da CPU por temperatura: corrigir ao juntar.
