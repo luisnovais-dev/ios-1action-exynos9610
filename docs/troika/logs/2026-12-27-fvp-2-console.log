@@ -1,0 +1,759 @@
+== XNULOADER v3 ==
+
+   #   #   ###   #   #  #####   ###    ####
+   #   #  #   #  #  #     #    #   #  #
+   #####  #####  ###      #    #   #   ###
+   #   #  #   #  #  #     #    #   #      #
+   #   #  #   #  #   #  #####   ###   ####
+
+   hello hakios-kernel!
+   kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc
+
+CurrentEL=1 MIDR=410fd034 MMFR0=1122 CNTFRQ=0 image=a1000000
+display 1080 x 2520 at ed000000
+platform troika, GICv2
+watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)
+keep-out c0000000..c007ffff (seclog_mem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out e9400000..e97fffff (ABOX: abox_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ec000000..efffffff (bootloader_fb): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f0000000..f89fffff (CP: modem_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f9000000..faffffff (exynos snapshot and pstore): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fb000000..fb7fffff (gnss_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fd000000..fd04ffff (chub_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+payload entry 'loader.efi' size 16600
+payload entry 'kernel' size e9f1c0
+payload entry 'ramdisk' size 4090
+payload entry 'cmdline' size c5
+payload entry 'kernel.ver' size 2e
+kernel va fffffff007004000..fffffff0082931c0 entry fffffff00743e5b0
+largest free block 880000000 size 80000000
+phys window 880000000 size 80000000, claim status 0
+kernel loaded at pa 883004000..884294000
+ramdisk at pa 884294000 size 8000
+layout: payload d0000000..d3ffffff (moved), kernel 883004000..884293fff, ramdisk 884294000..88429bfff, device tree 88429c000..8842abfff, boot_args 8842ac000, panic log d3f00000
+layout: XNU's RAM 880000000..8ffffffff (memSize 80000000); kept from XNU and UEFI: c0000000..c007ffff (seclog_mem) e9400000..e97fffff (ABOX: abox_rmem) ec000000..efffffff (bootloader_fb) f0000000..f89fffff (CP: modem_if) f9000000..faffffff (exynos snapshot and pstore) fb000000..fb7fffff (gnss_if) fd000000..fd04ffff (chub_rmem)
+return slot patched at 88343f7f0, checkpoint 0
+cmdline: 271 of 607 characters
+cores for the kernel, in the order it takes them: 2 3 1 100 101 102 103
+device tree 88429c000 len 38dc, boot_args 8842ac000, top 8842b0000
+cmdline: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc loader_return_after=120 epoch=1798423283 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5 exynos_keys=2 acpm_soc=9610 acpm9610=6
+the kernel will run on core 2 (this is core 0)
+jumping to 88343e5b0
+core 2: the firmware answers 0 to the request to start it
+2 s: the kernel has logged 9596 bytes, heartbeat 1; the last of it:
+the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc
+kern.hakios.thermal_sensors=0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+
+4 s: the kernel has logged 9596 bytes, heartbeat 1; the last of it:
+the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc
+kern.hakios.thermal_sensors=0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+
+6 s: the kernel has logged 9596 bytes, heartbeat 1; the last of it:
+the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc
+kern.hakios.thermal_sensors=0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+
+8 s: the kernel has logged 9758 bytes, heartbeat 1; the last of it:
+l_sensors=0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=40737
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_hottest=0
+
+10 s: the kernel has logged 9758 bytes, heartbeat 1; the last of it:
+l_sensors=0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=40737
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_hottest=0
+
+12 s: the kernel has logged 9920 bytes, heartbeat 2; the last of it:
+=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+14 s: the kernel has logged 9920 bytes, heartbeat 2; the last of it:
+=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+16 s: the kernel has logged 9920 bytes, heartbeat 2; the last of it:
+=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+18 s: the kernel has logged 10082 bytes, heartbeat 2; the last of it:
+; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+20 s: the kernel has logged 10082 bytes, heartbeat 2; the last of it:
+; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+22 s: the kernel has logged 10244 bytes, heartbeat 3; the last of it:
+; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+24 s: the kernel has logged 10244 bytes, heartbeat 3; the last of it:
+; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+
+kernel returned: log at 883b4c9d4, 51212 bytes
+
+== KERNEL LOG ==
+
+== END OF LOG ==
+restart: INFORM2 0, INFORM3 4 (no reboot reason written); the PMU's software reset (SWRESET +400)
+
+== KERNEL LOG ==
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+acpm: firmware "yongjin_man" built "Dec 10 2018"; 15 channels at SRAM +0x5a00, 8 the AP's; mailbox INTMR1 0, INTSR1 0
+acpm: channel 0: owner 4, type 1, a queue of 15 x 16 bytes, polled; requests at +0x7110, answers at +0x7010
+acpm: channel 1: owner 4, type 1, a queue of 3 x 16 bytes, polled; requests at +0x7250, answers at +0x7210
+acpm: channel 2: owner 8, type 1, a queue of 3 x 16 bytes, polled; requests at +0x72d0, answers at +0x7290
+acpm: channel 3: owner 2, type 2, a single-slot buffer of 1 x 16 bytes, by interrupt; requests at +0xa1900080, answers at +0xa1900088
+acpm: channel 3: a place in it is outside what may be read: not used
+acpm: channel 4: owner 1, type 1, a queue of 3 x 16 bytes, polled; requests at +0x7350, answers at +0x7310
+acpm: channel 5: owner 4, type 2, a single-slot buffer of 1 x 16 bytes, by interrupt; requests at +0x73b0, answers at +0x7390
+acpm: channel 6: owner 4, type 2, a single-slot buffer of 1 x 16 bytes, by interrupt; requests at +0x73f0, answers at +0x73d0
+acpm: channel 7: owner 16, type 1, a queue of 5 x 16 bytes, polled; requests at +0x7470, answers at +0x7410
+acpm: the PMIC's channel usable, DVFS's usable
+acpm: 9610: BUCK2 vdd_cpucl1: CTRL 0x78 (0), OUT 0x4d (0) = 781250 uV
+acpm: 9610: BUCK3 vdd_cpucl0: CTRL 0x58 (0), OUT 0x4a (0) = 762500 uV
+acpm: 9610: BUCK5 vdd_g3d: CTRL 0x98 (0), OUT 0x2d (0) = 581250 uV
+acpm: apm: at start: intr_to_skip 0x10ffd00, intr table 0 (mailbox entry: field 0 handler 0 disabled 255), credits 0 0 0 0 0 0 0 0, log rear 0 front 161
+acpm: fvp: at start: channel 0: requests taken 0 / put 0, answers read 0 / written 0 (of 15); INTSR1 0, INTMR1 0
+acpm: fvp: at start: channel 4: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: at start: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: at start: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+acpm: apm log [228] id 7 lvl 1 t 21 n 31843 acpm_reg 0x11f2e3
+acpm: apm log [229] id 7 lvl 1 t 21 n 31846 acpm_reg 0x11e991
+acpm: apm log [230] id 7 lvl 1 t 21 n 31848 acpm_reg 0x11e993
+acpm: apm log [231] id 0 lvl 1 t 21 n 31848 plg_out  0x1
+acpm: apm log [232] id 2 lvl 1 t 21 n 31849 fvp_ack  0xb150000
+acpm: apm log [233] id 0 lvl 1 t 21 n 31849 ipc_sq_o 0
+acpm: apm log [234] id 0 lvl 1 t 21 n 31850 irq_num  0x1
+acpm: apm log [235] id 0 lvl 1 t 21 n 31851 ipc_sq_i 0x2
+acpm: apm log [236] id 2 lvl 1 t 21 n 31851 fvparg0  0x240001
+acpm: apm log [237] id 2 lvl 1 t 21 n 31851 fvparg1  0x186a0
+acpm: apm log [238] id 2 lvl 1 t 21 n 31851 fvparg2  0
+acpm: apm log [239] id 2 lvl 1 t 21 n 31852 fvp_ack  0x240000
+acpm: apm log [240] id 0 lvl 1 t 21 n 31852 ipc_sq_o 0
+acpm: apm log [241] id 0 lvl 1 t 21 n 31860 irq_num  0x1
+acpm: apm log [242] id 0 lvl 1 t 21 n 31860 ipc_sq_i 0x2
+acpm: apm log [243] id 2 lvl 1 t 21 n 31861 fvparg0  0x250006
+acpm: apm log [244] id 2 lvl 1 t 21 n 31861 fvparg1  0x9c400
+acpm: apm log [245] id 2 lvl 1 t 21 n 31861 fvparg2  0
+acpm: apm log [246] id 0 lvl 1 t 21 n 31861 plg_int  0x1
+acpm: apm log [247] id 1 lvl 1 t 21 n 31861 d_in     0x6009c400
+acpm: apm log [248] id 7 lvl 1 t 21 n 31868 acpm_reg 0x1229c1
+acpm: apm log [249] id 7 lvl 1 t 21 n 31870 acpm_reg 0x1229c3
+acpm: apm log [250] id 14 lvl 0 t 10 n  2055 ...B}V.. 0x8844a91a
+acpm: apm log [251] id 10 lvl 1 t 13 n 20224 &.8..... 0xe5cffe27
+acpm: plugin 0: id 0, base 0, ops 0x5860/0x5820, attached 1, size 0, stays 1, "?"
+acpm: plugin 1: id 1, base 0xc401, ops 0x5860/0x11a64, attached 1, size 0x8c00, stays 1, "plugin_DVFS_0_0_0.fw"
+acpm: plugin 2: id 2, base 0x9001, ops 0x5860/0, attached 0, size 0x1400, stays 1, "exynos9610_acpm_fvp.fw"
+acpm: plugin 3: id 3, base 0x4921, ops 0x5860/0x6088, attached 1, size 0, stays 1, "?"
+acpm: plugin 4: id 4, base 0xa401, ops 0x5860/0, attached 0, size 0x1400, stays 1, "exynos9610_acpm_tmu.fw"
+acpm: plugin 5: id 5, base 0xb801, ops 0x5860/0xbfa4, attached 1, size 0xc00, stays 1, "?"
+acpm: fvp: 5120 bytes copied to SRAM +0x9000, 0 words differ on reading back
+acpm: fvp: before the attach: channel 0: requests taken 0 / put 0, answers read 0 / written 0 (of 15); INTSR1 0, INTMR1 0
+acpm: fvp: before the attach: channel 4: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: before the attach: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: before the attach: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+acpm: fvp: after the attach: channel 0: requests taken 0 / put 0, answers read 0 / written 0 (of 15); INTSR1 0, INTMR1 0
+acpm: fvp: after the attach: channel 4: requests taken 1 / put 1, answers read 1 / written 1 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: after the attach: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: after the attach: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+acpm: fvp: attach (cmd[0] 0xa000000 on channel 4): 0, answer 0xa010000 0; the descriptor now: attached 1, ops 0x5860/0x9640
+acpm: fvp: GET cpucl0 (the A53s): 0 kHz (0; before the attach 0 kHz, -1)
+acpm: fvp: GET cpucl1 (the A73s): 0 kHz (0; before the attach 0 kHz, -1)
+acpm: fvp: GET g3d (the Mali): 0 kHz (0; before the attach 0 kHz, -1)
+acpm: 9610: GET cpucl0 (the A53s) raw: 0, answer 0x40000 0 0 0 (result 0)
+acpm: 9610: GET cpucl1 (the A73s) raw: 0, answer 0x50000 0 0 0 (result 0)
+acpm: 9610: GET g3d (the Mali) raw: 0, answer 0x60000 0 0 0 (result 0)
+acpm: apm: after the attach and the GETs: intr_to_skip 0x10ffd00, intr table 0 (mailbox entry: field 0 handler 0 disabled 255), credits 0 0 0 0 0 0 0 0, log rear 0 front 224
+acpm: fvp: after the attach and the GETs: channel 0: requests taken 6 / put 6, answers read 6 / written 6 (of 15); INTSR1 0, INTMR1 0
+acpm: fvp: after the attach and the GETs: channel 4: requests taken 1 / put 1, answers read 1 / written 1 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: after the attach and the GETs: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+acpm: fvp: after the attach and the GETs: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+acpm: apm log [220] id 0 lvl 1 t  0 n 29530 plg_int. 0x1
+acpm: apm log [221] id 0 lvl 1 t  0 n 29530 plg_out. 0x1
+acpm: apm log [222] id 2 lvl 1 t  0 n 29531 fvp_ack  0x6ffff
+acpm: apm log [223] id 0 lvl 1 t  0 n 29531 ipc_sq_o 0xffffffff
+acpm: apm log [224] id 1 lvl 1 t 21 n 31831 d_in     0x100186a0
+acpm: apm log [225] id 7 lvl 1 t 21 n 31838 acpm_reg 0x11e9c1
+acpm: apm log [226] id 7 lvl 1 t 21 n 31840 acpm_reg 0x11e9c3
+acpm: apm log [227] id 7 lvl 1 t 21 n 31841 acpm_reg 0x11f2e1
+acpm: apm log [228] id 7 lvl 1 t 21 n 31843 acpm_reg 0x11f2e3
+acpm: apm log [229] id 7 lvl 1 t 21 n 31846 acpm_reg 0x11e991
+acpm: apm log [230] id 7 lvl 1 t 21 n 31848 acpm_reg 0x11e993
+acpm: apm log [231] id 0 lvl 1 t 21 n 31848 plg_out  0x1
+acpm: apm log [232] id 2 lvl 1 t 21 n 31849 fvp_ack  0xb150000
+acpm: apm log [233] id 0 lvl 1 t 21 n 31849 ipc_sq_o 0
+acpm: apm log [234] id 0 lvl 1 t 21 n 31850 irq_num  0x1
+acpm: apm log [235] id 0 lvl 1 t 21 n 31851 ipc_sq_i 0x2
+acpm: apm log [236] id 2 lvl 1 t 21 n 31851 fvparg0  0x240001
+acpm: apm log [237] id 2 lvl 1 t 21 n 31851 fvparg1  0x186a0
+acpm: apm log [238] id 2 lvl 1 t 21 n 31851 fvparg2  0
+acpm: apm log [239] id 2 lvl 1 t 21 n 31852 fvp_ack  0x240000
+acpm: apm log [240] id 0 lvl 1 t 21 n 31852 ipc_sq_o 0
+acpm: apm log [241] id 0 lvl 1 t 21 n 31860 irq_num  0x1
+acpm: apm log [242] id 0 lvl 1 t 21 n 31860 ipc_sq_i 0x2
+acpm: apm log [243] id 2 lvl 1 t 21 n 31861 fvparg0  0x250006
+acpm: apm log [244] id 2 lvl 1 t 21 n 31861 fvparg1  0x9c400
+acpm: apm log [245] id 2 lvl 1 t 21 n 31861 fvparg2  0
+acpm: apm log [246] id 0 lvl 1 t 21 n 31861 plg_int  0x1
+acpm: apm log [247] id 1 lvl 1 t 21 n 31861 d_in     0x6009c400
+acpm: apm log [248] id 7 lvl 1 t 21 n 31868 acpm_reg 0x1229c1
+acpm: apm log [249] id 7 lvl 1 t 21 n 31870 acpm_reg 0x1229c3
+acpm: apm log [250] id 14 lvl 0 t 10 n  2055 ...B}V.. 0x8844a91a
+acpm: apm log [251] id 10 lvl 1 t 13 n 20224 &.8..... 0xe5cffe27
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc
+kern.hakios.thermal_sensors=0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+kern.hakios.thermal_max_mc=40737
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+psci: cpu 1 (MPIDR 0x3): the kernel's segments cleaned in 1847 us; CPU_ON with entry 0x88343e000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88343e000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 90 us
+psci: cpu 1: stage 1 after 95 us
+psci: cpu 1: stage 3 after 1116 us
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+kern.hakios.thermal_max_mc=40000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+kern.hakios.thermal_max_mc=40737
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+kern.hakios.thermal_max_mc=40000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+kern.hakios.thermal_max_mc=40000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+
+--- panic on MPIDR 0x0000000000000002: initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+--- the last exception: ESR_EL1 0x0000000056000080 FAR_EL1 0x000000016fdffef8 ELR_EL1 0xfffffff0074074cc
+--- panic() called from
+  0xfffffff0077e2350
+--- frames (nm on the unstripped kernel names them)
+  0xfffffff0072ac3a4
+  0xfffffff007a9cbc8
+  0xfffffff0077e2350
+  0xfffffff0077e191c
+  0xfffffff0077e174c
+  0xfffffff00794f670
+  0xfffffff00743bf34
+  0xfffffff00743b5a4
+  0x0000000000000000
+---
+
+--- loader_return() from 0xfffffff0072ac8ac, unslid 0xfffffff0072ac8ac ---
+
+--- kernel message buffer ---
+[    5.907097]:  vm_cache_geometry_colors: 1
+[    5.907110]: do_cacheid() - 65536 bytes Unknown cache (I:32768 D:32768 (separate)), 16-way assoc, 64 bytes/line
+[    5.907892]: kprintf initialized
+[    5.908010]: initialize_screen: b=ED000000, w=00000438, h=000009D8, r=000010E0, d=00000000
+[    5.908149]: pe_arm_init_interrupts: args: 0xfffffff007afa720
+[    5.908163]: pe_arm_map_interrupt_controller: soc_phys:  0x10000000
+[    5.908177]: pe_arm_map_interrupt_controller: failed to find the interrupt-controller.
+[    5.908193]: pe_arm_init_debug: failed to find cpu-debug-interface
+[    5.908220]: gic: v2, distributor 0xfffffff0954e5000, CPU interface 0xfffffff0954ea000, cpu 0 is interface 2, virtual timer on PPI 27
+[    5.908235]: gic: v2, cpu 0: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[    5.908303]: Darwin Kernel Version 22.5.0: Sun Dec 27 23:01:09 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[    5.931386]: pmap_startup() init/release time: 20921 microsec
+[    5.931413]: pmap_startup() delayed init/release of 0 pages
+[    5.931434]: vm_page_bootstrap: 126278 free pages, 4794 wired pages, (up to 0 of which are delayed free)
+[    5.950151]: VM boostrap: 102 maps, 204 entries and 512 holes available
+[    5.950249]: Maximum number of VM swap files: 5
+[    5.950633]: zones                   : 0xfffffff096000000 - 0xfffffff696000000 (24G)
+[    5.950655]: gIOKitPageableFixed0    : 0xfffffff696000000 - 0xfffffff69c000000 (96M)
+[    5.950674]: ipc_kernel_map          : 0xfffffff69c000000 - 0xfffffff69e000000 (32M)
+[    5.950692]: ipc_kernel_copy_map     : 0xfffffff69e000000 - 0xfffffff69e800000 (8M)
+[    5.950711]: compressor              : 0xfffffff69e800000 - 0xfffffff746830000 (2688M)
+[    5.950729]: io_submap               : 0xfffffff746830000 - 0xfffffff747030000 (8M)
+[    5.950748]: gIOKitPageableFixed2    : 0xfffffff747030000 - 0xfffffff74d030000 (96M)
+[    5.950766]: gIOKitPageableFixed1    : 0xfffffff74d030000 - 0xfffffff753030000 (96M)
+[    5.950785]: kmem_sprayqtn_range     : 0xfffffff753030000 - 0xfffffff790ebc000 (990M)
+[    5.950803]: bufferhdr               : 0xfffffff790ebc000 - 0xfffffff79102c000 (1472K)
+[    5.950822]: zone_meta               : 0xfffffff79102c000 - 0xfffffff792e1c000 (29M)
+[    5.950840]: gIOKitPageableFixed3    : 0xfffffff792e1c000 - 0xfffffff798e1c000 (96M)
+[    5.950859]: kmem_ptr_range_meta     : 0xfffffff798e1c000 - 0xfffffff798efc000 (896K)
+[    5.950877]: kmem_ptr_range          : 0xfffffff798efc000 - 0xfffffff8c0f5c000 (4736M)
+[    5.950895]: mb                      : 0xfffffff8c0f5c000 - 0xfffffff8c4f5c000 (64M)
+[    5.950913]: kmem_data_range         : 0xfffffff8c4f5c000 - 0xfffffffbff4b4000 (12G)
+[    5.950932]: bsd_pageable            : 0xfffffffbff4b4000 - 0xfffffffbffdfc000 (9M)
+[    5.951042]: kmem_large_ranges[1]    : 0 - 0 (0B)
+[    5.951055]: kmem_large_ranges[2]    : 0 - 0 (0B)
+[    5.951067]: kmem_large_ranges[3]    : 0 - 0 (0B)
+[    5.951083]: kmem_large_ranges[4]    : 0xfffffff75ac01800 - 0xfffffff790ebc000 (866M)
+[    5.951101]: kmem_large_ranges[5]    : 0xfffffff92c407000 - 0xfffffffbff4b4000 (11G)
+[    5.951140]: "vm_compressor_mode" is 2
+[    5.951270]: zone_init: pgzalloc  0xfffffff096000000:0xfffffff096f7c000 (15M) [495 slots]
+[    5.951313]: zone_init: map VM    0xfffffff096f7c000:0xfffffff17d38c000 (3684M)
+[    5.951352]: zone_init: map RO    0xfffffff17d38c000:0xfffffff1c9f90000 (1228M)
+[    5.951389]: zone_init: map GEN0  0xfffffff1c9f90000:0xfffffff2b03a4000 (3684M)
+[    5.951427]: zone_init: map GEN1  0xfffffff2b03a4000:0xfffffff3967b8000 (3684M)
+[    5.951465]: zone_init: map GEN2  0xfffffff3967b8000:0xfffffff47cbcc000 (3684M)
+[    5.951503]: zone_init: map GEN3  0xfffffff47cbcc000:0xfffffff562fe0000 (3684M)
+[    5.951539]: zone_init: map DATA  0xfffffff562fe0000:0xfffffff696000000 (4912M)
+[    5.951567]: zone_init: metadata  0xfffffff79103c000:0xfffffff79283c000 (24M)
+[    5.951584]: zone_init: metabits  0xfffffff79283c000:0xfffffff792e0c000 (5M)
+[    5.951598]: zone_init: extra     0:0 (0B)
+[    5.952491]: VM bootstrap done: 90 maps, 163 entries and 500 holes left
+[    5.967759]: IOKit IOMD setownership ENABLED
+[    5.967795]: ATM subsystem is initialized
+[    5.969969]: Firehose configured: 16 chunks, 8 io pages
+[    5.969994]: OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+[    5.970007]: OSLog stream verification: 0
+[    5.970545]: Log queues configured: slot count: 16, per-slot size: 32768, total size: 524288
+[    5.970596]: Long logs support configured: size: 16384
+[    5.970646]: Telemetry: Sampling all tasks once per 1 second
+[    5.970688]: Scheduler: Default of clutch
+[    5.970702]: Setting scheduler priority decay band limit 18
+[    5.970730]: standard timeslicing quantum is 10000 us
+[    5.970743]: standard background quantum is 2500 us
+[    5.970827]: mig_table_max_displ = 54 mach_kobj_count = 371
+[    5.971433]: BANK subsystem is initialized
+[    5.981268]: panic_trace: PE_arm_debug_enable_trace enter
+[    5.981293]: panic_trace: PE_arm_debug_enable_trace exit
+[    5.981328]: kdp_core zlib memory 0x8000
+[    5.981565]: Registered coredump handler for kernel
+[    5.981591]: Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+[    5.981603]: Initializing serial KDP
+[    6.006665]: iBoot version: iBoot-8422.100.650
+[    6.006786]: iBoot Stage 2 version: 
+[    6.017528]: IONVRAM.cpp:initImageFormat:1364 - NVRAM size is 8192 bytes
+[    6.018121]: IONVRAM.cpp:getNVRAMProperties:1176 - _bankSize=0x2000, _bankCount=0x1, _currentBank=0
+[    6.018747]: IONVRAMCHRPHandler.cpp:unserializeImage:479 - NVRAM : commonPartitionOffset - 0x30, commonPartitionSize - 0x1fd0, systemPartitionOffset - 0xffffffff, systemPartitionSize - 0
+[    6.020530]: ulock_initialize>thread_max=1536, ull_hash_buckets=512
+[    6.021153]: minicrypto: registered (md5, sha1, sha2, hmac, aes-ecb/cbc/ctr, hmac-drbg prng); no xts/gcm, no RSA
+[    6.023335]: hakios-kernel: 12 drivers built in (.config): guard exynos_hsi2c exynos_spi exynos_acpm mali exynos_dpu s6e3ha8 exynos_keys himax_tp exynos_poweroff a50_tmu ufs
+[    6.023808]: commpage: isa_floor: user space told the ARMv8.0 set the Exynos M3 has
+[    6.024012]: calling mpo_policy_init for vnguard
+[    6.024244]: Security policy loaded: Guarded vnode policy (vnguard)
+[    6.024386]: calling mpo_policy_init for AMFI
+[    6.024665]: Security policy loaded: Apple Mobile File Integrity (stand-in) (AMFI)
+[    6.024817]: calling mpo_policy_init for Sandbox
+[    6.025092]: Security policy loaded: Seatbelt sandbox policy (stand-in) (Sandbox)
+[    6.025820]: security: bringup (boot-arg security=full|bringup|off): AMFI stand-in, Sandbox stand-in; privileges by entitlement; dyld freedoms for everyone; code-signing enforcement shared cache only
+[    6.032997]: No POST boot-arg set.
+[    6.034416]: a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+[    6.034783]: a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+[    6.035028]: a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+[    6.035348]: a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+[    6.035667]: a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+[    6.035987]: a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+[    6.036406]: a50_tmu: 0=41.7 1=-242.5 2=41.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 41.7
+[    6.037475]: PMRD: PMTraceWorker 0x9062550787ed9bb9
+[    6.038117]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+[    6.040567]: GenericARMPE: platform "device-tree"
+[    6.040833]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[    6.040849]: [0]ml_processor_register>cpu_id 0xfffffff562eb8340 cluster_id 0 cpu_number 0 is type 0
+[    6.040939]: GenericARMCPU: cpu 0 (phys id 0x2) registered
+[    6.041239]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[    6.041251]: [0]ml_processor_register>cpu_id 0xfffffff562eb8d00 cluster_id 0 cpu_number 1 is type 0
+[    6.041343]: GenericARMCPU: cpu 1 (phys id 0x3) registered
+[    6.042469]: Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+[    6.042489]: bsd_init: calling kauth_init
+[    6.042764]: bsd_init: calling process_name
+[    6.042776]: bsd_init: calling get_bsdthread_info
+[    6.042938]: MAC Framework successfully initialized
+[    6.043832]: bsd_init: calling kauth_cred_create
+[    6.043845]: bsd_init: calling chgproccnt
+[    6.043853]: bsd_init: calling kmem_suballoc
+[    6.043889]: bsd_init: calling bsd_bufferinit
+[    6.046224]: using 2535 buffer headers and 2535 cluster IO buffer headers
+[    6.046411]: bsd_init: calling IOKitInitializeTime
+[    6.046513]: clock_initialize_calendar system does not have monotonic clock
+[    6.046529]: bsd_init: calling vfsinit
+[    6.047191]: ktriage_register_subsystem_strings: set subsystem 8 strings
+[    6.047381]: bsd_init: calling proc_uuid_policy_init()
+[    6.048598]: mcache: 2 CPU(s), 64 bytes CPU cache line size
+[    6.048608]: bsd_init: calling mbinit
+[    6.049622]: mbinit: done [64 MB total pool size, (42/21) split]
+[    6.049646]: bsd_init: calling knote_init
+[    6.049653]: bsd_init: calling eventhandler_init
+[    6.049660]: bsd_init: calling aio_init
+[    6.049825]: bsd_init: calling pshm_cache_init
+[    6.049834]: bsd_init: calling psem_cache_init
+[    6.049880]: bsd_init: calling nwk_wq_init
+[    6.049933]: bsd_init: calling dlil_init
+[    6.049969]: SK: netagent is enabled by default for this platform
+[    6.051401]: DLIL: running SUM16 self-tests ... PASSED
+[    6.052713]: dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+[    6.053048]: PMRD: power event 7 args 0x906255086e66f229 0x0
+[    6.053081]: PMRD: power event 7 args 0x906255086e670b29 0x0
+[    6.054318]: PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+[    6.054389]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    6.054401]: PMRD: sysPowerDownHandler cap f -> f (flags 1)
+[    6.054992]: dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+[    6.055008]: bsd_init: calling socketinit
+[    6.055084]: bsd_init: calling domaininit
+[    6.056994]: bsd_init: calling skywalk_init
+[    6.057259]: SK[0]: skmem_region_init              seg_size 16384, md_seg_size 16384, drv_buf_seg_size 65536 [eff 81920], usr_buf_seg_size 16384
+[    6.062557]: Skywalk: running self-tests
+[    6.062574]: Skywalk: sk_copy64_8 ... PASSED
+[    6.062584]: Skywalk: sk_copy32_8 ... PASSED
+[    6.062593]: Skywalk: sk_copy64_16 ... PASSED
+[    6.062601]: Skywalk: sk_copy32_16 ... PASSED
+[    6.062611]: Skywalk: sk_copy64_20 ... PASSED
+[    6.062619]: Skywalk: sk_copy64_24 ... PASSED
+[    6.062628]: Skywalk: sk_copy64_32 ... PASSED
+[    6.062637]: Skywalk: sk_copy32_32 ... PASSED
+[    6.062646]: Skywalk: sk_copy64_40 ... PASSED
+[    6.062656]: Skywalk: sk_copy64_64x ... PASSED
+[    6.062665]: Skywalk: sk_copy64_32x ... PASSED
+[    6.062674]: Skywalk: sk_copy64_8x ... PASSED
+[    6.062684]: Skywalk: sk_copy64_4x ... PASSED
+[    6.062694]: Skywalk: sk_zero_16 ... PASSED
+[    6.062703]: Skywalk: sk_zero_32 ... PASSED
+[    6.062712]: Skywalk: sk_zero_48 ... PASSED
+[    6.062720]: Skywalk: sk_zero_128 ... PASSED
+[    6.062828]: Skywalk: memcmp mask ... PASSED
+[    6.065755]: bsd_init: calling memorystatus_freeze_init
+[    6.065765]: bsd_init: calling memorystatus_init
+[    6.066049]: bsd_init: calling sysctl_mib_init
+[    6.066061]: bsd_init: calling bsd_autoconf
+[    6.066067]: bsd_autoconf: calling kminit
+[    6.076723]: bsd_init: calling loopattach
+[    6.078511]: ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+[    6.078549]: bsd_init: calling ether_family_init
+[    6.078898]: bsd_init: calling net_init_run
+[    6.079760]: skip attaching fsw to lo0 using legacy TX modelReinit'd ND information for interface lo0
+[    6.081817]: bsd_init: calling inittodr
+[    6.081826]: bsd_init: calling setconf
+[    6.082230]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[    6.082247]: PMRD: sysPowerDownHandler cap f -> f (flags 2)
+[    6.082271]: PMRD: tellChangeUp OFF_STATE->ON_STATE
+[    6.082299]: PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+[    6.082307]: PMRD: Force re-evaluating aggressiveness
+[    6.082319]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 30002)
+[    6.082367]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+[    6.082382]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.082393]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+[    6.082419]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.082429]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x50064
+[    6.082452]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.082471]: PMRD: adjustPowerState ON_STATE, asap 0, idleSleepEnabled 0
+[    6.082482]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 60008)
+[    6.082510]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x30002
+[    6.082523]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.082543]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60008
+[    6.082555]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[    6.082945]: cpu_start() cpu: 0
+[    6.082970]: GenericARMPE: 1 of 2 processors are running
+[    6.084451]: MiniIOMobileFramebuffer: display 1125x2436 on a panel of 1080x2520 (4320 bytes per row)
+[    6.084865]: MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+[    6.085694]: MiniIOMobileFramebuffer: IOMFBDisplayRefresh: 55 Hz (the panel: 55), an interval of 78090314 (2^-32 s), 472727 ticks
+[    6.088196]: MiniIOAESAccelerator: IOAESAccelerator up: AES-CBC 128/192/256 in software (libkern's AES), known answers passed; software keys only
+[    6.182981]: !BSD
+[    6.183491]: Added memory device md0/rmd0 (01000000/0D000000) at FFFFFFF008294000 for 0000000000008000
+[    6.183519]: BSD root: md0, major 1, minor 0
+[    6.183661]: bsd_init: vfs_mountroot
+[    6.184160]: bsd_init: calling VFS_ROOT
+[    6.184215]: bsd_init: calling devfs_kernel_mount
+[    6.185501]: hakios-kernel: version 2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc
+[    6.186063]: acpm: firmware "yongjin_man" built "Dec 10 2018"; 15 channels at SRAM +0x5a00, 8 the AP's; mailbox INTMR1 0, INTSR1 0
+[    6.186505]: acpm: channel 0: owner 4, type 1, a queue of 15 x 16 bytes, polled; requests at +0x7110, answers at +0x7010
+[    6.186940]: acpm: channel 1: owner 4, type 1, a queue of 3 x 16 bytes, polled; requests at +0x7250, answers at +0x7210
+[    6.187375]: acpm: channel 2: owner 8, type 1, a queue of 3 x 16 bytes, polled; requests at +0x72d0, answers at +0x7290
+[    6.187916]: acpm: channel 3: owner 2, type 2, a single-slot buffer of 1 x 16 bytes, by interrupt; requests at +0xa1900080, answers at +0xa1900088
+[    6.188201]: acpm: channel 3: a place in it is outside what may be read: not used
+[    6.188631]: acpm: channel 4: owner 1, type 1, a queue of 3 x 16 bytes, polled; requests at +0x7350, answers at +0x7310
+[    6.189138]: acpm: channel 5: owner 4, type 2, a single-slot buffer of 1 x 16 bytes, by interrupt; requests at +0x73b0, answers at +0x7390
+[    6.189647]: acpm: channel 6: owner 4, type 2, a single-slot buffer of 1 x 16 bytes, by interrupt; requests at +0x73f0, answers at +0x73d0
+[    6.190084]: acpm: channel 7: owner 16, type 1, a queue of 5 x 16 bytes, polled; requests at +0x7470, answers at +0x7410
+[    6.190285]: acpm: the PMIC's channel usable, DVFS's usable
+[    6.190750]: acpm: 9610: BUCK2 vdd_cpucl1: CTRL 0x78 (0), OUT 0x4d (0) = 781250 uV
+[    6.191190]: acpm: 9610: BUCK3 vdd_cpucl0: CTRL 0x58 (0), OUT 0x4a (0) = 762500 uV
+[    6.191605]: acpm: 9610: BUCK5 vdd_g3d: CTRL 0x98 (0), OUT 0x2d (0) = 581250 uV
+[    6.192219]: acpm: apm: at start: intr_to_skip 0x10ffd00, intr table 0 (mailbox entry: field 0 handler 0 disabled 255), credits 0 0 0 0 0 0 0 0, log rear 0 front 161
+[    6.192679]: acpm: fvp: at start: channel 0: requests taken 0 / put 0, answers read 0 / written 0 (of 15); INTSR1 0, INTMR1 0
+[    6.193132]: acpm: fvp: at start: channel 4: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+[    6.193585]: acpm: fvp: at start: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+[    6.194043]: acpm: fvp: at start: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+[    6.194303]: acpm: apm log [228] id 7 lvl 1 t 21 n 31843 acpm_reg 0x11f2e3
+[    6.194559]: acpm: apm log [229] id 7 lvl 1 t 21 n 31846 acpm_reg 0x11e991
+[    6.194815]: acpm: apm log [230] id 7 lvl 1 t 21 n 31848 acpm_reg 0x11e993
+[    6.195051]: acpm: apm log [231] id 0 lvl 1 t 21 n 31848 plg_out  0x1
+[    6.195310]: acpm: apm log [232] id 2 lvl 1 t 21 n 31849 fvp_ack  0xb150000
+[    6.195541]: acpm: apm log [233] id 0 lvl 1 t 21 n 31849 ipc_sq_o 0
+[    6.195776]: acpm: apm log [234] id 0 lvl 1 t 21 n 31850 irq_num  0x1
+[    6.196011]: acpm: apm log [235] id 0 lvl 1 t 21 n 31851 ipc_sq_i 0x2
+[    6.196266]: acpm: apm log [236] id 2 lvl 1 t 21 n 31851 fvparg0  0x240001
+[    6.196518]: acpm: apm log [237] id 2 lvl 1 t 21 n 31851 fvparg1  0x186a0
+[    6.196746]: acpm: apm log [238] id 2 lvl 1 t 21 n 31851 fvparg2  0
+[    6.197001]: acpm: apm log [239] id 2 lvl 1 t 21 n 31852 fvp_ack  0x240000
+[    6.197228]: acpm: apm log [240] id 0 lvl 1 t 21 n 31852 ipc_sq_o 0
+[    6.207559]: acpm: apm log [241] id 0 lvl 1 t 21 n 31860 irq_num  0x1
+[    6.217676]: acpm: apm log [242] id 0 lvl 1 t 21 n 31860 ipc_sq_i 0x2
+[    6.227721]: acpm: apm log [243] id 2 lvl 1 t 21 n 31861 fvparg0  0x250006
+[    6.237680]: acpm: apm log [244] id 2 lvl 1 t 21 n 31861 fvparg1  0x9c400
+[    6.247536]: acpm: apm log [245] id 2 lvl 1 t 21 n 31861 fvparg2  0
+[    6.257357]: acpm: apm log [246] id 0 lvl 1 t 21 n 31861 plg_int  0x1
+[    6.267191]: acpm: apm log [247] id 1 lvl 1 t 21 n 31861 d_in     0x6009c400
+[    6.276969]: acpm: apm log [248] id 7 lvl 1 t 21 n 31868 acpm_reg 0x1229c1
+[    6.286631]: acpm: apm log [249] id 7 lvl 1 t 21 n 31870 acpm_reg 0x1229c3
+[    6.296233]: acpm: apm log [250] id 14 lvl 0 t 10 n  2055 ...B}V.. 0x8844a91a
+[    6.305781]: acpm: apm log [251] id 10 lvl 1 t 13 n 20224 &.8..... 0xe5cffe27
+[    6.315420]: acpm: plugin 0: id 0, base 0, ops 0x5860/0x5820, attached 1, size 0, stays 1, "?"
+[    6.325099]: acpm: plugin 1: id 1, base 0xc401, ops 0x5860/0x11a64, attached 1, size 0x8c00, stays 1, "plugin_DVFS_0_0_0.fw"
+[    6.334786]: acpm: plugin 2: id 2, base 0x9001, ops 0x5860/0, attached 0, size 0x1400, stays 1, "exynos9610_acpm_fvp.fw"
+[    6.344374]: acpm: plugin 3: id 3, base 0x4921, ops 0x5860/0x6088, attached 1, size 0, stays 1, "?"
+[    6.354041]: acpm: plugin 4: id 4, base 0xa401, ops 0x5860/0, attached 0, size 0x1400, stays 1, "exynos9610_acpm_tmu.fw"
+[    6.363593]: acpm: plugin 5: id 5, base 0xb801, ops 0x5860/0xbfa4, attached 1, size 0xc00, stays 1, "?"
+[    6.373290]: acpm: fvp: 5120 bytes copied to SRAM +0x9000, 0 words differ on reading back
+[    6.383042]: acpm: fvp: before the attach: channel 0: requests taken 0 / put 0, answers read 0 / written 0 (of 15); INTSR1 0, INTMR1 0
+[    6.392786]: acpm: fvp: before the attach: channel 4: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+[    6.402506]: acpm: fvp: before the attach: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+[    6.412299]: acpm: fvp: before the attach: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+[    6.422245]: acpm: fvp: after the attach: channel 0: requests taken 0 / put 0, answers read 0 / written 0 (of 15); INTSR1 0, INTMR1 0
+[    6.432116]: acpm: fvp: after the attach: channel 4: requests taken 1 / put 1, answers read 1 / written 1 (of 3); INTSR1 0, INTMR1 0
+[    6.441967]: acpm: fvp: after the attach: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+[    6.451950]: acpm: fvp: after the attach: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+[    6.461989]: acpm: fvp: attach (cmd[0] 0xa000000 on channel 4): 0, answer 0xa010000 0; the descriptor now: attached 1, ops 0x5860/0x9640
+[    6.471926]: acpm: fvp: GET cpucl0 (the A53s): 0 kHz (0; before the attach 0 kHz, -1)
+[    6.481828]: acpm: fvp: GET cpucl1 (the A73s): 0 kHz (0; before the attach 0 kHz, -1)
+[    6.491746]: acpm: fvp: GET g3d (the Mali): 0 kHz (0; before the attach 0 kHz, -1)
+[    6.501731]: acpm: 9610: GET cpucl0 (the A53s) raw: 0, answer 0x40000 0 0 0 (result 0)
+[    6.511700]: acpm: 9610: GET cpucl1 (the A73s) raw: 0, answer 0x50000 0 0 0 (result 0)
+[    6.521682]: acpm: 9610: GET g3d (the Mali) raw: 0, answer 0x60000 0 0 0 (result 0)
+[    6.541901]: acpm: apm: after the attach and the GETs: intr_to_skip 0x10ffd00, intr table 0 (mailbox entry: field 0 handler 0 disabled 255), credits 0 0 0 0 0 0 0 0, log rear 0 front 224
+[    6.552339]: acpm: fvp: after the attach and the GETs: channel 0: requests taken 6 / put 6, answers read 6 / written 6 (of 15); INTSR1 0, INTMR1 0
+[    6.562799]: acpm: fvp: after the attach and the GETs: channel 4: requests taken 1 / put 1, answers read 1 / written 1 (of 3); INTSR1 0, INTMR1 0
+[    6.573317]: acpm: fvp: after the attach and the GETs: channel 2: requests taken 0 / put 0, answers read 0 / written 0 (of 3); INTSR1 0, INTMR1 0
+[    6.583859]: acpm: fvp: after the attach and the GETs: mailbox +0x00..+0x2c: 0 0 | GR0 0 CR0 0 MR0 0 SR0 0 MSR0 0 | GR1 0 CR1 0 MR1 0 SR1 0 MSR1 0
+[    6.594092]: acpm: apm log [220] id 0 lvl 1 t  0 n 29530 plg_int. 0x1
+[    6.604244]: acpm: apm log [221] id 0 lvl 1 t  0 n 29530 plg_out. 0x1
+[    6.614338]: acpm: apm log [222] id 2 lvl 1 t  0 n 29531 fvp_ack  0x6ffff
+[    6.624443]: acpm: apm log [223] id 0 lvl 1 t  0 n 29531 ipc_sq_o 0xffffffff
+[    6.634541]: acpm: apm log [224] id 1 lvl 1 t 21 n 31831 d_in     0x100186a0
+[    6.644634]: acpm: apm log [225] id 7 lvl 1 t 21 n 31838 acpm_reg 0x11e9c1
+[    6.654714]: acpm: apm log [226] id 7 lvl 1 t 21 n 31840 acpm_reg 0x11e9c3
+[    6.664785]: acpm: apm log [227] id 7 lvl 1 t 21 n 31841 acpm_reg 0x11f2e1
+[    6.674843]: acpm: apm log [228] id 7 lvl 1 t 21 n 31843 acpm_reg 0x11f2e3
+[    6.684886]: acpm: apm log [229] id 7 lvl 1 t 21 n 31846 acpm_reg 0x11e991
+[    6.694901]: acpm: apm log [230] id 7 lvl 1 t 21 n 31848 acpm_reg 0x11e993
+[    6.704946]: acpm: apm log [231] id 0 lvl 1 t 21 n 31848 plg_out  0x1
+[    6.714955]: acpm: apm log [232] id 2 lvl 1 t 21 n 31849 fvp_ack  0xb150000
+[    6.724849]: acpm: apm log [233] id 0 lvl 1 t 21 n 31849 ipc_sq_o 0
+[    6.734709]: acpm: apm log [234] id 0 lvl 1 t 21 n 31850 irq_num  0x1
+[    6.744543]: acpm: apm log [235] id 0 lvl 1 t 21 n 31851 ipc_sq_i 0x2
+[    6.754376]: acpm: apm log [236] id 2 lvl 1 t 21 n 31851 fvparg0  0x240001
+[    6.764151]: acpm: apm log [237] id 2 lvl 1 t 21 n 31851 fvparg1  0x186a0
+[    6.773854]: acpm: apm log [238] id 2 lvl 1 t 21 n 31851 fvparg2  0
+[    6.783522]: acpm: apm log [239] id 2 lvl 1 t 21 n 31852 fvp_ack  0x240000
+[    6.793101]: acpm: apm log [240] id 0 lvl 1 t 21 n 31852 ipc_sq_o 0
+[    6.802650]: acpm: apm log [241] id 0 lvl 1 t 21 n 31860 irq_num  0x1
+[    6.812162]: acpm: apm log [242] id 0 lvl 1 t 21 n 31860 ipc_sq_i 0x2
+[    6.821672]: acpm: apm log [243] id 2 lvl 1 t 21 n 31861 fvparg0  0x250006
+[    6.831126]: acpm: apm log [244] id 2 lvl 1 t 21 n 31861 fvparg1  0x9c400
+[    6.840575]: acpm: apm log [245] id 2 lvl 1 t 21 n 31861 fvparg2  0
+[    6.849941]: acpm: apm log [246] id 0 lvl 1 t 21 n 31861 plg_int  0x1
+[    6.859316]: acpm: apm log [247] id 1 lvl 1 t 21 n 31861 d_in     0x6009c400
+[    6.868663]: acpm: apm log [248] id 7 lvl 1 t 21 n 31868 acpm_reg 0x1229c1
+[    6.877991]: acpm: apm log [249] id 7 lvl 1 t 21 n 31870 acpm_reg 0x1229c3
+[    6.887347]: acpm: apm log [250] id 14 lvl 0 t 10 n  2055 ...B}V.. 0x8844a91a
+[    6.896683]: acpm: apm log [251] id 10 lvl 1 t 13 n 20224 &.8..... 0xe5cffe27
+[    6.897022]: bsd_init: calling siginit
+[    6.897034]: bsd_init: calling bsd_utaskbootstrap
+[    6.906995]: bsd_init: calling mountroot_post_hook
+[    6.907014]: bsd_init: done
+[    6.907025]: vm_free_delayed_pages: initialized 0 free pages
+[    6.907712]: VM Swap Subsystem is ON
+[    6.917140]: exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+[    6.926484]: exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+[    6.935811]: exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+[    6.945091]: exynos_keys: watching every 10 ms: power is the side button
+[    6.954280]: No POST boot-arg set.
+[    6.954290]: bsd_init: bsd_do_post - doneload_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+[    6.973915]: load_init_program: attempting to load /sbin/launchd
+[   12.039356]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   16.048844]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   22.058270]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   26.067620]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   32.077042]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   34.083993]: cpu_start() cpu: 0
+[   34.084106]: cpu_start() cpu: 1
+[   34.086155]: gic: v2, distributor 0xfffffff0954e5000, CPU interface 0xfffffff0954ea000, cpu 1 is interface 3, virtual timer on PPI 27
+[   34.086172]: gic: v2, cpu 1: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   34.086182]: panic_trace: PE_arm_debug_enable_trace enter
+[   34.086189]: panic_trace: PE_arm_debug_enable_trace exit
+[   34.086194]: arm_cpu_init(): cpu 1 online
+[   34.087098]: GenericARMPE: the slower cores started too: 2 processors running
+[   36.086363]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   42.095804]: a50_tmu: 0=39.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+[   46.105253]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   52.114791]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   56.042068]: memory: free 2003, files 0, programs 0, wired 44 (0 surfaces 0, ramfs 0), compressor 0 (holding 0) MB; available 2003, kills below 99 (the idle) and 99 (anybody)
+[   56.124159]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   62.133493]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   66.142612]: a50_tmu: 0=40.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.7
+[   67.132975]: exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+[   72.151695]: a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   76.160759]: a50_tmu: 0=39.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+[   82.169817]: a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   86.178776]: a50_tmu: 0=39.7 1=-242.5 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+[   92.187851]: a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   96.196760]: a50_tmu: 0=39.7 1=-242.5 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   97.370462]: pid 1 exited -- no exit reason available -- (signal 0, exit 0)
+[   97.379103]: coredump (launchd, pid 1): writing core to /private/var/cores/launchd.core
+[   97.387932]: coredump (launchd, pid 1): failed to open core dump file /private/var/cores/launchd.core: error 2
+[   97.404946]: coredump (launchd, pid 1): core dump failed: error 2
+
+[   97.413703]: Failed to generate core file for pid: 1: error 2, took 0.034 seconds
+
+--- panic buffer ---
+panic(cpu 0 caller 0xfffffff0077e2350): initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+Debugger message: panic
+Device: Not set yet
+Hardware Model: Not set yet
+ECID: 0000052445730001
+Boot args: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g565dfbcc loader_return_after=120 epoch=1798423283 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5 exynos_keys=2 acpm_soc=9610 acpm9610=6
+Memory ID: 0x0
+OS release type: Not set yet
+OS version: Not set yet
+Kernel version: Darwin Kernel Version 22.5.0: Sun Dec 27 23:01:09 -03 2026; lfnovais:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+Kernel UUID: B74497E0-7606-3E09-9192-BD4C399611EB
+Boot session UUID: 58A375A8-0919-46F5-8A1D-9901B1FA6C9B
+iBoot version: iBoot-8422.100.650
+iBoot Stage 2 version: 
+secure boot?: NO
+roots installed: 0
+Paniclog version: 14
+Kernel text base:  0xfffffff007004000
+mach_absolute_time: 0x979a63e5
+Epoch Time:        sec       usec
+  Boot    : 0x6b31c2f3 0x00000000
+  Sleep   : 0x00000000 0x00000000
+  Wake    : 0x00000000 0x00000000
+  Calendar: 0x6b31c34e 0x000be573
+
+Zone info:
+  Zone map: 0xfffffff096000000 - 0xfffffff696000000
+  . PGZ   : 0xfffffff096000000 - 0xfffffff096f7c000
+  . VM    : 0xfffffff096f7c000 - 0xfffffff17d38c000
+  . RO    : 0xfffffff17d38c000 - 0xfffffff1c9f90000
+  . GEN0  : 0xfffffff1c9f90000 - 0xfffffff2b03a4000
+  . GEN1  : 0xfffffff2b03a4000 - 0xfffffff3967b8000
+  . GEN2  : 0xfffffff3967b8000 - 0xfffffff47cbcc000
+  . GEN3  : 0xfffffff47cbcc000 - 0xfffffff562fe0000
+  . DATA  : 0xfffffff562fe0000 - 0xfffffff696000000
+  Metadata: 0xfffffff79103c000 - 0xfffffff79283c000
+  Bitmaps : 0xfffffff79283c000 - 0xfffffff792e0c000
+  Extra   : 0 - 0
+
+TPIDRx_ELy = {1: 0xfffffff47cc69458  0: 0x0000000000000000  0ro: 0x0000000000000000 }
+CORE 0 is the one that panicked. Check the full backtrace for details.
+CORE 1: PC=0xfffffff007442da8, LR=0xfffffff007442da4, FP=0xfffffff7531dbe80
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Panicked task 0xfffffff3968d9900: 2 pages, 1 threads: pid 1: launchd
+Panicked thread: 0xfffffff47cc69458, backtrace: 0xfffffff753223500, tid: 175
+		  lr: 0xfffffff0072abea0  fp: 0xfffffff753223590
+		  lr: 0xfffffff00744ce30  fp: 0xfffffff7532235b0
+		  lr: 0xfffffff00743cfac  fp: 0xfffffff753223620
+		  lr: 0xfffffff00743be44  fp: 0xfffffff753223740
+		  lr: 0xfffffff00743b5a4  fp: 0xfffffff753223750
+		  lr: 0xfffffff0072ab4ec  fp: 0xfffffff753223b00
+		  lr: 0xfffffff0072ac65c  fp: 0xfffffff753223b80
+		  lr: 0xfffffff007a9cbc8  fp: 0xfffffff753223ba0
+		  lr: 0xfffffff0077e2350  fp: 0xfffffff753223cd0
+		  lr: 0xfffffff0077e191c  fp: 0xfffffff753223d60
+		  lr: 0xfffffff0077e174c  fp: 0xfffffff753223d70
+		  lr: 0xfffffff00794f670  fp: 0xfffffff753223df0
+		  lr: 0xfffffff00743bf34  fp: 0xfffffff753223f10
+		  lr: 0xfffffff00743b5a4  fp: 0xfffffff753223f20
+
+[... dados binários do fim removidos ...]
