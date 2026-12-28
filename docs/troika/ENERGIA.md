@@ -45,12 +45,22 @@ exemplo).
 
 ## Primeiro teste: `troika_pm=1`
 
+Imagem preparada em 2026-12-27 (fora do git: leva o ramdisk e o device tree do aparelho), ainda não rodada:
+`core/xnu-troika-pm1.img` no worktree `epic-diffie-8d5c42`, SHA-256
+`590d941bbbf09dcb35d016e286537ea3dbee74d06dd4163f08fc0945425c8417`; volta ao loader em 120 s.
+
+    fastboot boot core/xnu-troika-pm1.img
+
+Antes, no computador: `core/tools/troika-pm-test.sh` testa o bloqueio de escritas e o que cada nível lê (passou).
+
 Aparelho frio, teste curto, na mão. `tmu9610=3` já vem na configuração.
 
+Para refazer a imagem:
+
     cd core
+    make loader-open hello
     make troika_defconfig && LC_ALL=C make kernel
-    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img tmu9610=3 tmu_log=5 troika_pm=1
-    fastboot boot xnu-troika.img
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-pm1.img tmu9610=3 tmu_log=5 troika_pm=1
 
 Com argumentos na linha, o `mkimage.sh` não acrescenta os da configuração: repita `tmu9610=3`. Confira a linha
 `mkimage.sh: boot-args:`. Depois, ler o log pelo TWRP ([BOOT.md](BOOT.md)) e filtrar:
