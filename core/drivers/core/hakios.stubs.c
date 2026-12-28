@@ -112,6 +112,11 @@ void hakios_melfas_mss100_init(void) {}
 
 #ifndef HAKIOS_LM36923
 void hakios_lm36923_init(void) {}
+int hakios_lm36923_power(int on);
+int hakios_lm36923_power(__unused int on) { return 19 /* ENODEV */; }
+#endif
+#ifndef HAKIOS_HX83112A
+void hakios_hx83112a_init(void) {}
 #endif
 #ifndef HAKIOS_HIMAX_TP
 void hakios_himax_tp_init(void) {}

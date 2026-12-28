@@ -73,6 +73,7 @@ apfs_write_len	k
 apfs_write_path	k
 applog	k
 applog_name	k
+autolock	k
 autounlock	u
 avf_exit	k
 backlight	k
@@ -269,6 +270,7 @@ himax_scale	k
 himax_steps	k
 himax_trace	k
 hv_wdt_pet	k
+hx83112a	k
 immediate_NMI	k
 ioaes	k
 isa_floor	k
