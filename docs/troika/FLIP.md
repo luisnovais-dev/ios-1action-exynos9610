@@ -42,6 +42,7 @@ probe do flip e a etapa 1 do brilho (só leitura):
 
     cd core
     make troika_defconfig && LC_ALL=C make kernel
+    # o passo lldbmacros chama `python`: se só houver python3, ponha um `python` no PATH
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika.img \
         cpus=1 tmu9610=3 tmu_log=5 fps_log=1 lcd_bl=1
 
