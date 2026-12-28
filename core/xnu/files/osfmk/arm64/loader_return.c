@@ -467,9 +467,53 @@ loader_return_timer(__unused thread_call_param_t p0, __unused thread_call_param_
 }
 
 __startup_func
+static /*
+ * Boot-arg hang_after=S, a test of the boot loader's watch over the kernel: S seconds into the run every core masks its
+ * interrupts and spins, so the heartbeat stops. Only with bootcpu=N (N not the loader's core) is there anyone watching:
+ * without it, or with a watchdog off, only the power key ends the run. docs/troika/SMP.md
+ */
 static void
+loader_hang_core(__unused void *arg)
+{
+	(void)ml_set_interrupts_enabled(FALSE);
+	for (;;) {
+		__builtin_arm_wfe();
+	}
+}
+
+static void
+loader_hang_timer(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
+{
+	loader_log_printf("hang_after: every core now masks its interrupts and spins (a test of the loader's watch)\n");
+	(void)ml_set_interrupts_enabled(FALSE);
+	static int all;    /* (the call asserts on a NULL argument) */
+	(void)cpu_broadcast_xcall(NULL, FALSE, loader_hang_core, &all);
+	loader_hang_core(NULL);
+}
+
+static void
+loader_hang_test_init(void)
+{
+	uint32_t seconds = 0, own_core = 0;
+
+	if (!PE_parse_boot_argn("hang_after", &seconds, sizeof(seconds)) || seconds == 0) {
+		return;
+	}
+	if (!PE_parse_boot_argn("bootcpu", &own_core, sizeof(own_core)) || own_core == 0) {
+		loader_log_printf("hang_after: refused, no loader is watching (bootcpu=N needed)\n");
+		return;
+	}
+	thread_call_t call = thread_call_allocate(loader_hang_timer, NULL);
+	uint64_t deadline;
+	clock_interval_to_deadline(seconds, NSEC_PER_SEC, &deadline);
+	thread_call_enter_delayed(call, deadline);
+}
+
+void
 loader_return_timer_init(void)
 {
+	loader_hang_test_init();
+
 	uint32_t seconds = 0;
 	uint64_t deadline;
 

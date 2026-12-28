@@ -73,21 +73,33 @@ troika não se sabe se ligar tudo de uma vez funciona.
 - **Falha:** menos de 7, `THE KERNEL HUNG` ou reinício antes dos 90 s do `hello`. Guardar o log.
 - Se passar, o ganho de tempo de boot ainda não está provado: compare os tempos do log com `nucleos-7-console.log`.
 
-## Testes propostos (ainda não preparados ou não rodados)
+## Testes preparados de carga, UFS e travamento (não rodados no aparelho)
 
-Todos pela RAM (`fastboot boot`), com o log lido no TWRP. Um por vez.
+Todos pela RAM (`fastboot boot`), com o log lido no TWRP. Um por vez, nesta ordem. Os códigos de carga e travamento
+foram rodados só no QEMU (4 núcleos, `bootcpu=1`): os processos partiram e o loader disse `THE KERNEL HUNG` 50 s depois.
 
-1. **Carga com temperatura.** Falta a carga: o `hello` só espera. Acrescentar a ele um argumento (por exemplo
-   `hello_burn=N`, N processos em laço) e rodar `cpus=7 bootcpu=4` por 90 s. Passa se `a50_tmu:` mostrar a temperatura
-   estabilizar abaixo de 95 °C; se chegar lá, o aparelho deve voltar ao loader (é a parada, também nunca exercitada).
-   Começar com N=1 e subir. **Precisa de código novo.**
+Precisam de kernel e `hello` recompilados (`make troika_defconfig && LC_ALL=C make kernel`, depois
+`make hello SHELL=/bin/bash`). Numa árvore `xnu-src` já existente, `loader_return.c` não é recopiado sozinho: copie
+`core/xnu/files/osfmk/arm64/loader_return.c` e reaplique os patches, ou refaça a árvore com `xnu/apply.sh`.
+
+    cd core
+    I="devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img"
+    S="cpus=7 bootcpu=4 psci_low=0xDA400000"
+    $I -o xnu-troika-burn1.img $S hello_burn=1
+    $I -o xnu-troika-burn7.img $S hello_burn=7
+    $I -o xnu-troika-hang.img  $S hang_after=45
+
+1. **Carga com temperatura** (`hello_burn=N`: N processos só calculando até o fim do teste; o máximo é 64). Primeiro
+   `burn1`, depois `burn7`. O log diz `hello_burn: processes computing: N`. Passa se `a50_tmu:` e
+   `kern.hakios.thermal_max_mc` estabilizarem abaixo de 95 °C e o `hello` terminar os 90 s. Se chegar a 95 °C, o
+   aparelho deve voltar ao loader (essa parada nunca foi exercitada). Ficar com o power à mão; não há redução de clock.
 2. **UFS com vários núcleos, somente leitura.** Sem código novo: o teste B de [UFS.md](UFS.md) trocando `cpus=1` por
    `cpus=7 bootcpu=4 psci_low=0xDA400000`, sem nenhum argumento de escrita. Passa com o mesmo `FNV-1a`, o GPT certo e
    as mesmas partições do teste com um núcleo. Escrita com vários núcleos só depois disso.
-3. **Travamento provocado, para ver o vigia.** Falta como provocar: um argumento de teste que, depois de 30 s, pare
-   todos os núcleos do kernel com interrupções desligadas, só com o kernel fora do núcleo 0 (`bootcpu=4`). Passa se
-   aparecer `THE KERNEL HUNG on core 100` cerca de 50 s depois, seguido do log, e o aparelho reiniciar sozinho.
-   Se não reiniciar, segurar o power. **Precisa de código novo.**
+3. **Travamento provocado** (`hang_after=S`): S segundos depois do começo, todos os núcleos do kernel mascaram as
+   interrupções e giram. O kernel recusa o argumento sem `bootcpu` diferente de 0, porque ninguém estaria vigiando.
+   Passa se aparecer `THE KERNEL HUNG on core 100` cerca de 50 s depois, seguido do log, e o aparelho reiniciar
+   sozinho (perto de 100 s no total). Se não reiniciar em 3 minutos, segurar o power.
 
 ## Se falhar
 
