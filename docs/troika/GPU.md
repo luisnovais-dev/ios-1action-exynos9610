@@ -1,6 +1,6 @@
 # GPU do troika (Mali-G72): estado e primeiro teste
 
-Estado em 2026-12-27: **nada testado no aparelho**. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
+Estado em 2026-12-27: **a GPU ainda não foi testada no aparelho** (só a tabela de tensões foi lida). O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
 com travas próprias para o troika. Sem `mali=N` ele não toca em nada.
 
 ## Device tree do troika contra o port do A50
@@ -12,11 +12,11 @@ com travas próprias para o troika. Sem `mali=N` ele não toca em nada.
 | Status do domínio | `gpu_pmu_status_reg_offset` 0x4064, máscara 0xF | igual |
 | Regulador `vdd_g3d` | S2MPU09 **BUCK5**, limites 500000 a 1200000 uV | BUCK5 (CTRL 0x20, OUT 0x21) |
 | Clocks da tabela DVFS (MHz) | 260, 338, 385, 455, 572, 683, 764, 839, 949, 1053 | o troika não muda o clock |
-| Tensão por clock | **não está no device tree** | o troika não muda a tensão |
+| Tensão por clock | não está no device tree; lida da fvmap do chip ([TABELA-DVFS.md](TABELA-DVFS.md)) | o troika não muda a tensão |
 | `gpu_default_voltage` | 800000 uV (margem `gpu_voltage_offset_margin` 37500 uV) | não usado |
 
 As tensões por clock vêm das tabelas ASV/fvmap de **cada chip**. As do A50 (`mali_mhz=683 mali_uv=750000`) são
-daquele exemplar: não usar no troika.
+daquele exemplar: não usar no troika. Neste chip, 683 MHz pede 700 mV e 260 MHz pede 581,25 mV.
 
 ## O que o driver faz no troika
 
@@ -76,7 +76,8 @@ Só avançar com o log do anterior em mãos.
 | 4 | `mali=6 mali_troika=1` | reset e liga os núcleos | teste 3 leu um G72 |
 | 5 | `mali=9 mali_troika=1` | dois jobs e o serviço para programas | teste 4 |
 
-No teste 2, esperar `ACPM: BUCK5 (vdd_g3d) as found: CTRL ..., OUT ... = ... mV`. No teste 3, `mali: 4: GPU_ID
+No teste 2, esperar `ACPM: BUCK5 (vdd_g3d) as found: CTRL ..., OUT ... = ... mV`. Comparar com a tabela: o OUT deve
+ser pelo menos a tensão do clock em que o teste 1 achou a PLL (260 MHz: 581,25 mV). Se for menor, **não** fazer o teste 3. No teste 3, `mali: 4: GPU_ID
 0x6221....`. No teste 5, `the GPU ran it` duas vezes.
 
 Se o teste 1 disser `off`, **parar** e revisar antes de usar `mali_troika=2`: ligar o domínio (PMU, SMC ao EL3,
@@ -89,5 +90,5 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: antes, ler a fvmap deste chip (tensões ASV) e conferir o BUCK5 do boot.
+- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); falta o BUCK5 do boot (teste 2) e mudar o driver.
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.
