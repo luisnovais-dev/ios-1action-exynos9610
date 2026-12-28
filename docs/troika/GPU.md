@@ -107,6 +107,6 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver, que já passaram.
+- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver.
 - Desenhar: depende do userspace (Mesa/panfrost no iOS).
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.
