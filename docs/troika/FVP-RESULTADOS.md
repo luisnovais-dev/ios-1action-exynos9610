@@ -15,3 +15,5 @@ Canais do PMIC e do DVFS utilizáveis, fvmap lida, `pid 1 exited`, máx. 40 °C.
 - O DVFS **responde** (`result 0`), mas `GET` de cpucl0, cpucl1 e g3d devolve **0 kHz**, antes e depois. A leitura
   de frequência ainda não serve. Causa não investigada.
 - Nada de frequência, tensão ou armazenamento foi alterado.
+
+No kernel atual do `main` esses argumentos do A50 não têm efeito: o mesmo teste é `troika_pm=4` ([FVP.md](FVP.md)).

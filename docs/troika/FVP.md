@@ -26,10 +26,11 @@ não. Sem ele, perguntar uma frequência trava o APM até o reboot (visto no A50
 ## Testar, em três passos
 
 Só pela RAM (`fastboot boot`), aparelho frio, na mão. Cada passo só depois do anterior limpo. O `mkimage.sh` junta o
-argumento dado aos da configuração; confira a linha `mkimage.sh: boot-args:`.
+argumento dado aos da configuração; confira a linha `mkimage.sh: boot-args:`. Dois núcleos deixam o loader vigiando.
 
     for n in 1 2 4; do
-        devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-pm$n.img troika_pm=$n
+        devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-pm$n.img \
+            cpus=2 bootcpu=2 psci_low=0xDA400000 troika_pm=$n
     done
 
 | Passo | Imagem | O que faz |
@@ -57,7 +58,17 @@ o bloqueio libera só o `attach` (nível 4) e o `GET` com o plugin anexado; escr
 `troika_pm_write=1`, que **não** se usa aqui. Subir clocks fica para depois de ver a [temperatura](TEMPERATURA.md)
 acompanhar a carga.
 
+## O que já se sabe do aparelho
+
+Com as imagens antigas (`acpm9610=1/6`, antes do `troika_pm`), o plugin foi copiado e anexado sem travar
+([FVP-RESULTADOS.md](FVP-RESULTADOS.md)). O `GET` do DVFS respondeu com **0 kHz** nos três domínios. Hipótese, não
+confirmada: o plugin só devolve uma frequência que alguém já pediu a ele (no A50, um `SET` sem o preparo do Linux
+também não muda nada). Então o `GET` não serve para ler a frequência atual; para isso, ler o PLL na CMU
+(`troika_pm=3`, [ENERGIA.md](ENERGIA.md)). O `troika_pm=4` ainda não rodou no aparelho.
+
 ## Testado no computador
+
+- Kernel do `main` compilado com o nível 4 e as três imagens geradas.
 
 - `core/tools/troika-pm-test.sh`: o bloqueio (attach só no nível 4, `GET` só com o plugin, escritas como antes) e o que
   cada nível lê.
