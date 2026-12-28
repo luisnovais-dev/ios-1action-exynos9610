@@ -27,12 +27,20 @@ confere que nada além deles ficou.
 
 ## Primeiro teste no aparelho (ainda não feito)
 
-`core/tools/metal/test-ramdisk.sh` acrescenta o driver, a biblioteca e o `m2v_test` a um ramdisk já pronto do port
-(`root-boot-gl.apfs`) e troca o `rc.jobs` por esse teste: autoteste da ponte, três kernels e um triângulo,
-conferidos contra a CPU. Testa o runtime sobre o PanVk, **não** o plug-in de Metal dos aplicativos.
+`core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
-Para os aplicativos ainda falta o `userland/build.sh METAL=vk` no Mac, que precisa do IPSW ([IMAGENS.md](IMAGENS.md)),
-e ele diz que `METAL=vk` e `GL=1` não cabem juntos nos 64 MB que o loader leva; a tela do troika usa o `GL=1`.
+- acrescenta o driver, a biblioteca e o `m2v_test`;
+- troca o executável do `HakiosMetal.bundle` pelo plug-in de Metal sobre Vulkan (`metal-wip/frontend/`). O volume de
+  sistema **não muda**: ele já aponta `/System/Library/Extensions/HakiosMetal.bundle` para o ramdisk (conferido no
+  `system.apfs`);
+- troca o `rc.jobs` por `m2v_test` (ponte: autoteste, três kernels e um triângulo, contra a CPU) e, depois, `metal_test`
+  (o que a API Metal da Apple faz com o plug-in).
+
+Iniciar com `metal=1`, que mostra o dispositivo só ao `metal_test`: o servidor de janelas não o usa e a tela segue no
+OpenGL ES. Metal nos aplicativos (`metal=2` e `metal=3`) só depois desse teste passar.
+
+A imagem comprimida com o `GL=1` e tudo isso deu 51 MB e o `mkimage.sh` aceitou: o limite de 64 MB, que o
+`userland/build.sh` cita contra juntar `METAL=vk` e `GL=1`, não impediu este caso.
 
 ## Compilar (macOS)
 
