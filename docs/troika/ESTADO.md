@@ -47,8 +47,8 @@ andamento, fora da `main`: energia, sensores e câmeras, áudio, CPU, Metal e Wi
 ## Continuar pelo MacBook
 
 1. Atualize o clone: `git pull` na `main`.
-2. Kernel e imagens `hello` se compilam no Mac ([BOOT.md](BOOT.md)). **As imagens do iOS só foram geradas no Linux
-   x86-64** ([IMAGENS.md](IMAGENS.md); no Mac só parte das etapas foi testada, [no macOS](IMAGENS.md#no-macos)); copie as prontas pela rede local. Elas têm o `ref_fnv` do aparelho: não publicar.
+2. Kernel e imagens `hello` se compilam no Mac ([BOOT.md](BOOT.md)). **As imagens do iOS que rodaram foram geradas no Linux
+   x86-64** ([IMAGENS.md](IMAGENS.md); desde 2026-12-28 também [no macOS](IMAGENS.md#no-macos), sem boot no aparelho); copie as prontas pela rede local. Elas têm o `ref_fnv` do aparelho: não publicar.
 3. Boot: `fastboot getvar current-slot` (deve ser `b`) e `fastboot boot xnu-troika-....img`.
 4. No Mac a porta é `/dev/cu.usbmodem*`: `cat /dev/cu.usbmodem*` para o log, `echo return > /dev/cu.usbmodem*` para
    reiniciar, e `python3 core/tools/usb-shot.py -n 3 -o tela.png` para capturar a tela.
