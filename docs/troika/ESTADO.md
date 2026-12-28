@@ -21,12 +21,12 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | O quê | Situação |
 |---|---|
 | Controle de brilho no iOS | não funciona: a imagem não liga o driver (`lcd_bl=3` e o conserto dos pinos estão fora da `main`) |
-| Ícone de carregando | leitura do cabo escrita (commit `d4b4d0b`, ainda fora da `main`), não testada |
+| Ícone de carregando | cabo conectado lido no aparelho (branch `claude/carga-s2mu106`, fora da `main`); ícone e puxar o cabo não testados |
 | `/var` persistente | hoje na RAM; exige gravar `userdata` (apaga os dados do Android) e consertar o instalador |
 | GPU com clock variável | não existe; [o que falta](GPU-DVFS.md); `mali_climb` só compila |
 | Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
-| Carga e USB-PD | o kernel não controla a carga |
+| Carga e USB-PD | o kernel não controla a carga; a temperatura da bateria não é vigiada ([detalhes](CARGA.md)) |
 | Parada por temperatura (85 °C) | nunca exercitada |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
 | Modem | última etapa |
