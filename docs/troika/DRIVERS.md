@@ -15,7 +15,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Memória RAM (4 GB) | mapa próprio | | `xnuloader/loader.c` | o XNU usa só 2 GB ([log](logs/2026-12-27-primeiro-hello-console.log)); o resto exige mudar o pmap ([CONTINUAR.md](CONTINUAR.md)) | P1 |
 | UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | leitura e autoteste de escrita no aparelho ([UFS.md](UFS.md)); falta montar volumes e medir | P0 |
 | Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), visto no aparelho pelo kernel ([TECLAS.md](TECLAS.md)) | P1 |
-| Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`: lê e publica em `/dev/hakios-touch` no aparelho ([TOQUE-TESTE.md](TOQUE-TESTE.md)). Falta o arraste no barramento rápido e o iOS receber | P1 |
+| Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`: lê e publica em `/dev/hakios-touch` no aparelho ([TOQUE-TESTE.md](TOQUE-TESTE.md)). Arraste no barramento rápido verificado; faltam os 8% de checksum errado e o iOS receber | P1 |
 | GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | testes 1 a 5 passaram: passo 9 de 9, dois jobs a 260 MHz ([GPU.md](GPU.md)). Pendente: desenhar (precisa do iOS) e subir o clock | P1 |
 | PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c`, `.troika_pm.c` | leitura (`troika_pm=N`) testada no aparelho ([ENERGIA.md](ENERGIA.md)) | P1 |
 | Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | anexa no aparelho; `GET` devolve 0 kHz ([FVP.md](FVP.md)) | P1 |
