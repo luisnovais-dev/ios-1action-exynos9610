@@ -27,10 +27,13 @@ não. Sem ele, perguntar uma frequência trava o APM até o reboot (visto no A50
 Só pela RAM (`fastboot boot`), aparelho frio. Dar argumentos ao `mkimage.sh` substitui os do `.config`, por isso
 a linha inteira:
 
+Dois núcleos (já testados no aparelho, [PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)) para o loader ficar no núcleo 0
+vigiando: se o kernel travar, ele mostra o log (`THE KERNEL HUNG`). Um APM morto não trava o kernel por si só.
+
 **1. Só leitura** (nenhum pedido ao APM):
 
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-acpm1.img \
-        cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2 acpm_soc=9610 acpm9610=1
+        cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5 exynos_keys=2 acpm_soc=9610 acpm9610=1
 
 Ler o log pelo TWRP ([BOOT.md](BOOT.md)), `grep acpm`. Esperado: `acpm: firmware "..." built "..."`, as linhas
 `acpm: channel N`, `the PMIC's channel usable, DVFS's usable` e os níveis `acpm: fvmap: ...`. Se aparecer
@@ -39,7 +42,7 @@ Ler o log pelo TWRP ([BOOT.md](BOOT.md)), `grep acpm`. Esperado: `acpm: firmware
 **2. Carregar e anexar o plugin**, só depois do passo 1 limpo:
 
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-fvp.img \
-        cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2 acpm_soc=9610 acpm9610=6
+        cpus=2 bootcpu=2 psci_low=0xDA400000 tmu9610=3 tmu_log=5 exynos_keys=2 acpm_soc=9610 acpm9610=6
 
 Este passo escreve: copia o plugin para a SRAM do APM, manda o `attach` e toca a campainha do mailbox. Não grava
 nada no armazenamento, e não muda frequência nem tensão.
