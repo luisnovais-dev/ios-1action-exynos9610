@@ -23,7 +23,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | Medidor de bateria | S2MU106, 0x3B em i2c 0x13830000 | SM5713 | `drivers/power/hakios.battery.c/.cpp` | `hakios.s2mu106.c` (só leitura) respondeu no aparelho ([log](logs/2026-12-28-04-bateria-console.log)); ligado por padrão (`s2mu106=1`); não comparado com o Android ([BATERIA.md](BATERIA.md)) | P1 |
 | Carga, USB-PD/MUIC | S2MU106 + S2MCS02 | SM5713 | nenhum | escrever | P2 |
 | Flip sem tearing | DPU vídeo | comando com TE | `drivers/gpu/hakios.exynos_dpu.c` | adaptado; a sonda passou no aparelho ([log](logs/2026-12-28-14-brilho1-console.log)); flip com algo desenhando não testado ([FLIP.md](FLIP.md)) | P2 |
-| Brilho | I2C 0x36 em 0x11D10000 | DCS | `drivers/gpu/hakios.backlight.cpp` (interface) | `hakios.lm36923.c` funciona no aparelho (`lcd_bl=3`, [BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) | P2 |
+| Brilho | I2C 0x36 em 0x11D10000 | DCS | `drivers/gpu/hakios.backlight.cpp` (interface) | `hakios.lm36923.c` funciona no aparelho, também pelo controle do iOS (`lcd_bl=3`, [BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) | P2 |
 | Wi-Fi / Bluetooth | SCSC | igual | `drivers/wifi/`, `drivers/bluetooth/` | chip e serviço WLAN iniciam (`scsc=3`, [WIFI-BT.md](WIFI-BT.md)); varredura, conexão e Bluetooth não testados | P2 |
 | Áudio SoC | ABOX 0x14A50000 | igual | `drivers/audio/hakios.exynos_abox.c` | adaptar rotas | P2 |
 | Alto-falante | CS35L41 (SPI) | TFA9872 | só o barramento SPI | escrever, com limite de ganho | P2 |

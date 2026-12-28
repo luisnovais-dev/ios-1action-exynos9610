@@ -11,16 +11,16 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Tela pela GPU (Mesa/Panfrost, `mali=9 mali_troika=1`) ou por software | GPU fixa em 260 MHz; fluidez não medida |
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
+| Controle de brilho do iOS | `lcd_bl=3`, imagem `ios3-7n-toque-brilho`; o usuário viu a tela escurecer e clarear ([detalhes](BRILHO-RESULTADOS.md)) |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
-| UFS (leitura e autoteste de escrita), temperatura, brilho (`lcd_bl=3`), início do chip Wi-Fi | fora do iOS ([DRIVERS.md](DRIVERS.md)) |
+| UFS (leitura e autoteste de escrita), temperatura, início do chip Wi-Fi | fora do iOS ([DRIVERS.md](DRIVERS.md)) |
 
 ## Pendente
 
 | O quê | Situação |
 |---|---|
-| Controle de brilho no iOS | não funciona: a imagem não liga o driver (`lcd_bl=3` e o conserto dos pinos estão fora da `main`) |
 | Ícone de carregando | leitura do cabo escrita (commit `d4b4d0b`, ainda fora da `main`), não testada |
 | `/var` persistente | hoje na RAM; exige gravar `userdata` (apaga os dados do Android) e consertar o instalador |
 | GPU com clock variável | não existe; [o que falta](GPU-DVFS.md); `mali_climb` só compila |
