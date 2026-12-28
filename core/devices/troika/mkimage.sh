@@ -38,6 +38,11 @@ ARGS=$(python3 tools/hakios-config.py args --with "$*")
 # ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not
 # added beside them): docs/troika/UFS.md
 case " $ARGS " in *" ufs_native_ro="*) ;; *) ARGS="ufs_native_ro=1 $ARGS" ;; esac
+# the temperature guard in every run, also with boot-arguments given by hand (they replace the defconfig's): nothing here
+# slows the clocks (docs/troika/TEMPERATURA.md). A tmu9610= or tmu_stop= given is kept.
+for a in tmu9610=3 tmu_stop=85; do
+	case " $ARGS " in *" ${a%%=*}="*) ;; *) ARGS="$a $ARGS" ;; esac
+done
 ARGS="-v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 $ARGS"
 P=$(mktemp "${TMPDIR:-/tmp}/troika-payload.XXXXXX")
 trap 'rm -f "$P"' EXIT
