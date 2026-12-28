@@ -47,6 +47,9 @@ void gic_v3_irq_signal(uint32_t phys_id);
  * boot-arg cpus=N's to say (ml_parse_cpu_topology()); with one, nothing of
  * that is used.
  */
+extern "C" void psci_smp_sleep_boot_cpu(void);
+extern "C" uint64_t hakios_slept_us;
+
 class GenericARMCPU : public IOCPU
 {
 	OSDeclareDefaultStructors(GenericARMCPU);
@@ -147,7 +150,10 @@ GenericARMCPU::quiesceCPU(void)
 	if (getCPUNumber() != (UInt32)master_cpu) {
 		setCPUState(kIOCPUStateStopped);
 		psci_smp_cpu_off();
+		return;
 	}
+	/* the boot processor comes here only for the system's sleep, last (patch 1525) */
+	psci_smp_sleep_boot_cpu();
 }
 
 kern_return_t
@@ -159,9 +165,11 @@ GenericARMCPU::startCPU(vm_offset_t start_paddr, vm_offset_t arg_paddr)
 void
 GenericARMCPU::haltCPU(void)
 {
-	if (getCPUNumber() != (UInt32)master_cpu) {
-		processor_exit(machProcessor);
-	}
+	/*
+	 * IOCPUSleepKernel(), for each processor, the boot one last: it leaves through cpu_sleep() like the others
+	 * (quiesceCPU()), and on waking this call returns. Without that for the boot one the "sleep" ended at once.
+	 */
+	processor_exit(machProcessor);
 }
 
 void
@@ -359,7 +367,8 @@ GenericARMPE::getGMTTimeOfDay(void)
 		return 0;
 	}
 	clock_get_system_microtime(&secs, &usecs);
-	return gBootEpoch + (long) secs;
+	/* (the system clock stops while it sleeps: psci_smp_sleep_boot_cpu() counts the time asleep) */
+	return gBootEpoch + (long) secs + (long)(hakios_slept_us / 1000000);
 }
 
 void

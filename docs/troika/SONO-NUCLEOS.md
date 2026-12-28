@@ -1,6 +1,6 @@
 # Desligar os núcleos ao dormir: onde falha e o que trazer
 
-Escrito em 2026-12-28, **só com leitura de código**. Nada mudado no kernel, nada testado.
+Escrito em 2026-12-28. O sono está **portado e compila; nada foi testado no aparelho**.
 
 ## Onde estamos
 O sono do sistema está **recusado de propósito**: `gSleepDisabledFlag = 1` em `IOPMrootDomain.cpp` (patch do HakiOS,
@@ -20,32 +20,33 @@ núcleo. O núcleo de boot, no `haltCPU`, não faz nada: o "sono" volta na hora,
 Numa versão anterior desta página estava que o IOKit não via os núcleos rodando. **Estava errado**: aqui
 `ml_processor_register()` não liga o núcleo; quem liga é o `run()`, depois.
 
-## O que falta: o núcleo de boot dormir
-[oosexgang/hakios-xnu-kernel](https://github.com/oosexgang/hakios-xnu-kernel) (commit `af2c289`) tem isso, e o
-`Documentation/drivers.md` deles relata sete sonos seguidos num aparelho (deles, não o nosso).
-[ios-hyper](https://github.com/melvincarroz/ios-hyper) e `hakios-sm7325` não trazem, pelo que li, o laço de sono.
-`psci_smp_sleep_boot_cpu()` deles espera os outros desligarem (`AFFINITY_INFO`), fica em `WFI`, olha o power e o
-relógio 10 vezes por segundo e acorda por `arm_init_cpu()`. Eles também chamam `ml_cpu_init_completed()` quando todos
-os núcleos sobem, o que nós não fazemos (muda a política do escalonador; medir antes e depois).
+## O que o patch 1525 faz agora (`syssleep=1`)
+Portado de [oosexgang/hakios-xnu-kernel](https://github.com/oosexgang/hakios-xnu-kernel) (commit `af2c289`,
+`arch/arm64/kernel/psci_smp.c`, APSL 2.0), cujo `Documentation/drivers.md` relata sete sonos seguidos num aparelho
+deles.
 
-Não usa `SYSTEM_SUSPEND` nem `CPU_SUSPEND` do firmware: só `CPU_OFF`, `CPU_ON` (que já liga nossos núcleos no boot) e
-`WFI`. `CPU_OFF` no EL3 da Motorola nunca foi exercitado num sono.
+1. Os núcleos secundários saem por `CPU_OFF`.
+2. O de boot agora também passa por `processor_exit()` (antes o "sono" acabava na hora) e fica em `WFI`, só com o timer
+   dele passando pela máscara do GIC (**GICv2** aqui; o laço deles é GICv3).
+3. 10 vezes por segundo lê o power (`gpa1-7`, só depois de o ver solto) e, a cada 10 s, alimenta o watchdog e o
+   heartbeat do loader.
+4. Acorda por power, por `sleep_wake_after=SEGUNDOS` ou a pedido do loader; volta por `arm_init_cpu()`. O aperto que
+   acordou vai para o iOS, para a tela acender. A hora do dia soma o tempo dormido.
 
-## O que o troika pede além disso
-- **GICv2.** O laço deles usa registradores `ICC_*` (GICv3). Aqui é preciso a variante por `GICC_*`; o
-  `gic_v3_irq.c` já atende os dois no resto.
-- **Power.** Dormindo não há threads: o laço precisa ler o pino `gpa1-7` direto ([TECLAS.md](TECLAS.md)).
-- **Loader no núcleo 0** (`bootcpu=4`): conferir quem vigia e o que ele faz com o núcleo de boot dormindo.
-- **Fim por tempo e watchdog** (`loader_return_after`): têm de continuar valendo no laço.
-- **Tela, USB, UFS:** o que cada um faz ao dormir e acordar não foi examinado.
+Não usa `SYSTEM_SUSPEND` nem `CPU_SUSPEND` do firmware. Eles precisam de `ml_cpu_init_completed()`; no nosso XNU
+(8796) não achei essa exigência, e não a chamo.
 
-## Testar e seguir
-1. No aparelho: `syssleep=1 cpus=2`, bloquear e ver no log os núcleos saírem e voltarem (`psci: cpu 1 ... stage`). Sem o
-   passo 2 o sistema acorda na hora e o `powerd` pode pedir sono de novo, em laço: é só um teste.
-2. Portar o laço do núcleo de boot, com `sleep_wake_after=10` (acorda sozinho).
-3. Power como fonte de acordar; depois 7 núcleos. O `troika_cpu` prende threads a cada núcleo: pausar no sono.
+## O que se sabe que falta
+- **Alarmes e acordar agendado** (`powerd`): não acordam o aparelho.
+- **Threads param**: a proteção térmica (`tmu_stop`) e o que os drivers vigiam (carga) não rodam durante o sono.
+- **`loader_return_after`** não conta o tempo dormido.
+- **Tela, USB, UFS:** nenhum driver é avisado do sono; o que acontece com cada um ao acordar não se sabe.
+- `CPU_OFF` no EL3 da Motorola e a volta nunca foram vistos no aparelho.
+
+## Testar
+`fastboot boot`, com alguém junto, argumentos `syssleep=1 cpus=2 sleep_wake_after=15 loader_return_after=600`. Bloquear e
+seguir no log as linhas `hakios: sleep:`. Depois: acordar pelo power; depois 7 núcleos. O `troika_cpu` prende threads a
+cada núcleo: conferir se atrapalha.
 
 A economia ao dormir assim não é conhecida: os núcleos desligados deixam de gastar, mas memória e tela (DECON) seguem
 como estão.
-
-Licença: os arquivos deles em `arch/arm64/kernel/` são APSL 2.0 (`NOTICE.md`), a mesma do XNU. Ao portar, dar o crédito.

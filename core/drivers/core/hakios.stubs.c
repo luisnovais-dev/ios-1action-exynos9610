@@ -102,6 +102,10 @@ void hakios_buttons_init(void) {}
 #endif
 #ifndef HAKIOS_EXYNOS_KEYS
 void hakios_exynos_keys_init(void) {}
+int hakios_keys_power_down(void);
+int hakios_keys_power_down(void) { return -1; }
+void hakios_keys_woke(void);
+void hakios_keys_woke(void) {}
 #endif
 #ifndef HAKIOS_S6SY761
 void hakios_s6sy761_init(void) {}
