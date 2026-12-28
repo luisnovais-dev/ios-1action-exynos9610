@@ -93,7 +93,7 @@ temp_reg(unsigned s)
 static unsigned
 temp_shift(unsigned s)
 {
-	return s < 2 ? s * 16 : ((s - 2) % 3) * 9;
+	return s < 2 ? s * 9 : ((s - 2) % 3) * 9;       /* 9-bit fields, as tmu_temp_shift() of the S9's */
 }
 
 /* a code in millidegrees: two points (25 and 85) or one (the code at 25 degrees) */
