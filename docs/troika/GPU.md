@@ -1,6 +1,6 @@
 # GPU do troika (Mali-G72): estado e primeiro teste
 
-Estado em 2026-12-27: **testes 1 a 3 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)): Mali-G72 r0p1 com 3 núcleos; nada foi escrito na GPU ainda. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
+Estado em 2026-12-27: **os testes 1 a 5 passaram** ([GPU-RESULTADOS.md](GPU-RESULTADOS.md)): Mali-G72 r0p1 com 3 núcleos, passo 9 de 9 e dois jobs executados, a 260 MHz. Desenhar de verdade ainda não foi provado. O driver é o do A50 (`core/drivers/gpu/hakios.mali.c/.cpp`),
 com travas próprias para o troika. Sem `mali=N` ele não toca em nada.
 
 ## Device tree do troika contra o port do A50
@@ -107,5 +107,6 @@ na tensão do boot travou o SoC. A recuperação é segurar o power; nada é gra
 
 ## Pendências
 
-- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver, depois dos testes 4 e 5.
+- Subir o clock: a fvmap já foi lida ([TABELA-DVFS.md](TABELA-DVFS.md)); o BUCK5 do boot é 581,25 mV (teste 2); falta mudar o driver, que já passaram.
+- Desenhar: depende do userspace (Mesa/panfrost no iOS).
 - O desligamento do domínio usa offsets do PMU do 9810 também quando `mali_soc=9610` no A50.
