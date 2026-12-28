@@ -1,6 +1,7 @@
 # UFS no troika
 
-Estado em 2026-12-27: compilado e testado só no computador. **Nada disto rodou no aparelho.**
+Estado em 2026-12-27: **leitura e autoteste de escrita passaram no aparelho** (resultados no fim). O texto antes deles é o
+roteiro escrito para os testes.
 
 O troika não tem UEFI, então não há serviço de blocos do loader: o kernel usa o próprio driver
 (`core/drivers/storage/hakios.ufshc.c` e `hakios.ufs.c`), com `ufs_native=4 ufs_native_soc=exynos9610`, o mesmo

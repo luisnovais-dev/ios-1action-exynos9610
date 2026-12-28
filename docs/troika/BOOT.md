@@ -92,8 +92,8 @@ aparelho reiniciar sozinho, segure volume- para cair no fastboot e então:
 Se o aparelho já tiver iniciado o Android, não reinicie: leia ali mesmo com
 `adb shell su -c 'cat /sys/fs/pstore/console-ramoops-0'`.
 
-**Não confirmado:** que o bootloader da Motorola preserve essa RAM no reinício. Segurar o power (depois de um
-travamento) pode apagá-la. Sem `console-ramoops-0` com texto do shim, a tela continua sendo o registro.
+**Confirmado:** essa RAM sobrevive ao SWRESET ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)). Segurar o power (depois de um
+travamento) pode apagá-la; isso não foi testado. Sem `console-ramoops-0` com texto do shim, a tela continua sendo o registro.
 
 ## O que o port mudou para o troika
 
@@ -138,7 +138,7 @@ liga o núcleo 3, e o loader fica no núcleo 0 vigiando:
     fastboot boot xnu-troika-smp.img
 
 `psci_low`: o EL3 do 9610 guarda só 32 bits da entrada do `CPU_ON` e o XNU fica acima de 4 GB; o núcleo entra por um
-trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50; no troika ainda não foi testado.
+trampolim em 0xDA400000 (RAM livre no device tree do troika). É o valor do A50, confirmado no troika.
 
 | Na tela | Significado |
 |---|---|

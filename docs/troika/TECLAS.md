@@ -1,7 +1,7 @@
 # Teclas: primeiro teste no aparelho
 
 Driver: `core/drivers/input/hakios.exynos_keys.c`, com `exynos_keys=2` (o mesmo do A50). Em 2026-12-27 o kernel do
-troika compilou com ele. **Nada disso rodou no aparelho.** O driver só lê os registradores: não muda nenhum pino.
+troika compilou com ele. **Testado no aparelho: as três teclas funcionam** (no fim). O driver só lê os registradores: não muda nenhum pino.
 
 | Tecla | Pino | Registrador |
 |---|---|---|

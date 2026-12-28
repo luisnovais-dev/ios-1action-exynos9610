@@ -1,6 +1,7 @@
 # Instalação do port no Motorola One Action (troika)
 
-Estado em 2026-12-27: **nada foi compilado, iniciado nem gravado.** Os scripts foram testados só com
+Estado em 2026-12-27: o port já inicia pela RAM ([PRIMEIRO-BOOT.md](PRIMEIRO-BOOT.md)), mas **este instalador nunca
+gravou nada no aparelho**; dele só `check-twrp` (leitura) rodou lá. Os scripts foram testados só com
 adb/fastboot de mentira (`installer/troika/tests/run-tests.sh`). Tudo marcado **A VERIFICAR** depende do
 aparelho ou de código que ainda não existe.
 
@@ -8,10 +9,10 @@ O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galax
 
 ## O que falta antes do primeiro uso (código)
 
-O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md](BOOT.md), ainda não rodado no
-aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); faltam o teste delas no aparelho e o painel. A tabela é o levantamento anterior.
+O shim, o loader e o empacotamento do troika existem e rodaram no aparelho ([BOOT.md](BOOT.md)); as listas de proteção
+do armazenamento foram corrigidas e testadas lá ([UFS.md](UFS.md)). A tabela é o levantamento anterior a isso.
 
-Sem isto não há imagem do troika para instalar:
+Levantamento (antes dos testes):
 
 | Onde | O quê |
 |---|---|
