@@ -1,7 +1,11 @@
 # Widgets Weather e Calendar em branco
 
 No primeiro boot com tela (`xnu-troika-ios2`, 1 núcleo, sem GPU nem rede, `/var` na RAM) os dois widgets apareceram
-como retângulos brancos, numa foto. **A causa ainda não está provada.** O log fica fora do git.
+como retângulos brancos, numa foto. O log fica fora do git.
+
+**Depois, com 7 núcleos (`ios2-7n`), os dois desenharam** (foto): o Weather com "No weather data", o Calendar com o dia e
+"No events". Isso bate com a hipótese 1 (ainda não tinham sido entregues com um núcleo). O log dessa execução cobre só
+8 segundos e não confirma nem desmente; a investigação fica encerrada.
 
 ## O que o log mostra
 

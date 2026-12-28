@@ -69,17 +69,12 @@ temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do si
 
 ## GPU
 
-Estas imagens não têm Mesa. O driver da GPU está no branch `claude/friendly-nash-516397` (ainda fora da `main`,
-nada testado no aparelho); o `docs/troika/GPU.md` desse branch tem os testes, de `mali=1` a `mali=9`.
-
-`GL=1` põe o Mesa no `root.apfs`, que vai dentro da imagem de boot. O `system.apfs` só tem links para
-`/redwood`, então ligar a GPU não deve exigir regravar `system_b` (**A VERIFICAR**). Só vale gerar com `GL=1`
-depois de `mali=9` passar no aparelho:
+`GL=1` (Mesa 25.0.7, panfrost) entra só no `root.apfs`, que vai na imagem de boot. O `system.apfs` **não muda** (mesmo
+SHA-256 depois do build). O `mk-mesa.sh` baixa o Mesa (46,8 MB, SHA-256 conferido) e, sem um ambiente Python pronto,
+instala `mako`, `pyyaml` e `packaging` do PyPI; aqui eles já existiam (`venv --system-site-packages`). O
+`install_name_tool` é o do theos. Roteiro e testes da GPU: [GPU.md](GPU.md).
 
     LDID=... ALONE=1 RC=rc.launchd REST=1 GL=1 userland/build.sh
-
-Isso chama `tools/mk-mesa.sh`, que baixa e compila o Mesa. Depois, conferir que o kernel (shim incluído) mais o
-`root.apfs` ficam abaixo de 63,5 MiB.
 
 ## Tela 1080x2520
 
@@ -170,6 +165,22 @@ Riscos a mais do que com um núcleo ([SMP.md](SMP.md)):
 - Com 8 não há vigia: se travar, só o power, e o log no ramoops pode se perder.
 
 Widgets em branco no primeiro boot: [WIDGETS.md](WIDGETS.md).
+
+## Imagens `ios3`: texto sobre a tela, bateria e GPU
+
+No boot de 7 núcleos apareceram linhas do `launchd` desenhadas sobre a tela inicial: com `-v`, o console de texto
+continua desenhando depois que o iOS assume (o modo gráfico sozinho não o desliga). O `MiniIOMobileFramebuffer` agora
+solta a tela no primeiro quadro, sem cortar a saída do log. As duas imagens levam isso e o `s2mu106=1` (commit
+`aeee23b`), com 7 núcleos e `restart_to=fastboot`. **Nenhuma foi iniciada.**
+
+| Arquivo em `imagens-troika/` | SHA-256 |
+|---|---|
+| `xnu-troika-ios3-7n.img` (32 030 720 bytes) | `c03caa5b6da85ef2ee02c0f76298c741b4a0fc3e82a10c3bf2cbc4a6d4816dc4` |
+| `xnu-troika-ios3-7n-gl.img` (39 788 544 bytes), com `mali=9 mali_troika=1` | `dea6b929b40b249ffab9b71939ed6ec4fec5c1b2c9cf12743ff7d20b6c24f48c` |
+
+Testar a sem GPU primeiro. Riscos da GPU: nunca desenhou neste aparelho (só dois jobs de teste, com um núcleo); se o
+desenho falhar, a tela pode ficar preta. O clock fica em 260 MHz, sem redução por temperatura. Toque (`himax`) fora, de
+propósito, para não misturar causas.
 
 ## Imagem de boot do iOS
 
