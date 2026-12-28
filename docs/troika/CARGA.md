@@ -7,6 +7,46 @@ Fontes: `s2mu106_charger.c`, `s2mcs02_charger.c`, `s2mu00x_battery.c` e os devic
 do kernel da Motorola ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), `twelve`), lidos e não
 copiados. **Os valores são os da árvore publicada; falta conferir com o device tree do próprio aparelho.**
 
+## Situação (28/12)
+
+**Visto no aparelho** (um boot pela RAM, cabo num computador, imagem SHA-256
+`e645656b0f4e537cbee5afc23657c44353f10780cfbff36c1378bde7d8417c6d`,
+[log](logs/2026-12-28-cabo-carregador.log)):
+
+| O que | Valor | Leitura |
+|---|---|---|
+| cabo | 0x0E=0x05, MUIC 0x4E=0x03 | conectado, fonte boa |
+| estado | 0x0E bits 7:5 = 0, 0x0F=0x02 | não carrega; fim de carga (o driver diz `full`) |
+| bateria | 86,46%, 4198 mV, -9 mA | nível cru do medidor |
+| tensão final (0x1D=0x3C) | 4200 mV | abaixo dos 4400 mV da árvore da Motorola |
+| limite de entrada (0x19=0x2E) | 1200 mA | acima dos 500 mA que a Motorola usa em porta de computador |
+| carga rápida (0x1F=0x17) | 1200 mA | se o campo for o byte inteiro (não conferido) |
+| S2MCS02 | não respondeu em 0x07 | motivo desconhecido |
+
+**Só compila ou não testado:** o ícone de carga no iOS (a captura de tela foi feita ainda no logo), puxar e recolocar o
+cabo, carregador de parede.
+
+## Temperatura da bateria: nada é garantido
+
+- O kernel **não lê o termistor** da célula. A fonte de energia não publica a temperatura da bateria.
+- A imagem do troika usa `hakios.a50_tmu.c`, que só olha o SoC. O `tmu_batt_stop` é de `hakios.exynos_tmu.c`, que
+  não entra neste kernel: **não há parada por bateria quente**.
+- O que o S2MU106 e o S2MCS02 fazem sozinhos com a bateria fora da faixa **não se sabe**. No kernel da Motorola a
+  redução por temperatura está na árvore de dados da bateria, lida por software; não conte com o chip.
+- Um vigia em software não roda com o aparelho dormindo.
+
+Enquanto isso não for resolvido, não deixar o aparelho carregando no iOS sem alguém por perto. Encerrar o iOS não
+garante que a carga pare.
+
+## Investigação pendente (quando o usuário pedir)
+
+1. **Quem define os valores do carregador** (os 4200 mV, os 1200 mA). Nosso kernel não escreve neles. Falta saber se é
+   o bootloader, o padrão do chip ou o que o último Android deixou, e se os 4200 mV explicam o `full` com 86%.
+   Comparar a leitura depois de desligar por completo, depois do Android, no computador e na parede.
+2. **O que o hardware faz sozinho se a bateria esquentar**, com o watchdog sem ser limpo e com o aparelho dormindo.
+3. **Ler o termistor** (ADC do SoC, canal 1, só leitura) e reagir: avisar acima de 45 °C, encerrar aos 60 °C.
+4. **Reduzir ou cortar a carga** escrevendo no carregador, só com o OK do usuário e os limites ditos antes.
+
 ## As peças
 | Peça | Onde | Papel |
 |---|---|---|
@@ -40,7 +80,7 @@ No S2MCS02: 0x52 corrente de carga, 0x61 limite de entrada, 0x60 liga o carregad
 | faixas intermediárias | 0 a 15 °C: corrente reduzida; acima de 45 °C: reduzida e 4200 mV |
 
 ## Proposta, em etapas
-1. **Só leitura (feito no código, não testado):** despejar 0x0E a 0x25 do carregador e os principais do S2MCS02 para
+1. **Só leitura (testado no cabo de computador; falta a parede e o S2MCS02):** despejar 0x0E a 0x25 do carregador e os principais do S2MCS02 para
    saber o que o bootloader deixa configurado, no cabo do computador e na parede.
 2. **Temperatura da célula:** ler o termistor no ADC. Sem isso não há proteção térmica nossa.
 3. **Primeira escrita (pede OK):** só o limite de entrada (0x19), no máximo 500 mA em porta de computador e 1500 mA em
