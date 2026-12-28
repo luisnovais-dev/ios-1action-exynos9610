@@ -95,6 +95,38 @@ A escala é separada em cada eixo: 0,96 na largura e 1,034 na altura. A imagem e
    `drawLayer`, e o toque precisa usar o mesmo retângulo.
 3. Perfil nativo 1080x2520: mudar `nativeArtworkIdentity` no kernel e `display_native.c`. É o mais trabalhoso.
 
+## Primeiro boot do iOS com log por USB
+
+Gerada em 2026-12-28 com o código de `7e075de`. **Nunca foi iniciada.**
+
+`imagens-troika/xnu-troika-ios-usb.img` (32 047 104 bytes), SHA-256
+`1ca2528f50e24b2c2cc411d71e256176c75c109788b7d365887fd6908e38c0d3`.
+
+Os argumentos são os da seção abaixo mais `usb_gadget=5` (o `-r` é o mesmo `root-boot.apfs`; só o kernel é novo).
+Com o que o loader põe na frente, são uns 420 dos 607 caracteres. `system.apfs` **não muda** (SHA-256
+`6c128db59359f1f642a79af987f4b4884afd880891d7c1deecb46a87b990a5f9`): de `ed7015c` a `7e075de`, em `userland/` só
+entrou `src/ufs_test.c`, que o `build.sh` não usa.
+
+Os boot-args `unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1` (guia Open Mapple) **não
+entraram**:
+
+- `unentitled_ios_sim_launch`: no XNU só existe em kernel de macOS `DEVELOPMENT` (`kern_exec.c`); não está neste
+  binário.
+- `launchd_unsecure_cache`: o texto não aparece no `launchd` nem no `dyld` do 16.5 usado, e o nosso volume não leva
+  `xpc/launchd.plist`.
+- `ignition_level`: o `dyld` o lê (libignition, que monta os cryptexes). Aqui quem monta os cryptexes é o `init`,
+  e mudar o nível é um segundo experimento. **Não testado** com nem sem.
+
+No Linux, deixe rodando antes do `fastboot boot` (no Mac, o laço de [USB.md](USB.md)):
+
+    while :; do [ -e /dev/ttyACM0 ] && sudo sh -c 'stty -F /dev/ttyACM0 raw -echo; cat /dev/ttyACM0' | tee -a ios.log; sleep 0.2; done
+
+Quando a porta aparecer, `echo log | sudo tee /dev/ttyACM0` (noutro terminal) pede o log desde o começo.
+
+Atenção ao slot: com `_b` ativo e `system_b` regravado, o Android do slot b não existe mais. Depois dos 600 s o
+aparelho reinicia e tenta esse slot. Entre no bootloader (ou troque o slot, se o outro tiver um Android) antes de
+contar com o sistema.
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
