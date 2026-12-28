@@ -364,6 +364,7 @@ PRESS_POWER	arg	press_power	Touch and buttons	k	hakios.buttons.c	a short press o
 PRESS_POWER_MS	arg	press_power_ms	Touch and buttons	k	hakios.buttons.c	
 PRIVS	arg	privs	Security stand-ins	k	kern_minimac.c	
 PSCI_LOW	arg	psci_low	User space	k	1520-a50-exynos9610.patch	
+RAM_BANKS	arg	ram_banks	Loader	l	loader.c	the free RAM outside XNU's window is claimed from UEFI and given to the kernel too (docs/troika/RAM.md)
 RD	arg	rd	CPU, memory and boot	kl	(patch),1100-virtio-pci-transport.patch,loader.c	
 REC_MB	arg	rec_mb	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 REC_RING	arg	rec_ring	GPU and display	k	MiniIOMobileFramebuffer.cpp	
