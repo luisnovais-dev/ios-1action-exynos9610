@@ -33,9 +33,9 @@ diff --git a/iokit/Kernel/MiniIOMobileFramebuffer.cpp b/iokit/Kernel/MiniIOMobil
  		if (surfaces[layer] != NULL && !MiniIOSurfaceDrawn(surfaces[layer], SWAP_GPU_MS)) {
  			IOLog("MiniIOMobileFramebuffer: swap %u: the GPU is not done with surface %u after %u ms; shown as it is\n",
  			    swapWord(swap, SWAP_ID), swapWord(swap, SWAP_SURFACE(layer)), SWAP_GPU_MS);
-@@ -1273,6 +1284,14 @@
- 				fGraphics = true;
- 				PE_initialize_console(NULL, kPEGraphicsMode);
+@@ -1280,6 +1291,14 @@
+ 				PE_initialize_console(NULL, kPEReleaseScreen);
+ 				disableConsoleOutput = 0;
  			}
 +			/*
 +			 * SCGPU: the frame in this surface went from the GPU straight to the app's window
