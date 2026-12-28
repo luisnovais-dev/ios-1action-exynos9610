@@ -2,7 +2,8 @@
 
 Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610. Driver:
 `core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
-iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)); redes e Bluetooth não foram testados.
+iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
+Conexão e Bluetooth não foram testados.
 
 ## O que difere do A50
 
@@ -138,19 +139,31 @@ canais só escutando. Os `.hcf` vêm do `vendor`. Na `hello` não há `scsc_coun
 sem país e o endereço é o de diagnóstico, o que não impede escutar. **O log traz nomes e endereços das redes
 vizinhas: não publicar sem apagá-los.**
 
+**Passou no aparelho** (2026-12-28, [trecho do log, sem nomes nem endereços](logs/2026-12-28-wifi5-varredura.log)):
+`MLME_ADD_VIF_CFM result 0`, `MLME_ADD_SCAN_CFM result 0`, três redes (canais 6 e 11, -56 a -66 dBm) e
+`MLME_SCAN_DONE_IND`. O log saiu ao vivo pela USB no Mac (`usb_gadget=5`, [USB.md](USB.md#ler-no-mac)) e o aparelho
+voltou sozinho ao fastboot (`restart_to=fastboot`). A imagem `hello` termina no pânico `initproc failed to start`, como
+nos testes anteriores.
+
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-scsc5.img \
+        cpus=1 tmu9610=3 tmu_log=5 usb_gadget=5 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR \
+        scsc_conf=leman_s620_troika_dualfem scsc=5 restart_to=fastboot
+
+No macOS, o `debugfs` que o script de extração usa vem de `brew install e2fsprogs` (em
+`/opt/homebrew/opt/e2fsprogs/sbin`, fora do `PATH`).
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
 |---|---|
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
-| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
+| `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, o iOS já iniciou de `system_b` ([IOS-BOOT.md](IOS-BOOT.md)), mas com `/var` na RAM e sem toque; o Wi-Fi nele não foi testado |
 | `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
-- **Rodar o quinto teste** (`scsc=5`) e anotar o resultado.
 - **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS**, que já inicia, mas não foram testados nele.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.

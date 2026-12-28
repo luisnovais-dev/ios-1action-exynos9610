@@ -24,7 +24,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Ícone de carregando | leitura do cabo e despejo dos registradores (só leitura) na `main`, **não testados** |
 | `/var` persistente | hoje na RAM; instalador corrigido e volume de dados gerado, [falta gravar `userdata` e testar](INSTALACAO.md#privatevar-persistente) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
-| Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
+| Wi-Fi e Bluetooth no iOS | o chip inicia e a varredura passiva acha redes (fora do iOS, [WIFI-BT.md](WIFI-BT.md)); conexão e Bluetooth não testados |
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
 | Carga e USB-PD | o kernel não controla a carga |
 | Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |
