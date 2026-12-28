@@ -33,31 +33,61 @@ Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
 - **Carga.** As temperaturas acima são de núcleos quase ociosos. Não há redução de clock, só a parada a 95 °C.
 - **O vigia diante de um travamento.** Nenhum `THE KERNEL HUNG` ocorreu; o caminho não foi exercitado no troika.
 - **Vários núcleos com armazenamento** (`ufs_native=`): os comandos de [UFS.md](UFS.md) usam `cpus=1`.
-- `small_cores_after=0` (usado no A50) e `cpus=5` ou `cpus=6`.
+- `small_cores_after=0` (usado no A50; teste preparado abaixo) e `cpus=5` ou `cpus=6`.
 - Estabilidade: cada contagem rodou uma vez, por cerca de 96 s.
 
 ## Qual usar
 
 | Para quê | Argumentos | Por quê |
 |---|---|---|
-| Desenvolver um driver | os do defconfig (`cpus=1`) | menos variáveis |
-| Usar os núcleos rápidos | `cpus=7 bootcpu=4 psci_low=0xDA400000` | boot num A73 e o vigia fica no núcleo 0 |
-| Os oito | `cpus=8 bootcpu=0 psci_low=0xDA400000` | sem vigia: se travar, só o power, e o log pode se perder |
+| Desenvolver um driver | os do defconfig (`cpus=1`, nada a acrescentar) | menos variáveis |
+| Usar os núcleos rápidos | `cpus=7 bootcpu=4 psci_low=0xDA400000` | o kernel começa num A73 e o vigia fica no núcleo 0 |
+| Os oito | `cpus=8 bootcpu=0 psci_low=0xDA400000` | **sem vigia**: se travar, só o power, e o log pode se perder |
 
-O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**. Antes de torná-lo 7:
-teste sob carga lendo a temperatura, leitura do UFS com vários núcleos e um travamento provocado para ver o vigia agir.
+O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**: antes disso, os três testes
+propostos abaixo.
 
 ## Gerar
 
-Passar argumentos ao `mkimage.sh` **substitui** os do defconfig: repita `tmu9610=3 tmu_log=5` (sem eles não há
-leitura de temperatura nem a parada) e `exynos_keys=2` se quiser as teclas.
+O `mkimage.sh` parte dos argumentos do defconfig (`cpus=1 tmu9610=3 tmu_log=5 exynos_keys=2`) e põe os da linha de
+comando por cima, pelo nome: dar argumentos não tira mais a leitura de temperatura nem a parada a 95 °C. Exige o
+`.config` do troika. A linha `mkimage.sh: boot-args:` mostra o resultado.
 
     cd core
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-smp.img \
-        cpus=7 bootcpu=4 psci_low=0xDA400000 tmu9610=3 tmu_log=5 exynos_keys=2
+        cpus=7 bootcpu=4 psci_low=0xDA400000
     fastboot boot xnu-troika-smp.img
 
-A combinação exata acima, com `exynos_keys=2`, foi testada só com dois núcleos ([TECLAS.md](TECLAS.md)).
+## Teste preparado: todos os núcleos desde o início (`small_cores_after=0`)
+
+**Por que é preciso:** por padrão o kernel só liga os A53 28 s depois (`core/xnu/files/iokit/Kernel/GenericARMPE.cpp`),
+e até lá roda com 4 de 7 (`nucleos-7:487`). O atraso foi medido na tela de bloqueio do A50, com o sistema inteiro; no
+troika não se sabe se ligar tudo de uma vez funciona.
+
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-sca0.img \
+        cpus=7 bootcpu=4 psci_low=0xDA400000 small_cores_after=0
+    fastboot boot xnu-troika-sca0.img
+
+- **Passa:** `GenericARMPE: 7 of 7 processors are running` logo no início (perto de 6 s), e `pid 1 exited` perto de
+  96 s. A linha `the slower cores started too` **não** aparece com `small_cores_after=0`.
+- **Falha:** menos de 7, `THE KERNEL HUNG` ou reinício antes dos 90 s do `hello`. Guardar o log.
+- Se passar, o ganho de tempo de boot ainda não está provado: compare os tempos do log com `nucleos-7-console.log`.
+
+## Testes propostos (ainda não preparados ou não rodados)
+
+Todos pela RAM (`fastboot boot`), com o log lido no TWRP. Um por vez.
+
+1. **Carga com temperatura.** Falta a carga: o `hello` só espera. Acrescentar a ele um argumento (por exemplo
+   `hello_burn=N`, N processos em laço) e rodar `cpus=7 bootcpu=4` por 90 s. Passa se `a50_tmu:` mostrar a temperatura
+   estabilizar abaixo de 95 °C; se chegar lá, o aparelho deve voltar ao loader (é a parada, também nunca exercitada).
+   Começar com N=1 e subir. **Precisa de código novo.**
+2. **UFS com vários núcleos, somente leitura.** Sem código novo: o teste B de [UFS.md](UFS.md) trocando `cpus=1` por
+   `cpus=7 bootcpu=4 psci_low=0xDA400000`, sem nenhum argumento de escrita. Passa com o mesmo `FNV-1a`, o GPT certo e
+   as mesmas partições do teste com um núcleo. Escrita com vários núcleos só depois disso.
+3. **Travamento provocado, para ver o vigia.** Falta como provocar: um argumento de teste que, depois de 30 s, pare
+   todos os núcleos do kernel com interrupções desligadas, só com o kernel fora do núcleo 0 (`bootcpu=4`). Passa se
+   aparecer `THE KERNEL HUNG on core 100` cerca de 50 s depois, seguido do log, e o aparelho reiniciar sozinho.
+   Se não reiniciar, segurar o power. **Precisa de código novo.**
 
 ## Se falhar
 
