@@ -66,5 +66,5 @@ clocks fica para depois de ver a [temperatura](TEMPERATURA.md) acompanhar a carg
 
 - `python3 core/tools/a50-fvp-test.py` (dados inventados; confere também que o header do repositório é o placeholder).
 - `tools/a50-fvp.py` no `boot_stock.img` do troika: encontrou e conferiu o plugin.
-- `hakios.exynos_acpm.c` compilado com os flags do kernel, com o placeholder e com o header real, sem avisos. O
-  kernel inteiro não foi religado com esta mudança.
+- Kernel inteiro compilado e ligado com o plugin (`make troika_defconfig`, `make kernel JOBS=2`; o kernel contém os
+  5120 bytes conferidos) e as duas imagens dos passos 1 e 2 geradas.
