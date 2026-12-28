@@ -15,7 +15,7 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 | UFS | 0x13520000 | igual | `drivers/storage/hakios.ufshc.c`, `.ufs.c` | leitura e autoteste de escrita no aparelho ([UFS.md](UFS.md)); falta montar volumes e medir | P0 |
 | Teclas | gpa1-5/6/7 | igual | `drivers/input/hakios.exynos_keys.c` | ligado (`exynos_keys=2`), visto no aparelho pelo kernel ([TECLAS.md](TECLAS.md)) | P1 |
 | Toque | Himax 0x48, i2c 0x13870000 | Melfas MSS100 | `hakios.melfas_mss100.c` (só o I2C) | `hakios.himax_tp.c`: lê no aparelho, publicação não testada | P1 |
-| GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | travas escritas, sem escrever tensão nem PLL, não testada ([GPU.md](GPU.md)); tabela do chip lida ([TABELA-DVFS.md](TABELA-DVFS.md)) | P1 |
+| GPU | Mali-G72 | igual | `drivers/gpu/hakios.mali.c/.cpp` | travas escritas, sem escrever tensão nem PLL, teste 1 (leitura) passou no aparelho ([GPU.md](GPU.md)); tabela do chip lida ([TABELA-DVFS.md](TABELA-DVFS.md)) | P1 |
 | PMIC, ACPM, DVFS | S2MPU09 | igual | `drivers/core/hakios.exynos_acpm.c`, `.troika_pm.c` | leitura (`troika_pm=N`), não testada ([ENERGIA.md](ENERGIA.md)) | P1 |
 | Plugin `fvp` | no boot de fábrica | igual (SHA-256 confere) | `tools/a50-fvp.py` | preparado, não testado ([FVP.md](FVP.md)) | P1 |
 | Temperatura | TMU 0x10070000 | igual | `drivers/power/hakios.a50_tmu.c` | lê no aparelho; correção do sensor 1 e parada a 85 °C não testadas ([TEMPERATURA.md](TEMPERATURA.md)) | P1 |
