@@ -9,8 +9,8 @@ O `INSTALL.md` da raiz e `installer/update-binary` são de outro aparelho (Galax
 
 ## O que falta antes do primeiro uso (código)
 
-O shim, o loader e o empacotamento do troika existem e rodaram no aparelho ([BOOT.md](BOOT.md)); as listas de proteção
-do armazenamento foram corrigidas e testadas lá ([UFS.md](UFS.md)). A tabela é o levantamento anterior a isso.
+O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md](BOOT.md), já rodados no
+aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); no aparelho, o kernel leu o UFS ([log](logs/2026-12-27-ufs-b-console.log)) e o autoteste de escrita passou ([log](logs/2026-12-27-ufs-escrita-console.log)); faltam montar os volumes e o painel. A tabela é o levantamento anterior.
 
 Levantamento (antes dos testes):
 
@@ -18,7 +18,6 @@ Levantamento (antes dos testes):
 |---|---|
 | `core/devices/a50/soc/shim/shim.c` | versão troika do shim: framebuffer (reservado em 0xEC000000; desenho em 0xED000000, passo 4320, **A VERIFICAR**), 1080x2520 |
 | `shim.c` `PAYLOAD_BASE` | 0xF0000000 cai dentro de `modem_if` do troika (0xF0000000 + 0x8A00000, conferido no device tree): mover |
-| `drivers/storage/hakios.ufs.c`, `hakios.ufshc.c` | listas de "nunca gravar" são da Samsung: faltam persist, persist2, modem, bootloader, utags, hw, cid, proinfo (e sufixos `_a/_b`). Até corrigir, `ufs_native_ro=1` |
 | defconfig do troika | não habilitar melfas, sm5713, ea8076, tfa9872, rt5665, campwr, vib, torch (pinos errados: torch = reset do toque, vib = IRQ do S2MU106) |
 | `core/xnuloader/loader.c` | `platform_troika` (hoje o troika é tratado como `a50`): framebuffer, log em 0xF94AF800 (RAMOOPS.md), regiões reservadas do DT do troika, `.data_part = "userdata"` (**minúsculas**: a comparação diferencia) |
 | `core/mkxnuimg.py` | empacotamento troika: cabeçalho v1, página 2048, **`--second` com o device tree de `boot_stock.img`** e **`--cmdline`** (o do A50 não leva nenhum dos dois) |
@@ -27,11 +26,12 @@ Levantamento (antes dos testes):
 
 Argumentos de boot de partida para o armazenamento (**A VERIFICAR**), em vez dos nomes em maiúsculas do A50:
 
-    system_apfs=ufs_system_b  ufs_native_ro=0  ufs_native_write=userdata  ufs_native_data=1  var_hfs=ufs_userdata_data
+    system_apfs=ufs_system_b  ufs_native_ro=0  ufs_native_write=userdata  ufs_native_data=1  var_hfs=ufs_userdata_data  var_save_ms=0
     ufs_native=4  ufs_native_soc=exynos9610  ufs_native_ref_fnv=<o que check-twrp mostrar>
 
-`ufs_native_write` só depois do teste somente leitura ([UFS.md](UFS.md)); o instalador recusa essa imagem em `ramboot`
-e `boot` sem `--allow-disk-write`. Antes disso, `ufs_native_ro=1` e `/var` na RAM.
+Só juntar `ufs_native_write` depois de montar `system_b` somente leitura, na ordem de [UFS.md](UFS.md). O instalador
+recusa uma imagem com `ufs_native_write=` em `ramboot` e `boot` sem `--allow-disk-write`. Antes disso,
+`ufs_native_ro=1` e `/var` na RAM.
 
 Na linha de comando do **cabeçalho** (lida pelo shim), para o primeiro teste:
 `scion.fb=0xed000000,1080,2520,4320 scion.kick=0`. O 0xEC000000 é só o início da reserva; o desenho em

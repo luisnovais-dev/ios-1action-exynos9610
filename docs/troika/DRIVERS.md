@@ -43,7 +43,9 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 4. Pinos perigosos: `torch=1` (sm5713) aciona gpa1-3, o reset do toque; `vib=1` aciona gpa2-1, o IRQ do S2MU106.
    Não ligar `melfas`, `sm5713`, `ea8076`, `tfa9872`, `rt5665`, `campwr` nem `vib`.
 5. Armazenamento: as listas de proteção já têm as partições do troika e a escrita é por lista de permissão
-   ([UFS.md](UFS.md)). Falta o primeiro teste no aparelho, somente leitura.
+   ([UFS.md](UFS.md)). Leitura
+   ([log](logs/2026-12-27-ufs-b-console.log)) e autoteste de escrita
+   ([log](logs/2026-12-27-ufs-escrita-console.log)) passaram no aparelho. Falta montar `system_b` e `/var`.
 
 ## Não confirmado
 
