@@ -12,6 +12,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
+| `/var` persistente em `userdata` | dado de um boot presente no seguinte; corte no meio de escrita não testado ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)) |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
 | UFS (leitura e autoteste de escrita), temperatura, brilho (`lcd_bl=3`), início do chip Wi-Fi | fora do iOS ([DRIVERS.md](DRIVERS.md)) |
@@ -22,7 +23,6 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 |---|---|
 | Controle de brilho no iOS | não funciona: a imagem não liga o driver (`lcd_bl=3` e o conserto dos pinos estão fora da `main`) |
 | Ícone de carregando | leitura do cabo escrita (commit `d4b4d0b`, ainda fora da `main`), não testada |
-| `/var` persistente | hoje na RAM; instalador corrigido e volume de dados gerado, [falta gravar `userdata` e testar](INSTALACAO.md#privatevar-persistente) |
 | GPU com clock variável | não existe; [o que falta](GPU-DVFS.md); `mali_climb` só compila |
 | Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
