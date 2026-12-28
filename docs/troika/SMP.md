@@ -38,12 +38,21 @@ Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
 
 Resumo em [SMP-RESULTADOS.md](SMP-RESULTADOS.md). O reinício sozinho foi observado no aparelho.
 
+## UFS (só leitura) e `small_cores_after=0`, 7 núcleos
+
+- **UFS:** 42 partições e GPT certa (`ufs7:577`, `ufs7:580`), `userdata` igual ao teste com um núcleo (`ufs7:622`),
+  layout idêntico ao de referência (`ufs7:275`), `0 writes`, 0 erros (`ufs7:292`), 7 processadores depois (`ufs7:659`)
+  e `pid 1 exited` aos 96 s (`ufs7:675`). São só 4 pedidos de leitura, feitos perto dos 6 s, quando ainda rodavam
+  4 dos 7 núcleos (`ufs7:531`): **não é teste de E/S sob carga com os sete.**
+- **`small_cores_after=0`:** `7 of 7 processors are running` aos 6,0 s (`sca0:511`), `pid 1 exited` aos 96 s
+  (`sca0:556`), máx. 44 °C. Uma execução; o ganho de tempo de boot do sistema não foi medido.
+
 ## Não testado
 
 - **Carga longa.** Cerca de 90 s não provam estabilidade em uso contínuo; a parada a 95 °C nunca foi alcançada e não há
   redução de clock.
-- **Vários núcleos com armazenamento** (`ufs_native=`): os comandos de [UFS.md](UFS.md) usam `cpus=1`.
-- `small_cores_after=0` (usado no A50; teste preparado abaixo) e `cpus=5` ou `cpus=6`.
+- **Escrita no UFS com vários núcleos**, e leitura contínua com os sete ativos.
+- `cpus=5` e `cpus=6`.
 - Estabilidade: cada contagem rodou uma vez, por cerca de 96 s.
 
 ## Qual usar
@@ -54,8 +63,8 @@ Resumo em [SMP-RESULTADOS.md](SMP-RESULTADOS.md). O reinício sozinho foi observ
 | Usar os núcleos rápidos | `cpus=7 bootcpu=4 psci_low=0xDA400000` | o kernel começa num A73 e o vigia fica no núcleo 0 |
 | Os oito | `cpus=8 bootcpu=0 psci_low=0xDA400000` | **sem vigia**: se travar, só o power, e o log pode se perder |
 
-O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**: carga e vigia passaram, falta
-o UFS com vários núcleos (teste 2 abaixo).
+O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**. Carga, vigia e leitura do
+UFS passaram com 7 núcleos; mudar ou não é decisão pendente.
 
 ## Gerar
 
@@ -68,7 +77,7 @@ comando por cima, pelo nome: dar argumentos não tira mais a leitura de temperat
         cpus=7 bootcpu=4 psci_low=0xDA400000
     fastboot boot xnu-troika-smp.img
 
-## Teste preparado: todos os núcleos desde o início (`small_cores_after=0`)
+## Todos os núcleos desde o início (`small_cores_after=0`): passou, como repetir
 
 **Por que é preciso:** por padrão o kernel só liga os A53 28 s depois (`core/xnu/files/iokit/Kernel/GenericARMPE.cpp`),
 e até lá roda com 4 de 7 (`nucleos-7:487`). O atraso foi medido na tela de bloqueio do A50, com o sistema inteiro; no
@@ -86,7 +95,7 @@ troika não se sabe se ligar tudo de uma vez funciona.
 ## Testes de carga, UFS e travamento (como repetir)
 
 Todos pela RAM (`fastboot boot`), com o log lido no TWRP. Um por vez, nesta ordem. Os códigos de carga e travamento
-passaram no aparelho (tabela acima). O de UFS (2) **ainda não rodou**.
+passaram no aparelho, assim como o de UFS (2): resultados acima.
 
 Precisam de kernel e `hello` recompilados (`make troika_defconfig && LC_ALL=C make kernel`, depois
 `make hello SHELL=/bin/bash`). Numa árvore `xnu-src` já existente, `loader_return.c` não é recopiado sozinho: copie
