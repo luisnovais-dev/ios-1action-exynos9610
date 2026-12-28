@@ -137,6 +137,22 @@ Os mesmos argumentos da anterior mais `restart_to=fastboot`, com o `loader.c` do
 `restart_to=fastboot` passou no aparelho com outra imagem; **esta nunca foi iniciada**. Com ela, a volta depois dos
 600 s deve parar no fastboot em vez de tentar o slot b.
 
+### Permissões do ramdisk (`xnu-troika-ios2.img`)
+
+No primeiro boot, com o `init` já no `launchd` da Apple, ele recusou todos os jobs de `/redwood/LaunchDaemons`:
+`Caller specified a plist with bad ownership/permissions`. O dono era root (o `mkapfs.py` já faz isso), mas o modo
+vinha do disco de quem gerou: com `umask 002`, `664` e `775`. O `build.sh` agora faz `chmod -R go-w root` antes de
+montar o `root.apfs`.
+
+| Arquivo em `imagens-troika/` | SHA-256 |
+|---|---|
+| `xnu-troika-ios2.img` (32 047 104 bytes) | `33dcdf87a455b7173c4c6d93ee563ae6b481f2568ff9601d5942bac4933f1971` |
+| `root-boot2.apfs` (já dentro da imagem) | `896f4993085d80e03bdd3b4c7a55d5d5eba54e63ab561619479cb784bc7b2891` |
+
+Argumentos, kernel e loader são os da imagem com `restart_to=fastboot`; o conteúdo do ramdisk é o mesmo, só os modos
+mudaram. `system.apfs` não muda: ele tem 15 entradas graváveis por grupo vindas do disco (pastas e o app de teste
+`HakiosTriangle`), nenhuma onde o `launchd` procura jobs. **Ainda não iniciada.**
+
 ## Imagem de boot do iOS
 
 Gerada em 2026-12-27 com o código de `ed7015c` mais os documentos da `main`. **Nunca foi iniciada.**
