@@ -1,6 +1,6 @@
 # Os 4 GB de RAM (`ram_banks=1`)
 
-**Estado em 2026-12-28: funciona no aparelho com o programa de teste `hello`; o iOS com `ram_banks=1` ainda não rodou.** Sem `ram_banks=1` nada muda: o XNU
+**Estado em 2026-12-28: funciona no aparelho com o programa de teste `hello`; e o iOS com `ram_banks=1` chegou à tela inicial (3602 MiB).** Sem `ram_banks=1` nada muda: o XNU
 usa só o banco de 0x880000000 (2 GB).
 
 ## Como funciona
@@ -100,9 +100,23 @@ sobre a tabela de páginas do VM). No troika ele está reservado, fora do XNU e 
 
 Testes de host: `cc core/tests/ram_banks_test.c -o /tmp/t && /tmp/t`.
 
+## iOS com `ram_banks=1` (2026-12-28)
+
+Um `fastboot boot` (imagem SHA-256 `414a2b19bec9c4b3557eeb5d6a8d575c598f9a2b12c04fc9fb17f9f37da291d3`; kernel e loader da
+`main` mais este branch; ramdisk e argumentos da `ios3-7n-toque`, mais `ram_banks=1`; UFS só leitura; sem GPU, `/var` na
+RAM; [trecho do log](logs/2026-12-28-ram-banks-ios-usb.log)). Visto no aparelho:
+
+- `memory 3602 MB`, 7 núcleos, tela inicial;
+- pela USB: Ajustes aberto e rolado, depois duas voltas de toques em 12 ícones da tela inicial, voltando ao início;
+- cerca de 7 minutos, sem panic, `SIGSEGV` ou `SIGBUS` no log; sensor mais quente visto nas amostras: 56 °C;
+- `return` no fim: de volta ao fastboot, slot `b`.
+
+Não foi medido se cada app abriu, nem quanta memória foi de fato ocupada: os bancos de baixo estão disponíveis ao XNU,
+mas este teste não prova que o iOS os encheu (isso só o `hello_mem` fez).
+
 ## O que não se sabe
 
-- O iOS completo com `ram_banks=1`, e o desempenho.
+- O iOS com `ram_banks=1` sob pressão de memória, por muito tempo, com GPU ou `/var` persistente, e o desempenho.
 - Drivers com páginas abaixo de 4 GB (antes nunca tinham): UFS, GPU, tela, Wi-Fi. No teste só a USB do log trabalhou.
 - Os cerca de 660 MiB que o teste não alocou.
 - A alocação contígua abaixo de 4 GB (nenhum teste a exercita).

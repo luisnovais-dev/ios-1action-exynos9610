@@ -39,7 +39,7 @@ Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está prova
    troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
 2. Depois do primeiro boot: toque recebido pelo iOS, tela sem rasgo, desenho na GPU, redes Wi-Fi; depois carga e áudio
    ([DRIVERS.md](DRIVERS.md), "Ordem de trabalho").
-3. Usar os 4 GB de RAM: `ram_banks=1` funciona no aparelho com o `hello` (3606 MiB); falta testar com o iOS ([RAM.md](RAM.md)).
+3. Usar os 4 GB de RAM: `ram_banks=1` funciona no aparelho com o `hello` e com o iOS (3602 MiB); falta uso longo, GPU e `/var` persistente ([RAM.md](RAM.md)).
 
 A imagem de sistema (2 504 351 744 bytes) cabe em `system` (3 GB) e serve de raiz em `system_b` ([IOS-BOOT.md](IOS-BOOT.md)).
 

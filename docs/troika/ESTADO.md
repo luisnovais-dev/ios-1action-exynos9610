@@ -29,7 +29,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Carga e USB-PD | o kernel não controla a carga |
 | Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |
 | Parada por temperatura (85 °C) | nunca exercitada |
-| 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB); não testado com o iOS ([RAM.md](RAM.md)) |
+| 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB) e o iOS chegou à tela inicial com ele (3602 MiB, uns 7 min); uso longo e GPU não testados ([RAM.md](RAM.md)) |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
 | Modem | última etapa |
 | Margens da tela | o furo da câmera cobre o relógio |
