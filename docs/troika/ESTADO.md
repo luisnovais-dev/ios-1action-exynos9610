@@ -20,7 +20,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 
 | O quê | Situação |
 |---|---|
-| Apagar a tela de verdade e bloqueio automático | drivers prontos, **não testados** ([SONO.md](SONO.md)) |
+| Apagar a tela de verdade e bloqueio automático | **visto no aparelho**; consumo não medido ([SONO.md](SONO.md)) |
 | Controle de brilho no iOS | código na `main` (`lcd_bl=2`/`3` com o conserto dos pinos), imagem pronta, **não testado no aparelho** |
 | Ícone de carregando | leitura do cabo e despejo dos registradores (só leitura) na `main`, **não testados** |
 | `/var` persistente | hoje na RAM; instalador corrigido e volume de dados gerado, [falta gravar `userdata` e testar](INSTALACAO.md#privatevar-persistente) |

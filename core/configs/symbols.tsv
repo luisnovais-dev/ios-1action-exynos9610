@@ -168,9 +168,10 @@ FB_DIFF	arg	fb_diff	GPU and display	k	MiniIOMobileFramebuffer.cpp	which pixels o
 FB_DPP	arg	fb_dpp	GPU and display	k	MiniIOMobileFramebuffer.cpp,hakios.s6sy761.c	three buffers of the display's size (the iPhone's 1125 x 2436): a frame is copied into one, not scaled
 FB_FILTER	arg	fb_filter	GPU and display	k	MiniIOMobileFramebuffer.cpp	the picture is scaled to the panel nearest neighbour, as it once was
 FB_FLIP	arg	fb_flip	GPU and display	k	MiniIOMobileFramebuffer.cpp	
-FB_HZ	arg	fb_hz	GPU and display	k	MiniIOMobileFramebuffer.cpp	
+FB_HZ	arg	fb_hz	GPU and display	k	1524-troika-screen-off-vsync.patch,MiniIOMobileFramebuffer.cpp	
 FB_MEASURE	arg	fb_measure	GPU and display	k	MiniIOMobileFramebuffer.cpp	how often the panel is really refreshed
 FB_NATIVEUI	arg	fb_nativeui	GPU and display	ku	MiniIOMobileFramebuffer.cpp,display_native.c	
+FB_OFF_HZ	arg	fb_off_hz	User space	k	1524-troika-screen-off-vsync.patch	
 FB_PRI	arg	fb_pri	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 FB_QUEUE	arg	fb_queue	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 FB_ROWBUF	arg	fb_rowbuf	User space	k	1520-a50-exynos9610.patch	
@@ -427,6 +428,7 @@ SHUB_MS	arg	shub_ms	Sensors	k	hakios.ssp.c	their period in ms (default 20; light
 SHUB_REQ_LEN	arg	shub_req_len	Sensors	k	hakios.ssp.c	
 SHUB_REQ_RPC	arg	shub_req_rpc	Sensors	k	hakios.ssp.c	
 SHUB_SENSORS	arg	shub_sensors	Sensors	k	hakios.ssp.c	
+SLEEP_WAKE_AFTER	arg	sleep_wake_after	User space	k	1525-psci-system-sleep.patch	
 SM5713	arg	sm5713	User space	k	hakios.sm5713.c	
 SM5713_SCALE	arg	sm5713_scale	User space	k	hakios.sm5713.c	
 SM5713_STEPS	arg	sm5713_steps	User space	k	hakios.sm5713.c	
