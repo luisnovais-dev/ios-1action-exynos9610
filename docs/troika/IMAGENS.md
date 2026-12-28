@@ -52,7 +52,9 @@ Nesta máquina estão em `~/Documentos/ios-sweet/imagens-troika/`, com `SHA256SU
     158: `/sbin/launchd` (trocado pelo `stage0`) e 157 `Info.plist` (alterados por `mkhighrate.py`).
 - `installer/troika/lib.py manifest` aceitou `system.apfs` e o volume de dados, junto de uma imagem de boot
   antiga (de teste do UFS, sem iOS).
-- **Não feito:** `apfsck` (o `CHECK=1` baixa o `apfsprogs` do GitHub) e nenhum boot destas imagens.
+- `apfsck -cw` (apfsprogs no commit fixado em `tools/apfs/check-image.sh`) saiu com 0 e sem mensagens nas
+  duas imagens.
+- **Não feito:** nenhum boot destas imagens.
 
 Sem `libssl-dev`, o `tools/apfs/build-tool.sh` não compila (falta `openssl/sha.h`). Aqui foi usado um cabeçalho
 temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do sistema.
