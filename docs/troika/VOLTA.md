@@ -1,6 +1,7 @@
 # Para onde o aparelho volta (fastboot ou recovery)
 
-Análise feita no computador em 2026-12-28. **Nada daqui foi testado no aparelho.**
+Análise feita no computador em 2026-12-28. **No aparelho, só `restart_to=fastboot` no fim normal de um teste passou** (abaixo); o resto não
+foi testado.
 
 Hoje o fim de um teste (retorno do kernel ou travamento visto pelo vigia) é o reset por software do PMU, sem motivo
 escrito: o aparelho tenta o boot normal. Com o `system_b` regravado, o Android desse slot não inicia mais.
@@ -24,23 +25,32 @@ Lido na desmontagem de `bootloader_a` e do kernel do `boot_stock.img` (cópias l
 
 `restart_to=fastboot` ou `restart_to=recovery` faz o loader escrever os dois registradores **logo no começo** e de novo
 antes de reiniciar. Sem o argumento, nada muda. Só registradores do PMU: nenhuma partição é escrita (não se usa a
-`misc`). Compila; não rodou no aparelho.
+`misc`).
+
+## Confirmado no aparelho: `restart_to=fastboot`
+
+Uma execução, por `fastboot boot`, `cpus=1 loader_return_after=60`,
+[log](logs/2026-12-28-volta-fastboot-console.log) (`volta:linha`):
+
+- o loader escreveu `+810 fc, +81C 77665500` no começo (`volta:15`) e reiniciou por SWRESET (`volta:50`);
+- depois dos 60 s o aparelho apareceu no fastboot (visto na hora, não está no log);
+- o TWRP, iniciado pela RAM a partir do fastboot, leu o `console-ramoops` com o log do XNU: **o ramoops sobreviveu a
+  essa passagem.**
 
 Escrito no começo, o motivo **pode** valer também para um reset que o loader não faz (watchdog, power segurado). Não se
-sabe se esses resets preservam o PMU.
+sabe se esses resets preservam o PMU. **Não testados:** `recovery`, travamento (`hang_after`) e a volta ao boot
+normal com `fastboot reboot`.
 
 **Qual usar:** `fastboot` primeiro. O troika não tem partição recovery: o recovery é o ramdisk do `boot_a`/`boot_b`,
 hoje o TWRP. Se um dia o XNU for gravado no `boot_b`, "recovery" deixa de ser o TWRP; o fastboot não depende disso.
-Do fastboot, `fastboot boot twrp-...img` para ler o log. Que o ramoops sobrevive a essa passagem é **hipótese**.
+Do fastboot, `fastboot boot twrp-...img` para ler o log. O ramoops sobreviveu a essa passagem numa execução.
 
-## Como testar (quando houver autorização)
+## Como testar o que falta (quando houver autorização)
 
-1. Antes de regravar o `system_b`, pela RAM: `mkimage.sh ... restart_to=fastboot`. Passa se o aparelho parar no
-   fastboot depois dos 120 s.
-2. No fastboot, iniciar o TWRP pela RAM e conferir se o log do XNU está no pstore.
-3. `fastboot reboot` deve voltar ao boot normal (o bootloader zera o motivo).
-4. Repetir com `hang_after=45 cpus=7 bootcpu=4 psci_low=0xDA400000`: o travamento também deve cair no fastboot.
-5. Depois, `restart_to=recovery`.
+1. Depois do teste com `fastboot`, `fastboot reboot` deve voltar ao boot normal (o bootloader zera o motivo).
+2. `restart_to=fastboot hang_after=45 cpus=7 bootcpu=4 psci_low=0xDA400000`: o travamento também deve cair no
+   fastboot. Antes de regravar o `system_b`.
+3. `restart_to=recovery`: passa se abrir o TWRP.
 
 ## O que falta no vigia de travamento
 
