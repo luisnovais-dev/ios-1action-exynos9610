@@ -59,13 +59,15 @@
  * THE EXYNOS 9610 (Motorola One Action, troika; usb_gadget_soc=exynos9610). The same USB 2.0 link control (the dt's
  * phy@131D0000, phy_version 0x300, common_block_disable = 1, is_not_vbus_pad = 1, use_io_for_ovc = 0), so the same
  * sequence; what differs is in `soc9610` below: the DWC3 at 0x13200000 and USBCON at 0x131D0000 (the phone's dt), the
- * PHY's isolation at PMU 0x11860000 + 0x704 bit 3 (the dt's pmu_mask 0x3 is a bit NUMBER: the BSP's probe does
- * BIT(pmu_mask)), and the clocks in CMU_TOP (0x12100000) and CMU_USB (0x13030000, cmucal-sfr.c). Its PMIC is an
- * S2MPU09: the supplies are neither read nor changed (usb_gadget_ldo does nothing). The dividers Android sets are not
- * known: usb_gadget_clk=1 opens a shut gate and selects the user mux, and leaves mux and divider as the boot left them.
- * The PMU is written only if the bit is not already set (the boot loader's fastboot had the port up). BSP facts from
- * vizPilot/kernel_motorola_exynos9610 (twelve), GPL-2.0: read for facts only, no code taken. First run 28 December:
- * steps 1 and 2 ran, the PMU write read back 0, step 3's first SETTRANSFRESOURCE got no answer (docs/troika/USB.md).
+ * PHY's isolation at PMU 0x11860000 + 0x704, and the clocks in CMU_TOP (0x12100000) and CMU_USB (0x13030000,
+ * cmucal-sfr.c). Its PMIC is an S2MPU09: the supplies are neither read nor changed (usb_gadget_ldo does nothing). The
+ * dividers Android sets are not known: usb_gadget_clk=1 opens a shut gate and selects the user mux, and leaves mux and
+ * divider as the boot left them.
+ * THE ISOLATION BITS come from the driver the phone's kernel is built with, phy-exynos-usbdrd3.c (its config has
+ * CONFIG_PHY_EXYNOS_USBDRD3=y): the dt's pmu_mask 0x3 is used as it is (bits 1:0), and bit 16 enables the TCXO buffer
+ * for USB (ENABLE_TCXO_BUF_MASK). phy-exynos-usbdrd.c, not built, takes it as a bit number; bit 3, written from that
+ * reading on 28 December, read back 0 and the first endpoint command of step 3 never completed. Not yet run with the
+ * right bits. BSP facts from vizPilot/kernel_motorola_exynos9610 (twelve), GPL-2.0: read for facts only, no code taken.
  *
  * Status (the 9810's): run on the phone since 1 November (usb_gadget=5 max77705_usbsw=1, the S9's default: the USB log and
  * console); not in QEMU (which has no such PHY). Compiled in and out.
@@ -140,7 +142,7 @@ extern void delay(int usec);
 struct exynos_usb_soc {
 	const char *name, *cmu_name;    /* cmu: the block with the controller's user mux (CMU_FSYS0, CMU_USB) */
 	uint32_t dwc3_pa, usbcon_pa;
-	uint32_t pmu_pa, pmu_phy, pmu_phy_bit, pmu_dp;          /* pmu_dp 0: none to report */
+	uint32_t pmu_pa, pmu_phy, pmu_phy_bits, pmu_dp;         /* bits set: out of isolation; pmu_dp 0: none */
 	uint32_t top_pa, top_mux, top_div, top_gate;
 	uint32_t cmu_pa, user_mux, refclk_gate, qch[4];         /* user mux bit 4: 0 OSCCLK, 1 from CMU_TOP */
 	bool android_clk;       /* CMU_TOP's mux and divider as Android sets them are known */
@@ -151,7 +153,7 @@ struct exynos_usb_soc {
 static const struct exynos_usb_soc soc9810 = {
 	.name = "exynos9810", .cmu_name = "CMU_FSYS0",
 	.dwc3_pa = 0x10C00000u, .usbcon_pa = 0x11100000u,
-	.pmu_pa = 0x14060000u, .pmu_phy = 0x072Cu, .pmu_phy_bit = 1u << 0, .pmu_dp = 0x0704u,
+	.pmu_pa = 0x14060000u, .pmu_phy = 0x072Cu, .pmu_phy_bits = 1u << 0, .pmu_dp = 0x0704u,
 	.top_pa = 0x1A240000u, .top_mux = 0x1060u, .top_div = 0x1858u, .top_gate = 0x2064u,
 	.cmu_pa = 0x11000000u, .user_mux = 0x01E0u, .refclk_gate = 0x206Cu, .qch = { 0x304Cu, 0x3050u, 0x3054u, 0x3058u },
 	.android_clk = true, .android_mux = 1 /* DIV_PLL_SHARED0_DIV4 */, .android_div = 7,
@@ -161,13 +163,13 @@ static const struct exynos_usb_soc soc9810 = {
 static const struct exynos_usb_soc soc9610 = {
 	.name = "exynos9610", .cmu_name = "CMU_USB",
 	.dwc3_pa = 0x13200000u, .usbcon_pa = 0x131D0000u,
-	.pmu_pa = 0x11860000u, .pmu_phy = 0x0704u, .pmu_phy_bit = 1u << 3,
+	.pmu_pa = 0x11860000u, .pmu_phy = 0x0704u, .pmu_phy_bits = 0x00010003u /* mask 0x3 and the TCXO buffer */,
 	.top_pa = 0x12100000u, .top_mux = 0x108Cu, .top_div = 0x1894u, .top_gate = 0x2098u,
 	.cmu_pa = 0x13030000u, .user_mux = 0x0140u, .refclk_gate = 0x2044u, .qch = { 0x3028u, 0x302Cu, 0x3030u, 0x3034u },
 };
 
 static const struct exynos_usb_soc *soc = &soc9810;     /* set by the glue asked for */
-static bool deisolated;                                 /* the PHY's isolation was lifted here, not by the boot */
+static uint32_t lifted;                                 /* the isolation bits set here, not by the boot */
 static vm_offset_t usbcon, pmu, top, cmu;
 static bool mapped;
 
@@ -182,30 +184,6 @@ wr(vm_offset_t base, uint32_t off, uint32_t value)
 {
 	*(volatile uint32_t *)(base + off) = value;
 	__asm__ volatile ("dsb sy" ::: "memory");
-}
-
-/*
- * PMU registers through EL3 (usb_gadget_pmu=1): the function and its operations as mainline Linux uses them on
- * Google's Exynos-based GS101 (drivers/soc/samsung/gs101-pmu.c, TENSOR_SMC_PMU_SEC_REG). Not known to exist on the
- * 9610's firmware: an unknown function answers an error, and nothing is then written.
- */
-#define PMU_SMC                 0x82000504u
-#define PMU_SMC_READ            0u
-#define PMU_SMC_RMW             2u
-
-static uint64_t
-pmu_smc(uint64_t reg_pa, uint64_t op, uint64_t mask, uint64_t value, uint64_t *out)
-{
-	register uint64_t x0 __asm__("x0") = PMU_SMC;
-	register uint64_t x1 __asm__("x1") = reg_pa;
-	register uint64_t x2 __asm__("x2") = op;
-	register uint64_t x3 __asm__("x3") = mask;
-	register uint64_t x4 __asm__("x4") = value;
-
-	__asm__ volatile ("smc #0" : "+r" (x0), "+r" (x1), "+r" (x2), "+r" (x3), "+r" (x4) : : "x5", "x6", "x7", "x8", "x9",
-	    "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
-	*out = x2;
-	return x0;
 }
 
 static bool
@@ -288,7 +266,7 @@ exynos_look(usb_glue_say_t say, __unused uint32_t flags)
 	uint32_t iso = rd(pmu, soc->pmu_phy);
 
 	say("usb: %s: PMU USB PHY +%#x %08x (%s)\n", soc->name, soc->pmu_phy, iso,
-	    (iso & soc->pmu_phy_bit) ? "out of isolation" : "isolated");
+	    (iso & soc->pmu_phy_bits) == soc->pmu_phy_bits ? "out of isolation" : "isolated");
 	if (soc->pmu_dp != 0) {
 		say("usb: %s: PMU DP/SS PHY +%#x %08x\n", soc->name, soc->pmu_dp, rd(pmu, soc->pmu_dp));
 	}
@@ -367,30 +345,15 @@ exynos_phy_on(usb_glue_say_t say, uint32_t flags)
 
 	say_usbcon(say, "before");
 
-	/* a: written only when the boot left the PHY isolated */
+	/* a: only the bits the boot left clear are written */
 	uint32_t iso = rd(pmu, soc->pmu_phy);
-	if (!(iso & soc->pmu_phy_bit)) {
-		wr(pmu, soc->pmu_phy, iso | soc->pmu_phy_bit);
-		deisolated = true;
+	if ((iso & soc->pmu_phy_bits) != soc->pmu_phy_bits) {
+		lifted = soc->pmu_phy_bits & ~iso;
+		wr(pmu, soc->pmu_phy, iso | soc->pmu_phy_bits);
 	}
 	uint32_t now = rd(pmu, soc->pmu_phy);
 	say("usb: %s: 2a: PMU +%#x %08x -> %08x (%s)\n", soc->name, soc->pmu_phy, iso, now,
-	    (now & soc->pmu_phy_bit) ? "the PHY out of isolation" : "NOT as written: the PHY stays isolated");
-	if (!(now & soc->pmu_phy_bit) && (flags & USB_GLUE_PMU) && !soc->s2mps18) {
-		uint64_t pa = soc->pmu_pa + soc->pmu_phy, value = 0;
-
-		say("usb: %s: 2a: usb_gadget_pmu=1: asking EL3 (SMC %#x) to read the register\n", soc->name, PMU_SMC);
-		uint64_t status = pmu_smc(pa, PMU_SMC_READ, 0, 0, &value);
-		say("usb: %s: 2a: EL3 read: status %#llx value %#llx\n", soc->name, status, value);
-		if (status == 0) {
-			status = pmu_smc(pa, PMU_SMC_RMW, soc->pmu_phy_bit, soc->pmu_phy_bit, &value);
-			now = rd(pmu, soc->pmu_phy);
-			if (now & soc->pmu_phy_bit) {
-				deisolated = true;      /* (lifted through EL3: phy_off's plain write may not undo it) */
-			}
-			say("usb: %s: 2a: EL3 set bit: status %#llx, the register now reads %08x\n", soc->name, status, now);
-		}
-	}
+	    (now & soc->pmu_phy_bits) == soc->pmu_phy_bits ? "the PHY out of isolation" : "NOT as written: the PHY stays isolated");
 
 	/* b: the Q-channel workaround (phy-exynos-usb3p1.c exynos_cal_usbphy_q_ch(, 1)) */
 	uint32_t v = rd(usbcon, LINK_CTRL);
@@ -423,9 +386,6 @@ exynos_phy_on(usb_glue_say_t say, uint32_t flags)
 	change(say, "j", "LINK_PORT", LINK_PORT, LP_SEL_OCD_U3 | LP_SEL_OCD_U2, 0);            /* j */
 	change(say, "l", "LINK_CTRL", LINK_CTRL, LC_PIPE3_FORCE_EN | LC_FORCE_RX_ELEC_IDLE, LC_FORCE_PHY_STATUS);   /* l */
 	change(say, "l", "COMBO_PMA_CTRL", COMBO_PMA_CTRL, PMA_LOW_PWRN, 0);
-	if (flags & USB_GLUE_PCLK) {
-		change(say, "m (usb_gadget_pclk=1)", "CLKRST", CLKRST, CR_LINK_PCLK_SEL, 0);
-	}
 	say_usbcon(say, "after");
 	return 0;
 }
@@ -452,17 +412,18 @@ exynos_phy_off(void)
 	}
 	wr(usbcon, HSP_TEST, rd(usbcon, HSP_TEST) | HSP_TEST_SIDDQ);
 	/* the 9810 isolates it again whatever the boot left; the 9610 only what was lifted here */
-	if (soc->s2mps18 || deisolated) {
-		wr(pmu, soc->pmu_phy, rd(pmu, soc->pmu_phy) & ~soc->pmu_phy_bit);
+	uint32_t clear = soc->s2mps18 ? soc->pmu_phy_bits : lifted;
+	if (clear != 0) {
+		wr(pmu, soc->pmu_phy, rd(pmu, soc->pmu_phy) & ~clear);
 	}
 }
 
-#define EXYNOS_GLUE(soc_name, pa, awake) { \
-	.name = soc_name, .dwc3_pa = pa, .dwc3_size = DWC3_SIZE, .u3_awake = awake, \
+#define EXYNOS_GLUE(soc_name, pa) { \
+	.name = soc_name, .dwc3_pa = pa, .dwc3_size = DWC3_SIZE, \
 	.look = exynos_look, .phy_on = exynos_phy_on, .phy_state = exynos_phy_state, .phy_off = exynos_phy_off }
 
-static const struct hakios_usb_glue exynos9810_glue = EXYNOS_GLUE("exynos9810", 0x10C00000u, false);
-static const struct hakios_usb_glue exynos9610_glue = EXYNOS_GLUE("exynos9610", 0x13200000u, true);
+static const struct hakios_usb_glue exynos9810_glue = EXYNOS_GLUE("exynos9810", 0x10C00000u);
+static const struct hakios_usb_glue exynos9610_glue = EXYNOS_GLUE("exynos9610", 0x13200000u);
 
 const struct hakios_usb_glue *
 hakios_usb_glue_exynos9810(void)

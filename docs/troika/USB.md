@@ -1,41 +1,30 @@
 # Log do kernel pela USB (serial CDC-ACM), lido no Mac
 
-Estado em 2026-12-28: **ainda não funciona**. No aparelho os degraus 1 e 2 rodaram e o 3 falhou
+Estado em 2026-12-28: **ainda não funciona**. No aparelho o passo 3 falha
 ([USB-RESULTADOS.md](USB-RESULTADOS.md)); a correção abaixo **compila e não foi testada**. Desligado sem `usb_gadget=N`.
 
-## Falha de 28/12 e o próximo teste
+## A causa provável e o teste D
 
-O que o log mostra:
+O driver escrevia o bit errado para tirar o PHY do isolamento. O kernel original do aparelho é compilado com
+`phy-exynos-usbdrd3.c` (`CONFIG_PHY_EXYNOS_USBDRD3=y`, lido no `boot_stock.img`), que usa o `pmu_mask = 0x3` do DT
+como máscara (**bits 0 e 1**) e liga também o **bit 16** (buffer do TCXO para o USB). Escrevíamos o bit 3, que lia de
+volta 0 (`2a: PMU +0x704 00000000 -> 00000000`): o PHY ficou isolado em todos os testes. Que isso explique o
+`SETTRANSFRESOURCE` sem resposta é hipótese até o teste.
 
-- reset do DWC3 em 10 µs; o `DEPSTARTCFG` respondeu; o `SETTRANSFRESOURCE` do endpoint 0 ficou em `CMDACT`
-  (`DEPCMD 00000402`);
-- `GUSB3PIPECTL 00260002` como o boot deixou: bit 17 (`SUSPHY`, suspender o PHY SuperSpeed) posto. O driver só limpava o
-  do PHY 2.0;
-- a escrita no PMU não pegou (`2a: PMU +0x704 00000000 -> 00000000`): pelo PMU o PHY continua isolado;
-- `COMBO_PMA_CTRL` não aceita escrita (só afeta o lado SuperSpeed; não se esperam efeitos no high speed, mas isso é
-  suposição).
+O kernel do TWRP confirma o valor (log dele, com o driver original): `exynos_usbdrd_utmi_phy_isol val : 0x3 / mask :
+0x3`, `exynos_usbdrd_usb_txco_enable ... USB DEVCTRL reg 0x10003` (o PMU `0x704`) e `USB3.0 PHY is isolated`.
 
-Hipóteses, nenhuma confirmada:
+Descartado: suspensão do PHY SuperSpeed (usbA, e o TWRP funciona com ela ligada), `LINK_PCLK_SEL` (usbC), SMC
+(o firmware não atende), reset `GCTL CORESOFTRESET` (o BSP não o faz). Os boot-args `usb_gadget_pmu` e
+`usb_gadget_pclk` saíram.
 
-1. **Principal:** o controlador espera o PHY SuperSpeed, que ninguém liga (o aparelho é `maximum-speed = "high-speed"`),
-   para executar o comando. O Linux atual limpa esse bit enquanto configura o core. Contra: no BSP do 9610 não achamos
-   quem o limpe.
-2. O isolamento do PHY. Mesmo que o passo 3 passe, deve impedir a enumeração (passo 4). O BSP escreve esse bit direto do
-   EL1; por que aqui não pega não se sabe.
-3. Falta o clock PIPE (`CLKRST LINK_PCLK_SEL`).
+**Teste D:** um `fastboot boot` com `usb_gadget=3`.
 
-A correção (só no 9610): limpar `GUSB3PIPECTL` bit 17 antes do primeiro comando. Se falhar, o log agora traz os
-registradores do momento. Um `fastboot boot` por linha, parando na primeira que der `3: reset done` **sem** `failed`:
-
-| Teste | Argumentos | Responde |
-|---|---|---|
-| A | `usb_gadget=3` | a hipótese 1; e se o `2a` continua `NOT as written` |
-| B | `usb_gadget=3 usb_gadget_pmu=1` | se o EL3 tira o PHY do isolamento (linhas `2a: EL3 ...`) |
-| C | `usb_gadget=3 usb_gadget_pmu=1 usb_gadget_pclk=1` | a hipótese 3 |
-
-Rode o B mesmo que o A passe, se o `2a` ainda disser `NOT as written`; só então `usb_gadget=5` com os mesmos argumentos.
-`usb_gadget_pmu=1` usa uma função SMC conhecida do GS101 (Linux), **não confirmada** no 9610: se não existir, o esperado
-é `status` diferente de 0 e nada escrito. Se o aparelho parar na linha do SMC, segure o power.
+| O log diz | Quer dizer |
+|---|---|
+| `2a: ... -> 00010003 (the PHY out of isolation)` e `3: reset done` sem `failed` | causa confirmada; siga com `usb_gadget=5` e o Mac ligado |
+| `out of isolation` e o passo 3 falha igual | o isolamento não era tudo |
+| `NOT as written` | a escrita no PMU não pega também nesses bits |
 
 O celular vira uma porta serial USB (`1209:0001`, "HakiOS kernel log and console"). O log do kernel sai por ela desde
 a primeira linha (o que foi escrito antes do driver subir é reenviado), e o texto do panic sai no fim. Driver:
@@ -95,13 +84,12 @@ Sem porta: veja se o Mac enxerga o dispositivo (`system_profiler SPUSBDataType |
 |---|---|---|
 | DWC3 | 0x13200000 | DT do aparelho |
 | USBCON (PHY 2.0) | 0x131D0000, versão 0x300 | DT do aparelho |
-| Isolação do PHY | PMU 0x11860000 + 0x704, **bit 3** | `pmu_mask = 3` no DT; o BSP faz `BIT(pmu_mask)` |
+| Isolação do PHY | PMU 0x11860000 + 0x704, **bits 0, 1 e 16** | `pmu_mask = 3` no DT, usado cru por `phy-exynos-usbdrd3.c` |
 | Clock no CMU_TOP | 0x12100000: mux 0x108C, div 0x1894, gate 0x2098 | `cmucal-sfr.c` |
 | CMU_USB | 0x13030000: user mux 0x0140, REF_CLK 0x2044, QCH 0x3028–0x3034 | `cmucal-sfr.c` |
 
 Fontes do BSP: `vizPilot/kernel_motorola_exynos9610`, branch `twelve` (lidas pela web, só fatos).
 
-**Não confirmado:** que o EL1 possa escrever no PMU (o driver só escreve se o bit não estiver posto; se a escrita for
-ignorada, o degrau 2 mostra o mesmo valor antes e depois); como o ABL deixa clocks e PHY; mux e divisor que o Android
+**Não confirmado:** que os bits do PMU peguem (o degrau 2 mostra o valor antes e depois); como o ABL deixa clocks e PHY; mux e divisor que o Android
 usa (não são alterados); as tensões do PHY (o PMIC é o S2MPU09: o driver não as lê nem muda, `usb_gadget_ldo` não faz
 nada); o ajuste `hs_tune_param` do DT (não é escrito).

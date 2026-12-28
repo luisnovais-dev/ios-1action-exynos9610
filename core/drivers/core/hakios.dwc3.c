@@ -84,8 +84,6 @@
  *   usb_gadget_soc=<name> the glue (exynos9810, the default; exynos9610)
  *   usb_gadget_clk=1      the glue may open a clock the boot left shut (Android's mux, divider and gate)
  *   usb_gadget_ldo=1      the glue puts the PHY's supplies into Android's USB mode (S9: S2MPS18 LDO9-14 mode 3, read back)
- *   usb_gadget_pclk=1     exynos9610: CLKRST LINK_PCLK_SEL set after the PHY sequence (an experiment)
- *   usb_gadget_pmu=1      exynos9610: the PHY's isolation asked of EL3 when the plain write is ignored (an experiment)
  *   usb_gadget_fs=1       full speed (12 Mbit/s) instead of high speed
  *   usb_gadget_susphy=1   let the link suspend the 2.0 PHY when idle (GUSB2PHYCFG SUSPHY, as Linux does; off by default)
  *   usb_gadget_poll=<ms>  the poll period while a host is attached (1-50; 2)
@@ -197,7 +195,6 @@ SYSCTL_DECL(_kern_hakios);
 #define  GUSB2_SUSPHY           (1u << 6)       /* :237 */
 #define  GUSB2_ENBLSLPM         (1u << 8)       /* :239 */
 #define GUSB3PIPECTL            0xc2c0u         /* :123, port 0 */
-#define  GUSB3_SUSPHY           (1u << 17)
 #define GEVNTADRLO              0xc400u         /* :128, buffer 0 */
 #define GEVNTADRHI              0xc404u         /* :129 */
 #define GEVNTSIZ                0xc408u         /* :130 */
@@ -1574,16 +1571,6 @@ core_init(void)
 		v |= GUSB2_SUSPHY;
 	}
 	wr(GUSB2PHYCFG, v);
-	/*
-	 * The SuperSpeed side: with its suspend allowed and no SuperSpeed PHY answering, an endpoint command can stay
-	 * CMDACT for ever (the 9610, 28 December: DEPCMD 00000402). Linux keeps it clear while it sets the core up.
-	 */
-	if (glue->u3_awake) {
-		v = rd(GUSB3PIPECTL);
-		wr(GUSB3PIPECTL, v & ~GUSB3_SUSPHY);
-		say("usb: 3: GUSB3PIPECTL %08x -> %08x (SS PHY suspend off), GUSB2PHYCFG %08x\n", v, rd(GUSB3PIPECTL), rd(GUSB2PHYCFG));
-	}
-
 	/* GCTL: device mode; SOFITPSYNC for the same quirk (core.c:921) */
 	v = rd(GCTL) & ~(GCTL_SCALEDOWN_MASK | GCTL_PRTCAPDIR_MASK);
 	wr(GCTL, v | GCTL_PRTCAP_DEVICE | GCTL_SOFITPSYNC);
@@ -1818,12 +1805,6 @@ usb_gadget_init(void)
 	}
 	if (PE_parse_boot_argn("usb_gadget_ldo", &value, sizeof(value)) && value) {
 		glue_flags |= USB_GLUE_LDO;
-	}
-	if (PE_parse_boot_argn("usb_gadget_pclk", &value, sizeof(value)) && value) {
-		glue_flags |= USB_GLUE_PCLK;
-	}
-	if (PE_parse_boot_argn("usb_gadget_pmu", &value, sizeof(value)) && value) {
-		glue_flags |= USB_GLUE_PMU;
 	}
 	(void)PE_parse_boot_argn("usb_gadget_fs", &full_speed, sizeof(full_speed));
 	(void)PE_parse_boot_argn("usb_gadget_susphy", &susphy, sizeof(susphy));
