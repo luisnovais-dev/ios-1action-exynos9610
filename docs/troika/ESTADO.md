@@ -12,6 +12,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
+| Wi-Fi 2,4 GHz no iOS (`scsc=6 wifi=1`) | conectou pelos Ajustes a uma rede WPA2 e o Safari abriu uma página ([WIFI-BT.md](WIFI-BT.md#sétimo-teste-scsc6-no-ios)) |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
 | UFS (leitura e autoteste de escrita), temperatura, brilho (`lcd_bl=3`), início do chip Wi-Fi | fora do iOS ([DRIVERS.md](DRIVERS.md)) |
@@ -24,7 +25,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Ícone de carregando | leitura do cabo e despejo dos registradores (só leitura) na `main`, **não testados** |
 | `/var` persistente | hoje na RAM; instalador corrigido e volume de dados gerado, [falta gravar `userdata` e testar](INSTALACAO.md#privatevar-persistente) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
-| Wi-Fi e Bluetooth no iOS | fora do iOS a varredura Wi-Fi, o `en0` e a busca BLE funcionam ([WIFI-BT.md](WIFI-BT.md)); conexão e uso pelo iOS não testados |
+| Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
 | Carga e USB-PD | o kernel não controla a carga |
 | Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |

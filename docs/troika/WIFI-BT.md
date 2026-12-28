@@ -4,7 +4,8 @@ Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610
 `core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
 iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
 O Bluetooth respondeu e ouviu anúncios BLE ([sexto teste](#sexto-teste-scsc7-e-scsc8-bluetooth)).
-Conexão a uma rede e Bluetooth dentro do iOS não foram testados.
+No iOS, conectou a uma rede WPA2 e o Safari abriu uma página ([sétimo teste](#sétimo-teste-scsc6-no-ios)).
+Bluetooth dentro do iOS não foi testado.
 
 ## O que difere do A50
 
@@ -166,6 +167,31 @@ registram o `en0` e fazem uma varredura (2 e 4 redes).
 
 O transporte do iOS só foi publicado: nenhum `bluetoothd` o usou. O endereço Bluetooth ainda é o de diagnóstico.
 
+## Sétimo teste: `scsc=6` no iOS
+
+**Passou no aparelho** (2026-12-28, [trecho do log, sem nomes nem endereços](logs/2026-12-28-wifi7-ios.log)): pelos
+Ajustes, com o toque físico, o usuário entrou numa rede WPA2 de 2,4 GHz e o Safari abriu `google.com`.
+
+A imagem é a do `/var` persistente ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)), com o mesmo loader e o mesmo
+ramdisk (`tools/bootimg-parts.py`, [IMAGENS.md](IMAGENS.md#no-macos)), o kernel com o patch embutido e, além dos
+argumentos dela:
+
+    himax=1 himax_div16=1 himax_scale=15 himax_lift=1 scsc=6 wifi=1
+
+O `.mx140.bin` e os `.hcf` vêm do `vendor`: o volume do sistema não muda. O XNU corta a linha de comando em 510
+caracteres; para caber, saíram `tmu_log=` e `s2mu106=` (o nível da bateria não foi ligado) e `var_save_ms=0`.
+
+O que ficou errado ou sem explicação:
+
+| O quê | Observação |
+|---|---|
+| Os Ajustes chamam a rede WPA2 de WEP ("Weak Security") | a corrigir; provável causa na resposta do `hakios.apple80211.c`, não conferida |
+| IP, máscara e roteador em branco nos Ajustes | há tráfego e a página abre; o `net_test` pediu o DHCP porque o `configd` não tinha serviço para o `en0` |
+| Proxy HTTP aparece como "Manual" | o usuário não configurou; origem não conferida |
+| `join failed (80)` duas vezes numa das redes | outra tentativa, em outro ponto de acesso, entrou |
+| Bluetooth aparece como indisponível | esperado nesta imagem: sem `scsc=8` e sem os serviços `bluetoothd` e `BlueTool` no ramdisk (`BT=1`) |
+| Endereço Wi-Fi | o de diagnóstico: o driver não recebeu o de fábrica (`mac.info` só existe em `fw/`) |
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -173,12 +199,13 @@ O transporte do iOS só foi publicado: nenhum `bluetoothd` o usou. O endereço B
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, o iOS já iniciou de `system_b` ([IOS-BOOT.md](IOS-BOOT.md)), mas com `/var` na RAM e sem toque; o Wi-Fi nele não foi testado |
+| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | passou |
 | `scsc=7`, `8` (Bluetooth) | passaram na `hello`; com `bluetoothd` precisa do iOS |
 
 ## Pendências
 
-- **Conectar a uma rede (`scsc=6`) e usar o Bluetooth pelo `bluetoothd` precisam do iOS**: não testados.
+- Corrigir o que o sétimo teste deixou errado nos Ajustes.
+- **Usar o Bluetooth pelo `bluetoothd`** precisa do iOS com os serviços de Bluetooth (`BT=1` no `build.sh`): não testado.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
