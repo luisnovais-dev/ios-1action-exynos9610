@@ -372,6 +372,7 @@ REC_START	arg	rec_start	GPU and display	k	MiniIOMobileFramebuffer.cpp
 REC_STEP	arg	rec_step	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 RECOVERY	arg	recovery	Loader	l	loader.c	
 REGTRACE	arg	regtrace	CPU, memory and boot	k	(patch)	
+RESTART_TO	arg	restart_to	Loader	l	loader.c	
 RETURN_CPU	arg	return_cpu	CPU, memory and boot	k	loader_return.c	
 RETURN_PANIC	arg	return_panic	CPU, memory and boot	k	loader_return.c	
 ROOT_APFS	arg	root_apfs	User space	u	init.c	the root is to be the Darwin root volume on /dev/DEV -- the phone's flash, read only

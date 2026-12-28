@@ -21,7 +21,7 @@ aproveita-se o método, não endereços nem drivers. Ao copiar código, dar o cr
   antes de subir o clock da CPU ou da GPU.
 - Watchdog de segurança para voltar ao recovery quando o sistema trava. Lá, o reinício pelo watchdog perdia o destino
   (INFORM2/3 zerados); foi preciso detectar isso no boot seguinte e refazer o SWRESET com recovery. Copiar a ideia
-  quando começarem os testes do XNU.
+  quando começarem os testes do XNU. No troika: [VOLTA.md](VOLTA.md).
 
 ## Mais adiante
 - Vários apps falhavam por permissões (TCC, entitlements) e por serviços que o `launchd` relançava sem parar.
