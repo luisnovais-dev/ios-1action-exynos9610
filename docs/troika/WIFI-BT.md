@@ -122,9 +122,16 @@ Depois, o mesmo comando do terceiro teste. Este **é o primeiro que escreve no c
 | `scsc: 3: no CFG_REQ in 1 s (...)` | não ligou; guarde os valores dessa linha |
 | `scsc: 3: configured (...)` e o que vier depois | o driver espera a resposta do firmware |
 
-**Passou no aparelho** (2026-12-28, relatado por quem rodou; o log ainda não está no repositório): `CFG_REQ` em
-2 ms, o firmware do chip rodou e o serviço WLAN iniciou (`SM_MSG_START_CFM`). Com isso o `scsc=2` fica confirmado: o
-chip liga com a sequência do A50.
+**Passou no aparelho** (2026-12-28, [log](logs/2026-12-28-wifi4-console.log)):
+
+- `CFG_REQ after 2 ms`, `CFG_ACK` dado; o `mx140.bin` de fábrica (S620_E9610, de 2021-04-19) veio do `vendor`.
+- `MM_START_IND` (o firmware do chip roda) e `SM_MSG_START_CFM` (o serviço WLAN iniciou).
+- Registro de panic do chip zerado nas 16 leituras, até +8 s. Depois disso o log não diz nada sobre o chip.
+- As linhas `scsc: 4:` e `scsc: 6:` aparecem já no `scsc=3`: são rótulos do driver. Os MIB (`.hcf`) do `vendor` foram
+  aceitos, porque vão junto do início do serviço.
+
+O `scsc=3` faz a própria sequência de energia, então o chip funciona no troika. O bit PWRON visto no `scsc=2`
+continua sem explicação, mas não impede nada.
 
 ## Quinto teste: `scsc=5` (uma varredura passiva)
 
