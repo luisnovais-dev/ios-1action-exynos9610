@@ -192,6 +192,15 @@ Configurator e a higiene de nenhum binário da Apple no repositório. O que não
 hooks por injeção de tweaks, classes e seletores do iOS 27.2.1, emulador GPL rodando componente do
 macOS 27 e rede vinda do Android hospedeiro.
 
+Decisão do mantenedor, 2026-12-28: apresentar-se como Mac está aceito, e ele tem um Mac M1 próprio para a
+importação única de autorização da camada FairPlay. Com isso, a tensão de método registrada acima fica
+resolvida a favor de seguir, com Apple ID reserva e risco de conta assumido, e nenhuma credencial,
+enrollment ou identidade entra no repositório público. A segunda etapa implementada nesta branch é o estado
+de identidade: `core/tools/store-identity.py` cria e guarda, em diretório privado, a identidade sintética
+persistente e alinhada entre processos, com as camadas provisionadas marcadas sem guardar segredo de conta,
+testado em `core/tools/store-identity-test.py`. O que continua faltando para sair do computador é o que a
+fila de testes destrava: Wi-Fi estável dentro do iOS, `/var` persistente e relógio correto.
+
 A primeira etapa implementada nesta branch é o diagnóstico: `core/tools/store-diagnose.py` lê um log
 capturado do aparelho, redige e-mails, UUIDs, tokens e endereços, e diz em qual camada a tentativa parou,
 rede, bag, Anisette, login, catálogo, download ou FairPlay, com o iCloud separado em login, qualificação,
