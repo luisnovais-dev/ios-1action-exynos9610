@@ -28,10 +28,20 @@ Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
   sistema para o processador de boot (`nucleos-8:175`).
 - O log no ramoops sobrevive ao reinício por SWRESET (`nucleos-8:48` e os próprios arquivos).
 
+## Carga e vigia (7 núcleos, `cpus=7 bootcpu=4`)
+
+| Teste | Resultado | Máx. lido |
+|---|---|---|
+| `hello_burn=1` | 1 processo (`burn1:50`), 7 processadores (`burn1:541`), `pid 1 exited` aos 96 s (`burn1:557`) | 44 °C |
+| `hello_burn=7` | 7 processos (`burn7:50`), 7 processadores (`burn7:543`), `pid 1 exited` aos 96 s (`burn7:559`) | 56 °C |
+| `hang_after=45` | travou (`hang:211`), o vigia disse `THE KERNEL HUNG on core 100` (`hang:128`) e o aparelho reiniciou sozinho | 44 °C |
+
+Resumo em [SMP-RESULTADOS.md](SMP-RESULTADOS.md). O reinício sozinho foi observado no aparelho.
+
 ## Não testado
 
-- **Carga.** As temperaturas acima são de núcleos quase ociosos. Não há redução de clock, só a parada a 95 °C.
-- **O vigia diante de um travamento.** Nenhum `THE KERNEL HUNG` ocorreu; o caminho não foi exercitado no troika.
+- **Carga longa.** Cerca de 90 s não provam estabilidade em uso contínuo; a parada a 95 °C nunca foi alcançada e não há
+  redução de clock.
 - **Vários núcleos com armazenamento** (`ufs_native=`): os comandos de [UFS.md](UFS.md) usam `cpus=1`.
 - `small_cores_after=0` (usado no A50; teste preparado abaixo) e `cpus=5` ou `cpus=6`.
 - Estabilidade: cada contagem rodou uma vez, por cerca de 96 s.
@@ -44,8 +54,8 @@ Núcleos 0-3 são os A53 (MPIDR 0x000-0x003); 4-7, os A73 (0x100-0x103).
 | Usar os núcleos rápidos | `cpus=7 bootcpu=4 psci_low=0xDA400000` | o kernel começa num A73 e o vigia fica no núcleo 0 |
 | Os oito | `cpus=8 bootcpu=0 psci_low=0xDA400000` | **sem vigia**: se travar, só o power, e o log pode se perder |
 
-O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**: antes disso, os três testes
-propostos abaixo.
+O padrão (`core/devices/troika/configs/troika.config`, `CONFIG_CPUS=1`) **não foi mudado**: carga e vigia passaram, falta
+o UFS com vários núcleos (teste 2 abaixo).
 
 ## Gerar
 
@@ -73,10 +83,10 @@ troika não se sabe se ligar tudo de uma vez funciona.
 - **Falha:** menos de 7, `THE KERNEL HUNG` ou reinício antes dos 90 s do `hello`. Guardar o log.
 - Se passar, o ganho de tempo de boot ainda não está provado: compare os tempos do log com `nucleos-7-console.log`.
 
-## Testes preparados de carga, UFS e travamento (não rodados no aparelho)
+## Testes de carga, UFS e travamento (como repetir)
 
 Todos pela RAM (`fastboot boot`), com o log lido no TWRP. Um por vez, nesta ordem. Os códigos de carga e travamento
-foram rodados só no QEMU (4 núcleos, `bootcpu=1`): os processos partiram e o loader disse `THE KERNEL HUNG` 50 s depois.
+passaram no aparelho (tabela acima). O de UFS (2) **ainda não rodou**.
 
 Precisam de kernel e `hello` recompilados (`make troika_defconfig && LC_ALL=C make kernel`, depois
 `make hello SHELL=/bin/bash`). Numa árvore `xnu-src` já existente, `loader_return.c` não é recopiado sozinho: copie
