@@ -45,5 +45,21 @@ Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/20
    x86-64** ([IMAGENS.md](IMAGENS.md)); copie as prontas pela rede local. Elas têm o `ref_fnv` do aparelho: não publicar.
 3. Boot: `fastboot getvar current-slot` (deve ser `b`) e `fastboot boot xnu-troika-....img`.
 4. No Mac a porta é `/dev/cu.usbmodem*`: `cat /dev/cu.usbmodem*` para o log, `echo return > /dev/cu.usbmodem*` para
-   reiniciar, e `python3 core/tools/usb-shot.py -n 3 -o tela.png` para capturar a tela. No Mac isso não foi testado com o
-   troika.
+   reiniciar, e `python3 core/tools/usb-shot.py -n 3 -o tela.png` para capturar a tela.
+
+### Testado no Mac (2026-12-28)
+
+Num MacBook (M1), com a `xnu-troika-ios3-7n-toque.img` (SHA-256 `696ab801…`, [IMAGENS.md](IMAGENS.md)) por
+`fastboot boot`, slot `b` ([trecho do log](logs/2026-12-28-mac-usb.log)):
+
+| O quê | Resultado |
+|---|---|
+| Porta serial | `/dev/cu.usbmodem01`, cerca de 5 s depois do `fastboot boot` |
+| Log (`cat` na porta, depois `echo log`) | funcionou |
+| `usb-shot.py -n 3` | funcionou (360×840) |
+| Captura aos ~90 s | toda preta; depois de um `touch` simulado, a tela inicial (provável tela apagada, não conferido) |
+| `touch 614 710` (ícone Settings) | os Ajustes **não** apareceram na captura seguinte; não repetido |
+| `echo return` | de volta ao fastboot em 7 s, slot `b` |
+
+A tela física não foi observada neste teste. As imagens vieram do computador Linux por `rsync` sobre Tailscale e o
+`shasum -a 256 -c SHA256SUMS` deu OK nos 16 arquivos.
