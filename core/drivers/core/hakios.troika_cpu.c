@@ -12,6 +12,12 @@
  *               under it, not sooner than 10 s later. No temperature read: the boot clocks.
  *
  *               troika_cpu_step=N (1 to 8) asks for the climb's step N instead: 2 is 1898/1638, 5 is 2314/1950.
+ * troika_cpu=4  the governor, for use (needs troika_pm_write=1). Every 100 ms: each cluster's clock follows its busiest
+ *               core (up at once, to the top when a core had no time left; down a level after half a second of less),
+ *               under a ceiling that follows the hottest sensor: troika_cpu_big= and troika_cpu_lit= at most (2600 and
+ *               2054), one level less every 300 ms from troika_cpu_temp= (75), at once no more than 1898/1638 from 5
+ *               degrees over it and the boot clocks from 8 over, one level back each second 5 under it. No
+ *               temperature: the boot clocks. tmu_poll is 100 ms by itself with this.
  * troika_cpu_sleep=1 (with troika_cpu=2): while iOS has the screen off (hakios_panel_is_on()), both clusters at the
  *               fvmap's low rates (A73 728, A53 403 MHz), at the boot supply: no voltage goes under the boot's, and no
  *               PMIC write. Looked at every 100 ms. troika_cpu_big=0 troika_cpu_lit=0 keeps the awake clocks too.
@@ -43,6 +49,8 @@ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void loader_log_line(const char *line);
 extern void delay(int usec);
 extern kern_return_t kernel_thread_start(thread_continue_t continuation, void *parameter, thread_t *new_thread);
+extern kern_return_t kernel_thread_start_priority(thread_continue_t continuation, void *parameter, integer_t priority,
+    thread_t *new_thread);
 extern void *cpu_to_processor(int cpu);
 extern void *thread_bind(void *processor);
 #include <kern/sched_prim.h>
@@ -108,6 +116,8 @@ static struct cluster {
 	{ .name = "A73", .cmu_pa = 0x10800000ULL, .con0_off = 0x120, .domain = 3, .rail = 0x1B },
 };
 
+static bool quiet_switches;     /* the governor switches many times a second */
+
 static int say(const char *format, ...) __printflike(1, 2);
 static int
 say(const char *format, ...)
@@ -172,7 +182,6 @@ pll_set(struct cluster *c, uint32_t pms)
 	uint32_t old = rd(c->cmu, c->con0_off), con2 = rd(c->cmu, c->con0_off + 8), v;
 	bool ok = false;
 
-	say("troika_cpu: %s: PLL_CON2 %#x (%#x while locking)\n", c->name, con2, PLL_CON2_LOCK);
 	wr(c->cmu, c->con0_off + 8, PLL_CON2_LOCK);
 
 	wr(c->cmu, c->con0_off, old & ~MUX_SEL);
@@ -206,8 +215,10 @@ rail_set(const struct cluster *c, uint8_t out)
 	if (e == 0) {
 		e = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, c->rail, &back);
 	}
-	say("troika_cpu: %s: buck %#x <- %u uV (%d), reads %u uV\n", c->name, c->rail,
-	    BUCK_BASE_UV + BUCK_STEP_UV * out, e, BUCK_BASE_UV + BUCK_STEP_UV * back);
+	if (!quiet_switches || e != 0 || back != out) {
+		say("troika_cpu: %s: buck %#x <- %u uV (%d), reads %u uV\n", c->name, c->rail,
+		    BUCK_BASE_UV + BUCK_STEP_UV * out, e, BUCK_BASE_UV + BUCK_STEP_UV * back);
+	}
 	return e == 0 && back == out;
 }
 
@@ -508,6 +519,214 @@ climb(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t step_s)
 	say("troika_cpu: climb: done, back at the boot clocks\n");
 }
 
+/* the governor's levels, MHz; level 0 is what the boot loader left (A53 1053, A73 1456) */
+static const uint16_t gov_mhz[2][8] = {
+	{ 1053, 1456, 1638, 1742, 1846, 1950, 2054, 0 },
+	{ 1456, 1768, 1898, 2080, 2184, 2314, 2496, 2600 },
+};
+#define SAFE_LEVEL      2       /* 1638 and 1898: every core at once stayed under 70 C for a climb's step */
+
+/* the supply (and bus divider) of each level, from the fvmap; false: the cluster has no levels */
+static struct gov {
+	uint8_t out[8];
+	uint32_t top, level, quiet_for;
+} govs[2];
+
+static bool
+gov_prepare(unsigned int i, uint32_t most_mhz)
+{
+	struct cluster *c = &clusters[i];
+	uint32_t khz[32], uv[32], n, highest = 0;
+
+	n = hakios_acpm_dvfs_table(c->domain, khz, uv, 32, quiet);
+	for (uint32_t l = 0; l < n; l++) {
+		highest = uv[l] > highest ? uv[l] : highest;
+	}
+	c->boot_con0 = rd(c->cmu, c->con0_off);
+	c->boot_aclk = rd(c->cmu, ACLK_DIV);
+	if (hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, c->rail, &c->boot_out) != 0 ||
+	    (c->boot_con0 & (PLL_ENABLE | MUX_SEL)) != (PLL_ENABLE | MUX_SEL)) {
+		return false;
+	}
+	govs[i].out[0] = c->boot_out;
+	for (uint32_t v = 1; v < 8 && gov_mhz[i][v] != 0 && gov_mhz[i][v] <= most_mhz; v++) {
+		uint32_t want = 0;
+
+		for (uint32_t l = 0; l < n; l++) {
+			want = khz[l] == gov_mhz[i][v] * 1000u ? uv[l] + MARGIN_UV : want;
+		}
+		if (want == 0) {
+			break;
+		}
+		want = want > highest ? highest : want;
+		want = (want - BUCK_BASE_UV + BUCK_STEP_UV - 1) / BUCK_STEP_UV;
+		govs[i].out[v] = want > c->boot_out ? (uint8_t)want : c->boot_out;
+		govs[i].top = v;
+	}
+	return govs[i].top != 0;
+}
+
+/* a cluster to a level: going up the supply and the bus first, going down the clock first. False: something failed. */
+static bool
+gov_set(unsigned int i, uint32_t level)
+{
+	struct cluster *c = &clusters[i];
+	uint32_t old = govs[i].level, mhz = gov_mhz[i][level], aclk = c->boot_aclk, div;
+	bool up = level > old;
+
+	if (level == old) {
+		return true;
+	}
+	div = level == 0 ? 0 : (mhz + BUS_MHZ_MOST - 1) / BUS_MHZ_MOST - 1;
+	aclk = (c->boot_aclk & 7) < div ? (c->boot_aclk & ~7u) | div : c->boot_aclk;
+	if (up) {
+		if (govs[i].out[level] != govs[i].out[old]) {
+			if (!rail_set(c, govs[i].out[level])) {
+				return false;
+			}
+			delay(100);
+		}
+		wr(c->cmu, ACLK_DIV, aclk);
+		(void)wait_bits(c->cmu, ACLK_DIV, 1u << 16, 0, 1000);
+	}
+	if (!pll_set(c, level == 0 ? c->boot_con0 & PLL_PMS : pll_pms(mhz))) {
+		return false;           /* (the supply stays high: enough for either clock) */
+	}
+	govs[i].level = level;
+	if (!up) {
+		wr(c->cmu, ACLK_DIV, aclk);
+		(void)wait_bits(c->cmu, ACLK_DIV, 1u << 16, 0, 1000);
+		if (govs[i].out[level] != govs[i].out[old] && !rail_set(c, govs[i].out[level])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void
+governor(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t sleep_on)
+{
+	const ml_topology_info_t *topology = ml_get_topology_info();
+	uint64_t idle_before[CORES_MOST] = { 0 }, meter_idle[CORES_MOST] = { 0 }, last, meter_last;
+	uint32_t ceiling = 7, hot_for = 0, cool_for = 0, waited = 0, switches = 0, period_ms = 5000;
+	uint32_t at_level[2][8] = { { 0 } };
+	int hottest = 0;
+	bool asleep = false;
+
+	PE_parse_boot_argn("troika_cpu_ms", &period_ms, sizeof(period_ms));
+	quiet_switches = true;
+	if (!gov_prepare(0, lit_most) || !gov_prepare(1, big_most)) {
+		say("troika_cpu: governor: no levels: the boot clocks stay\n");
+		return;
+	}
+	say("troika_cpu: governor: up to A53 %u and A73 %u MHz, the ceiling down from %u C\n", gov_mhz[0][govs[0].top],
+	    gov_mhz[1][govs[1].top], hot_c);
+	last = meter_last = mach_absolute_time();
+	for (;;) {
+		uint64_t now, span;
+		uint32_t load[2] = { 0, 0 };
+		int mc;
+		bool ok = true;
+
+		IOSleep(100);
+		now = mach_absolute_time();
+		span = now - last;
+		last = now;
+		for (unsigned int i = 0; i < topology->num_cpus && i < CORES_MOST; i++) {
+			int cpu = (int)topology->cpus[i].cpu_id;
+			unsigned int k = (topology->cpus[i].phys_id >> 8 & 0xff) != 0;
+			uint64_t idle = 0, gone;
+
+			if (cpu >= CORES_MOST || !ml_cpu_idle_time(cpu, &idle) || idle == 0) {
+				continue;
+			}
+			gone = idle - idle_before[cpu];
+			if (idle_before[cpu] != 0 && span > gone && (uint32_t)((span - gone) * 100 / span) > load[k]) {
+				load[k] = (uint32_t)((span - gone) * 100 / span);
+			}
+			idle_before[cpu] = idle;
+		}
+
+		/* the heat's ceiling */
+		mc = hakios_thermal_max_mc();
+		hottest = mc > hottest ? mc : hottest;
+		if (mc <= 0 || mc >= ((int)hot_c + 8) * 1000) {
+			ceiling = 0;
+			cool_for = hot_for = 0;
+		} else if (mc >= (int)hot_c * 1000) {
+			if (mc >= ((int)hot_c + 5) * 1000 && ceiling > SAFE_LEVEL) {
+				ceiling = SAFE_LEVEL;
+				hot_for = 0;
+			} else if (++hot_for >= 3 && ceiling > 0) {
+				ceiling--;
+				hot_for = 0;
+			}
+			cool_for = 0;
+		} else if (mc < ((int)hot_c - 5) * 1000) {
+			if (++cool_for >= 10 && ceiling < 7) {
+				ceiling++;
+				cool_for = 0;
+			}
+			hot_for = 0;
+		}
+
+		if (sleep_on && asleep == hakios_panel_is_on()) {
+			asleep = !asleep;
+			for (unsigned int i = 0; i < 2 && ok; i++) {
+				ok = gov_set(i, 0) && pll_set(&clusters[i],
+				    asleep ? pll_pms(i == 0 ? 403 : 728) : clusters[i].boot_con0 & PLL_PMS);
+			}
+			say("troika_cpu: screen %s\n", asleep ? "off" : "on");
+		}
+		for (unsigned int i = 0; i < 2 && ok && !asleep; i++) {
+			struct gov *g = &govs[i];
+			uint32_t most = ceiling < g->top ? ceiling : g->top, want = 0;
+
+			if (load[i] >= 90) {
+				want = most;
+			} else {
+				/* the slowest level at which that core would be busy 70% at most */
+				while (want < most && gov_mhz[i][want] * 70u < gov_mhz[i][g->level] * load[i]) {
+					want++;
+				}
+			}
+			if (want > g->level || g->level > most) {
+				g->quiet_for = 0;
+				switches++;
+				ok = gov_set(i, want > most ? most : want);
+			} else if (want < g->level && ++g->quiet_for >= 5) {
+				g->quiet_for = 0;
+				switches++;
+				ok = gov_set(i, g->level - 1);
+			} else if (want >= g->level) {
+				g->quiet_for = 0;
+			}
+			at_level[i][g->level]++;
+		}
+		if (!ok) {
+			say("troika_cpu: governor: a supply or a PLL did not take: the boot clocks, and no more\n");
+			(void)gov_set(0, 0);
+			(void)gov_set(1, 0);
+			return;
+		}
+		waited += 100;
+		if (waited >= period_ms) {
+			say("troika_cpu: gov: hottest %d C, ceiling %u, %u switches; tenths of a second at A53 "
+			    "%u %u %u %u %u %u %u, A73 %u %u %u %u %u %u %u %u\n", hottest / 1000, ceiling, switches, at_level[0][0],
+			    at_level[0][1], at_level[0][2], at_level[0][3], at_level[0][4], at_level[0][5], at_level[0][6],
+			    at_level[1][0], at_level[1][1], at_level[1][2], at_level[1][3], at_level[1][4], at_level[1][5],
+			    at_level[1][6], at_level[1][7]);
+			bzero(at_level, sizeof(at_level));
+			hottest = 0;
+			switches = 0;
+			waited = 0;
+			now = mach_absolute_time();
+			meter(now - meter_last, meter_idle);
+			meter_last = now;
+		}
+	}
+}
+
 static void
 cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 {
@@ -539,6 +758,25 @@ cpu_thread(__unused void *arg, __unused wait_result_t wr_)
 	delay(1000);
 	say("troika_cpu: level %u; boot PLL A53 %u MHz, A73 %u MHz\n", level,
 	    pll_mhz(rd(clusters[0].cmu, clusters[0].con0_off)), pll_mhz(rd(clusters[1].cmu, clusters[1].con0_off)));
+	if (level == 4) {
+		uint32_t allow = 0, sleep = 0;
+
+		if (!PE_parse_boot_argn("troika_cpu_step", &step, sizeof(step))) {
+			if (!PE_parse_boot_argn("troika_cpu_big", &big, sizeof(big))) {
+				big = 2600;
+			}
+			if (!PE_parse_boot_argn("troika_cpu_lit", &lit, sizeof(lit))) {
+				lit = 2054;
+			}
+		}
+		PE_parse_boot_argn("troika_cpu_sleep", &sleep, sizeof(sleep));
+		PE_parse_boot_argn("troika_pm_write", &allow, sizeof(allow));
+		if (allow == 1 && hakios_acpm_init(say)) {
+			governor(big, lit, hot_c, sleep == 1);
+		} else {
+			say("troika_cpu: governor: needs troika_pm_write=1 and ACPM\n");
+		}
+	}
 	if (level == 3) {
 		uint32_t allow = 0;
 
@@ -643,7 +881,8 @@ hakios_troika_cpu_start(void)
 	if (!PE_parse_boot_argn("troika_cpu", &level, sizeof(level)) || level == 0) {
 		return;
 	}
-	if (kernel_thread_start(cpu_thread, NULL, &thread) == KERN_SUCCESS) {
+	/* over the ordinary kernel threads: the governor must run while every core is busy */
+	if (kernel_thread_start_priority(cpu_thread, NULL, 92, &thread) == KERN_SUCCESS) {
 		thread_deallocate(thread);
 	}
 }
