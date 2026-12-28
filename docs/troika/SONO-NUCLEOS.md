@@ -30,18 +30,26 @@ deles.
    dele passando pela máscara do GIC (**GICv2** aqui; o laço deles é GICv3).
 3. 10 vezes por segundo lê o power (`gpa1-7`, só depois de o ver solto) e, a cada 10 s, alimenta o watchdog e o
    heartbeat do loader.
-4. Acorda por power, por `sleep_wake_after=SEGUNDOS` ou a pedido do loader; volta por `arm_init_cpu()`. O aperto que
+4. Acorda por power, pelo alarme ou manutenção que o `powerd` pedir (compila, não testado; a parte que recebe a hora
+   também vem deles, `drivers/iokit/GenericARMPE.cpp`), por `sleep_wake_after=SEGUNDOS` ou a pedido do loader; volta por `arm_init_cpu()`. O aperto que
    acordou vai para o iOS, para a tela acender. A hora do dia soma o tempo dormido.
 
 Não usa `SYSTEM_SUSPEND` nem `CPU_SUSPEND` do firmware. Eles precisam de `ml_cpu_init_completed()`; no nosso XNU
 (8796) não achei essa exigência, e não a chamo.
 
 ## O que se sabe que falta
-- **Alarmes e acordar agendado** (`powerd`): não acordam o aparelho.
-- **Threads param**: a proteção térmica (`tmu_stop`) e o que os drivers vigiam (carga) não rodam durante o sono.
+- **Threads param**: a proteção térmica do processador (`tmu_stop`) não roda durante o sono, e o nível da bateria não se
+  atualiza.
 - **`loader_return_after`** não conta o tempo dormido.
 - **Tela, USB, UFS:** nenhum driver é avisado do sono; o que acontece com cada um ao acordar não se sabe.
 - `CPU_OFF` no EL3 da Motorola e a volta nunca foram vistos no aparelho.
+
+## Carga da bateria durante o sono
+Conferido no código em 2026-12-28 (branch `claude/carga-s2mu106`, `CARGA.md` de lá): **o nosso software não controla a
+carga**, com o aparelho acordado ou dormindo. O carregador (S2MU106) trabalha sozinho com o que o bootloader deixou, e o
+driver só lê. O termistor da bateria não é lido, então `tmu_batt_stop` não vigia nada no troika. Dormir não desliga
+nenhuma proteção de carga nossa, porque não há. O que o chip faz sozinho fora da faixa de temperatura **não se sabe**:
+não deixar o aparelho no cabo sem alguém por perto.
 
 ## Testar
 `fastboot boot`, com alguém junto, argumentos `syssleep=1 cpus=2 sleep_wake_after=15 loader_return_after=600`. Bloquear e
