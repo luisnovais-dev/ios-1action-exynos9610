@@ -206,12 +206,35 @@ drain(struct channel *c, uint32_t id)
 	wr(mbox, MBOX_INTCR1, 1u << id);
 }
 
+#ifdef HAKIOS_TROIKA_PM
+extern int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
+extern void hakios_troika_pm_start(void);
+
+/* the Motorola One Action: its device tree's places (acpm_ipc, acpm), and passive unless a boot-arg asks for requests */
+static void
+troika_places(void)
+{
+	uint32_t level = 0, allow = 0;
+
+	(void)PE_parse_boot_argn("troika_pm", &level, sizeof(level));
+	(void)PE_parse_boot_argn("troika_pm_write", &allow, sizeof(allow));
+	acpm_mbox_pa = 0x11900000UL;
+	acpm_sram_size = 0x15000;
+	acpm_initdata = 0x6F00;
+	acpm_fvmap = 0x6000;
+	acpm_passive = level < 2 && allow != 1;
+}
+#endif
+
 static bool
 acpm_setup(int (*say)(const char *, ...))
 {
 	uint32_t table, count, ap_max;
 	char version[26], built[26];
 
+#ifdef HAKIOS_TROIKA_PM
+	troika_places();
+#endif
 	mbox = ml_io_map(MBOX_PA, 0x1000);
 	sram = ml_io_map(SRAM_PA + SRAM_FIRST, SRAM_SIZE - SRAM_FIRST);
 	if (mbox == 0 || sram == 0) {
@@ -401,6 +424,12 @@ hakios_acpm_request(uint32_t id, uint32_t cmd[4])
 	if (!acpm_ready || id >= CHANNELS_MOST || !channels[id].usable || acpm_passive) {
 		return ENXIO;           /* (acpm9610=1: passive, nothing sent) */
 	}
+#ifdef HAKIOS_TROIKA_PM
+	error = hakios_troika_pm_check(id, cmd);
+	if (error != 0) {
+		return error;
+	}
+#endif
 	lck_mtx_lock(&acpm_lock);
 	error = channels[id].buffer ? request_buffer(&channels[id], id, cmd) : request_queue(&channels[id], id, cmd);
 	lck_mtx_unlock(&acpm_lock);
@@ -916,6 +945,11 @@ cpu9610(uint32_t level)
 void
 hakios_exynos_dvfs_start(void)
 {
+#ifdef HAKIOS_TROIKA_PM
+	/* the troika: none of what follows (other phones' rates and voltages), only its own reads */
+	hakios_troika_pm_start();
+	return;
+#endif
 	static const struct { const char *arg, *name; uint32_t index; } doms[] = {
 		{ "cpufreq_lit", "the A55s (cpucl0)", 2 }, { "cpufreq_big", "the M3s (cpucl1)", 3 },
 	};

@@ -102,6 +102,7 @@ core     bsd/dev/hakios.stubs.c
 core     bsd/dev/hakios.exynos_hsi2c.c
 core     bsd/dev/hakios.exynos_spi.c
 core     bsd/dev/hakios.exynos_acpm.c
+core     bsd/dev/hakios.troika_pm.c
 core     bsd/dev/hakios.exynos9610_fvp.h
 core     bsd/dev/hakios.exynos_m3.c
 core     bsd/dev/hakios.dwc3.c

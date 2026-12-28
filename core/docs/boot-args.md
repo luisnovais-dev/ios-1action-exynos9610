@@ -683,6 +683,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `tfa9872` | K | `hakios.tfa9872.c` | `CONFIG_TFA9872` |  |
 | `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |
+| `troika_pm` | K | `hakios.exynos_acpm.c` | `CONFIG_TROIKA_PM` |  |
+| `troika_pm_write` | K | `hakios.exynos_acpm.c` | `CONFIG_TROIKA_PM_WRITE` |  |
 | `ucache_trap` | K | `1511-m3-user-cache-pou.patch` | `CONFIG_UCACHE_TRAP` |  |
 | `var_hfs` | U | `init.c` | `CONFIG_VAR_HFS` |  |
 | `var_seed` | U | `init.c` | `CONFIG_VAR_SEED` |  |
