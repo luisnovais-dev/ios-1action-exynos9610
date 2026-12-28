@@ -89,17 +89,25 @@ t "confirm-ramboot" 'INICIOU' --execute confirm-ramboot
 tf "frase errada não grava" 'sim' --execute system
 nolog "nada gravado sem a frase"
 echo "x $(printf '%s' /dev/block/sda12)" >/dev/null
-t "system" 'APAGAR system_b' --execute system
+# pedaços pequenos: o sistema e o userdata passam por vários
+TROIKA_CHUNK=12288 t "system" 'APAGAR system_b' --execute system
 cmp -s <(head -c 32768 "$FAKE/by-name/system_b") "$T/in/system.apfs" && pass "system_b confere" || fail "conteúdo system"
-t "userdata" 'APAGAR userdata' --execute userdata
+TROIKA_CHUNK=12288 t "userdata" 'APAGAR userdata' --execute userdata
+grep -q '16384 de 16384' "$T/out" && pass "userdata em vários pedaços" || fail "pedaços"
+cmp -s <(dd if="$FAKE/by-name/userdata" bs=4096 count=4 2>/dev/null) <(gzip -dc "$T/in/data/userdata-head.img.gz") && pass "cabeça no lugar" || fail "cabeça"
 cmp -s <(dd if="$FAKE/by-name/userdata" bs=4096 skip=262143 2>/dev/null) "$T/in/data/userdata-tail.img" && pass "cauda no lugar" || fail "cauda"
 t "boot" 'GRAVAR boot_b' --execute boot
 cmp -s <(head -c "$(wc -c < "$T/in/xnu.img")" "$FAKE/by-name/boot_b") "$T/in/xnu.img" && pass "boot_b confere" || fail "conteúdo boot"
 ls "$T"/state/boot_b_before_*.img >/dev/null && pass "cópia do boot anterior" || fail "sem cópia"
 t "restore-boot" 'GRAVAR boot_b' --execute restore-boot twrp-magisk
+FAKE_TRUNCATE=1 tf "pedaço truncado no envio é erro" 'APAGAR system_b' --execute system
 FAKE_CORRUPT=1 tf "releitura diferente é erro" 'APAGAR system_b' --execute system
 tf "slot inválido" '' --slot c check
 grep -vE '^(adb dd (boot_b|system_b|userdata)|fastboot boot )' "$FAKE/log" && fail "gravou algo fora da lista" || pass "só boot_b, system_b e userdata"
+t "manifesto sem sistema" '' manifest "$T/in/xnu.img" "$T/in/data"
+t "userdata sem imagem de sistema" 'APAGAR userdata' --execute userdata
+tf "system sem imagem no manifesto" 'APAGAR system_b' --execute system
+t "manifesto completo de novo" '' manifest "$T/in/xnu.img" "$T/in/system.apfs" "$T/in/data"
 printf x >> "$T/in/system.apfs"
 tf "hash do sistema alterado" '' system
 printf x >> "$T/files/partitions/efs.img"

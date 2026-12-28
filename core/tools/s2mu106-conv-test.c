@@ -45,6 +45,29 @@ main(void)
 	r.vbat = 32768, r.soc = 0x7FFF;
 	assert(s2mu106_convert(&r, &b) == -1);
 
+	/* the cable */
+	{
+		struct s2mu106_cable_raw c = { 0, 0x80, 0 };
+
+		b.current_ua = -169000;
+		s2mu106_cable(&c, &b);
+		assert(!b.external && b.status == 2);
+		c.apple = 0x02;                 /* VBUS, and the system drawing more than comes in */
+		s2mu106_cable(&c, &b);
+		assert(b.external && b.status == 3);
+		c.apple = 0, c.status0 = 0x03, c.status1 = 0x01;
+		s2mu106_cable(&c, &b);
+		assert(b.external && b.status == 4);
+		c.status0 = 0xA5, c.status1 = 0;
+		s2mu106_cable(&c, &b);
+		assert(b.external && b.status == 1);
+		c.status1 = 0x80;
+		s2mu106_cable(&c, &b);
+		assert(b.status == 3);
+		b.current_ua = 500000;
+		s2mu106_cable(&c, &b);
+		assert(b.status == 1);
+	}
 	printf("s2mu106-conv-test: all passed\n");
 	return 0;
 }

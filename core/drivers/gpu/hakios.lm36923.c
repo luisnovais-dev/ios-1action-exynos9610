@@ -11,7 +11,8 @@
  *
  * Only with boot-arg lcd_bl=:
  *   1  read the USI's mode word and the two pins' CON; the I2C controller is not touched
- *   2  also the controller set up and the chip's registers read; nothing written to the chip
+ *   2  also the two pins taken for the bus (the boot loader leaves them GPIO outputs: test 14, CON 1 and 1), the
+ *      controller set up and the chip's registers read; nothing written to the chip
  *   3  also the brightness taken (0x18 and 0x19 only), through hakios.backlight.cpp
  * lcd_bl_level=0..255 sets one level at start (step 3). The ceiling is the lower of the code the boot loader left and
  * lcd_bl_max percent of full scale (default 60, never above 80); level 0 is not dark but 1/50 of the ceiling, so that the
@@ -36,7 +37,7 @@ void hakios_lm36923_init(void);
 #define CHIP            0x36
 #define USI_MODE_PA     0x11C12004UL
 #define PINCTRL_PA      0x11C20000UL
-#define GPM2_CON        0x40            /* 0x20 a bank: unchecked, read only */
+#define GPM2_CON        0x40            /* 0x20 a bank; CON +0, DAT +4, PUD +8 */
 #define GPM3_CON        0x60
 
 #define REG_REVISION    0x00
@@ -70,6 +71,20 @@ static struct hakios_hsi2c bus = {
 };
 static lck_mtx_t *lock;
 static uint32_t ceiling;
+
+/* pin 0 of gpm2 and of gpm3 to function 3 with no pull, as the device tree's hsi2c3-bus says */
+static void
+pins_set(vm_offset_t pins)
+{
+	for (int i = 0; i < 2; i++) {
+		volatile uint32_t *con = (volatile uint32_t *)(pins + (i == 0 ? GPM2_CON : GPM3_CON));
+		uint32_t was = con[0];
+
+		con[0] = (was & ~0xfu) | 3u;
+		con[2] &= ~0xfu;        /* PUD */
+		say("lm36923: gpm%d CON %08x -> %08x, PUD %08x, DAT %08x\n", i + 2, was, con[0], con[2], con[1]);
+	}
+}
 
 static int
 read_reg(uint8_t reg, uint8_t *value)
@@ -130,6 +145,7 @@ bring_up(void *argument, __unused wait_result_t result)
 		say("lm36923: the USI is not left an I2C by the boot loader: the controller is not touched\n");
 		return;
 	}
+	pins_set(pins);
 	if (!hakios_hsi2c_map(&bus, say)) {
 		return;
 	}

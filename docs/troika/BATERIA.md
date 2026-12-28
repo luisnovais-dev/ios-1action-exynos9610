@@ -39,11 +39,32 @@ Os fatos vêm de `drivers/power/supply/s2mu106_fuelgauge.c` do kernel da Motorol
 - **A temperatura não é a da célula.** O Android usa o termistor da bateria (`battery_thermistor`, canal 1 do ADC
   do SoC, NCP15XH103), que este driver não lê. O que sai aqui é o sensor interno do S2MU106. Sem ele, o valor é
   -273 (desconhecido) e a fonte de energia não publica `Temperature`. Não usar como proteção térmica.
-- **Cabo:** o detector (MUIC) não é lido. "Carregando" significa corrente entrando acima de 10 mA; bateria cheia no
-  cabo aparece como sem carregador.
+- **Cabo:** ver "O cabo" abaixo. Com `s2mu106_cable=0`, ou se o chip não responder, só uma corrente entrando acima
+  de 10 mA mostra o cabo.
 - **Nível:** é o cru do medidor. O Android aplica compensações por temperatura e aprendizado de capacidade; o número
   pode diferir alguns pontos. O driver não carrega a tabela da bateria nem reinicia o medidor.
 - Capacidade em mAh e ciclos não são informados.
+
+## O cabo
+No mesmo chip, mas em outro barramento (`i2c@13840000`, gpp0-2 SDA e gpp0-3 SCL), **só leitura**:
+
+| O que | Onde | Vale |
+|---|---|---|
+| entrada USB | carregador 0x3D, registrador 0x0E, bits 2:0 | 3 ou 5: fonte boa. Bits 7:5 em 0xA0 ou 0x60: carregando |
+| estado da carga | carregador 0x3D, registrador 0x0F | bit 7 sem carregar; bit 1 fim de carga, bit 0 concluída |
+| VBUS | MUIC 0x3E, registrador 0x4E, bit 1 | há tensão no cabo |
+
+Cabo = VBUS ou entrada boa. No cabo: `charging` (corrente entrando ou o carregador diz), `full` (fim de carga) ou
+`not charging`. Os fatos vêm de `s2mu106_charger.c` e `s2mu106-muic.c` do mesmo kernel, lidos e não copiados.
+
+**Não testado no aparelho**, e o I2C_1 nunca foi acessado por este kernel: se o boot parar depois de
+`s2mu106: cable: map I2C_1`, ligar com `s2mu106_cable=0`.
+
+Teste: boot pela RAM com o cabo no PC; esperar `s2mu106: cable: in; charger 0x0E ...`, `charger=1` no log do
+SpringBoard e o ícone mostrando o cabo em até 5 s. Depois puxar o cabo: `cable: out` e o ícone sem o raio; e
+recolocar. Guardar as linhas `s2mu106:` das três situações. No mesmo boot, uma vez, saem os registradores de controle dos dois
+carregadores (`s2mu106: charger 0x.. = ..` e `s2mu106: s2mcs02 0x.. = ..`), para [CARGA.md](CARGA.md). Corrente negativa no cabo significa que o aparelho gasta
+mais do que entra (o driver não altera o limite de corrente).
 
 ## Primeiro teste
 Antes, anotar no Android ou no TWRP o nível, a tensão e se há cabo (no TWRP:

@@ -1,0 +1,10 @@
+com.apple.xpc.launchd|2026-12-28 08:42:22.579821 <Notice>: boot-args = debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-gae4bac22 loader_return_after=600 epoch=1798458139 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=7 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem s2mu106=1 exynos_keys=2 usb_gadget=5 bootcpu=4 psci_low=0xDA400000 himax=1 himax_div16=1 himax_scale=15 himax_lift=1 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=REDIGIDO system_apfs=ufs_system_b restart_to=fastboot
+com.apple.xpc.launchd|2026-12-28 08:42:22.579821 <Notice>: boot-args = debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-gae4bac22 loader_return_after=600 epoch=1798458139 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=7 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem s2mu106=1 exynos_keys=2 usb_gadget=5 bootcpu=4 psci_low=0xDA400000 himax=1 himax_div16=1 himax_scale=15 himax_lift=1 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=REDIGIDO system_apfs=ufs_system_b restart_to=fastboot
+himax: ICID 0x83112a: the HX83112A answers
+himax: ICID 0x83112a: the HX83112A answers
+usb> shot 3
+usb> shot 3
+usb: shot: the panel (1080x2520, 4320 bytes a row), every 3th pixel: 360x840 RGB, 907200 bytes, after this line
+usb: shot 1 sent: 360x840, 907200 bytes of pixels in 167 ms
+usb: shot: the panel (1080x2520, 4320 bytes a row), every 3th pixel: 360x840 RGB, 907200 bytes, after this line
+usb: shot 2 sent: 360x840, 907200 bytes of pixels in 185 ms

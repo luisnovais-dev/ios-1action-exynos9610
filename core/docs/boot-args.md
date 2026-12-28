@@ -2,13 +2,13 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **616 arguments**: 544 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **621 arguments**: 549 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
 Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl kern.bootargs`).
 
-## GPU and display (118)
+## GPU and display (123)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -104,6 +104,9 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `mali_flush` | K | `hakios.mali.cpp` | `CONFIG_MALI_FLUSH` |  |
 | `mali_gov` | K | `hakios.mali.c` | `CONFIG_MALI_GOV` |  |
 | `mali_gov_frame` | K | `hakios.mali.c` | `CONFIG_MALI_GOV_FRAME` |  |
+| `mali_gov_max` | K | `hakios.mali.c` | `CONFIG_MALI_GOV_MAX` |  |
+| `mali_gov_min` | K | `hakios.mali.c` | `CONFIG_MALI_GOV_MIN` |  |
+| `mali_gov_temp` | K | `hakios.mali.c` | `CONFIG_MALI_GOV_TEMP` |  |
 | `mali_mhz` | K | `hakios.mali.c` | `CONFIG_MALI_MHZ` |  |
 | `mali_nap_us` | K | `hakios.mali.c` | `CONFIG_MALI_NAP_US` |  |
 | `mali_peek` | K | `hakios.mali.c` | `CONFIG_MALI_PEEK` |  |
@@ -112,6 +115,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `mali_trace` | K | `hakios.mali.c` | `CONFIG_MALI_TRACE` |  |
 | `mali_troika` | K | `hakios.mali.c` | `CONFIG_MALI_TROIKA` |  |
 | `mali_uv` | K | `hakios.mali.c` | `CONFIG_MALI_UV` |  |
+| `mali_uv_most` | K | `hakios.mali.c` | `CONFIG_MALI_UV_MOST` |  |
 | `mcp` | K | `hakios.mali.cpp` | `CONFIG_MCP` |  |
 | `mcs` | K | `hakios.mali.cpp` | `CONFIG_MCS` |  |
 | `metal` | KU | `MiniIOMobileFramebuffer.cpp`, `hakios_metal_shown.c` | `CONFIG_METAL` |  |
@@ -129,6 +133,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `surftrace` | K | `MiniIOSurface.cpp` | `CONFIG_SURFTRACE` |  |
 | `surftrace_of` | K | `MiniIOSurface.cpp` | `CONFIG_SURFTRACE_OF` |  |
 | `touch_lat` | KU | `MiniIOMobileFramebuffer.cpp`, `eagl.c`, `hakios.dwc3.c`, `hakios.goodix.c`, `hakios.gpu.cpp`, `hakios.input.c`, `inject.c`, `inject_sb.c` | `CONFIG_TOUCH_LAT` |  |
+| `troika_pm_write` | K | `hakios.exynos_acpm.c`, `hakios.mali.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM_WRITE` |  |
 | `vblur` | U | `eagl.c` | `CONFIG_VBLUR` |  |
 
 ## Security stand-ins (1)
@@ -672,6 +677,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `rt5665` | K | `hakios.rt5665.c` | `CONFIG_RT5665` |  |
 | `rtc_pmic` | K | `hakios.s2mps18_rtc.c` | `CONFIG_RTC_PMIC` |  |
 | `s2mu106` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106` |  |
+| `s2mu106_cable` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_CABLE` |  |
 | `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
 | `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |
 | `s2mu106_temp` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_TEMP` |  |
@@ -702,7 +708,6 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |
 | `troika_pm` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM` |  |
-| `troika_pm_write` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM_WRITE` |  |
 | `ucache_trap` | K | `1511-m3-user-cache-pou.patch` | `CONFIG_UCACHE_TRAP` |  |
 | `var_hfs` | U | `init.c` | `CONFIG_VAR_HFS` |  |
 | `var_seed` | U | `init.c` | `CONFIG_VAR_SEED` |  |

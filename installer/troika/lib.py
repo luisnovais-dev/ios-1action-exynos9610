@@ -30,8 +30,10 @@ KERNEL_BYTES = 0x84000000 - 0x80080000
 A50_DRIVER_ARGS = ("torch", "vib", "melfas", "sm5713", "ea8076", "tfa9872", "rt5665", "campwr")
 
 MANIFEST_KEYS = ("TARGET", "BOOT_IMG", "BOOT_SHA256")
-FULL_KEYS = ("SYSTEM_IMG", "SYSTEM_SHA256", "USERDATA_BLOCKS", "USERDATA_HEAD", "USERDATA_HEAD_SHA256",
-             "USERDATA_TAIL", "USERDATA_TAIL_SHA256", "USERDATA_TAIL_SEEK")
+SYSTEM_KEYS = ("SYSTEM_IMG", "SYSTEM_SHA256")
+USERDATA_KEYS = ("USERDATA_BLOCKS", "USERDATA_HEAD", "USERDATA_HEAD_SHA256",
+                 "USERDATA_TAIL", "USERDATA_TAIL_SHA256", "USERDATA_TAIL_SEEK")
+FULL_KEYS = SYSTEM_KEYS + USERDATA_KEYS
 
 
 def die(msg):
@@ -117,9 +119,9 @@ def manifest_read(path):
 
 
 def verify(path, stage, disk_write=""):
-    """stage: boot (só a imagem de boot) ou full (boot, system e userdata)."""
+    """stage: boot (só a imagem de boot), userdata (boot e userdata) ou full (boot, system e userdata)."""
     m = manifest_read(path)
-    need = MANIFEST_KEYS + (FULL_KEYS if stage == "full" else ())
+    need = MANIFEST_KEYS + {"boot": (), "userdata": USERDATA_KEYS, "full": FULL_KEYS}[stage]
     missing = [k for k in need if k not in m]
     if missing:
         die(f"{path}: faltam {', '.join(missing)}")
@@ -134,6 +136,7 @@ def verify(path, stage, disk_write=""):
             die("hash da imagem de sistema difere do manifesto")
         if size > SYSTEM_BYTES or size % 4096:
             die(f"sistema com {size} bytes: não cabe em system (3 GiB) ou não é múltiplo de 4096")
+    if stage != "boot":
         sha, size = digest(m["USERDATA_HEAD"], opener=gzip.open)
         if sha != m["USERDATA_HEAD_SHA256"] or size % 4096:
             die("userdata-head difere do manifesto")
@@ -145,12 +148,17 @@ def verify(path, stage, disk_write=""):
             die("userdata: posições de head/tail incoerentes com o tamanho do volume")
 
 
-def manifest_write(out, boot, system=None, datadir=None):
+def manifest_write(out, boot, *rest):
+    """rest: nada, PASTA_USERDATA, ou SYSTEM.apfs PASTA_USERDATA."""
+    system = rest[0] if len(rest) == 2 else None
+    datadir = rest[-1] if rest else None
     base = os.path.dirname(os.path.abspath(out))
     rel = lambda p: os.path.relpath(os.path.abspath(p), base)
     check_boot(boot, True)
     lines = ["TARGET=troika", f"BOOT_IMG={rel(boot)}", f"BOOT_SHA256={digest(boot)[0]}"]
     if system:
+        lines += [f"SYSTEM_IMG={rel(system)}", f"SYSTEM_SHA256={digest(system)[0]}"]
+    if datadir:
         with open(os.path.join(datadir, "userdata.txt"), encoding="utf-8") as f:
             note = f.read()
         blocks = re.search(r"^USERDATA: (\d+) blocks of 4096", note, re.M)
@@ -159,13 +167,32 @@ def manifest_write(out, boot, system=None, datadir=None):
         if not (blocks and head and seek):
             die("userdata.txt em formato inesperado (ver core/tools/mkdatavol.py)")
         hp, tp = os.path.join(datadir, "userdata-head.img.gz"), os.path.join(datadir, "userdata-tail.img")
-        lines += [f"SYSTEM_IMG={rel(system)}", f"SYSTEM_SHA256={digest(system)[0]}",
-                  f"USERDATA_BLOCKS={blocks[1]}", f"USERDATA_HEAD={rel(hp)}", f"USERDATA_HEAD_SHA256={head[1]}",
+        lines += [f"USERDATA_BLOCKS={blocks[1]}", f"USERDATA_HEAD={rel(hp)}", f"USERDATA_HEAD_SHA256={head[1]}",
                   f"USERDATA_TAIL={rel(tp)}", f"USERDATA_TAIL_SHA256={digest(tp)[0]}",
                   f"USERDATA_TAIL_SEEK={seek[1]}"]
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    verify(out, "full" if system else "boot", "disk-write")
+    verify(out, "full" if system else "userdata" if datadir else "boot", "disk-write")
+
+
+def data_open(path):
+    return gzip.open(path, "rb") if path.endswith(".gz") else open(path, "rb")
+
+
+def chunk(path, index, size, out):
+    """Copia para `out` o pedaço `index` (de `size` bytes) do conteúdo de `path` e imprime quantos bytes saíram."""
+    size = int(size)
+    with data_open(path) as f:
+        f.seek(int(index) * size)
+        done = 0
+        with open(out, "wb") as o:
+            while done < size:
+                block = f.read(min(1 << 20, size - done))
+                if not block:
+                    break
+                o.write(block)
+                done += len(block)
+    print(done)
 
 
 def sums_check(sums, name):
@@ -212,6 +239,10 @@ def main():
     cmd, args = sys.argv[1], sys.argv[2:]
     if cmd == "sha256":
         print(digest(args[0])[0])
+    elif cmd == "len":
+        print(digest(args[0], opener=lambda p, _: data_open(p))[1])
+    elif cmd == "chunk":
+        chunk(*args)
     elif cmd == "size":
         print(os.path.getsize(args[0]))
     elif cmd == "verify":
