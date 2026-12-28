@@ -22,7 +22,7 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 |---|---|
 | Ícone de carregando | leitura do cabo escrita (commit `d4b4d0b`, ainda fora da `main`), não testada |
 | `/var` persistente | hoje na RAM; exige gravar `userdata` (apaga os dados do Android) e consertar o instalador |
-| GPU com clock variável | não existe; levantamento em branch local, ainda fora do fork; `mali_climb` só compila |
+| GPU com clock variável | não existe; [o que falta](GPU-DVFS.md); `mali_climb` só compila |
 | Wi-Fi e Bluetooth no iOS | o chip inicia; busca de redes, conexão e Bluetooth não testados |
 | Áudio, vibração, sensores, câmeras, impressão digital | sem driver |
 | Carga e USB-PD | o kernel não controla a carga |
