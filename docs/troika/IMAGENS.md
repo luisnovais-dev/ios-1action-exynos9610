@@ -43,9 +43,19 @@ A extração leva uns 15 minutos e o `system.apfs` mais uns 20, num computador c
 
 Nesta máquina estão em `~/Documentos/ios-sweet/imagens-troika/`, com `SHA256SUMS`.
 
-Conferido: `7z t` leu `system.apfs` e `root.apfs` sem erro; o SHA-256 do `userdata-head` descomprimido bate com o
-de `userdata.txt`. **Não** conferido: `apfsck` (`CHECK=1` não foi usado), o manifesto do instalador (pede a
-imagem de boot) e qualquer boot.
+### Conferências
+
+- `7z t` leu `system.apfs` e `root.apfs` sem erro.
+- O leitor APFS do próprio kernel (`tools/apfs/apfs-tool`) leu os dois volumes inteiros:
+  - `root.apfs`: idêntico à árvore `userland/root` (nada falta, nada sobra, nada difere).
+  - `system.apfs`: 62 363 entradas. Os arquivos vindos de `sysimage/` têm o mesmo tamanho e conteúdo, menos
+    158: `/sbin/launchd` (trocado pelo `stage0`) e 157 `Info.plist` (alterados por `mkhighrate.py`).
+- `installer/troika/lib.py manifest` aceitou `system.apfs` e o volume de dados, junto de uma imagem de boot
+  antiga (de teste do UFS, sem iOS).
+- **Não feito:** `apfsck` (o `CHECK=1` baixa o `apfsprogs` do GitHub) e nenhum boot destas imagens.
+
+Sem `libssl-dev`, o `tools/apfs/build-tool.sh` não compila (falta `openssl/sha.h`). Aqui foi usado um cabeçalho
+temporário com as quatro funções de SHA-256, ligado à `libcrypto.so.3` do sistema.
 
 ## Diferenças para o A50
 
@@ -55,19 +65,59 @@ imagem de boot) e qualquer boot.
 - Sem `GL=1`: não há Mesa nem GPU Mali nas imagens. Para incluir, `tools/mk-mesa.sh` baixa e compila o Mesa, e
   o `root.apfs` cresce.
 
-## Resolução 1080x2520 (A VERIFICAR)
+## GPU
 
-As imagens não fixam a resolução; ela vem dos argumentos de boot. O padrão do iPhone X (1125x2436) é mais largo
-que o painel, então o esperado é precisar de `fbwidth=1080 fbheight=2520`. A biblioteca `fb_nativeui`
-(`core/userland/src/display_native.c`) não tem perfil para 1080x2520: não usar `fb_nativeui=` por enquanto. O
-resultado na tela ainda não foi visto.
+Estas imagens não têm Mesa. O driver da GPU está no branch `claude/friendly-nash-516397` (ainda fora da `main`,
+nada testado no aparelho); o `docs/troika/GPU.md` desse branch tem os testes, de `mali=1` a `mali=9`.
 
-## Imagem de boot (ainda não gerada)
+`GL=1` põe o Mesa no `root.apfs`, que vai dentro da imagem de boot. O `system.apfs` só tem links para
+`/redwood`, então ligar a GPU não deve exigir regravar `system_b` (**A VERIFICAR**). Só vale gerar com `GL=1`
+depois de `mali=9` passar no aparelho:
 
-Depois do kernel ([BOOT.md](BOOT.md)):
+    LDID=... ALONE=1 RC=rc.launchd REST=1 GL=1 userland/build.sh
 
-    devices/troika/mkimage.sh -b boot_stock.img -r userland/root.apfs -s 0 fbwidth=1080 fbheight=2520 <argumentos>
+Isso chama `tools/mk-mesa.sh`, que baixa e compila o Mesa. Depois, conferir que o kernel (shim incluído) mais o
+`root.apfs` ficam abaixo de 63,5 MiB.
 
-Os argumentos de armazenamento estão em [UFS.md](UFS.md) e [INSTALACAO.md](INSTALACAO.md). Argumentos na linha
-de comando substituem os da configuração do kernel. O instalador recusa shim + payload acima de 63,5 MiB; o
-`root.apfs` usa 4 MiB.
+## Tela 1080x2520
+
+**Não passar `fbwidth=`, `fbheight=` nem `fb_nativeui=`.** O kernel apresenta ao iOS a tela do iPhone X
+(1125x2436), a única para a qual ele tem interface, e escala cada quadro para o painel
+(`MiniIOMobileFramebuffer.cpp`). Outro tamanho vira uma classe de tela desconhecida.
+
+A escala é separada em cada eixo: 0,96 na largura e 1,034 na altura. A imagem enche o painel, mas fica cerca de
+8% mais alta que o normal. Opções, para decidir depois de ver na tela:
+
+1. Deixar como está (nada a mudar).
+2. Manter a proporção: desenhar em 1080x2338 e deixar 182 linhas pretas. É uma mudança pequena em
+   `drawLayer`, e o toque precisa usar o mesmo retângulo.
+3. Perfil nativo 1080x2520: mudar `nativeArtworkIdentity` no kernel e `display_native.c`. É o mais trabalhoso.
+
+## Imagem de boot do iOS (ainda não gerada)
+
+1. Compilar o kernel do troika, como em [BOOT.md](BOOT.md):
+
+       cd core
+       make loader-open && make hello SHELL=/bin/bash
+       make troika_defconfig && LC_ALL=C make kernel
+
+   Num worktree novo, o primeiro `make kernel` baixa fontes. Para não baixar, copiar `core/xnu-deps` e
+   `core/xnu-src` (sem `BUILD`) de um worktree já compilado.
+
+2. Empacotar com o `root.apfs` como ramdisk (o loader acrescenta `rd=md0`):
+
+       devices/troika/mkimage.sh -b boot_stock.img -r userland/root.apfs -o xnu-troika-ios.img -s 0 \
+         tmu9610=3 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR \
+         system_apfs=ufs_system_b
+
+   Os argumentos dados **substituem** os do defconfig: juntar os de teclas e toque ([TECLAS.md](TECLAS.md),
+   [TOQUE-TESTE.md](TOQUE-TESTE.md)). Assim o armazenamento fica só para leitura e `/var` na RAM. Para `/var`
+   gravável, depois de o instalador gravar `userdata`, acrescentar ([UFS.md](UFS.md)):
+
+       ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data
+
+3. Limites: o XNU guarda cerca de 607 caracteres de argumentos, e o instalador recusa shim + payload acima de
+   63,5 MiB. `system_apfs=` só funciona com `system.apfs` já gravado em `system_b`, o que **destrói o Android**
+   ([INSTALACAO.md](INSTALACAO.md)).
+
+A imagem leva o device tree do seu boot de fábrica: não publicar, não commitar. Rodar com `fastboot boot`.
