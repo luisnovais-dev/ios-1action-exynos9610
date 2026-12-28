@@ -1,0 +1,99 @@
+# Wi-Fi e Bluetooth no troika
+
+Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610. Driver:
+`core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. **Nada disto rodou no troika.** Em 2026-12-27 o
+kernel (`troika_defconfig`, com o driver) e o loader compilaram.
+
+## O que difere do A50
+
+| Item | troika | O que foi feito |
+|---|---|---|
+| `abox_rmem` | só 4 MB em 0xE9400000 (no A50, 40 MB) | o loader reserva 0xEA400000 + 24 MB (memória com o chip e palavra de guarda) |
+| `.hcf` | `/vendor/etc/wifi/mx140/conf/leman_s620_troika_dualfem/` | script de extração; `scsc_conf=` para ler do `vendor` |
+| Base regulatória | não há `slsi_reg_database.bin` no `vendor` | regra fixa: canais 1 a 11, 20 dBm (`a50-scsc-country.py --2g4`) |
+| Endereço Wi-Fi | `androidboot.wifimacaddr` nos bootargs de fábrica | o script grava `core/fw-wifi/mac.info` a partir do seu `live-fdt.dtb` |
+| Configuração | | `CONFIG_HAKIOS_SCSC`, `WIFI_STA`, `BCM4361_BT` (nó de Bluetooth do iOS), como no A50 |
+
+Nenhuma partição é escrita. Do `vendor`, só leitura.
+
+## Extrair os arquivos
+
+    cd core
+    tools/troika-scsc-fw.py /caminho/troika/firmware/XT2013-1_TROIKA_*.xml.zip \
+        --dtb /caminho/troika/partitions/live-fdt.dtb --country BR \
+        --kernel /caminho/kernel_motorola_exynos9610
+
+`core/fw-scsc/` e `core/fw-wifi/` ficam fora do git. Não publicar, nem imagens feitas com eles.
+
+`--kernel` é o fonte GPL do aparelho ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), branch
+`twelve`), de onde sai o `scsc_ka.bin` (`platform_mif_9610.c`, o único arquivo dele que o script lê). Em 2026-12-27
+o script rodou inteiro com o firmware de fábrica e esse arquivo: `scsc_ka.bin` com 58 palavras (232 bytes).
+
+## Primeiro teste: `scsc=1` (só leitura)
+
+Serve a imagem `hello`, sem armazenamento e sem firmware. Como argumentos dados ao `mkimage.sh` substituem os da
+configuração, repita os de sempre:
+
+    cd core
+    make loader-open                 # o loader também mudou (reserva a memória do chip)
+    make troika_defconfig && LC_ALL=C make kernel
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-scsc.img \
+        tmu9610=3 tmu_log=5 exynos_keys=2 scsc=1
+    fastboot boot xnu-troika-scsc.img
+
+Só `fastboot boot`, nunca `flash`. Ler o log no TWRP como em [BOOT.md](BOOT.md). Esperado:
+
+| Linha | Significado |
+|---|---|
+| `scsc: the SCSC S620 (Wi-Fi, Bluetooth), 1 step(s)` | o driver entrou |
+| `scsc: 1: PMU WLBT_CTRL_NS (0x11860050) = ...` e as outras dez | o PMU responde |
+| `scsc: 1: WLBT is powered` / `not powered` | estado deixado pelo bootloader |
+
+Anote os valores. O `scsc=1` não toca no mailbox (no A50 essa leitura, com o chip desligado, travou o aparelho).
+
+## Segundo teste: `scsc=2` (liga a energia do chip)
+
+Mesma imagem com `scsc=2`. Depois de 20 s, liga o WLBT sem iniciar o processador dele e lê o mailbox. Esperado:
+`scsc: 2: the mailbox answers with WLBT powered`. Se travar, segure power: a imagem estava só na RAM. A palavra de
+guarda em 0xEBBFF000 evita repetir o passo se a RAM sobreviver ao reinício (não confirmado na Motorola).
+
+## Terceiro teste: `scsc=3` sem `scsc_ka.bin` (lê o firmware do `vendor`)
+
+O armazenamento já lê no aparelho ([UFS.md](UFS.md), testes A e B), então este teste pode ser feito agora, também
+com a imagem `hello`. Precisa do seu `ufs_native_ref_fnv` (não commitar nem publicar a imagem nem o valor):
+
+    devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o xnu-troika-scsc3.img \
+        cpus=1 tmu9610=3 tmu_log=5 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR \
+        scsc_conf=leman_s620_troika_dualfem scsc=3
+    fastboot boot xnu-troika-scsc3.img
+
+O `mkimage.sh` acrescenta `ufs_native_ro=1`. O `scsc_conf=` precisa estar na linha, porque os argumentos dados
+substituem os do defconfig. Esperado, uns 20 s depois do início:
+
+| Linha | Significado |
+|---|---|
+| `ext4: vendor: ...` e `ext4: vendor:/etc/wifi/mx140.bin: 1835952 bytes ...` | o driver leu o firmware do aparelho |
+| `scsc: 3: not started, nothing of the chip written: mx140.bin read (...), fw/scsc_ka.bin missing` | **objetivo**: parou antes de tocar no chip |
+
+O tamanho é o do firmware de fábrica; se o aparelho recebeu uma atualização, pode diferir. O driver procura
+`vendor`, `vendor_a`, `vendor_b`, nessa ordem, e portanto lê `vendor_a` mesmo com o slot b ativo.
+
+## O que ainda falta para cada passo
+
+| Passo | Situação |
+|---|---|
+| `scsc=1`, `scsc=2` | nada falta: `hello` |
+| `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
+| `scsc=3` a `5` (chip iniciado, serviço WLAN, uma varredura) | `scsc_ka.bin` em `fw/` de uma imagem pequena (APFS). O armazenamento não resolve: a imagem `hello` não tem `fw/`, e o arquivo não está no `vendor` |
+| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | sistema iOS instalado (`system_b`, `userdata`) e a imagem de `userland/build.sh`. A escrita no `userdata` já passou o autoteste, mas o sistema ainda não foi gravado nem iniciado |
+| `scsc=7`, `8` (Bluetooth) | o mesmo; `8` com `bluetoothd` precisa do iOS |
+
+## Pendências
+
+- **Rodar `scsc=1`, `scsc=2` e `scsc=3` (sem `scsc_ka.bin`) no aparelho** e anotar aqui o resultado.
+- **`scsc=6` (rede) e `scsc=7`/`8` (Bluetooth) precisam do iOS instalado**: não dá para testar antes de o sistema
+  estar em `system_b`/`userdata` e iniciar.
+- `scsc=3` a `5` com o chip iniciado precisam do `scsc_ka.bin` dentro de uma imagem pequena (APFS), que a `hello` não é.
+- Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
+  ainda não é usado.
+- Só 2,4 GHz, como no A50.

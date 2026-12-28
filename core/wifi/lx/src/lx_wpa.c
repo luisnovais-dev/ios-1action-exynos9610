@@ -20,7 +20,11 @@
 #ifdef _KERNEL
 #include "hakios.lx_wpa.h"		/* drivers/map gives the header the kernel's required name */
 #else
+#if __has_include("hakios.lx_wpa.h")		/* the kernel tree's name (drivers/map) */
+#include "hakios.lx_wpa.h"
+#else
 #include "lx_wpa.h"
+#endif
 #endif
 
 /* ---- SHA-1 ------------------------------------------------------------------------------------ */

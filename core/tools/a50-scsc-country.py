@@ -9,9 +9,17 @@ This writes fw-scsc/scsc_country.bin for drivers/wifi/hakios.scsc.c: alpha2 (2),
 rules (1), then the rules.
 
     tools/a50-scsc-country.py slsi_reg_database.bin RU fw-scsc/scsc_country.bin
+    tools/a50-scsc-country.py --2g4 BR fw-scsc/scsc_country.bin
 """
 import struct, sys
 
+if sys.argv[1] == '--2g4':
+    # A phone whose vendor has no database (the Motorola One Action): one rule, channels 1-11 at 20 dBm, no flags,
+    # which the usual 2.4 GHz domains allow. Not read from any database.
+    alpha2, out = sys.argv[2].encode(), sys.argv[3]
+    assert len(alpha2) == 2
+    open(out, 'wb').write(alpha2 + bytes([0, 1]) + struct.pack('<HHBBB', 2402 * 2, 2472 * 2, 40, 20, 0))
+    sys.exit()
 db, alpha2, out = open(sys.argv[1], 'rb').read(), sys.argv[2].encode(), sys.argv[3]
 off = 0
 def u32():

@@ -50,5 +50,5 @@ caminhos dentro dele a conferir. P0 bloqueia o primeiro boot, P1 iOS utilizável
 ## Não confirmado
 
 Início do shim pelo bootloader, início do framebuffer e SYSMMU, controlador de toque montado (DT traz Himax 0x48 e
-Novatek 0x62) e firmware dele, vibrador, chip de backlight, firmware `mx140*` do troika, reboot para recovery pelo PMU,
+Novatek 0x62) e firmware dele, vibrador, chip de backlight, reboot para recovery pelo PMU,
 tabelas ASV. Um nó no DT não prova que o chip está soldado.
