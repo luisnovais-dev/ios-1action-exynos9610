@@ -1,7 +1,7 @@
 # Estado no aparelho (2026-12-28)
 
-O que já se faz no Motorola One Action (troika) e o que falta. Tudo pela RAM (`fastboot boot`), com o sistema do iOS
-gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
+O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS está em `system_b` e a imagem completa em
+`boot_b`, com o `vbmeta_b` de verificação desativada; testes novos vão pela RAM (`fastboot boot`) antes de gravar. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 
 ## Já funciona (visto no aparelho)
 
@@ -13,6 +13,8 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
+| Aplicativo novo em `/Applications` com `/var` persistente | o System Check apareceu na tela inicial ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#aplicativo-novo-não-aparecia-e-o-instalador-de-ipa)) |
+| IPA Installer (do port do K40) | registrado, ícone na tela inicial, o app abre; iniciado também pelo `boot_b` |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
@@ -27,6 +29,9 @@ gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 | O quê | Situação |
 |---|---|
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
+| Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
+| Resultados do System Check | o app está instalado; nenhum teste registrado em log ainda |
+| Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |

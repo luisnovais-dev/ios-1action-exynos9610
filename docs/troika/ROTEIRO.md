@@ -62,5 +62,5 @@ frontal. Não vi arquivo de licença: conferir antes de copiar código.
 Os branches `claude/*` foram juntados à `main` em 2026-12-28. Ficam fora, por decisão do mantenedor,
 `investigacao/fairplay-appstore` e `investigacao/watchdog-hardware`.
 
-Falta testar: sono com núcleos desligados (`syssleep=1`, acordar por power e por alarme) e consumo; Bluetooth no iOS;
+Falta testar: instalar um IPA pelo IPA Installer; os testes do System Check; sono com núcleos desligados (`syssleep=1`, acordar por power e por alarme) e consumo; Bluetooth no iOS;
 áudio, vibração e lanterna; sensores e câmeras; Metal; a imagem completa em uso longo;
