@@ -915,6 +915,8 @@ static uint8_t hip_slot_busy[HIP_SLOTS];
 static uint16_t hip_sender_next = 0xc010;
 static uint16_t hip_scan_ch[HIP_SCAN_CHANNELS_MOST];
 static uint8_t hip_scan_passive[HIP_SCAN_CHANNELS_MOST];  /* (whether each channel is scanned passively) */
+static uint8_t hip_scan_ssid[32];                        /* (a directed scan: the one name asked for) */
+static unsigned hip_scan_ssid_length;
 static unsigned hip_scan_n;
 static bool hip_country_ok;                               /* (fw/scsc_country.bin was accepted: active scans allowed) */
 static struct hakios_sta_bss hip_bss[HIP_BSS_MOST];
@@ -1200,12 +1202,14 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 {
 	const struct hip_cfg_common *c = hip_version == 4 ? &h->v4.c : &h->v5.c;
 	unsigned n = hip_scan_n;
-	unsigned payload = 19 + 7 + n * 3;
+	unsigned ssid_bytes = hip_scan_ssid_length != 0 ? 2 + hip_scan_ssid_length : 0;
+	unsigned payload = ssid_bytes + 19 + 7 + n * 3;
 	uint16_t head = (uint16_t)(40 + c->unidat_headroom);
 	uint16_t dat = (uint16_t)(payload + c->unidat_headroom + c->unidat_tailroom);
 	uint8_t *b = (uint8_t *)(mem + ref), *f = b + 24, *d;
 	uint8_t timing[19] = { 0xdd, 17, 0, 0x16, 0x32, 1, 1 };
 	uint8_t channels[7];
+	unsigned off = 0, passive = 0;
 
 	if (n == 0 || n > HIP_SCAN_CHANNELS_MOST || 20u + 40u + dat > HIP_SLOT_BYTES) {
 		return false;
@@ -1226,7 +1230,15 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	memcpy(f + 16, scsc_mac, 6);
 	hip_put16(f + 22, 4);
 	d = b + 20 + head;
-	memcpy(d, timing, sizeof(timing));
+	/* as slsi_mlme_add_scan()/slsi_set_scan_params(): named SSID IEs, then timing, then channels */
+	if (ssid_bytes != 0) {
+		d[off++] = 0;                    /* WLAN_EID_SSID */
+		d[off++] = (uint8_t)hip_scan_ssid_length;
+		memcpy(d + off, hip_scan_ssid, hip_scan_ssid_length);
+		off += hip_scan_ssid_length;
+	}
+	memcpy(d + off, timing, sizeof(timing));
+	off += sizeof(timing);
 	channels[0] = 0xdd;
 	channels[1] = (uint8_t)(5 + n * 3);
 	channels[2] = 0;
@@ -1234,18 +1246,17 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	channels[4] = 0x32;
 	channels[5] = 1;
 	channels[6] = 2;
-	memcpy(d + 19, channels, sizeof(channels));
-	unsigned passive = 0;
-
+	memcpy(d + off, channels, sizeof(channels));
+	off += sizeof(channels);
 	for (unsigned i = 0; i < n; i++) {
 		bool quiet = hip_scan_passive[i] || !hip_country_ok;      /* (no country rule: listen only) */
 
-		hip_put16(d + 26 + i * 3, (uint16_t)(2 * hip_scan_ch[i]));
-		d[28 + i * 3] = quiet ? 1 : 0;    /* FAPI_SCANPOLICY_PASSIVE (slsi_mlme_append_channel_list) */
+		hip_put16(d + off + i * 3, (uint16_t)(2 * hip_scan_ch[i]));
+		d[off + 2 + i * 3] = quiet ? 1 : 0;    /* FAPI_SCANPOLICY_PASSIVE (slsi_mlme_append_channel_list) */
 		passive += quiet;
 	}
-	say("scsc: MLME_ADD_SCAN_REQ %s, %u channel(s), %u passive, sender %#x, headroom %u\n", passive == n ? "passive" :
-	    "active", n, passive, sender, c->unidat_headroom);
+	say("scsc: MLME_ADD_SCAN_REQ %s, %u channel(s), %u passive, name %u bytes, sender %#x, headroom %u\n",
+	    passive == n ? "passive" : "active", n, passive, hip_scan_ssid_length, sender, c->unidat_headroom);
 	return hip_push(h, mbox, 0, ref);
 }
 
@@ -1488,8 +1499,12 @@ scsc_scan(const struct hakios_sta_scan *what)
 	memcpy(hip_scan_ch, chosen, n * sizeof(chosen[0]));
 	memcpy(hip_scan_passive, passive, n * sizeof(passive[0]));
 	hip_scan_n = n;
-	say("scsc: sta scan: %u channel(s), %u passive, a name of %u bytes\n", n, passive_n,
-	    what != NULL ? what->ssid_length : 0);
+	hip_scan_ssid_length = 0;
+	if (what != NULL && what->ssid_length != 0 && what->ssid_length <= sizeof(hip_scan_ssid)) {
+		hip_scan_ssid_length = what->ssid_length;
+		memcpy(hip_scan_ssid, what->ssid, hip_scan_ssid_length);
+	}
+	say("scsc: sta scan: %u channel(s), %u passive, a name of %u bytes\n", n, passive_n, hip_scan_ssid_length);
 	return hip_call(HIP_REQ_SCAN);
 }
 
@@ -2973,6 +2988,7 @@ hip_station(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off)
 			n++;
 		}
 		hip_scan_n = n;
+		hip_scan_ssid_length = 0;
 		(void)hip_scan_cmd(mem, mbox, h);
 		log_dump(mem, panic_off);
 		lck_mtx_lock(&hip_lock);
