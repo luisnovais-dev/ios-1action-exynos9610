@@ -11,6 +11,8 @@
  *              docs/troika/FVP.md) and the three DVFS rates asked. No CMU read, no rate or voltage set.
  * troika_pm=5  the CP's look (stage 1 of docs/troika/MODEM.md): reads PMU and mailbox words only; no writes, no SMC,
  *              no AP2CP_CFG, no CP memory, no ACPM.
+ * troika_pm=6  the CP's first page (stage 1b): reads the TOC magic at 0xF0000000 and the MEM table at +0x2A0;
+ *              no writes, no SMC, no AP2CP_CFG.
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -34,6 +36,7 @@ int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
 extern void hakios_acpm_troika_fvp(void);
 extern int hakios_acpm_fvp_attached(void);
 #define FVP_ATTACH      (1u << 25 | 2u << 26)   /* the firmware's "attach plugin 2" */
+#define CP_RD(base, off)	(*(volatile uint32_t *)((base) + (off)))
 
 #define LEVELS_MOST     32
 #define BUCK_BASE_UV    300000          /* S2MPU09 buck output: assumed 300 mV + 6.25 mV a step (the A50's); */
@@ -193,7 +196,6 @@ hakios_troika_pm_start(void)
 			say("cp: a mapping failed (PMU %d, mailbox %d): nothing read\n", pmu != 0, mbox != 0);
 			return;
 		}
-#define CP_RD(base, off)	(*(volatile uint32_t *)((base) + (off)))
 		v = CP_RD(pmu, 0x504);
 		say("cp: PMU CP_STAT %#x; RESET_SEQUENCER_STATUS %#x (seq %u; 0 never powered, 5 powered)\n",
 		    CP_RD(pmu, 0x38), v, v & 7);
@@ -223,7 +225,35 @@ hakios_troika_pm_start(void)
 			say("cp: ATTENTION: CP_ACTIVE or CP state is set: the CP may be running; do not load or write\n");
 		else
 			say("cp: stage 1 done: read only; no SMC, no AP2CP_CFG, no CP memory read\n");
-#undef CP_RD
+		return;
+	}
+	if (level == 6) {
+		/* docs/troika/MODEM.md, Teste 1b: did the ABL leave the image's TOC and MEM table at 0xF0000000? */
+		vm_offset_t mem;
+		uint32_t magic, tag, dram, ext, count;
+
+		say("cp: stage 1b (look at 0xF0000000, read only): first page\n");
+		mem = ml_io_map(0xF0000000ULL, 0x1000);
+		if (mem == 0) {
+			say("cp: 0xF0000000 not mapped\n");
+			return;
+		}
+		magic = CP_RD(mem, 0x0);
+		tag = CP_RD(mem, 0x2a0);
+		dram = CP_RD(mem, 0x2a4);
+		ext = CP_RD(mem, 0x2a8);
+		count = CP_RD(mem, 0x2ac);
+		say("cp: 0xF0000000 +0: %#x %#x %#x %#x (TOC magic is 0x00434f54)\n",
+		    magic, CP_RD(mem, 0x4), CP_RD(mem, 0x8), CP_RD(mem, 0xc));
+		say("cp: 0xF00002A0: tag %#x (MEM is 0x4d454d00), dram %#x, ext %#x, count %#x\n",
+		    tag, dram, ext, count);
+		if (magic == 0x00434f54 || tag == 0x4d454d00)
+			say("cp: the ABL left TOC/MEM at 0xF0000000 (preload present)\n");
+		else if ((magic | tag) == 0)
+			say("cp: the CP's first page is zero: no TOC/MEM preloaded (or unreadable as zero)\n");
+		else
+			say("cp: the CP's first page is neither TOC/MEM nor zero\n");
+		say("cp: stage 1b done: read only; no SMC, no AP2CP_CFG\n");
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");

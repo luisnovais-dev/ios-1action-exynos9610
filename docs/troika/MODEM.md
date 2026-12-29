@@ -246,9 +246,10 @@ Leitura:
 | `ISSR(1)` = `0xC8` (`PHONE_START`) ou `ISSR(3)` bits 4:1 ≠ 0 (estado do CP) | o CP pode estar rodando | parar e anotar; não escrever |
 | mailbox todo zero | como esperado com o CP parado | seguir para a etapa 2 |
 
-Um **teste 1b** (outra execução, só leitura) pode ler os primeiros 4 KiB de `0xF0000000` para ver se o ABL
-deixou `TOC` em `+0` e `MEM` em `+0x2A0`; se der falha de barramento, a memória está protegida e o assunto volta
-para o desenho do boot. Não despejar a memória em log público.
+O **teste 1b** (outra execução, só leitura) está implementado como `troika_pm=6`: lê os primeiros 4 KiB de
+`0xF0000000` e registra só o magic em `+0` (`TOC` = `0x00434f54`), o tag em `+0x2A0` (`MEM` = `0x4d454d00`) e
+`dram`/`ext`/`count` em `+0x2A4..+0x2AC`; não despeja a memória. Se der falha de barramento, a memória está
+protegida e o assunto volta para o desenho do boot. Ainda não foi rodado.
 
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
