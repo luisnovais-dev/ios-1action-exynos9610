@@ -357,3 +357,10 @@ Visto no aparelho (SHA-256 `67c7151bfef4c8dab7280814aeeb3d774fb4ad668ec6cbe70320
 Reaberta a App Store com o Wi-Fi já conectado (07:19:45): o mesmo erro -45061 de Anisette logo na abertura e
 nenhum pedido de conteúdo registrado em cerca de 2 minutos. O `adid` é iniciado quando o Anisette é pedido; o
 `os_log` dele não está ligado. O `akd` falhou a buscar o bag dele antes de o Wi-Fi conectar (-1001).
+
+## Rodada de 2026-12-29, 07:23, com o log do `adid`
+
+Visto no aparelho (SHA-256 `2785d9e41bed4289c72787e3b90ca1c3baaba70931d9d63a44dabfa369604f1c`): o `adid` sobe quando
+a App Store pede o Anisette, escreve uma só linha, `A4: 4294922244` (-45052 como inteiro de 32 bits), e logo depois o
+`AppStore` registra `Failed to generate Anisette ... -45061`. O significado dos códigos e o que o `adid` não achou não
+são conhecidos. O sensor mais quente passou de 70 °C e a GPU foi limitada.
