@@ -17,9 +17,11 @@
  *              parses the TOC and the MEM table; no writes, no CP memory, no SMC, no AP2CP_CFG.
  * troika_pm=8  what the ABL left in the CP's memory: reads one page at TOC, BOOT, MAIN, NV_NORM, NV_PROT and
  *              VSS's offsets, counts nonzero words and logs only the first words; no writes, no SMC.
- * troika_pm=9  the CP's image (stage 2): reads MAIN/VSS from modem_b (read only), copies them into the CP's
- *              memory (MAIN/VSS), fills NV_NORM/NV_PROT with zeros, powers the CP's domain and asks the secure
+ * troika_pm=9  the CP's image (stage 2): reads BOOT/MAIN/VSS from modem_b (read only), copies them into the CP's
+ *              memory, fills NV_NORM/NV_PROT with zeros, powers the CP's domain and asks the secure
  *              world (SMC 0x82000700, mode 0) to check BOOT+MAIN; the CP is NOT started (no AP2CP_CFG).
+ * troika_pm=10 stage 2, then starts the CP: writes 1 to AP2CP_CFG, waits for the CP's PHONE_START (0xC8 in the
+ *              mailbox's word 1), initialises the 4 MB IPC map (magic 0xAA/access 1) and replies INIT_END (0xC2).
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -314,14 +316,86 @@ cp_copy_entry(const char *what, uint32_t part_off, vm_offset_t mem, uint32_t mem
 	return crc == expected ? 0 : -1;
 }
 
+static void
+cp_start(vm_offset_t mem)
+{
+	vm_offset_t mbox = ml_io_map(0x11920000ULL, 0x1000);
+	vm_offset_t cfg = ml_io_map(0x14000000ULL, 0x1000);
+	uint32_t state, msg, pending;
+
+	if (mbox == 0 || cfg == 0) {
+		say("cp: stage 3: mailbox or AP2CP_CFG not mapped\n");
+		return;
+	}
+	/* as sh333ap_on does before AP2CP_CFG: clear the mailbox, then the AP's state word:
+	 * status 1 (bits 4:1), PDA active (5), sys_rev 0 (13:6), dual SIM 1 (15:14), LCD on (27). */
+	for (uint32_t i = 0; i < 64; i++)
+		CP_RD(mbox, 0x80 + 4 * i) = 0;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	CP_RD(mbox, 0x88) = 1u << 1 | 1u << 5 | 1u << 14 | 1u << 27;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("cp: stage 3: mailbox cleared; AP state word %#x\n", CP_RD(mbox, 0x88));
+	say("cp: stage 3: AP2CP_CFG before %#x; writing 1\n", CP_RD(cfg, 0));
+	CP_RD(cfg, 0) = 1;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("cp: stage 3: AP2CP_CFG now %#x\n", CP_RD(cfg, 0));
+	for (uint32_t i = 0; i < 3000; i++) {
+		state = CP_RD(mbox, 0x8c);
+		if ((state >> 1 & 0xf) != 0)
+			break;
+		IOSleep(1);
+	}
+	say("cp: stage 3: CP state word %#x (status %u, LTE active %u, wake lock %u)\n", state, state >> 1 & 0xf,
+	    state >> 5 & 1, state >> 6 & 1);
+	if ((state >> 1 & 0xf) == 0) {
+		say("cp: stage 3: the CP did not report a state in 3 s; not started\n");
+		return;
+	}
+	for (uint32_t i = 0; i < 15000; i++) {
+		msg = CP_RD(mbox, 0x84);
+		pending = CP_RD(mbox, 0x14) & 0xffff0000u;
+		if ((msg & 0xc0) == 0xc0) {
+			uint32_t cmd = msg & 0x3f;
+
+			say("cp: stage 3: CP message %#x (command %#x)\n", msg, cmd);
+			if (cmd == 0x07 || cmd == 0x09) {
+				say("cp: stage 3: CP says it crashed; stopping\n");
+				return;
+			}
+			if (cmd == 0x08) {
+				uint32_t *ipc = (uint32_t *)(mem + 0x8000000);
+				uint32_t k;
+
+				say("cp: stage 3: PHONE_START (0xC8) received; initialising IPC map and replying INIT_END\n");
+				for (k = 0; k < (0x400000 / 4); k++)
+					*(volatile uint32_t *)(mem + 0x8000000 + 4 * k) = 0;
+				*(volatile uint32_t *)(mem + 0x8000000) = 0xaa;
+				*(volatile uint32_t *)(mem + 0x8000004) = 1;
+				__asm__ volatile ("dsb sy" ::: "memory");
+				say("cp: stage 3: IPC magic %#x access %#x\n", ipc[0], ipc[1]);
+				CP_RD(mbox, 0x80) = 0xc2;
+				CP_RD(mbox, 0x1c) = 1u << 0;
+				__asm__ volatile ("dsb sy" ::: "memory");
+				say("cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised\n");
+				return;
+			}
+		}
+		if (pending != 0)
+			CP_RD(mbox, 0x0c) = pending;
+		IOSleep(1);
+	}
+	say("cp: stage 3: no PHONE_START (0xC8) in 15 s; CP not on the link\n");
+}
+
 /* docs/troika/MODEM.md, stage 2: load MAIN/VSS, zero NV, power the CP domain and ask the secure world to check. */
 static void
-cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
+cp_stage2_thread(void *arg, __unused wait_result_t wr)
 {
 	static uint8_t head[0x1000];
 	vm_offset_t mem;
 	uint32_t ans;
 	int ib, im, iv, inorm, iprot;
+	uint32_t level = (uint32_t)(uintptr_t)arg;
 
 	IOSleep(2500);
 	if (cp_read_part(0, head, sizeof(head)) != 0) {
@@ -407,10 +481,13 @@ cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
 	cp_smc(CP_SSS_CLK, 1, 0, 0);
 	say("cp: stage 2: SECURE CHECK mode 0, memory %#llx, BOOT %u, MAIN %u: %#x (%s)\n", (unsigned long long)CP_MEM_PA,
 	    cp_toc_size[ib], cp_toc_size[im], ans, cp_smc_error(ans));
-	if (ans == 0)
+	if (ans == 0) {
 		say("cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)\n");
-	else
+		if (level >= 10)
+			cp_start(mem);
+	} else {
 		say("cp: stage 2 FAILED: secure world refused; CP not started\n");
+	}
 }
 
 #define LEVELS_MOST     32
@@ -664,14 +741,15 @@ hakios_troika_pm_start(void)
 		say("cp: stage 1c done: read only; no writes, no SMC, no AP2CP_CFG\n");
 		return;
 	}
-	if (level == 9) {
+	if (level == 9 || level == 10) {
 		thread_t thread;
 
-		say("cp: stage 2 (load MAIN/VSS, power, secure check; CP not started) starts after UFS init\n");
-		if (kernel_thread_start(cp_stage2_thread, NULL, &thread) == KERN_SUCCESS)
+		say("cp: stage %s (load, power, secure check%s) starts after UFS init\n",
+		    level == 10 ? "3" : "2", level == 10 ? ", start the CP" : "; CP not started");
+		if (kernel_thread_start(cp_stage2_thread, (void *)(uintptr_t)level, &thread) == KERN_SUCCESS)
 			thread_deallocate(thread);
 		else
-			say("cp: stage 2: could not start the thread\n");
+			say("cp: stage %s: could not start the thread\n", level == 10 ? "3" : "2");
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");

@@ -1,7 +1,9 @@
 # Modem (chamadas, SMS, dados)
 
 Estado em 2026-12-29: **etapas 1, 1b e 1c executadas no aparelho (só leitura) e etapa 2 executada: a imagem
-foi carregada em `0xF0000000` e o mundo seguro a ACEITOU; o CP ainda não foi iniciado**. O ABL deixa o TOC em
+foi carregada em `0xF0000000` e o mundo seguro a ACEITOU. Na etapa 3 o CP chega a `status=1` (bootloader
+rodando) com `AP2CP_CFG=1`, mas ainda não mandou `PHONE_START`; o estado do AP no mailbox foi ajustado como
+no vendor, falta retestar**. O ABL deixa o TOC em
 `+0` e o BOOT em `+0x200`, mas MAIN/VSS/NV estão em `0xffffffff`. Este documento junta o que se sabe para começar. O branch do tópico é
 `claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
@@ -344,6 +346,24 @@ antes do check. O caminho até aqui teve três tropeços de sonda, corrigidos: `
 parser do XNU lê decimal), nomes do TOC com pontos (não achava `"BOOT"`) e o `BOOT` em `+0x200` em vez de `+0`.
 O modo 2 devolveu `0xb`, mas o modo 0 aceitou a mesma imagem; a etapa 3 deve repetir a carga no mesmo run (o
 domínio do CP se perde no reset) antes de escrever `AP2CP_CFG` e esperar o `PHONE_START`.
+
+### Etapa 3: primeira tentativa (`troika_pm=10`)
+
+Implementada em `core/drivers/core/hakios.troika_pm.c`: repete a etapa 2, limpa o mailbox, escreve 1 em
+`AP2CP_CFG` (`0x14000000`), espera o CP sair do estado 0, espera `PHONE_START` (`0xC8` na palavra 1) por 15 s,
+inicializa o mapa IPC de 4 MB (`magic 0xAA`/`access 1` em `0xF8000000`) e responde `INIT_END` (`0xC2` na palavra
+0, `INTGR1` bit 0).
+
+**Visto no aparelho (1ª tentativa):** imagem `xnu-troika-pm10.img` (SHA-256
+`145254ce6c78d564a768d23621f6d0aaa9ff748be624a85e50613ba8cb7a06c2`), com a mesma carga da etapa 2; a etapa 2
+foi aceita de novo (`SECURE CHECK 0`) e `AP2CP_CFG` passou de 0 para 1; **o CP foi para `state word 0x2`
+(status 1)**, ou seja, o bootloader dele rodou, mas **não veio `PHONE_START` em 15 s** (log:
+[2026-12-29-cp3-console.log](logs/2026-12-29-cp3-console.log)). O run voltou ao fastboot.
+
+**Hipótese e correção pendente:** faltava preparar o mailbox como `sh333ap_on` faz antes de `AP2CP_CFG` — limpar
+as 64 palavras e escrever a palavra de estado do AP (status 1, PDA active, sys_rev 0, dual SIM 1, LCD on =
+`0x08004022`). Isso já está no código (`troika_pm=10`), compilado, **ainda não retestado**. Se continuar sem
+`PHONE_START`, investigar se o bootloader do CP espera o handshake do mapa IPC/`BDBD` ou outro estado.
 
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
