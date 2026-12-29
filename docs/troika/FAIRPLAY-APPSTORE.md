@@ -341,3 +341,15 @@ Visto no aparelho: imagem da completa-2 com `libhakios.store.dylib`
 `usr/sbin` o que passa de 10 MB. O plist vai no sistema, o programa não. O upstream mediu que, presente, ele sai
 com `exit(0)` por não haver `FairPlayIOKit`.
 
+
+## Rodada de 2026-12-29, 07:15, com o `fairplayd` no ramdisk
+
+Visto no aparelho (SHA-256 `67c7151bfef4c8dab7280814aeeb3d774fb4ad668ec6cbe703203ee870612017`): a App Store ficou em
+**LOADING**.
+
+- Nenhum `failed lookup` do `fairplayd`. Ele inicia e sai com `exit(0)` e o `launchd` o religa, como o upstream mediu.
+- O `appstored` lê chaves do bag já às 07:15:44, antes de o Wi-Fi conectar (provável cache em `/var`, não conferido).
+- O Wi-Fi só conectou às 07:17:03, depois da primeira tentativa da App Store, que mostrou erro de sem internet
+  (-1009). **A rodada misturou falta de rede com a loja.**
+- Depois de conectado, o `AppStore` registrou duas vezes `Failed to generate Anisette (type: 2) headers, error
+  -45061`. É a camada em que o S9+ parou. Que ela seja a causa do LOADING ainda não está provado.
