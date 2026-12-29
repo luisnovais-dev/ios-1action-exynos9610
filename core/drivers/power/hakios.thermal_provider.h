@@ -28,4 +28,15 @@ const char *hakios_thermal_provider_name(void);
 /* For other drivers (a GPU or modem that wants to back off): the hottest temperature, in millidegrees; -273000: not read. */
 int hakios_thermal_max_mc(void);
 
+/*
+ * Whether a battery temperature, in whole degrees Celsius, is a real reading the guards may act on: -40 to 130 C.
+ * Covers the troika's NCP15XH103 (-40 to 125 C; its code 0 is 125 C) and the A50's SM5713 (up to about 128 C);
+ * -273 is "not known" and anything outside that range is not trusted.
+ */
+static inline bool
+hakios_battery_temperature_known(int celsius)
+{
+	return celsius >= -40 && celsius <= 130;
+}
+
 #endif /* _HAKIOS_THERMAL_PROVIDER_H_ */

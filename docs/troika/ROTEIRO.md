@@ -9,7 +9,8 @@ GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho
 
 ## Depois
 
-**Pendência de segurança, adiada em 2026-12-28:** ler e vigiar a temperatura da bateria ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)).
+**Temperatura da bateria:** leitura do termistor (ADC do SoC, canal 1), aviso aos 45 °C e parada aos 60 °C
+implementados no branch `claude/carga-s2mu106`; o teste no aparelho aguarda autorização ([CARGA.md](CARGA.md#temperatura-da-bateria)).
 
 1. Modem: rede celular, chamadas, SMS, dados e o GPS do modem.
 2. Espaço real do aparelho mostrado pelo iOS; depois, espaço por aplicativo (depende do `/var` persistente).

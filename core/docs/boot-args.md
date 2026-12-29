@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **642 arguments**: 570 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **648 arguments**: 571 read by the kernel, 20 by the loader, 72 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -508,7 +508,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `thermal_tm0` | K | `hakios.thermal.c` | `CONFIG_THERMAL_TM0` |  |
 | `thermal_tm1` | K | `hakios.thermal.c` | `CONFIG_THERMAL_TM1` |  |
 | `tmu` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU` |  |
-| `tmu_batt_stop` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_BATT_STOP` |  |
+| `tmu_batt_stop` | K | `hakios.a50_tmu.c`, `hakios.exynos_tmu.c` | `CONFIG_TMU_BATT_STOP` |  |
 | `tmu_enable` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_ENABLE` |  |
 | `tmu_log` | K | `hakios.a50_tmu.c`, `hakios.exynos_tmu.c` | `CONFIG_TMU_LOG` |  |
 | `tmu_off` | K | `hakios.exynos_tmu.c` | `CONFIG_TMU_OFF` |  |
@@ -580,7 +580,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (155)
+## User space (161)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -588,6 +588,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `acpm_cl0` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL0` |  |
 | `acpm_cl1` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL1` |  |
 | `acpm_g3d` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_G3D` |  |
+| `apps_token` | U | `ipainstall.m` | `CONFIG_APPS_TOKEN` |  |
 | `autounlock` | U | `inject_sb.c` | `CONFIG_AUTOUNLOCK` |  |
 | `avf_exit` | K | `1001-avf-psci-system-off.patch` | `CONFIG_AVF_EXIT` |  |
 | `aw8695` | K | `hakios.aw8695.c` | `CONFIG_AW8695` |  |
@@ -657,6 +658,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `hx83112a` | K | `hakios.hx83112a.c` | `CONFIG_HX83112A` |  |
 | `immediate_NMI` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_IMMEDIATE_NMI` |  |
 | `ioaes` | K | `MiniIOAESAccelerator.cpp` | `CONFIG_IOAES` |  |
+| `ipa_push` | U | `ipainstall.m` | `CONFIG_IPA_PUSH` |  |
+| `ipa_sign` | U | `ipainstall.m` | `CONFIG_IPA_SIGN` |  |
 | `isa_floor` | K | `1510-isa-floor.patch` | `CONFIG_ISA_FLOOR` |  |
 | `lcd_bl` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL` |  |
 | `lcd_bl_level` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL_LEVEL` |  |
@@ -681,6 +684,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `rt5665` | K | `hakios.rt5665.c` | `CONFIG_RT5665` |  |
 | `rtc_pmic` | K | `hakios.s2mps18_rtc.c` | `CONFIG_RTC_PMIC` |  |
 | `s2mu106` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106` |  |
+| `s2mu106_adc` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_ADC` |  |
 | `s2mu106_cable` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_CABLE` |  |
 | `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
 | `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |
@@ -708,7 +712,9 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `sm5713` | K | `hakios.sm5713.c` | `CONFIG_SM5713` |  |
 | `sm5713_scale` | K | `hakios.sm5713.c` | `CONFIG_SM5713_SCALE` |  |
 | `sm5713_steps` | K | `hakios.sm5713.c` | `CONFIG_SM5713_STEPS` |  |
+| `state_shaders` | U | `ipainstall.m` | `CONFIG_STATE_SHADERS` |  |
 | `switcher_wallpaper` | U | `inject_sb.c` | `CONFIG_SWITCHER_WALLPAPER` |  |
+| `sysapps_rescan` | U | `ipainstall.m` | `CONFIG_SYSAPPS_RESCAN` |  |
 | `system_apfs` | U | `init.c` | `CONFIG_SYSTEM_APFS` |  |
 | `tcam` | K | `hakios.troika_cam.c` | `CONFIG_TCAM` |  |
 | `tcam_mask` | K | `hakios.troika_cam.c` | `CONFIG_TCAM_MASK` |  |

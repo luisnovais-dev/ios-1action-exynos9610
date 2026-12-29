@@ -5,7 +5,12 @@
  *      multiple of 5 from 60; reads only (the block's clock gate, in CMU_PERI, is read first and a closed one is left alone)
  *   2  also kern.hakios.temp.max_mc (millidegrees) and .sensors (a string), and the common kern.hakios.thermal_*
  *      (hakios.thermal_provider.c: what userland/hello and other drivers read)
- *   3  also: the hottest sensor at tmu_stop degrees (default 95) three reads in a row hands the phone back to the loader (TWRP)
+ *   3  also: the hottest sensor at tmu_stop degrees (default 95) or the battery at tmu_batt_stop degrees (default 60;
+ *      0: not watched) three reads in a row hands the phone back to the loader (TWRP), after saving /var and releasing
+ *      the GPU, Wi-Fi and the audio DSP as exynos_tmu.c does
+ * The battery temperature comes from hakios_battery_temperature() (drivers/power/hakios.battery.c), which on the
+ * troika is the pack's thermistor on the SoC's ADC (drivers/power/hakios.s2mu106.c): above 45 degrees it warns once
+ * (rearmed below 43), and at or above tmu_batt_stop the run ends. It does not stop the charging itself.
  * The codes are 9 bits, three to a register (0x40, 0x44, 0x48: as the S9's TMU, hakios.exynos_tmu.h, the same block layout of
  * Samsung's BSP), made degrees with each sensor's fuses (TRIMINFO(n) at 4 n: [8:0] the code at 25 degrees, [17:9] at 85; bit 23
  * of TRIMINFO(0): two-point calibration), as code_to_temp_with_sensorinfo() does. The device tree's zone names (BIG sensors
@@ -14,7 +19,12 @@
  * The hardware's own trip (CONTROL bit 12, THERM_TRIP_EN: the block tells the PMIC to cut the power) is only said, with
  * the sensors' threshold words as the S9's layout places them: whether the boot loader left it armed is not this driver's to
  * change.
- * The Motorola One Action (devices/troika) is the same SoC and uses this file as it is.
+ * The Motorola One Action (devices/troika) is the same SoC and uses this file as it is; its battery thermistor is
+ * read by hakios.s2mu106.c, so tmu_batt_stop works there (tmu9610=3 tmu_batt_stop=60 in its defconfig).
+ *
+ * Boot-args (with tmu9610=):
+ *   tmu_batt_stop=<C>    step 3's limit for the battery (0: not watched; 40 to 80, the BSP's temp_highlimit; 60)
+ *
  * The clock: CMU_PERI (0x10030000) BUSIF_TMU PCLK gate +0x2024, Q-channel +0x3004 (cmucal-sfr.c). Reads only; nothing is written.
  */
 #include <stdint.h>
@@ -34,6 +44,11 @@ extern kern_return_t kernel_thread_start(thread_continue_t continuation, void *p
 extern void thread_deallocate(thread_t thread);
 extern void loader_log_line(const char *line);
 extern void loader_return(void);
+extern void hakios_var_save_on_return(void);
+extern void hakios_adreno_stop(void);
+extern void hakios_wifi_stop(void);
+extern void hakios_adsp_stop(void);
+extern int hakios_battery_temperature(void);
 
 static int say(const char *format, ...) __printflike(1, 2);
 
@@ -56,9 +71,12 @@ say(const char *format, ...)
 #define QCH                     0x3004u
 #define NSENSORS                8u
 #define NOT_READ_MC             (-273000)
+#define BATT_WARN_C             45
+#define BATT_WARN_CLEAR_C       43
 
 static vm_offset_t tmu, cmu;
-static uint32_t steps, poll_ms = 2000, log_s = 10, stop_c = 95;
+static uint32_t steps, poll_ms = 2000, log_s = 10, stop_c = 95, batt_stop_c = 60;
+static bool batt_warned;
 static int temp_max_mc = NOT_READ_MC, temp_reads;
 static char temp_sensors[200] = "";
 static char temp_hottest[4] = "";
@@ -123,6 +141,17 @@ say_trip(uint32_t control, bool two_point)
 	}
 }
 
+/* the way a run ends in order: data volume synced, the drivers that hold hardware let go, then the loader */
+static void
+end_run(void)
+{
+	hakios_var_save_on_return();
+	hakios_adreno_stop();
+	hakios_wifi_stop();
+	hakios_adsp_stop();
+	loader_return();
+}
+
 static void
 tmu_thread(__unused void *arg, __unused wait_result_t wr)
 {
@@ -155,6 +184,8 @@ tmu_thread(__unused void *arg, __unused wait_result_t wr)
 	}
 	for (;;) {
 		int max_mc = NOT_READ_MC, mc[NSENSORS];
+		int batt = hakios_battery_temperature();
+		bool batt_known = hakios_battery_temperature_known(batt);
 		unsigned hot = 0;
 		char text[200];
 		unsigned used = 0;
@@ -183,14 +214,44 @@ tmu_thread(__unused void *arg, __unused wait_result_t wr)
 		}
 		if (tick == 0 || (tick * poll_ms) % (log_s * 1000) < poll_ms || (max_mc >= 60000 && max_mc / 5000 != warned)) {
 			warned = max_mc / 5000;
-			say("a50_tmu: %s degrees; hottest %d.%d\n", text, max_mc / 1000, max_mc / 100 % 10);
+			if (batt_known) {
+				say("a50_tmu: %s degrees; hottest %d.%d C; battery %d C\n", text, max_mc / 1000, max_mc / 100 % 10, batt);
+			} else {
+				say("a50_tmu: %s degrees; hottest %d.%d C; battery not read\n", text, max_mc / 1000, max_mc / 100 % 10);
+			}
+		}
+		if (batt_known && batt >= BATT_WARN_C) {
+			if (!batt_warned) {
+				batt_warned = true;
+				say("a50_tmu: WARNING: battery at %d C (at or above %d C); %s\n", batt, BATT_WARN_C,
+				    batt_stop_c ? "tmu_batt_stop ends the run if it stays there" : "tmu_batt_stop=0: no battery stop");
+			}
+		} else if (batt_warned && (!batt_known || batt < BATT_WARN_CLEAR_C)) {
+			batt_warned = false;
+			if (batt_known) {
+				say("a50_tmu: battery back at %d C; warning cleared (below %d C)\n", batt, BATT_WARN_CLEAR_C);
+			} else {
+				say("a50_tmu: battery temperature unknown; warning cleared\n");
+			}
 		}
 		tick++;
-		if (steps >= 3 && max_mc >= (int)stop_c * 1000) {
+		bool soc_hot = max_mc >= (int)stop_c * 1000;
+		bool batt_hot = batt_stop_c != 0 && batt_known && batt >= (int)batt_stop_c;
+
+		if (steps >= 3 && (soc_hot || batt_hot)) {
 			/* 3 readings in a row, and never less than 1.5 s of them (a fast tmu_poll=) */
 			if (++strikes >= 3 && strikes * poll_ms >= 1500) {
-				say("a50_tmu: TOO HOT (%d.%d degrees at or over %u): handing the phone back to the loader\n", max_mc / 1000, max_mc / 100 % 10, stop_c);
-				loader_return();
+				if (batt_hot && soc_hot) {
+					say("\n--- a50_tmu: TOO HOT: battery %d C at or over tmu_batt_stop=%u, and SoC %d.%d C at or over tmu_stop=%u: saving /var and handing the phone back to the loader ---\n",
+					    batt, batt_stop_c, max_mc / 1000, max_mc / 100 % 10, stop_c);
+				} else if (batt_hot) {
+					say("\n--- a50_tmu: BATTERY TOO HOT: %d C at or over tmu_batt_stop=%u (SoC %d.%d C): saving /var and handing the phone back to the loader ---\n",
+					    batt, batt_stop_c, max_mc / 1000, max_mc / 100 % 10);
+				} else {
+					say("\n--- a50_tmu: TOO HOT: SoC %d.%d C at or over tmu_stop=%u: saving /var and handing the phone back to the loader ---\n",
+					    max_mc / 1000, max_mc / 100 % 10, stop_c);
+				}
+				end_run();
 			}
 		} else {
 			strikes = 0;
@@ -221,6 +282,11 @@ a50_tmu_init(void)
 	if (PE_parse_boot_argn("tmu_stop", &value, sizeof(value)) && value >= 50 && value <= 110) {
 		stop_c = value;
 	}
+	if (PE_parse_boot_argn("tmu_batt_stop", &value, sizeof(value)) && (value == 0 || (value >= 40 && value <= 80))) {
+		batt_stop_c = value;
+	}
+	say("a50_tmu: SoC stop at %u C; battery warning at %u C, stop at %u C%s\n", stop_c, BATT_WARN_C, batt_stop_c,
+	    batt_stop_c ? "" : " (tmu_batt_stop=0: off)");
 	if (steps >= 2) {
 		(void)hakios_thermal_register(&provider);
 	}

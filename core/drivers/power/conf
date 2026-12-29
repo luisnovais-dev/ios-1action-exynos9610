@@ -58,7 +58,8 @@ driver S2MU106
 	requires BATTERY
 	default n
 	help    the Motorola One Action's battery: the fuel gauge of its S2MU106, read only, over i2c_0 (s2mu106=1;
-	help    s2mu106_steps=N, s2mu106_scale=, s2mu106_temp=1); the cable from its charger and MUIC over i2c_1 (s2mu106_cable=0: not)
+	help    s2mu106_steps=N, s2mu106_scale=, s2mu106_temp=1), the pack's thermistor on the SoC's ADC channel 1
+	help    (s2mu106_adc=0: not), and the cable from its charger and MUIC over i2c_1 (s2mu106_cable=0: not)
 
 driver SM5713
 	file    bsd/dev/hakios.sm5713.c
@@ -81,4 +82,5 @@ driver EXYNOS_POWEROFF
 driver A50_TMU
 	file    bsd/dev/hakios.a50_tmu.c
 	help    the Galaxy A50's temperatures: the Exynos 9610's TMU read by the kernel (tmu9610=N: 1 log, 2 + kern.hakios.temp.*,
-	help    3 + the run handed back to the loader at tmu_stop degrees)
+	help    3 + the run handed back to the loader at tmu_stop degrees on the SoC or tmu_batt_stop on the battery, with a
+	help    warning at 45 C on the battery)

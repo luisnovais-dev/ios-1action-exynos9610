@@ -23,7 +23,8 @@ apagando e o chip Wi-Fi iniciando o serviço WLAN. Nenhum panic nos primeiros 90
 Depois, o mantenedor informou que a imagem funcionou na tela ([trecho do log](logs/2026-12-28-imagem-completa-usb.log)).
 
 **Ainda não conferido:** uso longo; 4 GB, GPU e `/var` sob
-carga. A temperatura da bateria não é vigiada.
+carga. Na época, a temperatura da bateria não era vigiada (a leitura do termistor foi implementada depois, ver
+[CARGA.md](CARGA.md#temperatura-da-bateria); o teste no aparelho aguarda autorização).
 
 A data (`epoch=`) é a de quando a imagem foi montada: gravada numa partição, o relógio volta a ela a cada boot.
 

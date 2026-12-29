@@ -47,7 +47,8 @@ Não usa `SYSTEM_SUSPEND` nem `CPU_SUSPEND` do firmware. Eles precisam de `ml_cp
 ## Carga da bateria durante o sono
 Conferido no código em 2026-12-28 (branch `claude/carga-s2mu106`, `CARGA.md` de lá): **o nosso software não controla a
 carga**, com o aparelho acordado ou dormindo. O carregador (S2MU106) trabalha sozinho com o que o bootloader deixou, e o
-driver só lê. O termistor da bateria não é lido, então `tmu_batt_stop` não vigia nada no troika. Dormir não desliga
+driver só lê. Acordado, o termistor da bateria é lido e o `a50_tmu` avisa aos 45 °C e encerra aos 60 °C; **durante o
+sono esse vigia não roda** (é uma thread), como já não rodam as outras proteções por software. Dormir não desliga
 nenhuma proteção de carga nossa, porque não há. O que o chip faz sozinho fora da faixa de temperatura **não se sabe**:
 não deixar o aparelho no cabo sem alguém por perto.
 

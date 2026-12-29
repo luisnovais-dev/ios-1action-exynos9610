@@ -49,7 +49,7 @@ continuava armado). A parada usa o maior dos sensores, então não depende do ma
 
 | Camada | Estado |
 |---|---|
-| Software: 3 leituras seguidas (2 s cada) no limite ou acima devolvem ao loader | troika agora em **85 °C** (`tmu_stop=85`); nunca visto disparar |
+| Software: 3 leituras seguidas (2 s cada) no limite ou acima devolvem ao loader | troika em **85 °C** no SoC (`tmu_stop=85`) e **60 °C** na bateria (`tmu_batt_stop=60`; aviso aos 45 °C); o código da bateria é novo e **o teste no aparelho aguarda autorização**; nunca visto disparar |
 | Redução de clock | GPU com `mali_gov=1` (`mali_gov_temp`, 75 °C); CPU com `troika_cpu=4` (teto desce a partir de 75 °C, [CPU.md](CPU.md#clock-por-carga-troika_cpu4-troika_pm_write1)) |
 | Hardware: trip do TMU | **armado** pelo firmware; limiar exato e efeito não testados |
 | Fim por tempo (`loader_return_after=120`) | ativo nos testes |
@@ -57,7 +57,9 @@ continuava armado). A parada usa o maior dos sensores, então não depende do ma
 Limitações da parada por software:
 - morre junto com o kernel; travado, resta o hardware (114 °C ou mais);
 - se todas as leituras falharem no meio da execução, não dispara;
-- não salva `/var` antes de sair (`hakios.thermal.c` salva; este driver não).
+- a parada do `a50_tmu` salva o `/var` e recolhe GPU, Wi-Fi e DSP antes de voltar ao loader (como o `exynos_tmu` e o `thermal.c` já faziam);
+- a temperatura da bateria é lida a cada 5 s pelo `s2mu106` e vista pelo `a50_tmu` a cada 2 s; o vigia é uma thread e **não roda com o aparelho dormindo**;
+- a parada aos 60 °C encerra o iOS, mas **não desliga a carga** (o carregador continua como estava).
 
 O `mkimage.sh` do troika acrescenta `tmu9610=3 tmu_stop=85` mesmo quando recebe argumentos à mão; um valor dado
 explicitamente é mantido.
@@ -95,7 +97,9 @@ tempo limitado e permitir escolher o cluster (A53 ou A73). Sem isso não se pode
 
 A GPU ([resultados](GPU-RESULTADOS.md)) e a CPU, com `troika_cpu=4` ([CPU.md](CPU.md)), reduzem o clock pela
 temperatura; sem esses argumentos não há redução, só a parada a 85 °C. Uso longo não foi medido. A temperatura da
-bateria não é lida ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)).
+bateria é lida pelo termistor do ADC ([CARGA.md](CARGA.md#temperatura-da-bateria),
+[BATERIA.md](BATERIA.md#a-temperatura-da-célula-termistor)) e vigiada pelo `a50_tmu` (aviso 45 °C, parada 60 °C);
+esse vigia e a parada ainda não foram vistos no aparelho.
 
 ## Por que o primeiro boot mostrava -273000
 

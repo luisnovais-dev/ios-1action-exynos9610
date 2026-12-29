@@ -37,7 +37,9 @@ aparelhos. O estado atual está em [ESTADO.md](../ESTADO.md); a imagem gravada, 
 - `boot_b`: primeiro `fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta_stock.img`, depois a imagem
   completada a 64 MB com rodapé AVB. Sem isso a gravação falha.
 - Não iniciar o Android: `userdata` é o `/var` do iOS. Se cair no TWRP, `fastboot set_active b`.
-- A temperatura da bateria não é vigiada: não deixar carregando sem alguém por perto.
+- A temperatura da bateria é lida e vigiada pelo iOS acordado (aviso em 45 °C, parada em 60 °C; teste no aparelho
+  aguarda autorização), mas a carga não é controlada e o vigia não roda dormindo: não deixar carregando sem alguém por
+  perto.
 
 ## Construir
 

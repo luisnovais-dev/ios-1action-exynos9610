@@ -1,7 +1,8 @@
 # Controle de carga (estudo)
 
-**Nada disto está implementado e nenhum registrador de carregador é escrito.** Escrever exige o OK do usuário, com os
-limites ditos antes. A detecção do cabo (só leitura) está em [BATERIA.md](BATERIA.md#o-cabo).
+**Nenhum registrador de carregador é escrito.** Escrever exige o OK do usuário, com os limites ditos antes. A leitura
+da temperatura da célula (termistor no ADC do SoC) foi implementada; os limites e o controle de carga deste estudo
+continuam não implementados. A detecção do cabo (só leitura) está em [BATERIA.md](BATERIA.md#o-cabo).
 
 Fontes: `s2mu106_charger.c`, `s2mcs02_charger.c`, `s2mu00x_battery.c` e os device trees `exynos9610*battery_data.dtsi`
 do kernel da Motorola ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), `twelve`), lidos e não
@@ -26,17 +27,31 @@ copiados. **Os valores são os da árvore publicada; falta conferir com o device
 **Só compila ou não testado:** o ícone de carga no iOS (a captura de tela foi feita ainda no logo), puxar e recolocar o
 cabo, carregador de parede.
 
-## Temperatura da bateria: nada é garantido
+## Temperatura da bateria
 
-- O kernel **não lê o termistor** da célula. A fonte de energia não publica a temperatura da bateria.
-- A imagem do troika usa `hakios.a50_tmu.c`, que só olha o SoC. O `tmu_batt_stop` é de `hakios.exynos_tmu.c`, que
-  não entra neste kernel: **não há parada por bateria quente**.
-- O que o S2MU106 e o S2MCS02 fazem sozinhos com a bateria fora da faixa **não se sabe**. No kernel da Motorola a
-  redução por temperatura está na árvore de dados da bateria, lida por software; não conte com o chip.
-- Um vigia em software não roda com o aparelho dormindo.
+**Implementado no kernel em 2026-12-28** (`hakios.s2mu106.c`, `hakios.s2mu106_conv.h`, `hakios.a50_tmu.c`): o
+termistor da célula (NCP15XH103, canal 1 do ADC do SoC em 0x11c30000) é lido a cada 5 s, sem escrever no carregador. A
+leitura vai para `kern.hakios.battery_temperature_c`, `Temperature` do `HakiosBattery` e
+`hakios_battery_temperature()`. O `a50_tmu` avisa acima de 45 °C (rearma abaixo de 43 °C) e encerra a execução aos
+60 °C (`tmu_batt_stop=60` no `troika.config`; `0` desliga). A parada salva o `/var`, recolhe GPU/Wi-Fi/DSP e volta
+ao loader. A conta, os registradores e os limites estão em [BATERIA.md](BATERIA.md#a-temperatura-da-célula-termistor).
 
-Enquanto isso não for resolvido, não deixar o aparelho carregando no iOS sem alguém por perto. Encerrar o iOS não
-garante que a carga pare.
+**Estado do teste:** o teste de host da conversão passou e o kernel do troika compila. **O teste no aparelho aguarda
+a autorização do mantenedor** (dois boots curtos pela RAM; roteiro em [sessoes/carga.md](sessoes/carga.md)). Até esse
+teste, o que funciona no aparelho continua sendo o que foi visto antes (nível e cabo); a leitura do termistor é
+"só compila".
+
+O que continua sem garantia:
+
+- O kernel **não controla a carga** e não escreve no carregador. O S2MU106 e o S2MCS02 trabalham com o que o
+  bootloader deixou.
+- A parada aos 60 °C encerra o iOS, mas **não desliga a carga**; não se sabe o que os chips fazem sozinhos com a
+  bateria fora da faixa de temperatura.
+- O vigia é uma thread do kernel: **não roda com o aparelho dormindo**.
+- A curva do NCP15XH103 é a do datasheet (a mesma do `ntc_thermistor.c` do kernel Android), não calibrada contra um
+  termômetro externo neste aparelho.
+
+Não deixar o aparelho carregando no iOS sem alguém por perto. Encerrar o iOS não garante que a carga pare.
 
 ## Investigação pendente (quando o usuário pedir)
 
@@ -44,7 +59,8 @@ garante que a carga pare.
    o bootloader, o padrão do chip ou o que o último Android deixou, e se os 4200 mV explicam o `full` com 86%.
    Comparar a leitura depois de desligar por completo, depois do Android, no computador e na parede.
 2. **O que o hardware faz sozinho se a bateria esquentar**, com o watchdog sem ser limpo e com o aparelho dormindo.
-3. **Ler o termistor** (ADC do SoC, canal 1, só leitura) e reagir: avisar acima de 45 °C, encerrar aos 60 °C.
+3. **Ler o termistor** (ADC do SoC, canal 1, só leitura) e reagir: avisar acima de 45 °C, encerrar aos 60 °C —
+   implementado; teste no aparelho aguardando autorização.
 4. **Reduzir ou cortar a carga** escrevendo no carregador, só com o OK do usuário e os limites ditos antes.
 
 ## As peças
@@ -53,7 +69,7 @@ garante que a carga pare.
 | S2MU106, carregador | `i2c_1`, 0x3D | carregador principal (buck), limite de entrada, tensão final |
 | S2MCS02 | `i2c_1`, 0x41 | carregador em paralelo, ligado só em carga alta |
 | S2MU106, medidor | `i2c_0`, 0x3B | tensão, corrente, nível |
-| termistor da bateria | ADC do SoC, canal 1 | temperatura da célula (**não lido pelo nosso kernel**) |
+| termistor da bateria | ADC do SoC, canal 1 | temperatura da célula: lido pelo `hakios.s2mu106.c`; aviso e parada no `a50_tmu` |
 
 ## Registradores do S2MU106 (carregador)
 | Registrador | Campo | Conta |
@@ -82,7 +98,7 @@ No S2MCS02: 0x52 corrente de carga, 0x61 limite de entrada, 0x60 liga o carregad
 ## Proposta, em etapas
 1. **Só leitura (testado no cabo de computador; falta a parede e o S2MCS02):** despejar 0x0E a 0x25 do carregador e os principais do S2MCS02 para
    saber o que o bootloader deixa configurado, no cabo do computador e na parede.
-2. **Temperatura da célula:** ler o termistor no ADC. Sem isso não há proteção térmica nossa.
+2. **Temperatura da célula:** lida no termistor do ADC (implementada; teste no aparelho aguarda autorização).
 3. **Primeira escrita (pede OK):** só o limite de entrada (0x19), no máximo 500 mA em porta de computador e 1500 mA em
    carregador de parede. Não muda tensão nem corrente de carga, não liga o S2MCS02, e um reinício completo restaura.
 4. **Depois, se for preciso:** corrente de carga até 1500 mA e tensão final nunca acima de 4350 mV (abaixo dos 4400 mV
@@ -104,23 +120,23 @@ não escrever nada. O que acontece sem o watchdog limpo e fora da faixa de tempe
 - Tirar e recolocar o cabo: **inconclusivo**. O Mac viu a porta sumir e voltar (24 s), e menos de 1 minuto depois o
   aparelho estava no fastboot, antes dos 600 s. O mantenedor confirmou que ele **reiniciou sozinho**, sem tocar em
   botão. O log desse boot não foi lido; a causa não se sabe (um boot só, não repetido).
-- A temperatura da bateria não é lida por nenhum software nosso.
+- Na época, a temperatura da bateria não era lida por nenhum software nosso; a leitura foi implementada depois (seção
+  acima) e o teste no aparelho aguarda autorização.
 
 **Segunda tentativa da troca do cabo (2026-12-28, mesma imagem):** passou. Com o iOS rodando, o cabo ficou fora por
 cerca de 14 s; o kernel registrou `cable: out` e depois `cable: in`, a carga voltou e o aparelho **não reiniciou**
 ([log](logs/2026-12-28-cabo-troca-usb.log)). O reinício da primeira tentativa não se repetiu e segue sem causa. Se o
 iOS mudou o ícone com o cabo fora não foi capturado (a porta USB some junto).
 
-## Pendência: temperatura da bateria (adiada)
+## Teste no aparelho (aguardando autorização)
 
-Decisão do mantenedor em 2026-12-28: **implementar depois**. Até lá, **nenhum software nosso lê nem vigia a
-temperatura da bateria**, acordado ou dormindo, e não se sabe o que o carregador faz sozinho se ela esquentar.
-Não deixar o aparelho carregando no iOS sem alguém por perto.
+Decisão do mantenedor em 2026-12-28: o teste no aparelho **aguarda autorização**. O código está no branch
+`claude/carga-s2mu106`; o roteiro de dois boots curtos (leitura normal e leitura desligada) está em
+[sessoes/carga.md](sessoes/carga.md). Nada será escrito no aparelho: tudo é `fastboot boot` pela RAM, com
+`restart_to=fastboot`.
 
-Quando for feito, nesta ordem:
+Limites que continuam valendo depois do teste:
 
-1. Ler o termistor (ADC do SoC, canal 1), só leitura, e conferir no aparelho.
-2. Avisar acima de 45 °C e encerrar a execução do iOS aos 60 °C (isso não garante que a carga pare).
-3. Só com autorização à parte, e com os valores ditos antes, reduzir ou cortar a carga escrevendo no carregador.
-
-Um vigia por software não roda com o aparelho dormindo.
+- avisar acima de 45 °C e encerrar a execução do iOS aos 60 °C **não garante que a carga pare**;
+- um vigia por software não roda com o aparelho dormindo;
+- só com autorização à parte, e com os valores ditos antes, reduzir ou cortar a carga escrevendo no carregador.

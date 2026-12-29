@@ -41,8 +41,8 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
 | Sono com núcleos desligados (`syssleep=1`) e consumo | **carecem de teste**: só compilado, sem imagem; consumo não medido ([SONO.md](SONO.md)) |
-| Temperatura da bateria | **não é lida nem vigiada**; adiada ([CARGA.md](CARGA.md#pendência-temperatura-da-bateria-adiada)). Não deixar carregando sem alguém por perto |
-| Parada por temperatura (85 °C) | nunca exercitada |
+| Temperatura da bateria | código no branch `claude/carga-s2mu106`: termistor lido no ADC do SoC, aviso 45 °C e parada 60 °C (`tmu_batt_stop=60`); **compila e passa no teste de host, mas o teste no aparelho aguarda autorização** ([CARGA.md](CARGA.md#temperatura-da-bateria)). Não deixar carregando sem alguém por perto |
+| Parada por temperatura (85 °C no SoC, 60 °C na bateria) | nunca exercitada |
 | Clock da CPU por carga (`troika_cpu=4`) | visto no iOS até 2314/1950, poucos minutos ([CPU.md](CPU.md)) |
 | 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB) e o iOS chegou à tela inicial com ele (3602 MiB, uns 7 min); uso longo e GPU não testados ([RAM.md](RAM.md)) |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |

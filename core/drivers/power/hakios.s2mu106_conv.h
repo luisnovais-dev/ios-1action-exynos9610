@@ -1,12 +1,18 @@
 /*
- * The values of the S2MU106's fuel gauge: raw registers to struct hakios_battery_state (sys/hakios.input.h, included
- * by whoever includes this). Arithmetic only, so that the computer can test it (tools/s2mu106-conv-test.sh).
+ * The values of the S2MU106's fuel gauge and of the battery's thermistor: raw numbers to struct hakios_battery_state
+ * (sys/hakios.input.h, included by whoever includes this). Arithmetic only, so that the computer can test it
+ * (tools/s2mu106-conv-test.sh).
  *
  * Facts of the chip, each register 16 bits, low byte at the address, high byte at the next one:
  *   0x04 RVBAT   unsigned, mV = r * 1000 / 8192
  *   0x06 RCUR    two's complement, mA = r * 1000 / 4096; negative while the battery takes charge
  *   0x08 RSOC    two's complement, percent = r * 100 / 16384
  *   0x0A MONOUT  what 0x0C selects; with 0x18 there, the chip's own temperature, two's complement, degrees = r / 256
+ *
+ * The pack's thermistor (Murata NCP15XH103, 10 kOhm at 25 C) is on the SoC's ADC, channel 1: a 100 kOhm pull-up to
+ * 1.8 V and the thermistor to ground. Its 12-bit code becomes microvolts, the thermistor's resistance, and then
+ * degrees Celsius between the points of the part's resistance table, as Android's ntc_thermistor.c does
+ * (docs/troika/BATERIA.md). The chip's own temperature is not the pack's: it is kept for the log only.
  */
 #ifndef HAKIOS_S2MU106_CONV_H
 #define HAKIOS_S2MU106_CONV_H
@@ -15,6 +21,56 @@
 #define S2MU106_TEMP_UNKNOWN    (-27350)
 /* below this either way the current says nothing about a cable */
 #define S2MU106_CHARGING_UA     10000
+
+/*
+ * NCP15XH103 resistance at each temperature (Murata datasheet; the same points as Linux's ntc_thermistor.c).
+ * Between two points the resistance is linearly interpolated, which is what Android does with this part.
+ */
+static const struct s2mu106_ntc_point {
+	int16_t  temp_c;
+	uint32_t ohm;
+} s2mu106_ntc[] = {
+	{ -40, 195652 }, { -35, 148171 }, { -30, 113347 }, { -25, 87559 }, { -20, 68237 },
+	{ -15, 53650 },  { -10, 42506 },  { -5, 33892 },   { 0, 27219 },   { 5, 22021 },
+	{ 10, 17926 },   { 15, 14674 },   { 20, 12081 },   { 25, 10000 },  { 30, 8315 },
+	{ 35, 6948 },    { 40, 5834 },    { 45, 4917 },    { 50, 4161 },   { 55, 3535 },
+	{ 60, 3014 },    { 65, 2586 },    { 70, 2228 },    { 75, 1925 },   { 80, 1669 },
+	{ 85, 1452 },    { 90, 1268 },    { 95, 1110 },    { 100, 974 },   { 105, 858 },
+	{ 110, 758 },    { 115, 672 },    { 120, 596 },    { 125, 531 },
+};
+#define S2MU106_NTC_POINTS      (sizeof(s2mu106_ntc) / sizeof(s2mu106_ntc[0]))
+
+/*
+ * The pack's temperature, in hundredths of a degree, from the ADC's 12-bit code on channel 1:
+ *   uv = 1800000 * code >> 12;  ohm = 100000 * uv / (1800000 - uv)
+ * and the table interpolated. Clamped to -40..125 C. code 0 (0 V) is 125 C and a code above the table is -40 C.
+ * (Android replaces a 125.0 C reading with 25.0 C as "sensor missing"; here that would hide a short or a hot pack,
+ * so it is not done.)
+ */
+static inline int32_t
+s2mu106_thermistor_hundredths(uint16_t code)
+{
+	int64_t uv = (1800000LL * (code & 0x0fffu)) >> 12;
+	uint64_t ohm;
+	unsigned i;
+
+	if (uv <= 0) {
+		return s2mu106_ntc[S2MU106_NTC_POINTS - 1].temp_c * 100;
+	}
+	ohm = (uint64_t)100000 * (uint64_t)uv / (uint64_t)(1800000 - uv);
+	if (ohm >= s2mu106_ntc[0].ohm) {
+		return s2mu106_ntc[0].temp_c * 100;
+	}
+	for (i = 1; i < S2MU106_NTC_POINTS; i++) {
+		if (ohm >= s2mu106_ntc[i].ohm) {
+			int64_t t0 = s2mu106_ntc[i - 1].temp_c, t1 = s2mu106_ntc[i].temp_c;
+			uint64_t r0 = s2mu106_ntc[i - 1].ohm, r1 = s2mu106_ntc[i].ohm;
+
+			return (int32_t)(t0 * 100 + (t1 - t0) * 100 * (int64_t)(r0 - ohm) / (int64_t)(r0 - r1));
+		}
+	}
+	return s2mu106_ntc[S2MU106_NTC_POINTS - 1].temp_c * 100;
+}
 
 /*
  * The cable, from two other parts of the same chip (read only):
@@ -47,8 +103,12 @@ s2mu106_cable(const struct s2mu106_cable_raw *c, struct hakios_battery_state *b)
 }
 
 struct s2mu106_raw {
-	uint16_t vbat, current, soc, temperature;
-	int has_temperature;            /* temperature was read with MONOUT on the sensor */
+	uint16_t vbat, current, soc;
+	uint16_t temperature;           /* the gauge's own temperature (0x0A), for the log only */
+	int has_temperature;            /* ... was read with MONOUT on the sensor */
+	uint16_t thermistor_raw;        /* the pack thermistor's median ADC code, channel 1 */
+	int32_t cell_temperature_hundredths;   /* the pack's temperature from the thermistor */
+	int has_cell_temperature;       /* cell_temperature_hundredths is valid; otherwise the pack's is unknown */
 };
 
 /* 0, or -1 when the numbers cannot be a phone's battery (a bus that reads all ones or all zeros) */
@@ -67,8 +127,8 @@ s2mu106_convert(const struct s2mu106_raw *r, struct hakios_battery_state *b)
 	b->voltage_uv = (int32_t)((int64_t)r->vbat * 1000000 / 8192);
 	/* (the sign turned round: here more than 0 is charge going in) */
 	b->current_ua = (int32_t)(-(int64_t)(int16_t)r->current * 1000000 / 4096);
-	b->temperature_hundredths = r->has_temperature ?
-	    (int32_t)((int64_t)(int16_t)r->temperature * 100 / 256) : S2MU106_TEMP_UNKNOWN;
+	/* (the chip's own temperature is not the pack's: the cell's comes from the thermistor, if it was read) */
+	b->temperature_hundredths = r->has_cell_temperature ? r->cell_temperature_hundredths : S2MU106_TEMP_UNKNOWN;
 	b->present = 1;
 	/* the cable detector is another part of the chip, not read: only a charging current shows a cable */
 	b->external = b->current_ua > S2MU106_CHARGING_UA;
