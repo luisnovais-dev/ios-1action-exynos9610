@@ -1,0 +1,267 @@
+gpucheck: start 1.11 iPhone10,3 16.5
+gpucheck: log /var/mobile/Documents/gpucheck.log, 84 tests, 0 marked from earlier launches
+gpucheck: ctx.es1 FAIL no OpenGL ES1 context: initWithAPI: returned nil
+gpucheck: ctx.es2 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: ctx.es3 FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: ctx.sharegroup FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: ctx.bundle FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es1.fbo.d16 FAIL no OpenGL ES1 context: initWithAPI: returned nil
+gpucheck: es1.fbo.d24s8 FAIL no OpenGL ES1 context: initWithAPI: returned nil
+gpucheck: es1.depth FAIL no OpenGL ES1 context: initWithAPI: returned nil
+gpucheck: es1.blend FAIL no OpenGL ES1 context: initWithAPI: returned nil
+gpucheck: es2.fbo.d16 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.fbo.d24s8 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.depth FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.blend FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.fbo.d16 FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es3.fbo.d24s8 FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es3.glsl300 FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es3.depth FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es3.blend FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: tex.rgba8 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.rgb565 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.rgba4444 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.rgba5551 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.luminance FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.alpha FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.luminance_alpha FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.bgra8 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.half_float FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.float FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.npot FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.mipmap FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.max_size FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.pvrtc4.rgb FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.pvrtc4.rgba FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.pvrtc2.rgb FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.pvrtc2.rgba FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.etc1 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.etc2.rgb FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: tex.etc2.rgba_eac FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: tex.astc4x4 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.dxt1 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: tex.dxt5 FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.rtt FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.vao FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.vao FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es2.mapbuffer FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.mapbufferrange FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es3.instanced FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es3.mrt FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es2.occlusion FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.occlusion FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es2.fence FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.fence FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es2.finish FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.depth_texture FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.framebuffer_fetch FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.derivatives FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es2.discard FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.invalidate FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es1.screen FAIL no OpenGL ES1 context: initWithAPI: returned nil
+gpucheck: es2.screen FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.screen FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es2.screen.msaa FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.screen.msaa FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: es2.screen.discard FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: es3.screen.invalidate FAIL no OpenGL ES3 context: initWithAPI: returned nil
+gpucheck: glkit.view FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: glkit.snapshot FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: glkit.base_effect FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: glkit.texture_loader FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: glkit.texture_loader.async FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 55.1 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.1 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 54.6 frames/s over 1.01 s (screen max 55, link.duration 18.2 ms)
+gpucheck: coreimage.eagl FAIL no OpenGL ES2 context: initWithAPI: returned nil
+gpucheck: coreimage.software CRASHED SIGSEGV (the next launch marks it and goes on)
+gpucheck: log /var/mobile/Documents/gpucheck.log, 84 tests, 1 marked from earlier launches
+gpucheck: resume: the last launch died in coreimage.software: CRASHED SIGSEGV: the app died
+gpucheck: coreimage.software CRASHED SIGSEGV: the app died
+gpucheck: coreimage.default CRASHED SIGSEGV (the next launch marks it and goes on)
+gpucheck: log /var/mobile/Documents/gpucheck.log, 84 tests, 2 marked from earlier launches
+gpucheck: resume: the last launch died in coreimage.default: CRASHED SIGSEGV: the app died
+gpucheck: coreimage.default CRASHED SIGSEGV: the app died
+gpucheck: metal.device + MTLCreateSystemDefaultDevice: nil
+gpucheck: metal.device + MTLCopyAllDevices: not exported
+gpucheck: metal.device + CAMetalLayer: the class is there
+gpucheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+gpucheck: metal.compute SKIP no Metal device
+gpucheck: scenekit.gles2 + renderingAPI OpenGL ES 2, eaglContext nil
+gpucheck: scenekit.gles2 + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+gpucheck: scenekit.gles2 FAIL OpenGL ES 2: 0 renderer:updateAtTime: calls in 1.0 s
+gpucheck: scenekit.gles2.snapshot + renderingAPI OpenGL ES 2, eaglContext nil
+gpucheck: scenekit.gles2.snapshot + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+gpucheck: scenekit.gles2.snapshot CRASHED SIGSEGV (the next launch marks it and goes on)
+gpucheck: log /var/mobile/Documents/gpucheck.log, 84 tests, 3 marked from earlier launches
+gpucheck: resume: the last launch died in scenekit.gles2.snapshot: CRASHED SIGSEGV: the app died
+gpucheck: scenekit.gles2.snapshot CRASHED SIGSEGV: the app died
+gpucheck: spritekit.view CRASHED SIGSEGV (the next launch marks it and goes on)
+gpucheck: log /var/mobile/Documents/gpucheck.log, 84 tests, 5 marked from earlier launches
+gpucheck: resume: the last launch died in spritekit.texture: CRASHED SIGSEGV: the app died
+gpucheck: spritekit.view CRASHED SIGSEGV: the app died
+gpucheck: spritekit.texture CRASHED SIGSEGV: the app died
+gpucheck: scenekit.default + renderingAPI OpenGL ES 2, eaglContext nil
+gpucheck: scenekit.default + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+gpucheck: scenekit.default FAIL OpenGL ES 2: 0 renderer:updateAtTime: calls in 1.3 s
+gpucheck: done 4 pass, 74 fail, 5 crashed, 0 hung, 1 skipped (84 tests, 1.6 s)
+metalcheck: run: 137 tests
+metalcheck: system + iOS 16.5 (20F66), iPhone10,3 (D22AP)
+metalcheck: system + kernel: Darwin Kernel Version 22.5.0: Mon Dec 28 17:40:30 -03 2026
+metalcheck: system + the shared cache: 20F66's, slide 0x13e34000
+metalcheck: system PASS iOS 16.5 (20F66) on iPhone10,3
+metalcheck: app.no_opengles + OpenGLES.framework in the process: yes (the main program links it)
+metalcheck: app.no_opengles + the port's GL library in the process: no
+metalcheck: app.no_opengles SKIP the main program links OpenGL ES (the GPU tab needs it): Metal is tested next to the port's GL
+metalcheck: gpu.service SKIP no HakiosGPU service: not the K40 port (or its GPU was not started)
+metalcheck: gpu.params SKIP no HakiosGPU to ask
+metalcheck: gpu.supply SKIP the kernel says nothing of the GPU's speeds and supply levels (kern.hakios.gpu_supply: the K40 port's kernel, 12-23 on)
+metalcheck: metal.services + IOAcceleratorES "sgx": MetalPluginName (none), MetalPluginClassName (none)
+metalcheck: metal.services FAIL 1 IOAcceleratorES service(s), none naming a Metal plug-in: discovery finds no driver
+metalcheck: metal.private + _MTLCommandQueue._commandBufferSemaphore at +0xd0, @"NSObject<OS_dispatch_semaphore>"
+metalcheck: metal.private + _MTLCommandQueue._completionQueue at +0x140, @"NSObject<OS_dispatch_queue>"
+metalcheck: metal.private + _MTLCommandBuffer._needsCommandBufferSemaphoreSignal at +0x180, B
+metalcheck: metal.private PASS 12 classes and initialisers, 3 ivars, 2 protocols: all there
+metalcheck: metal.adddevice + at its 20F66 address: its first 8 instructions
+metalcheck: metal.adddevice PASS MTLAddDevice found by name (not called here)
+metalcheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+metalcheck: metal.register SKIP no /redwood/lib/libhakios.metal.dylib: not the K40 port, or an image of it built without METAL=1
+metalcheck: metal.queue70 SKIP no device
+metalcheck: metal.clear.offscreen SKIP no device
+metalcheck: metal.clear.layer SKIP no device
+metalcheck: metal.triangle.offscreen SKIP no device
+metalcheck: metal.triangle.layer SKIP no device
+metalcheck: metal.compute SKIP no device
+metalcheck: metal.compute.unorm8 SKIP no device
+metalcheck: metal.lib SKIP no device
+metalcheck: metal.vertex SKIP no device
+metalcheck: metal.vbuffer SKIP no device
+metalcheck: metal.texture SKIP no device
+metalcheck: metal.compressed SKIP no device
+metalcheck: metal.packed32 SKIP no device
+metalcheck: metal.blend SKIP no device
+metalcheck: metal.viewport SKIP no device
+metalcheck: metal.scissor SKIP no device
+metalcheck: metal.cull SKIP no device
+metalcheck: metal.clip SKIP no device
+metalcheck: metal.blendcolor SKIP no device
+metalcheck: metal.indirect SKIP no device
+metalcheck: metal.heap SKIP no device
+metalcheck: metal.indirect.dispatch SKIP no device
+metalcheck: metal.depth SKIP no device
+metalcheck: metal.msaa SKIP no device
+metalcheck: metal.iota SKIP no device
+metalcheck: metal.event SKIP no device
+metalcheck: metal.add SKIP no device
+metalcheck: metal.gradient SKIP no device
+metalcheck: metal.sizes SKIP no device
+metalcheck: metal.gradient.n SKIP no device
+metalcheck: metal.gradient16 SKIP no device
+metalcheck: metal.store.uint SKIP no device
+metalcheck: metal.reduce SKIP no device
+metalcheck: metal.constants SKIP no device
+metalcheck: metal.blit SKIP no device
+metalcheck: metal.blit.copy SKIP no device
+metalcheck: metal.view.range SKIP no device
+metalcheck: metal.mipmaps SKIP no device
+metalcheck: metal.spritekit SKIP no device
+metalcheck: metal.scenekit SKIP no device
+metalcheck: metal.mtkview SKIP no device
+metalcheck: metal.engine SKIP no device
+metalcheck: metal.engine.screen SKIP no device
+metalcheck: metal.engine.screen2 SKIP no device
+metalcheck: metal.features SKIP no device
+metalcheck: metal.parallel SKIP no device
+metalcheck: metal.swizzle SKIP no device
+metalcheck: metal.vertex.texture SKIP no device
+metalcheck: metal.mps SKIP no device
+metalcheck: mps.histogram SKIP no device
+metalcheck: mps.blur SKIP no device
+metalcheck: mps.convolution SKIP no device
+metalcheck: mps.scale SKIP no device
+metalcheck: mps.probe SKIP no device
+metalcheck: metal.cvtexture SKIP no device
+metalcheck: metal.msaa.stencil SKIP no device
+metalcheck: metal.stencil.levels SKIP no device
+metalcheck: metal.stencil.ref SKIP no device
+metalcheck: metal.fresh.contents SKIP no device
+metalcheck: metal.stencil.edges SKIP no device
+metalcheck: metal.maps.satellite SKIP no device
+metalcheck: metal.restart SKIP no device
+metalcheck: metal.enqueue SKIP no device
+metalcheck: metal.status SKIP no device
+metalcheck: metal.mrt.clear SKIP no device
+metalcheck: metal.lod.clamp SKIP no device
+metalcheck: metal.depth.clamp SKIP no device
+metalcheck: metal.refused.skip SKIP no device
+metalcheck: metal.dontcare SKIP no device
+metalcheck: metal.setbytes.many SKIP no device
+metalcheck: metal.simd SKIP no device
+metalcheck: metal.dispatch.nonuniform SKIP no device
+metalcheck: metal.dispatch.nonuniform.grid SKIP no device
+metalcheck: metal.functions.more SKIP no device
+metalcheck: metal.pointer.loop SKIP no device
+metalcheck: metal.bitcast.repack SKIP no device
+metalcheck: metal.cube.write SKIP no device
+metalcheck: metal.cube.read SKIP no device
+metalcheck: metal.atomic.cmpxchg SKIP no device
+metalcheck: metal.threadgroup.multi SKIP no device
+metalcheck: metal.point.coord SKIP no device
+metalcheck: metal.const.array SKIP no device
+metalcheck: metal.occlusion SKIP no device
+metalcheck: metal.msaa.memoryless SKIP no device
+metalcheck: metal.msaa.drawable SKIP no device
+metalcheck: metal.msaa.screen SKIP no device
+metalcheck: metal.msaa.many SKIP no device
+metalcheck: metal.msaa.many.screen SKIP no device
+metalcheck: metal.msaa.depth SKIP no device
+metalcheck: metal.msaa.depth.screen SKIP no device
+metalcheck: metal.msaa.chain SKIP no device
+metalcheck: metal.msaa.chain.screen SKIP no device
+metalcheck: metal.msaa.vsout SKIP no device
+metalcheck: metal.api SKIP no device
+metalcheck: metal.simd2 SKIP no device
+metalcheck: metal.simdmatrix SKIP no device
+metalcheck: metal.samplepos SKIP no device
+metalcheck: metal.stencil.view SKIP no device
+metalcheck: metal.vertex.widen SKIP no device
+metalcheck: metal.local.arrays SKIP no device
+metalcheck: metal.perf.control SKIP no device
+metalcheck: metal.perf.arrays SKIP no device
+metalcheck: metal.perf.toon SKIP no device
+metalcheck: metal.sampler.index SKIP no device
+metalcheck: metal.varying.matrix SKIP no device
+metalcheck: metal.target.float SKIP no device
+metalcheck: metal.sample.edge SKIP no device
+metalcheck: metal.texture3d SKIP no device
+metalcheck: metal.packed16 SKIP no device
+metalcheck: metal.msaa.memory SKIP no device
+metalcheck: metal.ui.text SKIP no device
+metalcheck: metal.apple.stencil.refs SKIP no device
+metalcheck: metal.apple.stencil.masks SKIP no device
+metalcheck: metal.apple.ds.copy SKIP no device
+metalcheck: metal.apple.packed.read SKIP no device
+metalcheck: metal.varyings.names SKIP no device
+metalcheck: metal.msaa.bins SKIP no device
+metalcheck: metal.msaa.reload SKIP no device
+metalcheck: metal.prog.overlap SKIP no device
+metalcheck: metal.mem.room SKIP no device
+metalcheck: metal.gputime SKIP no device
+metalcheck: metal.consts.many SKIP no device
+metalcheck: metal.compute.skinning SKIP no device
+metalcheck: metal.stress SKIP opt-in, about 30 s: the Stress button (top left), or systemcheck://metal/stress[?seconds=N]
+metalcheck: metal.compute.skinning.frame SKIP opt-in (a GPU that hangs may stay hung until the phone restarts): systemcheck://metal/skinning
+metalcheck: gpu.hangs SKIP the kernel does not count GPU hangs (kern.hakios.gpu_hangs: the K40 port's kernel, 12-23 on)
+metalcheck: gpu.dropped SKIP the kernel does not count dropped GPU submissions (kern.hakios.gpu_dropped: the K40 port's kernel, 2026-12-23 on)
+metalcheck: done 3 pass, 2 fail, 0 crashed, 132 skipped (137 tests, 0.1 s)
+videocheck: t=12 s: item status 1, time 5.98 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: looped
+videocheck: t=13 s: item status 1, time 0.97 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=14 s: item status 1, time 1.97 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=15 s: item status 1, time 2.97 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=16 s: item status 1, time 3.97 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=17 s: item status 1, time 4.97 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=18 s: item status 1, time 5.97 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=19 s: item status 1, time 0.95 (moving), rate 1.0, readyForDisplay 1, presentation 640x360
+videocheck: t=20 s: item status 1, time 1.95 (moving), rate 1.0, readyForDisplay 1, presentation 640x360

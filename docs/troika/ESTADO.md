@@ -14,6 +14,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Aplicativo novo em `/Applications` com `/var` persistente | o System Check apareceu na tela inicial ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#aplicativo-novo-não-aparecia-e-o-instalador-de-ipa)) |
+| Vídeo (`AVPlayer`) | o vídeo de teste do System Check tocou ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | IPA Installer (do port do K40) | registrado, ícone na tela inicial, o app abre; iniciado também pelo `boot_b` |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
@@ -30,7 +31,8 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 |---|---|
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
 | Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
-| Resultados do System Check | o app está instalado; nenhum teste registrado em log ainda |
+| OpenGL ES nos aplicativos | **não funciona**: o app não cria contexto ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
+| Vibração | não vibra pelo System Check ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
