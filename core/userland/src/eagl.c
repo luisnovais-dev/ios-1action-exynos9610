@@ -4369,7 +4369,7 @@ my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
 	(void)properties;
 	for (place = 0; place < sizeof(contexts) / sizeof(contexts[0]) && contexts[place] != NULL; place++) {
 	}
-	if (api < 2 || api > 3 || place == sizeof(contexts) / sizeof(contexts[0]) || (e = calloc(1, sizeof(*e))) == NULL) {
+	if (api < 1 || api > 3 || place == sizeof(contexts) / sizeof(contexts[0]) || (e = calloc(1, sizeof(*e))) == NULL) {
 		say("hakios-gl: no context of API %lu\n", api);
 		return nil;
 	}
@@ -4402,6 +4402,121 @@ my_initWithAPI_sharegroup(id self, SEL selector, unsigned long api, id sharegrou
 {
 	(void)sharegroup;
 	return my_initWithAPI(self, selector, api, nil);
+}
+
+/*
+ * An application's drawing goes to an EAGLDrawable (a CAEAGLLayer, a GLKView's layer): the
+ * renderbuffer's storage is a plain one of the size of the layer's bounds, since the drawing
+ * library here is off-screen and there is no window server surface behind the layer to take.
+ * presentRenderbuffer: has nothing to present -- the frame is already drawn in that storage
+ * (and glReadPixels reads it at once) -- so it succeeds. The three ways of saying it are the
+ * same here; the layer's contents may be replaced by a test afterwards from pixels it reads.
+ */
+typedef struct {
+	double x, y, width, height;
+} hakios_bounds;
+
+static void
+drawable_size(id drawable, int *width, int *height)
+{
+	double scale = 0;
+	id screen = nil;
+	Class uiscreen = objc_getClass("UIScreen");
+
+	*width = 0;
+	*height = 0;
+	if (uiscreen != Nil) {
+		screen = ((id (*)(id, SEL))objc_msgSend)((id)uiscreen, sel_registerName("mainScreen"));
+	}
+	if (drawable != nil && class_respondsToSelector(object_getClass(drawable), sel_registerName("bounds"))) {
+		hakios_bounds b = ((hakios_bounds (*)(id, SEL))objc_msgSend)(drawable, sel_registerName("bounds"));
+
+		if (b.width >= 1 && b.height >= 1) {
+			if (class_respondsToSelector(object_getClass(drawable), sel_registerName("contentsScale"))) {
+				scale = ((double (*)(id, SEL))objc_msgSend)(drawable, sel_registerName("contentsScale"));
+			}
+			if (scale <= 0 && screen != nil && class_respondsToSelector(object_getClass(screen), sel_registerName("scale"))) {
+				scale = ((double (*)(id, SEL))objc_msgSend)(screen, sel_registerName("scale"));
+			}
+			if (scale <= 0) scale = 1;
+			*width = (int)(b.width * scale + 0.5);
+			*height = (int)(b.height * scale + 0.5);
+		}
+	}
+	if (*width < 1 || *height < 1) {
+		/* GLKit asks before its layer has bounds: the display's pixels are what its drawable is. */
+		if (screen != nil && class_respondsToSelector(object_getClass(screen), sel_registerName("nativeBounds"))) {
+			hakios_bounds b = ((hakios_bounds (*)(id, SEL))objc_msgSend)(screen, sel_registerName("nativeBounds"));
+
+			if (b.width >= 1 && b.height >= 1) {
+				*width = (int)(b.width + 0.5);
+				*height = (int)(b.height + 0.5);
+			}
+		}
+	}
+	if (*width < 1 || *height < 1) {
+		*width = 16;
+		*height = 16;
+	}
+	if (*width > 16384) *width = 16384;
+	if (*height > 16384) *height = 16384;
+}
+
+static BOOL
+my_renderbufferStorage_fromDrawable(id self, SEL selector, unsigned long target, id drawable)
+{
+	struct eagl *e = context_of(self);
+	int width, height;
+
+	(void)selector;
+	if (e == NULL) {
+		return NO;
+	}
+	if (current != e) {
+		if (!hakios_gl_make_current(e->gl)) {
+			return NO;
+		}
+		current = e;
+	}
+	drawable_size(drawable, &width, &height);
+	glRenderbufferStorage((GLenum)target, (GLenum)0x8058, width, height);      /* GL_RGBA8 */
+	say("hakios-gl: renderbufferStorage:%#lx fromDrawable: %dx%d (%s)\n", target, width, height,
+	    glGetError() == 0 ? "ok" : "error");
+	return YES;
+}
+
+static BOOL
+my_presentRenderbuffer(id self, SEL selector, unsigned long target)
+{
+	struct eagl *e = context_of(self);
+
+	(void)selector;
+	(void)target;
+	if (e == NULL) {
+		return NO;
+	}
+	if (current != e) {
+		if (!hakios_gl_make_current(e->gl)) {
+			return NO;
+		}
+		current = e;
+	}
+	glFlush();
+	return YES;
+}
+
+static BOOL
+my_presentRenderbuffer_atTime(id self, SEL selector, unsigned long target, double time)
+{
+	(void)time;
+	return my_presentRenderbuffer(self, selector, target);
+}
+
+static BOOL
+my_presentRenderbuffer_after(id self, SEL selector, unsigned long target, double duration)
+{
+	(void)duration;
+	return my_presentRenderbuffer(self, selector, target);
 }
 
 static unsigned long
@@ -4718,6 +4833,10 @@ install(void)
 		{ "initWithAPI:", (IMP)my_initWithAPI_plain },
 		{ "initWithAPI:sharegroup:", (IMP)my_initWithAPI_sharegroup },
 		{ "initWithAPI:properties:", (IMP)my_initWithAPI },
+		{ "renderbufferStorage:fromDrawable:", (IMP)my_renderbufferStorage_fromDrawable },
+		{ "presentRenderbuffer:", (IMP)my_presentRenderbuffer },
+		{ "presentRenderbuffer:atTime:", (IMP)my_presentRenderbuffer_atTime },
+		{ "presentRenderbuffer:afterMinimumDuration:", (IMP)my_presentRenderbuffer_after },
 		{ "API", (IMP)my_API },
 		{ "sharegroup", (IMP)my_sharegroup },
 		{ "setParameter:to:", (IMP)my_setParameter },

@@ -77,8 +77,13 @@ hakios_gl_make_current(struct hakios_gl *gl)
 void
 hakios_gl_destroy(struct hakios_gl *gl)
 {
-	OSMesaDestroyContext(gl->context);
-	free(gl);
+	/*
+	 * OSMesaDestroyContext is left out: CoreImage releases its EAGLContext on a libdispatch
+	 * thread after rendering, and destroying the Panfrost context there crashed inside Mesa
+	 * (SystemCheck: signal 11 at libOSMesa+0xa8c7c, from -[EAGLContext dealloc]). The contexts
+	 * are few per run and the process ends with them.
+	 */
+	(void)gl;
 }
 
 const char *
