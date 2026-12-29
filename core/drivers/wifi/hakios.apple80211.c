@@ -230,6 +230,18 @@ channel_fill(struct apple80211_channel *channel, unsigned frequency, unsigned fl
 	    0 : CHANNEL_ACTIVE) | (flags & HAKIOS_STA_CHANNEL_RADAR ? CHANNEL_DFS : 0);
 }
 
+/* Whether the information elements carry one of this id (the walk stops safely on a short or cut one). */
+static bool
+elements_have(const uint8_t *elements, unsigned length, unsigned id)
+{
+	for (unsigned at = 0; at + 2 <= length && elements[at + 1] <= length - at - 2; at += 2 + elements[at + 1]) {
+		if (elements[at] == id) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* ---- what the caller is given back ------------------------------------------------------------------- */
 
 /* At most as many bytes as it has room for. */
@@ -246,14 +258,20 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 {
 	struct apple80211_scan_result *result = kalloc_data(sizeof(*result), Z_WAITOK | Z_ZERO);
 	unsigned room = sizeof(result->elements);
+	unsigned caller_room = 0;
+	bool caller_room_read = false;
 	int error;
 
 	if (result == NULL) {
 		return ENOMEM;
 	}
 	if (request->req_len >= sizeof(*result) && copyin(request->req_data, result, offsetof(struct apple80211_scan_result,
-	    elements)) == 0 && result->elements_length < room) {
-		room = result->elements_length;
+	    elements)) == 0) {
+		caller_room = result->elements_length;
+		caller_room_read = true;
+		if (result->elements_length < room) {
+			room = result->elements_length;
+		}
 	}
 	bzero(result, sizeof(*result));
 	result->version = 1;
@@ -267,6 +285,19 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 	result->age_ms = bss->age_ms;
 	result->elements_length = (uint16_t)(bss->elements_length <= room ? bss->elements_length : 0);
 	memcpy(result->elements, bss->elements, result->elements_length);
+	{
+		static unsigned network_said;
+		const char *kind = request->req_type == 103 ? "CURRENT_NETWORK" : request->req_type == 11 ? "SCAN_RESULT" : "network";
+
+		if (network_said < 64) {
+			network_said++;
+			printf("apple80211: %s answer: request %u bytes, caller room %u%s, cap %#x, bss elements %u (RSN %s), "
+			    "sent elements %u (RSN %s)\n", kind, request->req_len, caller_room_read ? caller_room : room,
+			    caller_room_read ? "" : " by default", bss->capability, bss->elements_length,
+			    elements_have(bss->elements, bss->elements_length, 48) ? "yes" : "no", result->elements_length,
+			    elements_have(result->elements, result->elements_length, 48) ? "yes" : "no");
+		}
+	}
 	/* the rates it says it has (elements 1 and 50: units of 500 kbit/s, the top bit marks the ones everybody must have) */
 	for (unsigned at = 0; at + 2 <= bss->elements_length && at + 2 + bss->elements[at + 1] <= bss->elements_length;
 	    at += 2 + bss->elements[at + 1]) {
@@ -440,13 +471,20 @@ get(struct apple80211req *request)
 		struct {                        /* nothing more, for a network whose beacon has no RSN element (48) */
 			uint32_t version, lower, upper, extended;
 		} answer = { .version = 1, .lower = 1, .upper = 8 };
-		bool secured = false;
+		bool secured = elements_have(state->bss.elements, state->bss.elements_length, 48);
 
-		for (unsigned at = 0; at + 2 <= state->bss.elements_length; at += 2 + state->bss.elements[at + 1]) {
-			secured |= state->bss.elements[at] == 48;
-		}
 		if (!secured && state->bss.elements_length != 0) {
 			answer.upper = 0;
+		}
+		{
+			static unsigned auth_type_said;
+
+			if (auth_type_said < 32) {
+				auth_type_said++;
+				printf("apple80211: AUTH_TYPE answer: lower %u upper %u extended %u, phase %d, capability %#x, "
+				    "elements %u, RSN %s\n", answer.lower, answer.upper, answer.extended, state->phase,
+				    state->bss.capability, state->bss.elements_length, secured ? "yes" : "no");
+			}
 		}
 
 		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
