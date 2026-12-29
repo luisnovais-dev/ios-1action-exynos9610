@@ -73,3 +73,23 @@ lida de volta e voltou a 581,25 mV no fim; 48 °C no máximo.
 | Limite de 75 °C e parada de 85 °C | `mali: dvfs: ... MHz at most now`; `TOO HOT` |
 | Clock voltando a subir depois de esfriar | outra linha `MHz at most now` com um teto maior |
 | Consumo de bateria | `s2mu106:`, comparando tetos com o mesmo uso |
+
+## OpenGL ES nos aplicativos, 2026-12-29: 60 passaram, 8 falharam, 1 travou
+
+Imagem local de teste: `root-gl-ipa.apfs` reconstruído com `libhakios.gl.dylib` e `libhakios.glapp.dylib` novas,
+`applog=1`, `/var` limpo por um job de teste no boot. Log: [2026-12-29-systemcheck-gpu-usb.log](logs/2026-12-29-systemcheck-gpu-usb.log).
+
+- **Contextos**: ES1, ES2 e ES3 criados; `glGetString` responde Mesa 25.0.7 / Mali-G72 (Panfrost); 125 extensões;
+  `ctx.bundle` (7 nomes) passou.
+- **Passaram (60)**: FBOs ES2/ES3, texturas (RGBA, RGB565, 4444, 5551, luminância, alpha, BGRA, half float, float,
+  NPOT, mipmap, tamanho máximo, ETC1, ETC2, EAC, ASTC), RTT, VAO, mapbuffer, instancing, MRT, occlusion, fence,
+  finish, depth_texture, framebuffer_fetch, derivatives, discard/invalidate, `es1.screen`, `es2.screen`, `es3.screen`,
+  `es3.screen.msaa`, `es2.screen.discard`, `es3.screen.invalidate`, `displaylink.*`, `coreimage.eagl`,
+  `coreimage.software` e `coreimage.default`.
+- **Falharam (8)**: `ctx.sharegroup`, `es1.fbo.d24s8`, `glkit.view`, `glkit.snapshot`, `glkit.base_effect`,
+  `glkit.texture_loader`, `glkit.texture_loader.async`, `metal.device`.
+- **Pulados (11)**: `es1.fbo.d16`, `es1.depth`, `es1.blend`, `es2.screen.msaa`, PVRTC (4), DXT (2) e `metal.compute`;
+  os dez primeiros foram tentados e falharam.
+- **Crash (1)**: `scenekit.gles2`, SIGSEGV dentro do SceneKit (`SceneKit+0x114204`) depois de `coreimage.eagl` passar;
+  os testes seguintes não rodaram. O crash anterior no `dealloc` do CoreImage (`OSMesaDestroyContext` no Panfrost) foi
+  corrigido em `gl_osmesa.c`.

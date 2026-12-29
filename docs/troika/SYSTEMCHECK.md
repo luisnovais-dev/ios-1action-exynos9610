@@ -1,27 +1,34 @@
-# System Check no aparelho (2026-12-28)
+# System Check no aparelho (2026-12-28; GPU renovado em 2026-12-29)
 
 [ios-system-check](https://github.com/xiongnemo/ios-system-check) 1.11, escrito para o port do Redmi K40, rodado no
 troika com a imagem do `boot_b` (iOS 16.5, `SystemCheck.app` em `/Applications`). Os testes foram acionados pela USB; o
-Metal e o vídeo também pelo mantenedor. Linhas do console: [log](logs/2026-12-28-systemcheck-usb.log). Os sensores só
-aparecem na tela do app e foram lidos por captura, sem log.
+Metal e o vídeo também pelo mantenedor. Linhas do console: [log de 2026-12-28](logs/2026-12-28-systemcheck-usb.log) e
+[log de 2026-12-29](logs/2026-12-29-systemcheck-gpu-usb.log). Os sensores só aparecem na tela do app e foram lidos por
+captura, sem log.
 
 ## GPU e Metal
 
-| Aba | Passaram | Falharam | Travaram | Pulados |
-|---|---|---|---|---|
-| GPU | 4 | 74 | 5 | 1 |
-| Metal | 3 | 2 | 0 | 132 |
+### 2026-12-29: OpenGL ES nos aplicativos
 
-**O app não consegue criar contexto OpenGL ES** (`initWithAPI:` devolve `nil` para ES 1, 2 e 3), e quase todas as falhas
-da GPU vêm daí. A aba Metal registra que a biblioteca de GL do port **não está no processo** do app. A hipótese, não
-testada, é que ela só é injetada em processos do sistema escolhidos pelo `build.sh`, e não em aplicativos. Isso não diz
-que a GPU não funciona: a interface do iOS é desenhada por ela.
+Com `libhakios.gl.dylib` e `libhakios.glapp.dylib` injetadas nos apps (ver
+[GPU.md](GPU.md#nos-aplicativos-open-gl-es-2026-12-29)) e `/var` limpo numa imagem local de teste (ramdisk construído
+a partir do `root-gl-ipa.apfs` com as bibliotecas novas):
 
-**Não há dispositivo Metal** (`MTLCreateSystemDefaultDevice` devolve `nil`): nenhum `IOAcceleratorES` nomeia um plug-in.
-O trabalho de Metal ([METAL.md](METAL.md)) não está ligado nesta imagem.
+- **60 passaram, 8 falharam, 11 foram pulados e 1 travou** em 80 linhas `gpucheck` no console; o app caiu em
+  `scenekit.gles2` (SIGSEGV dentro do SceneKit) e os testes seguintes não rodaram.
+- Passaram os contextos ES1/ES2/ES3, `ctx.bundle`, FBOs ES2/ES3, texturas (inclusive ETC1/ETC2/ASTC, NPOT e mipmap),
+  RTT, VAO, mapbuffer, instancing, MRT, occlusion, fence, finish, `depth_texture`, `framebuffer_fetch`, derivatives,
+  discard/invalidate, `es1.screen`, `es2.screen`, `es3.screen`, `es3.screen.msaa`, `es2.screen.discard`,
+  `es3.screen.invalidate`, `displaylink.*`, `coreimage.eagl`, `coreimage.software` e `coreimage.default`.
+- Falharam: `ctx.sharegroup` (o segundo contexto não compartilha textura), `es1.fbo.d24s8` (`GL_INVALID_OPERATION`),
+  `glkit.view` (drawable 0x0), `glkit.snapshot` (nil), `glkit.base_effect`, `glkit.texture_loader`,
+  `glkit.texture_loader.async` e `metal.device` (sem dispositivo Metal).
+- Foram pulados e falharam na tentativa: `es1.fbo.d16`, `es1.depth`, `es1.blend`, `es2.screen.msaa`, PVRTC (4) e DXT (2).
 
-Passaram na GPU: `displaylink.0`, `displaylink.120`, `displaylink.60`, `displaylink.range120`.
-Travaram (`SIGSEGV`): `coreimage.default`, `coreimage.software`, `scenekit.gles2.snapshot`, `spritekit.texture`, `spritekit.view`.
+O resultado de 2026-12-28 (aba GPU: 4 passaram, 74 falharam, 5 travaram; aba Metal: 3 passaram, 2 falharam, 132
+pulados, sem dispositivo Metal) ficou para trás: o app já cria contexto GL e a maior parte da aba GPU passa. O crash do
+`scenekit.gles2`, o Metal, SceneKit/SpriteKit e o restante não-GL seguem no trabalho de Metal ([METAL.md](METAL.md));
+GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT são o que resta de GL.
 
 ## Vídeo
 
@@ -52,6 +59,6 @@ GPS, Motion, Effects, Pixels, Scene, Flutter e IR. Pixels, Scene e Effects depen
 
 ## Próximos passos sugeridos
 
-1. Dar aos aplicativos a biblioteca de OpenGL ES do port, e rodar a aba GPU de novo.
-2. Ligar o Metal ([METAL.md](METAL.md)) e rodar Metal, Pixels e Scene.
+1. GLKit (`renderbufferStorage:fromDrawable:`/`presentRenderbuffer:`), sharegroup, FBO de ES1 e MSAA de ES2.
+2. Metal, SceneKit/SpriteKit e o crash do `scenekit.gles2` ([METAL.md](METAL.md)).
 3. Sensores, áudio e vibração: imagens prontas ainda não testadas ([ROTEIRO.md](ROTEIRO.md)).
