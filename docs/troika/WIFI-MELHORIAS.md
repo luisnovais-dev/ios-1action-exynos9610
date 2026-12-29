@@ -45,7 +45,13 @@ estado que o `configd` não tem.
 O chip S620 e o firmware `mx140` são de banda dupla no aparelho de fábrica; o limite é nosso, em três lugares:
 
 1. **Regra regulatória fixa só de 2,4 GHz.** Sem `slsi_reg_database.bin` no `vendor`, o
-   `a50-scsc-country.py --2g4` grava uma regra só, canais 1 a 11 a 20 dBm. Sem regra de 5 GHz, o firmware não
+   `a50-scsc-country.py --2g4` grava uma regra só, canais 1 a 11 a 20 dBm. Verificação de 2026-12-28:
+   o `vendor.img` do firmware XT2013-1 guardado no MacBook foi convertido de sparse para raw no desktop e
+   a busca por strings na imagem não encontrou `slsi_reg_database.bin` nem `scsc_country`, embora tenha
+   encontrado `wlan.hcf` e `bt.hcf`, os arquivos de configuração do chip. Strings não é listagem de
+   diretório, mas o nome de um arquivo presente apareceria nas entradas do sistema de arquivos; a ausência
+   sustenta a afirmação do `WIFI-BT.md` para esse firmware. As regras brasileiras de 5 GHz terão de vir
+   de fonte regulatória conferida, não desse `vendor`. Sem regra de 5 GHz, o firmware não
    transmite nem associa em 5 GHz, mesmo escutando. Falta gravar as regras brasileiras de 5 GHz (canais 36 a
    64 e 100 a 165, com DFS e limites de potência por faixa) no mesmo formato de 7 octetos, a partir de fonte
    regulatória conferida, não de memória.
