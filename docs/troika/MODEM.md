@@ -1,7 +1,8 @@
 # Modem (chamadas, SMS, dados)
 
-Estado em 2026-12-29: **estudo inicial; etapa 1 implementada no kernel (só leitura), ainda não compilada nem
-rodada no aparelho**. Este documento junta o que se sabe para começar. O branch do tópico é `claude/troika-modem`; o roteiro curto fica em
+Estado em 2026-12-29: **estudo inicial; etapa 1 executada no aparelho (só leitura) e o CP está
+desligado/com o domínio nunca ligado**. Este documento junta o que se sabe para começar. O branch do tópico é
+`claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
 
 ## Resumo
@@ -23,7 +24,8 @@ rodada no aparelho**. Este documento junta o que se sabe para começar. O branch
   o serviço no `configd` e uma injeção no SpringBoard mostrar o sinal. Chamadas e SMS não saem por esse caminho.
 - Primeiro teste: **etapa 1 (olhar)** — só ler o PMU e o mailbox; sem escrever, sem SMC, sem `AP2CP_CFG`, sem
   carregar firmware e sem ler a memória do CP. Implementada como `troika_pm=5` em
-  `core/drivers/core/hakios.troika_pm.c`; detalhes em [Teste 1](#teste-1-olhar-só-leitura).
+  `core/drivers/core/hakios.troika_pm.c`; **rodada no aparelho** em 2026-12-29 (ver
+  [Resultado](#resultado-do-teste-1-visto-no-aparelho)).
 
 ## O que o aparelho tem
 
@@ -253,14 +255,40 @@ LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot
 xnu-troika-pm5.img troika_pm=5 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
 ([BOOT.md](BOOT.md)). Um teste por vez; aparelho na mão; nada de `fastboot flash`.
 
+### Resultado do teste 1 (visto no aparelho)
+
+Em 2026-12-29, imagem `xnu-troika-pm5.img` (SHA-256
+`5758bfa91037a2a093c72062924129104c46f393da955dfcb30b5c58b3e3b611`), por `fastboot boot`, com
+`troika_pm=5 usb_gadget=5 restart_to=fastboot` (log:
+[2026-12-29-cp1-console.log](logs/2026-12-29-cp1-console.log)):
+
+| Leitura | Valor visto |
+|---|---|
+| `RESET_SEQUENCER_STATUS` (`0x504`) | `0` (seq 0: domínio nunca ligado) |
+| `CP_STAT` (`0x38`) | `0x1` |
+| `CENTRAL_SEQ_CP` (`0x280`/`0x284`) | `0x10000` / `0` |
+| `SHARED_PWR_REQ_CP_STATUS` (`0x8004`) | `0` |
+| power-down `0x1320..0x1338` | `0xfffffffc 0xffffffff 0xfffffffc 0xffffffff 0xffffffff 0xffffffff 0xffffffff` |
+| `CLEANY_BUS_CP` (`0x3920`/`0x3924`) | `0x1` / `0x1` |
+| `wakeup_stat` (`0x600`/`0x60c`) | `0` / `0` (nenhum bit de CP) |
+| mailbox `MCUCTLR/INTMR0/INTSR0/INTMR1/INTSR1` | todos `0` |
+| `ISSR[0..9]` | todos `0` |
+| estado do AP, mensagem do CP, estado do CP | `0`, `0`, `0` (status 0, LTE active 0, wake lock 0) |
+
+**Visto:** o ABL não liga o domínio do CP, não escreve `AP2CP_CFG` e não deixa o CP rodando; o mailbox e o
+`wakeup_stat` estão zerados. O run leu só PMU/mailbox, sem escrita, sem SMC, sem `AP2CP_CFG` e sem tocar em
+`0xF0000000`; a sonda terminou e o kernel chegou ao `hello`. **Próximo:** o teste 1b (ler 4 KiB em
+`0xF0000000` e conferir `TOC`/`MEM`), depois desenhar a carga (etapa 2).
+
 ## O que falta antes de implementar
 
 1. **Implementar o link do GPL do troika em XNU**: mapa de 4 MB (`0xBDBD`/`0xAA`, access, filas FMT/RAW),
    quadros EXYNOS de 12 bytes (`0xABCD`), `PHONE_START` (`0xC8`) → `INIT_END` (`0xC2`), canais do DTS. O driver
    `shannon` do S9 serve de molde para os estágios, SMC, `memory_is_free`, sysctls e cuidado com NV, não para o
    link. O estágio 1 não depende disto.
-2. **Fechar o boot do 9610**: o ABL deixa TOC/BOOT em `0xF0000000`? O mundo seguro aceita a verificação a partir
-   do XNU (sem UEFI/Carbon) ou será preciso uma pré-etapa no loader antes do kernel? O TOC do troika tem
+2. **Fechar o boot do 9610**: o ABL deixa TOC/BOOT em `0xF0000000`? (o teste 1 já mostrou que ele não liga o
+   domínio do CP). O mundo seguro aceita a verificação a partir do XNU (sem UEFI/Carbon) ou será preciso uma
+   pré-etapa no loader antes do kernel? O TOC do troika tem
    `NV_NORM`/`NV_PROT` e CRC com cauda (adaptar o parser e a verificação ao copiar). Testes 1/1b respondem a
    parte; o resto só com carga controlada.
 3. **Adaptar o driver do upstream** para o troika: endereços e bits do PMU/SMC do 9610, `modem_a`/`modem_b`,
