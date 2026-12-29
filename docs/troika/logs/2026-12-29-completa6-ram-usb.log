@@ -1,0 +1,7 @@
+=== porta 1 aos 2s ===
+memory 3594 MB, page size 16384, 7 cpu
+memory 3594 MB, page size 16384, 7 cpu
+2026-12-29 08:30:43.389456-0300 backboardd[13:235] [Common]       OS watchdog ready in 0.00140985s. overall 7.75189s
+2026-12-29 08:31:00.743492-0300 backboardd[13:383] [BootUI] updateOverlay: Dismissing overlay: didFinishFirstBoot
+2026-12-29 08:31:00.743908-0300 backboardd[13:383] [BootUI] systemShellDidFinishLaunching: - bundleIdentifier: com.apple.springboard; bundlePath: /System/Library/CoreServices/SpringBoard.app; jobLabel
+2026-12-29 08:31:00.744744-0300 backboardd[13:383] [BootUI] updateOverlay: Dismissing overlay: shell launched (bundleIdentifier: com.apple.springboard; bundlePath: /System/Library/CoreServices/SpringB

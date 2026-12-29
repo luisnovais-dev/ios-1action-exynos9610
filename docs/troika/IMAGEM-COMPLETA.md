@@ -75,10 +75,18 @@ do" e o IPA Installer registrado.
 
 ## Imagem com OpenGL ES nos aplicativos (2026-12-29)
 
-`completa-6-gl` (64 MB, SHA-256 `2d6b55f4…`), **pronta e ainda não gravada**. Parâmetros iguais aos da tabela acima;
+`completa-6-gl` (64 MB, SHA-256 `2d6b55f4…`), montada em 2026-12-29. Parâmetros iguais aos da tabela acima;
 kernel e ramdisk da `main` `ced8330`. Difere da `completa-5-gl`, testada pela RAM ([GPU.md](GPU.md)), só na data
 (`epoch=`). O Metal fica desligado. No `boot_b`, por enquanto, segue a imagem de 2026-12-28 (`7279fef5…`), que serve
 para voltar atrás.
 
 A temperatura da bateria continua sem vigilância nessa imagem: o trabalho que a lê está no branch
 `claude/carga-s2mu106`, fora da `main`.
+
+**Gravada no `boot_b`, entrou em bootloop** (2026-12-29): `vbmeta_b` e `boot_b` com `OKAY`; depois do
+`fastboot reboot`, o mantenedor viu reinícios em ciclo, e a porta USB não apareceu. **A mesma imagem iniciada pela
+RAM** (`fastboot boot`) ficou de pé por 3 min, com o SpringBoard no ar
+([log](logs/2026-12-29-completa6-ram-usb.log)). **A causa não se sabe.**
+
+Ao voltar para a `completa-3` (`7279fef5…`), a primeira gravação foi recusada (`validation image failed`) e a
+segunda deu `OKAY`. O início dela pela partição ainda não foi conferido depois disso.
