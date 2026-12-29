@@ -1,14 +1,16 @@
-Ao encontrar um buraco num vm_map_delete de usuario, escreve no log o pid, o endereco do buraco,
-pc, lr, sp, fp e a cadeia de quadros do usuario (backtrace_user), com o inicio/fim do trecho mapeado
-de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta em maos.
+Ao encontrar um buraco num vm_map_delete de usuario, escreve no log do loader (loader_log_line,
+o que chega pela serial) o intervalo pedido (inicio-fim), o pid, o endereco do buraco, pc, lr, sp, fp
+e a cadeia de quadros do usuario (backtrace_user), com o inicio/fim do trecho mapeado de cada
+endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta em maos.
 
 --- a/osfmk/vm/vm_map.c
 +++ b/osfmk/vm/vm_map.c
-@@ -122,9 +122,16 @@
+@@ -122,9 +122,17 @@
  #include <sys/mman.h>
  #include <sys/reboot.h>
  #include <sys/kdebug_triage.h>
 +#include <sys/errno.h>
++#include <stdarg.h>
  
  #include <libkern/section_keywords.h>
  
@@ -21,12 +23,34 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
  #if DEVELOPMENT || DEBUG
  extern int proc_selfcsflags(void);
  int vm_log_xnu_user_debug = 0;
-@@ -7793,7 +7800,117 @@
+@@ -162,6 +170,8 @@
+ #endif /* __arm64__ */
+ extern int proc_selfpid(void);
+ extern char *proc_name_address(void *p);
++extern void loader_log_line(const char *line);
++extern int vsnprintf(char *, size_t, const char *, va_list);
+ 
+ #if VM_MAP_DEBUG_APPLE_PROTECT
+ int vm_map_debug_apple_protect = 0;
+@@ -7792,8 +7802,130 @@
+ 		}
  	}
  }
- 
++
 +#if defined(__arm64__)
 +#define HAKIOS_GUARD_FRAMES 24
+ 
++static void
++hakios_guard_log(const char *fmt, ...)
++{
++	char line[256];
++	va_list ap;
++
++	va_start(ap, fmt);
++	vsnprintf(line, sizeof(line), fmt, ap);
++	va_end(ap);
++	loader_log_line(line);
++}
 +
  /*
 + * Le a pilha do usuario sem provocar page fault: o mapa esta com o lock em maos
@@ -66,19 +90,19 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
 +	}
 +	if (index >= 0) {
 +		if (found && entry != VM_MAP_ENTRY_NULL) {
-+			printf("hakios-guard: %s[%d] 0x%llx in [0x%llx-0x%llx) prot 0x%x%s\n",
++			hakios_guard_log("hakios-guard: %s[%d] 0x%llx in [0x%llx-0x%llx) prot 0x%x%s\n",
 +			    what, index, addr, (uint64_t)entry->vme_start, (uint64_t)entry->vme_end,
 +			    entry->protection, entry->is_sub_map ? " submap" : "");
 +		} else {
-+			printf("hakios-guard: %s[%d] 0x%llx in -\n", what, index, addr);
++			hakios_guard_log("hakios-guard: %s[%d] 0x%llx in -\n", what, index, addr);
 +		}
 +	} else {
 +		if (found && entry != VM_MAP_ENTRY_NULL) {
-+			printf("hakios-guard: %s 0x%llx in [0x%llx-0x%llx) prot 0x%x%s\n",
++			hakios_guard_log("hakios-guard: %s 0x%llx in [0x%llx-0x%llx) prot 0x%x%s\n",
 +			    what, addr, (uint64_t)entry->vme_start, (uint64_t)entry->vme_end,
 +			    entry->protection, entry->is_sub_map ? " submap" : "");
 +		} else {
-+			printf("hakios-guard: %s 0x%llx in -\n", what, addr);
++			hakios_guard_log("hakios-guard: %s 0x%llx in -\n", what, addr);
 +		}
 +	}
 +}
@@ -98,7 +122,7 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
 +		return;
 +	}
 +
-+	printf("hakios-guard: pid %d [%s] gap 0x%llx reason %u\n",
++	hakios_guard_log("hakios-guard: pid %d [%s] gap 0x%llx reason %u\n",
 +	    proc_selfpid(),
 +	    get_bsdtask_info(task) ? proc_name_address(get_bsdtask_info(task)) : "?",
 +	    (uint64_t)gap_start, reason);
@@ -112,7 +136,7 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
 +
 +		hakios_guard_addr(map, "pc", -1, pc);
 +		hakios_guard_addr(map, "lr", -1, lr);
-+		printf("hakios-guard: sp 0x%llx fp 0x%llx\n", sp, fp);
++		hakios_guard_log("hakios-guard: sp 0x%llx fp 0x%llx\n", sp, fp);
 +
 +		ctl.btc_user_copy = hakios_guard_copyin;
 +		ctl.btc_user_thread = thread;
@@ -120,11 +144,11 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
 +		for (i = 0; i < nframes; i++) {
 +			hakios_guard_addr(map, "frame", (int)i, (uint64_t)frames[i]);
 +		}
-+		printf("hakios-guard: frames %u%s err %d\n", nframes,
++		hakios_guard_log("hakios-guard: frames %u%s err %d\n", nframes,
 +		    (info.btui_info & BTI_TRUNCATED) ? " truncated" : "",
 +		    info.btui_error);
 +	} else {
-+		printf("hakios-guard: no 64-bit user state\n");
++		hakios_guard_log("hakios-guard: no 64-bit user state\n");
 +	}
 +}
 +#else /* defined(__arm64__) */
@@ -139,7 +163,7 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
   *     vm_map_guard_exception:
   *
   *     Generate a GUARD_TYPE_VIRTUAL_MEMORY EXC_GUARD exception.
-@@ -7804,6 +7921,7 @@
+@@ -7804,6 +7936,7 @@
   */
  static void
  vm_map_guard_exception(
@@ -147,7 +171,7 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
  	vm_map_offset_t gap_start,
  	unsigned reason)
  {
-@@ -7827,6 +7945,7 @@
+@@ -7827,6 +7960,7 @@
  	if (task->task_exc_guard & TASK_EXC_GUARD_VM_FATAL) {
  		fatal = TRUE;
  	}
@@ -155,7 +179,15 @@ de cada endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta 
  	thread_guard_violation(current_thread(), code, subcode, fatal);
  }
  
-@@ -8794,7 +8913,7 @@
+@@ -8791,10 +8925,15 @@
+ 		    vm_map_offset_t, gap_start,
+ 		    vm_map_offset_t, save_start,
+ 		    vm_map_offset_t, save_end);
++#if defined(__arm64__)
++		hakios_guard_log("hakios-guard: range 0x%llx-0x%llx gap 0x%llx flags 0x%x\n",
++		    (uint64_t)save_start, (uint64_t)save_end, (uint64_t)gap_start,
++		    (unsigned)flags);
++#endif
  		if (flags & VM_MAP_REMOVE_GAPS_FAIL) {
  			ret.kmr_return = KERN_INVALID_VALUE;
  		} else {

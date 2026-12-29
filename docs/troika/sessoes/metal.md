@@ -17,17 +17,23 @@ Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais
   cerca (`hakios-native-sync.c`).
 - **Não funciona:** com `metal=2` o SpringBoard e o `mediaserverd` morrem em ciclo com `OS_REASON_GUARD`
   (`0xa000000100000000`), e a tela fica preta. CoreImage sobre Metal desenha preto.
-- **Não se sabe:** a chamada que causa a violação de guarda. O iOS não grava relatório de queda neste port.
-- **Em andamento, só compila:** o patch `1527-vm-guard-stack-dump.patch` faz o kernel escrever a pilha em
-  `vm_map_guard_exception` (prefixo `hakios-guard:`); a imagem `xnu-troika-metal-guard1.img` (`e2f4d628…`,
-  sobre a `metal-apps2`, com `metal=2`) está pronta, mas **não foi testada no aparelho** (sem aparelho no
-  `fastboot` nem porta USB na última tentativa).
+- **Causa, achada em 2026-12-29:** o PanVk mapeia o BO em IOKit (`hakios_drm_map`/`IOConnectMapMemory64`) e
+  desmapeia por `os_munmap` → `hakios_native_munmap` → `munmap`. O IOKit devolve o mesmo mapeamento para o
+  mesmo BO; dois caminhos o liberam e o segundo `munmap` encontra buraco: no log de diagnóstico,
+  `unmap-ok 0x1007fc000-0x100800000` seguido de `guard ... gap 0x1007fc000`. **Ainda não corrigido.**
+- **Kernel, visto no aparelho:** o patch `1527-vm-guard-stack-dump.patch` escreve `hakios-guard:` com intervalo,
+  pid, gap, `pc`, `lr`, `sp`, `fp` e até 24 quadros com o trecho mapeado de cada um. Por exemplo:
+  `pid 45 [mediaserverd] gap 0x1008f4000`, `lr` em `panvk_FreeMemory+0x64`, quadros de `libmetal2vulkan`
+  (`coherence::free_memory` → `device::prime` → `Device::assemble` → `nmb_device_open`) e do plug-in
+  `HakiosMetal`. Logs: [guard8](logs/2026-12-29-metal-guard-usb.log),
+  [diagnóstico](logs/2026-12-29-metal-guard-diag-usb.log).
 
 ## Próximos passos
 
-1. Testar a imagem `metal-guard1` (`metal=2`, pela RAM) e ler a pilha `hakios-guard:` para achar a biblioteca que
-   chama a liberação com buraco.
-2. Corrigir a queda; depois rodar as abas Metal, Pixels e Scene do System Check.
+1. Corrigir o desmapeamento do PanVk/`hakios-drm`: parear o mapa de IOKit com `IOConnectUnmapMemory64`
+   (`hakios_drm_unmap`) ou rastrear os mapeamentos com contagem no `hakios_native_munmap`; testar `metal=2` de
+   novo.
+2. Depois da queda corrigida, rodar as abas Metal, Pixels e Scene do System Check.
 3. CoreImage preto.
 4. Juntar na `main` só quando o mantenedor pedir.
 

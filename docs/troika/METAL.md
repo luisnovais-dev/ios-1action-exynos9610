@@ -1,6 +1,8 @@
-# Metal no troika: estado (2026-12-28)
+# Metal no troika: estado (2026-12-29)
 
-**Nada de Metal rodou no troika.** O que está aqui só compila, o driver Vulkan da Mali inclusive.
+**Estado em 2026-12-29:** com `metal=1`, o `m2v_test` passa na Mali-G72 e a API Metal cria o dispositivo; com
+`metal=2`, o SpringBoard e o `mediaserverd` entram em ciclo com `OS_REASON_GUARD` (causa achada, ainda não
+corrigida; ver "Pilha pelo kernel" abaixo).
 
 ## O caminho
 
@@ -14,7 +16,8 @@ no Galaxy S9+ pelo autor dela.
 `core/tools/mk-panvk.sh` compila o `libhakios.vk.dylib` para iOS: o PanVk do Mesa 25.0.7 (o mesmo que o
 `mk-mesa.sh` fixa) sobre o libdrm do HakiosMali (`core/tools/mesa/hakios-drm`), com o nó de render virtual e os
 sync objects do [`metal-wip`](../../metal-wip/README.md), que entram só nesta build (`HAKIOS_NATIVE_SYNC`). As
-mudanças no Mesa estão em `core/tools/mesa/panvk/`. **Só compila e liga; nada rodou no aparelho.**
+mudanças no Mesa estão em `core/tools/mesa/panvk/`. **O driver acha a GPU; o `m2v_test` passou no aparelho**
+(rodadas de 2026-12-29 abaixo).
 
 Duas coisas que o driver faz aqui e o Mesa não faz:
 
@@ -74,24 +77,40 @@ Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
 - **Visto no aparelho:** a tela fica toda preta. O SpringBoard registra o `HakiosMetalDevice` e morre em ciclo, a cada
   7 s, com `OS_REASON_GUARD`, namespace 23, código `0xa000000100000000`
   ([log](logs/2026-12-29-metal-apps1-usb.log)).
-- **Inferência, não confirmada:** o código é o de uma violação de guarda de memória virtual por liberar um trecho não
-  mapeado. Suspeita: algum `munmap`/`vm_deallocate` do plug-in ou do driver. Falta o relatório da queda com a pilha.
-- **Próximo passo:** obter a pilha da queda; a imagem gravada (`metal` desligado) não é afetada.
+- **Causa:** confirmada pela pilha do kernel em 2026-12-29; ver "Pilha pelo kernel" abaixo. A imagem gravada
+  (`metal` desligado) não é afetada.
 - **Imagem `metal-apps2`** (imprime o relatório de queda): o iOS não grava nenhum relatório do SpringBoard neste
   port. O `mediaserverd` cai do mesmo jeito. Para ter a pilha, o caminho é o kernel escrevê-la em
   `vm_map_guard_exception` (endereço liberado, `pc`, `lr` e a cadeia de quadros).
 - Log: [2026-12-29-metal-apps2-usb.log](logs/2026-12-29-metal-apps2-usb.log).
 
-**Pilha pelo kernel (em andamento, só compila).** O patch `core/xnu/patches/1527-vm-guard-stack-dump.patch`
-faz `vm_map_guard_exception` escrever no log, com o prefixo `hakios-guard:`, o pid e o nome do processo, o
-`gap_start`, o motivo, `pc`, `lr`, `sp`, `fp` e até 24 quadros do usuário (`backtrace_user`). Para cada
-endereço sai o intervalo mapeado `[vme_start, vme_end)` (e a proteção), para achar a biblioteca. A leitura da
-pilha usa `pmap_find_phys_nofault`/`phystokv` em vez de `copyin`: o `vm_map_delete` está com o lock do mapa em
-mãos, e um page fault chamaria `vm_fault` sobre o mapa travado. **Compilou no macOS** (kernel com
-`make kernel BUILD_DSYM=0`) e a imagem `xnu-troika-metal-guard1.img` (SHA-256 `e2f4d628…`) foi montada trocando
-só o kernel na `metal-apps2`, com o mesmo ramdisk e `metal=2`. **Não foi testada no aparelho**: na última tentativa
-(2026-12-29 19:20) não havia aparelho no `fastboot` nem porta `/dev/cu.usbmodem*`. O código do kernel só foi
-compilado; nada do dump foi visto rodando.
+**Pilha pelo kernel (2026-12-29, noite).** O patch `core/xnu/patches/1527-vm-guard-stack-dump.patch` faz
+`vm_map_delete`/`vm_map_guard_exception` escreverem no log, com o prefixo `hakios-guard:`, o intervalo pedido,
+o pid e o nome do processo, o `gap_start`, o motivo, `pc`, `lr`, `sp`, `fp` e até 24 quadros do usuário
+(`backtrace_user`), com o intervalo mapeado `[vme_start, vme_end)` e a proteção de cada endereço. A leitura da
+pilha usa `pmap_find_phys_nofault`/`phystokv` em vez de `copyin` (o lock do mapa está em mãos). A escrita usa
+`loader_log_line`: `printf` do kernel não chega à serial. O patch é aplicado por `xnu/apply.sh`; o kernel e a
+imagem `xnu-troika-metal-guard8.img` (SHA-256 `67223b94…`), montada sobre a `metal-apps2` com o mesmo ramdisk e
+`metal=2`, foram testados no aparelho.
+
+- **Visto no aparelho** ([log, trecho filtrado](logs/2026-12-29-metal-guard-usb.log)): o `hakios-guard:` sai para
+  `mediaserverd` e `SpringBoard`; por exemplo `pid 45 [mediaserverd] gap 0x1008f4000 reason 1`, `pc` em
+  `libsystem_kernel` (`_munmap`), `lr` em `libhakios.vk` (`panvk_FreeMemory+0x64`) e a cadeia em
+  `libmetal2vulkan` (`coherence::free_memory` → `release::object<DeviceMemory>` → `device::prime` →
+  `Device::assemble` → `device::create::device_of` → `Device::system_default_with` → `nmb_device_open`),
+  depois no plug-in `HakiosMetal`, em `Metal.framework`/`libdispatch` e em
+  `libhakios.media`/`libhakios.sb` (callback de `dyld`).
+- **Causa, lida no código e confirmada com um kernel de diagnóstico**
+  ([log](logs/2026-12-29-metal-guard-diag-usb.log)): o PanVk mapeia BOs com `pan_kmod_bo_mmap` →
+  `hakios_drm_map` (`IOConnectMapMemory64`, IOKit), mas desmapeia com `os_munmap` →
+  `hakios_native_munmap` → `munmap` do sistema. O mesmo BO pode ser mapeado por mais de um caminho
+  (`panvk_BindBufferMemory2`, buffer de índice em Mali v6, e `vkMapMemory`), e o IOKit devolve o mesmo
+  mapeamento compatível para o mesmo BO: no log de diagnóstico `0x1007fc000` é mapeado duas vezes; o primeiro
+  `unmap` (`unmap-ok 0x1007fc000-0x100800000`) remove o mapeamento e o segundo, no mesmo intervalo, cai em
+  `gap 0x1007fc000`. O `munmap` também não avisa o IOKit; o par correto seria `IOConnectUnmapMemory64`
+  (`hakios_drm_unmap`) ou um rastreamento com contagem no `hakios_native_munmap`.
+- **Não testado / falta:** a correção do desmapeamento no PanVk/`hakios-drm` e novas rodadas com `metal=2`; o
+  CoreImage preto e as abas Metal, Pixels e Scene do System Check continuam pendentes.
 
 **Como montar as imagens de teste** (parte local, fora do git): `tools/mk-panvk.sh`; `tools/metal/test-ramdisk.sh`
 sobre o ramdisk da imagem em uso; e a troca do ramdisk e da linha de comando (`metal=N`,
