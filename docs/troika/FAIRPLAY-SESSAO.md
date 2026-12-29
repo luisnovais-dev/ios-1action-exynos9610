@@ -92,8 +92,10 @@ Cada teste só roda se o anterior passou.
 
 ### Antes de ligar o aparelho
 
-- Imagem com `STORE=1`, montada perto da hora, no Linux x86-64 (as do macOS ainda não iniciaram,
-  [IMAGENS.md](IMAGENS.md#no-macos)); SHA-256 anotado.
+- Imagem montada em 2026-12-29 no Mac, sem recompilar o que já foi testado: kernel, loader e argumentos da
+  completa-2, e o ramdisk dela reconstruído (sem mudança, sai idêntico byte a byte) com `libhakios.store.dylib` e a
+  linha nova no `inject.conf`. **Nunca iniciada.** O `epoch=` é o da montagem, então montar de novo na hora do
+  teste (o hash muda; anotar o do boot). Não passou pelo `build.sh` com `STORE=1`.
 - Argumentos da [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md), **com `restart_to=fastboot`** (o `mkimage.sh` não o
   acrescenta sozinho). A linha precisa caber em 920 caracteres.
 - A data é o `epoch=` da montagem ([mkimage.sh](../../core/devices/troika/mkimage.sh), linha 54); o troika não
