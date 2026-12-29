@@ -52,3 +52,13 @@ power.
 **Não conferido:** quantas vezes o bootloader aceita um slot que
 nunca se declara bem-sucedido (se o slot voltar para `a`, `fastboot set_active b`). Para voltar ao estado anterior:
 `fastboot flash boot_b boot_b_twrp_magisk.img`.
+
+## Aplicativo novo não aparecia com o `/var` persistente
+
+O `SystemCheck.app` ([ios-system-check](https://github.com/xiongnemo/ios-system-check) 1.11, MIT) foi posto em
+`/Applications` de um volume do sistema novo, gravado em `system_b`, e não apareceu na tela inicial. Num boot com o
+`/var` na memória ele aparecia: a base do LaunchServices guardada no volume persistente não era refeita. O `init` agora
+apaga os arquivos `com.apple.LaunchServices-*.csstore` de `/private/var` a cada boot, depois de montar o volume. Num
+boot pela RAM ele apagou um, em `mobile/Containers/Data/InternalDaemon/…/Library/Caches`, e o ícone apareceu
+([log](logs/2026-12-28-apps-lsdb-usb.log)). O ramdisk `root-gl-lsdb.apfs` é o da GPU com o `init` novo. Não conferido:
+o tempo que a reconstrução acrescenta ao boot, o efeito sobre a organização da tela inicial e a abertura do app.
