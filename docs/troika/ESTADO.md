@@ -31,7 +31,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 |---|---|
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
 | Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
-| OpenGL ES nos aplicativos | **funciona em parte** (2026-12-29): contextos ES1/ES2/ES3, texturas e shaders de app; o desenho **ainda não foi visto na tela** (a apresentação na camada só compila); System Check (imagem 13) 60 PASS, 8 FAIL, 11 SKIP e 1 crash (`scenekit.gles2`, dentro do SceneKit); faltam GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
+| OpenGL ES nos aplicativos | **funciona em parte** (2026-12-29): contextos ES1/ES2/ES3, texturas e shaders de app; o desenho **aparece na tela** (visto pelo mantenedor, 2026-12-29); System Check 60 PASS, 8 FAIL, 11 SKIP e 5 crashes (SceneKit e SpriteKit); faltam GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Vibração | não vibra pelo System Check ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |

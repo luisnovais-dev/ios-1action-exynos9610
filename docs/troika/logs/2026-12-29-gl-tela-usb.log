@@ -1,0 +1,102 @@
+# gl1.img (SHA-256 d0144b639bf5ac95b18e084bd21d038d6b1977807d9daa9c97d68f1ba1a8ce50), 2026-12-29, fastboot boot
+# trecho filtrado: veredito de cada teste do System Check e o governador da GPU
+gpucheck: ctx.es1 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es2 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es3 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.sharegroup FAIL in the second context: GL_INVALID_OPERATION
+gpucheck: ctx.bundle PASS all 7 names found in OpenGLES's bundle; through them "OpenGL ES 3.1 Mesa 25.0.7", max texture 16384, as the direct calls
+gpucheck: es1.fbo.d16 SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.fbo.d24s8 FAIL framebuffer (RGBA8, DEPTH24_STENCIL8): GL_INVALID_OPERATION
+gpucheck: es1.depth SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.blend SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, no depth): GL_INVALID_OPERATION)
+gpucheck: es2.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es2.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es2.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es2.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: es3.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es3.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es3.glsl300 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 300 es: centre red, corner blue
+gpucheck: es3.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es3.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: tex.rgba8 PASS RGBA/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.rgb565 PASS RGB/UNSIGNED_SHORT_5_6_5 4x4: upload GL_NO_ERROR, drawn (206,202,49,255) as it should
+gpucheck: tex.rgba4444 PASS RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.rgba5551 PASS RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: upload GL_NO_ERROR, drawn (206,99,49,255) as it should
+gpucheck: tex.luminance PASS LUMINANCE 4x4: upload GL_NO_ERROR, drawn (180,180,180,255) as it should
+gpucheck: tex.alpha PASS ALPHA 4x4: upload GL_NO_ERROR, drawn (0,0,0,120) as it should
+gpucheck: tex.luminance_alpha PASS LUMINANCE_ALPHA 4x4: upload GL_NO_ERROR, drawn (180,180,180,120) as it should
+gpucheck: tex.bgra8 PASS BGRA_EXT/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.half_float PASS RGBA/HALF_FLOAT_OES 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.float PASS RGBA/FLOAT 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.npot PASS 30x18 RGBA, CLAMP_TO_EDGE, NEAREST: both halves where they should be
+gpucheck: tex.mipmap PASS glGenerateMipmap GL_NO_ERROR; the 1-texel checkerboard at 1/8 size samples level 3: (128,128,128,255)
+gpucheck: tex.max_size PASS GL_MAX_TEXTURE_SIZE 16384: 16384x4, 4x16384, 4096x4096 drawn right; 16385x4 refused (GL_INVALID_VALUE); 16384x16384 (1024 MB) not tried
+gpucheck: tex.pvrtc4.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc4.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.etc1 PASS ETC1_RGB8_OES 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgb PASS COMPRESSED_RGB8_ETC2 (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgba_eac PASS COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,160) as it should
+gpucheck: tex.astc4x4 PASS COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.dxt1 SKIP no GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,255))
+gpucheck: tex.dxt5 SKIP no GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,160))
+gpucheck: es2.rtt PASS drawn into a 16x16 texture, then with it: centre red, corner green
+gpucheck: es2.vao PASS glGen/Bind/IsVertexArrayOES: the vertex array alone drew the triangle
+gpucheck: es3.vao PASS glGen/Bind/IsVertexArray: the vertex array alone drew the triangle
+gpucheck: es2.mapbuffer PASS glMapBufferOES(GL_WRITE_ONLY_OES) gave memory; what was written there drew the triangle
+gpucheck: es3.mapbufferrange PASS written through glMapBufferRange, drawn, and read back the same
+gpucheck: es3.instanced PASS glDrawArraysInstanced, 2 instances: gl_InstanceID placed them, glVertexAttribDivisor coloured them
+gpucheck: es3.mrt PASS one draw wrote red to attachment 0, green to attachment 1 (GL_MAX_DRAW_BUFFERS 8)
+gpucheck: es2.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es3.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es2.fence PASS glClientWaitSyncAPPLE: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es3.fence PASS glClientWaitSync: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es2.finish PASS glFinish idle 0.10 ms; 100 full 512x512 triangles: submitted in 1.68 ms, finished after 4.42 ms
+gpucheck: es2.depth_texture PASS DEPTH_COMPONENT/UNSIGNED_INT texture: written as the depth attachment, sampled back as 0.5
+gpucheck: es2.framebuffer_fetch PASS gl_LastFragData compiles and reads the framebuffer: 1 - (204,102,51,255) came out (51,153,204,0)
+gpucheck: es2.derivatives PASS dFdx, dFdy and fwidth all 1/32 across 32 pixels, as they should
+gpucheck: es2.discard PASS glDiscardFramebufferEXT: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es3.invalidate PASS glInvalidateFramebuffer: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es1.screen PASS 30 presents at 15.5/s (longest call 81.1 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es2.screen PASS 30 presents at 55.9/s (longest call 12.6 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es3.screen PASS 30 presents at 54.9/s (longest call 12.9 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es2.screen.msaa SKIP no GL_APPLE_framebuffer_multisample (tried anyway: FAIL resolved: centre (0,0,0,0), want (255,128,0,*); resolved: corner (0,0,0,0), want (26,26,26,*))
+gpucheck: es3.screen.msaa PASS 10 frames 4 x MSAA, resolved through glBlitFramebuffer and presented; centre and corner right, 14 mixed pixels on the edges (8 rows)
+gpucheck: es2.screen.discard PASS 21 frames, glDiscardFramebufferEXT of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: es3.screen.invalidate PASS 21 frames, glInvalidateFramebuffer of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: glkit.view FAIL drawable 0x0, want 1125x2436
+gpucheck: glkit.snapshot FAIL snapshot returned nil
+gpucheck: glkit.base_effect FAIL centre (0,0,255,255), want (255,128,0,255)
+gpucheck: glkit.texture_loader FAIL textureWithContentsOfData:: drawn (0,0,0,255) below and (0,0,0,255) above, want red below and blue above
+gpucheck: glkit.texture_loader.async FAIL the completion handler did not come in 5 s
+gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 54.4 frames/s over 1.01 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: coreimage.eagl PASS contextWithEAGLContext:: CIColorInvert of red rendered cyan
+gpucheck: coreimage.software PASS contextWithOptions: software renderer: CIColorInvert of red rendered cyan
+gpucheck: coreimage.default PASS contextWithOptions:nil (the default: Metal on an iPhone): CIColorInvert of red rendered cyan
+gpucheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+gpucheck: metal.compute SKIP no Metal device
+gpucheck: scenekit.gles2 CRASHED SIGSEGV: the app died
+gpucheck: scenekit.gles2.snapshot CRASHED SIGSEGV: the app died
+gpucheck: spritekit.view CRASHED SIGSEGV: the app died
+gpucheck: spritekit.texture CRASHED SIGSEGV: the app died
+gpucheck: scenekit.default CRASHED SIGSEGV: the app died
+gpucheck: done 60 pass, 8 fail, 5 crashed, 0 hung, 11 skipped (84 tests, 0.0 s)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 46.0 C, 377 switches (269 up, 108 down, 1 capped, 600526 us at most); ms per MHz: 260:50670 338:0 385:0 455:600 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 48.0 C, 384 switches (274 up, 110 down, 1 capped, 600526 us at most); ms per MHz: 260:11332 338:18 385:616 455:36 572:716 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 16%, 64.0 C, 403 switches (289 up, 114 down, 1 capped, 600526 us at most); ms per MHz: 260:1612 338:25 385:16 455:69 572:510 683:622 764:36 839:669 949:51 1053:6285
+mali: dvfs: 764 MHz (at most 1053), 743750 uV, load 12%, 53.0 C, 414 switches (297 up, 117 down, 1 capped, 600526 us at most); ms per MHz: 260:2045 338:16 385:0 455:20 572:65 683:109 764:157 839:0 949:0 1053:7508
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 12%, 50.0 C, 433 switches (311 up, 122 down, 1 capped, 600526 us at most); ms per MHz: 260:5317 338:0 385:37 455:36 572:117 683:231 764:163 839:0 949:16 1053:4184
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 15%, 52.0 C, 461 switches (333 up, 128 down, 1 capped, 600526 us at most); ms per MHz: 260:3475 338:977 385:16 455:32 572:105 683:125 764:0 839:0 949:237 1053:4961
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 9%, 48.6 C, 481 switches (347 up, 134 down, 1 capped, 600526 us at most); ms per MHz: 260:4499 338:1157 385:0 455:365 572:37 683:0 764:99 839:0 949:100 1053:3976
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 28%, 73.0 C, 508 switches (367 up, 141 down, 1 capped, 600526 us at most); ms per MHz: 260:2152 338:0 385:0 455:715 572:413 683:16 764:34 839:0 949:17 1053:6517
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 29%, 73.0 C, 513 switches (370 up, 143 down, 1 capped, 600526 us at most); ms per MHz: 260:153 338:480 385:0 455:446 572:0 683:16 764:0 839:0 949:0 1053:8720
+mali: dvfs: 75.0 C: 949 MHz at most now
+mali: dvfs: 48.0 C: 1053 MHz at most now
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 8%, 48.0 C, 518 switches (372 up, 146 down, 2 capped, 600526 us at most); ms per MHz: 260:11261 338:0 385:0 455:16 572:553 683:0 764:0 839:0 949:642 1053:2755
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 14%, 64.0 C, 539 switches (388 up, 151 down, 2 capped, 600526 us at most); ms per MHz: 260:2252 338:1498 385:19 455:0 572:55 683:71 764:33 839:91 949:0 1053:5902
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 24%, 70.0 C, 553 switches (397 up, 156 down, 2 capped, 600526 us at most); ms per MHz: 260:1889 338:804 385:0 455:17 572:60 683:0 764:73 839:0 949:575 1053:6452
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 7%, 51.0 C, 564 switches (403 up, 161 down, 2 capped, 600526 us at most); ms per MHz: 260:5651 338:850 385:0 455:17 572:599 683:0 764:0 839:0 949:16 1053:2998

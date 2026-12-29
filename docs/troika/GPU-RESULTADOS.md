@@ -93,3 +93,19 @@ Imagem local de teste: `root-gl-ipa.apfs` reconstruído com `libhakios.gl.dylib`
 - **Crash (1)**: `scenekit.gles2`, SIGSEGV dentro do SceneKit (`SceneKit+0x114204`) depois de `coreimage.eagl` passar;
   os testes seguintes não rodaram. O crash anterior no `dealloc` do CoreImage (`OSMesaDestroyContext` no Panfrost) foi
   corrigido em `gl_osmesa.c`.
+
+## OpenGL ES na tela, 2026-12-29: os 84 testes rodaram
+
+Imagem local `gl1.img` (SHA-256 `d0144b63…`), `fastboot boot`: kernel com Wi-Fi, ramdisk com a biblioteca de GL do
+commit `a766b8b`, compilada no macOS. Log filtrado: [2026-12-29-gl-tela-usb.log](logs/2026-12-29-gl-tela-usb.log).
+
+- **Na tela:** o mantenedor rodou todos os testes à mão e viu os quatro quadrantes como descritos. Não há captura
+  dos testes (cada desenho dura 1,5 s).
+- **84 testes:** 60 passaram, 8 falharam, 11 pulados, 5 travaram (`scenekit.gles2`, `scenekit.gles2.snapshot`,
+  `scenekit.default`, `spritekit.view`, `spritekit.texture`, todos com SIGSEGV). As 8 falhas são as da imagem 13; os
+  crashes a mais são testes que ela não chegou a rodar.
+- **Sem regressão vista:** tela de bloqueio, desbloqueio, tela inicial e apagar sozinho. Wi-Fi: só a varredura de
+  redes aparece no log; conectar não foi testado.
+- **Calor:** a 75,0 °C o teto caiu para 949 MHz e depois voltou a 1053 MHz (linha a 48,0 C). Isso mostra o limite de
+  75 °C e a volta do clock, antes não vistos.
+- **Não se sabe:** ES1 (lido pelo processador) visto em separado; apps instalados por IPA; uso longo.

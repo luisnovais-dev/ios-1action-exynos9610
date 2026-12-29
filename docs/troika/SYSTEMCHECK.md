@@ -20,7 +20,8 @@ a partir do `root-gl-ipa.apfs` com as bibliotecas novas):
   RTT, VAO, mapbuffer, instancing, MRT, occlusion, fence, finish, `depth_texture`, `framebuffer_fetch`, derivatives,
   discard/invalidate, `es1.screen`, `es2.screen`, `es3.screen`, `es3.screen.msaa`, `es2.screen.discard`,
   `es3.screen.invalidate`, `displaylink.*`, `coreimage.eagl`, `coreimage.software` e `coreimage.default`.
-  Os `es*.screen` passam pela leitura do renderbuffer: nessa imagem **nada chegava à tela**. São 84 testes registrados,
+  Os `es*.screen` passam pela leitura do renderbuffer: nessa imagem **nada chegava à tela** (corrigido depois,
+  ver [GPU-RESULTADOS.md](GPU-RESULTADOS.md)). São 84 testes registrados,
   80 rodados, e o log é da imagem 13.
 - Falharam: `ctx.sharegroup` (o segundo contexto não compartilha textura), `es1.fbo.d24s8` (`GL_INVALID_OPERATION`),
   `glkit.view` (drawable 0x0), `glkit.snapshot` (nil), `glkit.base_effect`, `glkit.texture_loader`,

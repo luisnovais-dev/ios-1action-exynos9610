@@ -215,8 +215,8 @@ A biblioteca de GL do port chega agora a **todo aplicativo**, inclusive os insta
 - `src/eagl.c` substitui também `initWithAPI:`, `initWithAPI:sharegroup:`, `+setCurrentContext:` e `+currentContext:`.
   `renderbufferStorage:fromDrawable:` usa `bounds x contentsScale` (ou a tela, quando o GLKit pergunta antes do layout)
   e as três formas de `presentRenderbuffer:` copiam o renderbuffer para uma de três IOSurfaces (pela GPU, ou lendo de
-  volta) e a põem como `contents` da camada. **Só compila:** ainda não foi visto na tela. `gldrawflip=0` inverte a
-  ordem das linhas. Shaders que já trazem `#version` passam sem o preamble do
+  volta) e a põem como `contents` da camada. Visto na tela em 2026-12-29 (os quatro quadrantes, na posição e nas cores certas, relato do mantenedor).
+  `gldrawflip=0` inverte a ordem das linhas. Shaders que já trazem `#version` passam sem o preamble do
   CoreAnimation; ES1 usa OSMesa.
 - `src/glapp.c`, gerado por `userland/mkglapp.py`, interpõe as 455 funções `gl*` exportadas pelo OpenGLES.framework
   (`+libhakios.glapp.dylib`) para a tabela do contexto atual (`hakios_gl_current_table`).
