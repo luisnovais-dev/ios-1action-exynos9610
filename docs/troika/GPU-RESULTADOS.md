@@ -104,8 +104,8 @@ commit `a766b8b`, compilada no macOS. Log filtrado: [2026-12-29-gl-tela-usb.log]
 - **84 testes:** 60 passaram, 8 falharam, 11 pulados, 5 travaram (`scenekit.gles2`, `scenekit.gles2.snapshot`,
   `scenekit.default`, `spritekit.view`, `spritekit.texture`, todos com SIGSEGV). As 8 falhas são as da imagem 13; os
   crashes a mais são testes que ela não chegou a rodar.
-- **Sem regressão vista:** tela de bloqueio, desbloqueio, tela inicial e apagar sozinho. Wi-Fi: só a varredura de
-  redes aparece no log; conectar não foi testado.
+- **Sem regressão vista:** tela de bloqueio, desbloqueio, tela inicial e apagar sozinho. Wi-Fi: conectou nos Ajustes
+  neste boot (relato do mantenedor; o log guardado mostra só a varredura de redes).
 - **Calor:** a 75,0 °C o teto caiu para 949 MHz e depois voltou a 1053 MHz (linha a 48,0 C). Isso mostra o limite de
   75 °C e a volta do clock, antes não vistos.
 - **Não se sabe:** ES1 (lido pelo processador) visto em separado; apps instalados por IPA; uso longo.
