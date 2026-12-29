@@ -17,6 +17,7 @@ Original copyright and license notices remain with the source. No single license
 | Metal → Vulkan — WIP | [steelbrain/metal2vulkan](https://github.com/steelbrain/metal2vulkan), base `720ef1ce9ae2a2068999a8675717418b9416283e`, local development `af869a3c011e1e64cf7d95366ba13ab6b9dcdc5e` | GPL-2.0-or-later OR LGPL-3.0-or-later; source patch and pins in `metal-wip/` |
 | Native Vulkan — WIP | Mesa commit `4e32ef686bb57be709fa176e62b2e72a884fe886` | Native OS/DRM adaptation is outside the upstream Panfrost directories |
 | Apple userspace | iPhone X iOS 16.5, build 20F66, user-provided restore archive | Not distributed here; not covered by the open-source kernel license |
+| ADI/Anisette module (FairPlay investigation) | [apple-auth/apple-auth](https://github.com/apple-auth/apple-auth), `98c862f7bebc8283a9b87f1578e703f0765dc81d` | MIT; `core/userland/vendor/apple-auth/` vendors only its ADI subset, unmodified (`LICENSE` kept); this fork's own crypto backend (`core/userland/src/inject_anisette_crypto.cpp`, CommonCrypto) replaces its MbedTLS one. Details and scope in `core/userland/vendor/apple-auth/README.md` and `docs/troika/FAIRPLAY-APPSTORE.md` |
 
 The baseline includes an experimental Metal plugin library inherited from upstream, but the **default compositor uses GLES**: its recorded boot arguments do not enable `camtl=1` or expose the tested Metal-on-Vulkan compositor. Merely finding a Metal-named file does not establish the active graphics backend.
 

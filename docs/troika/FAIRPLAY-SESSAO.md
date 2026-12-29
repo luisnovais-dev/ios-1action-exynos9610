@@ -121,6 +121,9 @@ Cada teste só roda se o anterior passou.
 - A falta do processo está explicada na [rodada de 2026-12-29](FAIRPLAY-APPSTORE.md#rodada-de-2026-12-29-0707-com-a-peça-de-loja): o programa não vai no volume de sistema.
 - Se as buscas de `promotedcontent` e `amsengagementd` bloqueiam alguma coisa.
 - Se outros métodos vizinhos precisam entrar, e se o terceiro seletor chega a ser chamado.
+- O Anisette (`-45052`/`-45061` no `adid`): avaliação e o módulo ADI vendorizado em
+  [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md#avaliação-do-apple-auth-para-o-anisette-e-o-que-entrou-2026-12-29),
+  só compilado no computador, nada ligado no aparelho ainda.
 
 ## Segunda imagem, com o `fairplayd` e os logs
 

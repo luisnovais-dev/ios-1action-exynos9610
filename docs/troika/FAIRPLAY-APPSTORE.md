@@ -364,3 +364,63 @@ Visto no aparelho (SHA-256 `2785d9e41bed4289c72787e3b90ca1c3baaba70931d9d63a44da
 a App Store pede o Anisette, escreve uma só linha, `A4: 4294922244` (-45052 como inteiro de 32 bits), e logo depois o
 `AppStore` registra `Failed to generate Anisette ... -45061`. O significado dos códigos e o que o `adid` não achou não
 são conhecidos. O sensor mais quente passou de 70 °C e a GPU foi limitada.
+
+## Avaliação do apple-auth para o Anisette, e o que entrou (2026-12-29)
+
+A pedido do mantenedor, avaliei o [apple-auth/apple-auth](https://github.com/apple-auth/apple-auth)
+(`98c862f`, MIT), que o OneiOS já usa para o mesmo problema ([seção anterior](#o-que-cada-projeto-mostra)).
+Clonado para leitura fora do repositório; nada do clone entrou aqui além do que está descrito abaixo.
+
+**O que ele é.** Uma reimplementação própria do algoritmo ADI/CoreADI da Apple — o próprio
+`THIRD_PARTY_NOTICES.md` do projeto chama de "recovered protocol formulas and fixed algorithm
+parameters" — não código da Apple e não identidade copiada de aparelho nenhum: o número de série, a
+UDID e toda a entropia de sessão são dados pelo chamador. O README é explícito: "`Device` defaults to
+a synthetic Mac identity, regardless of the host" e cita como exemplo um número de série inventado
+(`"yummy-mac-1337"`). Isso está dentro do que o escopo já aceita: identidade sintética, nunca copiada
+de um equipamento real ([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md), decisão de 2026-12-28).
+
+**Por que ele é o caminho mais rápido.** O README afirma "tested successfully with Apple's servers" —
+ou seja, o provisionamento ADI dele é aceito pela Apple de ponta a ponta, ao contrário do que os outros
+projetos mediram (OneiOS e o S9+ pararam em `ADIProvisioningEnd failed -43004`, [visto nesta
+investigação](#rodada-de-2026-12-29-0707-com-a-peça-de-loja)). Reaproveitar uma fórmula já testada é
+mais rápido e mais honesto do que tentar redescobri-la pelas tentativas que já falharam no troika.
+
+**O que entrou, e o que não.** Só o módulo ADI (`src/adi/**`, `src/data_mask.hpp`,
+`include/apple_auth/core.hpp`): a parte cujo próprio projeto descreve como "the caller supplies HTTP
+and the clock" (`ProvisioningSession`, `Profile`, `SapSession`). Vendorizado sem nenhuma mudança, com
+a licença MIT mantida, em `core/userland/vendor/apple-auth/` (ver o `README.md` de lá). **Não entrou**:
+o cliente HTTP do apple-auth, o login GrandSlam por senha/SRP, os módulos de Store/TestFlight/download,
+e a camada de criptografia dele, que depende do MbedTLS.
+
+**A camada de criptografia é nossa, não vendorizada.** Os poucos primitivos que o módulo ADI chama —
+AES-128 de um bloco, SHA-1/256, MD5, um gerador aleatório — foram escritos do zero
+(`core/userland/src/inject_anisette_crypto.cpp`) sobre o CommonCrypto, que o Darwin userland deste
+fork já carrega. Isso evita cross-compilar o MbedTLS, que seria o maior obstáculo. A expansão de chave
+AES é a tabela S-box e o algoritmo padrão do FIPS-197, de conhecimento público, implementada de novo,
+não copiada do apple-auth. Um pequeno `crypto/backend.hpp` próprio (não vendorizado; comentário dizendo
+isso no arquivo) supre as poucas funções auxiliares (`check`, `wipe`, um `base64` em texto corrido) que
+o arquivo vendorizado `core.cpp` chamava da camada original.
+
+**Testado no computador, não no aparelho.** `core/tools/anisette-adi-host-test.sh` compila o módulo
+vendorizado mais a nossa camada de criptografia com o clang do Xcode e roda um teste: cria uma
+`ProvisioningSession` com um "challenge" inventado (não é um SPIM de verdade, que só vem de uma
+resposta real da `gsa.apple.com`) e espera que ela seja rejeitada pelo próprio código, pela validação
+dele. **Passou**: a rejeição veio com a mensagem esperada, sem travar e sem símbolo não resolvido —
+prova que o módulo e a nossa criptografia se ligam e executam a validação de verdade, não que o
+provisionamento funciona.
+
+**O que falta, nessa ordem:**
+
+1. Compilar para arm64 com o SDK do iOS (ainda só compilado para o Mac).
+2. Um programa que fale HTTPS de verdade com `gsa.apple.com` para o provisionamento (o próprio pedido
+   inicial e o fim dele), usando o `NSURLSession`/CFNetwork que o Darwin userland deste fork já tem —
+   não o cliente HTTP do apple-auth, que não entrou.
+3. Escolher e documentar a identidade sintética (série, modelo, UDID) nunca copiada de um aparelho
+   real, do jeito que o escopo já exige.
+4. Um ponto de gancho, escrito do zero como o `inject_store.c`, para os mesmos seletores do AuthKit
+   que o OneiOS já mapeou (crédito mantido, código não copiado), servindo o Anisette no lugar do `adid`.
+5. Só depois, medir no aparelho se o provisionamento é aceito pela Apple nesta versão e neste SoC.
+
+Nada disso foi testado no aparelho. O `adid` continua respondendo `-45052`/`-45061` nas rodadas já
+feitas ([acima](#rodada-de-2026-12-29-0723-com-o-log-do-adid)); este módulo ainda não está ligado a
+nada que o substitua.
