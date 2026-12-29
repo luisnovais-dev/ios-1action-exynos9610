@@ -27,3 +27,11 @@ aproveita-se o método, não endereços nem drivers. Ao copiar código, dar o cr
 - Vários apps falhavam por permissões (TCC, entitlements) e por serviços que o `launchd` relançava sem parar.
 - A memória do modem pode virar RAM para o iOS: arriscado e, lá, ainda não testado.
 - Há uma investigação de Bluetooth com áudio (`docs/gracerlte-community.md`); o nosso chip é outro.
+
+## Modem (Shannon)
+- O [upstream Scion](https://github.com/Scion-Project/hackios-xnu-kernel) já tem driver `shannon` para o CP do
+  Galaxy S9 (Exynos 9810), com dados no iOS 16.5: [starlte-cellular.md](https://github.com/Scion-Project/hackios-xnu-kernel/blob/main/docs/devices/starlte-cellular.md),
+  [MODEM-IOS.md](https://github.com/Scion-Project/hackios-xnu-kernel/blob/main/docs/ios27/MODEM-IOS.md) e
+  `drivers/modem/shannon/` (MIT-0). Serve de base de protocolo e estágios, não como cópia direta: o troika usa
+  Shannon S337AP, PMU/SMC próprios do 9610, outra memória e outros canais. O estudo do troika está em
+  [MODEM.md](MODEM.md).

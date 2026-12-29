@@ -1,0 +1,290 @@
+# Modem (chamadas, SMS, dados)
+
+Estado em 2026-12-29: **estudo inicial**. Nada do modem foi executado no aparelho; este documento junta o que se
+sabe para começar. O branch do tópico é `claude/troika-modem`; o roteiro curto fica em
+[sessoes/modem.md](sessoes/modem.md).
+
+## Resumo
+
+- O CP do troika é um **Shannon S337AP** dentro do Exynos 9610. O firmware da partição `modem` identifica-se como
+  `S337AP_MOTOONE_SGCS_QB4373313` / `S337AP_S_QB4373313` (`ShannonOS_3.5_R7`). O device tree o chama de
+  `ss360ap` (`mif_pdata`); esse nome não é o do firmware.
+- O AP fala com o CP por memória compartilhada em `0xF0000000` (`modem_if`, `0x08A00000`) e por mailbox em
+  `0x11920000`, pela interface Samsung (SIPC), **não por QMI**. O `core/drivers/modem/` atual é o modem Qualcomm
+  (QMI/MPSS/IPA) do POCO X5 Pro e não serve ao CP do troika.
+- O kernel GPL do troika tem `drivers/misc/modem_if` e `drivers/misc/mcu_ipc` (a cópia de fábrica). O upstream
+  [Scion-Project/hackios-xnu-kernel](https://github.com/Scion-Project/hackios-xnu-kernel) já tem um driver
+  `drivers/modem/shannon` para o CP do Galaxy S9 (Exynos 9810) e os estágios de boot, link e dados; é a melhor
+  base de estágios e da arquitetura XNU, mas **não se copia inteiro**: mudam PMU/SMC, memória, canais, firmware,
+  o caminho de boot e o próprio link (o troika usa o mapa legado de 4 MB e quadros EXYNOS de 12 bytes, não o
+  SIPC5/SBD do S9).
+- No iOS, o CommCenter esbarra em serviços IOKit do baseband da Apple (`AppleBasebandPCI` e `AppleIPAppender`).
+  O caminho pequeno, já visto no S9 com iOS 16.5, é o driver do CP expor `pdp_ip0` e sysctls, um daemon publicar
+  o serviço no `configd` e uma injeção no SpringBoard mostrar o sinal. Chamadas e SMS não saem por esse caminho.
+- Primeiro teste: **etapa 1 (olhar)** — só ler o PMU e o mailbox; sem escrever, sem SMC, sem `AP2CP_CFG`, sem
+  carregar firmware e sem ler a memória do CP. Detalhes em [Teste 1](#teste-1-olhar-só-leitura).
+
+## O que o aparelho tem
+
+Lido do device tree do aparelho (`live-fdt.dtb`) e do backup local das partições (`troika/partitions`, fora do
+git). É fato de hardware; nada disto foi exercitado pelo port.
+
+### Endereços
+
+| O quê | Valor | Origem |
+|---|---|---|
+| Memória do CP (`modem_if`) | `0xF0000000`, `0x08A00000` (138 MiB) | `reserved-memory/modem_if`; o loader a mantém fora do XNU ([loader.c](../../core/xnuloader/loader.c)) |
+| Base que o CP vê | `0x40000000` | TOC do firmware; driver GPL |
+| PMU (`system-controller`) | `0x11860000` | device tree; `pmucal_*_exynos9610.h` |
+| Mailbox do CP (`mcu_ipc@11920000`) | `0x11920000`, `0x180`; IRQ SPI 40 (`<0 0x28 0>`) | device tree; `mcu_ipc.c` |
+| `AP2CP_CFG` | `0x14000000` | `mif_pdata`; `modem-ss360ap-sit-pdata.dtsi` |
+| Interrupção de `mif_pdata` | GIC SPI 75 (`0x4b`) | `mif_pdata` |
+| `shmem` no device tree | `cp_size=0x7900000`, `vss_size=0x700000`, `ipc_offset=0x8000000`, `ipc_size=0x400000` | `shmem@F0000000` |
+
+Cuidado: `0x14820000` é o **`sysmmu_dpu`** no troika, não o `AP2CP_CFG` do S9. O `AP2CP_CFG` do troika é
+`0x14000000`. No S9, ler o `AP2CP_CFG` antes de o domínio do CP existir causou SError; não ler/tocar esse
+registrador na etapa 1.
+
+### Partição `modem` (TOC)
+
+`modem_a.img` e `modem_b.img` (100 MB cada) têm o mesmo começo: um TOC de 32 bytes por entrada, com magic
+`TOC`, em `0x0`. Entradas (as duas partições batem nestas entradas):
+
+| Entrada | Offset na partição | Endereço no CP | Tamanho | CRC-32 |
+|---|---|---|---|---|
+| `TOC` | `0x0` | — | `0x200` | — |
+| `BOOT` | `0x200` | `0x40000000` | `0x1bb0` | `0x48e05d2f` |
+| `MAIN` | `0x1db0` | `0x40010000` | `0x2a2f790` | `0x28a338a1` |
+| `VSS` | `0x2a31540` | `0x47900000` | `0x50f978` | `0x91c74fb8` |
+| `NV_NORM` | `0` (sem bytes) | `0x47300000` | `0x80000` | — |
+| `NV_PROT` | `0` (sem bytes) | `0x47380000` | `0x80000` | — |
+
+O CRC-32 do TOC não cobre o bloco inteiro do `BOOT` e do `MAIN`: cobre os primeiros `tamanho − 284` bytes do
+`BOOT` e `tamanho − 276` do `MAIN` (os últimos 256 bytes de cada são uma cauda de alta entropia que difere
+entre `modem_a` e `modem_b`; no `VSS`, o CRC cobre o bloco inteiro). `modem_a` e `modem_b` só diferem nesses
+dois blocos de 256 bytes, e `modem_b` coincide com o `modem.bin` do pacote de fábrica; o que é a cauda (provável
+assinatura por slot) não se sabe. O driver `shannon` do S9 confere o CRC do bloco inteiro: no troika isso
+falharia na carga e precisa ser adaptado.
+
+O firmware tem também a tabela de memória do CP em `BOOT + 0xa0`: `dram_size=0x7900000`,
+`ext_mem_size=0x1100000`, três entradas. Lidas como o driver Android as lê (ordem de bytes invertida em relação ao
+texto do arquivo), são: **VSS** em `0x7900000`/`0x700000`, **IPC** em `0x8000000`/`0x800000`, **VPA** em
+`0x8800000`/`0x200000`. **Não há entrada ZMC** nesta tabela.
+
+O `shm_ipc.c` do kernel GPL usa essa tabela quando ela é válida e sobrepõe os valores do device tree; é por isso
+que o IPC real é **8 MB** (`0x800000`), e não os 4 MB do nó `shmem`. O upstream do S9 assume IPC de 5 MB e uma
+região ZMC de 11 MB; o troika não tem esse ZMC nem esse tamanho de IPC.
+
+Os `NV_NORM`/`NV_PROT` não têm bytes na partição; no kernel GPL nada trata NV. No S9 o daemon do Android copia
+`/efs/nv_data.bin` para o lugar do NV; no troika a origem não está confirmada. Nunca gravar `efs` nem as
+partições `modem_*`; o NV lido (se um dia for) fica só na RAM do run, e só tamanho/CRC podem aparecer no log.
+
+### Canais e protocolo
+
+`mif_pdata` declara 22 iodevs, `mif,ipc_version = 0x32` (50, SIPC 5.0), `mif,link_name = "shmem"`, `link_attrs = 0x7C8`, e
+`iod,attrs = 0x82`. Mas esses marcadores são inertes no driver do troika (ver abaixo). Os canais que importam agora:
+
+| Iodev | id | Formato | App |
+|---|---|---|---|
+| `umts_boot0` | 241 (`0xf1`) | BOOT | CBD |
+| `umts_ipc0`, `umts_ipc1` | 245 (`0xf5`), 246 (`0xf6`) | FMT | RIL |
+| `umts_rfs0` | 41 (`0x29`) | RAW | RFS |
+| `rmnet0`…`rmnet7` | 1…8 | RAW | NET |
+| `multipdp` | 0 | MULTI_RAW | RIL |
+| `umts_router`, `umts_dm0`, `umts_loopback` | 21, 81, 82 | RAW | Data Router, DIAG, LOOPBACK |
+| `umts_rcs0/1`, `umts_wfc0/1`, `embms0/1` | 91/92, 93/94, 30/31 | FMT/RAW | RCS, WFC, eMBMS |
+
+**Os canais do S9 não são os do troika.** O driver `shannon` do upstream usa, para o S9, boot `215`, FMT `235`/`236`,
+RFS `245`, router `25`, dm0 `28` e dados `10`/`11`. Aqui `umts_boot0` é `241`, `umts_ipc0` é `245`, `umts_rfs0` é `41`, os dados são
+`rmnet0`…`rmnet7` (`1`…`8`). Copiar `ring_cfgs` ou os canais do S9 daria o protocolo errado.
+
+**O link do troika é o legado de 4 MB, não o SIPC5/SBD do S9.** O GPL do troika
+(`vizPilot/kernel_motorola_exynos9610`, `twelve`, e o mesmo arquivo no LineageOS) **não lê** `mif,ipc_version`
+nem `mif,link_attrs`; de `iod,attrs` só consulta `ATTR_NO_LINK_HEADER` (bit 8), que nenhum iodev tem. O caminho
+compilado é `struct shmem_4mb_phys_map` (magic/access + filas FMT e RAW com head/tail; magic de boot `0xBDBD`,
+de IPC `0xAA`, `access=1`) e quadros com cabeçalho EXYNOS de 12 bytes começando em `0xABCD` (`frame_seq`,
+`frag_cfg`, `len`, `ch_id`, `ch_seq`). Os `attrs=0x82` ("SIPC5 | SBD") e `ipc_version=50` são, na prática,
+inertes nesse driver. Portanto **não usar o SIPC5 (`0xF8`) nem os anéis SBD do S9**; o link do port tem de sair
+do GPL do troika. O mapa legado usa só os primeiros 4 MB da região de IPC; o `shm_ipc.c` usa 8 MB se o
+bootloader deixou a `MEM` table em `0xF00002A0`, senão os 4 MB do device tree (o que sobra não é usado pelo
+mapa legado).
+
+## Como o Android carrega e fala com o CP
+
+Isto é leitura do kernel GPL do troika e do driver `shannon` do upstream; **não foi visto no aparelho**.
+
+### Carga e boot
+
+- O kernel GPL do troika **não lê `modem_a/b`** nem tem parser de TOC: quem lê a partição é o userspace (o
+  iodev `umts_boot0` tem `app = "CBD"`; o código do `cbd` não está no GPL), que manda os pedaços por ioctl. O
+  kernel só recebe `data_info` em `IOCTL_XMIT_BIN` → `shmem_xmit_bin`, que
+  copia para `0xF0000000 + (endereço − 0x40000000)` (BOOT em 0, MAIN em `0x10000`, VSS em `0x7900000`,
+  NV_NORM/NV_PROT em `0x7300000`/`0x7380000`). `IOCTL_MODEM_ON` (`sh333ap_on`) zera o mailbox, escreve o estado
+  do AP e solta o CP com 1 em `AP2CP_CFG`; `IOCTL_SEC_CP_INIT` (modo 2) e `IOCTL_CHECK_SECURITY` (modo 0) são
+  as chamadas ao mundo seguro.
+- No troika, o `shm_probe` lê a `MEM` table em `0xF00002A0`: isso indica que o ABL provavelmente deixa pelo
+  menos TOC+BOOT em `0xF0000000` (o TOC começa em `0x200` na partição e BOOT+0xa0 cai em `0x2A0`), mas não há
+  prova de que carregue MAIN/VSS/NV, ligue o domínio ou escreva `AP2CP_CFG`. O teste 1 e um 1b só-leitura podem
+  confirmar.
+- O monitor seguro do 9610 usa `SMC 0x82000700`: leitura de `CP_CTRL_S/_NS` com `x1=3`, `x2=0/1` (baixo/alto) e
+  `x3=0/1` (S/NS); escrita com `x1=4`, `x2=valor`, `x3=reg`. A checagem é `x1 = 0xF0000000 | modo`,
+  `x2 = tamanho do BOOT`, `x3 = tamanho do MAIN`. O clock do SSS usa `SMC 0xC2001011` no vendor do 9610
+  (`x1=0` liga, `1` desliga); o upstream do S9 usa `0x82001011`; o valor do 9610 ainda pede confirmação.
+- Os bits de `CP_CTRL_NS`/`CP_CTRL_S` do 9610 são outros dos do S9. No 9610, `pmucal_cp_exynos9610.h` (com
+  `CP_CTRL` roteado por SMC e o resto escrito direto no PMU `0x11860000`): `cp_init` põe NS bit 18 (`PWR_REQ`),
+  S bit 0 (`CP_START`), espera `RESET_SEQUENCER_STATUS` (`+0x504`) bits 2:0 = 5 e `+0x8004` bit 0 = 1, e limpa
+  NS bits 20 e 18; `cp_reset_assert` mexe em `+0x280` bit 16, `+0x1320..0x1338`, `+0x3920/0x3924` e NS bit 0;
+  `cp_reset_release` usa NS bits 18/20/16 e limpa o bit 0. O S9 usa `NS_PWRON` bit 1 e `S_START` bit 3. **Nada
+  disso se reutiliza do S9 sem trocar.**
+- Depois de carregado e verificado, o CP é solto com 1 em `AP2CP_CFG` (`0x14000000`); `sh333ap_boot_on` espera
+  `mbx_cp_status` (palavra 3, bits 4:1) ficar diferente de 0; `sh333ap_boot_off` espera `PHONE_START` do CP
+  (`mbx_cp2ap_msg`, palavra 1 = `0xC8`) por até 15 s. O kernel responde `INIT_END` (`0xC2`), chama
+  `init_shmem_ipc` (magic `0xAA`, access 1) e marca online. **O handshake do S9 (`0x900D/0xA00D`, `0x9F00/0xAF00`,
+  `PIF_INIT_DONE`) não é o do 9610**; aqui não há `PIF_INIT_DONE` no driver.
+
+### Mailbox e palavras
+
+O layout do `mcu_ipc` do troika é o mesmo do S9: `MCUCTLR 0x0`, `INTGR0 0x8`, `INTCR0 0xC`, `INTMR0 0x10`,
+`INTSR0 0x14`, `INTGR1 0x1C`, `INTCR1 0x20`, `INTMR1 0x24`, `INTSR1 0x28`, `ISSRn 0x80 + 4n`. Palavras: 0 =
+mensagem do AP, 1 = mensagem do CP, 2 = estado do AP, 3 = estado do CP; interrupt 0 de cada lado é "há
+mensagem". O driver do upstream lê por polling, sem usar as IRQs; é o que o teste 1 deve fazer.
+
+### O que o upstream do S9 já tem
+
+O `drivers/modem/shannon` do upstream (S9, Exynos 9810) tem estágios 1–7 (`cp=N`): olhar (1), carregar e
+verificar (2), iniciar e fazer o handshake (3), subir o link com NV próprio e em modo de baixo consumo (4), pedir
+rede normal (5), contexto de dados (6) e três pacotes de teste (7). Com `cp_nv=2` lê o `/nv_data.bin` do EFS
+somente leitura; com `cp_if=1` cria `pdp_ip0`; com `cp_iaa=2`/`cp_apn=` traz o perfil de attach LTE. É a
+referência de estágios e da arquitetura XNU, **não do link**: para o troika mudam PMU/SMC, memória, o link
+(4 MB/EXYNOS 12 B), os canais, o TOC (`NV_NORM`/`NV_PROT`, CRC com cauda), o nome da partição
+(`modem_a`/`modem_b` em vez de `RADIO`), o NV e o caminho de boot (no S9 o pre-stage roda no S-Boot porque o
+mundo seguro recusava a carga atrás do UEFI; no troika não há UEFI/Carbon e o ABL pode deixar o estado seguro
+diferente).
+
+## O que o CommCenter espera
+
+Isto vem do IPSW local (rootfs e kernelcache), do upstream e da experiência do Redwood; **nada foi testado com o
+CP do troika**.
+
+- O fork se apresenta como **iPhone10,3** (iPhone X, D22AP, iOS 16.5 20F66; `uname`, `mg_test` e System Check
+  nos logs). O baseband dessa identidade é o Qualcomm "Mav17" (firmware `Mav17-8.50.04.Release.bbfw`; o
+  iPhone10,6 é o Intel ICE17). O device tree da Apple para o D22AP tem o nó `baseband` (`baseband-pcie`,
+  `baseband-chipset=mav17`); o FDT do troika não tem, e o `mg_test` responde `HasBaseband=false`
+  (`telephony=true`, `cellular-data=false`). O `launchd` escolhe `com.apple.CommCenter` ou
+  `com.apple.CommCenter-noncellular` por esse nó; sem ele, a variante noncellular.
+- O CommCenter (CoreTelephony) é o dono do baseband: cuida de SIM, registro, operadora, barras, contextos de
+  dados, SMS e chamadas. Os clientes (SpringBoard, Ajustes) falam com ele por XPC privado
+  (`com.apple.commcenter.*`, inclusive `com.apple.basebandd.xpc`, que é um serviço do próprio CommCenter; não
+  existe `/usr/libexec/basebandd`).
+- Hoje o CommCenter **nem está na imagem**: `core/userland/mkjobs.py` o deixa em `DENY`. Os logs do troika só
+  têm `failed lookup` para `com.apple.commcenter.xpc`, `.coretelephony.xpc`, `.atcs.xpc`,
+  `.carrierspace.xpc` e `com.apple.basebandd.xpc`, além de `HasBaseband=false`. Não há CommCenter rodando nem
+  crash dele nos logs do troika.
+- No rootfs do iPhone10,3/16.5 os plists existem (`com.apple.CommCenter.plist` com
+  `_LimitLoadToDeviceTree=baseband`; o `-noncellular` com `_LimitLoadFromDeviceTree=baseband`). Os drivers de
+  baseband não ficam no rootfs, e sim no kernelcache:
+  - `com.apple.driver.AppleBasebandPCI` (`IONameMatch=baseband-pcie`; famílias MAV e ICE, no D22AP a MAV), com
+    `AppleBasebandPCIMAVControl`/`MAVPDP`, sobre `IOPCIFamily`, `IOSkywalkFamily` e `IONetworkingFamily`;
+    publica o serviço que o userland chama de `AppleBaseband`;
+  - `com.apple.driver.AppleIPAppender` (`AppleIPAppender`/`AppleIPAppenderUserClient`, interface
+    `AppleIPAppenderInterface`), para contextos PDP, fluxos e QoS; os dois dependem de `IONetworkingFamily`.
+  O CommCenter ainda cria/configura `pdp_ipN` e publica o serviço celular no SystemConfiguration/configd.
+- Na experiência do Redwood (mesma identidade e rootfs iPhone10,3 16.5), com `ALLOW=CommCenter` o launchd
+  escolhe a noncellular, que sobe e responde aos XPC, mas morre em loop: 11 de 20 SIGSEGV logo depois de
+  `Could not find AppleIPAppender service` (user client `ApplePDPHelperInterface`), e 9 de 20 SIGABRT logo
+  depois de `Unable to communicate with AppleBaseband driver` (`AppleBasebandPCI`). Só tapar o primeiro não
+  resolve o segundo.
+- Portanto, incluir plists e um nó `baseband` no FDT não basta: faltam os dois serviços IOKit da Apple e, atrás
+  deles, um protocolo de baseband (no D22AP, MAV/QMI sobre PCIe/QMAP/Skywalk, inferido dos nomes; não
+  capturado) que não é o SIPC do CP. O upstream do S9 (identidade iPhone 11, modem Intel por PCIe/ARI) também
+  não faz o CommCenter subir, e o "CommCenter shim" de lá é só plano, não iniciado.
+- O caminho pequeno já visto no S9 com iOS 16.5 (e o realista para o troika): o driver do CP no kernel expõe
+  `pdp_ip0` e sysctls; `scion-celld` publica `State:/Network/Service/<id>/IPv4` e `/DNS` no configd, e o
+  IPMonitor cria rota e resolvedor (dados e DNS para os apps); `scion-bars`, injetado no SpringBoard, mostra
+  barras/operadora. Ajustes continua dizendo "sem SIM"; chamadas e SMS não saem por esse caminho. O shim do
+  CommCenter fica para decisão do mantenedor; o upstream do Pixel 10 estuda um cliente de protocolo direto em
+  `callservicesd`/`imagent`, mas é outra etapa e outro modem.
+
+Fora do escopo em qualquer caminho: contornar FairPlay, apresentar o aparelho à Apple como equipamento dela com
+identidade de outro, gravar `efs`, `modem_*` ou partições de identidade/calibração, mexer em IMEI/NV, desbloquear,
+ou fazer chamadas/SMS sem o mantenedor pedir e acompanhar.
+
+## Teste 1: olhar (só leitura)
+
+Objetivo: saber se o domínio do CP já foi ligado neste power-on e o que o ABL deixa no PMU e no mailbox, sem
+escrever nada, sem SMC, sem tocar `AP2CP_CFG` e sem ler a memória do CP.
+
+Sugestão para o driver (boot-arg novo, por exemplo `cp=1`; nada ligado sem ele, como no upstream):
+
+1. conferir que nenhuma página de `0xF0000000..0xF8A00000` é do XNU (`pmap_valid_page`), como o driver do S9 faz;
+2. mapear `PMU + 0x11860000` e `mailbox + 0x11920000` e **só ler**:
+   - PMU: `0x38` (`CP_STAT`, em `0x11860000 + 0x38`; o `exynos-pm` do device tree aponta o offset, não outra
+     base), `0x504` (`RESET_SEQUENCER_STATUS`), `0x280`/`0x284`
+     (`CENTRAL_SEQ_CP_CONFIG`/`STATUS`), `0x1320..0x1338` os oito de power-down, `0x3920`/`0x3924`
+     (`CLEANY_BUS_CP`), `0x600`/`0x60c` (`wakeup_stat`; bits do device tree: 20 `CP_RESET_REQ`, 24
+     `INT_MBOX_CP2AP`, 25 `CP_ACTIVE`, 29 `INT_MBOX_CP2AP_S`);
+   - mailbox: `MCUCTLR`, `INTMR0`, `INTSR0`, `INTMR1`, `INTSR1`, `ISSR(0)`…`ISSR(9)`;
+3. registrar os valores em linhas `cp:` e terminar. Não ler `AP2CP_CFG`, não chamar SMC, não escrever memória nem
+   registrador.
+
+A leitura de SFR/RAM reservada pode dar falha de barramento (proteção do mundo seguro ou domínio desligado) e
+derrubar o run; se isso acontecer, segurar o power e anotar o último `cp:` que saiu, sem repetir às cegas. SFR
+também pode ter efeito read-clear; os offsets acima são os do `pmucal`/`exynos-pm` do GPL, conferir antes de
+incluir qualquer outro.
+
+Leitura:
+
+| Valor | O que significa | O que fazer |
+|---|---|---|
+| `RESET_SEQUENCER_STATUS & 7 == 0` | o domínio do CP nunca foi ligado neste power-on; o ABL não iniciou o modem | os próximos passos são carga/verificação (etapa 2), depois de autorização e do desenho do pre-stage se o EL3 recusar |
+| `RESET_SEQUENCER_STATUS & 7 == 5` | o domínio já foi ligado (por outro boot/kernel) | **não** ler a memória do CP nem carregar; anotar e recomeçar de um boot frio |
+| `ISSR(1)` = `0xC8` (`PHONE_START`) ou `ISSR(3)` bits 4:1 ≠ 0 (estado do CP) | o CP pode estar rodando | parar e anotar; não escrever |
+| mailbox todo zero | como esperado com o CP parado | seguir para a etapa 2 |
+
+Um **teste 1b** (outra execução, só leitura) pode ler os primeiros 4 KiB de `0xF0000000` para ver se o ABL
+deixou `TOC` em `+0` e `MEM` em `+0x2A0`; se der falha de barramento, a memória está protegida e o assunto volta
+para o desenho do boot. Não despejar a memória em log público.
+
+Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
+LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
+xnu-troika-cp1.img cp=1 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
+([BOOT.md](BOOT.md)). Um teste por vez; aparelho na mão; nada de `fastboot flash`.
+
+## O que falta antes de implementar
+
+1. **Implementar o link do GPL do troika em XNU**: mapa de 4 MB (`0xBDBD`/`0xAA`, access, filas FMT/RAW),
+   quadros EXYNOS de 12 bytes (`0xABCD`), `PHONE_START` (`0xC8`) → `INIT_END` (`0xC2`), canais do DTS. O driver
+   `shannon` do S9 serve de molde para os estágios, SMC, `memory_is_free`, sysctls e cuidado com NV, não para o
+   link. O estágio 1 não depende disto.
+2. **Fechar o boot do 9610**: o ABL deixa TOC/BOOT em `0xF0000000`? O mundo seguro aceita a verificação a partir
+   do XNU (sem UEFI/Carbon) ou será preciso uma pré-etapa no loader antes do kernel? O TOC do troika tem
+   `NV_NORM`/`NV_PROT` e CRC com cauda (adaptar o parser e a verificação ao copiar). Testes 1/1b respondem a
+   parte; o resto só com carga controlada.
+3. **Adaptar o driver do upstream** para o troika: endereços e bits do PMU/SMC do 9610, `modem_a`/`modem_b`,
+   mapa de 4 MB (IPC de 8 MB na imagem/4 MB no DTS; o legado usa os primeiros 4 MB), sem ZMC, canais do DTS, NV
+   do `efs` somente leitura (o fork tem `core/drivers/storage/hakios.ext4.c`; o upstream tem `hakios.ext4ro.h`),
+   e o boot sem UEFI.
+4. **Verificar o mundo seguro** no troika: se o EL3 aceita a carga/verificação a partir do XNU (sem UEFI/Carbon,
+   como no caminho do shim), ou se será preciso uma pré-etapa no loader antes do kernel (o loader lê UFS e
+   roda com o mundo seguro ainda no estado do ABL). Nada disto foi testado.
+5. **Leitura do NV**: só quando houver carga; EFS somente leitura, nunca gravar; registrar só tamanho/CRC.
+6. **CommCenter**: decidir com o mantenedor entre caminho pequeno (daemon + injeção, já provado no S9) e shim
+   IOKit/CommCenter; não iniciar o shim por conta própria. Chamadas/SMS depois de dados e registro.
+
+## Referências
+
+- Device tree do troika: `live-fdt.dtb` / `live-fdt.dts` (pasta local do troika; não vai para o git).
+- Kernel GPL do troika: [vizPilot/kernel_motorola_exynos9610, branch `twelve`](https://github.com/vizPilot/kernel_motorola_exynos9610/tree/twelve)
+  (`drivers/misc/modem_if`, `drivers/misc/mcu_ipc`, `drivers/soc/samsung/cal-if/exynos9610`, DTS
+  `modem-ss360ap-sit-pdata.dtsi`, `arch/arm64/boot/dts/exynos/exynos9610-rmem.dtsi`).
+- Upstream que já trouxe o Shannon do S9 e dados no iOS 16.5:
+  [Scion-Project/hackios-xnu-kernel](https://github.com/Scion-Project/hackios-xnu-kernel) — `drivers/modem/shannon/`,
+  `drivers/modem/sipc/`, `docs/devices/starlte-cellular.md`, `docs/ios27/MODEM-IOS.md`,
+  `docs/pixel10-cellular.md`, `tools/starlte-modem-prestage/` (lido em 2026-12-29, commit `1b25c399`; os arquivos
+  de driver levam `SPDX-License-Identifier: MIT-0`).
+- CommCenter e o que ele pede: `core/userland/mkjobs.py` (comentário que registra a experiência), logs
+  `docs/troika/logs/2026-12-28-ios7-toque-usb.log`, `mg_test` no mesmo log.
+- Estado geral do port e riscos de memória: [ESTADO.md](ESTADO.md), [RAM.md](RAM.md),
+  [DRIVERS.md](DRIVERS.md), [BOOT.md](BOOT.md), [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md).
+- Código atual (Qualcomm, outro modem): [core/docs/cellular.md](../../core/docs/cellular.md) e
+  `core/drivers/modem/`; não confundir com o CP Shannon do troika.
