@@ -514,3 +514,34 @@ chamada de verdade, o provisionamento pode nunca sair da rede, por um problema �
 **Se a quinta imagem também não disparar nenhum gancho**, o próximo passo deixa de ser achar mais um
 seletor e passa a ser ler o código de `AMSAnisette`/`AMSAnisetteProvisionTask` por desmontagem
 (Ghidra ou `ipsw dyld a2s`), porque a busca por nome já esgotou os candidatos óbvios do cache.
+
+## Exceção de escopo: autorização do M1 do mantenedor (2026-12-29)
+
+**Decisão do mantenedor, confirmada duas vezes nesta data:** a importação da autorização FairPlay do
+próprio M1 do mantenedor entra no escopo, **só para teste e validação** deste trabalho — não muda a
+regra geral, que continua excluindo chave ou identidade de qualquer outro equipamento, nem a regra de
+nunca publicar credencial no repositório.
+
+**O mecanismo, lido no [ios-hyper](https://github.com/melvincarroz/ios-hyper) (Melvin), não inventado:**
+`Documentation/appleid-setup-guide.md` e `tools/ios-hyper/appleid/export_appleid_creds_mac.sh`. O script
+roda no Mac do próprio dono, já logado na App Store nativa dele, baixa e compila o
+[`DrWhax/unfairplay`](https://github.com/DrWhax/unfairplay) e roda `sudo unfairplay export-enrollment`,
+que lê o cadastro de descriptografia do FairPlay já existente naquele Mac e grava um arquivo
+`enrollment.snapshot`. O `ios-hyper` usa esse arquivo numa aba "Decryption Key" da App Store do
+aparelho, para abrir aplicativo protegido sem precisar reenviar o cadastro a cada IPA.
+
+**Feito nesta sessão, pelo próprio mantenedor, com aviso do risco de DRM antes de cada passo:** o
+`export_appleid_creds_mac.sh` rodou no M1 do mantenedor (com `go` instalado via Homebrew e um ajuste no
+script, que compilava o `unfairplay` do caminho antigo; o binário dele move o alvo para `cmd/unfairplay`)
+e gerou `enrollment.snapshot` (669 bytes), guardado em `~/.config/hakios/appleid/`, modo 0600.
+**Esse arquivo nunca entra no git, nunca é colado nesta conversa e nunca sai desta máquina**, pela mesma
+regra que já vale para toda credencial e identidade deste fork (`AGENTS.md`). O `apns_identity.p12`
+(push do iCloud) não saiu, por faltar o `hackintosh-kit`; não bloqueia o que está em andamento.
+
+**O que isso adianta e o que não adianta:** resolve o teste 6 (aplicativo protegido) quando chegar a
+vez dele. Não toca no Anisette, que é o bloqueio atual (login e catálogo, [acima](#o-gancho-nunca-foi-chamado-a-rodada-de-2026-12-29-0802));
+os testes 1 a 5 continuam na frente, na mesma ordem do [FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md). Usar o
+arquivo ainda exige escrever, do zero, o equivalente à aba "Decryption Key" e ao `unfairplay setup
+--enrollment`/`decrypt` no nosso próprio userland — nada disso existe no fork ainda, e o `unfairplay`
+(licença mista, não conferida) não é vendorizado: só o fato de que esse mecanismo existe e como ele
+funciona é reaproveitado, como o resto deste documento já faz com os outros ports.

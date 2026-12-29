@@ -57,6 +57,13 @@ a partir do [ios-hyper](https://github.com/melvincarroz/ios-hyper) e de outros p
 Fora do escopo é o método, não o objetivo: contornar o FairPlay ou apresentar o aparelho aos servidores da
 Apple como um equipamento Apple com chaves ou identidade copiadas de outro equipamento.
 
+**Exceção, decisão do mantenedor, 2026-12-29:** a importação da autorização FairPlay do M1 do próprio
+mantenedor entra no escopo, **só para teste e validação** deste trabalho (detalhe em
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md#exceção-de-escopo-autorização-do-m1-do-mantenedor-2026-12-29)).
+Continua fora do escopo chave ou identidade de qualquer outro equipamento, e a regra de não publicar
+credencial nenhuma no repositório público não muda: nem a autorização, nem o arquivo exportado do M1
+entram no git.
+
 ## Referências avaliadas para Metal e outros itens (2026-12-28)
 
 Levantamento por leitura; nada disto foi compilado nem testado no troika.
