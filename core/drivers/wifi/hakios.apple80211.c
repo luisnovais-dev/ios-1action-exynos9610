@@ -237,6 +237,13 @@ channel_fill(struct apple80211_channel *channel, unsigned frequency, unsigned fl
 	    0 : CHANNEL_ACTIVE) | (flags & HAKIOS_STA_CHANNEL_RADAR ? CHANNEL_DFS : 0);
 }
 
+/* The beacon's elements, never past the storage (ios-hyper's bss_elements_length; see REFERENCIAS.md). */
+static unsigned
+bss_elements_length(const struct hakios_sta_bss *bss)
+{
+	return bss->elements_length <= sizeof(bss->elements) ? bss->elements_length : sizeof(bss->elements);
+}
+
 /* Whether the information elements carry one of this id (the walk stops safely on a short or cut one). */
 static bool
 elements_have(const uint8_t *elements, unsigned length, unsigned id)
@@ -267,6 +274,7 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 	unsigned room = sizeof(result->elements);
 	unsigned caller_room = 0;
 	bool caller_room_read = false;
+	unsigned elements;
 	int error;
 
 	if (result == NULL) {
@@ -276,8 +284,9 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 	    elements)) == 0) {
 		caller_room = result->elements_length;
 		caller_room_read = true;
-		if (result->elements_length < room) {
-			room = result->elements_length;
+		/* (a caller that leaves elements_length zero at full size wants the whole result, not zero elements) */
+		if (caller_room != 0 && caller_room < room) {
+			room = caller_room;
 		}
 	}
 	bzero(result, sizeof(*result));
@@ -290,7 +299,8 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 	result->ssid_length = bss->ssid_length;
 	memcpy(result->ssid, bss->ssid, bss->ssid_length);
 	result->age_ms = bss->age_ms;
-	result->elements_length = (uint16_t)(bss->elements_length <= room ? bss->elements_length : 0);
+	elements = bss_elements_length(bss);
+	result->elements_length = (uint16_t)(elements <= room ? elements : 0);
 	memcpy(result->elements, bss->elements, result->elements_length);
 	{
 		static unsigned network_said;
@@ -298,15 +308,15 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 
 		if (network_said < 64) {
 			network_said++;
-			printf("apple80211: %s answer: request %u bytes, caller room %u%s, cap %#x, bss elements %u (RSN %s), "
-			    "sent elements %u (RSN %s)\n", kind, request->req_len, caller_room_read ? caller_room : room,
-			    caller_room_read ? "" : " by default", bss->capability, bss->elements_length,
-			    elements_have(bss->elements, bss->elements_length, 48) ? "yes" : "no", result->elements_length,
+			printf("apple80211: %s answer: request %u bytes, caller room %u%s, room %u, cap %#x, bss elements %u "
+			    "(RSN %s), sent elements %u (RSN %s)\n", kind, request->req_len, caller_room_read ? caller_room : room,
+			    caller_room_read ? (caller_room == 0 ? " (0: full)" : "") : " by default", room, bss->capability, elements,
+			    elements_have(bss->elements, elements, 48) ? "yes" : "no", result->elements_length,
 			    elements_have(result->elements, result->elements_length, 48) ? "yes" : "no");
 		}
 	}
 	/* the rates it says it has (elements 1 and 50: units of 500 kbit/s, the top bit marks the ones everybody must have) */
-	for (unsigned at = 0; at + 2 <= bss->elements_length && at + 2 + bss->elements[at + 1] <= bss->elements_length;
+	for (unsigned at = 0; at + 2 <= elements && at + 2 + bss->elements[at + 1] <= elements;
 	    at += 2 + bss->elements[at + 1]) {
 		for (unsigned i = 0; (bss->elements[at] == 1 || bss->elements[at] == 50) && i < bss->elements[at + 1]; i++) {
 			unsigned rate = (bss->elements[at + 2 + i] & 0x7f) / 2;
