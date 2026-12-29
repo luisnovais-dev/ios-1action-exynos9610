@@ -10,6 +10,29 @@ Regras comuns: [README.md](README.md).
 
 Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que não se sabe se o firmware oferece.
 
+## Ganchos encontrados (2026-12-29, leitura; nada testado)
+
+- **AWDL no `melvincarroz/ios-hyper`**: a pilha `drivers/board/awdl*.c`, `awdl_apple80211.c` e
+  `drivers/iokit/BoardAWDL.cpp` (BSD-2-Clause-Patent, vinda do OneiOS/`brunostjohn`) publica uma interface `awdl0` com
+  `IO80211InterfaceRole = "AirLink"`; o `wifip2pd` a encontra e abre um user client (seletores 0–7; anel de eventos de
+  64 KiB). O `CARD_CAPABILITIES` (12) liga o bit 32 no byte 4 para anunciar AWDL. O README relata AirDrop com Mac e
+  iPhone (~450 KB/s) usando o segundo rádio do chip de Wi-Fi e mantendo o Wi-Fi em 2,4 GHz (`nw_pk_5ghz=0`); não
+  funciona com o Wi-Fi em 5 GHz nesse port. O protocolo AWDL (TLVs, janelas de disponibilidade, eleição de mestre) está
+  documentado no cabeçalho de `awdl.h`; créditos em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+- **Bluetooth LE do AirDrop**: no mesmo port, `Documentation/bluetooth.md` descreve `bt_quirks=0x40` (anunciar) e
+  `0x80` (ouvir outros aparelhos), com os vendor commands da Apple traduzidos para HCI; `0xfe29` vira LE Set Extended
+  Scan Enable (0x2042) e o endereço do advertising set é guardado para criá-lo antes do primeiro comando do
+  `bluetoothd`. O controller/SoC de lá é Qualcomm, não o SCSC S620.
+- **Pré-requisito do `wifid`**: `components/wifi/inject_wifid.c` do `ios-hyper` mostra o auto-join parado no Wallet
+  (`PKPassLibrary passesOfType:` espera o `passd`), e depois em `AlreadyAssoc` por uma rede associada vazia. É um
+  gancho separado para o Wi-Fi; pode ser necessário para `sharingd`/`wifip2pd` verem redes conhecidas.
+- **No troika**: nada de AWDL implementado. O SCSC S620 é um único chip combo Wi-Fi+Bluetooth; o kernel público da
+  Samsung traz `mlme_nan.c` (NAN/Wi-Fi Aware), mas não há evidência de AWDL no firmware MX140. Nosso
+  `hakios.scsc.c` fala o MLME do firmware, não injeta frames 802.11 arbitrários. O estudo de viabilidade deve
+  começar por: (1) ler o driver/firmware sobre action frames, NAN e agendamento de janelas; (2) comparar com o core
+  AWDL do OneiOS; (3) medir se um único rádio comporta Wi-Fi e AWDL por divisão de tempo. Se não der, registrar o
+  "não dá" com o motivo. Só interessa o modo "Todos"; nada de conta, certificado ou identidade Apple.
+
 ## Próximos passos
 
 Começar por um estudo de viabilidade por leitura (firmware, driver do fabricante, o que o `sharingd` exige), antes de qualquer código. Registrar o "não dá" com o motivo também serve.

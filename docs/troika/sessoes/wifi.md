@@ -10,6 +10,8 @@ Regras comuns: [README.md](README.md).
 
 2,4 GHz conecta pelos Ajustes e o Safari abre páginas. Os Ajustes mostram WPA2 como WEP, sem IP e com proxy "Manual".
 
+Há correções na branch, **só compiladas e ainda não testadas no aparelho** (detalhes em [WIFI-BT.md](../WIFI-BT.md)): elementos do beacon no estado da estação, serviço de Wi-Fi no `preferences.plist`, 5 GHz com a regra brasileira, `COUNTRY_CODE` e `RSSI_BOUNDS`. O primeiro teste deve capturar o log de `apple80211` (incluindo o despejo do buffer do kernel ao final ou com `echo log`) e conferir os Ajustes.
+
 ## Próximos passos
 
 Corrigir a segurança informada ao iOS, o DHCP pelo `configd` e o proxy; depois 5 GHz. **Antes, ler** o `WIFI-MELHORIAS.md` de `investigacao/wifi`: já há causa do WEP e caminho do 5 GHz (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`). Não escrever naquele branch sem o mantenedor pedir.

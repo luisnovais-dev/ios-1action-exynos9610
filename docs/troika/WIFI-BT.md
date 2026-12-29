@@ -209,3 +209,32 @@ O que ficou errado ou sem explicação:
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
 - Só 2,4 GHz, como no A50.
+
+## Preparado em 2026-12-29 (só compila; falta testar no aparelho)
+
+O aparelho não estava livre nesta sessão. Nada nesta seção foi visto no aparelho; o que está abaixo só compila e
+teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
+
+- **Elementos do beacon no estado da estação** (`1a5b058`): `scsc_state()` copia `elements` e `elements_length` do
+  `hip_target`. Antes, a rede atual chegava ao `apple80211` com o bit de privacidade e sem o RSN, o que explica a
+  leitura de WEP; o log de diagnóstico das respostas (`bfb3b0d`) registra `AUTH_TYPE` e `CURRENT_NETWORK` sem nomes
+  nem endereços.
+- **Serviço de Wi-Fi no `preferences.plist`** (`dc06811`): o template de `build.sh` e o comando `net_test wifi-service`
+  (chamado em `/etc/rc` antes do `launchd` e no início do job `com.hakios.wifi`) criam o serviço `en0` "Wi-Fi"
+  (IPv4 DHCP, IPv6 automático, proxy padrão) quando não existe um para o `en0`. Sem ele, o configd só criava o serviço
+  minutos depois; era a causa provável do IP em branco e do proxy "Manual". Adaptado de
+  `Scion-Project/scion-kernel`, `tools/ios27/wifi/63-wifi-netservice.sh` (MIT-0); créditos em
+  [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+- **5 GHz e regra brasileira** (`2845d37`): o SCSC anuncia e varre 35 canais (2,4 GHz 1–11 e 5 GHz 36–48, 52–64,
+  100–140, 149–165), com DFS passivo; a associação em 5 GHz usa só as taxas OFDM. `tools/a50-scsc-country.py --br`
+  gera `fw/scsc_country.bin` com a tabela de `WIFI-MELHORIAS.md` (Anatel 14.448/2017 e wireless-regdb); o arquivo
+  fica fora do git e entra no `fw/` da imagem. A varredura passiva `scsc=5` (`hello`) também foi estendida aos 35
+  canais. Ainda sem teste no aparelho.
+- **Respostas que faltavam** (`2845d37`): `COUNTRY_CODE` (51) é guardado e devolvido (inspirado no overlay do
+  `xiongnemo/hakios-alioth`; o país do rádio continua o de `scsc_country.bin`); `RSSI_BOUNDS` (106) responde
+  `1, -95, -20, -85` (adaptado de `ios-sapphire` 0297 e da nota do `scion-kernel`); antes ambos eram recusados e o
+  `wifid` repetia o 51.
+
+Ainda não feito ou não verificado: teste no aparelho das correções acima, WPA3/PMF, 802.1X, VHT/40/80 MHz, endereço
+de fábrica no Wi-Fi, economia de energia, varredura em segundo plano/roaming e coexistência com Bluetooth. Ganchos de
+AirDrop e Bluetooth: [airdrop.md](sessoes/airdrop.md) e [bluetooth.md](sessoes/bluetooth.md).
