@@ -91,6 +91,8 @@ type_name(int32_t type)
 #define CHANNEL_5GHZ            0x10u
 #define CHANNEL_ACTIVE          0x80u           /* the radio may send there */
 #define CHANNEL_DFS             0x100u
+/* The noise floor told beside the signal; ios-hyper and the alioth overlay use -95 dBm so 16.5 has a SNR for its bars. */
+#define NOISE_FLOOR_DBM         (-95)
 
 struct apple80211_channel {
 	uint32_t version, channel, flags;
@@ -293,6 +295,9 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 	result->version = 1;
 	channel_fill(&result->channel, bss->frequency, 0);
 	result->rssi = bss->rssi;
+	result->noise_known = 1;
+	result->noise = NOISE_FLOOR_DBM;
+	result->snr = (int16_t)(bss->rssi - NOISE_FLOOR_DBM);
 	result->beacon_interval = bss->beacon_interval;
 	result->capability = bss->capability;
 	memcpy(result->bssid, bss->bssid, sizeof(result->bssid));
