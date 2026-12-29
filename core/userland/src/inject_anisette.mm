@@ -6,6 +6,13 @@
  * ANISETTE=1 puts this inside appstored, AppStore, accountsd, amsaccountsd and akd (the processes
  * that load AuthKit and ask it for headers), the same INJECT mechanism as inject_store.c.
  *
+ * The actual call AppleMediaServices makes for its own ("type: 2", Store-bound) Anisette is a
+ * category method on NSMutableURLRequest, not an AuthKit class; found by reading this fork's own
+ * notes.md and ios-hyper's injection table (melvincarroz/ios-hyper, selector and class only, its
+ * code not copied) and confirmed against this fork's own cache reading -- see the comment above
+ * our_ams_add_anisette. The four AuthKit-side hooks below answer a different ("type: 1", GrandSlam)
+ * Anisette that this file's first version targeted; kept, since AuthKit still asks for that one too.
+ *
  * The three AuthKit classes and the wire protocol this file drives were read, not guessed:
  *   - the classes and their method encodings, from the iOS 16.5 (20F66) dyld shared cache's own
  *     Objective-C metadata (AuthKit's AKAnisetteProvisioningController; see the method list this
@@ -440,6 +447,43 @@ our_proxy_legacy(id self, SEL cmd, id context, id dsid, id completion)
 	}
 }
 
+/*
+ * The real one, found by reading two sources, not by guessing: this fork's own notes.md (the
+ * category method pattern on NSMutableURLRequest, `ams_addCookiesForAccount:...`,
+ * core/docs/ru/notes.md) and ios-hyper's own injection table (melvincarroz/ios-hyper,
+ * components/apple-id/src/inject_store.c, read for the selector and class it names -- its C
+ * function body is not read or copied, only the fact of where AMS puts the Anisette headers on).
+ * Confirmed independently against this fork's own reading of the iOS 16.5 cache
+ * (docs/troika/FAIRPLAY-APPSTORE.md): `-[NSMutableURLRequest(AppleMediaServices)
+ * ams_addAnisetteHeadersForAccount:type:bag:]`, a category method that mutates the request in
+ * place (void return) -- not any of the four hooks above, which answer AuthKit's own account-level
+ * (GrandSlam) Anisette, a different "type" from AMS's own Store-bound one ("type: 2" in the log this
+ * is answering). ios-hyper's own trick (reuse a header the real adid produced for one request on
+ * another) does not apply here: nothing in the troika's own adid produces one at all yet
+ * (-45052/-45061). This sets the three headers directly on the request instead.
+ */
+void
+our_ams_add_anisette(id self, SEL cmd, id account, long type, id bag)
+{
+	(void)cmd;
+	(void)account;
+	(void)bag;
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+
+		((void (*)(id, SEL, id, id))objc_msgSend)(self, sel_registerName("setValue:forHTTPHeaderField:"),
+		                                          ns(headers.one_time_password), @"X-Apple-I-MD");
+		((void (*)(id, SEL, id, id))objc_msgSend)(self, sel_registerName("setValue:forHTTPHeaderField:"),
+		                                          ns(headers.machine_id), @"X-Apple-I-MD-M");
+		((void (*)(id, SEL, id, id))objc_msgSend)(
+		    self, sel_registerName("setValue:forHTTPHeaderField:"),
+		    [NSString stringWithFormat:@"%llu", (unsigned long long)headers.routing_info], @"X-Apple-I-MD-RINFO");
+		say("ams_addAnisetteHeadersForAccount:type:bag: (type %ld) answered in-process", type);
+	} catch (const std::exception &error) {
+		say("ams_addAnisetteHeadersForAccount:type:bag: (type %ld) failed: %s", type, error.what());
+	}
+}
+
 } // namespace
 
 __attribute__((constructor)) static void
@@ -489,5 +533,9 @@ hakios_anisette_init(void)
 	if (swizzle("_AKAnisetteProviderProxy", "legacyAnisetteDataForContext:DSID:withCompletion:",
 	           (IMP)our_proxy_legacy) != NULL) {
 		say("[_AKAnisetteProviderProxy legacyAnisetteDataForContext:DSID:withCompletion:] replaced");
+	}
+	if (swizzle("NSMutableURLRequest", "ams_addAnisetteHeadersForAccount:type:bag:",
+	           (IMP)our_ams_add_anisette) != NULL) {
+		say("[NSMutableURLRequest ams_addAnisetteHeadersForAccount:type:bag:] replaced");
 	}
 }

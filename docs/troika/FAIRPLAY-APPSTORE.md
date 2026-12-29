@@ -545,3 +545,47 @@ arquivo ainda exige escrever, do zero, o equivalente à aba "Decryption Key" e a
 --enrollment`/`decrypt` no nosso próprio userland — nada disso existe no fork ainda, e o `unfairplay`
 (licença mista, não conferida) não é vendorizado: só o fato de que esse mecanismo existe e como ele
 funciona é reaproveitado, como o resto deste documento já faz com os outros ports.
+
+## O gancho certo: `ams_addAnisetteHeadersForAccount:type:bag:` (2026-12-29)
+
+Os cinco ganchos anteriores miravam o Anisette de conta do AuthKit ("type: 1", GrandSlam). O erro do
+log é de um Anisette diferente, de loja ("type: 2"), e quem o aplica é uma categoria do
+`NSMutableURLRequest`, não uma classe do AuthKit.
+
+**Achado lendo duas fontes, não advinhado:** as notas deste fork (`core/docs/ru/notes.md`) já tinham
+medido `-[NSMutableURLRequest ams_addCookiesForAccount:clientInfo:bag:cleanupGlobalCookies:]`; o
+[ios-hyper](https://github.com/melvincarroz/ios-hyper) (Melvin), em
+`components/apple-id/src/inject_store.c`, nomeia o vizinho exato que faltava,
+`ams_addAnisetteHeadersForAccount:type:bag:`, também em `NSMutableURLRequest`. O código deles não foi
+lido além disso nem copiado; só o seletor e a classe. **Conferido de novo no nosso próprio cache do iOS
+16.5**, como todo seletor usado aqui: existe, é de instância, devolve `void` e muta o pedido na hora —
+`-[NSMutableURLRequest(AppleMediaServices) ams_addAnisetteHeadersForAccount:type:bag:]`.
+
+O `ios-hyper` não reimplementa o algoritmo: no aparelho deles, o `adid` de verdade consegue gerar
+*algum* Anisette (prova: a Apple aceita), e o truque é reusar esse resultado, de outro pedido, no que
+falha. Isso não serve ao troika: aqui o `adid` nunca produz nenhum (sempre `-45052`/`-45061`). O
+gancho novo substitui o método inteiro e grava os três cabeçalhos (`X-Apple-I-MD`, `-M`, `-RINFO`) no
+pedido, computados pelo módulo ADI vendorizado.
+
+**Sexta imagem montada** sobre a quinta, com a correção
+(SHA-256 `b91ebde64667e326d3468de740ccae9eda6646a411329eec5ceb1e79b1f7b690`), **nunca iniciada**.
+
+## A descriptografia pelo lado do host (2026-12-29)
+
+O equivalente à aba "Decryption Key" do `ios-hyper`, escrito do zero para este fork:
+[core/tools/fairplay-decrypt.sh](../../core/tools/fairplay-decrypt.sh). Não existe nada disso dentro
+do userland do troika (nenhuma tela, nenhum código no aparelho): a descriptografia acontece inteira no
+computador, antes de o IPA chegar ao `unpack-ipa.py`, que já é de onde o instalador de IPA parte.
+
+**Por que no host e não no aparelho:** o próprio `ipainstall.m` já recusa IPA ainda criptografado
+("N binaries are still encrypted (App Store): decrypt the IPA first") — o ponto de entrada já existe,
+só faltava o que vem antes dele. Fazer a descriptografia no computador evita portar o algoritmo do
+FairPlay para o userland do troika, que não é necessário para o objetivo: um app já descriptografado
+não precisa de nada do FairPlay para abrir.
+
+**A ferramenta:** chama o `unfairplay` (`DrWhax/unfairplay`, Apache-2.0/MIT, não vendorizado — só
+chamado, do jeito que este fork já chama `ldid` ou `7z`) com o `enrollment.snapshot` exportado do M1 do
+mantenedor ([exceção de escopo acima](#exceção-de-escopo-autorização-do-m1-do-mantenedor-2026-12-29)) e
+o IPA, e devolve um IPA pronto para o `unpack-ipa.py`. **Só compilado/escrito, nunca rodado**: falta um
+IPA de um app protegido de verdade para testar, e o `enrollment.snapshot` nunca saiu da máquina do
+mantenedor para esse teste.
