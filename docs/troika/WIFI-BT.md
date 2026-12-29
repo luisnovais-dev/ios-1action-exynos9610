@@ -218,7 +218,8 @@ teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
 - **Elementos do beacon no estado da estação** (`1a5b058`): `scsc_state()` copia `elements` e `elements_length` do
   `hip_target`. Antes, a rede atual chegava ao `apple80211` com o bit de privacidade e sem o RSN, o que explica a
   leitura de WEP; o log de diagnóstico das respostas (`bfb3b0d`) registra `AUTH_TYPE` e `CURRENT_NETWORK` sem nomes
-  nem endereços.
+  nem endereços. Em `95654e1`, `give_network` também trata `elements_length` zero do chamador como sala total (em vez
+  de devolver zero elementos) e limita a leitura ao tamanho de `elements` (como no `ios-hyper`).
 - **Serviço de Wi-Fi no `preferences.plist`** (`dc06811`): o template de `build.sh` e o comando `net_test wifi-service`
   (chamado em `/etc/rc` antes do `launchd` e no início do job `com.hakios.wifi`) criam o serviço `en0` "Wi-Fi"
   (IPv4 DHCP, IPv6 automático, proxy padrão) quando não existe um para o `en0`. Sem ele, o configd só criava o serviço
