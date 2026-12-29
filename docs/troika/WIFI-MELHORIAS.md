@@ -92,3 +92,66 @@ regulatória e associação em canal sem DFS, por último DFS e VHT.
 5. Regra regulatória brasileira de 5 GHz e associação em canal sem DFS pelos Ajustes: conectar, DHCP, página.
 6. Canal DFS e, depois, VHT: velocidade medida contra o mesmo ponto em 2,4 GHz.
 7. Endereço de fábrica, sono do rádio e coexistência com Bluetooth, nessa ordem, cada um com uso longo.
+
+## Regra brasileira de 5 GHz e o que os outros ports fazem (2026-12-28)
+
+Fontes: Ato Anatel nº 14.448/2017, itens 10 e 11, na leitura consolidada da atualização das regras do
+Brasil no `wireless-regdb` (2022, com os itens citados um a um) e na tabela atual do Brasil dessa base.
+O Ato nº 14.158/2025 revisou requisitos de radiação restrita para homologações novas a partir de 2026;
+para um cliente Wi-Fi existente, as faixas e limites abaixo são os que a base regulatória do Linux
+carrega hoje.
+
+| Faixa (MHz) | Canais de 20 MHz | Ambiente | DFS | EIRP máximo na base | Largura máxima na base |
+|---|---|---|---|---|---|
+| 5150–5250 | 36, 40, 44, 48 | só interno | não | 27 dBm | 80 MHz |
+| 5250–5350 | 52, 56, 60, 64 | só interno | sim | 27 dBm | 80 MHz |
+| 5470–5725 | 100–140, passo 4 | interno ou externo | sim | 27 dBm | 160 MHz |
+| 5725–5850 | 149, 153, 157, 161, 165 | interno ou externo | não | 30 dBm | 80 MHz |
+
+Detalhes que a tabela resume: os 27 dBm das três primeiras faixas já são o limite sem TPC (o Ato pede
+TPC com redução de pelo menos 6 dB abaixo de EIRP médio de 30 dBm, ou teto reduzido sem TPC); o canal
+144 fica fora, porque se estende até 5730 MHz e a faixa de DFS termina em 5725 MHz; 5350–5470 MHz não
+é faixa de Wi-Fi no Brasil; em 5725–5850 MHz o limite do Ato é potência conduzida de 1 W com ganho de
+antena de até 6 dBi, que a base expressa como 30 dBm de EIRP. Larguras de 20/40/80 MHz cabem nas quatro
+faixas; 160 MHz só aparece na faixa de 5470–5725 MHz e não é meta deste chip por ora.
+
+**Como o ios-hyper trata isso.** Não trata: no `melvincarroz/ios-hyper` o pedido de código de país
+(COUNTRY_CODE, ioctl 51) não é implementado, a varredura usa um código fixo que não é o do país do
+usuário e pede canais de 5 GHz de 5180 a 5805 MHz de forma ampla, herdado do driver ath12k e do
+firmware Qualcomm do aparelho. É o "aberto amplamente": funciona porque o firmware do chip aceita, não
+porque exista regra conferida. Outros ports da linhagem HakiOS herdam o mesmo desenho do driver de
+origem de cada chip, sem base regulatória própria no repositório.
+
+**Recomendação para o troika: regra brasileira conferida, não aberto.** Aberto amplamente tem três
+problemas aqui. Legal: transmitir fora das faixas e potências do Ato, ou em canal DFS sem detecção de
+radar, é operar fora da radiação restrita, e o aparelho é usado no Brasil. Técnico: o firmware SCSC
+sem país só escuta, então "aberto" neste chip significaria inventar regras largas no mesmo formato, sem
+ganho sobre gravar as regras certas, que são quatro linhas. De manutenção: regra conferida com fonte
+citada é revisável; regra larga sem fonte vira o próximo "quem disse?".
+
+**Tabela pronta para o formato do `a50-scsc-country.py`, com o que falta.** O formato é: código `BR`,
+região DFS (1 octeto), número de regras e, por regra, início e fim em meios-MHz, largura máxima,
+potência em dBm e flags (7 octetos). As quatro regras de 5 GHz, somadas à atual de 2,4 GHz, seriam:
+
+| Início–fim (MHz) | Largura | Potência proposta | Flags |
+|---|---|---|---|
+| 2402–2472 (atual) | 40 | 20 dBm | 0 (atual) |
+| 5150–5250 | 80 | 20 dBm | interno, sem DFS |
+| 5250–5350 | 80 | 20 dBm | interno, DFS |
+| 5470–5725 | 80 | 20 dBm | DFS |
+| 5725–5850 | 80 | 20 dBm | sem DFS |
+
+A potência proposta é 20 dBm, a mesma da regra atual de 2,4 GHz e abaixo de todos os tetos da tabela:
+cliente não precisa do teto, e potência menor é margem contra erro de ganho de antena não medido. O que
+**não** dá para montar sem inventar: o valor numérico das flags (interno, DFS) e da região DFS no
+formato da Samsung, que só aparecem dentro de um `slsi_reg_database.bin` de outro aparelho ou do código
+do driver de origem. Sem esses dois valores conferidos, gravar a tabela é chute no octeto que decide
+justamente o comportamento em canal de radar. O caminho é ler as flags de uma base Samsung legítima
+(outro aparelho do mantenedor ou fonte pública do driver) ou provar por teste controlado, primeiro só
+escutando em 5 GHz e associando em canal sem DFS (36–48 ou 149–165), onde flag errada de DFS não
+transmite sobre radar.
+
+Fontes desta seção: [atualização das regras do Brasil no wireless-regdb](https://www.spinics.net/lists/wireless-regdb/msg01541.html),
+[tabela atual do Brasil](https://regdb.lizardsystems.com/country/BR),
+[issue do ios-hyper sobre código de país não implementado](https://github.com/melvincarroz/ios-hyper/issues/22) e
+[issue do ios-hyper com a varredura ampla de 5 GHz](https://github.com/melvincarroz/ios-hyper/issues/23).
