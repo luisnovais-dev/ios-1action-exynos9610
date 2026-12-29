@@ -33,6 +33,7 @@
  */
 #include <kern/kalloc.h>
 #include <kern/locks.h>
+#include <kern/thread_call.h>
 #include <libkern/libkern.h>
 #include <pexpert/pexpert.h>
 #include <sys/errno.h>
@@ -212,6 +213,8 @@ static uint32_t join_result;                    /* of the last join asked for: 0
 static uint8_t country[3];
 static bool country_set;
 static int rssi_event = -1;                     /* (wifi_rssi_event=0 disables the signal event 39) */
+static thread_call_t rssi_call;
+static bool rssi_running;
 
 /* ---- channels ---------------------------------------------------------------------------------------- */
 
@@ -759,6 +762,25 @@ post_rssi(int16_t rssi)
 	post(EVENT_RSSI_CHANGED, data, sizeof(data));
 }
 
+static void
+rssi_tick(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
+{
+	struct hakios_sta_state *state = kalloc_data(sizeof(*state), Z_WAITOK | Z_ZERO);
+	uint64_t deadline;
+
+	if (state != NULL) {
+		hakios_sta_state(state);
+		if (state->phase == HAKIOS_STA_JOINED && state->bss.rssi < 0) {
+			post_rssi(state->bss.rssi);
+		}
+		kfree_data(state, sizeof(*state));
+	}
+	if (rssi_call != NULL && rssi_running) {
+		clock_interval_to_deadline(5, NSEC_PER_SEC, &deadline);
+		thread_call_enter_delayed(rssi_call, deadline);
+	}
+}
+
 /* What the station side says has happened (drivers/wifi/hakios.sta.c calls this, on its thread or the station's). */
 void
 hakios_apple80211_event(enum hakios_sta_event event, int status)
@@ -808,6 +830,16 @@ hakios_apple80211_event(enum hakios_sta_event event, int status)
 			}
 			if (rssi_event != 0) {
 				post_rssi((int16_t)link.rssi);
+				if (rssi_call == NULL) {
+					rssi_call = thread_call_allocate(rssi_tick, NULL);
+				}
+				if (rssi_call != NULL && !rssi_running) {
+					uint64_t deadline;
+
+					rssi_running = true;
+					clock_interval_to_deadline(5, NSEC_PER_SEC, &deadline);
+					thread_call_enter_delayed(rssi_call, deadline);
+				}
 			}
 		}
 		break;
