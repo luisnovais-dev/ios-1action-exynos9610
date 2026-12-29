@@ -56,6 +56,19 @@ Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
   `hakios_native_close`, que pede o cadeado que a função já tem.
 - **Correção** (`#undef close` nesse arquivo): **só compila**; imagem de teste `metal-teste4`.
 
+**Quarta rodada** (`fastboot boot`, imagem `metal-teste4`, `7e941afd…`), tudo visto no aparelho
+([log](logs/2026-12-29-metal-teste4-usb.log)):
+
+- A correção do autotravamento funcionou.
+- **`m2v_test` passou inteiro:** autoteste (cálculo, desenho e importação, 0 erros), três kernels com 0 erros e um
+  triângulo com 0 pixels errados, na Mali-G72.
+- **API Metal (`metal_test`):** `MTLCreateSystemDefaultDevice()` devolve `"Mali-G72"`; buffers, a biblioteca de
+  shaders do sistema (274 funções) e cópias/preenchimento pela GPU funcionam.
+- **Não funciona:** CoreImage sobre Metal desenha **preto** (0 0 0, o esperado era 0 128 255).
+- **Também visto:** CoreImage sobre OpenGL ES na GPU caiu (`signal 11`), e no Mesa por software desenhou 0 229 255
+  em vez de 0 128 255. O teste parou de escrever no `CIContext` por software.
+- **Não testado:** Metal desenhando na tela e nos aplicativos (`metal=2` e `3`).
+
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
 - acrescenta o driver, a biblioteca e o `m2v_test`;
