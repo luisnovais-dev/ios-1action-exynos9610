@@ -175,6 +175,12 @@ hakios_store_init(void)
 	who = name;
 	/* an application's standard error goes nowhere here */
 	console = open("/dev/console", O_WRONLY | O_NOCTTY);
+	/* the application's os_log and standard error too: without them nothing says where the store stops.
+	 * (Whether libtrace still reads the variable this late is not known.) */
+	setenv("OS_ACTIVITY_DT_MODE", "YES", 1);
+	if (console >= 0) {
+		(void)dup2(console, 2);
+	}
 	say("in");
 	_dyld_register_func_for_add_image(install);     /* also called for every image already there */
 	if (pthread_create(&thread, NULL, report, NULL) == 0) {

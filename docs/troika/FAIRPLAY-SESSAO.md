@@ -121,3 +121,14 @@ Cada teste só roda se o anterior passou.
 - A falta do processo está explicada na [rodada de 2026-12-29](FAIRPLAY-APPSTORE.md#rodada-de-2026-12-29-0707-com-a-peça-de-loja): o programa não vai no volume de sistema.
 - Se as buscas de `promotedcontent` e `amsengagementd` bloqueiam alguma coisa.
 - Se outros métodos vizinhos precisam entrar, e se o terceiro seletor chega a ser chamado.
+
+## Segunda imagem, com o `fairplayd` e os logs
+
+Montada em 2026-12-29, **não iniciada**. Sobre a imagem anterior: o `fairplayd.H2` do IPSW em `/redwood/sbin`, com o
+job dele apontando para lá; `OS_ACTIVITY_DT_MODE` e console em `appstored`, `itunesstored`, `amsaccountsd`,
+`amsengagementd` e `akd`; e a biblioteca pedindo o mesmo dentro do `AppStore` (não se sabe se o `libtrace` ainda lê
+a variável nesse ponto). Cerca de 55 MB.
+
+No log, ver nesta ordem: o `fairplayd` fica de pé ou sai (`com.apple.fairplayd.H2`, `exited due to`); ainda há
+`failed lookup`; e o que o `appstored` diz sobre o bag. O esperado, pelo upstream, é sair com `exit(0)`.
+O log pode trazer identificadores: não vai para o repositório.
