@@ -559,7 +559,8 @@ set_scan(const struct apple80211req *request, char *said, size_t said_size)
 	unsigned unknown = 0;
 	int error;
 
-	if (request->req_len != sizeof(*asked)) {
+	/* (a newer wifid's scan request can be longer; the fields read here are at its start, as ios-hyper does) */
+	if (request->req_len < sizeof(*asked)) {
 		return EINVAL;
 	}
 	if (!hakios_sta_present()) {
@@ -571,10 +572,12 @@ set_scan(const struct apple80211req *request, char *said, size_t said_size)
 		error = asked == NULL || what == NULL ? ENOMEM : error;
 		goto out;
 	}
-	if (asked->ssid_length <= sizeof(what->ssid)) {
-		what->ssid_length = (uint8_t)asked->ssid_length;
-		memcpy(what->ssid, asked->ssid, asked->ssid_length);
+	if (asked->ssid_length > sizeof(what->ssid) || asked->channel_count > 400 || asked->name_count > 10) {
+		error = EINVAL;
+		goto out;
 	}
+	what->ssid_length = (uint8_t)asked->ssid_length;
+	memcpy(what->ssid, asked->ssid, asked->ssid_length);
 	what->passive = asked->scan_type == 2;
 	what->dwell_ms = asked->dwell_ms;
 	/* (more channels than there is room to name: every channel) */
