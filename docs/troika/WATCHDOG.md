@@ -59,3 +59,18 @@ Não se sabe, portanto:
 - A parada por temperatura a 85 °C continua existindo e é anterior ao watchdog: quem esquenta deve sair
   pelo caminho limpo, não pelo reset.
 - Enquanto a etapa 3 não passar, toda imagem de teste continua levando `restart_to=fastboot`, como hoje.
+
+## Estado em 2026-12-28 à noite, com a `main` atual
+
+Branch atualizada com a `main` em `591b368`, sem conflito. O que a `main` respondeu desde a abertura:
+o XNU mora no `boot_b` e liga do zero, `/var` é persistente, Wi-Fi e Bluetooth passaram no aparelho e o
+governador térmico de CPU está na `main`. Nada disso responde as etapas acima: o watchdog continua
+desligado com `wdt=0` em todas as imagens, o bit do PMU no 9610 continua por conferir e o sono com
+núcleos desligados (`syssleep=1`) continua só compilado, sem teste, o que mantém o cuidado com o prazo
+durante o sono em aberto. Os 8 núcleos no iOS continuam não iniciados.
+
+Sequência da próxima sessão no aparelho, um teste por vez, parando na primeira etapa que falhar:
+etapa 1, só leitura dos registradores dos dois watchdogs e do PMU, sem escrever nada; se os valores
+forem coerentes, etapa 2 na mesma sessão, imagem `hello` pela RAM com `restart_to=fastboot`, hash
+registrado e log capturado desde o boot. As etapas 3 a 5 ficam para sessões seguintes, cada uma com
+autorização própria.
