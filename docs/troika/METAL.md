@@ -47,6 +47,15 @@ nada. Corrigido em `panvk-darwin.patch`, que também faz o driver escrever no lo
 
 Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
 
+**Terceira rodada** (`fastboot boot`, imagem `8ae91332…`, `m2v_test` imprimindo a pilha):
+
+- **Visto no aparelho:** o `m2v_test` ainda rodava depois de 40 s, dentro do autoteste, em `vkQueueSubmit` →
+  `panvk_queue_submit` → `hakios_native_close` → `hakios_native_sync_close_fd`
+  ([log](logs/2026-12-29-metal-teste3-usb.log)).
+- **Causa, lida no código:** autotravamento em `hakios-native-sync.c`. O `close` do arquivo é trocado por
+  `hakios_native_close`, que pede o cadeado que a função já tem.
+- **Correção** (`#undef close` nesse arquivo): **só compila**; imagem de teste `metal-teste4`.
+
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
 - acrescenta o driver, a biblioteca e o `m2v_test`;
