@@ -7,6 +7,8 @@
  * (0x13840000; gpp0-2 SDA, gpp0-3 SCL, function 2): s2mu106_conv.h. s2mu106_cable=0 leaves that bus alone, and the
  * cable is then seen only by a current going into the battery.
  *
+ * The flashlight's driver (drivers/camera/hakios.s2mu106_torch.c, s2mu106_torch=) writes the flash block's torch
+ * registers through hakios_s2mu106_flash() below; this driver itself is
  * READ ONLY. Nothing is written to the charger or the MUIC, and no register of the gauge is written, with one exception that has to be asked
  * for: s2mu106_temp=1 writes the gauge's output selector (0x0C) to see the chip's temperature, and puts back what it
  * held. gpa2-1, the chip's interrupt line, is not touched: the gauge is polled.
@@ -110,6 +112,9 @@ say(const char *format, ...)
 
 static vm_offset_t i2c, top, i2c1;      /* i2c: the bus of the transfer at hand (the battery thread only) */
 static lck_mtx_t *bus_lock;
+/* held over a change of `i2c` and the transfers on it: the battery thread and the flashlight (below) */
+static lck_mtx_t *chain_lock;
+static volatile bool i2c1_ready, leaving;
 static uint32_t scale = 3, temperature_asked, cable_asked = 1;
 static struct {
 	uint64_t transfers, errors;
@@ -173,7 +178,9 @@ bus_read(uint8_t chip, uint8_t reg, uint8_t *r, uint32_t rlen)
 {
 	uint32_t error = 0, con = bus_con();
 
-	lck_mtx_lock(bus_lock);
+	if (!leaving) {
+		lck_mtx_lock(bus_lock);
+	}
 	stats.transfers++;
 	for (uint32_t us = 0; us < BYTE_TIMEOUT_US && (rd(i2c, IICSTAT) & STAT_START); us++) {
 		delay(1);
@@ -240,7 +247,9 @@ out:
 		stats.errors++;
 		stats.last_error = error;
 	}
-	lck_mtx_unlock(bus_lock);
+	if (!leaving) {
+		lck_mtx_unlock(bus_lock);
+	}
 	return error;
 }
 
@@ -251,7 +260,9 @@ bus_write(uint8_t chip, uint8_t reg, uint8_t value)
 	uint32_t error = 0, con = bus_con();
 	const uint8_t bytes[2] = { reg, value };
 
-	lck_mtx_lock(bus_lock);
+	if (!leaving) {
+		lck_mtx_lock(bus_lock);
+	}
 	stats.transfers++;
 	for (uint32_t us = 0; us < BYTE_TIMEOUT_US && (rd(i2c, IICSTAT) & STAT_START); us++) {
 		delay(1);
@@ -293,7 +304,9 @@ out:
 		stats.errors++;
 		stats.last_error = error;
 	}
-	lck_mtx_unlock(bus_lock);
+	if (!leaving) {
+		lck_mtx_unlock(bus_lock);
+	}
 	return error;
 }
 
@@ -345,6 +358,61 @@ temperature_read(struct s2mu106_raw *r)
 	if (bus_write(GAUGE, FG_MONOUT_SEL, sel) != 0 && bus_write(GAUGE, FG_MONOUT_SEL, sel) != 0) {
 		say("s2mu106: the selector 0x0C could not be put back to %#x: no more writes\n", sel);
 		temperature_asked = 0;
+	}
+}
+
+/*
+ * The flashlight's way to the charger's chip (drivers/camera/hakios.s2mu106_torch.c): i2c_1 is this file's, so its
+ * transfers are made here. Writes reach the flash block's torch registers alone (0x54, 0x57, 0x5C, 0x5D, 0x5E), each
+ * read back. False before i2c_1 is set up (s2mu106=1 with s2mu106_cable not 0).
+ */
+static bool
+flash_locked(uint8_t reg, uint8_t mask, uint8_t bits, uint8_t *value)
+{
+	uint8_t old = 0, back = 0;
+	vm_offset_t gauge_bus = i2c;
+	bool ok = false;
+
+	i2c = i2c1;
+	if (bus_read(CHARGER, reg, &old, 1) == 0) {
+		back = old;
+		ok = true;
+		if (mask != 0) {
+			uint8_t want = (uint8_t)((old & ~mask) | (bits & mask));
+
+			ok = (reg == 0x54 || reg == 0x57 || reg == 0x5C || reg == 0x5D || reg == 0x5E) &&
+			    bus_write(CHARGER, reg, want) == 0 && bus_read(CHARGER, reg, &back, 1) == 0 &&
+			    (back & mask) == (want & mask);
+		}
+	}
+	i2c = gauge_bus;
+	if (value != NULL) {
+		*value = back;
+	}
+	return ok;
+}
+
+bool
+hakios_s2mu106_flash(uint8_t reg, uint8_t mask, uint8_t bits, uint8_t *value)
+{
+	if (!i2c1_ready) {
+		return false;
+	}
+	lck_mtx_lock(chain_lock);
+	bool ok = flash_locked(reg, mask, bits, value);
+	lck_mtx_unlock(chain_lock);
+	return ok;
+}
+
+/* at the run's end, from an IPI with the other cores stopped: no lock is taken from here on */
+void
+hakios_s2mu106_flash_off(void)
+{
+	if (i2c1_ready) {
+		leaving = true;
+		(void)flash_locked(0x5D, 0x07, 0, NULL);
+		(void)flash_locked(0x5E, 0x07, 0, NULL);
+		(void)flash_locked(0x5C, 0x20, 0, NULL);
 	}
 }
 
@@ -532,6 +600,7 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 		cable_ok = cable_read(&b, &cable);
 		say_cable(&b, &cable, cable_ok);
 		charger_dump();
+		i2c1_ready = i2c1 != 0;
 	}
 	if (++step >= steps) {
 		goto out;
@@ -539,6 +608,7 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 
 	say("s2mu106: step 5: reporting every %u s\n", POLL_MS / 1000);
 	for (unsigned tick = 0;; tick++) {
+		lck_mtx_lock(chain_lock);
 		if (battery_read(&b, &raw)) {
 			cable_ok = cable_asked && cable_read(&b, &cable);
 			hakios_battery_report(&b);
@@ -556,6 +626,7 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 		} else if (failed++ % 60 == 0) {
 			say("s2mu106: a reading failed (%u so far; bus step %u)\n", failed, stats.last_error);
 		}
+		lck_mtx_unlock(chain_lock);
 		delay_for_interval(POLL_MS, NSEC_PER_MSEC);
 	}
 out:
@@ -582,6 +653,7 @@ hakios_s2mu106_init(void)
 		return;
 	}
 	bus_lock = lck_mtx_alloc_init(lck_grp_alloc_init("hakios.s2mu106", LCK_GRP_ATTR_NULL), LCK_ATTR_NULL);
+	chain_lock = lck_mtx_alloc_init(lck_grp_alloc_init("hakios.s2mu106.chain", LCK_GRP_ATTR_NULL), LCK_ATTR_NULL);
 	if (kernel_thread_start(battery_thread, (void *)(uintptr_t)steps, &thread) == KERN_SUCCESS) {
 		thread_deallocate(thread);
 	}

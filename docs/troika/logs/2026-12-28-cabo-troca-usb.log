@@ -1,0 +1,10 @@
+s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0x80, MUIC 0x4E 0x3
+s2mu106: changed: 85.52%, 4192 mV, -1 mA, on the cable, not charging; raw VBAT 0x8627 CURRENT 0x6 SOC 0x36bc
+s2mu106: changed: 85.42%, 4172 mV, -559 mA, not charging; raw VBAT 0x8587 CURRENT 0x8f4 SOC 0x36ac
+s2mu106: cable: out; charger 0x0E 0 0x0F 0, MUIC 0x4E 0
+s2mu106: changed: 85.30%, 4166 mV, -125 mA, on the cable, not charging; raw VBAT 0x8558 CURRENT 0x204 SOC 0x3699
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0, MUIC 0x4E 0x3
+s2mu106: changed: 85.29%, 4180 mV, 11 mA, charging; raw VBAT 0x85c5 CURRENT 0xffd2 SOC 0x3696

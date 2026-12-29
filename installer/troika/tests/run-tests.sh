@@ -96,6 +96,25 @@ TROIKA_CHUNK=12288 t "userdata" 'APAGAR userdata' --execute userdata
 grep -q '16384 de 16384' "$T/out" && pass "userdata em vários pedaços" || fail "pedaços"
 cmp -s <(dd if="$FAKE/by-name/userdata" bs=4096 count=4 2>/dev/null) <(gzip -dc "$T/in/data/userdata-head.img.gz") && pass "cabeça no lugar" || fail "cabeça"
 cmp -s <(dd if="$FAKE/by-name/userdata" bs=4096 skip=262143 2>/dev/null) "$T/in/data/userdata-tail.img" && pass "cauda no lugar" || fail "cauda"
+t "userdata por fastboot" 'APAGAR userdata' --execute userdata-fastboot
+grep -qx 'fastboot flash userdata userdata.simg' "$FAKE/log" && pass "flash só de userdata" || fail "flash"
+python3 -I "$HERE/../lib.py" sparse "$T/in/data/userdata-head.img.gz" "$T/in/data/userdata-tail.img" 262144 262143 "$T/u.simg"
+python3 -I - "$T" <<'PY' && pass "sparse reconstrói cabeça e cauda" || fail "sparse"
+import gzip, struct, sys
+t = sys.argv[1]
+d = open(t + "/u.simg", "rb").read()
+at, block, got = 28, 0, {}
+for _ in range(struct.unpack_from("<I", d, 20)[0]):
+    kind, _, n, size = struct.unpack_from("<HHII", d, at)
+    body = d[at + 12:at + size]
+    for i in range(n if kind != 0xCAC3 else 0):
+        got[block + i] = body[i * 4096:(i + 1) * 4096] if kind == 0xCAC1 else body * 1024
+    block, at = block + n, at + size
+head = gzip.open(t + "/in/data/userdata-head.img.gz").read()
+want = {i: head[i * 4096:(i + 1) * 4096] for i in range(4)}
+want[262143] = open(t + "/in/data/userdata-tail.img", "rb").read()
+assert got == want and block == 262144
+PY
 t "boot" 'GRAVAR boot_b' --execute boot
 cmp -s <(head -c "$(wc -c < "$T/in/xnu.img")" "$FAKE/by-name/boot_b") "$T/in/xnu.img" && pass "boot_b confere" || fail "conteúdo boot"
 ls "$T"/state/boot_b_before_*.img >/dev/null && pass "cópia do boot anterior" || fail "sem cópia"
@@ -103,7 +122,7 @@ t "restore-boot" 'GRAVAR boot_b' --execute restore-boot twrp-magisk
 FAKE_TRUNCATE=1 tf "pedaço truncado no envio é erro" 'APAGAR system_b' --execute system
 FAKE_CORRUPT=1 tf "releitura diferente é erro" 'APAGAR system_b' --execute system
 tf "slot inválido" '' --slot c check
-grep -vE '^(adb dd (boot_b|system_b|userdata)|fastboot boot )' "$FAKE/log" && fail "gravou algo fora da lista" || pass "só boot_b, system_b e userdata"
+grep -vE '^(adb dd (boot_b|system_b|userdata)|fastboot boot |fastboot flash userdata )' "$FAKE/log" && fail "gravou algo fora da lista" || pass "só boot_b, system_b e userdata"
 t "manifesto sem sistema" '' manifest "$T/in/xnu.img" "$T/in/data"
 t "userdata sem imagem de sistema" 'APAGAR userdata' --execute userdata
 tf "system sem imagem no manifesto" 'APAGAR system_b' --execute system

@@ -102,6 +102,10 @@ void hakios_buttons_init(void) {}
 #endif
 #ifndef HAKIOS_EXYNOS_KEYS
 void hakios_exynos_keys_init(void) {}
+int hakios_keys_power_down(void);
+int hakios_keys_power_down(void) { return -1; }
+void hakios_keys_woke(void);
+void hakios_keys_woke(void) {}
 #endif
 #ifndef HAKIOS_S6SY761
 void hakios_s6sy761_init(void) {}
@@ -112,12 +116,20 @@ void hakios_melfas_mss100_init(void) {}
 
 #ifndef HAKIOS_LM36923
 void hakios_lm36923_init(void) {}
+int hakios_lm36923_power(int on);
+int hakios_lm36923_power(__unused int on) { return 19 /* ENODEV */; }
+#endif
+#ifndef HAKIOS_HX83112A
+void hakios_hx83112a_init(void) {}
 #endif
 #ifndef HAKIOS_HIMAX_TP
 void hakios_himax_tp_init(void) {}
 #endif
 #ifndef HAKIOS_MAX77705
 void hakios_max77705_init(void) {}
+#endif
+#ifndef HAKIOS_TROIKA_SND
+void hakios_troika_snd_init(void) {}
 #endif
 #ifndef HAKIOS_S2MU106
 void hakios_s2mu106_init(void) {}
@@ -144,6 +156,12 @@ void hakios_bt_console(__unused const char *arg) { loader_log_line("usb: bt: thi
 #ifndef HAKIOS_SSP
 void hakios_ssp_init(void) {}
 void hakios_ssp_console(__unused const char *arg) {}  /* the USB console's "sensors": no hub driver */
+#endif
+#ifndef HAKIOS_TROIKA_SENSORS
+void hakios_troika_sensors_init(void) {}
+#endif
+#ifndef HAKIOS_TROIKA_CAM
+void hakios_troika_cam_init(void) {}
 #endif
 #ifndef HAKIOS_EXYNOS_PCIE
 void hakios_exynos_pcie_init(void) {}
@@ -371,13 +389,13 @@ void hakios_mic_dsp_down(void) {}
 void hakios_mic_quiesce(void) {}
 #endif
 
-#if !defined(HAKIOS_HAPTIC) && !defined(HAKIOS_GPIO_VIB)
+#if !defined(HAKIOS_HAPTIC) && !defined(HAKIOS_GPIO_VIB) && !defined(HAKIOS_AW8695)
 void hakios_haptic_init(void) {}
 void hakios_haptic_quiesce(void) {}
 void hakios_haptic_pretend(__unused uint32_t peak) {}
 #endif
 
-#if !defined(HAKIOS_TORCH) && !defined(HAKIOS_SM5713)
+#if !defined(HAKIOS_TORCH) && !defined(HAKIOS_SM5713) && !defined(HAKIOS_S2MU106_TORCH)
 void hakios_torch_init(void) {}
 void hakios_torch_quiesce(void) {}
 #endif

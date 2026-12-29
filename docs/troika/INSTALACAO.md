@@ -13,10 +13,12 @@ O shim, o loader e o empacotamento do troika existem desde 2026-12-27 ([BOOT.md]
 aparelho); as listas de proteção do armazenamento foram corrigidas ([UFS.md](UFS.md)); no aparelho, o kernel leu o UFS ([log](logs/2026-12-27-ufs-b-console.log)) e o autoteste de escrita passou ([log](logs/2026-12-27-ufs-escrita-console.log)); faltam montar os volumes e o painel.
 
 **2026-12-28: a gravação por `dd` via `adb exec-in` no TWRP falhou** ([IOS-BOOT.md](IOS-BOOT.md): ali o `dd` recusa
-`conv=`, o `head -c` para em 2 GB e o fim do arquivo foi cortado). **Corrigido no código, ainda não usado no aparelho:**
+`conv=`, o `head -c` para em 2 GB e o fim do arquivo foi cortado). **Corrigido no código, ainda sem gravação real por esse caminho:**
 o instalador manda o arquivo em pedaços de 256 MiB por `adb push` para o `/tmp` (RAM), confere o hash de cada um no
 TWRP, grava com `dd` sem `conv=` e no fim relê a faixa inteira da flash e compara o SHA-256. Testado só com o `adb` de
-mentira (`installer/troika/tests/run-tests.sh`, 53 verificações). A tabela é o levantamento anterior.
+mentira (`installer/troika/tests/run-tests.sh`, 56 verificações). No mesmo dia o USB do aparelho sob o TWRP caiu várias vezes depois de
+segundos; a causa (cabo, porta ou TWRP) não foi isolada. Para o `userdata` há o caminho sem TWRP
+([abaixo](#privatevar-persistente)). A tabela é o levantamento anterior.
 
 Levantamento (antes dos testes):
 
@@ -109,30 +111,36 @@ o XNU não se declara "successful". Antes e depois, olhe `fastboot getvar all` (
 
 ## `/private/var` persistente
 
-Plano, **ainda não feito no aparelho**. Visto nele em 2026-12-28, sem gravar nada: `twrp` e `check-twrp` passaram
-(`userdata` com 29046503 blocos, `vbmeta_b` sem verificação, o `ref_fnv` da imagem confere, `/tmp` de 1,7 GB). O
-bootloader responde `securestate: unlocked`, que o `check` agora aceita. O volume de dados foi gerado no macOS em 2026-12-28 (`newfs_hfs`, `python3
-core/tools/mkdatavol.py --userdata 29046503 dados/ newfs_hfs`), remontado a partir dos dois trechos e aprovado pelo
-`fsck_hfs -fn`.
+**Feito no aparelho em 2026-12-28:** o volume em `userdata` montou e o que o primeiro boot escreveu estava lá no
+segundo. Linhas dos dois logs (os logs completos não vão para o git):
 
-1. Com uma imagem já confirmada pela RAM, gravar só o `userdata` (passos 2 e 5). **Apaga os dados do Android.**
-2. Imagem de boot do iOS com estes argumentos a mais (o `mkimage.sh` os põe por cima do `ufs_native_ro=1`):
+    /private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots
+    run 1 on this data volume, its first
+    ...
+    run 2 on this data volume: what the runs before wrote is here
+    [SystemShell] System shell "com.apple.springboard" finished startup after 10.43s.
 
-       ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0
+A gravação foi **sem o TWRP**, com `userdata-fastboot`. O volume tem de ter o tamanho que o bootloader informa em
+`getvar partition-size:userdata`: **29046498** blocos de 4096, 5 a menos que o do kernel e o do TWRP (29046503).
 
-   Sem compilar nada, a partir de uma imagem pronta:
+    python3 core/tools/mkdatavol.py --userdata 29046498 dados/ newfs_hfs      # Linux: mkfs.hfsplus
+    bash $I $O manifest xnu-troika-var.img dados/
+    bash $I $O --execute userdata-fastboot                                    # apaga os dados do Android
 
-       python3 core/tools/troika-reargs.py xnu-troika-ios3-7n.img xnu-troika-ios3-7n-var.img \
-           ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0
+A imagem de boot é a do iOS com estes argumentos por cima; sem compilar nada:
 
-   Saíram 474 caracteres de argumentos (o XNU guarda cerca de 607, com os do loader). Sem mudança nenhuma, a
-   ferramenta devolve a imagem idêntica byte a byte; a imagem com `/var` **ainda não foi iniciada**.
-   `ramboot` precisa de `--allow-disk-write`.
-3. Primeiro boot: no log, `/private/var: HFS Plus from /dev/ufs_userdata_data, kept between boots` e
-   `run 1 on this data volume, its first`. Se aparecer `a memory filesystem instead`, nada persiste.
-4. `echo return` pela USB e o mesmo `ramboot` de novo: `run 2 on this data volume` prova que o dado sobreviveu.
+    python3 core/tools/troika-reargs.py xnu-troika-ios3-7n.img xnu-troika-var.img \
+        ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0
 
-Não iniciar o Android do outro slot depois disso: ele não reconhece o `userdata` e pode formatá-lo.
+Foram 474 caracteres de argumentos (o XNU guarda cerca de 607). Boot com `--allow-disk-write --execute ramboot`. Se
+o log disser `a memory filesystem instead`, nada persiste.
+
+Limites do que se sabe:
+
+- O `userdata-fastboot` não relê a partição por hash: a prova foi o iOS montar o volume.
+- Os dois boots terminaram com `return` pela USB. Corte no meio de uma escrita (recuperação pelo journal) não foi
+  testado.
+- Não iniciar o Android do outro slot: ele não reconhece o `userdata` e pode formatá-lo.
 
 ## Restaurar
 

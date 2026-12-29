@@ -13,6 +13,7 @@
 #ifndef _SYS_HAKIOS_INPUT_H_
 #define _SYS_HAKIOS_INPUT_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define HAKIOS_TOUCH_DEVICE    "/dev/hakios-touch"
@@ -46,9 +47,12 @@ void hakios_exynos_keys_init(void);    /* boot-arg exynos_keys=1: the Galaxy S9'
 void hakios_s6sy761_init(void);        /* boot-arg s6sy761=1: the Galaxy S9's touch screen (I2C) */
 void hakios_melfas_mss100_init(void);  /* boot-arg melfas=1: the Galaxy A50's touch screen (I2C) */
 void hakios_himax_tp_init(void);      /* boot-arg himax=1: the Motorola One Action's touch screen (I2C) */
+void hakios_troika_sensors_init(void); /* boot-arg tsens=N: the Motorola One Action's sensors (I2C) */
+void hakios_troika_cam_init(void);     /* boot-arg tcam=N: the Motorola One Action's camera sensors */
 void hakios_s6e3ha8_init(void);        /* boot-arg panel=1: the Galaxy S9's panel brightness (kern.hakios.brightness) */
 void hakios_ea8076_init(void);         /* boot-arg ea8076=1: the Galaxy A50's panel brightness (DCS 51) */
 void hakios_lm36923_init(void);        /* boot-arg lcd_bl=: the Motorola One Action's backlight */
+void hakios_hx83112a_init(void);       /* boot-arg hx83112a=1/2: the Motorola One Action's screen off and on */
 void hakios_s2mpb02_torch_init(void);  /* boot-arg torch=N on the Galaxy S9: its flashlight (/dev/hakios-torch) */
 void hakios_exynos_pcie_init(void);    /* boot-arg wifi_pcie=N on the Galaxy S9: PCIe to the BCM4361, stage 1 */
 const char *hakios_bcm4361_module(void); /* the S9's radio module, "murata" or "semco", once Wi-Fi read its OTP; or NULL */
@@ -59,6 +63,11 @@ void hakios_s2mpb02_torch_quiesce(void); /* loader_return(): the S9's flashlight
 void hakios_exynos_camera_init(void);   /* boot-arg cam_s9=N on the Galaxy S9: its front camera, stage 1 */
 void hakios_exynos_camera_quiesce(void); /* loader_return(): the S9's front camera powered down, if it was powered */
 void hakios_exynos_pcie_quiesce(void); /* loader_return(): the S9's Wi-Fi chip in reset and unpowered, if it was powered */
+/*
+ * Whether the screen is on, as iOS last asked (IOMobileFramebuffer's selector 12; true until it asks), with a panel driver
+ * or without. For any driver that saves power with the screen off; drivers/gpu/hakios.backlight.cpp, always built.
+ */
+bool hakios_panel_is_on(void);
 int hakios_panel_brightness(int level);        /* 0-255; 0 where a panel driver is built in, started and took it */
 void hakios_ufs_init(void);           /* ufs=2 to xnuloader: the phone's storage, read only, through the loader (ufs_shared_pa=) */
 void hakios_ufs_report(const char *when); /* where reading the storage has spent its time so far */
@@ -97,6 +106,9 @@ void hakios_battery_report(const struct hakios_battery_state *state);
 void hakios_scfb_battery_init(void);  /* scfb.addr=: the phone's battery under AVF, from the Scion app (hakios.scfb_battery.c) */
 void hakios_sm5713_init(void);         /* boot-arg sm5713=1: the Galaxy A50's fuel gauge and MUIC; torch=1: flashlight */
 void hakios_s2mu106_init(void);        /* boot-arg s2mu106=1: the Motorola One Action's fuel gauge (read only) */
+bool hakios_s2mu106_flash(uint8_t reg, uint8_t mask, uint8_t bits, uint8_t *value);  /* the flashlight's registers */
+void hakios_s2mu106_flash_off(void);   /* ... off at the run's end, without locks */
+void hakios_troika_snd_init(void);     /* boot-arg troika_snd=N: the One Action's audio chips looked at (drivers/audio/hakios.troika_snd.c) */
 void hakios_max77705_init(void);       /* boot-arg max77705=1: the Galaxy S9's fuel gauge and charger (I2C), read only */
 void hakios_net_init(void);            /* en0, if there is something to carry its frames: sys/hakios.net.h */
 void hakios_cpufreq_init(void);        /* boot-arg cpufreq=1: the phone's processor at full speed */

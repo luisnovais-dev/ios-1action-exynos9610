@@ -1,6 +1,6 @@
 # Os 4 GB de RAM (`ram_banks=1`)
 
-**Estado em 2026-12-28: testado só no computador (QEMU). Não rodou no aparelho.** Sem `ram_banks=1` nada muda: o XNU
+**Estado em 2026-12-28: funciona no aparelho com o programa de teste `hello`; e o iOS com `ram_banks=1` chegou à tela inicial (3602 MiB).** Sem `ram_banks=1` nada muda: o XNU
 usa só o banco de 0x880000000 (2 GB).
 
 ## Como funciona
@@ -26,6 +26,22 @@ O [port do S7](https://github.com/wardevsa/ios-a5xelte/tree/herolte) (patches 03
 mesmo conserto do `pmap_object`. Ele também relata travamento por um `kprintf` antes de haver console (tirado daqui) e
 um erro com a abertura física desalinhada em 16 KiB quando o loader alinha em 4 KiB (o daqui alinha em 16 KiB). O
 repositório não tem licença: nada foi copiado.
+
+## Decisão: não recuperar as reservas por enquanto (2026-12-28)
+
+Dos cerca de 420 MiB fora do XNU, não se vai atrás da região do modem (138 MiB) nem da imagem de boot (64 MiB). Primeiro,
+testar o iOS com o que `ram_banks=1` já dá.
+
+- **Modem:** o [port do S7](https://github.com/wardevsa/ios-a5xelte/blob/herolte/tools/herolte-adt-ram-banks.py) deixa
+  essa região de fora mesmo sem modem funcionando. Uma [proposta para o Linux](https://patchew.org/linux/20250914-exynos9610-devicetree-v1-0-2000fc3bbe0b@chimac.ro/20250914-exynos9610-devicetree-v1-3-2000fc3bbe0b@chimac.ro)
+  para o Galaxy Tab S6 Lite (também 9610) a trata como RAM, mas é outro aparelho e não se viu teste. Não se sabe se há
+  proteção por hardware, e o modem ainda está nos planos.
+- **Imagem de boot:** não se achou exemplo externo. Pelo código, uns 63 MiB parecem reaproveitáveis (o último MiB é o
+  log de panic), depois de confirmar que o loader não os lê com o kernel rodando.
+
+O S7 também relata memória corrompida por áreas que o bootloader reservava só na linha de comando. No device tree lido
+deste aparelho há `bcm_setup` e `reserve-fimc` com endereços; os 32 bits baixos caem em faixas já não usadas, mas essa
+leitura do endereço não foi confirmada.
 
 ## O que fica de fora no troika
 
@@ -54,6 +70,17 @@ As regiões protegidas pela TrustZone já ficam fora dos nós `memory` do device
 | 0xFD200000 | 46 MiB |
 | **Soma, além dos 2048 MiB da janela** | **1588 MiB (3636 MiB no total)** |
 
+## Visto no aparelho
+
+Um `fastboot boot` (imagem SHA-256 `16dba482...`, 7 núcleos, `ram_banks=1 hello_mem=3000`; [log](logs/2026-12-28-ram-banks-usb.log)):
+
+- `hw.memsize` = **3606 MiB** (a previsão era 3636, antes das alocações do UEFI);
+- 2944 MiB escritos e conferidos, 0 palavras erradas; mais que os 2048 da janela;
+- 200 processos criados e encerrados, 0 erros;
+- o panic `initproc failed to start` no fim é esperado (o processo 1 sai aos 90 s), e o aparelho voltou ao fastboot.
+
+As linhas `ram_banks:` do loader não saem pela USB; o tamanho de cada banco no aparelho não foi registrado.
+
 ## Testado no computador (QEMU `virt`, macOS)
 
 Kernel do troika, loader e `hello`; 6 GB de RAM; a janela ficou em 0xF4000000 com três bancos abaixo dela (2742 MiB),
@@ -73,15 +100,28 @@ sobre a tabela de páginas do VM). No troika ele está reservado, fora do XNU e 
 
 Testes de host: `cc core/tests/ram_banks_test.c -o /tmp/t && /tmp/t`.
 
+## iOS com `ram_banks=1` (2026-12-28)
+
+Um `fastboot boot` (imagem SHA-256 `414a2b19bec9c4b3557eeb5d6a8d575c598f9a2b12c04fc9fb17f9f37da291d3`; kernel e loader da
+`main` mais este branch; ramdisk e argumentos da `ios3-7n-toque`, mais `ram_banks=1`; UFS só leitura; sem GPU, `/var` na
+RAM; [trecho do log](logs/2026-12-28-ram-banks-ios-usb.log)). Visto no aparelho:
+
+- `memory 3602 MB`, 7 núcleos, tela inicial;
+- pela USB: Ajustes aberto e rolado, depois duas voltas de toques em 12 ícones da tela inicial, voltando ao início;
+- cerca de 7 minutos, sem panic, `SIGSEGV` ou `SIGBUS` no log; sensor mais quente visto nas amostras: 56 °C;
+- `return` no fim: de volta ao fastboot, slot `b`.
+
+Não foi medido se cada app abriu, nem quanta memória foi de fato ocupada: os bancos de baixo estão disponíveis ao XNU,
+mas este teste não prova que o iOS os encheu (isso só o `hello_mem` fez).
+
 ## O que não se sabe
 
-- Se o aparelho inicia com `ram_banks=1`. Uma região protegida que o device tree não declare apareceria como reinício
-  ou SError na primeira escrita.
-- Se algum DMA do bootloader (a USB do fastboot, por exemplo) ainda escreve em RAM baixa depois que o loader a toma.
-- Drivers com páginas abaixo de 4 GB (antes nunca tinham): UFS, USB, GPU, tela, Wi-Fi.
-- iOS completo, desempenho e a alocação contígua abaixo de 4 GB (nenhum teste a exercita).
+- O iOS com `ram_banks=1` sob pressão de memória, por muito tempo, com GPU ou `/var` persistente, e o desempenho.
+- Drivers com páginas abaixo de 4 GB (antes nunca tinham): UFS, GPU, tela, Wi-Fi. No teste só a USB do log trabalhou.
+- Os cerca de 660 MiB que o teste não alocou.
+- A alocação contígua abaixo de 4 GB (nenhum teste a exercita).
 
-## Teste no aparelho (um `fastboot boot`, nada é gravado)
+## Repetir o teste (um `fastboot boot`, nada é gravado)
 
     make troika_defconfig && LC_ALL=C make kernel
     make loader-open hello SHELL=/bin/bash

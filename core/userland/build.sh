@@ -239,6 +239,22 @@ if [ -n "$ALONE" ]; then
 	ln -s private/var/tmp root/tmp          # as iOS's own root has it (the system image's, otherwise)
 	mkdir -p root/flash                     # where init mounts the system image off the flash (system_apfs=)
 fi
+# Applications from IPAs, past installd (src/ipainstall.m and src/adhoc_sign.c, from xiongnemo/hakios-alioth, MIT; the
+# job com.hakios.apps): the service, and the application IPA Installer it registers at boot. Built only with the SDK.
+THEOS_SDK=${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk
+if [ -z "$PREBUILT" ] && [ -d "$THEOS_SDK" ]; then
+	IOS="xnu-clang -arch arm64 -isysroot $THEOS_SDK -O1 -fobjc-arc -framework Foundation"
+	$IOS -framework MobileCoreServices -lz -sectcreate __TEXT __info_plist src/ipainstall-Info.plist \
+		-o obj/ipainstall src/ipainstall.m src/adhoc_sign.c
+	$IOS -framework UIKit -framework UniformTypeIdentifiers -o obj/IPAInstaller src/installer/main.m
+	${LDID:-ldid} -Ssrc/ipainstall.entitlements obj/ipainstall
+	${LDID:-ldid} -S obj/IPAInstaller
+	mkdir -p root/apps/IPAInstaller.app
+	cp obj/ipainstall root/bin/ipainstall
+	cp obj/IPAInstaller src/installer/Info.plist root/apps/IPAInstaller.app/
+	cp -r src/installer/en.lproj src/installer/zh-Hans.lproj root/apps/IPAInstaller.app/
+	cp com.hakios.apps.plist root/LaunchDaemons/
+fi
 # The data volume into the flash and back (src/var_store.c), and the job that saves it when a run
 # ends: the program and its job together, away from the Darwin job list below, which several working
 # copies are editing at once.
@@ -645,7 +661,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	# ... and the files of ours it puts there (var/): those under mobile/ belong to the user mobile
 	cp -r var root/var
 	printf 'd\t755\t0\t0\t/private/var/preferences/SystemConfiguration\n' >> root/etc/var.skel
-	(cd var && find . -type f | sed 's|^\./||' | sort) | while read -r f; do
+	(cd var && find . -type f | sed 's|^\./||' | LC_ALL=C sort) | while read -r f; do
 		case $f in mobile/*) owner=501 ;; *) owner=0 ;; esac
 		printf 'f\t644\t%s\t%s\t/private/var/%s\t/var/%s\n' $owner $owner "$f" "$f"
 	done >> root/etc/var.skel

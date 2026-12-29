@@ -2,7 +2,7 @@
 
 Estado em 2026-12-27: **leitura e escrita passaram no aparelho** (testes A e B e o autoteste de escrita,
 [resultados](#resultado-no-aparelho-2125-e-2128-a-e-b-passaram-sem-gravar-nada)). O iOS já usou `system_b` como raiz ([IOS-BOOT.md](IOS-BOOT.md)); `/private/var`
-no UFS ainda não. A leitura foi medida em 2026-12-28 ([UFS-BENCH-RESULTADOS.md](UFS-BENCH-RESULTADOS.md));
+em `userdata` passou em 2026-12-28 ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)). A leitura foi medida em 2026-12-28 ([UFS-BENCH-RESULTADOS.md](UFS-BENCH-RESULTADOS.md));
 o que falta está [aqui](#o-que-ainda-não-foi-exercitado).
 
 O troika não tem UEFI, então não há serviço de blocos do loader: o kernel usa o próprio driver

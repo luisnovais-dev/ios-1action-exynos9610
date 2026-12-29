@@ -54,6 +54,7 @@ int hakios_panel_register(const char * name, int (*set)(int level));
 int hakios_panel_brightness(int level);
 int hakios_panel_register_power(int (*power)(int on));
 int hakios_panel_power(int on);
+bool hakios_panel_is_on(void);
 void hakios_backlight_publish(IOService * display);
 }
 
@@ -65,6 +66,7 @@ static const char * gPanelName;
 static int (*gPanelSet)(int level);
 static int gPanelLevel = -1;
 static int (*gPanelPower)(int on);
+static volatile bool gScreenOn = true;           /* as iOS last asked, driver or none (the kernel's auto-lock) */
 static uint32_t gBacklightStep;                 /* backlight=: 0 none, 1 said only, 2 taken */
 
 /* a panel that can be put to sleep and woken (iOS's selector 12 of IOMobileFramebuffer) */
@@ -78,7 +80,14 @@ hakios_panel_register_power(int (*power)(int on))
 int
 hakios_panel_power(int on)
 {
+	gScreenOn = on != 0;
 	return gPanelPower != NULL ? gPanelPower(on) : ENODEV;
+}
+
+bool
+hakios_panel_is_on(void)
+{
+	return gScreenOn;
 }
 
 /* a panel driver that can set its brightness, 0-255: once, at its start */

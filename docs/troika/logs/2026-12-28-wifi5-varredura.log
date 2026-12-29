@@ -1,0 +1,23 @@
+scsc: 3: no fw/scsc_ka.bin: the keep-alive patch built into this kernel (58 words)
+scsc: 3: mx140.bin 1835952 bytes: header 1.0, entry 0x1a9, runtime 0x355d50 bytes, R4 panic record at +0x24398c; O|6906|2021-04-19 20:39:35 UTC|leman_s620|S620_E9610_R3-1_Y21W16A
+scsc: 3: CFG_REQ after 2 ms (WLBT_CTRL_S 0x1, CENTRAL_SEQ_WLBT_STATUS 0)
+scsc: 3: configured (DBUS -> 0xea400000, 58 words of keep-alive patch), CFG_ACK given, the power given back
+scsc: 4: from the chip: channel 0: 00 00 00 00 00 ff ff ff -- MM_START_IND: Maxwell's firmware runs
+scsc: 4: from the chip: channel 1: 01 01 00 00 00 00 ff ff -- SM_MSG_START_CFM: the service started
+scsc: HIP4 probe: negotiated v4; ADD_VIF station 1, diagnostic MAC <MAC omitido>
+scsc: HIP4 TX buffer returned +0x467000
+scsc: HIP4 RX q3 id 0x2107 sig 26 data 0 receiver 0xc001
+scsc: MLME_ADD_VIF_CFM result 0 (0 = success)
+scsc: MLME_ADD_SCAN_REQ passive channels 1-11, headroom 248 tailroom 26
+scsc: HIP4 RX q3 id 0x2105 sig 28 data 0 receiver 0xc002
+scsc: MLME_ADD_SCAN_CFM result 0 scan_id 0x100
+scsc: HIP4 RX q3 id 0x2300 sig 38 data 283 receiver 0xc002
+scsc: SCAN network BSSID <omitido> freq 2437 MHz RSSI -56 SSID <omitido>
+scsc: HIP4 RX q3 id 0x2300 sig 38 data 383 receiver 0xc002
+scsc: SCAN network BSSID <omitido> freq 2437 MHz RSSI -66 SSID <omitido>
+scsc: HIP4 RX q3 id 0x2300 sig 38 data 361 receiver 0xc002
+scsc: SCAN network BSSID <omitido> freq 2462 MHz RSSI -57 SSID <omitido>
+scsc: HIP4 RX q3 id 0x2301 sig 26 data 0 receiver 0xc002
+scsc: MLME_SCAN_DONE_IND scan_id 0x100
+scsc: HIP4 TX buffer returned +0x467400
+scsc: HIP4 probe done: CFM 1 TX returned 1; FH_CTRL 2/2 TH_CTRL 41/41 TH_RFB 79/79

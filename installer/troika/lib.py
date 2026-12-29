@@ -195,6 +195,41 @@ def chunk(path, index, size, out):
     print(done)
 
 
+def sparse(head, tail, blocks, seek, out):
+    """Imagem sparse do Android para `fastboot flash userdata`: a cabeça no bloco 0, a cauda em `seek`, o resto
+    intocado (DONT_CARE). Os zeros dos dois trechos vão como FILL e são gravados."""
+    bs, blocks, seek = 4096, int(blocks), int(seek)
+    chunks = []                                         # [tipo, blocos, dados]
+
+    def add(path):
+        total = 0
+        with data_open(path) as f:
+            while block := f.read(bs):
+                if len(block) != bs:
+                    die(f"{path}: não é múltiplo de {bs}")
+                total += 1
+                kind = 0xCAC2 if block == bytes(bs) else 0xCAC1
+                last = chunks[-1] if chunks else None
+                if last and last[0] == kind and last[1] < 16384:
+                    last[1] += 1
+                    if kind == 0xCAC1:
+                        last[2] += block
+                else:
+                    chunks.append([kind, 1, bytearray(block if kind == 0xCAC1 else bytes(4))])
+        return total
+
+    used = add(head)
+    if seek < used:
+        die("userdata: a cauda se sobrepõe à cabeça")
+    chunks.append([0xCAC3, seek - used, b""])
+    if seek + add(tail) != blocks:
+        die("userdata: a cauda não termina no fim do volume")
+    with open(out, "wb") as o:
+        o.write(struct.pack("<IHHHHIIII", 0xED26FF3A, 1, 0, 28, 12, bs, blocks, len(chunks), 0))
+        for kind, count, data in chunks:
+            o.write(struct.pack("<HHII", kind, 0, count, 12 + len(data)) + data)
+
+
 def sums_check(sums, name):
     """Confere o arquivo `name` (relativo à pasta do SHA256SUMS) contra a lista."""
     with open(sums, encoding="utf-8") as f:
@@ -241,6 +276,8 @@ def main():
         print(digest(args[0])[0])
     elif cmd == "len":
         print(digest(args[0], opener=lambda p, _: data_open(p))[1])
+    elif cmd == "sparse":
+        sparse(*args)
     elif cmd == "chunk":
         chunk(*args)
     elif cmd == "size":

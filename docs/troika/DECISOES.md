@@ -18,7 +18,8 @@ Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos document
 | UFS: somente leitura por padrão e lista de permissão | as listas herdadas não tinham as partições da Motorola | só lista de proibição |
 | Um teste por vez, hash e log registrados | saber qual mudança causou o quê | juntar testes |
 | Sessões paralelas, cada uma em um branch | drivers independentes avançam juntos | uma sessão só |
-| 4 GB de RAM por `ram_banks=1`, desligado por padrão | a janela continua contínua; os outros bancos entram pelo pmap ([RAM.md](RAM.md)) | só no QEMU |
+| 4 GB de RAM por `ram_banks=1`, desligado por padrão | a janela continua contínua; os outros bancos entram pelo pmap ([RAM.md](RAM.md)) | visto no aparelho, também com o iOS |
+| Não recuperar as reservas do modem e da imagem de boot | sem respaldo em outros ports ([RAM.md](RAM.md)) | decidido |
 
 ## O que falhou e como foi achado
 
@@ -41,6 +42,14 @@ Registro de 2026-12-27 (pendências revistas em 2026-12-28), tirado dos document
 O primeiro boot foi com 1 núcleo e iniciou o iOS. Agora: **7 primeiro** (`cpus=7 bootcpu=4
 psci_low=0xDA400000`, com vigia); **8** (`bootcpu=0`, sem vigia) só se os 7 ficarem estáveis com o iOS
 ([IOS-BOOT.md](IOS-BOOT.md)).
+
+## Decisões de 2026-12-28
+
+- O objetivo é um aparelho utilizável, com fluidez.
+- O XNU vai morar em `boot_b`; iniciar pela RAM continua sendo o caminho de teste. Gravado e iniciado em 2026-12-28
+  ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)).
+- O 8º núcleo não está descartado; a vigia sem ocupar núcleo é o watchdog de hardware.
+- Imagem completa: GPU até 1053 MHz, bloqueio em 30 s, volta ao fastboot após 600 min.
 
 ## Em aberto
 

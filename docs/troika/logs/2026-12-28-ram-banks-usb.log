@@ -1,0 +1,19 @@
+psci: cpu 1: the firmware answered 0 (success) in 79 us
+psci: cpu 2: the firmware answered 0 (success) in 66 us
+psci: cpu 3: the firmware answered 0 (success) in 66 us
+Hello from user space on Darwin!
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-gea907c87-dirty
+hello_mem: hw.memsize=3606 MB
+hello_mem: written MB 512
+hello_mem: written MB 1024
+hello_mem: written MB 1536
+hello_mem: written MB 2048
+hello_mem: written MB 2560
+hello_mem: checked MB 2944, wrong words 0
+hello_mem: processes run and ended: 200, wrong words 0
+kern.hakios.thermal_max_mc=45655
+kern.hakios.thermal_max_mc=45000
+psci: cpu 4: the firmware answered 0 (success) in 73 us
+psci: cpu 5: the firmware answered 0 (success) in 61 us
+psci: cpu 6: the firmware answered 0 (success) in 62 us
+panic(cpu 1 caller 0xfffffff007ac6dd4): initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )

@@ -1,0 +1,30 @@
+diff --git a/iokit/Kernel/MiniIOMobileFramebuffer.cpp b/iokit/Kernel/MiniIOMobileFramebuffer.cpp
+--- a/iokit/Kernel/MiniIOMobileFramebuffer.cpp	2026-12-28 12:58:36
++++ b/iokit/Kernel/MiniIOMobileFramebuffer.cpp	2026-12-28 12:58:37
+@@ -304,6 +304,12 @@
+  */
+ #define SETTLE_MS       40
+ static TUNABLE(uint32_t, gRefreshHz, "fb_hz", kFBRefreshHz);
++/*
++ * The refreshes told to clients while iOS has the screen off (hakios_panel_is_on()): nobody sees the frames made at
++ * them. Boot-arg fb_off_hz=N, 1 and up; 0: as with the screen on.
++ */
++extern "C" bool hakios_panel_is_on(void);               /* drivers/gpu/hakios.backlight.cpp */
++static TUNABLE(uint32_t, gScreenOffHz, "fb_off_hz", 5);
+ /*
+  * Boot-arg fb_ca_hz=N: the refresh rate told to CoreAnimation (IOMFBDisplayRefresh) when it is not to be fb_hz's. On
+  * this system CoreAnimation draws at half the rate it is told unless something asks it for more: told 120 it gave 60
+@@ -3050,7 +3056,12 @@
+ 	uint64_t period, now = mach_absolute_time();
+ 
+ 	/* one refresh after the last, not after whenever we got round to this: the rate does not drift */
+-	nanoseconds_to_absolutetime(NSEC_PER_SEC / refreshHz(), &period);
++	uint32_t rate = refreshHz();
++
++	if (gScreenOffHz != 0 && gScreenOffHz < rate && !hakios_panel_is_on()) {
++		rate = gScreenOffHz;
++	}
++	nanoseconds_to_absolutetime(NSEC_PER_SEC / rate, &period);
+ 	fVSyncTime += period;
+ 	if (fVSyncTime <= now || fVSyncTime > now + 2 * period) {
+ 		fVSyncTime = now + period;
