@@ -118,7 +118,6 @@ Cada teste só roda se o anterior passou.
 
 - Se a peça muda algo no troika. No upstream o `fairplayd.H2` iniciava e saía; aqui o launchd responde
   `No such process`, e a chamada pode falhar na hora em vez de travar.
-- Por que não há processo: conferir se o job do `fairplayd` entra no ramdisk da imagem
-  ([mkjobs.py](../../core/userland/mkjobs.py), [rc.jobs.fairplay](../../core/userland/rc.jobs.fairplay)).
+- A falta do processo está explicada na [rodada de 2026-12-29](FAIRPLAY-APPSTORE.md#rodada-de-2026-12-29-0707-com-a-peça-de-loja): o programa não vai no volume de sistema.
 - Se as buscas de `promotedcontent` e `amsengagementd` bloqueiam alguma coisa.
 - Se outros métodos vizinhos precisam entrar, e se o terceiro seletor chega a ser chamado.

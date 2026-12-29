@@ -322,3 +322,22 @@ aproveitam-se os fatos e a arquitetura, não a expressão do código alheio.
   arquivo a arquivo e o crédito mantido, nunca pelo selo automático do GitHub.
 - Nenhum binário da Apple entra no repositório. O que o aparelho precisar, ele busca do IPSW do próprio
   construtor ou dos servidores da Apple, como já acontece com a identidade do loader.
+
+## Rodada de 2026-12-29, 07:07, com a peça de loja
+
+Visto no aparelho: imagem da completa-2 com `libhakios.store.dylib`
+(SHA-256 `4abd0f2f50edd1329a7a3a51562227181c02bb4a3ac4e27dc95cbb12d129e67e`), pela RAM. Na aba Hoje,
+**Cannot Connect**.
+
+- A biblioteca entrou no `appstored` e no `AppStore`, substituiu os três métodos e os três foram chamados. A vitrine
+  já vinha preenchida na conta (o valor não é registrado).
+- Data e hora certas no log, e o Wi-Fi com endereço, rota e DNS.
+- 86 `failed lookup` do `fairplayd`: do `AppStore`, `itunesstored`, `promotedcontent` e outros, nenhum do `appstored`.
+- Bag: **não se sabe**. A imagem não liga o `os_log` do `appstored` no console (`OSLOG`), então a falta de linhas de
+  bag não prova que o pedido não saiu. O mesmo vale para a rodada de 2026-12-28.
+
+**Por que não há `fairplayd`** (lido na árvore de montagem, não no aparelho): o `usr/sbin/fairplayd.H2` tem
+19.316.144 bytes e o [select-system.py](../../core/sysimage/select-system.py) deixa fora de `usr/libexec` e
+`usr/sbin` o que passa de 10 MB. O plist vai no sistema, o programa não. O upstream mediu que, presente, ele sai
+com `exit(0)` por não haver `FairPlayIOKit`.
+
