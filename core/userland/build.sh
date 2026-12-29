@@ -33,6 +33,8 @@
 #                                   BT_HCI_TRANSPORT= for another) and com.apple.BlueTool; BlueTool started with
 #                                   lib/libhakios.bluetool.dylib (src/inject_bluetool.c), which has it run this
 #                                   phone's own scripts, etc/bluetool/ (bluetool/ here), instead of Apple's firmware
+#                      STORE=1      appstored and AppStore started with lib/libhakios.store.dylib (src/inject_store.c),
+#                                   which answers what the store asks about FairPlay (docs/troika/FAIRPLAY-SESSAO.md)
 #                                   loading. devices/starlte/BLUETOOTH.md, "iOS"
 #                      EXTRA="..."  more programs for /redwood/bin (files on this machine): one-off
 #                                   diagnostics, which a file given as RC_JOBS can then run
@@ -196,6 +198,8 @@ INJECT=${INJECT-"/redwood/lib/libhakios.dylib backboardd containermanagerd conta
 /redwood/lib/libhakios.tweaks.dylib Preferences"}
 [ -n "$BT" ] && INJECT="$INJECT
 /redwood/lib/libhakios.bluetool.dylib BlueTool"
+[ -n "$STORE" ] && INJECT="$INJECT
+/redwood/lib/libhakios.store.dylib appstored AppStore"
 mkdir -p obj
 
 if [ -z "$PREBUILT" ] && ! command -v ld64 >/dev/null; then PREBUILT=1; fi
@@ -413,6 +417,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		# ... and inside BlueTool, so that it runs the Galaxy S9's Bluetooth scripts (BT=1, src/inject_bluetool.c)
 		$DYN -dynamiclib -install_name /redwood/lib/libhakios.bluetool.dylib -framework CoreFoundation -lMobileGestalt \
 			-o obj/libhakios.bluetool.dylib src/inject_bluetool.c
+		# ... and inside appstored and AppStore (STORE=1, src/inject_store.c)
+		$DYN -dynamiclib -install_name /redwood/lib/libhakios.store.dylib -framework CoreFoundation -lobjc \
+			-o obj/libhakios.store.dylib src/inject_store.c
 		$DYN -O2 -dynamiclib -install_name /redwood/lib/libhakios.media.dylib -framework CoreFoundation -framework CoreMedia \
 			-framework CoreVideo -framework IOSurface -lobjc \
 			-o obj/libhakios.media.dylib src/inject_media.c src/camera_device.c src/camera_isp.c
@@ -604,6 +611,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		[ -f obj/libhakios.bluetool.dylib ] && cp obj/libhakios.bluetool.dylib root/lib/
 		mkdir -p root/etc/bluetool
 		cp bluetool/*.script root/etc/bluetool/
+	fi
+	if [ -n "$STORE" ]; then
+		[ -f obj/libhakios.store.dylib ] && cp obj/libhakios.store.dylib root/lib/
 	fi
 	[ -f obj/libhakiosmetal.dylib ] && cp obj/libhakiosmetal.dylib root/lib/
 	[ -f obj/libhakiosair.dylib ] && cp obj/libhakiosair.dylib root/lib/

@@ -2,7 +2,7 @@
 
 Estado em 2026-12-29. Onde a fila parou, o mecanismo de injeção do fork, o desenho da peça mínima que
 responde no lugar do `fairplayd` e a fila de testes para **uma sessão só**. A investigação de fundo está em
-[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md). Nada daqui foi implementado nem rodado no aparelho.
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md). A peça está escrita e **só compilada**; nada rodou no aparelho.
 
 ## Onde a fila parou e qual é o próximo passo
 
@@ -14,8 +14,8 @@ Visto no aparelho (2026-12-28, 22:14–22:20, imagem completa-2, SHA-256 `11a47c
   Nenhuma evidência de bag, Anisette, login ou catálogo.
 - O relógio da tela marcava 10:18. **Pode ser 22:18 em formato de 12 horas**: não conferido.
 
-**Próximo passo:** escrever a peça abaixo (só compilar), montar a imagem e rodar a fila. A peça responde a
-pergunta sobre o FairPlay para então medir bag e catálogo.
+**Próximo passo:** montar no Linux a imagem com `STORE=1` e rodar a fila. A peça responde a pergunta sobre o
+FairPlay para então medir bag e catálogo.
 
 ## O mecanismo de injeção do fork
 
@@ -33,6 +33,11 @@ Lido no código. Já é usado em `backboardd`, SpringBoard e outros.
   327. Com a lista dos widgets (307, [rc.jobs.widgets](../../core/userland/rc.jobs.widgets)), uns 361.
 
 ## A peça mínima
+
+Código: [inject_store.c](../../core/userland/src/inject_store.c). Compila para arm64 (SDK do iOS 27.3; a imagem usa
+o 16.5) e passa em [inject-store-test.sh](../../core/tools/inject-store-test.sh), com classes de imitação no Mac. Isso
+não prova que os seletores existem no 16.5. No console, as linhas começam por `hakios-store:`; o que não aparecer
+em 30 s é dito como `not found`.
 
 O fato vem das [notas do upstream](../../core/docs/ru/notes.md) (seção sobre o `appstored`): `fairplayd` era a
 raiz de uma fila de promessas do AMS, e responder **uma pergunta** sobre ele fez o bag carregar. A biblioteca
@@ -84,7 +89,7 @@ Cada teste só roda se o anterior passou.
 
 ### Antes de ligar o aparelho
 
-- Peça escrita e compilada; imagem montada perto da hora, no Linux x86-64 (as do macOS ainda não iniciaram,
+- Imagem com `STORE=1`, montada perto da hora, no Linux x86-64 (as do macOS ainda não iniciaram,
   [IMAGENS.md](IMAGENS.md#no-macos)); SHA-256 anotado.
 - Argumentos da [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md), **com `restart_to=fastboot`** (o `mkimage.sh` não o
   acrescenta sozinho). A linha precisa caber em 920 caracteres.

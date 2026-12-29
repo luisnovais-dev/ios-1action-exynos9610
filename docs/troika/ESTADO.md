@@ -29,7 +29,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 
 | O quê | Situação |
 |---|---|
-| App Store | com Wi-Fi, "Cannot Connect"; `fairplayd` sem processo; peça só desenhada ([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md)) |
+| App Store | com Wi-Fi, "Cannot Connect"; `fairplayd` sem processo; peça (`STORE=1`) só compilada ([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md)) |
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
 | Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
 | OpenGL ES nos aplicativos | **não funciona**: o app não cria contexto ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
