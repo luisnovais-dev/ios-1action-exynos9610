@@ -18,11 +18,15 @@ Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais
 - **Não funciona:** com `metal=2` o SpringBoard e o `mediaserverd` morrem em ciclo com `OS_REASON_GUARD`
   (`0xa000000100000000`), e a tela fica preta. CoreImage sobre Metal desenha preto.
 - **Não se sabe:** a chamada que causa a violação de guarda. O iOS não grava relatório de queda neste port.
+- **Em andamento, só compila:** o patch `1527-vm-guard-stack-dump.patch` faz o kernel escrever a pilha em
+  `vm_map_guard_exception` (prefixo `hakios-guard:`); a imagem `xnu-troika-metal-guard1.img` (`e2f4d628…`,
+  sobre a `metal-apps2`, com `metal=2`) está pronta, mas **não foi testada no aparelho** (sem aparelho no
+  `fastboot` nem porta USB na última tentativa).
 
 ## Próximos passos
 
-1. Fazer o kernel escrever a pilha em `vm_map_guard_exception` (endereço, `pc`, `lr`, cadeia de quadros e o início do
-   trecho mapeado de cada um, para achar a biblioteca) e testar com `metal=2`.
+1. Testar a imagem `metal-guard1` (`metal=2`, pela RAM) e ler a pilha `hakios-guard:` para achar a biblioteca que
+   chama a liberação com buraco.
 2. Corrigir a queda; depois rodar as abas Metal, Pixels e Scene do System Check.
 3. CoreImage preto.
 4. Juntar na `main` só quando o mantenedor pedir.

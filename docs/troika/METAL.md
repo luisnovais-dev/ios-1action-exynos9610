@@ -82,6 +82,17 @@ Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
   `vm_map_guard_exception` (endereço liberado, `pc`, `lr` e a cadeia de quadros).
 - Log: [2026-12-29-metal-apps2-usb.log](logs/2026-12-29-metal-apps2-usb.log).
 
+**Pilha pelo kernel (em andamento, só compila).** O patch `core/xnu/patches/1527-vm-guard-stack-dump.patch`
+faz `vm_map_guard_exception` escrever no log, com o prefixo `hakios-guard:`, o pid e o nome do processo, o
+`gap_start`, o motivo, `pc`, `lr`, `sp`, `fp` e até 24 quadros do usuário (`backtrace_user`). Para cada
+endereço sai o intervalo mapeado `[vme_start, vme_end)` (e a proteção), para achar a biblioteca. A leitura da
+pilha usa `pmap_find_phys_nofault`/`phystokv` em vez de `copyin`: o `vm_map_delete` está com o lock do mapa em
+mãos, e um page fault chamaria `vm_fault` sobre o mapa travado. **Compilou no macOS** (kernel com
+`make kernel BUILD_DSYM=0`) e a imagem `xnu-troika-metal-guard1.img` (SHA-256 `e2f4d628…`) foi montada trocando
+só o kernel na `metal-apps2`, com o mesmo ramdisk e `metal=2`. **Não foi testada no aparelho**: na última tentativa
+(2026-12-29 19:20) não havia aparelho no `fastboot` nem porta `/dev/cu.usbmodem*`. O código do kernel só foi
+compilado; nada do dump foi visto rodando.
+
 **Como montar as imagens de teste** (parte local, fora do git): `tools/mk-panvk.sh`; `tools/metal/test-ramdisk.sh`
 sobre o ramdisk da imagem em uso; e a troca do ramdisk e da linha de comando (`metal=N`,
 `loader_return_after=1800`) numa imagem completa já compilada. Para `metal=2`, restaurar o `etc/rc.jobs` original.
