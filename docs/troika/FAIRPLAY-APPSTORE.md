@@ -589,3 +589,26 @@ mantenedor ([exceção de escopo acima](#exceção-de-escopo-autorização-do-m1
 o IPA, e devolve um IPA pronto para o `unpack-ipa.py`. **Só compilado/escrito, nunca rodado**: falta um
 IPA de um app protegido de verdade para testar, e o `enrollment.snapshot` nunca saiu da máquina do
 mantenedor para esse teste.
+
+## Rodada de 2026-12-29, 08:30, com o gancho certo: o Anisette avança, o DNS trava
+
+Visto no aparelho (SHA-256 `0afe4835a58d0236bf4a226a43f90102b28dd8b0b07701cb84cd3f0f15846db4`): o erro antigo
+(`AMSAnisette: Failed to generate Anisette (type: 2) headers. error = -45061`) **sumiu do log**. O
+gancho certo (`ams_addAnisetteHeadersForAccount:type:bag:`, [acima](#o-gancho-certo-ams_addanisetteheadersforaccounttypebag-2026-12-29))
+foi chamado de verdade, em `AppStore` e `appstored`, e tentou provisionar.
+
+**Novo ponto de parada: DNS.** `nw_resolver_start_query_timer_block_invoke: did not receive all
+answers in time for gsa.apple.com:443`, 13 vezes. O Wi-Fi está conectado (IP, DHCP concluído), e ARP
+e DHCP tiveram resposta no log. O que não teve resposta foram os pacotes pequenos (54–109 bytes,
+tamanho de consulta DNS) mandados por `data TX`: nenhum `data RX` do tamanho de uma resposta aparece
+depois deles. **Hipótese, não confirmada:** algo na camada IP/UDP abaixo do DNS, não
+necessariamente o rádio — ARP e DHCP usam mecanismos mais simples que UDP comum, então eles
+funcionarem não descarta um checksum ou porta errados especificamente no caminho do UDP comum.
+Confirmar exigiria captura de pacote de verdade (`tcpdump` no roteador, ou instrumentar o driver), não
+feito nesta sessão.
+
+A temperatura chegou a 81°C nesta rodada, perto da parada de 85°C.
+
+**Resumo da fila do Anisette até aqui:** peça de loja → `fairplayd` no volume → ADI vendorizado →
+gancho certo encontrado e chamando de verdade → **parado no DNS para `gsa.apple.com`**, fora do
+Anisette em si.
