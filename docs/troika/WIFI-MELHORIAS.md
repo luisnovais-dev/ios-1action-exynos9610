@@ -1,0 +1,88 @@
+# Melhorias de Wi-Fi: identificação errada, 5 GHz e o resto
+
+Investigação de 2026-12-28 sobre [WIFI-BT.md](WIFI-BT.md), o código em `core/drivers/wifi/` e o log da rodada
+daquela noite (17.558 linhas, varredura e conexão reais). Nada aqui foi testado no aparelho depois da rodada.
+
+## O que a rodada mostrou
+
+- A varredura ouviu 330 redes anunciadas, todas em 2,4 GHz, canais 1 a 11. Nenhuma frequência de 5 GHz
+  aparece, porque o driver nunca pede esses canais.
+- A conexão funcionou e houve tráfego DHCP. Os Ajustes, porém, mostram a rede WPA2 como WEP e IP, máscara e
+  roteador em branco, como já registrado no sétimo teste de [WIFI-BT.md](WIFI-BT.md#sétimo-teste-scsc6-no-ios).
+
+## Por que os Ajustes chamam WPA2 de WEP: causa provável
+
+Três respostas do `hakios.apple80211.c` decidem o que os Ajustes entendem de segurança, e as três são
+frágeis:
+
+1. **AUTH_TYPE (pedido 2)** responde `lower = 1, upper = 8` quando o beacon tem elemento RSN (48), e
+   `upper = 0` quando não tem. O comentário diz "open system, then WPA2 with a passphrase", mas o valor 8
+   nunca foi conferido contra o que o userland 16.5 espera para WPA2-PSK. Se 8 for outro modo, os Ajustes
+   classificam pelo que recebem, não pelo que aconteceu na associação, que funciona.
+2. **O resultado da varredura e da rede atual** (`give_network`) copia `capability` e os elementos do beacon.
+   Se o bit de privacidade (`0x10`) vem ligado e o elemento RSN não chega íntegro aos Ajustes, a leitura
+   clássica de "privacidade sem RSN" é WEP. O driver corta os elementos quando não cabem no espaço que o
+   chamador declarou (`elements_length` vira 0 em vez de truncar), e beacon com muitos elementos pode perder
+   justamente o RSN.
+3. **CAPABILITIES (pedido 12)** anuncia WPA2, mas não anuncia nada de WPA3, PMF nem largura de canal além de
+   20 MHz. Isso não causa o WEP, mas limita o que os Ajustes oferecem.
+
+A associação em si está certa: o `hakios.scsc.c` lê o RSN do beacon, recusa rede protegida por algo anterior
+ao WPA2 e monta o elemento RSN da associação. O erro é de apresentação, não de conexão. A correção é conferir
+os valores de AUTH_TYPE e a entrega dos elementos contra um log de pedidos do userland, um teste só de leitura
+de log, sem mudar a associação.
+
+## IP em branco nos Ajustes
+
+Não é falta de endereço: houve DHCP e tráfego. É falta de serviço: o `configd` não tem serviço para o `en0`
+nesta imagem, e quem pediu o DHCP foi o `net_test` dos trabalhos de inicialização. Os Ajustes leem do
+`configd`, não da interface. A correção é registrar o serviço IPConfiguration para o `en0` na imagem do iOS,
+o que também deve corrigir o proxy HTTP aparecendo como "Manual" sem ninguém configurar, outra leitura de
+estado que o `configd` não tem.
+
+## O que falta para 5 GHz
+
+O chip S620 e o firmware `mx140` são de banda dupla no aparelho de fábrica; o limite é nosso, em três lugares:
+
+1. **Regra regulatória fixa só de 2,4 GHz.** Sem `slsi_reg_database.bin` no `vendor`, o
+   `a50-scsc-country.py --2g4` grava uma regra só, canais 1 a 11 a 20 dBm. Sem regra de 5 GHz, o firmware não
+   transmite nem associa em 5 GHz, mesmo escutando. Falta gravar as regras brasileiras de 5 GHz (canais 36 a
+   64 e 100 a 165, com DFS e limites de potência por faixa) no mesmo formato de 7 octetos, a partir de fonte
+   regulatória conferida, não de memória.
+2. **Varredura e lista de canais só de 2,4 GHz.** `scsc_channels` devolve 11 canais passivos de 2,4 GHz, e os
+   pedidos de varredura montam a lista fixa 2412 a 2462 MHz. Falta incluir os canais de 5 GHz, passivos nos de
+   DFS, e anunciar largura de 40/80 MHz no CHANNELS_INFO, que hoje só anuncia 20 MHz.
+3. **Taxas e capacidades.** O join monta taxas 802.11g e o elemento HT; para 5 GHz com ganho real falta o VHT
+   (802.11ac) no elemento de associação e nas capacidades anunciadas. Sem VHT, 5 GHz funciona em 802.11a/n,
+   mais rápido que 2,4 GHz congestionado, mas longe do teto do chip.
+
+Ordem segura: primeiro só escutar em 5 GHz (varredura passiva, sem regra nova de transmissão), depois regra
+regulatória e associação em canal sem DFS, por último DFS e VHT.
+
+## Outras melhorias, em ordem de valor
+
+- **Endereço de fábrica.** Wi-Fi e Bluetooth usam endereço de diagnóstico; o de fábrica está nos bootargs e no
+  `mac.info`, que só existe em `fw/`. Sem ele, a rede vê outro aparelho a cada imagem e o roteador não reconhece
+  reserva de IP.
+- **Sono e potência.** POWERSAVE (pedido 5) não é respondido; sem ele o rádio fica acordado e o consumo em
+  espera é o do chip ligado. Ligar ao sono do sistema pede cuidado com o watchdog e com a volta.
+- **Roaming e banda.** Sem varredura em segundo plano respondida (BACKGROUND_SCAN, pedido 47) nem preferência
+  de banda, o aparelho fica no ponto de acesso em que entrou, mesmo com sinal fraco. Com 5 GHz, preferência
+  por 5 GHz com volta para 2,4 GHz é o comportamento esperado.
+- **Coexistência com Bluetooth.** Mesmo chip, antenas compartilhadas no desenho de fábrica. Bluetooth no iOS
+  ainda não foi testado; testar Wi-Fi sob carga com busca BLE ao mesmo tempo antes de declarar os dois prontos.
+- **WPA3 e PMF.** A associação só monta WPA2-PSK. Rede só WPA3 não entra; rede mista entra como WPA2. É
+  melhoria posterior a 5 GHz, porque mexe na associação, não só na apresentação.
+
+## Sequência de testes, um por vez
+
+1. Log de pedidos apple80211 durante abrir os Ajustes já conectado: conferir AUTH_TYPE e elementos entregues.
+   Evidência: valores pedidos e respondidos; critério de parar: se AUTH_TYPE já estiver certo, a causa é a
+   entrega dos elementos.
+2. Correção da apresentação e mesmo teste: Ajustes mostram WPA2. Sem mudar associação.
+3. Serviço do `configd` para o `en0`: IP, máscara, roteador e proxy corretos nos Ajustes, Safari abrindo.
+4. Varredura passiva incluindo 5 GHz, imagem `hello`: redes de 5 GHz no log, sem transmitir. Parar se o
+   firmware recusar a lista de canais.
+5. Regra regulatória brasileira de 5 GHz e associação em canal sem DFS pelos Ajustes: conectar, DHCP, página.
+6. Canal DFS e, depois, VHT: velocidade medida contra o mesmo ponto em 2,4 GHz.
+7. Endereço de fábrica, sono do rádio e coexistência com Bluetooth, nessa ordem, cada um com uso longo.
