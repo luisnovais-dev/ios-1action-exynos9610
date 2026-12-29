@@ -370,6 +370,24 @@ crua e entra no laço); com qualquer outro valor salta para `0x40010000` (MAIN).
 retestado**; a espera também registra `word1`/`word3`/`INTSR0` no timeout. Imagem atual:
 `xnu-troika-pm10.img` (SHA-256 `dc875dcadf45e129e54f6df7c3a2514d5ebd433e3baf52dd3cd33def0bffeab8`).
 
+### O que o `BOOT` do CP faz (desmontado no computador, 2026-12-29)
+
+O `BOOT` (7088 bytes, ARM32, offset `0x200` da partição) é um bootloader mínimo:
+
+1. lê `*(u32 *)0x48000000` (visão do CP; `0xF8000000` do AP, início do mapa IPC de 4 MB) e compara com `0xBDBD`
+   (`0x2c4`–`0x2cc`): **igual** → `bl 0xc04`, que monta um quadro `0xABCD` na fila crua, zera os ponteiros e
+   entra no laço de download (`0x2dc` → `0x138c`, nunca salta para o MAIN). É o caminho que eu ativei por engano
+   pondo `0xBDBD` no mapa;
+2. **diferente** (`0x2e8`–`0x300`) → `bl 0x59c` (limpeza de cache/MMU: `0x1908`/`0x193c`) e `blx r0` com
+   `r0 = 0x40010000` (o `MOV r0, #0x40010000` está em `0x468`), isto é, **salta para o MAIN**.
+
+Para o CP mandar `PHONE_START`, portanto, o mapa IPC tem de estar zerado (magic 0) antes do `AP2CP_CFG`.
+
+O MAIN começa em `0x40010000` com vetores (`ldr pc, [pc, #0x7c]`) e uma tabela em `+0x80`; o código é grande
+(44 MB) e não foi analisado a fundo. O pacote do Android manda `INIT_START`/`PIF_INIT_DONE` só **depois** de o
+CP mandar `PHONE_START` (ver `cmd_handler` do vendor: responde `INIT_END`; nada de `PIF_INIT_DONE`). O `PIF_INIT_DONE`
+citado no driver do S9 não existe no driver do troika — não enviar.
+
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
 xnu-troika-pm5.img troika_pm=5 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
