@@ -4247,6 +4247,19 @@ my_glShaderSource(void *context, GLuint shader, GLsizei count, const GLchar *con
 	for (GLsizei i = 0; i < count; i++) {
 		strncat(text, strings[i], lengths != NULL && lengths[i] >= 0 ? (size_t)lengths[i] : strlen(strings[i]));
 	}
+	/*
+	 * A shader an application supplies already says which language it is written in ("#version 100",
+	 * "#version 300 es"): it is compiled as it is, with none of the CoreAnimation rewriting below
+	 * (that rewriting adds the #version and turns the 1.00 spellings into 3.00 ones for shaders that
+	 * have none).
+	 */
+	if (strstr(text, "#version") != NULL) {
+		free((void *)e->sources[shader % 256]);
+		e->sources[shader % 256] = text;
+		glShaderSource(shader, count, strings, lengths);
+		EAGL_LEAVE(e, 0x12a0);
+		return;
+	}
 	/* "#extension" lines must stay ahead of everything that is not the preprocessor's: they move to the top */
 	head = text + size;
 	strcpy(head, parts[0]);
@@ -4377,6 +4390,20 @@ my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
 	return self;
 }
 
+/* The initializers an application calls (EAGL.h): the context is the same one, the sharegroup ignored like -sharegroup. */
+static id
+my_initWithAPI_plain(id self, SEL selector, unsigned long api)
+{
+	return my_initWithAPI(self, selector, api, nil);
+}
+
+static id
+my_initWithAPI_sharegroup(id self, SEL selector, unsigned long api, id sharegroup)
+{
+	(void)sharegroup;
+	return my_initWithAPI(self, selector, api, nil);
+}
+
 static unsigned long
 my_API(id self, SEL selector)
 {
@@ -4384,6 +4411,48 @@ my_API(id self, SEL selector)
 
 	(void)selector;
 	return e ? e->api : 0;
+}
+
+/*
+ * The context the exported gl* functions of OpenGLES.framework work on. CoreAnimation asks the table
+ * of its own context directly (getMacroContextPrivate); an application makes one current with these
+ * two class methods. Ours keeps the same table in the library's current pointer and still lets the
+ * library do what it does (it may be what gl* looks up, or may not; the log says which).
+ */
+static BOOL (*library_setCurrentContext)(id, SEL, id);
+static id (*library_currentContext)(id, SEL);
+
+static BOOL
+my_setCurrentContext(id self, SEL selector, id context)
+{
+	struct eagl *e = context != NULL ? context_of(context) : NULL;
+	BOOL answer = NO;
+
+	if (e != NULL || context == NULL) {
+		current = e;
+	}
+	if (library_setCurrentContext != NULL) {
+		answer = library_setCurrentContext(self, selector, context);
+	}
+	if (!answer) {
+		say("hakios-gl: +setCurrentContext(%p): ours %d, the library says %d\n", context, e != NULL, answer);
+	}
+	return e != NULL ? YES : answer;
+}
+
+static id
+my_currentContext(id self, SEL selector)
+{
+	id answer = library_currentContext != NULL ? library_currentContext(self, selector) : nil;
+	static int said;
+
+	if (answer == nil && current != NULL && current->object != nil) {
+		if (said++ < 8) {
+			say("hakios-gl: +currentContext: the library has none; ours answers\n");
+		}
+		return current->object;
+	}
+	return answer;
 }
 
 /*
@@ -4425,6 +4494,19 @@ my_getMacroContextPrivate(id self, SEL selector)
 
 	(void)selector;
 	return e ? e->table : NULL;
+}
+
+/*
+ * The table of the context this thread made current, for the gl* entry points an application calls
+ * (src/glapp.c, which interposes them over OpenGLES.framework): the same table CoreAnimation gets
+ * from -getMacroContextPrivate. NULL when there is no context.
+ */
+void **
+hakios_gl_current_table(void)
+{
+	struct eagl *e = current;
+
+	return e != NULL ? e->table : NULL;
 }
 
 /* (the types are the method's own: the last three arrive on the stack, where sizes matter) */
@@ -4633,6 +4715,8 @@ install(void)
 		const char *name;
 		IMP ours;
 	} methods[] = {
+		{ "initWithAPI:", (IMP)my_initWithAPI_plain },
+		{ "initWithAPI:sharegroup:", (IMP)my_initWithAPI_sharegroup },
 		{ "initWithAPI:properties:", (IMP)my_initWithAPI },
 		{ "API", (IMP)my_API },
 		{ "sharegroup", (IMP)my_sharegroup },
@@ -4796,6 +4880,23 @@ install(void)
 			method_setImplementation(method, methods[i].ours);
 		}
 		replaced++;
+	}
+	{
+		SEL selectors[2] = { sel_registerName("setCurrentContext:"), sel_registerName("currentContext") };
+		IMP replacements[2] = { (IMP)my_setCurrentContext, (IMP)my_currentContext };
+		IMP *saved[2] = { (IMP *)&library_setCurrentContext, (IMP *)&library_currentContext };
+
+		for (unsigned i = 0; i < 2; i++) {
+			Method method = class_getClassMethod(class, selectors[i]);
+
+			if (method == NULL) {
+				say("hakios-gl: EAGLContext has no +%s\n", i == 0 ? "setCurrentContext:" : "currentContext");
+				continue;
+			}
+			*saved[i] = method_getImplementation(method);
+			method_setImplementation(method, replacements[i]);
+			say("hakios-gl: +[EAGLContext %s] replaced\n", i == 0 ? "setCurrentContext:" : "currentContext");
+		}
 	}
 	say("hakios-gl: %u of %zu methods of EAGLContext are ours; OpenGL ES by %s\n", replaced,
 	    sizeof(methods) / sizeof(methods[0]), hakios_gl_library());
