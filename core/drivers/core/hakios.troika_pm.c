@@ -335,6 +335,12 @@ cp_start(vm_offset_t mem)
 	CP_RD(mbox, 0x88) = 1u << 1 | 1u << 5 | 1u << 14 | 1u << 27;
 	__asm__ volatile ("dsb sy" ::: "memory");
 	say("cp: stage 3: mailbox cleared; AP state word %#x\n", CP_RD(mbox, 0x88));
+	/* as shmem_dload_start does when BOOT arrives: the 4 MB IPC map is cleared and gets the boot magic. */
+	for (uint32_t k = 0; k < (0x400000 / 4); k++)
+		*(volatile uint32_t *)(mem + 0x8000000 + 4 * k) = 0;
+	*(volatile uint32_t *)(mem + 0x8000000) = 0xbdbd;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("cp: stage 3: IPC map cleared, boot magic %#x\n", *(volatile uint32_t *)(mem + 0x8000000));
 	say("cp: stage 3: AP2CP_CFG before %#x; writing 1\n", CP_RD(cfg, 0));
 	CP_RD(cfg, 0) = 1;
 	__asm__ volatile ("dsb sy" ::: "memory");
@@ -354,6 +360,9 @@ cp_start(vm_offset_t mem)
 	for (uint32_t i = 0; i < 15000; i++) {
 		msg = CP_RD(mbox, 0x84);
 		pending = CP_RD(mbox, 0x14) & 0xffff0000u;
+		if ((i == 0 || i % 2000 == 0) && msg != 0)
+			say("cp: stage 3: waiting: word1 %#x word3 %#x INTSR0 %#x\n", msg, CP_RD(mbox, 0x8c),
+			    CP_RD(mbox, 0x14));
 		if ((msg & 0xc0) == 0xc0) {
 			uint32_t cmd = msg & 0x3f;
 
@@ -384,6 +393,9 @@ cp_start(vm_offset_t mem)
 			CP_RD(mbox, 0x0c) = pending;
 		IOSleep(1);
 	}
+	say("cp: stage 3: timeout: word1 %#x word3 %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x\n", CP_RD(mbox, 0x84),
+	    CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), CP_RD(mbox, 0x80), CP_RD(mbox, 0x84), CP_RD(mbox, 0x88),
+	    CP_RD(mbox, 0x8c));
 	say("cp: stage 3: no PHONE_START (0xC8) in 15 s; CP not on the link\n");
 }
 

@@ -360,10 +360,14 @@ foi aceita de novo (`SECURE CHECK 0`) e `AP2CP_CFG` passou de 0 para 1; **o CP f
 (status 1)**, ou seja, o bootloader dele rodou, mas **não veio `PHONE_START` em 15 s** (log:
 [2026-12-29-cp3-console.log](logs/2026-12-29-cp3-console.log)). O run voltou ao fastboot.
 
-**Hipótese e correção pendente:** faltava preparar o mailbox como `sh333ap_on` faz antes de `AP2CP_CFG` — limpar
+**Correções pendentes de reteste:** faltava preparar o mailbox como `sh333ap_on` faz antes de `AP2CP_CFG` — limpar
 as 64 palavras e escrever a palavra de estado do AP (status 1, PDA active, sys_rev 0, dual SIM 1, LCD on =
-`0x08004022`). Isso já está no código (`troika_pm=10`), compilado, **ainda não retestado**. Se continuar sem
-`PHONE_START`, investigar se o bootloader do CP espera o handshake do mapa IPC/`BDBD` ou outro estado.
+`0x08004022`) — e, como `shmem_dload_start` faz quando o BOOT chega, zerar o mapa IPC de 4 MB e pôr o magic de
+boot `0xBDBD` em `0xF8000000` antes de soltar o CP. Isso já está no código (`troika_pm=10`), compilado, **ainda
+não retestado**. A espera agora também registra `word1`/`word3`/`INTSR0` no timeout, para ver se o CP escreve
+algo no mailbox e não é reconhecido como comando. Se continuar sem `PHONE_START`, investigar o handshake do
+bootloader/`raw queue`. Imagem atual: `xnu-troika-pm10.img` (SHA-256
+`04a3f98bb9646d8e247eb8486b567b626bd098671194a56e5a3a0c8125b07406`).
 
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
