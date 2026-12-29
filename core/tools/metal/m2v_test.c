@@ -20,6 +20,9 @@
  *
  * Exit status 0 when everything ran and every number is the CPU's.
  */
+#include <execinfo.h>
+#include <signal.h>
+#include <unistd.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -325,6 +328,24 @@ triangle(NmbDevice *device, NmbLibrary *library, NmbQueue *queue, const char *pp
 	nmb_function_release(fragment);
 }
 
+/* a run that hangs or crashes says where: the stack of the main thread, then the next job of rc.jobs runs */
+static void
+where(int sig)
+{
+	void *frames[64];
+	int n = backtrace(frames, 64);
+	static const char hang[] = "FAIL  m2v_test: still running after 40 s; the stack:\n";
+	static const char crash[] = "FAIL  m2v_test: crashed; the stack:\n";
+
+	if (sig == SIGALRM) {
+		write(STDOUT_FILENO, hang, sizeof(hang) - 1);
+	} else {
+		write(STDOUT_FILENO, crash, sizeof(crash) - 1);
+	}
+	backtrace_symbols_fd(frames, n, STDOUT_FILENO);
+	_exit(3);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -335,6 +356,12 @@ main(int argc, char **argv)
 	void *bytes;
 
 	setvbuf(stdout, NULL, _IOLBF, 0);       /* a line at a time: a run that hangs still says how far it got */
+	signal(SIGALRM, where);
+	signal(SIGSEGV, where);
+	signal(SIGBUS, where);
+	signal(SIGABRT, where);
+	alarm(40);
+	printf("      m2v_test: start\n");
 	if (argc < 4) {
 		fprintf(stderr, "usage: %s ICD CACHE METALLIB [PPM]\n", argv[0]);
 		return 2;
