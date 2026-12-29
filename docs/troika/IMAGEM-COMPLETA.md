@@ -68,3 +68,7 @@ imagem. Tudo vai no ramdisk: a `system_b` não muda.
 boot depois de uma mudança), o System Check na tela inicial, o IPA Installer instalado e aberto. **Não conferido:**
 instalar um IPA (por URL ou pelo Arquivos) e abrir o app instalado; o envio de IPAs pelo computador não foi ligado
 (sem `apps_token=`).
+
+**Gravado no `boot_b`** (2026-12-28): `vbmeta_b` e depois a imagem de 64 MB (SHA-256 `7279fef5…`), as duas com `OKAY`. No boot
+pela partição: `memory 3594 MB`, `/private/var` de `userdata`, "175 in /Applications, as at the last rescan: nothing to
+do" e o IPA Installer registrado.
