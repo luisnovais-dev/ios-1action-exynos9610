@@ -152,9 +152,35 @@ Uma execução de cada, de poucos minutos. No iOS os A53 quase não saíram de 1
 com 2 núcleos passou em 2600 porque só fazia contas inteiras; não vale como prova para o sistema. Não se sabe se a
 queda é só do clock acima de 2314 (a imagem que passou também mudou o tempo de espera da tensão).
 
+### Por que os quadros por segundo não sobem
+
+Os logs de 2026-12-28 apontam **dois limitantes ao mesmo tempo**, e não um: o tempo de GPU por quadro e o da thread de
+desenho. A comparação abaixo é entre os segundos com pelo menos um quadro (`fps: cpu`), usando a mediana:
+
+| Log | GPU por quadro | Thread de desenho |
+|---|---|---|
+| [CPU hoje](logs/2026-12-28-cpu-ios-hoje.log) | 30,4 ms | 27,4 ms |
+| [CPU governador 2314](logs/2026-12-28-cpu-gov-ios-2314.log) | 30,3 ms | 20,3 ms |
+| [GPU 338 MHz](logs/2026-12-28-ios-dvfs338-usb.log) | 32,1 ms | 31,3 ms |
+| [GPU 1053 MHz](logs/2026-12-28-ios-dvfs1053-usb.log) | 13,6 ms | 33,0 ms |
+
+Nos testes de CPU, a GPU ficou em `mali_gov=1` sem `mali_gov_max`, isto é, no teto padrão de 338 MHz: quando a thread de
+desenho caiu, a GPU continuou levando cerca de 30 ms por quadro e virou o limitante. Nos testes de GPU, o
+`mali_gov_max=1053` baixou a GPU para 13,6 ms, mas a CPU ficou nos clocks do boot (sem `troika_cpu=4`) e a thread de
+desenho levou 33 ms. **Nenhum teste teve os dois rápidos ao mesmo tempo.** Os quadros/s das tabelas acima e de
+[GPU-RESULTADOS.md](GPU-RESULTADOS.md) quase não mudaram nesses testes.
+
+Hipótese, ainda **não testada no aparelho**: os quadros/s só sobem com o governador de CPU e o de GPU juntos, por
+exemplo `troika_cpu=4 troika_pm_write=1 mali_gov=1 mali_gov_max=1053 mali_uv_most=950000`, com o mesmo roteiro de toques
+e `fps_log=1`. Se mesmo assim não subirem, o limitante seguinte estará fora desses dois tempos (espera de troca, timer do
+CoreAnimation ou outra thread).
+
 ## O que falta
 
 - Uso longo do clock por carga (só minutos até aqui) e torná-lo padrão.
 - Medir bateria e temperatura em uso longo a 1898 / 1638.
-- Saber por que os quadros por segundo não sobem com a CPU mais rápida e por que há carga com a tela apagada.
-- 8º núcleo; prender a thread de desenho aos A73.
+- Testar os governadores de CPU e GPU juntos (a hipótese acima) e ver se os quadros/s sobem; depois, prender a thread de
+  desenho aos A73 e testar `fb_rt=1`. `fb_cpu=N` e `fb_rt=1` já existem no framebuffer (`MiniIOMobileFramebuffer.cpp`),
+  mas nenhum dos dois foi testado no troika: `fb_cpu` prende a thread de swaps do `backboardd` ao CPU lógico N (no
+  troika, 0 a 3 são os A73), e `fb_rt=1` a deixa em tempo real. Saber por que há carga com a tela apagada.
+- 8º núcleo.
