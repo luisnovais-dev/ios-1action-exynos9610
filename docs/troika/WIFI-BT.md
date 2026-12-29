@@ -238,6 +238,9 @@ teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
   antes do timing e da lista de canais, na ordem de `slsi_mlme_add_scan()`/`slsi_set_scan_params()` do kernel público
   da Samsung (só para conferir o formato). Antes o `scsc_scan` só anotava o tamanho do nome; redes ocultas ficam
   alcançáveis pelo pedido dirigido. Sem teste no aparelho.
+- **PEDIDO DE VARREDURA mais novo/validado** (`26107d8`): `set_scan` aceita `req_len` maior que a estrutura de
+  16.5 (lê só o começo, como no `ios-hyper`) e devolve `EINVAL` para `ssid_length`, `channel_count` ou `name_count`
+  fora dos limites em vez de ignorar silenciosamente. Sem teste no aparelho.
 - **Respostas que faltavam** (`2845d37`): `COUNTRY_CODE` (51) é guardado e devolvido (inspirado no overlay do
   `xiongnemo/hakios-alioth`; o país do rádio continua o de `scsc_country.bin`); `RSSI_BOUNDS` (106) responde
   `1, -95, -20, -85` (adaptado de `ios-sapphire` 0297 e da nota do `scion-kernel`); antes ambos eram recusados e o
