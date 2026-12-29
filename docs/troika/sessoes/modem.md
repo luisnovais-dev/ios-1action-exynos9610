@@ -20,13 +20,15 @@ zerados: o ABL não liga o CP nem escreve `AP2CP_CFG`.
 
 ## Próximos passos
 
-1. **Teste 1b (só leitura)**: ler 4 KiB em `0xF0000000` e conferir se o ABL deixou `TOC` em `+0` e `MEM` em
-   `+0x2A0`; se der falha de barramento, a memória está protegida. Ver [MODEM.md](../MODEM.md).
-2. **Etapa 2**: desenhar a carga (TOC/CRC com cauda, `NV_NORM`/`NV_PROT`, PMU/SMC do 9610, mundo seguro) e
+1. **Teste 1b (só leitura)**: já implementado como `troika_pm=6`; lê 4 KiB em `0xF0000000` para ver se o ABL
+   deixou `TOC` em `+0` e `MEM` em `+0x2A0`; falta rodar. Ver [MODEM.md](../MODEM.md).
+2. **Teste 2a (só leitura)**: já implementado como `troika_pm=7`; lê o TOC da partição `modem` pelo UFS (precisa
+   de `ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=... ufs_native_ro=1`); falta rodar.
+3. **Etapa 2**: desenhar a carga (TOC/CRC com cauda, `NV_NORM`/`NV_PROT`, PMU/SMC do 9610, mundo seguro) e
    então implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
    EXYNOS de 12 bytes, canais do DTS) e adaptar do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610,
    `modem_a`/`modem_b`, TOC com `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI.
-3. Depois: rede/registro, dados (`pdp_ip0`), daemon no `configd` e barras; SMS, chamadas e CommCenter só
+4. Depois: rede/registro, dados (`pdp_ip0`), daemon no `configd` e barras; SMS, chamadas e CommCenter só
    depois de dados, e com decisão do mantenedor.
 
 ## Atenção

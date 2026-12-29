@@ -13,6 +13,8 @@
  *              no AP2CP_CFG, no CP memory, no ACPM.
  * troika_pm=6  the CP's first page (stage 1b): reads the TOC magic at 0xF0000000 and the MEM table at +0x2A0;
  *              no writes, no SMC, no AP2CP_CFG.
+ * troika_pm=7  the modem partition's TOC (stage 2a): after UFS is up, reads 4 KiB of modem_a/b (read only),
+ *              parses the TOC and the MEM table; no writes, no CP memory, no SMC, no AP2CP_CFG.
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -24,6 +26,7 @@
 #include <pexpert/pexpert.h>
 #include <stdarg.h>
 #include <kern/clock.h>
+#include <kern/thread.h>
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
 #include <sys/errno.h>
@@ -35,8 +38,74 @@ void hakios_troika_pm_start(void);
 int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
 extern void hakios_acpm_troika_fvp(void);
 extern int hakios_acpm_fvp_attached(void);
+extern int hakios_ufs_read_partition(const char *name, uint64_t offset, uint8_t *dst, uint64_t len, uint64_t *bytes);
+extern void IOSleep(unsigned int milliseconds);
+static int say(const char *format, ...) __printflike(1, 2);
 #define FVP_ATTACH      (1u << 25 | 2u << 26)   /* the firmware's "attach plugin 2" */
 #define CP_RD(base, off)	(*(volatile uint32_t *)((base) + (off)))
+
+static uint32_t
+cp_rd32le(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* docs/troika/MODEM.md, stage 2a: read the modem partition's TOC, after UFS init; no writes. */
+static void
+cp_ufs_thread(__unused void *arg, __unused wait_result_t wr)
+{
+	static uint8_t head[0x1000];
+	uint64_t part = 0, boot = 0;
+	int e;
+
+	IOSleep(2500);
+	e = hakios_ufs_read_partition("modem", 0, head, sizeof(head), &part);
+	if (e != 0) {
+		say("cp: stage 2a: modem partition not read (%d); needs ufs_native=4 ufs_native_soc=exynos9610 "
+		    "and the device's ref_fnv\n", e);
+		return;
+	}
+	say("cp: stage 2a (TOC of modem_a/b, read only): partition %llu bytes, first 4 KiB read\n", part);
+	if (head[0] != 'T' || head[1] != 'O' || head[2] != 'C' || head[3] != 0) {
+		say("cp: stage 2a: no TOC magic at 0 (bytes %02x %02x %02x %02x)\n", head[0], head[1], head[2], head[3]);
+		return;
+	}
+	for (uint32_t i = 0; i < 6; i++) {
+		const uint8_t *en = head + 0x20 + 32 * i;
+		char name[13];
+		uint32_t off, addr, size, crc, num;
+
+		if (en[0] == 0)
+			break;
+		for (uint32_t j = 0; j < 12; j++)
+			name[j] = en[j] >= 0x20 && en[j] < 0x7f ? en[j] : '.';
+		name[12] = 0;
+		off = cp_rd32le(en + 0x0c);
+		addr = cp_rd32le(en + 0x10);
+		size = cp_rd32le(en + 0x14);
+		crc = cp_rd32le(en + 0x18);
+		num = cp_rd32le(en + 0x1c);
+		say("cp: TOC[%u] %-12s off %#x addr %#x size %#x crc %#x number %u\n", i, name, off, addr, size, crc, num);
+		if (name[0] == 'B' && name[1] == 'O' && name[2] == 'O' && name[3] == 'T')
+			boot = off;
+	}
+	if (boot != 0 && boot + 0xa0 + 16 + 12 * 5 <= sizeof(head)) {
+		uint32_t tag = cp_rd32le(head + boot + 0xa0);
+		uint32_t dram = cp_rd32le(head + boot + 0xa4);
+		uint32_t ext = cp_rd32le(head + boot + 0xa8);
+		uint32_t count = cp_rd32le(head + boot + 0xac);
+		say("cp: MEM at %#llx: tag %#x (MEM is 0x4d454d00), dram %#x, ext %#x, count %u\n",
+		    boot + 0xa0, tag, dram, ext, count);
+		for (uint32_t i = 0; i < count && i < 5; i++) {
+			uint32_t t = cp_rd32le(head + boot + 0xb0 + 12 * i);
+			uint32_t a = cp_rd32le(head + boot + 0xb4 + 12 * i);
+			uint32_t s = cp_rd32le(head + boot + 0xb8 + 12 * i);
+
+			say("cp: MEM[%u] tag %#x addr %#x size %#x\n", i, t, a, s);
+		}
+	}
+	say("cp: stage 2a done: read only; no writes, no CP memory, no SMC, no AP2CP_CFG\n");
+}
 
 #define LEVELS_MOST     32
 #define BUCK_BASE_UV    300000          /* S2MPU09 buck output: assumed 300 mV + 6.25 mV a step (the A50's); */
@@ -254,6 +323,16 @@ hakios_troika_pm_start(void)
 		else
 			say("cp: the CP's first page is neither TOC/MEM nor zero\n");
 		say("cp: stage 1b done: read only; no SMC, no AP2CP_CFG\n");
+		return;
+	}
+	if (level == 7) {
+		thread_t thread;
+
+		say("cp: stage 2a (TOC read via UFS) starts after UFS init; no writes\n");
+		if (kernel_thread_start(cp_ufs_thread, NULL, &thread) == KERN_SUCCESS)
+			thread_deallocate(thread);
+		else
+			say("cp: stage 2a: could not start the UFS probe thread\n");
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");

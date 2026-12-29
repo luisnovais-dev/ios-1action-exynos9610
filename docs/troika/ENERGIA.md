@@ -32,6 +32,7 @@ bucks (0x1D, 0x1B, 0x21), o passo de 300 mV + 6,25 mV e os endereços das CMUs d
 | `troika_pm=4` | o nível 2, mais o plugin `fvp` copiado para a SRAM e anexado, e os três `GET` de DVFS ([FVP.md](FVP.md)). Sem leitura da CMU |
 | `troika_pm=5` | **olhar o CP** (etapa 1 de [MODEM.md](MODEM.md)): lê PMU (`0x11860000`) e mailbox (`0x11920000`); nada escrito, sem SMC, sem `AP2CP_CFG`, sem memória do CP |
 | `troika_pm=6` | **primeira página do CP** (etapa 1b de [MODEM.md](MODEM.md)): lê `TOC` em `0xF0000000` e `MEM` em `+0x2A0`, só leitura |
+| `troika_pm=7` | **TOC da partição `modem`** (etapa 2a de [MODEM.md](MODEM.md)): lê 4 KiB pelo UFS e mostra TOC/`MEM`; precisa de `ufs_native=4` e `ufs_native_ref_fnv`, só leitura |
 | `troika_pm_write=1` | desligado por padrão. Só destrava pedidos de **outros** drivers, dentro dos limites abaixo |
 
 ### Escritas

@@ -251,6 +251,11 @@ O **teste 1b** (outra execução, só leitura) está implementado como `troika_p
 `dram`/`ext`/`count` em `+0x2A4..+0x2AC`; não despeja a memória. Se der falha de barramento, a memória está
 protegida e o assunto volta para o desenho do boot. Ainda não foi rodado.
 
+O **teste 2a** está implementado como `troika_pm=7`: depois que o UFS sobe, uma thread lê os primeiros 4 KiB da
+partição `modem` (o `hakios_ufs_read_partition` tenta `modem`, `modem_a`, `modem_b`; só leitura) e registra o TOC
+e a tabela `MEM` (sem despejar o firmware). Precisa de `ufs_native=4 ufs_native_soc=exynos9610
+ufs_native_ref_fnv=<valor local, nunca no git> ufs_native_ro=1`. Ainda não foi rodado.
+
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
 xnu-troika-pm5.img troika_pm=5 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
