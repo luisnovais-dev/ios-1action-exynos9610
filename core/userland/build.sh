@@ -195,8 +195,8 @@ INJECT=${INJECT-"/redwood/lib/libhakios.dylib backboardd containermanagerd conta
 /redwood/lib/libhakios.media.dylib mediaserverd
 /redwood/lib/libhakios.app.dylib Sileo MobileNotes
 /redwood/lib/libhakios.tweaks.dylib Preferences
-/redwood/lib/libhakios.gl.dylib /Applications/ /private/var/containers/Bundle/Application/
-/redwood/lib/libhakios.glapp.dylib /Applications/ /private/var/containers/Bundle/Application/"}
+/redwood/lib/libhakios.gl.dylib /Applications/ /private/var/containers/Bundle/Application/ /var/containers/Bundle/Application/
+/redwood/lib/libhakios.glapp.dylib /Applications/ /private/var/containers/Bundle/Application/ /var/containers/Bundle/Application/"}
 [ -n "$BT" ] && INJECT="$INJECT
 /redwood/lib/libhakios.bluetool.dylib BlueTool"
 mkdir -p obj

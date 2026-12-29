@@ -214,12 +214,18 @@ A biblioteca de GL do port chega agora a **todo aplicativo**, inclusive os insta
   `etc/inject.conf`. O `libhakios.gl.dylib` continua a ser carregada pelo `backboardd` por `dlopen`.
 - `src/eagl.c` substitui também `initWithAPI:`, `initWithAPI:sharegroup:`, `+setCurrentContext:` e `+currentContext:`.
   `renderbufferStorage:fromDrawable:` usa `bounds x contentsScale` (ou a tela, quando o GLKit pergunta antes do layout)
-  e as três formas de `presentRenderbuffer:` respondem sim. Shaders que já trazem `#version` passam sem o preamble do
+  e as três formas de `presentRenderbuffer:` copiam o renderbuffer para uma de três IOSurfaces (pela GPU, ou lendo de
+  volta) e a põem como `contents` da camada. **Só compila:** ainda não foi visto na tela. `gldrawflip=0` inverte a
+  ordem das linhas. Shaders que já trazem `#version` passam sem o preamble do
   CoreAnimation; ES1 usa OSMesa.
 - `src/glapp.c`, gerado por `userland/mkglapp.py`, interpõe as 455 funções `gl*` exportadas pelo OpenGLES.framework
   (`+libhakios.glapp.dylib`) para a tabela do contexto atual (`hakios_gl_current_table`).
 - `hakios_gl_destroy` deixou de chamar `OSMesaDestroyContext`: o CoreImage libera o `EAGLContext` numa thread do
   libdispatch e o `OSMesaDestroyContext` estourava dentro do Panfrost; o contexto fica até o fim do processo.
+
+Os PASS de `es*.screen` abaixo vieram da leitura do renderbuffer, com a imagem 13, na qual nada chegava à tela. São 84
+testes registrados e 80 rodados. O job de teste `clean_gpucheck` e a injeção no System Check não estão no repositório.
+Cada `EAGLContext` liberado deixa o contexto do Mesa vivo até o fim do processo (vazamento, sem correção).
 
 No System Check de 2026-12-29 (aba GPU, `/var` limpo, imagem local de teste): **60 passaram, 8 falharam, 11 pulados,
 1 travou** em 80 testes; o crash é `scenekit.gles2`, dentro do SceneKit. Resultados completos em
