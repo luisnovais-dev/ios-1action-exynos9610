@@ -247,7 +247,8 @@ teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
   `wifid` repetia o 51.
 - **Piso de ruído e SNR** (`9e5bb4b`): os resultados de rede levam `noise_known=1`, piso de -95 dBm e SNR =
   RSSI − piso, como fazem o `ios-hyper` e o overlay do alioth; sem isso o iOS 16.5 podia ficar com uma barra só de
-  sinal. Sem teste no aparelho.
+  sinal. O pedido 17 (`NOISE`) passou a ser respondido no mesmo formato do 16 (`RSSI`), com o mesmo piso de
+  `-95 dBm`, para o `wifid` que perguntar o ruído. Sem teste no aparelho.
 - **Evento 39 (`RSSI_CHANGED`)** (`3575c01`): no link-up é postado o evento 39 com RSSI, RSSI por
   núcleo, SNR e ruído (layout de 0xb4 bytes do overlay do alioth), que é de onde o `wifid` tira as barras do Wi-Fi na
   barra de status. Fica ligado por padrão (`wifi_rssi_event=0` desliga), é enviado no link-up e repetido a cada 5 s
