@@ -24,7 +24,8 @@ zerados: o ABL não liga o CP nem escreve `AP2CP_CFG`. A etapa 1b (`troika_pm=6`
 1. **Teste 2a (só leitura)**: já implementado como `troika_pm=7`; lê o TOC da partição `modem` pelo UFS (precisa
    de `ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=... ufs_native_ro=1`); falta rodar.
 2. **Confirmar MAIN/VSS/NV em `0xF0000000`** e desenhar a carga (TOC/CRC com cauda, `NV_NORM`/`NV_PROT`, PMU/SMC
-   do 9610, mundo seguro).
+   do 9610, mundo seguro). O teste 1c (`troika_pm=8`) já lê uma página em TOC/BOOT/MAIN/NV/VSS e mostra o que
+   está não-zero; falta rodar.
 3. **Etapa 2**: desenhar a carga (TOC/CRC com cauda, `NV_NORM`/`NV_PROT`, PMU/SMC do 9610, mundo seguro) e
    então implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
    EXYNOS de 12 bytes, canais do DTS) e adaptar do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610,

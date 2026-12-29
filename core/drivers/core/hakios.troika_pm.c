@@ -15,6 +15,8 @@
  *              no writes, no SMC, no AP2CP_CFG.
  * troika_pm=7  the modem partition's TOC (stage 2a): after UFS is up, reads 4 KiB of modem_a/b (read only),
  *              parses the TOC and the MEM table; no writes, no CP memory, no SMC, no AP2CP_CFG.
+ * troika_pm=8  what the ABL left in the CP's memory: reads one page at TOC, BOOT, MAIN, NV_NORM, NV_PROT and
+ *              VSS's offsets, counts nonzero words and logs only the first words; no writes, no SMC.
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -333,6 +335,29 @@ hakios_troika_pm_start(void)
 			thread_deallocate(thread);
 		else
 			say("cp: stage 2a: could not start the UFS probe thread\n");
+		return;
+	}
+	if (level == 8) {
+		static const struct { uint32_t off; const char *name; } areas[] = {
+			{ 0x0, "TOC" }, { 0x200, "BOOT" }, { 0x10000, "MAIN" },
+			{ 0x7300000, "NV_NORM" }, { 0x7380000, "NV_PROT" }, { 0x7900000, "VSS" },
+		};
+
+		say("cp: stage 1c (CP memory pages, read only): 0xF0000000 + offsets\n");
+		for (uint32_t i = 0; i < sizeof(areas) / sizeof(areas[0]); i++) {
+			vm_offset_t p = ml_io_map(0xF0000000ULL + areas[i].off, 0x1000);
+			uint32_t nz = 0;
+
+			if (p == 0) {
+				say("cp: %s at %#llx: not mapped\n", areas[i].name, 0xF0000000ULL + areas[i].off);
+				continue;
+			}
+			for (uint32_t w = 0; w < 1024; w++)
+				nz += CP_RD(p, 4 * w) != 0;
+			say("cp: %-8s at %#llx: first %#x %#x %#x %#x, nonzero words %u/1024\n", areas[i].name,
+			    0xF0000000ULL + areas[i].off, CP_RD(p, 0), CP_RD(p, 4), CP_RD(p, 8), CP_RD(p, 12), nz);
+		}
+		say("cp: stage 1c done: read only; no writes, no SMC, no AP2CP_CFG\n");
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");

@@ -274,6 +274,11 @@ partição `modem` (o `hakios_ufs_read_partition` tenta `modem`, `modem_a`, `mod
 e a tabela `MEM` (sem despejar o firmware). Precisa de `ufs_native=4 ufs_native_soc=exynos9610
 ufs_native_ref_fnv=<valor local, nunca no git> ufs_native_ro=1`. Ainda não foi rodado.
 
+O **teste 1c** está implementado como `troika_pm=8`: lê uma página em cada offset de interesse da memória do CP
+(`TOC` em 0, `BOOT` em `0x200`, `MAIN` em `0x10000`, `NV_NORM` em `0x7300000`, `NV_PROT` em `0x7380000`, `VSS`
+em `0x7900000`), conta palavras não-zero e registra só as primeiras palavras; nada escrito, sem SMC. Ainda não foi
+rodado.
+
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
 xnu-troika-pm5.img troika_pm=5 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
