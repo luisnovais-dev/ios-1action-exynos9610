@@ -1,7 +1,8 @@
 # Modem (chamadas, SMS, dados)
 
-Estado em 2026-12-29: **estudo inicial; etapas 1 e 1b executadas no aparelho (só leitura): o CP está
-desligado/com o domínio nunca ligado, mas o ABL deixa TOC/MEM em `0xF0000000`**. Este documento junta o que se sabe para começar. O branch do tópico é
+Estado em 2026-12-29: **estudo inicial; etapas 1, 1b e 1c executadas no aparelho (só leitura): o CP está
+desligado/com o domínio nunca ligado; o ABL deixa TOC/BOOT em `0xF0000000`, mas MAIN/VSS/NV estão em
+`0xffffffff`**. Este documento junta o que se sabe para começar. O branch do tópico é
 `claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
 
@@ -276,8 +277,26 @@ ufs_native_ref_fnv=<valor local, nunca no git> ufs_native_ro=1`. Ainda não foi 
 
 O **teste 1c** está implementado como `troika_pm=8`: lê uma página em cada offset de interesse da memória do CP
 (`TOC` em 0, `BOOT` em `0x200`, `MAIN` em `0x10000`, `NV_NORM` em `0x7300000`, `NV_PROT` em `0x7380000`, `VSS`
-em `0x7900000`), conta palavras não-zero e registra só as primeiras palavras; nada escrito, sem SMC. Ainda não foi
-rodado.
+em `0x7900000`), conta palavras não-zero e registra só as primeiras palavras; nada escrito, sem SMC.
+
+**Resultado do teste 1c (visto no aparelho):** imagem `xnu-troika-pm8.img` (SHA-256
+`d4f34040d1b815392b25aa2e4024eeed0713dc7e99552e61bd9bb5b992fcf368`), `fastboot boot`, com
+`troika_pm=8 usb_gadget=5 restart_to=fastboot` (log:
+[2026-12-29-cp1c-console.log](logs/2026-12-29-cp1c-console.log)):
+
+| Região | Primeiras palavras | Palavras não-zero |
+|---|---|---|
+| `TOC` `0xF0000000` | `0x00434f54 0 0 0` | 895/1024 |
+| `BOOT` `0xF0000200` | `0xea000033 0xe59ff1b8 0xe59ff1b8 0xe59ff1b8` (código ARM) | 992/1024 |
+| `MAIN` `0xF0010000` | `0xffffffff …` | 1024/1024 (tudo `0xffffffff`) |
+| `NV_NORM` `0xF7300000` | `0xffffffff …` | 1024/1024 (tudo `0xffffffff`) |
+| `NV_PROT` `0xF7380000` | `0xffffffff …` | 1024/1024 (tudo `0xffffffff`) |
+| `VSS` `0xF7900000` | `0xffffffff …` | 1024/1024 (tudo `0xffffffff`) |
+
+**Visto:** o ABL pré-carrega só **TOC + BOOT** em `0xF0000000`; MAIN, NV_NORM, NV_PROT e VSS estão em
+`0xffffffff` (não carregados). Juntando com a etapa 1 (CP desligado), a etapa 2 precisa carregar MAIN/VSS/NV a
+partir da partição `modem` e ligar o CP; o TOC/MEM já está na memória para a carga. **Próximo:** o teste 2a (TOC
+pelo UFS) e o desenho da carga.
 
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o

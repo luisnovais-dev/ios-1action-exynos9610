@@ -47,7 +47,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Clock da CPU por carga (`troika_cpu=4`) | visto no iOS até 2314/1950, poucos minutos ([CPU.md](CPU.md)) |
 | 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB) e o iOS chegou à tela inicial com ele (3602 MiB, uns 7 min); uso longo e GPU não testados ([RAM.md](RAM.md)) |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
-| Modem | última etapa; estudo e etapas 1/1b só-leitura feitos ([MODEM.md](MODEM.md)): o ABL deixa o CP desligado (`RESET_SEQUENCER_STATUS=0`), mailbox zerado, mas deixa TOC/`MEM` em `0xF0000000`; nada de rede ainda |
+| Modem | última etapa; estudo e etapas 1/1b/1c só-leitura feitos ([MODEM.md](MODEM.md)): o ABL deixa o CP desligado (`RESET_SEQUENCER_STATUS=0`), mailbox zerado, TOC/`MEM`/BOOT em `0xF0000000`, mas MAIN/VSS/NV em `0xffffffff`; nada de rede ainda |
 | Margens da tela | o furo da câmera cobre o relógio |
 
 Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/2026-12-28-ios6-gpu-usb.log),
