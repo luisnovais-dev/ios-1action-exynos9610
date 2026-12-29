@@ -353,3 +353,7 @@ Visto no aparelho (SHA-256 `67c7151bfef4c8dab7280814aeeb3d774fb4ad668ec6cbe70320
   (-1009). **A rodada misturou falta de rede com a loja.**
 - Depois de conectado, o `AppStore` registrou duas vezes `Failed to generate Anisette (type: 2) headers, error
   -45061`. É a camada em que o S9+ parou. Que ela seja a causa do LOADING ainda não está provado.
+
+Reaberta a App Store com o Wi-Fi já conectado (07:19:45): o mesmo erro -45061 de Anisette logo na abertura e
+nenhum pedido de conteúdo registrado em cerca de 2 minutos. O `adid` é iniciado quando o Anisette é pedido; o
+`os_log` dele não está ligado. O `akd` falhou a buscar o bag dele antes de o Wi-Fi conectar (-1001).
