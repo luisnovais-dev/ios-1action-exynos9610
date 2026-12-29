@@ -89,4 +89,5 @@ RAM** (`fastboot boot`) ficou de pé por 3 min, com o SpringBoard no ar
 ([log](logs/2026-12-29-completa6-ram-usb.log)). **A causa não se sabe.**
 
 Ao voltar para a `completa-3` (`7279fef5…`), a primeira gravação foi recusada (`validation image failed`) e a
-segunda deu `OKAY`. O início dela pela partição ainda não foi conferido depois disso.
+segunda deu `OKAY`. Depois de reiniciar, a `completa-3` **ligou normal pela partição** (relato do mantenedor). O
+bootloop é, portanto, da `completa-6` iniciada pelo `boot_b`, não do início pela partição em geral.
