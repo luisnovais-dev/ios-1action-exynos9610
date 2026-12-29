@@ -483,3 +483,34 @@ Para login, catálogo e download, falta, na ordem:
 Para aplicativo protegido, nada muda: continua exigindo autorização de outro aparelho, que o escopo
 exclui. O caminho deste fork para catálogo e download termina aqui sem precisar dela; o do iAuth para
 aplicativo protegido também depende dela, e nenhum dos dois a dispensa.
+
+## O gancho nunca foi chamado: a rodada de 2026-12-29, 08:02
+
+Visto no aparelho: `AKAnisetteProvisioningController` foi substituído em `appstored`, `AppStore`,
+`amsaccountsd` e `akd` (log `hakios-anisette: ... replaced`), mas **nenhuma das duas substituições foi
+chamada** — zero linhas de "provisioning: starting" ou "answered in-process". O `AppStore` continuou
+com o mesmo erro de antes, `AMSAnisette: Failed to generate Anisette (type: 2) headers. error =
+-45061`.
+
+**Leitura:** "type: 2" é o Anisette de loja (Store/AMD), diferente do de conta (GrandSlam) que o
+`AKAnisetteProvisioningController` atende. O `AppleMediaServices` tem sua própria cadeia de
+provisionamento (`+[AMSAnisette _headersForRequest:account:type:]`, `AMSAnisetteProvisionTask`,
+`AMSAnisetteSyncTask`, lidos no mesmo cache), que não passa pelos dois métodos substituídos. **Não
+descompilada ainda**: não se sabe se ela fala com o `adid` por um caminho Objective-C diferente ou
+direto por C/XPC privado.
+
+Acrescentados, para medir e não por certeza, três ganchos a mais, nos métodos vizinhos do mesmo
+cache — `legacyAnisetteDataForDSID:withCompletion:` do próprio `AKAnisetteProvisioningController` e
+os dois do `_AKAnisetteProviderProxy` (`fetchAnisetteDataForContext:provisionIfNecessary:withCompletion:`
+e `legacyAnisetteDataForContext:DSID:withCompletion:`), escolhidos por serem os únicos vizinhos
+escopados por DSID, como as chamadas do AMS. **Quinta imagem montada**
+(SHA-256 `4242f8e395edcf3f0954032e537e9bde93c260197d4554f8105959ab4e41a65b`), **nunca iniciada**.
+
+Visto também nesta rodada, sem relação com o Anisette: o `akd` de verdade tentou sozinho
+`https://gsa.apple.com/grandslam/GsService2/lookup/v2` (um `/v2`, diferente do `/lookup` que a peça
+usa) depois do Wi-Fi conectado, e deu **tempo esgotado**. Se isso se repetir quando a peça nova for
+chamada de verdade, o provisionamento pode nunca sair da rede, por um problema à parte do gancho.
+
+**Se a quinta imagem também não disparar nenhum gancho**, o próximo passo deixa de ser achar mais um
+seletor e passa a ser ler o código de `AMSAnisette`/`AMSAnisetteProvisionTask` por desmontagem
+(Ghidra ou `ipsw dyld a2s`), porque a busca por nome já esgotou os candidatos óbvios do cache.

@@ -373,6 +373,73 @@ our_fetch_sync(id self, SEL cmd, BOOL provision, id *error)
 	}
 }
 
+/*
+ * The log of 2026-12-29 08:02 showed the two hooks above installed but never called: AppleMediaServices
+ * still failed its own "type: 2" (Store, not GrandSlam) Anisette with -45061. AMS has its own
+ * provisioning classes (AMSAnisette, AMSAnisetteProvisionTask) that this file does not reach --
+ * not yet reverse-engineered, see docs/troika/FAIRPLAY-APPSTORE.md. These three extra, DSID-scoped
+ * entry points (read in the same cache dump) are the next most likely path AMS takes instead of
+ * fetchAnisetteDataAndProvisionIfNecessary:; added to measure, not confirmed to be the right one.
+ */
+void
+our_legacy_controller(id self, SEL cmd, id dsid, id completion)
+{
+	(void)self;
+	(void)cmd;
+	(void)dsid;
+	void (^block)(id, NSError *) = completion;
+
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("legacyAnisetteDataForDSID:withCompletion: answered in-process");
+		block(make_anisette_data(headers), nil);
+	} catch (const std::exception &error) {
+		say("legacyAnisetteDataForDSID:withCompletion: failed: %s", error.what());
+		block(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:1
+		                            userInfo:@{NSLocalizedDescriptionKey : @(error.what())}]);
+	}
+}
+
+void
+our_proxy_fetch(id self, SEL cmd, id context, BOOL provision, id completion)
+{
+	(void)self;
+	(void)cmd;
+	(void)context;
+	(void)provision;
+	void (^block)(id, NSError *) = completion;
+
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("fetchAnisetteDataForContext:provisionIfNecessary:withCompletion: answered in-process");
+		block(make_anisette_data(headers), nil);
+	} catch (const std::exception &error) {
+		say("fetchAnisetteDataForContext:provisionIfNecessary:withCompletion: failed: %s", error.what());
+		block(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:1
+		                            userInfo:@{NSLocalizedDescriptionKey : @(error.what())}]);
+	}
+}
+
+void
+our_proxy_legacy(id self, SEL cmd, id context, id dsid, id completion)
+{
+	(void)self;
+	(void)cmd;
+	(void)context;
+	(void)dsid;
+	void (^block)(id, NSError *) = completion;
+
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("legacyAnisetteDataForContext:DSID:withCompletion: answered in-process");
+		block(make_anisette_data(headers), nil);
+	} catch (const std::exception &error) {
+		say("legacyAnisetteDataForContext:DSID:withCompletion: failed: %s", error.what());
+		block(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:1
+		                            userInfo:@{NSLocalizedDescriptionKey : @(error.what())}]);
+	}
+}
+
 } // namespace
 
 __attribute__((constructor)) static void
@@ -410,5 +477,17 @@ hakios_anisette_init(void)
 	}
 	if (original_fetch_sync != NULL) {
 		say("[AKAnisetteProvisioningController fetchAnisetteDataAndProvisionIfNecessary:error:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "legacyAnisetteDataForDSID:withCompletion:",
+	           (IMP)our_legacy_controller) != NULL) {
+		say("[AKAnisetteProvisioningController legacyAnisetteDataForDSID:withCompletion:] replaced");
+	}
+	if (swizzle("_AKAnisetteProviderProxy", "fetchAnisetteDataForContext:provisionIfNecessary:withCompletion:",
+	           (IMP)our_proxy_fetch) != NULL) {
+		say("[_AKAnisetteProviderProxy fetchAnisetteDataForContext:provisionIfNecessary:withCompletion:] replaced");
+	}
+	if (swizzle("_AKAnisetteProviderProxy", "legacyAnisetteDataForContext:DSID:withCompletion:",
+	           (IMP)our_proxy_legacy) != NULL) {
+		say("[_AKAnisetteProviderProxy legacyAnisetteDataForContext:DSID:withCompletion:] replaced");
 	}
 }
