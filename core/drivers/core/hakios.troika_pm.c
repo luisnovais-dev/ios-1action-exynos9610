@@ -17,6 +17,9 @@
  *              parses the TOC and the MEM table; no writes, no CP memory, no SMC, no AP2CP_CFG.
  * troika_pm=8  what the ABL left in the CP's memory: reads one page at TOC, BOOT, MAIN, NV_NORM, NV_PROT and
  *              VSS's offsets, counts nonzero words and logs only the first words; no writes, no SMC.
+ * troika_pm=9  the CP's image (stage 2): reads MAIN/VSS from modem_b (read only), copies them into the CP's
+ *              memory (MAIN/VSS), fills NV_NORM/NV_PROT with zeros, powers the CP's domain and asks the secure
+ *              world (SMC 0x82000700, mode 0) to check BOOT+MAIN; the CP is NOT started (no AP2CP_CFG).
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -32,6 +35,7 @@
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
 #include <sys/errno.h>
+#include <sys/hakios.physmap.h>
 #include <sys/hakios.exynos_acpm.h>
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
@@ -45,6 +49,118 @@ extern void IOSleep(unsigned int milliseconds);
 static int say(const char *format, ...) __printflike(1, 2);
 #define FVP_ATTACH      (1u << 25 | 2u << 26)   /* the firmware's "attach plugin 2" */
 #define CP_RD(base, off)	(*(volatile uint32_t *)((base) + (off)))
+
+/* ---- stage 2: the CP's image loaded and checked (docs/troika/MODEM.md) ---- */
+#define CP_MEM_PA	0xF0000000ULL
+#define CP_MEM_BYTES	0x08A00000ULL
+#define CP_BASE		0x40000000u
+#define CP_PMU_PA	0x11860000ULL
+#define CP_SMC		0x82000700u
+#define CP_SSS_CLK	0xC2001011u
+#define CP_REG_S	0u
+#define CP_REG_NS	1u
+
+static const char *
+cp_smc_error(uint32_t e)
+{
+	static const char *const names[] = {
+		"no error", "not aligned to 64 KB", "memory too big", "flag out of range",
+		"wrong TZASC region number", "wrong boot loader size", "memory out of range",
+		"not aligned to 16 bytes", "memory in secure DRAM", "ASP enable failed",
+		"ASP disable failed", "CP not working", "CP already working",
+		"CP already in dump mode", "not a valid magic", "CP should be disabled",
+		"CP memory already enabled", "window already set", "failed to set the window",
+		"invalid CP base", "corrupted CP memory information",
+	};
+	return e < sizeof(names) / sizeof(names[0]) ? names[e] : "not one of the listed errors";
+}
+
+static uint64_t
+cp_smc(uint64_t fid, uint64_t a1, uint64_t a2, uint64_t a3)
+{
+	register uint64_t x0 __asm__("x0") = fid;
+	register uint64_t x1 __asm__("x1") = a1;
+	register uint64_t x2 __asm__("x2") = a2;
+	register uint64_t x3 __asm__("x3") = a3;
+
+	__asm__ volatile ("dsb sy\n\tsmc #0" : "+r" (x0), "+r" (x1), "+r" (x2), "+r" (x3) : :
+	    "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
+	return x0;
+}
+
+static int
+cp_sec_read(uint32_t which, uint32_t *value)
+{
+	uint32_t lo = (uint32_t)cp_smc(CP_SMC, 3, 0, which);
+	uint32_t hi;
+
+	if (lo & 0xffff) {
+		say("cp: secure read CP_CTRL_%s low: %#x (%s)\n", which == CP_REG_S ? "S" : "NS", lo, cp_smc_error(lo & 0xffff));
+		return -1;
+	}
+	hi = (uint32_t)cp_smc(CP_SMC, 3, 1, which);
+	if (hi & 0xffff) {
+		say("cp: secure read CP_CTRL_%s high: %#x (%s)\n", which == CP_REG_S ? "S" : "NS", hi, cp_smc_error(hi & 0xffff));
+		return -1;
+	}
+	*value = (hi & 0xffff0000u) | (lo >> 16);
+	return 0;
+}
+
+static int
+cp_sec_write(uint32_t which, uint32_t value)
+{
+	uint32_t ans = (uint32_t)cp_smc(CP_SMC, 4, value, which);
+
+	if (ans & 0xffff) {
+		say("cp: secure write CP_CTRL_%s: %#x (%s)\n", which == CP_REG_S ? "S" : "NS", ans, cp_smc_error(ans & 0xffff));
+		return -1;
+	}
+	return 0;
+}
+
+static uint32_t
+cp_crc32(const uint8_t *p, uint32_t n)
+{
+	static const uint32_t nib[16] = {
+		0x00000000, 0x1db71064, 0x3b6e20c8, 0x26d930ac, 0x76dc4190, 0x6b6b51f4, 0x4db26158, 0x5005713c,
+		0xedb88320, 0xf00f9344, 0xd6d6a3e8, 0xcb61b38c, 0x9b64c2b0, 0x86d3d2d4, 0xa00ae278, 0xbdbdf21c,
+	};
+	uint32_t c = 0xffffffffu;
+
+	while (n-- != 0) {
+		c ^= *p++;
+		c = nib[c & 15] ^ (c >> 4);
+		c = nib[c & 15] ^ (c >> 4);
+	}
+	return ~c;
+}
+
+static char cp_toc_name[8][13];
+static uint32_t cp_toc_off[8], cp_toc_addr[8], cp_toc_size[8], cp_toc_crc[8];
+static int cp_toc_n;
+static const char *cp_part_name;
+
+static int
+cp_find_toc(const char *name)
+{
+	char want[13] = { 0 };
+
+	for (uint32_t j = 0; j < 12 && name[j] != 0; j++)
+		want[j] = name[j];
+	for (int i = 0; i < cp_toc_n; i++) {
+		int same = 1;
+
+		for (uint32_t j = 0; j < 12; j++)
+			if (want[j] != cp_toc_name[i][j]) {
+				same = 0;
+				break;
+			}
+		if (same)
+			return i;
+	}
+	return -1;
+}
 
 static uint32_t
 cp_rd32le(const uint8_t *p)
@@ -107,6 +223,195 @@ cp_ufs_thread(__unused void *arg, __unused wait_result_t wr)
 		}
 	}
 	say("cp: stage 2a done: read only; no writes, no CP memory, no SMC, no AP2CP_CFG\n");
+}
+
+static int
+cp_read_part(uint64_t off, uint8_t *dst, uint64_t len)
+{
+	static const char *const names[] = { "modem_b", "modem_a" };
+
+	for (uint32_t i = 0; i < 2; i++) {
+		int e = hakios_ufs_read_partition(names[i], off, dst, len, NULL);
+
+		if (e == 0) {
+			if (cp_part_name == NULL) {
+				cp_part_name = names[i];
+				say("cp: stage 2: reading partition %s (read only)\n", names[i]);
+			}
+			return 0;
+		}
+		if (i == 1)
+			return e;
+	}
+	return ENOENT;
+}
+
+static int
+cp_power_first(void)
+{
+	vm_offset_t pmu;
+	uint32_t ns, s, seq;
+
+	pmu = ml_io_map(CP_PMU_PA, 0x10000);
+	if (pmu == 0) {
+		say("cp: stage 2: PMU not mapped\n");
+		return -1;
+	}
+	seq = CP_RD(pmu, 0x504) & 7;
+	if (seq == 5) {
+		say("cp: stage 2: CP domain already up (RESET_SEQUENCER_STATUS 5)\n");
+		return 0;
+	}
+	if (seq != 0) {
+		say("cp: stage 2: unexpected RESET_SEQUENCER_STATUS %u; not touching\n", seq);
+		return -1;
+	}
+	if (cp_sec_read(CP_REG_NS, &ns) != 0 || cp_sec_read(CP_REG_S, &s) != 0)
+		return -1;
+	say("cp: stage 2: CP_CTRL before: NS %#x S %#x\n", ns, s);
+	if (cp_sec_write(CP_REG_NS, ns | (1u << 18)) != 0)
+		return -1;
+	if (cp_sec_write(CP_REG_S, s | (1u << 0)) != 0)
+		return -1;
+	IOSleep(2);
+	for (uint32_t i = 0; i < 500 && (CP_RD(pmu, 0x504) & 7) != 5; i++)
+		IOSleep(1);
+	say("cp: stage 2: RESET_SEQUENCER_STATUS after start %u\n", CP_RD(pmu, 0x504) & 7);
+	for (uint32_t i = 0; i < 500 && (CP_RD(pmu, 0x8004) & 1) == 0; i++)
+		IOSleep(1);
+	say("cp: stage 2: CP shared power status %#x\n", CP_RD(pmu, 0x8004));
+	if (cp_sec_read(CP_REG_NS, &ns) != 0)
+		return -1;
+	if (cp_sec_write(CP_REG_NS, ns & ~((1u << 20) | (1u << 18))) != 0)
+		return -1;
+	if (cp_sec_read(CP_REG_NS, &ns) == 0 && cp_sec_read(CP_REG_S, &s) == 0)
+		say("cp: stage 2: CP_CTRL after: NS %#x S %#x\n", ns, s);
+	return (CP_RD(pmu, 0x504) & 7) == 5 ? 0 : -1;
+}
+
+static int
+cp_copy_entry(const char *what, uint32_t part_off, vm_offset_t mem, uint32_t mem_off, uint32_t size,
+    uint32_t cover, uint32_t expected)
+{
+	uint8_t *dst = (uint8_t *)(mem + mem_off);
+	uint32_t done = 0, crc;
+
+	while (done < size) {
+		uint32_t n = size - done;
+
+		if (n > 0x100000)
+			n = 0x100000;
+		if (cp_read_part(part_off + done, dst + done, n) != 0) {
+			say("cp: stage 2: %s read failed at +%#x\n", what, done);
+			return -1;
+		}
+		done += n;
+	}
+	__asm__ volatile ("dsb sy" ::: "memory");
+	crc = cp_crc32(dst, cover);
+	say("cp: stage 2: %s %u bytes -> CP +%#x; CRC %#x, TOC %#x: %s\n", what, size, mem_off, crc, expected,
+	    crc == expected ? "SAME" : "DIFFERENT");
+	return crc == expected ? 0 : -1;
+}
+
+/* docs/troika/MODEM.md, stage 2: load MAIN/VSS, zero NV, power the CP domain and ask the secure world to check. */
+static void
+cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
+{
+	static uint8_t head[0x1000];
+	vm_offset_t mem;
+	uint32_t ans, crc;
+	int ib, im, iv, inorm, iprot;
+
+	IOSleep(2500);
+	if (cp_read_part(0, head, sizeof(head)) != 0) {
+		say("cp: stage 2: modem partition not read; needs ufs_native=4 ufs_native_soc=exynos9610 and ref_fnv\n");
+		return;
+	}
+	if (head[0] != 'T' || head[1] != 'O' || head[2] != 'C' || head[3] != 0) {
+		say("cp: stage 2: no TOC magic in the partition\n");
+		return;
+	}
+	cp_toc_n = 0;
+	for (uint32_t i = 0; i < 6 && cp_toc_n < 8; i++) {
+		const uint8_t *en = head + 0x20 + 32 * i;
+		int k = cp_toc_n;
+
+		if (en[0] == 0)
+			break;
+		for (uint32_t j = 0; j < 12; j++)
+			cp_toc_name[k][j] = en[j] >= 0x20 && en[j] < 0x7f ? en[j] : '.';
+		cp_toc_name[k][12] = 0;
+		cp_toc_off[k] = cp_rd32le(en + 0x0c);
+		cp_toc_addr[k] = cp_rd32le(en + 0x10);
+		cp_toc_size[k] = cp_rd32le(en + 0x14);
+		cp_toc_crc[k] = cp_rd32le(en + 0x18);
+		cp_toc_n++;
+	}
+	for (int i = 0; i < cp_toc_n; i++)
+		say("cp: TOC[%d] %-12s off %#x addr %#x size %#x crc %#x\n", i, cp_toc_name[i], cp_toc_off[i],
+		    cp_toc_addr[i], cp_toc_size[i], cp_toc_crc[i]);
+	ib = cp_find_toc("BOOT");
+	im = cp_find_toc("MAIN");
+	iv = cp_find_toc("VSS");
+	inorm = cp_find_toc("NV_NORM");
+	iprot = cp_find_toc("NV_PROT");
+	if (ib < 0 || im < 0 || iv < 0) {
+		say("cp: stage 2: TOC lacks BOOT/MAIN/VSS\n");
+		return;
+	}
+	mem = hakios_physmap_wc(CP_MEM_PA, CP_MEM_BYTES);
+	if (mem == 0) {
+		say("cp: stage 2: CP memory not mapped\n");
+		return;
+	}
+	if (cp_toc_addr[ib] != CP_BASE || cp_toc_addr[im] < CP_BASE || cp_toc_addr[im] + cp_toc_size[im] > CP_BASE + CP_MEM_BYTES ||
+	    cp_toc_addr[iv] < CP_BASE || cp_toc_addr[iv] + cp_toc_size[iv] > CP_BASE + CP_MEM_BYTES ||
+	    cp_toc_size[ib] <= 284 || cp_toc_size[im] <= 276) {
+		say("cp: stage 2: TOC addresses outside CP memory\n");
+		return;
+	}
+	crc = cp_crc32((const uint8_t *)mem, cp_toc_size[ib] - 284);
+	say("cp: stage 2: BOOT preloaded CRC %#x, TOC %#x: %s (first word %#x)\n", crc, cp_toc_crc[ib],
+	    crc == cp_toc_crc[ib] ? "SAME" : "DIFFERENT", CP_RD(mem, 0));
+	if (crc != cp_toc_crc[ib]) {
+		say("cp: stage 2: BOOT in memory is not the TOC's; abort before power/copy\n");
+		return;
+	}
+	if (cp_power_first() != 0) {
+		say("cp: stage 2: power init failed; abort before copying\n");
+		return;
+	}
+	cp_smc(CP_SSS_CLK, 0, 0, 0);
+	ans = (uint32_t)cp_smc(CP_SMC, 2, 0, 0);
+	cp_smc(CP_SSS_CLK, 1, 0, 0);
+	say("cp: stage 2: SMC open memory (mode 2): %#x (%s)\n", ans, cp_smc_error(ans));
+	if (cp_copy_entry("MAIN", cp_toc_off[im], mem, cp_toc_addr[im] - CP_BASE, cp_toc_size[im],
+	    cp_toc_size[im] - 276, cp_toc_crc[im]) != 0)
+		return;
+	if (cp_copy_entry("VSS", cp_toc_off[iv], mem, cp_toc_addr[iv] - CP_BASE, cp_toc_size[iv],
+	    cp_toc_size[iv], cp_toc_crc[iv]) != 0)
+		return;
+	if (inorm >= 0) {
+		for (uint32_t k = 0; k < cp_toc_size[inorm]; k++)
+			*(volatile uint8_t *)(mem + (cp_toc_addr[inorm] - CP_BASE) + k) = 0;
+		say("cp: stage 2: NV_NORM (%u bytes) zeroed\n", cp_toc_size[inorm]);
+	}
+	if (iprot >= 0) {
+		for (uint32_t k = 0; k < cp_toc_size[iprot]; k++)
+			*(volatile uint8_t *)(mem + (cp_toc_addr[iprot] - CP_BASE) + k) = 0;
+		say("cp: stage 2: NV_PROT (%u bytes) zeroed\n", cp_toc_size[iprot]);
+	}
+	__asm__ volatile ("dsb sy" ::: "memory");
+	cp_smc(CP_SSS_CLK, 0, 0, 0);
+	ans = (uint32_t)cp_smc(CP_SMC, CP_MEM_PA, cp_toc_size[ib], cp_toc_size[im]);
+	cp_smc(CP_SSS_CLK, 1, 0, 0);
+	say("cp: stage 2: SECURE CHECK mode 0, memory %#llx, BOOT %u, MAIN %u: %#x (%s)\n", (unsigned long long)CP_MEM_PA,
+	    cp_toc_size[ib], cp_toc_size[im], ans, cp_smc_error(ans));
+	if (ans == 0)
+		say("cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)\n");
+	else
+		say("cp: stage 2 FAILED: secure world refused; CP not started\n");
 }
 
 #define LEVELS_MOST     32
@@ -358,6 +663,16 @@ hakios_troika_pm_start(void)
 			    0xF0000000ULL + areas[i].off, CP_RD(p, 0), CP_RD(p, 4), CP_RD(p, 8), CP_RD(p, 12), nz);
 		}
 		say("cp: stage 1c done: read only; no writes, no SMC, no AP2CP_CFG\n");
+		return;
+	}
+	if (level == 9) {
+		thread_t thread;
+
+		say("cp: stage 2 (load MAIN/VSS, power, secure check; CP not started) starts after UFS init\n");
+		if (kernel_thread_start(cp_stage2_thread, NULL, &thread) == KERN_SUCCESS)
+			thread_deallocate(thread);
+		else
+			say("cp: stage 2: could not start the thread\n");
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");

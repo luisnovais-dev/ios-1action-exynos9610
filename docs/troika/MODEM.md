@@ -298,6 +298,28 @@ em `0x7900000`), conta palavras não-zero e registra só as primeiras palavras; 
 partir da partição `modem` e ligar o CP; o TOC/MEM já está na memória para a carga. **Próximo:** o teste 2a (TOC
 pelo UFS) e o desenho da carga.
 
+### Etapa 2 implementada (`troika_pm=9`)
+
+Implementada em `core/drivers/core/hakios.troika_pm.c` (thread depois do UFS; nada sem o boot-arg). Ainda **não
+rodada** no aparelho. O que ela faz, nesta ordem:
+
+1. lê o TOC de `modem_b` (se não der, `modem_a`), só leitura, e confere os CRC-32 do `BOOT` pré-carregado (os
+   primeiros `tamanho − 284` bytes), do `MAIN` (`tamanho − 276`) e do `VSS` inteiro;
+2. mapeia a memória do CP por `hakios_physmap_wc(0xF0000000, 0x08A00000)` (o `ml_io_map` só tem 8 MB de submapa);
+3. liga o domínio do CP pelas chamadas do `pmucal_cp_exynos9610.h`: SMC `0x82000700` lê/escreve `CP_CTRL_NS`
+   (x3=1) e `CP_CTRL_S` (x3=0) com `x1=3/4`; põe NS bit 18 e S bit 0; espera `RESET_SEQUENCER_STATUS` 5 e
+   `SHARED_PWR_REQ_CP_STATUS` bit 0; limpa NS bits 20 e 18;
+4. chama o SMC `0x82000700` modo 2 (abrir a memória) com o clock SSS `0xC2001011` (0 liga, 1 desliga);
+5. copia `MAIN` (`+0x10000`, 0x2a2f790 bytes) e `VSS` (`+0x7900000`, 0x50f978 bytes) de `modem_b` para a memória
+   do CP e confere os CRC-32; zera `NV_NORM` e `NV_PROT` (0x80000 cada; **não** lê EFS ainda);
+6. pede a verificação ao mundo seguro: SMC `0x82000700` com `x1=0xF0000000`, `x2=tamanho do BOOT`,
+   `x3=tamanho do MAIN`, com o clock SSS; registra o código e o significado.
+
+Não escreve `AP2CP_CFG`, não inicia o CP e não grava armazenamento; a partição é lida com
+`ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=<local> ufs_native_ro=1`. Se a verificação aceitar a
+imagem, a próxima etapa (3) é soltar o CP e fazer o handshake. Imagem pronta: `xnu-troika-pm9.img` (SHA-256
+`9db4a2e9f1d3b5226cfae2c5ff0e3eec125a4b7b911ed8b290bc0b04d061b1d0`), ainda não rodada.
+
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
 xnu-troika-pm5.img troika_pm=5 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
