@@ -937,63 +937,6 @@ empty_tree(const char *path, int depth)
 }
 
 /*
- * On the kept volume LaunchServices keeps its database, and an application added to /Applications afterwards (in a new
- * system volume) never enters it: no icon (seen on the troika with System Check). With /var in memory the database is
- * made again from /Applications at every boot; on the kept volume, take the database away so that the same happens.
- * Nothing else is touched.
- */
-static int
-forget_app_database_in(const char *dir, int depth)
-{
-	static const char prefix[] = "com.apple.LaunchServices-";
-	char buf[2048], path[1100];
-	off_t position = 0;
-	ssize_t n;
-	struct stat st;
-	int fd = open(dir, O_RDONLY | O_DIRECTORY, 0), removed = 0;
-
-	while (fd >= 0 && (n = getdirentries(fd, buf, sizeof(buf), &position)) > 0) {
-		for (ssize_t at = 0; at < n; at += ((struct dirent *)(buf + at))->d_reclen) {
-			const char *name = ((struct dirent *)(buf + at))->d_name;
-			size_t ld = strlen(dir), ln = strlen(name), i = 0;
-
-			if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || ld + ln + 2 > sizeof(path)) {
-				continue;
-			}
-			memcpy(path, dir, ld);
-			path[ld] = '/';
-			memcpy(path + ld + 1, name, ln + 1);
-			if (lstat(path, &st) != 0) {
-				continue;
-			}
-			if ((st.st_mode & S_IFMT) == S_IFDIR) {
-				if (depth < 8) {
-					removed += forget_app_database_in(path, depth + 1);
-				}
-				continue;
-			}
-			while (prefix[i] != 0 && name[i] == prefix[i]) {
-				i++;
-			}
-			if (prefix[i] == 0 && ln >= 8 && strcmp(name + ln - 8, ".csstore") == 0 && unlink(path) == 0) {
-				printf("  removed, to be made again from /Applications: %s\n", path);
-				removed++;
-			}
-		}
-	}
-	if (fd >= 0) {
-		close(fd);
-	}
-	return removed;
-}
-
-static void
-forget_app_database(void)
-{
-	printf("  application database files removed: %d\n", forget_app_database_in("/private/var", 0));
-}
-
-/*
  * On the kept volume: which run of it this is (/private/var/hakios-runs, one number, counted up at every boot) and
  * the crash reports the runs before left in ReportCrash's own directory -- so that a boot's log says whether
  * /private/var outlived the last run, on a phone with no shell to look.
@@ -1055,7 +998,6 @@ mount_writable(void)
 		for (unsigned i = 0; i < sizeof(own) / sizeof(own[0]); i++) {
 			empty_tree(own[i], 0);
 		}
-		forget_app_database();
 		ok = 1;
 		check(ok, "mount the data volume on /private/var");
 	} else {

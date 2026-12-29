@@ -53,12 +53,18 @@ power.
 nunca se declara bem-sucedido (se o slot voltar para `a`, `fastboot set_active b`). Para voltar ao estado anterior:
 `fastboot flash boot_b boot_b_twrp_magisk.img`.
 
-## Aplicativo novo não aparecia com o `/var` persistente
+## Aplicativo novo não aparecia, e o instalador de IPA
 
 O `SystemCheck.app` ([ios-system-check](https://github.com/xiongnemo/ios-system-check) 1.11, MIT) foi posto em
-`/Applications` de um volume do sistema novo, gravado em `system_b`, e não apareceu na tela inicial. Num boot com o
-`/var` na memória ele aparecia: a base do LaunchServices guardada no volume persistente não era refeita. O `init` agora
-apaga os arquivos `com.apple.LaunchServices-*.csstore` de `/private/var` a cada boot, depois de montar o volume. Num
-boot pela RAM ele apagou um, em `mobile/Containers/Data/InternalDaemon/…/Library/Caches`, e o ícone apareceu
-([log](logs/2026-12-28-apps-lsdb-usb.log)). O ramdisk `root-gl-lsdb.apfs` é o da GPU com o `init` novo. Não conferido:
-o tempo que a reconstrução acrescenta ao boot, o efeito sobre a organização da tela inicial e a abertura do app.
+`/Applications` de um volume do sistema novo, gravado em `system_b`, e não apareceu: a lista de apps guardada no
+`/var` persistente não era refeita (num boot com o `/var` na memória ele aparecia).
+
+A solução veio do port do Redmi K40 ([hakios-alioth](https://github.com/xiongnemo/hakios-alioth), commit 9bba4d7,
+MIT): `ipainstall.m`, `adhoc_sign.c` e o app IPA Installer, agora em `core/userland/` e no `build.sh`. O serviço
+`com.hakios.apps` registra de novo os apps do sistema quando `/Applications` muda e registra o instalador a cada
+imagem. Tudo vai no ramdisk: a `system_b` não muda.
+
+**Visto num boot pela RAM** ([log](logs/2026-12-28-ipainstall-usb.log)): 174 apps registrados em 86 s (só no primeiro
+boot depois de uma mudança), o System Check na tela inicial, o IPA Installer instalado e aberto. **Não conferido:**
+instalar um IPA (por URL ou pelo Arquivos) e abrir o app instalado; o envio de IPAs pelo computador não foi ligado
+(sem `apps_token=`).

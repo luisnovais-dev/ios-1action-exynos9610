@@ -1,0 +1,6 @@
+ipainstall: LaunchServices ready after 0 s
+ipainstall: system apps (no stamp yet on the kept data volume: its records may be an earlier image's): 175 in /Applications, 174 registered again, 0 failed, 1 not applications, 0 records dropped, 86.1 s
+ipainstall: data container /private/var/mobile/Containers/Data/Application/UUID (containermanagerd, new)
+ipainstall: com.anzupop.ios.installer 1.0 ("IPA Installer"): INSTALLED
+ipainstall: /redwood/apps: 1 installed, 0 failed
+ipainstall: serving /private/var/mobile/Library/HakiosInstall/queue (uid 0)
