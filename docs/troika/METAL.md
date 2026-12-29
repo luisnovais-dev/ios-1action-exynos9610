@@ -35,6 +35,18 @@ Causa: sem `HAVE_LIBDRM`, o `vk_instance.c` do Mesa usa o `util/libdrm.h`, cujo 
 nada. Corrigido em `panvk-darwin.patch`, que também faz o driver escrever no log os erros do Vulkan e o que achou
 (`hakios-vk:`). **A correção só compila; não foi vista no aparelho.**
 
+**Segunda rodada** (2026-12-29, `fastboot boot`, imagem `0dc70a4b…`, kernel e GL da `main` `ced8330`):
+
+- **Visto no aparelho:** o `NoDevice` sumiu. O PanVk achou a GPU (`1 render device(s)`, `physical device 0:
+  VkResult 0`). O System Check vê o plug-in (`metal.services PASS`); `metal.device` falha no app, como esperado
+  com `metal=1`.
+- **Sem resultado:** o `m2v_test` não escreveu nenhuma linha, nem a do autoteste, em vários minutos, e o
+  `metal_test`, que vem depois dele, não apareceu.
+- **Inferência, não confirmada:** o `m2v_test` travou depois de achar o dispositivo e antes do fim do autoteste
+  (a saída dele é linha a linha). Falta saber em que chamada.
+
+Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
+
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
 - acrescenta o driver, a biblioteca e o `m2v_test`;
