@@ -61,6 +61,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <notify.h>
 
@@ -441,6 +442,112 @@ reach(const char *name)
 }
 
 /*
+ * The Wi-Fi network service in configd's preferences before the first Wi-Fi boot.
+ *
+ * Adapted from Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh (MIT-0), which
+ * found that a root that never had Wi-Fi has no network service for en0: the first join succeeds,
+ * but configd's DHCP waits about four minutes until iOS creates the service itself. The same
+ * keys iOS writes go here (en0 "Wi-Fi", AirPort interface, IPv4 DHCP, IPv6 automatic, the default
+ * proxy exceptions, and the set that orders it), and an existing service for en0 is never
+ * replaced. Running in init's /etc/rc before launchd seeds a kept /private/var; build.sh writes
+ * the same service into a new data volume's template.
+ */
+static void
+wifi_service(void)
+{
+	static NSString *const path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+	static NSString *const sid = @"5C10D000-0E00-4A7A-9000-5C1000000E00";
+	static NSString *const setid = @"5C10D000-5E70-4A7A-9000-5C1000005E70";
+	NSFileManager *files = [NSFileManager defaultManager];
+	NSString *dir = [path stringByDeletingLastPathComponent];
+	NSData *data;
+	NSError *error = nil;
+	NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
+	id object = nil;
+	NSMutableDictionary *root, *services, *sets, *set, *network, *links, *global, *ipv4, *interfaces;
+	NSMutableArray *order;
+	NSData *out;
+
+	[files createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+	data = [NSData dataWithContentsOfFile:path];
+	if (data.length != 0) {
+		object = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainersAndLeaves
+		    format:&format error:&error];
+		if (![object isKindOfClass:NSDictionary.class]) {
+			printf("net_test: wifi-service: %s is not a property list: %s\n", path.UTF8String,
+			    error != nil ? error.localizedDescription.UTF8String : "not a dictionary");
+			return;
+		}
+	}
+	root = object != nil ? [object mutableCopy] : [NSMutableDictionary dictionaryWithDictionary:@{ @"__VERSION__": @20191120 }];
+	services = [[root objectForKey:@"NetworkServices"] isKindOfClass:NSDictionary.class] ?
+	    [[root objectForKey:@"NetworkServices"] mutableCopy] : [NSMutableDictionary dictionary];
+	for (id value in services.allValues) {
+		NSDictionary *iface = [value isKindOfClass:NSDictionary.class] ? [value objectForKey:@"Interface"] : nil;
+
+		if ([iface isKindOfClass:NSDictionary.class] && [iface[@"DeviceName"] isEqual:@"en0"]) {
+			printf("net_test: wifi-service: preferences already have a service for en0 (%s): unchanged\n",
+			    ((NSString *)iface[@"DeviceName"]).UTF8String);
+			return;
+		}
+	}
+	services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
+	    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet", @"UserDefinedName": @"Wi-Fi" },
+	    @"Proxies": @{ @"ExceptionsList": @[ @"*.local", @"169.254/16" ], @"FTPPassive": @1 },
+	    @"UserDefinedName": @"Wi-Fi" };
+	root[@"NetworkServices"] = services;
+	sets = [[root objectForKey:@"Sets"] isKindOfClass:NSDictionary.class] ? [[root objectForKey:@"Sets"] mutableCopy] :
+	    [NSMutableDictionary dictionary];
+	NSString *current = [root[@"CurrentSet"] isKindOfClass:NSString.class] ? root[@"CurrentSet"] : @"";
+	NSString *name = [current hasPrefix:@"/Sets/"] ? [current substringFromIndex:6] : nil;
+	if (name != nil && [sets[name] isKindOfClass:NSDictionary.class]) {
+		set = [sets[name] mutableCopy];
+		sets[name] = set;
+	} else {
+		set = [NSMutableDictionary dictionaryWithDictionary:@{ @"UserDefinedName": @"Automatic" }];
+		sets[setid] = set;
+		root[@"CurrentSet"] = [@"/Sets/" stringByAppendingString:setid];
+	}
+	network = [[set objectForKey:@"Network"] isKindOfClass:NSDictionary.class] ? [[set objectForKey:@"Network"] mutableCopy] :
+	    [NSMutableDictionary dictionary];
+	set[@"Network"] = network;
+	links = [[network objectForKey:@"Service"] isKindOfClass:NSDictionary.class] ?
+	    [[network objectForKey:@"Service"] mutableCopy] : [NSMutableDictionary dictionary];
+	links[sid] = @{ @"__LINK__": [@"/NetworkServices/" stringByAppendingString:sid] };
+	network[@"Service"] = links;
+	global = [[network objectForKey:@"Global"] isKindOfClass:NSDictionary.class] ?
+	    [[network objectForKey:@"Global"] mutableCopy] : [NSMutableDictionary dictionary];
+	network[@"Global"] = global;
+	ipv4 = [[global objectForKey:@"IPv4"] isKindOfClass:NSDictionary.class] ?
+	    [[global objectForKey:@"IPv4"] mutableCopy] : [NSMutableDictionary dictionary];
+	global[@"IPv4"] = ipv4;
+	order = [ipv4[@"ServiceOrder"] isKindOfClass:NSArray.class] ? [ipv4[@"ServiceOrder"] mutableCopy] : [NSMutableArray array];
+	if (![order containsObject:sid]) {
+		[order insertObject:sid atIndex:0];
+	}
+	ipv4[@"ServiceOrder"] = order;
+	interfaces = [[network objectForKey:@"Interface"] isKindOfClass:NSDictionary.class] ?
+	    [[network objectForKey:@"Interface"] mutableCopy] : [NSMutableDictionary dictionary];
+	network[@"Interface"] = interfaces;
+	if (![interfaces[@"en0"] isKindOfClass:NSDictionary.class]) {
+		interfaces[@"en0"] = @{ @"AirPort": @{ @"JoinMode": @"Automatic" } };
+	}
+	if (![root[@"Model"] isKindOfClass:NSString.class]) {
+		root[@"Model"] = @"N104AP";
+	}
+	root[@"Sets"] = sets;
+	out = [NSPropertyListSerialization dataWithPropertyList:root format:format options:0 error:&error];
+	if (out == nil || ![out writeToFile:path options:0 error:&error]) {
+		printf("net_test: wifi-service: cannot write %s: %s\n", path.UTF8String,
+		    error != nil ? error.localizedDescription.UTF8String : "unknown error");
+		return;
+	}
+	chmod(path.fileSystemRepresentation, 0644);
+	chown(path.fileSystemRepresentation, 0, 0);
+	printf("net_test: wifi-service: the Wi-Fi service for en0 added to configd preferences\n");
+}
+
+/*
  * With wifi=1 among the kernel's arguments: wait for en0, and for configd's own network service for
  * it ("Wi-Fi", made of the radio's IOKit objects, drivers/wifi/hakios.wlan.cpp). That service runs
  * DHCP by itself, and it has to be the one that does: wifid takes the interface for usable only
@@ -466,6 +573,7 @@ wifi(void)
 	if (!wanted) {
 		return;
 	}
+	wifi_service();
 	while (!(there = if_nametoindex("en0") != 0) && seconds() - start < 120) {
 		usleep(500000);
 	}
@@ -666,6 +774,8 @@ main(int argc, char **argv)
 				usleep((useconds_t)(atof(argv[++i]) * 1e6));
 			} else if (strcmp(step, "wifi") == 0) {
 				wifi();
+			} else if (strcmp(step, "wifi-service") == 0) {
+				wifi_service();
 			} else if (strcmp(step, "watch") == 0 && i + 1 < argc) {
 				watch(atof(argv[++i]));
 			} else if (strcmp(step, "wrongjoin") == 0) {
