@@ -2,21 +2,27 @@
 
 Regras comuns: [README.md](README.md).
 
-**Branch:** `claude/troika-vibracao` (**novo**: criar a partir da `main`, se ainda não existir).
+**Branch:** `claude/troika-vibracao`, worktree `.claude/worktrees/troika-vibracao`.
 
-**Ler antes:** [PERIFERICOS.md](../PERIFERICOS.md), [SYSTEMCHECK.md](../SYSTEMCHECK.md).
+**Ler antes:** [PERIFERICOS.md](../PERIFERICOS.md), [SYSTEMCHECK.md](../SYSTEMCHECK.md),
+[VIBRACAO-LANTERNA-TESTES.md](../VIBRACAO-LANTERNA-TESTES.md).
 
 ## Onde está (2026-12-29)
 
-Só compilado; imagens `perif-vibra` e `perif-lanterna` prontas e nunca iniciadas. No iOS os haptics não vibram.
+Branch e worktree criados a partir da `main` (`85851ca`). Nada testado no aparelho ainda: os drivers de vibração
+(AW8695) e lanterna (S2MU106) estão na `main`, mas só compilados. As imagens `perif-vibra` e `perif-lanterna`
+(hashes conferidos) nunca foram iniciadas; no iOS os haptics não vibram. A imagem de nível 3 para o iOS foi montada
+(ver [VIBRACAO-LANTERNA-TESTES.md](../VIBRACAO-LANTERNA-TESTES.md)) e aguarda autorização para teste.
 
 ## Próximos passos
 
-Testar pela RAM; ligar os haptics do iOS ao motor; lanterna no botão da Central de Controle.
+Seguir o roteiro de [VIBRACAO-LANTERNA-TESTES.md](../VIBRACAO-LANTERNA-TESTES.md), nesta ordem: vibração nível 2,
+lanterna nível 2 e os dois juntos no iOS (nível 3). Depois: resultados, logs anonimizados e documentação em dia.
 
 ## Atenção
 
-O código atual veio do branch `claude/wizardly-mendeleev-d4885b` e já está na `main`: criar este branch a partir da `main`.
+O código atual veio do branch `claude/wizardly-mendeleev-d4885b` e já está na `main`. Uma sessão por vez no aparelho:
+conferir `fastboot devices` e que ninguém lê `/dev/cu.usbmodem*` antes de cada teste; nada de teste sem autorização.
 
 ## Prompt para abrir a sessão
 
