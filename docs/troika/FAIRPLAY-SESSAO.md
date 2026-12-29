@@ -132,3 +132,9 @@ a variável nesse ponto). Cerca de 55 MB.
 No log, ver nesta ordem: o `fairplayd` fica de pé ou sai (`com.apple.fairplayd.H2`, `exited due to`); ainda há
 `failed lookup`; e o que o `appstored` diz sobre o bag. O esperado, pelo upstream, é sair com `exit(0)`.
 O log pode trazer identificadores: não vai para o repositório.
+
+## Terceira imagem, com o log do `adid`
+
+Montada em 2026-12-29, **não iniciada**: a segunda mais `OS_ACTIVITY_DT_MODE` e console no job do `adid`, o serviço
+iniciado quando a App Store pede o Anisette (erro -45061). No log, ver o que o `adid` diz entre o início dele e o
+erro. Conectar o Wi-Fi antes de abrir a App Store.
