@@ -11,6 +11,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Tela pela GPU (Mesa/Panfrost, `mali=9 mali_troika=1`) ou por software | 260 MHz por padrão; clock variável com `mali_gov=1` visto até 1053 MHz ([resultados](GPU-RESULTADOS.md)) |
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
+| Imagem no `boot_b` | `completa-6-gl` (OpenGL ES nos apps), desde 2026-12-29; houve um bootloop na primeira gravação, sem causa conhecida ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)) |
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Aplicativo novo em `/Applications` com `/var` persistente | o System Check apareceu na tela inicial ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#aplicativo-novo-não-aparecia-e-o-instalador-de-ipa)) |
