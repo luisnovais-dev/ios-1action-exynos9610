@@ -2681,6 +2681,8 @@ scsc_state(struct hakios_sta_state *state)
 		state->bss.rssi = hip_target.rssi;
 		state->bss.beacon_interval = hip_target.beacon_interval;
 		state->bss.capability = hip_target.capability;
+		state->bss.elements_length = hip_target.elements_length;
+		memcpy(state->bss.elements, hip_target.elements, hip_target.elements_length);
 	}
 }
 
