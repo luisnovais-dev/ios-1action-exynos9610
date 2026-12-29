@@ -1,7 +1,7 @@
 # Estado no aparelho (2026-12-28)
 
-O que já se faz no Motorola One Action (troika) e o que falta. Tudo pela RAM (`fastboot boot`), com o sistema do iOS
-gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
+O que já se faz no Motorola One Action (troika) e o que falta. Testes pela RAM (`fastboot boot`); o XNU também já mora no `boot_b` e o aparelho liga do zero por ele,
+com o sistema do iOS gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 
 ## Já funciona (visto no aparelho)
 

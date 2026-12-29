@@ -7,8 +7,9 @@ Objetivo (decisão do mantenedor, 2026-12-28): **aparelho utilizável, com fluid
 
 ## Em andamento
 
-GPU (clock variável), 4 GB de RAM, `/var` persistente, imagens no macOS, brilho, cabo e carga, Wi-Fi e Bluetooth,
-áudio/microfone/vibração/lanterna, sleep/wake e energia, sensores e câmeras, FairPlay/App Store
+Já vistos no aparelho e fora desta lista: GPU com clock variável, 4 GB de RAM, `/var` persistente, brilho,
+Wi-Fi e Bluetooth. Em andamento: imagens no macOS, cabo e carga, áudio/microfone/vibração/lanterna,
+sleep/wake e energia, sensores e câmeras, FairPlay/App Store
 ([investigação](FAIRPLAY-APPSTORE.md)) e tela sem desenho esticado: o painel do troika é 1080x2520 e o do
 iPhone de referência, 1125x2436, proporções diferentes. Proposta do mantenedor (2026-12-28, a testar):
 desenhar 1080x2338 alinhado à base inferior, deixando as 182 linhas restantes como faixa preta no topo, na

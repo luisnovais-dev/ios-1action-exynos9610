@@ -21,7 +21,7 @@ Nos quatro logs:
 - Limites lidos: sensor 0 114/114 °C, sensor 1 124/114, sensor 2 125/115 (RISE7/RISE6, pelo mapa do 9810).
 - `kern.hakios.thermal_max_mc` chega ao espaço de usuário.
 - Sensores 3 a 7: sem leitura. A resolução é de cerca de 1 °C por código.
-- Nenhuma parada por temperatura.
+- Nenhuma parada por temperatura naqueles logs; a parada a 85 °C existe hoje e nunca foi exercitada.
 
 ## Sensor 1: o -242,5 era erro do driver
 

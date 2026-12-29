@@ -5,7 +5,9 @@ Driver: `core/drivers/power/hakios.s2mu106.c` (contas em `hakios.s2mu106_conv.h`
 **No aparelho (2026-12-28) o medidor respondeu:
 99,53 %, 4358 mV, -14 mA, sem carregar ([log](logs/2026-12-28-04-bateria-console.log)). Os valores não foram comparados
 com o Android no mesmo momento.**
-A leitura periódica e a fonte de energia do iOS ainda não rodaram no aparelho.
+**Contradição por resolver:** este documento diz que a leitura periódica e a fonte de energia do iOS
+ainda não rodaram no aparelho, mas o [ESTADO.md](ESTADO.md) registra nível de bateria no iOS funcionando
+com `s2mu106=1`. Um dos dois está atrasado; confirmar pelo log antes de citar qualquer um.
 
 ## O ícone de bateria do iOS
 `s2mu106=1` está no `CONFIG_BOOTARGS` do troika, então toda imagem feita com o `mkimage.sh` liga o driver

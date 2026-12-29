@@ -265,6 +265,21 @@ Roteiro da rodada, um teste por vez e pela RAM, com Wi-Fi e `/var` já na `main`
    depois login com Apple ID reserva, e por último a autorização importada do M1 para aplicativo
    protegido. Catálogo sem login é a meta intermediária mensurável, como no asoft e no HakiOS.
 
+## Pontos úteis dos outros projetos, para incrementar
+
+- **Canal do `fairplayd` completo em software** (fato do OneiOS, com crédito; código não copiado): manter
+  o serviço respondendo o canal IOKit para o daemon não morrer nem travar quem espera por ele, com
+  operações de chave e atestação recusadas sem Secure Enclave. É a primeira costura do catálogo no 16.5.
+- **Catálogo sem login como meta intermediária** (asoft, HakiOS): navegar Hoje e Busca sem Apple ID prova
+  bag, assinatura e renderização antes de qualquer risco de conta.
+- **QEMU como etapa anterior à rodada no aparelho** (registrado; o mantenedor adiou): o `virt` com rede
+  virtio roda o mesmo userland 16.5 sem Secure Enclave, então reproduz o formato do upstream e valida o
+  diagnóstico sobre log real. Não prova driver Exynos, fluidez nem sono, e login lá tem o mesmo risco de
+  conta do aparelho.
+- **Identidade APNs local** (ideia do AppleAuthStore, sem prova em aparelho): gerar a identidade de push
+  no próprio aparelho atacaria o `apsd` sem token sem importar identidade de Mac. Fica como ideia a
+  verificar, não como caminho conhecido.
+
 ## Como reaproveitar sem copiar
 
 Decisão do mantenedor, 2026-12-28: inspirar-se nos projetos existentes e fazer similar, mas não igual,
