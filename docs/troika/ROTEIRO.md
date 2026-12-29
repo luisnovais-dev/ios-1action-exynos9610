@@ -59,6 +59,8 @@ frontal. Não vi arquivo de licença: conferir antes de copiar código.
 
 ## Próximo turno (em outro dispositivo)
 
+Há um roteiro e um prompt por tópico em [sessoes/](sessoes/README.md).
+
 Os branches `claude/*` foram juntados à `main` em 2026-12-28. Ficam fora, por decisão do mantenedor,
 `investigacao/fairplay-appstore` e `investigacao/watchdog-hardware`.
 

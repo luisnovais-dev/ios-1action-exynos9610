@@ -56,8 +56,8 @@ Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/20
 (`fastboot set_active b` resolve). Para reiniciar, prefira `echo return > /dev/ttyACM0` ou volume para baixo + power.
 
 A `main` juntou em 2026-12-28 o trabalho dos branches e gerou a primeira imagem com o conjunto validado
-([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal entrou depois dela, sem teste. Alguns logs antigos do iOS
-(`ios1` a `ios7`) são citados mas nunca foram enviados ao repositório.
+([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal entrou depois dela, sem teste.
+Os logs `ios1` a `ios7` foram recuperados do desktop.
 
 ## Continuar pelo MacBook
 
