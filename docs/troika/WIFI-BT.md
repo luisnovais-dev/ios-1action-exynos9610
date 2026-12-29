@@ -239,6 +239,9 @@ teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
   `xiongnemo/hakios-alioth`; o país do rádio continua o de `scsc_country.bin`); `RSSI_BOUNDS` (106) responde
   `1, -95, -20, -85` (adaptado de `ios-sapphire` 0297 e da nota do `scion-kernel`); antes ambos eram recusados e o
   `wifid` repetia o 51.
+- **Piso de ruído e SNR** (`9e5bb4b`): os resultados de rede levam `noise_known=1`, piso de -95 dBm e SNR =
+  RSSI − piso, como fazem o `ios-hyper` e o overlay do alioth; sem isso o iOS 16.5 podia ficar com uma barra só de
+  sinal. Sem teste no aparelho.
 
 Ainda não feito ou não verificado: teste no aparelho das correções acima, WPA3/PMF, 802.1X, VHT/40/80 MHz, endereço
 de fábrica no Wi-Fi, economia de energia, varredura em segundo plano/roaming e coexistência com Bluetooth. Ganchos de
