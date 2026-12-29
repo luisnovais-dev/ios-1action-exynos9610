@@ -1,7 +1,7 @@
 # Modem (chamadas, SMS, dados)
 
-Estado em 2026-12-29: **estudo inicial; etapa 1 executada no aparelho (só leitura) e o CP está
-desligado/com o domínio nunca ligado**. Este documento junta o que se sabe para começar. O branch do tópico é
+Estado em 2026-12-29: **estudo inicial; etapas 1 e 1b executadas no aparelho (só leitura): o CP está
+desligado/com o domínio nunca ligado, mas o ABL deixa TOC/MEM em `0xF0000000`**. Este documento junta o que se sabe para começar. O branch do tópico é
 `claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
 
@@ -249,7 +249,25 @@ Leitura:
 O **teste 1b** (outra execução, só leitura) está implementado como `troika_pm=6`: lê os primeiros 4 KiB de
 `0xF0000000` e registra só o magic em `+0` (`TOC` = `0x00434f54`), o tag em `+0x2A0` (`MEM` = `0x4d454d00`) e
 `dram`/`ext`/`count` em `+0x2A4..+0x2AC`; não despeja a memória. Se der falha de barramento, a memória está
-protegida e o assunto volta para o desenho do boot. Ainda não foi rodado.
+protegida e o assunto volta para o desenho do boot.
+
+**Resultado do teste 1b (visto no aparelho):** imagem `xnu-troika-pm6.img` (SHA-256
+`8f4849a501bedc052c4b33bf4fa222cb4fabdf5c22d935a429d19f6d0a9004f8`), `fastboot boot`, com
+`troika_pm=6 usb_gadget=5 restart_to=fastboot` (log:
+[2026-12-29-cp1b-console.log](logs/2026-12-29-cp1b-console.log)):
+
+| Leitura | Valor visto |
+|---|---|
+| `0xF0000000 +0` | `0x00434f54` = `TOC`; palavras seguintes `0` |
+| `0xF00002A0` (tag) | `0x4d454d00` = `MEM` |
+| `+0x2A4` dram | `0x7900000` |
+| `+0x2A8` ext | `0x1100000` |
+| `+0x2AC` count | `3` |
+
+**Visto:** o ABL deixa TOC e a tabela `MEM` em `0xF0000000` (o pré-carregamento existe; a `shm_probe` do kernel
+GPL que lê `+0x2A0` faz sentido). Não prova que MAIN/VSS/NV estão lá; a primeira página só mostra TOC/BOOT. O CP
+continua desligado (etapa 1). **Próximo:** o teste 2a (TOC da partição pelo UFS) e confirmar o que mais o ABL
+deixou na memória do CP.
 
 O **teste 2a** está implementado como `troika_pm=7`: depois que o UFS sobe, uma thread lê os primeiros 4 KiB da
 partição `modem` (o `hakios_ufs_read_partition` tenta `modem`, `modem_a`, `modem_b`; só leitura) e registra o TOC
@@ -292,9 +310,9 @@ Em 2026-12-29, imagem `xnu-troika-pm5.img` (SHA-256
    quadros EXYNOS de 12 bytes (`0xABCD`), `PHONE_START` (`0xC8`) → `INIT_END` (`0xC2`), canais do DTS. O driver
    `shannon` do S9 serve de molde para os estágios, SMC, `memory_is_free`, sysctls e cuidado com NV, não para o
    link. O estágio 1 não depende disto.
-2. **Fechar o boot do 9610**: o ABL deixa TOC/BOOT em `0xF0000000`? (o teste 1 já mostrou que ele não liga o
-   domínio do CP). O mundo seguro aceita a verificação a partir do XNU (sem UEFI/Carbon) ou será preciso uma
-   pré-etapa no loader antes do kernel? O TOC do troika tem
+2. **Fechar o boot do 9610**: o teste 1b mostrou que o ABL deixa TOC/MEM em `0xF0000000` e o teste 1 que ele não
+   liga o domínio do CP; falta saber se MAIN/VSS/NV também estão lá e se o mundo seguro aceita a verificação a
+   partir do XNU (sem UEFI/Carbon) ou se será preciso uma pré-etapa no loader antes do kernel. O TOC do troika tem
    `NV_NORM`/`NV_PROT` e CRC com cauda (adaptar o parser e a verificação ao copiar). Testes 1/1b respondem a
    parte; o resto só com carga controlada.
 3. **Adaptar o driver do upstream** para o troika: endereços e bits do PMU/SMC do 9610, `modem_a`/`modem_b`,
