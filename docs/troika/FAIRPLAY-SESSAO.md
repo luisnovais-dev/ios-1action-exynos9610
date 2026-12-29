@@ -36,7 +36,7 @@ Lido no código. Já é usado em `backboardd`, SpringBoard e outros.
 
 Código: [inject_store.c](../../core/userland/src/inject_store.c). Compila para arm64 (SDK do iOS 27.3; a imagem usa
 o 16.5) e passa em [inject-store-test.sh](../../core/tools/inject-store-test.sh), com classes de imitação no Mac. Isso
-não prova que os seletores existem no 16.5. No console, as linhas começam por `hakios-store:`; o que não aparecer
+não é teste no aparelho. No console, as linhas começam por `hakios-store:`; o que não aparecer
 em 30 s é dito como `not found`.
 
 O fato vem das [notas do upstream](../../core/docs/ru/notes.md) (seção sobre o `appstored`): `fairplayd` era a
@@ -54,8 +54,11 @@ raiz de uma fila de promessas do AMS, e responder **uma pergunta** sobre ele fez
 | O que não faz | não toca chave, enrollment, identidade nem keychain; não descriptografa; não grava arquivo; não se passa por `fairplayd` |
 
 - Valor marcado, nunca zero nem vazio: viajaria no User-Agent e no Mescal parecendo dado.
-- O tipo de retorno e a assinatura de cada seletor no 16.5 precisam ser conferidos antes de substituir.
-  Método ausente: registrar e seguir, sem criar.
+- Método ausente ou que não devolve objeto: registrar e seguir, sem criar.
+- **Conferido no cache do iOS 16.5 (20F66, IPSW do iPhone X), por leitura dos metadados Objective-C:** os três
+  existem, são de instância, do `AppleMediaServices`, e devolvem objeto. O terceiro recebe um `BOOL`;
+  `ams_localiTunesAccount`, que a biblioteca usa para responder, também existe. Não diz o que cada um devolve
+  em execução.
 - O upstream mediu que a biblioteca precisa estar no `appstored` **e** no `AppStore`.
 - Vitrine `143469` das notas é a da Rússia; não copiar.
 
@@ -116,4 +119,4 @@ Cada teste só roda se o anterior passou.
 - Por que não há processo: conferir se o job do `fairplayd` entra no ramdisk da imagem
   ([mkjobs.py](../../core/userland/mkjobs.py), [rc.jobs.fairplay](../../core/userland/rc.jobs.fairplay)).
 - Se as buscas de `promotedcontent` e `amsengagementd` bloqueiam alguma coisa.
-- Se os três seletores existem no 16.5 com essa assinatura, e se outros vizinhos precisam entrar.
+- Se outros métodos vizinhos precisam entrar, e se o terceiro seletor chega a ser chamado.
