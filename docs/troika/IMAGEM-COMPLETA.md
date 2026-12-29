@@ -91,3 +91,7 @@ RAM** (`fastboot boot`) ficou de pé por 3 min, com o SpringBoard no ar
 Ao voltar para a `completa-3` (`7279fef5…`), a primeira gravação foi recusada (`validation image failed`) e a
 segunda deu `OKAY`. Depois de reiniciar, a `completa-3` **ligou normal pela partição** (relato do mantenedor). O
 bootloop é, portanto, da `completa-6` iniciada pelo `boot_b`, não do início pela partição em geral.
+
+**Segunda gravação da `completa-6`** (2026-12-29, a mesma imagem): `vbmeta_b` e `boot_b` com `OKAY`, e desta vez
+**ligou pela partição** (relato do mantenedor). Sem log: a porta USB não apareceu no computador em 100 s. O bootloop
+da primeira vez não se repetiu e fica **sem causa conhecida**; pode voltar.
