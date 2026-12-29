@@ -37,7 +37,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
-| Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |
+| Áudio, vibração, lanterna | áudio: um teste pela RAM (`troika_snd=2`) e nenhum chip respondeu; código e imagem que ligam o LDO42 a 1,8 V ainda não testados ([PERIFERICOS.md](PERIFERICOS.md#resultados)). Vibração e lanterna: imagens prontas, não testadas. Impressão digital sem driver |
 | Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
 | Sono com núcleos desligados (`syssleep=1`) e consumo | **carecem de teste**: só compilado, sem imagem; consumo não medido ([SONO.md](SONO.md)) |

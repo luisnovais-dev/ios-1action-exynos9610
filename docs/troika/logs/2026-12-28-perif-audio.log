@@ -1,0 +1,752 @@
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+usb: 1: reading what the boot left
+usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 as the boot left it: DCFG 00020808 DCTL 00f00000 (RUN_STOP 0) DSTS 00d30a39 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+usb: 2: the PHY (exynos9610)
+usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x7270 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=39.7 1=37.7 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+usb: exynos9610: 2g: HSP 10003200 -> 10003300
+usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+usb: exynos9610: 2i: HSP 10003300 -> 10003300
+usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+usb: 3: memory for the controller (32 KB, uncached)
+usb: 3: at 0x884d08000; resetting the core and setting it up as a device (high speed), pull-up off
+usb: 3: device soft reset (DCTL CSFTRST)
+usb: 3: reset done in 10 us
+usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer 0000000884d08000 size 00001000 count 00000000
+usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00020001
+cpu 4 (phys id 0x3) is a slower core: the scheduler uses it after cpu 3 (phys id 0x103)
+cpu 5 (phys id 0x2) is a slower core: the scheduler uses it after cpu 2 (phys id 0x102)
+cpu 6 (phys id 0x1) is a slower core: the scheduler uses it after cpu 1 (phys id 0x101)
+psci: cpu 1 (MPIDR 0x101): the kernel's segments cleaned in 3223 us; CPU_ON with entry 0x88342a000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88342a000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 80 us
+psci: cpu 1: stage 1 after 87 us
+psci: cpu 1: stage 3 after 1250 us
+psci: cpu 2 (MPIDR 0x102): the kernel's segments cleaned in 3221 us; CPU_ON with entry 0x88342a000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88342a000; CPU_ON is given 0xda400000
+psci: cpu 2: the firmware answered 0 (success) in 67 us
+psci: cpu 2: stage 1 after 73 us
+psci: cpu 2: stage 3 after 1234 us
+psci: cpu 3 (MPIDR 0x103): the kernel's segments cleaned in 3220 us; CPU_ON with entry 0x88342a000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88342a000; CPU_ON is given 0xda400000
+psci: cpu 3: the firmware answered 0 (success) in 66 us
+psci: cpu 3: stage 1 after 71 us
+psci: cpu 3: stage 3 after 1231 us
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+usb: bus reset 1
+usb: connected at high speed (DSTS 0002c470)
+usb: setup 1: 00 05 0001 0000 0000 -> status 0
+usb: address 1
+usb: setup 2: 80 06 0100 0000 0012 -> in 18
+usb: setup 3: 80 06 0302 0409 0002 -> in 2
+usb: setup 4: 80 06 0302 0409 003c -> in 60
+usb: setup 5: 80 06 0301 0409 0002 -> in 2
+usb: setup 6: 80 06 0301 0409 000e -> in 14
+usb: setup 7: 80 06 0303 0409 0002 -> in 2
+usb: setup 8: 80 06 0303 0409 0004 -> in 4
+usb: setup 9: 80 06 0200 0000 0009 -> in 9
+usb: setup 10: 80 06 0200 0000 0043 -> in 67
+usb: setup 11: 00 09 0001 0000 0000 -> status 0
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to
+exynos_keys: watching every 10 ms: power is the side button
+s2mu106: I2C_0 IICCON 3 IICSTAT 0 IICLC 0; gpp0 CON 1111 DAT f PUD 11110000
+s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)
+cs35l41 spi_6: USI mode 2 (2 is SPI), CMU mux 0, divider 0 (200 MHz / 1 = 200 MHz, SCLK a quarter of it), gates 200000 200000 200000 200000, Q-channel 3f0002
+s2mu106: gpp0 CON now 1122
+s2mu106: step 3: the bus: master, ACK, PERI / 512 / 4, filter on
+cs35l41 spi_6: the pins' CON 0 PUD 11111111 DAT 0
+s2mu106: step 4: ask the gauge (0x3b)
+cs47l35 spi_9: USI mode 2 (2 is SPI), CMU mux 0, divider 0 (200 MHz / 1 = 200 MHz, SCLK a quarter of it), gates 200000 200000 200000 200000, Q-channel 3f0002
+cs47l35 spi_9: the pins' CON 0 PUD 11111111 DAT 0
+troika_snd: 1: gpg1 CON 10000 DAT 31; gpg3 CON 10011 DAT 13
+s2mu106: selector 0x0C 0x10, 0x1E 0x3, 0x1F 0
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g7866ea92-dirty
+kern.hakios.thermal_sensors=0=39.7 1=37.7 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+troika_snd: 2: CS35L41 ID 0xffffffff (0x35a40 expected)
+s2mu106: now: 44.14%, 3871 mV, -54 mA, not charging; raw VBAT 0x7be2 CURRENT 0xe0 SOC 0x1c41
+s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+troika_snd: 2: CS47L35 ID 0xffff (0x6360 expected)
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+s2mu106: charger 0xe = 0x3
+s2mu106: charger 0xf = 0
+s2mu106: charger 0x10 = 0x3
+s2mu106: charger 0x11 = 0x1d
+s2mu106: charger 0x12 = 0x80
+s2mu106: charger 0x13 = 0x4
+s2mu106: charger 0x14 = 0
+s2mu106: charger 0x15 = 0
+s2mu106: charger 0x16 = 0
+s2mu106: charger 0x17 = 0
+s2mu106: charger 0x18 = 0x3
+s2mu106: charger 0x19 = 0x12
+s2mu106: charger 0x1a = 0x12
+s2mu106: charger 0x1b = 0x10
+s2mu106: charger 0x1c = 0xd
+s2mu106: charger 0x1d = 0x3c
+s2mu106: charger 0x1e = 0x89
+s2mu106: charger 0x1f = 0x9
+s2mu106: charger 0x20 = 0x57
+s2mu106: charger 0x21 = 0xba
+s2mu106: charger 0x22 = 0x60
+s2mu106: charger 0x23 = 0x16
+s2mu106: charger 0x24 = 0xa
+s2mu106: charger 0x25 = 0x9b
+s2mu106: s2mcs02: no answer at 0x7 (bus step 2)
+s2mu106: step 5: reporting every 5 s
+s2mu106: changed: 44.14%, 3871 mV, -54 mA, on the cable, not charging; raw VBAT 0x7be2 CURRENT 0xe0 SOC 0x1c41
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+usb: bulk IN transfer limit 16384 bytes
+usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+usb: setup 12: 80 06 0304 0409 0002 -> in 2
+usb: setup 13: 80 06 0304 0409 0008 -> in 8
+usb: setup 14: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+usb: setup 15: 21 20 0000 0000 0007 -> out 7
+usb: setup 16: 21 20 0000 0000 0007 -> out 7
+usb: setup 17: 21 20 0000 0000 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+s2mu106: changed: 44.15%, 3867 mV, 82 mA, charging; raw VBAT 0x7bc6 CURRENT 0xfead SOC 0x1c43
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=38.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+kern.hakios.thermal_max_mc=39000
+kern.hakios.thermal_hottest=2
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=38.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+a50_tmu: 0=38.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+kern.hakios.thermal_max_mc=39000
+kern.hakios.thermal_hottest=2
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+psci: cpu 4 (MPIDR 0x3): the kernel's segments cleaned in 3223 us; CPU_ON with entry 0x88342a000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88342a000; CPU_ON is given 0xda400000
+psci: cpu 4: the firmware answered 0 (success) in 75 us
+psci: cpu 4: stage 1 after 81 us
+psci: cpu 4: stage 3 after 1116 us
+psci: cpu 5 (MPIDR 0x2): the kernel's segments cleaned in 3245 us; CPU_ON with entry 0x88342a000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88342a000; CPU_ON is given 0xda400000
+psci: cpu 5: the firmware answered 0 (success) in 62 us
+psci: cpu 5: stage 1 after 69 us
+psci: cpu 5: stage 3 after 1104 us
+psci: cpu 6 (MPIDR 0x1): the kernel's segments cleaned in 3225 us; CPU_ON with entry 0x88342a000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88342a000; CPU_ON is given 0xda400000
+psci: cpu 6: the firmware answered 0 (success) in 57 us
+psci: cpu 6: stage 1 after 64 us
+psci: cpu 6: stage 3 after 1105 us
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+s2mu106: every 30 s: 44.20%, 3867 mV, 72 mA, charging; raw VBAT 0x7bc5 CURRENT 0xfed5 SOC 0x1c4a
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+s2mu106: every 30 s: 44.25%, 3866 mV, 67 mA, charging; raw VBAT 0x7bba CURRENT 0xfeeb SOC 0x1c53
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+kern.hakios.thermal_max_mc=39754
+kern.hakios.thermal_hottest=0
+
+--- panic on MPIDR 0x0000000000000101: initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+--- the last exception: ESR_EL1 0x0000000056000080 FAR_EL1 0xafd7f5e79f3f9f7d ELR_EL1 0xfffffff0073f8b98
+--- panic() called from
+  0xfffffff007ac9db4
+--- frames (nm on the unstripped kernel names them)
+  0xfffffff0072b6318
+  0xfffffff007a74ad8
+  0xfffffff007ac9db4
+  0xfffffff0077d63f8
+  0xfffffff0077d5aac
+  0xfffffff0077d58dc
+  0xfffffff0079259b0
+  0xfffffff007aa8e1c
+  0xfffffff0074285a4
+  0x0000000000000000
+---
+
+psci: cpu 1 ends the system: the return to the boot loader is the boot processor's to make
+
+--- loader_return() from 0xfffffff007444410, unslid 0xfffffff007444410 ---
+
+--- kernel message buffer ---
+[   24.867293]:  vm_cache_geometry_colors: 4
+[   24.867301]: do_cacheid() - 98304 bytes Unknown cache (I:65536 D:32768 (separate)), 16-way assoc, 64 bytes/line
+[   24.867737]: kprintf initialized
+[   24.867825]: initialize_screen: b=ED000000, w=00000438, h=000009D8, r=000010E0, d=00000000
+[   24.867876]: pe_arm_init_interrupts: args: 0xfffffff007b5a720
+[   24.867882]: pe_arm_map_interrupt_controller: soc_phys:  0x10000000
+[   24.867889]: pe_arm_map_interrupt_controller: failed to find the interrupt-controller.
+[   24.867897]: pe_arm_init_debug: failed to find cpu-debug-interface
+[   24.867910]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 0 is interface 4, virtual timer on PPI 27
+[   24.867917]: gic: v2, cpu 0: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   24.867949]: Darwin Kernel Version 22.5.0: Mon Dec 28 12:50:46 -03 2026; builder:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+[   24.877589]: pmap_startup() init/release time: 8613 microsec
+[   24.877600]: pmap_startup() delayed init/release of 0 pages
+[   24.877610]: vm_page_bootstrap: 126172 free pages, 4900 wired pages, (up to 0 of which are delayed free)
+[   24.886992]: VM boostrap: 102 maps, 204 entries and 512 holes available
+[   24.887044]: Maximum number of VM swap files: 5
+[   24.887242]: gIOKitPageableFixed1    : 0xfffffff0bc000000 - 0xfffffff0c2000000 (96M)
+[   24.887253]: kmem_ptr_range_meta     : 0xfffffff0c2000000 - 0xfffffff0c20d8000 (864K)
+[   24.887261]: gIOKitPageableFixed3    : 0xfffffff0c20d8000 - 0xfffffff0c80d8000 (96M)
+[   24.887268]: io_submap               : 0xfffffff0c80d8000 - 0xfffffff0c88d8000 (8M)
+[   24.887276]: mb                      : 0xfffffff0c88d8000 - 0xfffffff0cc8d8000 (64M)
+[   24.887283]: zones                   : 0xfffffff0cc8d8000 - 0xfffffff6cc8d8000 (24G)
+[   24.887290]: compressor              : 0xfffffff6cc8d8000 - 0xfffffff774908000 (2688M)
+[   24.887297]: bsd_pageable            : 0xfffffff774908000 - 0xfffffff775250000 (9M)
+[   24.887304]: gIOKitPageableFixed2    : 0xfffffff775250000 - 0xfffffff77b250000 (96M)
+[   24.887311]: bufferhdr               : 0xfffffff77b250000 - 0xfffffff77b3c0000 (1472K)
+[   24.887318]: gIOKitPageableFixed0    : 0xfffffff77b3c0000 - 0xfffffff7813c0000 (96M)
+[   24.887325]: ipc_kernel_map          : 0xfffffff7813c0000 - 0xfffffff7833c0000 (32M)
+[   24.887332]: ipc_kernel_copy_map     : 0xfffffff7833c0000 - 0xfffffff783bc0000 (8M)
+[   24.887339]: kmem_ptr_range          : 0xfffffff783bc0000 - 0xfffffff8a2420000 (4584M)
+[   24.887346]: kmem_sprayqtn_range     : 0xfffffff8a2420000 - 0xfffffff8e01e4000 (989M)
+[   24.887353]: zone_meta               : 0xfffffff8e01e4000 - 0xfffffff8e1fd4000 (29M)
+[   24.887360]: kmem_data_range         : 0xfffffff8e1fd4000 - 0xfffffffbffdfc000 (12G)
+[   24.887430]: kmem_large_ranges[1]    : 0 - 0 (0B)
+[   24.887438]: kmem_large_ranges[2]    : 0 - 0 (0B)
+[   24.887444]: kmem_large_ranges[3]    : 0 - 0 (0B)
+[   24.887450]: kmem_large_ranges[4]    : 0xfffffff8a9fd8800 - 0xfffffff8e01e4000 (866M)
+[   24.887457]: kmem_large_ranges[5]    : 0xfffffff945b99000 - 0xfffffffbffdfc000 (10G)
+[   24.887477]: "vm_compressor_mode" is 2
+[   24.887497]: zone_init: pgzalloc  0xfffffff0cc8d8000:0xfffffff0cd84c000 (15M) [494 slots]
+[   24.887514]: zone_init: map VM    0xfffffff0cd84c000:0xfffffff1b3c60000 (3684M)
+[   24.887530]: zone_init: map RO    0xfffffff1b3c60000:0xfffffff200864000 (1228M)
+[   24.887544]: zone_init: map GEN0  0xfffffff200864000:0xfffffff2e6c78000 (3684M)
+[   24.887558]: zone_init: map GEN1  0xfffffff2e6c78000:0xfffffff3cd08c000 (3684M)
+[   24.887572]: zone_init: map GEN2  0xfffffff3cd08c000:0xfffffff4b34a0000 (3684M)
+[   24.887585]: zone_init: map GEN3  0xfffffff4b34a0000:0xfffffff5998b8000 (3684M)
+[   24.887598]: zone_init: map DATA  0xfffffff5998b8000:0xfffffff6cc8d8000 (4912M)
+[   24.887609]: zone_init: metadata  0xfffffff8e01f4000:0xfffffff8e19f4000 (24M)
+[   24.887615]: zone_init: metabits  0xfffffff8e19f4000:0xfffffff8e1fc4000 (5M)
+[   24.887621]: zone_init: extra     0:0 (0B)
+[   24.888100]: VM bootstrap done: 90 maps, 163 entries and 501 holes left
+[   24.902413]: IOKit IOMD setownership ENABLED
+[   24.902427]: ATM subsystem is initialized
+[   24.903409]: Long logs support configured: size: 16384
+[   24.903419]: OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+[   24.903425]: OSLog stream verification: 0
+[   24.904254]: Log queues configured: slot count: 56, per-slot size: 32768, total size: 1835008
+[   24.904476]: Firehose configured: 16 chunks, 8 io pages
+[   24.904502]: Telemetry: Sampling all tasks once per 1 second
+[   24.904523]: Scheduler: Default of clutch
+[   24.904533]: Setting scheduler priority decay band limit 18
+[   24.904547]: standard timeslicing quantum is 10000 us
+[   24.904552]: standard background quantum is 2500 us
+[   24.905025]: BANK subsystem is initialized
+[   24.905237]: mig_table_max_displ = 54 mach_kobj_count = 371
+[   24.909102]: panic_trace: PE_arm_debug_enable_trace enter
+[   24.909114]: panic_trace: PE_arm_debug_enable_trace exit
+[   24.909130]: kdp_core zlib memory 0x8000
+[   24.909174]: Registered coredump handler for kernel
+[   24.909185]: Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+[   24.909190]: Initializing serial KDP
+[   24.921176]: iBoot version: iBoot-8422.100.650
+[   24.921221]: iBoot Stage 2 version: 
+[   24.930491]: IONVRAM.cpp:initImageFormat:1364 - NVRAM size is 8192 bytes
+[   24.930826]: IONVRAM.cpp:getNVRAMProperties:1176 - _bankSize=0x2000, _bankCount=0x1, _currentBank=0
+[   24.931093]: IONVRAMCHRPHandler.cpp:unserializeImage:479 - NVRAM : commonPartitionOffset - 0x30, commonPartitionSize - 0x1fd0, systemPartitionOffset - 0xffffffff, systemPartitionSize - 0
+[   24.931946]: minicrypto: registered (md5, sha1, sha2, hmac, aes-ecb/cbc/ctr, hmac-drbg prng); no xts/gcm, no RSA
+[   24.931959]: ulock_initialize>thread_max=1536, ull_hash_buckets=512
+[   24.934304]: hakios-kernel: 24 drivers built in (.config): guard troika_snd bcm4361_bt s2mu106_torch exynos_hsi2c exynos_spi exynos_acpm troika_pm usb_gadget exynos_usb mali exynos_dpu s6e3ha8 lm36923 aw8695 exynos_keys himax_tp battery s2mu106 exynos_poweroff a50_tmu ufs wifi_sta scsc
+[   24.934581]: commpage: isa_floor: user space told the ARMv8.0 set the Exynos M3 has
+[   24.934665]: calling mpo_policy_init for vnguard
+[   24.934938]: Security policy loaded: Guarded vnode policy (vnguard)
+[   24.934998]: calling mpo_policy_init for AMFI
+[   24.935115]: Security policy loaded: Apple Mobile File Integrity (stand-in) (AMFI)
+[   24.935179]: calling mpo_policy_init for Sandbox
+[   24.935293]: Security policy loaded: Seatbelt sandbox policy (stand-in) (Sandbox)
+[   24.935596]: security: bringup (boot-arg security=full|bringup|off): AMFI stand-in, Sandbox stand-in; privileges by entitlement; dyld freedoms for everyone; code-signing enforcement shared cache only
+[   24.938948]: No POST boot-arg set.
+[   24.939956]: usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+[   24.940022]: usb: 1: reading what the boot left
+[   24.940137]: usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+[   24.940338]: usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+[   24.940549]: usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+[   24.940782]: usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+[   24.940998]: usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+[   24.941274]: usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+[   24.941586]: usb: DWC3 as the boot left it: DCFG 00020808 DCTL 00f00000 (RUN_STOP 0) DSTS 00d30a39 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+[   24.941644]: usb: 2: the PHY (exynos9610)
+[   24.941853]: usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+[   24.942047]: usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+[   24.942187]: usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+[   24.942493]: a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+[   24.942642]: a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x7270 TRIMINFO0 0x829f12 (two-point)
+[   24.942745]: a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+[   24.942900]: a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+[   24.943036]: a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+[   24.943173]: a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+[   24.943363]: a50_tmu: 0=39.7 1=37.7 2=40.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 40.0
+[   24.944068]: usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+[   24.944193]: usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+[   24.944281]: usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+[   24.944370]: usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+[   24.944452]: usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+[   24.944532]: usb: exynos9610: 2g: HSP 10003200 -> 10003300
+[   24.944756]: usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+[   24.944848]: usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+[   24.944932]: usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+[   24.945013]: usb: exynos9610: 2i: HSP 10003300 -> 10003300
+[   24.945103]: usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+[   24.945193]: usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+[   24.945318]: usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+[   24.945525]: usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+[   24.945718]: usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+[   24.945809]: usb: 3: memory for the controller (32 KB, uncached)
+[   24.946023]: usb: 3: at 0x884d08000; resetting the core and setting it up as a device (high speed), pull-up off
+[   24.946097]: usb: 3: device soft reset (DCTL CSFTRST)
+[   24.946171]: usb: 3: reset done in 10 us
+[   24.946530]: usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+[   24.946820]: usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer 0000000884d08000 size 00001000 count 00000000
+[   24.947183]: usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+[   24.947576]: usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+[   24.947739]: usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00020001
+[   24.948162]: PMRD: PMTraceWorker 0xd98c774de6014cb5
+[   24.949770]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 10001)
+[   24.950844]: GenericARMPE: platform "device-tree"
+[   24.951043]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.951049]: [0]ml_processor_register>cpu_id 0xfffffff5997753c0 cluster_id 0 cpu_number 0 is type 0
+[   24.951086]: GenericARMCPU: cpu 0 (phys id 0x100) registered
+[   24.951214]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.951220]: [0]ml_processor_register>cpu_id 0xfffffff599775f00 cluster_id 0 cpu_number 1 is type 0
+[   24.951258]: GenericARMCPU: cpu 1 (phys id 0x101) registered
+[   24.951380]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.951386]: [0]ml_processor_register>cpu_id 0xfffffff599774940 cluster_id 0 cpu_number 2 is type 0
+[   24.951422]: GenericARMCPU: cpu 2 (phys id 0x102) registered
+[   24.951546]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.951552]: [0]ml_processor_register>cpu_id 0xfffffff599776b00 cluster_id 0 cpu_number 3 is type 0
+[   24.951591]: GenericARMCPU: cpu 3 (phys id 0x103) registered
+[   24.951712]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.951717]: [0]ml_processor_register>cpu_id 0xfffffff599775b40 cluster_id 0 cpu_number 4 is type 0
+[   24.951868]: cpu 4 (phys id 0x3) is a slower core: the scheduler uses it after cpu 3 (phys id 0x103)
+[   24.951909]: GenericARMCPU: cpu 4 (phys id 0x3) registered
+[   24.952029]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.952035]: [0]ml_processor_register>cpu_id 0xfffffff599777f40 cluster_id 0 cpu_number 5 is type 0
+[   24.952186]: cpu 5 (phys id 0x2) is a slower core: the scheduler uses it after cpu 2 (phys id 0x102)
+[   24.952227]: GenericARMCPU: cpu 5 (phys id 0x2) registered
+[   24.952346]: [0]ml_processor_register>pset_find(cluster_id=0) returned pset 0
+[   24.952351]: [0]ml_processor_register>cpu_id 0xfffffff599775d80 cluster_id 0 cpu_number 6 is type 0
+[   24.952501]: cpu 6 (phys id 0x1) is a slower core: the scheduler uses it after cpu 1 (phys id 0x101)
+[   24.952542]: GenericARMCPU: cpu 6 (phys id 0x1) registered
+[   24.953215]: Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+[   24.953221]: bsd_init: calling kauth_init
+[   24.953440]: bsd_init: calling process_name
+[   24.953445]: bsd_init: calling get_bsdthread_info
+[   24.953513]: MAC Framework successfully initialized
+[   24.953829]: bsd_init: calling kauth_cred_create
+[   24.953834]: bsd_init: calling chgproccnt
+[   24.953902]: bsd_init: calling kmem_suballoc
+[   24.953921]: bsd_init: calling bsd_bufferinit
+[   24.959798]: using 2533 buffer headers and 2533 cluster IO buffer headers
+[   24.959908]: bsd_init: calling IOKitInitializeTime
+[   24.959970]: clock_initialize_calendar system does not have monotonic clock
+[   24.959979]: bsd_init: calling vfsinit
+[   24.965312]: ktriage_register_subsystem_strings: set subsystem 8 strings
+[   24.965421]: bsd_init: calling proc_uuid_policy_init()
+[   24.970474]: mcache: 7 CPU(s), 64 bytes CPU cache line size
+[   24.970479]: bsd_init: calling mbinit
+[   24.975337]: mbinit: done [64 MB total pool size, (42/21) split]
+[   24.975348]: bsd_init: calling knote_init
+[   24.975351]: bsd_init: calling eventhandler_init
+[   24.975354]: bsd_init: calling aio_init
+[   24.975442]: bsd_init: calling pshm_cache_init
+[   24.975445]: bsd_init: calling psem_cache_init
+[   24.975463]: bsd_init: calling nwk_wq_init
+[   24.975486]: bsd_init: calling dlil_init
+[   24.975507]: SK: netagent is enabled by default for this platform
+[   24.976347]: DLIL: running SUM16 self-tests ... PASSED
+[   24.981175]: dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+[   24.981365]: PMRD: power event 7 args 0xd98c774de5fe93e5 0x0
+[   24.981382]: PMRD: power event 7 args 0xd98c774de5fe9205 0x0
+[   24.981974]: PMRD: PowerChangeOverride (OFF_STATE->ON_STATE, f, 0x2) tag 0x20064
+[   24.982005]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[   24.982010]: PMRD: sysPowerDownHandler cap f -> f (flags 1)
+[   24.986707]: dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+[   24.986714]: bsd_init: calling socketinit
+[   24.986754]: bsd_init: calling domaininit
+[   24.987980]: bsd_init: calling skywalk_init
+[   24.988120]: SK[0]: skmem_region_init              seg_size 16384, md_seg_size 16384, drv_buf_seg_size 65536 [eff 65536], usr_buf_seg_size 16384
+[   24.990967]: Skywalk: running self-tests
+[   24.990972]: Skywalk: sk_copy64_8 ... PASSED
+[   24.990976]: Skywalk: sk_copy32_8 ... PASSED
+[   24.990979]: Skywalk: sk_copy64_16 ... PASSED
+[   24.990984]: Skywalk: sk_copy32_16 ... PASSED
+[   24.990987]: Skywalk: sk_copy64_20 ... PASSED
+[   24.990991]: Skywalk: sk_copy64_24 ... PASSED
+[   24.990994]: Skywalk: sk_copy64_32 ... PASSED
+[   24.990998]: Skywalk: sk_copy32_32 ... PASSED
+[   24.991001]: Skywalk: sk_copy64_40 ... PASSED
+[   24.991005]: Skywalk: sk_copy64_64x ... PASSED
+[   24.991008]: Skywalk: sk_copy64_32x ... PASSED
+[   24.991012]: Skywalk: sk_copy64_8x ... PASSED
+[   24.991015]: Skywalk: sk_copy64_4x ... PASSED
+[   24.991018]: Skywalk: sk_zero_16 ... PASSED
+[   24.991022]: Skywalk: sk_zero_32 ... PASSED
+[   24.991025]: Skywalk: sk_zero_48 ... PASSED
+[   24.991028]: Skywalk: sk_zero_128 ... PASSED
+[   24.991081]: Skywalk: memcmp mask ... PASSED
+[   24.992543]: bsd_init: calling memorystatus_freeze_init
+[   24.992547]: bsd_init: calling memorystatus_init
+[   24.992703]: bsd_init: calling sysctl_mib_init
+[   24.992709]: bsd_init: calling bsd_autoconf
+[   24.992712]: bsd_autoconf: calling kminit
+[   24.996686]: bsd_init: calling loopattach
+[   25.002355]: ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+[   25.002415]: bsd_init: calling ether_family_init
+[   25.002571]: bsd_init: calling net_init_run
+[   25.003236]: skip attaching fsw to lo0 using legacy TX modelReinit'd ND information for interface lo0
+[   25.004526]: bsd_init: calling inittodr
+[   25.004530]: bsd_init: calling setconf
+[   25.004910]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange
+[   25.004917]: PMRD: sysPowerDownHandler cap f -> f (flags 2)
+[   25.004929]: PMRD: tellChangeUp OFF_STATE->ON_STATE
+[   25.004942]: PMRD: PowerChangeDone: OFF_STATE->ON_STATE
+[   25.004946]: PMRD: Force re-evaluating aggressiveness
+[   25.004952]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 30002)
+[   25.004975]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001
+[   25.004982]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   25.004986]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x40064
+[   25.004998]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   25.005002]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x50064
+[   25.005011]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   25.005020]: PMRD: adjustPowerState ON_STATE, asap 0, idleSleepEnabled 0
+[   25.005025]: PMRD: changePowerStateWithTagToPriv(ON_STATE, 60008)
+[   25.005037]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x30002
+[   25.005043]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   25.005051]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x60008
+[   25.005056]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   25.005275]: cpu_start() cpu: 0
+[   25.005311]: cpu_start() cpu: 1
+[   25.008740]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 1 is interface 5, virtual timer on PPI 27
+[   25.008750]: gic: v2, cpu 1: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   25.008755]: panic_trace: PE_arm_debug_enable_trace enter
+[   25.008758]: panic_trace: PE_arm_debug_enable_trace exit
+[   25.008760]: arm_cpu_init(): cpu 1 online
+[   25.009841]: cpu_start() cpu: 2
+[   25.013276]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 2 is interface 6, virtual timer on PPI 27
+[   25.013287]: gic: v2, cpu 2: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   25.013292]: panic_trace: PE_arm_debug_enable_trace enter
+[   25.013295]: panic_trace: PE_arm_debug_enable_trace exit
+[   25.013297]: arm_cpu_init(): cpu 2 online
+[   25.014372]: cpu_start() cpu: 3
+[   25.017806]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 3 is interface 7, virtual timer on PPI 27
+[   25.017816]: gic: v2, cpu 3: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   25.017821]: panic_trace: PE_arm_debug_enable_trace enter
+[   25.017824]: panic_trace: PE_arm_debug_enable_trace exit
+[   25.017826]: arm_cpu_init(): cpu 3 online
+[   25.018867]: GenericARMPE: 4 of 7 processors are running
+[   25.024075]: MiniIOMobileFramebuffer: display 1125x2436 on a panel of 1080x2520 (4320 bytes per row)
+[   25.028747]: MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+[   25.037986]: MiniIOMobileFramebuffer: IOMFBDisplayRefresh: 55 Hz (the panel: 55), an interval of 78090314 (2^-32 s), 472727 ticks
+[   25.043897]: MiniIOAESAccelerator: IOAESAccelerator up: AES-CBC 128/192/256 in software (libkern's AES), known answers passed; software keys only
+[   25.071278]: usb: bus reset 1
+[   25.105763]: !BSD
+[   25.111357]: usb: connected at high speed (DSTS 0002c470)
+[   25.113382]: usb: setup 1: 00 05 0001 0000 0000 -> status 0
+[   25.113390]: usb: address 1
+[   25.117441]: usb: setup 2: 80 06 0100 0000 0012 -> in 18
+[   25.123507]: usb: setup 3: 80 06 0302 0409 0002 -> in 2
+[   25.129571]: usb: setup 4: 80 06 0302 0409 003c -> in 60
+[   25.135634]: usb: setup 5: 80 06 0301 0409 0002 -> in 2
+[   25.141697]: usb: setup 6: 80 06 0301 0409 000e -> in 14
+[   25.147759]: usb: setup 7: 80 06 0303 0409 0002 -> in 2
+[   25.153822]: usb: setup 8: 80 06 0303 0409 0004 -> in 4
+[   25.159545]: Added memory device md0/rmd0 (01000000/0D000000) at FFFFFFF008428000 for 0000000000008000
+[   25.159558]: BSD root: md0, major 1, minor 0
+[   25.159886]: usb: setup 9: 80 06 0200 0000 0009 -> in 9
+[   25.165949]: usb: setup 10: 80 06 0200 0000 0043 -> in 67
+[   25.172851]: bsd_init: vfs_mountroot
+[   25.174068]: bsd_init: calling VFS_ROOT
+[   25.174097]: bsd_init: calling devfs_kernel_mount
+[   25.174580]: hakios-kernel: version 2.1.13-hakios-darwin22.5-exynos9610-g7866ea92-dirty
+[   25.174650]: exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+[   25.174663]: exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+[   25.174676]: exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+[   25.174684]: s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to
+[   25.174688]: exynos_keys: watching every 10 ms: power is the side button
+[   25.174712]: s2mu106: I2C_0 IICCON 3 IICSTAT 0 IICLC 0; gpp0 CON 1111 DAT f PUD 11110000
+[   25.174723]: s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)
+[   25.174735]: cs35l41 spi_6: USI mode 2 (2 is SPI), CMU mux 0, divider 0 (200 MHz / 1 = 200 MHz, SCLK a quarter of it), gates 200000 200000 200000 200000, Q-channel 3f0002
+[   25.174736]: s2mu106: gpp0 CON now 1122
+[   25.174750]: s2mu106: step 3: the bus: master, ACK, PERI / 512 / 4, filter on
+[   25.174753]: cs35l41 spi_6: the pins' CON 0 PUD 11111111 DAT 0
+[   25.174759]: s2mu106: step 4: ask the gauge (0x3b)
+[   25.174786]: cs47l35 spi_9: USI mode 2 (2 is SPI), CMU mux 0, divider 0 (200 MHz / 1 = 200 MHz, SCLK a quarter of it), gates 200000 200000 200000 200000, Q-channel 3f0002
+[   25.174792]: bsd_init: calling siginit
+[   25.174796]: bsd_init: calling bsd_utaskbootstrap
+[   25.174799]: cs47l35 spi_9: the pins' CON 0 PUD 11111111 DAT 0
+[   25.174812]: troika_snd: 1: gpg1 CON 10000 DAT 31; gpg3 CON 10011 DAT 13
+[   25.175118]: bsd_init: calling mountroot_post_hook
+[   25.175122]: bsd_init: done
+[   25.175129]: vm_free_delayed_pages: initialized 0 free pages
+[   25.175146]: No POST boot-arg set.
+[   25.175149]: bsd_init: bsd_do_post - doneload_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+[   25.175371]: VM Swap Subsystem is ON
+[   25.175534]: Failed to open swap file 2
+[   25.175540]: vm_swap_create_file failed @ 25 secs
+[   25.175544]: vm_swap_create_file failed @ 25 secs
+[   25.175604]: load_init_program: attempting to load /sbin/launchd
+[   25.178542]: s2mu106: selector 0x0C 0x10, 0x1E 0x3, 0x1F 0
+[   25.181899]: troika_snd: 2: CS35L41 ID 0xffffffff (0x35a40 expected)
+[   25.190834]: s2mu106: now: 44.14%, 3871 mV, -54 mA, not charging; raw VBAT 0x7be2 CURRENT 0xe0 SOC 0x1c41
+[   25.190845]: s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+[   25.190868]: s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+[   25.193974]: troika_snd: 2: CS47L35 ID 0xffff (0x6360 expected)
+[   25.194570]: s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+[   25.195811]: s2mu106: charger 0xe = 0x3
+[   25.197050]: s2mu106: charger 0xf = 0
+[   25.198290]: s2mu106: charger 0x10 = 0x3
+[   25.199529]: s2mu106: charger 0x11 = 0x1d
+[   25.200765]: s2mu106: charger 0x12 = 0x80
+[   25.202004]: s2mu106: charger 0x13 = 0x4
+[   25.203233]: s2mu106: charger 0x14 = 0
+[   25.204468]: s2mu106: charger 0x15 = 0
+[   25.205697]: s2mu106: charger 0x16 = 0
+[   25.206928]: s2mu106: charger 0x17 = 0
+[   25.208166]: s2mu106: charger 0x18 = 0x3
+[   25.209401]: s2mu106: charger 0x19 = 0x12
+[   25.210633]: s2mu106: charger 0x1a = 0x12
+[   25.211863]: s2mu106: charger 0x1b = 0x10
+[   25.213095]: s2mu106: charger 0x1c = 0xd
+[   25.214331]: s2mu106: charger 0x1d = 0x3c
+[   25.215570]: s2mu106: charger 0x1e = 0x89
+[   25.216808]: s2mu106: charger 0x1f = 0x9
+[   25.218046]: s2mu106: charger 0x20 = 0x57
+[   25.219284]: s2mu106: charger 0x21 = 0xba
+[   25.220521]: s2mu106: charger 0x22 = 0x60
+[   25.221757]: s2mu106: charger 0x23 = 0x16
+[   25.222998]: s2mu106: charger 0x24 = 0xa
+[   25.224234]: s2mu106: charger 0x25 = 0x9b
+[   25.224581]: s2mu106: s2mcs02: no answer at 0x7 (bus step 2)
+[   25.224589]: s2mu106: step 5: reporting every 5 s
+[   25.240653]: notify clients '3758244096'
+[   25.240727]: HakiosBattery: the battery's power source is up: 44%, on a charger, not charging
+[   25.240748]: s2mu106: changed: 44.14%, 3871 mV, -54 mA, on the cable, not charging; raw VBAT 0x7be2 CURRENT 0xe0 SOC 0x1c41
+[   25.240761]: s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+[   25.342029]: usb: setup 11: 00 09 0001 0000 0000 -> status 0
+[   25.477535]: usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+[   25.485675]: usb: setup 12: 80 06 0304 0409 0002 -> in 2
+[   25.495794]: usb: setup 13: 80 06 0304 0409 0008 -> in 8
+[   25.888717]: usb: setup 14: 21 22 0003 0000 0000 -> status 0
+[   25.892635]: usb: the host opened the port (DTR 1 RTS 1)
+[   25.900623]: usb: setup 15: 21 20 0000 0000 0007 -> out 7
+[   25.910587]: usb: setup 16: 21 20 0000 0000 0007 -> out 7
+[   25.920518]: usb: setup 17: 21 20 0000 0000 0007 -> out 7
+[   25.930403]: usb: setup 18: 21 20 0000 0000 0007 -> out 7
+[   25.940255]: usb: setup 19: 21 20 0000 0000 0007 -> out 7
+[   25.950067]: usb: setup 20: 21 20 0000 0000 0007 -> out 7
+[   25.959836]: usb: setup 21: 21 20 0000 0000 0007 -> out 7
+[   25.969559]: usb: setup 22: 21 20 0000 0000 0007 -> out 7
+[   30.256782]: notify clients '3758244096'
+[   30.260478]: s2mu106: changed: 44.15%, 3867 mV, 82 mA, charging; raw VBAT 0x7bc6 CURRENT 0xfead SOC 0x1c43
+[   30.264090]: s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+[   30.947711]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   34.951534]: a50_tmu: 0=38.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+[   35.280079]: notify clients '3758244096'
+[   40.296110]: notify clients '3758244096'
+[   40.955369]: a50_tmu: 0=38.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+[   44.959105]: a50_tmu: 0=38.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.0
+[   45.312106]: notify clients '3758244096'
+[   50.328104]: notify clients '3758244096'
+[   50.962927]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   53.019921]: cpu_start() cpu: 4
+[   53.023326]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 4 is interface 3, virtual timer on PPI 27
+[   53.023350]: gic: v2, cpu 4: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = -1
+[   53.023362]: panic_trace: PE_arm_debug_enable_trace enter
+[   53.023368]: panic_trace: PE_arm_debug_enable_trace exit
+[   53.023374]: arm_cpu_init(): cpu 4 online
+[   53.024304]: cpu_start() cpu: 5
+[   53.027773]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 5 is interface 2, virtual timer on PPI 27
+[   53.027795]: gic: v2, cpu 5: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   53.027808]: panic_trace: PE_arm_debug_enable_trace enter
+[   53.027815]: panic_trace: PE_arm_debug_enable_trace exit
+[   53.027821]: arm_cpu_init(): cpu 5 online
+[   53.028760]: cpu_start() cpu: 6
+[   53.032193]: gic: v2, distributor 0xfffffff0b9ce5000, CPU interface 0xfffffff0b9cea000, cpu 6 is interface 1, virtual timer on PPI 27
+[   53.032216]: gic: v2, cpu 6: ISENABLER0 0x8007fff (the timer's PPI on), CTLR 0x1; CNTPCT - CNTVCT = 0
+[   53.032228]: panic_trace: PE_arm_debug_enable_trace enter
+[   53.032235]: panic_trace: PE_arm_debug_enable_trace exit
+[   53.032241]: arm_cpu_init(): cpu 6 online
+[   53.033130]: GenericARMPE: the slower cores started too: 7 processors running
+[   54.966769]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   55.344159]: notify clients '3758244096'
+[   55.347896]: s2mu106: every 30 s: 44.20%, 3867 mV, 72 mA, charging; raw VBAT 0x7bc5 CURRENT 0xfed5 SOC 0x1c4a
+[   55.351537]: s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+[   60.367543]: notify clients '3758244096'
+[   60.970624]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   64.974369]: a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   65.383570]: notify clients '3758244096'
+[   70.399584]: notify clients '3758244096'
+[   70.978046]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   74.941516]: memory: free 1995, files 0, programs 0, wired 51 (0 surfaces 0, ramfs 0), compressor 0 (holding 0) MB; available 1995, kills below 98 (the idle) and 98 (anybody)
+[   74.981737]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   75.415613]: notify clients '3758244096'
+[   80.431627]: notify clients '3758244096'
+[   80.985482]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   84.989198]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   85.326874]: exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+[   85.447636]: notify clients '3758244096'
+[   85.451204]: s2mu106: every 30 s: 44.25%, 3866 mV, 67 mA, charging; raw VBAT 0x7bba CURRENT 0xfeeb SOC 0x1c53
+[   85.454684]: s2mu106: cable: in; charger 0x0E 0x3 0x0F 0, MUIC 0x4E 0x3
+[   90.470682]: notify clients '3758244096'
+[   90.992930]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   94.996524]: a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[   95.486690]: notify clients '3758244096'
+[  100.502721]: notify clients '3758244096'
+[  101.000127]: a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[  105.003649]: a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[  105.518728]: notify clients '3758244096'
+[  111.007029]: a50_tmu: 0=39.7 1=37.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[  115.010300]: a50_tmu: 0=39.7 1=38.7 2=39.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 39.7
+[  115.311947]: pid 1 exited -- no exit reason available -- (signal 0, exit 0)
+[  115.315114]: coredump (launchd, pid 1): writing core to /private/var/cores/launchd.core
+[  115.318347]: coredump (launchd, pid 1): failed to open core dump file /private/var/cores/launchd.core: error 2
+[  115.324517]: coredump (launchd, pid 1): core dump failed: error 2
+
+[  115.327702]: Failed to generate core file for pid: 1: error 2, took 0.012 seconds
+
+--- panic buffer ---
+panic(cpu 1 caller 0xfffffff007ac9db4): initproc failed to start -- no exit reason available -- (signal 0, exit status 0 )
+Debugger message: panic
+Device: Not set yet
+Hardware Model: Not set yet
+ECID: 0000052445730001
+Boot args: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g7866ea92-dirty loader_return_after=120 epoch=1798473118 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=7 bootcpu=4 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem s2mu106=1 psci_low=0xDA400000 exynos_keys=2 usb_gadget=5 restart_to=fastboot troika_snd=2
+Memory ID: 0x0
+OS release type: Not set yet
+OS version: Not set yet
+Kernel version: Darwin Kernel Version 22.5.0: Mon Dec 28 12:50:46 -03 2026; builder:xnu-8796.121.2[xnu-8796.121.2-dirty]/BUILD/obj/DEVELOPMENT_ARM64_BCM2837
+Kernel UUID: FEF8CA0C-12EB-3909-BFBC-0A276C2ABED9
+Boot session UUID: 75B5D2BC-F524-4B94-B8B9-032D193182B4
+iBoot version: iBoot-8422.100.650
+iBoot Stage 2 version: 
+secure boot?: NO
+roots installed: 0
+Paniclog version: 14
+Kernel text base:  0xfffffff007004000
+mach_absolute_time: 0xb2f50e2f
+Epoch Time:        sec       usec
+  Boot    : 0x6b32859e 0x00000000
+  Sleep   : 0x00000000 0x00000000
+  Wake    : 0x00000000 0x00000000
+  Calendar: 0x6b3285f8 0x0007e432
+
+Zone info:
+  Zone map: 0xfffffff0cc8d8000 - 0xfffffff6cc8d8000
+  . PGZ   : 0xfffffff0cc8d8000 - 0xfffffff0cd84c000
+  . VM    : 0xfffffff0cd84c000 - 0xfffffff1b3c60000
+  . RO    : 0xfffffff1b3c60000 - 0xfffffff200864000
+  . GEN0  : 0xfffffff200864000 - 0xfffffff2e6c78000
+  . GEN1  : 0xfffffff2e6c78000 - 0xfffffff3cd08c000
+  . GEN2  : 0xfffffff3cd08c000 - 0xfffffff4b34a0000
+  . GEN3  : 0xfffffff4b34a0000 - 0xfffffff5998b8000
+  . DATA  : 0xfffffff5998b8000 - 0xfffffff6cc8d8000
+  Metadata: 0xfffffff8e01f4000 - 0xfffffff8e19f4000
+  Bitmaps : 0xfffffff8e19f4000 - 0xfffffff8e1fc4000
+  Extra   : 0 - 0
+
+TPIDRx_ELy = {1: 0xfffffff2e6b82f70  0: 0x0000000000000001  0ro: 0x0000000000000000 }
+CORE 0: PC=0xfffffff00742ec58, LR=0xfffffff00742ec54, FP=0xfffffff8a24abe80
+CORE 1 is the one that panicked. Check the full backtrace for details.
+CORE 2: PC=0xfffffff00742ec58, LR=0xfffffff00742ec54, FP=0xfffffff8a261fe80
+CORE 3: PC=0xfffffff00742ec58, LR=0xfffffff00742ec54, FP=0xfffffff8a25efe80
+CORE 4: PC=0xfffffff00742ec58, LR=0xfffffff00742ec54, FP=0xfffffff8a24f3e80
+CORE 5: PC=0xfffffff00742ec58, LR=0xfffffff00742ec54, FP=0xfffffff8a2553e80
+CORE 6: PC=0xfffffff00742ec58, LR=0xfffffff00742ec54, FP=0xfffffff8a253be80
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Panicked task 0xfffffff2e6ce26d0: 2 pages, 1 threads: pid 1: launchd
+Panicked thread: 0xfffffff2e6b82f70, backtrace: 0xfffffff8a24e74e0, tid: 191
+		  lr: 0xfffffff0072b5ec8  fp: 0xfffffff8a24e7570
+		  lr: 0xfffffff0074384f8  fp: 0xfffffff8a24e7590
+		  lr: 0xfffffff0074290c4  fp: 0xfffffff8a24e75e0
+		  lr: 0xfffffff007aa8d48  fp: 0xfffffff8a24e7700
+		  lr: 0xfffffff0074285a4  fp: 0xfffffff8a24e7710
+		  lr: 0xfffffff0072b5554  fp: 0xfffffff8a24e7ac0
+		  lr: 0xfffffff0072b65d0  fp: 0xfffffff8a24e7b40
+		  lr: 0xfffffff007a74ad8  fp: 0xfffffff8a24e7b60
+		  lr: 0xfffffff007ac9db4  fp: 0xfffffff8a24e7bb0
+		  lr: 0xfffffff0077d63f8  fp: 0xfffffff8a24e7ce0
+		  lr: 0xfffffff0077d5aac  fp: 0xfffffff8a24e7d70
+		  lr: 0xfffffff0077d58dc  fp: 0xfffffff8a24e7d80
+		  lr: 0xfffffff0079259b0  fp: 0xfffffff8a24e7df0
+		  lr: 0xfffffff007aa8e1c  fp: 0xfffffff8a24e7f10
+		  lr: 0xfffffff0074285a4  fp: 0xfffffff8a24e7f20
+
+** Stackshot Succeeded ** Bytes Traced 6810 (Uncompressed 19760) **

@@ -78,6 +78,14 @@ main(void)
 		gate("another register", HAKIOS_ACPM_CH_PMIC, 0x11A, VOLT(800000), 0, EPERM);
 		gate("another block", HAKIOS_ACPM_CH_PMIC, 0x01D, VOLT(800000), 0, EPERM);
 		gate("update", HAKIOS_ACPM_CH_PMIC, 0x11D, 2, 0, EPERM);
+		gate("LDO42 1.8 V", HAKIOS_ACPM_CH_PMIC, 0x163, 2 | 44u << 8 | 0x3Fu << 16, 0, ok);
+		gate("LDO42 on", HAKIOS_ACPM_CH_PMIC, 0x163, 2 | 0xC0u << 8 | 0xC0u << 16, 0, ok);
+		gate("LDO42 0.775 V", HAKIOS_ACPM_CH_PMIC, 0x163, 2 | 3u << 8 | 0x3Fu << 16, 0, EPERM);
+		gate("LDO42 1.975 V", HAKIOS_ACPM_CH_PMIC, 0x163, 2 | 51u << 8 | 0x3Fu << 16, 0, EPERM);
+		gate("LDO42 off", HAKIOS_ACPM_CH_PMIC, 0x163, 2 | 0xC0u << 16, 0, EPERM);
+		gate("LDO42 both bits", HAKIOS_ACPM_CH_PMIC, 0x163, 2 | 44u << 8 | 0xFFu << 16, 0, EPERM);
+		gate("another LDO", HAKIOS_ACPM_CH_PMIC, 0x162, 2 | 44u << 8 | 0x3Fu << 16, 0, EPERM);
+		gate("LDO42 another block", HAKIOS_ACPM_CH_PMIC, 0x063, 2 | 44u << 8 | 0x3Fu << 16, 0, EPERM);
 		gate("DVFS set off the map", HAKIOS_ACPM_CH_DVFS, 2, 1800000, 0, EPERM);
 		gate("DVFS set, another domain", HAKIOS_ACPM_CH_DVFS, 0, 1000000, 0, EPERM);
 		gate("DVFS get", HAKIOS_ACPM_CH_DVFS, 2, 0, 1, EPERM);

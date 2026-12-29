@@ -12,8 +12,9 @@
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
- * cpucl0/cpucl1/g3d inside both the device tree's regulator range and the domain's DVFS map, or a DVFS rate that is in
- * the domain's map. Everything else that would change a clock or a voltage is refused.
+ * cpucl0/cpucl1/g3d inside both the device tree's regulator range and the domain's DVFS map, a DVFS rate that is in
+ * the domain's map, or LDO42 (the audio chips' 1.8 V rail: 0x63) inside the device tree's 0.8-1.95 V range and only
+ * switched on (never off). Everything else that would change a clock or a voltage is refused.
  *
  * Addresses are the ones in this phone's device tree (acpm_ipc, acpm, s2mpu09mfd regulators).
  */
@@ -36,6 +37,13 @@ extern int hakios_acpm_fvp_attached(void);
 #define LEVELS_MOST     32
 #define BUCK_BASE_UV    300000          /* S2MPU09 buck output: assumed 300 mV + 6.25 mV a step (the A50's); */
 #define BUCK_STEP_UV    6250            /* level 2 prints it next to the DVFS map's voltages to check it */
+
+/* LDO42, the audio chips' rail: S2MPU09 L42CTRL, [7:6] 3 on, [5:0] 0.7 V + 25 mV a step */
+#define L42CTRL         0x63
+#define LDO42_ON        0xC0
+#define LDO42_VSEL      0x3F
+#define LDO42_MIN_VSEL  4               /* 0.8 V: the device tree's regulator-min-microvolt */
+#define LDO42_MAX_VSEL  50              /* 1.95 V: its regulator-max-microvolt */
 
 /* the DVFS domains looked at, with their buck's output register and the device tree's regulator-min/max-microvolt */
 static const struct domain {
@@ -123,6 +131,19 @@ hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4])
 				if (khz[l] == cmd[1]) {
 					return 0;
 				}
+			}
+		}
+	}
+	if (channel == HAKIOS_ACPM_CH_PMIC) {
+		uint32_t type = cmd[0] >> 8 & 0xf, reg = cmd[0] & 0xff, fn = cmd[1] & 0xff;
+		uint32_t val = cmd[1] >> 8 & 0xff, mask = cmd[1] >> 16 & 0xff;
+
+		if (type == HAKIOS_ACPM_PMIC_PMIC && reg == L42CTRL && fn == 2) {
+			if (mask == LDO42_VSEL && val >= LDO42_MIN_VSEL && val <= LDO42_MAX_VSEL) {
+				return 0;
+			}
+			if (mask == LDO42_ON && val == LDO42_ON) {
+				return 0;
 			}
 		}
 	}

@@ -4,10 +4,13 @@
  *   CS35L41, the speaker's amplifier   spi_6 0x13900000 (SPI0: gpp2-0..3), reset gpg3-3
  *   CS47L35, the codec                 spi_9 0x13940000 (SPI2: gpc1-4..7), reset gpg3-2, enable gpg1-1
  * The amplifier is fed by the codec's AIF2, not by the SoC: a speaker needs ABOX to the codec, the codec, then the
- * amplifier. Both take their 1.8 V from the PMIC's LDO42, which this driver reads nothing of and never writes: an ID of
- * 0 or all ones may only mean that rail is off. Only with boot-arg troika_snd=N:
+ * amplifier. Both take their 1.8 V from the PMIC's LDO42: an ID of 0 or all ones may only mean that rail is off. The
+ * driver reads LDO42 in step 2 and switches it on at 1.8 V in step 3, through ACPM's PMIC channel (every write read
+ * back). Only with boot-arg troika_snd=N:
  *   1  clocks, pins and the SPI blocks mapped and said                                (nothing written)
- *   2  ... each chip out of reset, its ID read (CS35L41 0x35a40, CS47L35 0x6360), and back in reset
+ *   2  ... LDO42 read through ACPM's PMIC channel (read only), then each chip out of reset, its ID read (CS35L41
+ *      0x35a40, CS47L35 0x6360), and back in reset
+ *   3  ... LDO42 (1.8 V) switched on first if it is off, every write read back; on at another voltage, left alone
  * Compiled only. docs/troika/PERIFERICOS.md
  */
 #include <kern/clock.h>
@@ -17,6 +20,7 @@
 #include <mach/mach_types.h>
 #include <pexpert/pexpert.h>
 #include <sys/systm.h>
+#include <sys/hakios.exynos_acpm.h>
 #include <sys/hakios.exynos_spi.h>
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
@@ -44,6 +48,14 @@ void hakios_troika_snd_init(void);
 #define TOP_GPIO_PA     0x139B0000UL
 #define GPG1            0x0E0
 #define GPG3            0x120
+#define GPP2            0x040
+#define GPC1            0x080
+
+/* S2MPU09 LDO42: AVDD/DBVDD of the CS47L35 and VA of the CS35L41, 1.8 V, always-on in the device tree */
+#define L42CTRL         0x63
+#define LDO_ON          0xC0    /* [7:6] 3: on in normal mode */
+#define LDO_VSEL        0x3F    /* [5:0]: 0.7 V + 25 mV a step */
+#define LDO42_1V8       44      /* 0.7 V + 44 * 25 mV = 1.8 V */
 
 static struct hakios_exynos_spi amp = {
 	.name = "cs35l41 spi_6",
@@ -65,6 +77,63 @@ static struct hakios_exynos_spi codec = {
 };
 
 static vm_offset_t top;
+
+static bool
+ldo42_read(uint8_t *v)
+{
+	if (hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, L42CTRL, v) != 0) {
+		say("troika_snd: LDO42 (PMIC register %#x) could not be read\n", L42CTRL);
+		return false;
+	}
+	return true;
+}
+
+static void
+ldo42_say(const char *when, uint8_t v)
+{
+	say("troika_snd: LDO42 %s: register %#x, %s, voltage field %u (%u mV)\n", when, v,
+	    (v & LDO_ON) == LDO_ON ? "on" : (v & LDO_ON) ? "on in another mode" : "off",
+	    v & LDO_VSEL, 700 + (v & LDO_VSEL) * 25);
+}
+
+/* LDO42 to 1.8 V and on if it is off: every write read back; on at another voltage is left alone */
+static bool
+ldo42_on(void)
+{
+	uint8_t v = 0;
+
+	if (!ldo42_read(&v)) {
+		return false;
+	}
+	ldo42_say("before", v);
+	if ((v & LDO_ON) == LDO_ON) {
+		if ((v & LDO_VSEL) == LDO42_1V8) {
+			return true;
+		}
+		say("troika_snd: LDO42 is on at another voltage; left alone\n");
+		return false;
+	}
+	if (v & LDO_ON) {
+		say("troika_snd: LDO42 is on in another mode; left alone\n");
+		return false;
+	}
+	if ((v & LDO_VSEL) != LDO42_1V8) {
+		if (hakios_acpm_pmic_update(HAKIOS_ACPM_PMIC_PMIC, L42CTRL, LDO42_1V8, LDO_VSEL) != 0 || !ldo42_read(&v) ||
+		    (v & LDO_VSEL) != LDO42_1V8) {
+			say("troika_snd: LDO42's voltage could not be set to 1.8 V (reads %#x)\n", v);
+			return false;
+		}
+	}
+	if ((v & LDO_ON) != LDO_ON) {
+		if (hakios_acpm_pmic_update(HAKIOS_ACPM_PMIC_PMIC, L42CTRL, LDO_ON, LDO_ON) != 0 || !ldo42_read(&v) ||
+		    (v & LDO_ON) != LDO_ON) {
+			say("troika_snd: LDO42 could not be switched on (reads %#x)\n", v);
+			return false;
+		}
+	}
+	ldo42_say("after", v);
+	return true;
+}
 
 static void
 pin_out(uint32_t bank, uint32_t pin, bool high)
@@ -112,8 +181,25 @@ snd_thread(void *arg, __unused wait_result_t result)
 	if (steps < 2) {
 		goto out;
 	}
+	if (!hakios_acpm_init(say)) {
+		say("troika_snd: no ACPM: LDO42 cannot be %s\n", steps >= 3 ? "switched on" : "read");
+		if (steps >= 3) {
+			goto out;
+		}
+	} else if (steps >= 3) {
+		if (!ldo42_on()) {
+			goto out;
+		}
+	} else {
+		uint8_t v = 0;
+
+		if (ldo42_read(&v)) {
+			ldo42_say("reads", v);
+		}
+	}
 
 	hakios_exynos_spi_power(&amp);
+	say("troika_snd: 2: gpp2 CON %x (bus pins' fields want 2)\n", *(volatile uint32_t *)(top + GPP2));
 	hakios_exynos_spi_reset(&amp);
 	pin_out(GPG3, 3, false);
 	delay(2000);
@@ -123,6 +209,7 @@ snd_thread(void *arg, __unused wait_result_t result)
 	pin_out(GPG3, 3, false);
 
 	hakios_exynos_spi_power(&codec);
+	say("troika_snd: 2: gpc1 CON %x (bus pins' fields want 2)\n", *(volatile uint32_t *)(top + GPC1));
 	hakios_exynos_spi_reset(&codec);
 	pin_out(GPG1, 1, true);
 	pin_out(GPG3, 2, false);

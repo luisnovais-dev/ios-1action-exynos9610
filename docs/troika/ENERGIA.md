@@ -40,6 +40,9 @@ antes de desligar. Com ele, passam também:
 - tensão de BUCK2, 3 ou 5, se estiver **ao mesmo tempo** na faixa do device tree e entre a menor e a maior tensão da
   tabela DVFS daquele domínio, lida do aparelho;
 - frequência DVFS, se for exatamente uma linha da tabela do domínio.
+- LDO42 (áudio, registrador `0x63`): tensão entre 0,8 e 1,95 V (campos 4 a 50, a faixa do device tree) e só a
+  passagem para ON (`0xC0`), nunca desligar; usada pelo passo 3 do driver de som (`drivers/audio/hakios.troika_snd.c`),
+  que relê cada escrita.
 
 Sem ele passam ainda o `attach` do plugin `fvp` (só com `troika_pm=4`) e o `GET` de DVFS com o plugin já anexado.
 Todo o resto é recusado (`troika_pm: refused: ...`): LDOs, outros registradores, `GET` antes do plugin e outros
