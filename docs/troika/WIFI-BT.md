@@ -208,7 +208,10 @@ O que ficou errado ou sem explicação:
 - **Usar o Bluetooth pelo `bluetoothd`** precisa do iOS com os serviços de Bluetooth (`BT=1` no `build.sh`): não testado.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
-- Só 2,4 GHz, como no A50.
+- 2,4 GHz visto no aparelho; 5 GHz preparado (tabela brasileira, DFS passivo, taxas OFDM), falta testar.
+- Auto-join de redes conhecidas: ainda não testado. Nos logs de 2026-12-28/29 não se viu reconexão antes de abrir os
+  Ajustes; o `ios-hyper` tem um gancho (`components/wifi/inject_wifid.c`) para o Wallet/`passd` e para o `AlreadyAssoc`
+  que pode ser referência (ver [REFERENCIAS.md](REFERENCIAS.md)).
 
 ## Preparado em 2026-12-29 (só compila; falta testar no aparelho)
 
