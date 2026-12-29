@@ -69,6 +69,19 @@ check("upstream fairplay failures", store["fairplay"][1] > 0)
 check("upstream catalog no evidence", store["catalog"][0] == 0)
 check("upstream push no token is failure", icloud["push"][1] > 0)
 
+# The troika shape (2026-12-28): Wi-Fi joined, first use passed, Apps tab
+# Cannot Connect; launchd has no fairplayd to look up, catalog never asked.
+troika = [
+    "AppStore: failed lookup: name = com.apple.fairplayd, requestor = AppStore, error = 3: No such process",
+    "promotedcontent: failed lookup: name = com.apple.fairplayd.versioned, error = 3: No such process",
+    "amsengagementd: failed lookup: name = com.apple.fairplayd, error = 3: No such process",
+]
+store, _ = tool.report(troika)
+check("troika fairplay lookup failures counted", tool.fairplay_lookup_failures(troika) == 3)
+check("troika fairplay all failure", store["fairplay"][0] == store["fairplay"][1] > 0)
+check("troika catalog no evidence", store["catalog"][0] == 0)
+check("troika bag no evidence", store["bag"][0] == 0)
+
 check("empty log classifies nothing", all(h == 0 for h, _, _ in tool.scan([], tool.LAYERS).values()))
 check("unreadable input exits 2", tool.main(["store-diagnose.py", "/nonexistent/log"]) == 2)
 

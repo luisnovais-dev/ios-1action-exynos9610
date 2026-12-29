@@ -44,6 +44,8 @@ ICLOUD = [
               r"fileproviderd.*(sync|materializ)"]),
     ("push", [r"apsd.*(token|connected)", r"push token", r"copyTokenForDomain"]),
 ]
+FAIRPLAY_LOOKUP_FAILURE = re.compile(
+    r"failed lookup:\s*name\s*=\s*com\.apple\.fairplayd(?:\.versioned)?\b.*No such process", re.I)
 FAILURE = re.compile(r"(error|failed|failure|cannot connect|timed out|timeout|denied|"
                      r"invalid|missing|unavailable|refused|\(null\)|exited|interrupted|"
                      r"only ran for 0 seconds|\b403\b|\b400\b|\b401\b)", re.I)
@@ -84,6 +86,18 @@ def scan(lines, layers):
     return out
 
 
+def fairplay_lookup_failures(lines):
+    """Count launchd lookups for fairplayd that found no such process.
+
+    Measured on the troika (2026-12-28): AppStore, promotedcontent and
+    amsengagementd ask for com.apple.fairplayd(.versioned), launchd answers
+    'No such process', and the catalog is never requested. That is the
+    fairplay layer failing before the catalog, even when no bag line was
+    captured.
+    """
+    return sum(1 for line in lines if FAIRPLAY_LOOKUP_FAILURE.search(line))
+
+
 def report(lines):
     store = scan(lines, LAYERS)
     icloud = scan(lines, ICLOUD)
@@ -105,8 +119,14 @@ def report(lines):
         print(f"  {name:<14} {mark:<12} {hits}/{failures}")
         if evidence:
             print(f"               e.g. {evidence}")
+    lookup_dead = fairplay_lookup_failures(lines) > 0 and store["catalog"][0] == 0
     signing_dead = store["fairplay"][1] > 0 and store["bag"][0] > 0 and store["catalog"][0] == 0
-    if signing_dead:
+    if lookup_dead:
+        print(f"verdict: fairplay lookup failing ({fairplay_lookup_failures(lines)}x 'failed lookup: "
+              "name = com.apple.fairplayd(.versioned) ... No such process'), catalog never requested")
+        print("         (the troika 2026-12-28 shape: fairplay layer fails before the catalog; "
+              "Cannot Connect in the Apps tab)")
+    elif signing_dead:
         print("verdict: bag reached, signing daemon dying, catalog content never requested")
         print("         (the upstream 16.5 shape: fairplayd.H2 exits, XPC 4099, Cannot Connect)")
     elif stopped:

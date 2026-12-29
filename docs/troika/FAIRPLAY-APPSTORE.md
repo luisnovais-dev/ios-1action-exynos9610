@@ -265,6 +265,26 @@ Roteiro da rodada, um teste por vez e pela RAM, com Wi-Fi e `/var` já na `main`
    depois login com Apple ID reserva, e por último a autorização importada do M1 para aplicativo
    protegido. Catálogo sem login é a meta intermediária mensurável, como no asoft e no HakiOS.
 
+### Rodada realizada em 2026-12-28, 22:14–22:20
+
+Visto no aparelho, conectado ao MacBook, com a imagem completa-2 (SHA-256 `11a47c3a…efe66`):
+
+- Sem Wi-Fi, a App Store abriu e pediu rede: “You must connect to a Wi-Fi or cellular data network to
+  access the App Store”, com botão Retry. O Wi-Fi estava varrendo, mas não conectado naquele boot.
+- Com o Wi-Fi conectado pelo mantenedor, a App Store passou pelo primeiro uso (Not Now nas notificações)
+  e mostrou **Cannot Connect to App Store** na aba Apps, o mesmo formato relatado no S9+.
+- O log capturado tem 17.558 linhas, com 72 ocorrências de `failed lookup: name =
+  com.apple.fairplayd(.versioned) ... No such process`, pedidos por AppStore, `promotedcontent` e
+  `amsengagementd`. Nenhuma evidência de bag, Anisette, login ou catálogo no log.
+- O relógio da tela marcava 10:18, fora da hora, o que pode afetar validação de certificado e de sessão
+  nas próximas rodadas; conferir e corrigir antes de concluir sobre as camadas de rede.
+
+Leitura: neste aparelho, a camada FairPlay falha antes do catálogo, porque não há processo
+`fairplayd` para o launchd encontrar. É o muro previsto pelo upstream, em forma mais crua: nem o bag
+aparece no log. O diagnóstico passou a reconhecer esse formato e a nomeá-lo no veredito. A primeira
+costura continua sendo não travar esperando o daemon de assinatura: manter o canal do `fairplayd`
+completo em software, ou responder no lugar dele, e só então medir bag e catálogo de novo.
+
 ## Pontos úteis dos outros projetos, para incrementar
 
 - **Canal do `fairplayd` completo em software** (fato do OneiOS, com crédito; código não copiado): manter
