@@ -39,12 +39,28 @@ module that is an actual algorithm (like a cipher), not a device's identity,
 so vendoring it verbatim with full attribution is the correct way to reuse it,
 the same way the fork already reuses Mesa or the XNU kernel source.
 
+## Now used by
+
+`core/userland/src/inject_anisette.mm` (build.sh `ANISETTE=1`): hooks
+AuthKit's `AKAnisetteProvisioningController` inside `appstored`, `AppStore`,
+`accountsd`, `amsaccountsd` and `akd`, drives a `ProvisioningSession`/`Profile`
+from this module with its own `NSURLSession` HTTPS calls to `gsa.apple.com`,
+and answers in-process instead of going over XPC to the real `akd`/`adid`.
+Cross-compiles for arm64-apple-ios16.5 (`core/tools/anisette-adi-host-test.sh`
+checks the host build; the arm64 one is checked by hand with the same
+command, `-target arm64-apple-ios16.5 -isysroot <iPhoneOS16.5.sdk>`, no
+separate script yet).
+
 ## Not done yet
 
-- Not cross-compiled for arm64-apple-ios: built and linked only on the host
-  (macOS) so far, as a link-level sanity check of this subset plus the
-  CommonCrypto crypto shim.
-- No daemon, no HTTP to Apple, no hook into AuthKit/`adid`'s callers. No
-  network request has been made with this code.
-- Not run on the troika, or on any Mac, Apple's own way (this is a reuse of
-  the algorithm only, no Apple software and no Apple server response in it).
+- **No request has reached `gsa.apple.com`.** The provisioning sequence
+  (`inject_anisette.mm`) is written and compiles for arm64-apple-ios, but has
+  not run inside a booted process, on the troika or anywhere else.
+- No on-disk cache of the provisioned `Profile`: a process restart
+  provisions again. `apple-auth`'s own `Profile::export_file`/`import_file`
+  (vendored, unused so far) would cover this.
+- Login itself (SRP/GrandSlam password exchange) is not touched: Apple's own
+  AuthKit, already in the Darwin userland this fork carries, does that part
+  once Anisette answers at all, which is the one thing this module and hook
+  are for (docs/troika/FAIRPLAY-APPSTORE.md, "O que falta para chegar no
+  resultado do iAuth").

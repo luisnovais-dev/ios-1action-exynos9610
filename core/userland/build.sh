@@ -35,6 +35,11 @@
 #                                   phone's own scripts, etc/bluetool/ (bluetool/ here), instead of Apple's firmware
 #                      STORE=1      appstored and AppStore started with lib/libhakios.store.dylib (src/inject_store.c),
 #                                   which answers what the store asks about FairPlay (docs/troika/FAIRPLAY-SESSAO.md)
+#                      ANISETTE=1   appstored, AppStore, accountsd, amsaccountsd and akd started with
+#                                   lib/libhakios.anisette.dylib (src/inject_anisette.mm, Objective-C++, needs the
+#                                   vendored ADI module in vendor/apple-auth): answers AuthKit's Anisette
+#                                   provisioning in-process instead of over XPC to the real akd/adid
+#                                   (docs/troika/FAIRPLAY-APPSTORE.md)
 #                                   loading. devices/starlte/BLUETOOTH.md, "iOS"
 #                      EXTRA="..."  more programs for /redwood/bin (files on this machine): one-off
 #                                   diagnostics, which a file given as RC_JOBS can then run
@@ -200,6 +205,8 @@ INJECT=${INJECT-"/redwood/lib/libhakios.dylib backboardd containermanagerd conta
 /redwood/lib/libhakios.bluetool.dylib BlueTool"
 [ -n "$STORE" ] && INJECT="$INJECT
 /redwood/lib/libhakios.store.dylib appstored AppStore"
+[ -n "$ANISETTE" ] && INJECT="$INJECT
+/redwood/lib/libhakios.anisette.dylib appstored AppStore accountsd amsaccountsd akd"
 mkdir -p obj
 
 if [ -z "$PREBUILT" ] && ! command -v ld64 >/dev/null; then PREBUILT=1; fi
@@ -420,6 +427,16 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		# ... and inside appstored and AppStore (STORE=1, src/inject_store.c)
 		$DYN -dynamiclib -install_name /redwood/lib/libhakios.store.dylib -framework CoreFoundation -lobjc \
 			-o obj/libhakios.store.dylib src/inject_store.c
+		# ... and inside the processes that ask AuthKit for Anisette (ANISETTE=1, src/inject_anisette.mm,
+		# plus the vendored ADI module: vendor/apple-auth/README.md, vendor/apple-auth/src/adi, the
+		# crypto backend in src/inject_anisette_crypto.cpp)
+		if [ -n "$ANISETTE" ]; then
+			VENDOR_ADI=../vendor/apple-auth
+			$DYN -std=c++20 -I$VENDOR_ADI/include -I$VENDOR_ADI/src -Isrc -dynamiclib \
+				-install_name /redwood/lib/libhakios.anisette.dylib -framework Foundation -framework Security -lobjc \
+				-o obj/libhakios.anisette.dylib $(find $VENDOR_ADI/src -name '*.cpp' | sort) \
+				src/inject_anisette_crypto.cpp src/inject_anisette.mm
+		fi
 		$DYN -O2 -dynamiclib -install_name /redwood/lib/libhakios.media.dylib -framework CoreFoundation -framework CoreMedia \
 			-framework CoreVideo -framework IOSurface -lobjc \
 			-o obj/libhakios.media.dylib src/inject_media.c src/camera_device.c src/camera_isp.c
@@ -614,6 +631,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	fi
 	if [ -n "$STORE" ]; then
 		[ -f obj/libhakios.store.dylib ] && cp obj/libhakios.store.dylib root/lib/
+	fi
+	if [ -n "$ANISETTE" ]; then
+		[ -f obj/libhakios.anisette.dylib ] && cp obj/libhakios.anisette.dylib root/lib/
 	fi
 	[ -f obj/libhakiosmetal.dylib ] && cp obj/libhakiosmetal.dylib root/lib/
 	[ -f obj/libhakiosair.dylib ] && cp obj/libhakiosair.dylib root/lib/

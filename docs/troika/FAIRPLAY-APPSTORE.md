@@ -424,3 +424,62 @@ provisionamento funciona.
 Nada disso foi testado no aparelho. O `adid` continua respondendo `-45052`/`-45061` nas rodadas já
 feitas ([acima](#rodada-de-2026-12-29-0723-com-o-log-do-adid)); este módulo ainda não está ligado a
 nada que o substitua.
+
+## O gancho do Anisette, a sequência de rede e a imagem (2026-12-29)
+
+Implementado o que faltava da avaliação acima.
+
+**O gancho, lido no próprio cache do iOS 16.5** (não em documentação de terceiros): a classe real é
+`AKAnisetteProvisioningController`, do `AuthKit`, com os métodos
+`fetchAnisetteDataAndProvisionIfNecessary:withCompletion:` e sua versão síncrona
+`fetchAnisetteDataAndProvisionIfNecessary:error:`. `-[AKAnisetteData setOneTimePassword:]`,
+`setMachineID:` e `setRoutingInfo:` (este último um inteiro, não string) completam o objeto que o
+AuthKit espera de volta. `inject_anisette.mm` substitui os dois métodos, nos mesmos moldes do
+`inject_store.c`, em `appstored`, `AppStore`, `accountsd`, `amsaccountsd` e `akd` (`ANISETTE=1` no
+`build.sh`), respondendo sem passar pelo XPC para o `akd`/`adid` de verdade.
+
+**A sequência de rede**, lida no `Client::provision()` do apple-auth (não copiada: o cliente HTTP dele
+não foi vendorizado) e escrita de novo sobre `NSURLSession`/`NSPropertyListSerialization`, que o
+Darwin userland já tem:
+
+1. `GET https://gsa.apple.com/grandslam/GsService2/lookup` com os cabeçalhos do aparelho → `urls`.
+2. `POST urls.midStartProvisioning` → `Response.spim` (o desafio).
+3. `ProvisioningSession` do módulo vendorizado computa o pedido (`cpim`).
+4. `POST urls.midFinishProvisioning` com o `cpim` → `Response.tk`, `Response.ptm` e
+   `Response.X-Apple-I-MD-RINFO` (a vitrine de roteamento vem **da Apple**, não é constante fixa).
+5. `session.finish(ptm, tk)` fecha o `Profile`; dali saem `X-Apple-I-MD` e `X-Apple-I-MD-M` a cada pedido.
+
+**A identidade sintética**, nunca copiada de um aparelho real: modelo `Mac14,2`, macOS `14.6` (`23G80`),
+um UUID gerado e guardado em `/private/var/hakios-anisette/device-id.txt`, e um número de série marcado
+(`REDWOOD-SYNTHETIC-0001`, fora do formato real da Apple).
+
+**Compilado para arm64-apple-ios16.5** (SDK do Xcode, `clang++ -target arm64-apple-ios16.5`): liga sem
+erro, só um aviso de função não usada, corrigido. **Montada uma quarta imagem da loja**
+(`xnu-troika-store.img`, SHA-256 `27589015245b3db8e332b03361368529fd161224bece10d596645162ccb3ba5f`),
+sobre a terceira (com `fairplayd` e os logs), com `libhakios.anisette.dylib` e a linha nova no
+`inject.conf` (405 dos 512 bytes). **Nunca iniciada.**
+
+## O que falta para chegar no resultado do iAuth
+
+O iAuth chega a login, catálogo, compra e instalação sem Mac, com o aparelho se apresentando como Mac
+ou Configurator; abrir aplicativo protegido continua precisando de autorização importada de um Mac ou
+iPhone com jailbreak do próprio dono. É a mesma divisão que este fork já decidiu seguir
+([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md), decisão de 2026-12-28).
+
+Para login, catálogo e download, falta, na ordem:
+
+1. **Ver se a Apple aceita este provisionamento.** Nada aqui falou com `gsa.apple.com` ainda; o
+   teste real é o próximo passo no aparelho.
+2. **Se aceitar, o login em si não precisa de porte nenhum.** O AuthKit de verdade, que já está no
+   volume do sistema, faz a troca SRP com a senha sozinho — ele só não chegava lá porque o Anisette
+   falhava antes. É por isso que a peça é só essa.
+3. **Cache em disco do perfil.** Hoje o `Profile` provisionado só vive na memória do processo; a cada
+   reinício, provisiona de novo. A Apple pode notar o padrão. `Profile::export_file`/`import_file`, já
+   vendorizados, resolvem isso quando for a vez.
+4. **Risco de a Apple recusar por suspeita**, não por erro de protocolo: identidade sem histórico,
+   vinda de um endereço novo. **Login recusado não se repete** (regra do projeto); a conta reserva é
+   para isso.
+
+Para aplicativo protegido, nada muda: continua exigindo autorização de outro aparelho, que o escopo
+exclui. O caminho deste fork para catálogo e download termina aqui sem precisar dela; o do iAuth para
+aplicativo protegido também depende dela, e nenhum dos dois a dispensa.

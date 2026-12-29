@@ -4,6 +4,11 @@ Estado em 2026-12-29. Onde a fila parou, o mecanismo de injeção do fork, o des
 responde no lugar do `fairplayd` e a fila de testes para **uma sessão só**. A investigação de fundo está em
 [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md). A peça está escrita e **só compilada**; nada rodou no aparelho.
 
+**Atualização de 2026-12-29, mais recente que o resto deste documento:** a peça rodou no aparelho (ver
+"Segunda/terceira imagem" abaixo) e o próximo muro, o Anisette, já tem gancho escrito e compilado —
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md#o-gancho-do-anisette-a-sequência-de-rede-e-a-imagem-2026-12-29).
+A quarta imagem da loja (com esse gancho) também nunca foi iniciada.
+
 ## Onde a fila parou e qual é o próximo passo
 
 Visto no aparelho (2026-12-28, 22:14–22:20, imagem completa-2, SHA-256 `11a47c3a…efe66`;
