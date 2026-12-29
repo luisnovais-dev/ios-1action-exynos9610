@@ -231,6 +231,10 @@ teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
   gera `fw/scsc_country.bin` com a tabela de `WIFI-MELHORIAS.md` (Anatel 14.448/2017 e wireless-regdb); o arquivo
   fica fora do git e entra no `fw/` da imagem. A varredura passiva `scsc=5` (`hello`) também foi estendida aos 35
   canais. Ainda sem teste no aparelho.
+- **Varredura dirigida por SSID** (`6b0be2c`): `hip_send_scan` põe o IE de SSID pedido (0, tamanho, nome)
+  antes do timing e da lista de canais, na ordem de `slsi_mlme_add_scan()`/`slsi_set_scan_params()` do kernel público
+  da Samsung (só para conferir o formato). Antes o `scsc_scan` só anotava o tamanho do nome; redes ocultas ficam
+  alcançáveis pelo pedido dirigido. Sem teste no aparelho.
 - **Respostas que faltavam** (`2845d37`): `COUNTRY_CODE` (51) é guardado e devolvido (inspirado no overlay do
   `xiongnemo/hakios-alioth`; o país do rádio continua o de `scsc_country.bin`); `RSSI_BOUNDS` (106) responde
   `1, -95, -20, -85` (adaptado de `ios-sapphire` 0297 e da nota do `scion-kernel`); antes ambos eram recusados e o
