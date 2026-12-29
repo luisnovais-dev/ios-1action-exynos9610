@@ -34,6 +34,7 @@
 #include <kern/kalloc.h>
 #include <kern/locks.h>
 #include <libkern/libkern.h>
+#include <pexpert/pexpert.h>
 #include <sys/errno.h>
 #include <sys/kern_event.h>
 #include <sys/kernel.h>
@@ -195,7 +196,7 @@ _Static_assert(sizeof(struct apple80211_scan_result) == 1164 && offsetof(struct 
 
 /* Apple80211's events (APPLE80211_M_...) */
 enum { EVENT_POWER_CHANGED = 1, EVENT_SSID_CHANGED = 2, EVENT_BSSID_CHANGED = 3, EVENT_LINK_CHANGED = 4, EVENT_ASSOC_DONE = 9,
-       EVENT_SCAN_DONE = 10 };
+       EVENT_SCAN_DONE = 10, EVENT_RSSI_CHANGED = 39 };
 
 static const char interface_name[16] = "en0";   /* (drivers/net/hakios.net.c makes one interface, and that is its name) */
 
@@ -210,6 +211,7 @@ static uint32_t join_result;                    /* of the last join asked for: 0
  */
 static uint8_t country[3];
 static bool country_set;
+static int rssi_event = -1;                     /* (wifi_rssi_event=0 disables the signal event 39) */
 
 /* ---- channels ---------------------------------------------------------------------------------------- */
 
@@ -734,6 +736,29 @@ post(uint32_t code, const void *data, uint32_t length)
 	kev_post_msg(&message);
 }
 
+/*
+ * The signal event 39 (APPLE80211_M_RSSI_CHANGED) is what wifid turns into the status bar's Wi-Fi bars
+ * (the alioth overlay's post_rssi()): a flag byte then the value for RSSI (0x04), per-core RSSI (0x08),
+ * SNR (0x0b) and noise (0x0e). The 16.5 layout is 0xb4 bytes. Enabled by default, off with wifi_rssi_event=0.
+ */
+static void
+post_rssi(int16_t rssi)
+{
+	uint8_t data[0xb4] = { 0 };
+	int32_t all = rssi;
+	int16_t noise = NOISE_FLOOR_DBM, snr = (int16_t)(rssi - noise);
+
+	data[0x00] = 1;
+	memcpy(data + 0x04, &all, sizeof(all));
+	data[0x08] = 1;
+	data[0x09] = data[0x0a] = (uint8_t)(int8_t)rssi;
+	data[0x0b] = 1;
+	memcpy(data + 0x0c, &snr, sizeof(snr));
+	data[0x0e] = 1;
+	memcpy(data + 0x10, &noise, sizeof(noise));
+	post(EVENT_RSSI_CHANGED, data, sizeof(data));
+}
+
 /* What the station side says has happened (drivers/wifi/hakios.sta.c calls this, on its thread or the station's). */
 void
 hakios_apple80211_event(enum hakios_sta_event event, int status)
@@ -774,6 +799,17 @@ hakios_apple80211_event(enum hakios_sta_event event, int status)
 		post(EVENT_SSID_CHANGED, NULL, 0);
 		post(EVENT_BSSID_CHANGED, NULL, 0);
 		post(EVENT_LINK_CHANGED, &link, sizeof(link));
+		if (status == 1 && link.rssi < 0) {
+			if (rssi_event < 0) {
+				uint32_t on = 1;
+
+				PE_parse_boot_argn("wifi_rssi_event", &on, sizeof(on));
+				rssi_event = on != 0;
+			}
+			if (rssi_event != 0) {
+				post_rssi((int16_t)link.rssi);
+			}
+		}
 		break;
 	}
 	}
