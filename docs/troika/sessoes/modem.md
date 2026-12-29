@@ -8,7 +8,7 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-29)
 
-**Estudo inicial feito; etapas 1, 1b e 1c só-leitura rodadas no aparelho em 2026-12-29.** O levantamento completo está em
+**Etapas 1, 1b e 1c só-leitura e etapa 2 (carga/check) rodadas no aparelho em 2026-12-29; o mundo seguro aceitou a imagem.** O levantamento completo está em
 [MODEM.md](../MODEM.md): o CP é o Shannon S337AP, a interface é Samsung SIPC (não QMI), o GPL do troika tem
 `modem_if`/`mcu_ipc`, e o upstream do S9 tem um driver `shannon` que serve de base mas precisa de adaptação
 (PMU/SMC, memória, canais e boot do 9610). O link do troika é o legado de 4 MB com cabeçalho EXYNOS de 12
@@ -19,15 +19,16 @@ na barra. A etapa 1 (`troika_pm=5`) viu `RESET_SEQUENCER_STATUS=0`, `CP_STAT=0x1
 zerados: o ABL não liga o CP nem escreve `AP2CP_CFG`. A etapa 1b (`troika_pm=6`) achou `TOC` e `MEM`
 (`dram=0x7900000`, `ext=0x1100000`, `count=3`) em `0xF0000000`: o ABL pré-carrega TOC/BOOT. A etapa 1c
 (`troika_pm=8`) confirmou TOC/BOOT carregados e **MAIN/VSS/NV em `0xffffffff`** (não carregados).
+A etapa 2 (`troika_pm=9`) copiou BOOT/MAIN/VSS de `modem_b` (CRC conferindo), zerou NV, ligou o domínio do CP
+(`RESET_SEQUENCER_STATUS=5`) e o check seguro modo 0 devolveu **0 (aceito)**; o CP não foi iniciado.
 
 ## Próximos passos
 
-1. **Teste 2a (só leitura)**: já implementado como `troika_pm=7`; lê o TOC da partição `modem` pelo UFS (precisa
-   de `ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=... ufs_native_ro=1`); falta rodar.
-2. **Etapa 2**: já implementada como `troika_pm=9` (lê `modem_b`, confere CRC, liga o domínio do CP, copia
-   MAIN/VSS, zera NV e pede o check ao mundo seguro; não inicia o CP); falta rodar. Ver [MODEM.md](../MODEM.md).
+1. **Teste 2a**: o caminho de leitura do TOC pelo UFS foi exercitado na etapa 2 (TOC lido de `modem_b`, UFS
+   read-only, `ufs_native_ref_fnv` com `0x`); o `troika_pm=7` isolado não rodou.
+2. **Etapa 3**: repetir a carga do `troika_pm=9` no mesmo run, escrever `AP2CP_CFG=1` e fazer o handshake
+   (`PHONE_START` `0xC8` na palavra 1 → `INIT_END` `0xC2`); depois o link legado. Ver [MODEM.md](../MODEM.md).
 3. **Link**: depois da carga, implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
-   então implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
    EXYNOS de 12 bytes, canais do DTS) e adaptar do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610,
    `modem_a`/`modem_b`, TOC com `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI.
 4. Depois: rede/registro, dados (`pdp_ip0`), daemon no `configd` e barras; SMS, chamadas e CommCenter só

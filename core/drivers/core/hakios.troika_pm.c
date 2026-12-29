@@ -320,7 +320,7 @@ cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
 {
 	static uint8_t head[0x1000];
 	vm_offset_t mem;
-	uint32_t ans, crc;
+	uint32_t ans;
 	int ib, im, iv, inorm, iprot;
 
 	IOSleep(2500);
@@ -340,7 +340,7 @@ cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
 		if (en[0] == 0)
 			break;
 		for (uint32_t j = 0; j < 12; j++)
-			cp_toc_name[k][j] = en[j] >= 0x20 && en[j] < 0x7f ? en[j] : '.';
+			cp_toc_name[k][j] = en[j];
 		cp_toc_name[k][12] = 0;
 		cp_toc_off[k] = cp_rd32le(en + 0x0c);
 		cp_toc_addr[k] = cp_rd32le(en + 0x10);
@@ -371,13 +371,9 @@ cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
 		say("cp: stage 2: TOC addresses outside CP memory\n");
 		return;
 	}
-	crc = cp_crc32((const uint8_t *)mem, cp_toc_size[ib] - 284);
-	say("cp: stage 2: BOOT preloaded CRC %#x, TOC %#x: %s (first word %#x)\n", crc, cp_toc_crc[ib],
-	    crc == cp_toc_crc[ib] ? "SAME" : "DIFFERENT", CP_RD(mem, 0));
-	if (crc != cp_toc_crc[ib]) {
-		say("cp: stage 2: BOOT in memory is not the TOC's; abort before power/copy\n");
-		return;
-	}
+	say("cp: stage 2: preloaded head at 0xF0000000: TOC %#x at +0, BOOT begins at +0x200; "
+	    "will place BOOT at +0, MAIN at +%#x, VSS at +%#x\n", CP_RD(mem, 0), cp_toc_addr[im] - CP_BASE,
+	    cp_toc_addr[iv] - CP_BASE);
 	if (cp_power_first() != 0) {
 		say("cp: stage 2: power init failed; abort before copying\n");
 		return;
@@ -386,6 +382,9 @@ cp_stage2_thread(__unused void *arg, __unused wait_result_t wr)
 	ans = (uint32_t)cp_smc(CP_SMC, 2, 0, 0);
 	cp_smc(CP_SSS_CLK, 1, 0, 0);
 	say("cp: stage 2: SMC open memory (mode 2): %#x (%s)\n", ans, cp_smc_error(ans));
+	if (cp_copy_entry("BOOT", cp_toc_off[ib], mem, cp_toc_addr[ib] - CP_BASE, cp_toc_size[ib],
+	    cp_toc_size[ib] - 284, cp_toc_crc[ib]) != 0)
+		return;
 	if (cp_copy_entry("MAIN", cp_toc_off[im], mem, cp_toc_addr[im] - CP_BASE, cp_toc_size[im],
 	    cp_toc_size[im] - 276, cp_toc_crc[im]) != 0)
 		return;

@@ -34,7 +34,7 @@ bucks (0x1D, 0x1B, 0x21), o passo de 300 mV + 6,25 mV e os endereços das CMUs d
 | `troika_pm=6` | **primeira página do CP** (etapa 1b de [MODEM.md](MODEM.md)): lê `TOC` em `0xF0000000` e `MEM` em `+0x2A0`, só leitura |
 | `troika_pm=7` | **TOC da partição `modem`** (etapa 2a de [MODEM.md](MODEM.md)): lê 4 KiB pelo UFS e mostra TOC/`MEM`; precisa de `ufs_native=4` e `ufs_native_ref_fnv`, só leitura |
 | `troika_pm=8` | **páginas da memória do CP** (etapa 1c de [MODEM.md](MODEM.md)): lê TOC/BOOT/MAIN/NV/VSS e mostra primeiras palavras e contagem não-zero, só leitura |
-| `troika_pm=9` | **carga e verificação do CP** (etapa 2 de [MODEM.md](MODEM.md)): copia MAIN/VSS do `modem_b`, zera NV, liga o domínio e pede o check ao mundo seguro; não inicia o CP; precisa de `ufs_native=4` e `ufs_native_ref_fnv` |
+| `troika_pm=9` | **carga e verificação do CP** (etapa 2 de [MODEM.md](MODEM.md)): copia BOOT/MAIN/VSS do `modem_b`, zera NV, liga o domínio e pede o check ao mundo seguro; não inicia o CP; precisa de `ufs_native=4` e `ufs_native_ref_fnv` com `0x`; visto no aparelho: check aceito |
 | `troika_pm_write=1` | desligado por padrão. Só destrava pedidos de **outros** drivers, dentro dos limites abaixo |
 
 ### Escritas

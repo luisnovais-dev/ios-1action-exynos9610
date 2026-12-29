@@ -1,8 +1,8 @@
 # Modem (chamadas, SMS, dados)
 
-Estado em 2026-12-29: **estudo inicial; etapas 1, 1b e 1c executadas no aparelho (só leitura): o CP está
-desligado/com o domínio nunca ligado; o ABL deixa TOC/BOOT em `0xF0000000`, mas MAIN/VSS/NV estão em
-`0xffffffff`**. Este documento junta o que se sabe para começar. O branch do tópico é
+Estado em 2026-12-29: **etapas 1, 1b e 1c executadas no aparelho (só leitura) e etapa 2 executada: a imagem
+foi carregada em `0xF0000000` e o mundo seguro a ACEITOU; o CP ainda não foi iniciado**. O ABL deixa o TOC em
+`+0` e o BOOT em `+0x200`, mas MAIN/VSS/NV estão em `0xffffffff`. Este documento junta o que se sabe para começar. O branch do tópico é
 `claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
 
@@ -303,22 +303,47 @@ pelo UFS) e o desenho da carga.
 Implementada em `core/drivers/core/hakios.troika_pm.c` (thread depois do UFS; nada sem o boot-arg). Ainda **não
 rodada** no aparelho. O que ela faz, nesta ordem:
 
-1. lê o TOC de `modem_b` (se não der, `modem_a`), só leitura, e confere os CRC-32 do `BOOT` pré-carregado (os
-   primeiros `tamanho − 284` bytes), do `MAIN` (`tamanho − 276`) e do `VSS` inteiro;
+1. lê o TOC de `modem_b` (se não der, `modem_a`), só leitura, e prepara os CRC-32: `BOOT` e `MAIN` excluem a
+   cauda final (os primeiros `tamanho − 284` e `tamanho − 276` bytes), `VSS` é o bloco inteiro;
 2. mapeia a memória do CP por `hakios_physmap_wc(0xF0000000, 0x08A00000)` (o `ml_io_map` só tem 8 MB de submapa);
 3. liga o domínio do CP pelas chamadas do `pmucal_cp_exynos9610.h`: SMC `0x82000700` lê/escreve `CP_CTRL_NS`
    (x3=1) e `CP_CTRL_S` (x3=0) com `x1=3/4`; põe NS bit 18 e S bit 0; espera `RESET_SEQUENCER_STATUS` 5 e
    `SHARED_PWR_REQ_CP_STATUS` bit 0; limpa NS bits 20 e 18;
 4. chama o SMC `0x82000700` modo 2 (abrir a memória) com o clock SSS `0xC2001011` (0 liga, 1 desliga);
-5. copia `MAIN` (`+0x10000`, 0x2a2f790 bytes) e `VSS` (`+0x7900000`, 0x50f978 bytes) de `modem_b` para a memória
+5. copia `BOOT` para `+0` (o ABL o deixa em `+0x200`, layout cru da partição), `MAIN` (`+0x10000`,
+   0x2a2f790 bytes) e `VSS` (`+0x7900000`, 0x50f978 bytes) de `modem_b` para a memória
    do CP e confere os CRC-32; zera `NV_NORM` e `NV_PROT` (0x80000 cada; **não** lê EFS ainda);
 6. pede a verificação ao mundo seguro: SMC `0x82000700` com `x1=0xF0000000`, `x2=tamanho do BOOT`,
    `x3=tamanho do MAIN`, com o clock SSS; registra o código e o significado.
 
 Não escreve `AP2CP_CFG`, não inicia o CP e não grava armazenamento; a partição é lida com
 `ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=<local> ufs_native_ro=1`. Se a verificação aceitar a
-imagem, a próxima etapa (3) é soltar o CP e fazer o handshake. Imagem pronta: `xnu-troika-pm9.img` (SHA-256
-`9db4a2e9f1d3b5226cfae2c5ff0e3eec125a4b7b911ed8b290bc0b04d061b1d0`), ainda não rodada.
+imagem, a próxima etapa (3) é soltar o CP e fazer o handshake.
+
+**Resultado da etapa 2 (visto no aparelho):** imagem `xnu-troika-pm9.img` (SHA-256
+`5243f3682ffaecf1d509781500089da65664df856fd885fb2cfdb8e384605cb6`), por `fastboot boot`, com
+`troika_pm=9 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=0x<valor local> ufs_native_ro=1
+usb_gadget=5 restart_to=fastboot` (log: [2026-12-29-cp2-console.log](logs/2026-12-29-cp2-console.log)):
+
+| Passo | Valor visto |
+|---|---|
+| TOC lido de `modem_b` | `BOOT` off `0x200` addr `0x40000000` size `0x1bb0`; `MAIN` off `0x1db0` addr `0x40010000` size `0x2a2f790`; `VSS` off `0x2a31540` addr `0x47900000` size `0x50f978` |
+| `CP_CTRL` antes | NS `0x381480`, S `0` |
+| domínio após `cp_init` | `RESET_SEQUENCER_STATUS=5`; `SHARED_PWR_REQ_CP_STATUS=0x20001`; `CP_CTRL` NS `0x281480`, S `0x1` |
+| SMC modo 2 (abrir memória) | `0xb` (`CP not working`); registrado e não bloqueou |
+| `BOOT` → `+0` | 7088 bytes, CRC `0x48e05d2f` = TOC |
+| `MAIN` → `+0x10000` | 44234640 bytes, CRC `0x28a338a1` = TOC |
+| `VSS` → `+0x7900000` | 5306744 bytes, CRC `0x91c74fb8` = TOC |
+| `NV_NORM`/`NV_PROT` | zeroed (0x80000 cada; EFS não lido) |
+| **SMC check modo 0** (`x1=0xF0000000`, BOOT 7088, MAIN 44234640) | **`0` (no error)** |
+
+**Visto:** a imagem foi colocada na memória do CP e o mundo seguro **aceitou** (`SECURE CHECK mode 0: 0`); o
+CP **não** foi iniciado (nada escrito em `AP2CP_CFG`). A UFS foi lida só de `modem_b` (leitura); o layout do
+ABL é o começo cru da partição (`TOC` em `+0`, `BOOT` em `+0x200`), por isso a etapa 2 copia o `BOOT` para `+0`
+antes do check. O caminho até aqui teve três tropeços de sonda, corrigidos: `ufs_native_ref_fnv` sem `0x` (o
+parser do XNU lê decimal), nomes do TOC com pontos (não achava `"BOOT"`) e o `BOOT` em `+0x200` em vez de `+0`.
+O modo 2 devolveu `0xb`, mas o modo 0 aceitou a mesma imagem; a etapa 3 deve repetir a carga no mesmo run (o
+domínio do CP se perde no reset) antes de escrever `AP2CP_CFG` e esperar o `PHONE_START`.
 
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
@@ -352,24 +377,17 @@ Em 2026-12-29, imagem `xnu-troika-pm5.img` (SHA-256
 
 ## O que falta antes de implementar
 
-1. **Implementar o link do GPL do troika em XNU**: mapa de 4 MB (`0xBDBD`/`0xAA`, access, filas FMT/RAW),
-   quadros EXYNOS de 12 bytes (`0xABCD`), `PHONE_START` (`0xC8`) → `INIT_END` (`0xC2`), canais do DTS. O driver
-   `shannon` do S9 serve de molde para os estágios, SMC, `memory_is_free`, sysctls e cuidado com NV, não para o
-   link. O estágio 1 não depende disto.
-2. **Fechar o boot do 9610**: o teste 1b mostrou que o ABL deixa TOC/MEM em `0xF0000000` e o teste 1 que ele não
-   liga o domínio do CP; falta saber se MAIN/VSS/NV também estão lá e se o mundo seguro aceita a verificação a
-   partir do XNU (sem UEFI/Carbon) ou se será preciso uma pré-etapa no loader antes do kernel. O TOC do troika tem
-   `NV_NORM`/`NV_PROT` e CRC com cauda (adaptar o parser e a verificação ao copiar). Testes 1/1b respondem a
-   parte; o resto só com carga controlada.
-3. **Adaptar o driver do upstream** para o troika: endereços e bits do PMU/SMC do 9610, `modem_a`/`modem_b`,
-   mapa de 4 MB (IPC de 8 MB na imagem/4 MB no DTS; o legado usa os primeiros 4 MB), sem ZMC, canais do DTS, NV
-   do `efs` somente leitura (o fork tem `core/drivers/storage/hakios.ext4.c`; o upstream tem `hakios.ext4ro.h`),
-   e o boot sem UEFI.
-4. **Verificar o mundo seguro** no troika: se o EL3 aceita a carga/verificação a partir do XNU (sem UEFI/Carbon,
-   como no caminho do shim), ou se será preciso uma pré-etapa no loader antes do kernel (o loader lê UFS e
-   roda com o mundo seguro ainda no estado do ABL). Nada disto foi testado.
-5. **Leitura do NV**: só quando houver carga; EFS somente leitura, nunca gravar; registrar só tamanho/CRC.
-6. **CommCenter**: decidir com o mantenedor entre caminho pequeno (daemon + injeção, já provado no S9) e shim
+1. **Etapa 3**: no mesmo run da carga, escrever 1 em `AP2CP_CFG` (`0x14000000`), esperar o CP ficar ativo e o
+   `PHONE_START` (`0xC8` na palavra 1 do mailbox), responder `INIT_END` (`0xC2`) e subir o link legado (mapa de
+   4 MB, filas FMT/RAW, quadros EXYNOS de 12 bytes `0xABCD`, canais do DTS). O `memory_is_free`/mapeamento já estão
+   no caminho; o modo 2 devolveu `0xb` e não bloqueou o check modo 0.
+2. **Link do GPL do troika em XNU**: mapa de 4 MB (`0xBDBD`/`0xAA`, access, filas FMT/RAW), quadros EXYNOS de
+   12 bytes, `PHONE_START` → `INIT_END`, canais do DTS. O driver `shannon` do S9 serve de molde para os estágios,
+   SMC, sysctls e cuidado com NV, **não** para o link.
+3. **NV**: a etapa 2 zerou `NV_NORM`/`NV_PROT`; para rede/SIM de verdade será preciso ler `/nv_data.bin` do EFS
+   somente leitura (o fork tem `core/drivers/storage/hakios.ext4.c`; o upstream tem `hakios.ext4ro.h`), sem
+   nunca gravar; registrar só tamanho/CRC.
+4. **CommCenter**: decidir com o mantenedor entre caminho pequeno (daemon + injeção, já provado no S9) e shim
    IOKit/CommCenter; não iniciar o shim por conta própria. Chamadas/SMS depois de dados e registro.
 
 ## Referências
