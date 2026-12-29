@@ -6,7 +6,8 @@
 FIRMWARE.xml.zip is Motorola's package for the phone (only vendor.img is read). Needs debugfs (e2fsprogs).
     mx140.bin, mx140_bt.hcf, mx140_wlan.hcf, mx140_wlan_sw.hcf   from vendor (the .hcf of leman_s620_troika_dualfem)
     scsc_ka.bin        with --kernel: the phone's GPL kernel source (drivers/misc/samsung/scsc/platform_mif_9610.c)
-    scsc_country.bin   with --country: channels 1-11 (tools/a50-scsc-country.py --2g4; the vendor has no database)
+    scsc_country.bin   with --country BR: 2.4 GHz and the Brazilian 5 GHz rules (tools/a50-scsc-country.py --br);
+                       other countries: channels 1-11 (--2g4; the vendor has no database)
     fw-wifi/mac.info   with --dtb: the phone's own live device tree, androidboot.wifimacaddr. It is the phone's
                        address: the file stays local. No partition of the phone is read or written.
 userland/build.sh puts these into fw/ of the small image.
@@ -89,7 +90,8 @@ def main():
     else:
         print('no --kernel: no scsc_ka.bin, and scsc=3 and up will not start')
     if a.country:
-        subprocess.run([sys.executable, os.path.join(tools, 'a50-scsc-country.py'), '--2g4', a.country,
+        mode = '--br' if a.country.upper() == 'BR' else '--2g4'
+        subprocess.run([sys.executable, os.path.join(tools, 'a50-scsc-country.py'), mode, a.country,
                         os.path.join(out, 'scsc_country.bin')], check=True)
     if a.dtb:
         with open(a.dtb, 'rb') as f:

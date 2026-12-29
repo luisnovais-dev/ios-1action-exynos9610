@@ -201,6 +201,13 @@ static LCK_GRP_DECLARE(apple80211_lock_group, "hakios-apple80211");
 static LCK_MTX_DECLARE(apple80211_lock, &apple80211_lock_group);
 static unsigned result_next;                    /* which of what the last scan heard a SCAN_RESULT request gets next */
 static uint32_t join_result;                    /* of the last join asked for: 0 while it runs, then Apple80211's number */
+/*
+ * wifid's COUNTRY_CODE (51), kept and given back as the alioth overlay does (xiongnemo/hakios-alioth,
+ * devices/redmi-k40/overlays/xnu/files/bsd/dev/hakios.apple80211.c, APSL 2.0): the radio's regulatory
+ * country is the one from fw/scsc_country.bin, not rewritten here.
+ */
+static uint8_t country[3];
+static bool country_set;
 
 /* ---- channels ---------------------------------------------------------------------------------------- */
 
@@ -355,6 +362,20 @@ get(struct apple80211req *request)
 	case 15:                                /* the mode: a station (APPLE80211_M_STA) */
 		request->req_val = 1;
 		return 0;
+	case 106: {				/* the RSSI bounds: version, least, most, auto-join threshold (dBm) */
+		/*
+		 * wifid reads these once as the device opens and refuses to auto-join networks below
+		 * the threshold. Left unanswered, its threshold stayed 0 dBm and every network was
+		 * "below minimum RSSI threshold" (found by ios-sapphire patch 0297 and the Scion
+		 * kernel's RSSI_BOUNDS note; both answer the same four words).
+		 */
+		struct {
+			uint32_t version;
+			int32_t least, most, threshold;
+		} answer = { .version = 1, .least = -95, .most = -20, .threshold = -85 };
+
+		return give(request, &answer, sizeof(answer));
+	}
 	case 27:
 	case 254: {                             /* the channels the radio may tune to */
 		struct apple80211_channels *answer;
@@ -400,6 +421,16 @@ get(struct apple80211req *request)
 		request->req_val = (int32_t)join_result;
 		lck_mtx_unlock(&apple80211_lock);
 		return 0;
+	case 51: {				/* the country code wifid set last: the code's 3 bytes alone */
+		uint8_t code[3];
+		bool have;
+
+		lck_mtx_lock(&apple80211_lock);
+		have = country_set;
+		memcpy(code, country, sizeof(code));
+		lck_mtx_unlock(&apple80211_lock);
+		return have ? give(request, code, sizeof(code)) : EOPNOTSUPP;
+	}
 	case 11: {                              /* what the last scan heard, one access point a request; EIO: that was all */
 		struct hakios_sta_bss *bss = kalloc_data(sizeof(*bss), Z_WAITOK);
 		unsigned index;
@@ -635,6 +666,26 @@ set(const struct apple80211req *request, char *said, size_t said_size)
 	}
 	case 10:
 		return set_scan(request, said, said_size);
+	case 51: {				/* 8 bytes: a version word, then the code's 3 bytes (2 letters and a qualifier) */
+		uint8_t asked[8];
+		int error;
+
+		if (request->req_len < sizeof(asked) || (error = copyin(request->req_data, asked, sizeof(asked))) != 0) {
+			return request->req_len < sizeof(asked) ? EINVAL : error;
+		}
+		for (unsigned i = 4; i < 6; i++) {
+			if (!((asked[i] >= 'A' && asked[i] <= 'Z') || (asked[i] >= '0' && asked[i] <= '9'))) {
+				snprintf(said, said_size, " (not a country code at byte 4)");
+				return EINVAL;
+			}
+		}
+		lck_mtx_lock(&apple80211_lock);
+		memcpy(country, &asked[4], sizeof(country));
+		country_set = true;
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (a country code, kept)");
+		return 0;
+	}
 	/*
 	 * Requests of iOS 16's wifid that this driver has no use for (383 every five seconds, 4104 bytes; 365; 419): refused,
 	 * wifid retried 383 for 10-15 s, and Settings stood still that long when a network was chosen. Taken and ignored.

@@ -701,15 +701,39 @@ hip_push(struct hip_control *h, vm_offset_t mbox, unsigned q, uint32_t ref)
 }
 
 
+#define HIP_SCAN_CHANNELS_MOST  40
+
+/*
+ * The channels the firmware may tune to: the Brazilian rules of WIFI-MELHORIAS.md (branch investigacao/wifi;
+ * Ato Anatel 14.448/2017 and wireless-regdb): 2.4 GHz 1-11, 5 GHz 36-48, 52-64 (DFS), 100-140 (DFS) and 149-165.
+ * Non-DFS channels are marked active when fw/scsc_country.bin sets the country; DFS channels are always passive.
+ */
+#define HIP_CHANNEL_DFS         (HAKIOS_STA_CHANNEL_PASSIVE | HAKIOS_STA_CHANNEL_RADAR)
+static const struct {
+	uint16_t frequency;
+	uint8_t flags;
+} hip_channels[] = {
+	{ 2412, 0 }, { 2417, 0 }, { 2422, 0 }, { 2427, 0 }, { 2432, 0 }, { 2437, 0 },
+	{ 2442, 0 }, { 2447, 0 }, { 2452, 0 }, { 2457, 0 }, { 2462, 0 },
+	{ 5180, 0 }, { 5200, 0 }, { 5220, 0 }, { 5240, 0 },
+	{ 5260, HIP_CHANNEL_DFS }, { 5280, HIP_CHANNEL_DFS }, { 5300, HIP_CHANNEL_DFS }, { 5320, HIP_CHANNEL_DFS },
+	{ 5500, HIP_CHANNEL_DFS }, { 5520, HIP_CHANNEL_DFS }, { 5540, HIP_CHANNEL_DFS }, { 5560, HIP_CHANNEL_DFS },
+	{ 5580, HIP_CHANNEL_DFS }, { 5600, HIP_CHANNEL_DFS }, { 5620, HIP_CHANNEL_DFS }, { 5640, HIP_CHANNEL_DFS },
+	{ 5660, HIP_CHANNEL_DFS }, { 5680, HIP_CHANNEL_DFS }, { 5700, HIP_CHANNEL_DFS },
+	{ 5745, 0 }, { 5765, 0 }, { 5785, 0 }, { 5805, 0 }, { 5825, 0 }
+};
+#define HIP_CHANNELS (sizeof(hip_channels) / sizeof(hip_channels[0]))
+
 static bool
 hip_scan_send(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t ref, uint32_t version)
 {
 	const struct hip_cfg_common *c = version == 4 ? &h->v4.c : &h->v5.c;
 	uint8_t *b = (uint8_t *)(mem + ref), *f = b + 24;
-	/* 36-byte FAPI + 4-byte prefix; payload: timing IE + 11 passive channels. */
-	uint16_t payload = 19 + 7 + 11 * 3, head = 40 + c->unidat_headroom;
-	uint16_t dat = payload + c->unidat_headroom + c->unidat_tailroom;
-	if (20u + 40 + dat > 1024) { return false; }
+	unsigned n = (unsigned)HIP_CHANNELS;
+	/* 36-byte FAPI + 4-byte prefix; payload: timing IE + all channels, listened to passively. */
+	uint16_t payload = (uint16_t)(19 + 7 + n * 3), head = (uint16_t)(40 + c->unidat_headroom);
+	uint16_t dat = (uint16_t)(payload + c->unidat_headroom + c->unidat_tailroom);
+	if (n == 0 || n > HIP_SCAN_CHANNELS_MOST || 20u + 40 + dat > 1024) { return false; }
 	memset(b, 0, 1024);
 	b[4] = 5; b[5] = 5; b[6] = 1; b[7] = 1;
 	hip_put16(b + 8, dat); hip_put16(b + 10, 40);
@@ -722,11 +746,11 @@ hip_scan_send(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	const uint8_t timing[19] = {0xdd, 17, 0, 0x16, 0x32, 1, 1};
 	const uint8_t channels[7] = {0xdd, 38, 0, 0x16, 0x32, 1, 2};
 	memcpy(d, timing, sizeof(timing)); memcpy(d + 19, channels, sizeof(channels));
-	for (unsigned i = 0; i < 11; i++) {
-		hip_put16(d + 26 + i * 3, 2 * (2412 + i * 5)); d[28 + i * 3] = 1;
+	for (unsigned i = 0; i < n; i++) {
+		hip_put16(d + 26 + i * 3, (uint16_t)(2 * hip_channels[i].frequency)); d[28 + i * 3] = 1;
 	}
-	say("scsc: MLME_ADD_SCAN_REQ passive channels 1-11, headroom %u tailroom %u\n",
-	    c->unidat_headroom, c->unidat_tailroom);
+	say("scsc: MLME_ADD_SCAN_REQ passive %u channels (2.4 and 5 GHz), headroom %u tailroom %u\n",
+	    n, c->unidat_headroom, c->unidat_tailroom);
 	return hip_push(h, mbox, 0, ref);
 }
 
@@ -871,24 +895,28 @@ hip_probe(vm_offset_t mem, vm_offset_t mbox, bool scan)
 /*
  * scsc=6: one thread owns the HIP4 queues for the rest of the run. The station thread
  * (hakios.sta.c) only posts a request and waits. A join is WPA2-PSK with CCMP, or an open
- * network; anything else is refused. Scan stays passive on 2.4 GHz channels 1-11.
+ * network; anything else is refused. Scans cover the 2.4 GHz channels 1-11 and the 5 GHz channels of the
+ * Brazilian regulatory table in a50-scsc-country.py; DFS channels are scanned passively.
  */
 static void log_dump(vm_offset_t mem, uint32_t panic_off);
 static uint32_t hip_panic_off;          /* for the firmware's log at a failed join */
 
 #define HIP_SLOTS               4
 #define HIP_SLOT_BYTES          2048u
-#define HIP_BSS_MOST            32
+#define HIP_BSS_MOST            64
 #define HIP_SCAN_ID             0x0100u
 #define HIP_EAPOL_MOST          4
+
 
 static uint8_t scsc_mac[6] = { 0x02, 0x50, 0x00, 0x00, 0x00, 0x01 };
 static uint32_t hip_version;
 static uint32_t hip_slot_ref[HIP_SLOTS];
 static uint8_t hip_slot_busy[HIP_SLOTS];
 static uint16_t hip_sender_next = 0xc010;
-static uint16_t hip_scan_ch[11];
+static uint16_t hip_scan_ch[HIP_SCAN_CHANNELS_MOST];
+static uint8_t hip_scan_passive[HIP_SCAN_CHANNELS_MOST];  /* (whether each channel is scanned passively) */
 static unsigned hip_scan_n;
+static bool hip_country_ok;                               /* (fw/scsc_country.bin was accepted: active scans allowed) */
 static struct hakios_sta_bss hip_bss[HIP_BSS_MOST];
 static unsigned hip_bss_n;
 static volatile int hip_phase_v = HAKIOS_STA_OFF;
@@ -1179,7 +1207,7 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	uint8_t timing[19] = { 0xdd, 17, 0, 0x16, 0x32, 1, 1 };
 	uint8_t channels[7];
 
-	if (n == 0 || n > 11 || 20u + 40u + dat > HIP_SLOT_BYTES) {
+	if (n == 0 || n > HIP_SCAN_CHANNELS_MOST || 20u + 40u + dat > HIP_SLOT_BYTES) {
 		return false;
 	}
 	memset(b, 0, HIP_SLOT_BYTES);
@@ -1207,11 +1235,17 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	channels[5] = 1;
 	channels[6] = 2;
 	memcpy(d + 19, channels, sizeof(channels));
+	unsigned passive = 0;
+
 	for (unsigned i = 0; i < n; i++) {
+		bool quiet = hip_scan_passive[i] || !hip_country_ok;      /* (no country rule: listen only) */
+
 		hip_put16(d + 26 + i * 3, (uint16_t)(2 * hip_scan_ch[i]));
-		d[28 + i * 3] = 0;              /* active: country is set, so the chip may transmit */
+		d[28 + i * 3] = quiet ? 1 : 0;    /* FAPI_SCANPOLICY_PASSIVE (slsi_mlme_append_channel_list) */
+		passive += quiet;
 	}
-	say("scsc: MLME_ADD_SCAN_REQ active, %u channel(s), sender %#x, headroom %u\n", n, sender, c->unidat_headroom);
+	say("scsc: MLME_ADD_SCAN_REQ %s, %u channel(s), %u passive, sender %#x, headroom %u\n", passive == n ? "passive" :
+	    "active", n, passive, sender, c->unidat_headroom);
 	return hip_push(h, mbox, 0, ref);
 }
 
@@ -1404,25 +1438,30 @@ scsc_power(bool on)
 static int
 scsc_scan(const struct hakios_sta_scan *what)
 {
-	static const uint16_t all[11] = { 2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462 };
-	uint16_t chosen[11];
-	unsigned n = 0;
+	uint16_t chosen[HIP_SCAN_CHANNELS_MOST];
+	uint8_t passive[HIP_SCAN_CHANNELS_MOST];
+	unsigned n = 0, passive_n = 0;
 
 	if (what != NULL && what->frequency_count != 0) {
 		for (unsigned i = 0; i < what->frequency_count && i < 64; i++) {
-			bool known = false, dup = false;
+			unsigned k;
+			bool dup = false;
 
-			for (unsigned k = 0; k < 11; k++) {
-				known = known || all[k] == what->frequencies[i];
+			for (k = 0; k < HIP_CHANNELS; k++) {
+				if (hip_channels[k].frequency == what->frequencies[i]) {
+					break;
+				}
 			}
-			if (!known) {
+			if (k == HIP_CHANNELS) {
 				continue;
 			}
-			for (unsigned k = 0; k < n; k++) {
-				dup = dup || chosen[k] == what->frequencies[i];
+			for (unsigned j = 0; j < n; j++) {
+				dup = dup || chosen[j] == what->frequencies[i];
 			}
-			if (!dup && n < 11) {
-				chosen[n++] = what->frequencies[i];
+			if (!dup && n < HIP_SCAN_CHANNELS_MOST) {
+				chosen[n] = what->frequencies[i];
+				passive[n] = (hip_channels[k].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
+				n++;
 			}
 		}
 		if (n == 0) {
@@ -1430,17 +1469,26 @@ scsc_scan(const struct hakios_sta_scan *what)
 			return EINVAL;
 		}
 	} else {
-		memcpy(chosen, all, sizeof(all));
-		n = 11;
+		for (unsigned k = 0; k < HIP_CHANNELS && n < HIP_SCAN_CHANNELS_MOST; k++) {
+			chosen[n] = hip_channels[k].frequency;
+			passive[n] = (hip_channels[k].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
+			n++;
+		}
+	}
+	if (what != NULL && what->passive) {
+		memset(passive, 1, n);          /* wifid asked for a passive scan: listen on every channel */
+	}
+	for (unsigned i = 0; i < n; i++) {
+		passive_n += passive[i] != 0;
 	}
 	if (hip_joined_v) {
 		say("scsc: sta scan: already joined, last list kept (%u)\n", hip_bss_n);
 		return 0;
 	}
 	memcpy(hip_scan_ch, chosen, n * sizeof(chosen[0]));
+	memcpy(hip_scan_passive, passive, n * sizeof(passive[0]));
 	hip_scan_n = n;
-	say("scsc: sta scan: %u channel(s), passive%s, a name of %u bytes\n", n,
-	    what != NULL && !what->passive ? " (an active scan was asked)" : "",
+	say("scsc: sta scan: %u channel(s), %u passive, a name of %u bytes\n", n, passive_n,
 	    what != NULL ? what->ssid_length : 0);
 	return hip_call(HIP_REQ_SCAN);
 }
@@ -1562,6 +1610,8 @@ hip_ie(const uint8_t *ie, unsigned len, uint8_t id)
 
 /* 802.11g non-HT rates in 500 kbps, the default of UnifiSupportedDataRates (mib.h 0x07F9). */
 static const uint8_t hip_g_rates[12] = { 2, 4, 11, 12, 18, 22, 24, 36, 48, 72, 96, 108 };
+/* 5 GHz has no 802.11b DSSS/CCK rates: only the OFDM set (12 = 6 Mbit/s ... 108 = 54 Mbit/s). */
+static const uint8_t hip_a_rates[8] = { 12, 18, 24, 36, 48, 72, 96, 108 };
 
 static unsigned
 hip_bss_rates(const uint8_t *elements, unsigned elen, uint8_t *out, unsigned max)
@@ -2117,10 +2167,13 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 		{
 			uint8_t heard[12];
 			unsigned nh, i, j;
+			bool band5 = hip_target.frequency >= 5000;
+			const uint8_t *station_rates = band5 ? hip_a_rates : hip_g_rates;
+			unsigned station_n = band5 ? 8 : 12;
 
 			nh = hip_bss_rates(hip_target.elements, hip_target.elements_length, heard, 12);
-			nr = 12;
-			memcpy(rates, hip_g_rates, 12);
+			nr = station_n;
+			memcpy(rates, station_rates, station_n);
 			for (i = 0; i < nh && nr < 12; i++) {
 				for (j = 0; j < nr; j++) {
 					if (rates[j] == heard[i]) {
@@ -2691,8 +2744,8 @@ scsc_channels(struct hakios_sta_channel *channels, unsigned most)
 {
 	unsigned n = 0;
 
-	for (unsigned i = 0; i < 11 && n < most; i++) {
-		channels[n++] = (struct hakios_sta_channel){ .frequency = (uint16_t)(2412 + i * 5), .flags = HAKIOS_STA_CHANNEL_PASSIVE };
+	for (unsigned i = 0; i < HIP_CHANNELS && n < most; i++) {
+		channels[n++] = (struct hakios_sta_channel){ .frequency = hip_channels[i].frequency, .flags = hip_channels[i].flags };
 	}
 	return n;
 }
@@ -2832,7 +2885,7 @@ scsc_register(void)
 		say("scsc: en0 did not attach\n");
 	}
 	hakios_sta_attach(&scsc_ops);
-	say("scsc: station registered (en0, 2.4 GHz). A join is WPA2-PSK with CCMP, or an open network.\n");
+	say("scsc: station registered (en0, 2.4 and 5 GHz). A join is WPA2-PSK with CCMP, or an open network.\n");
 }
 
 /*
@@ -2887,6 +2940,7 @@ hip_regulatory(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	hip_put16(f + 14, c[2]);
 	err = hip_tx_wait(mem, mbox, h, slot, ref, sender, 0x2133, 300);
 	say("scsc: MLME_SET_COUNTRY_REQ %c%c, DFS region %u, %u rules: %d\n", c[0], c[1], c[2], c[3], err);
+	hip_country_ok = err == 0;
 }
 
 static void
@@ -2894,7 +2948,6 @@ hip_station(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off)
 {
 	struct hip_control *h = (struct hip_control *)(mem + hip_ref);
 	uint32_t version = ((volatile struct hip_control *)h)->init.version;
-	static const uint16_t all[11] = { 2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462 };
 	int err;
 
 	if (!wlan_started || (version != 4 && version != 5)) {
@@ -2912,8 +2965,14 @@ hip_station(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off)
 	if (err != 0) {
 		say("scsc: station not registered (ADD_VIF failed); RX is still drained\n");
 	} else {
-		memcpy(hip_scan_ch, all, sizeof(all));
-		hip_scan_n = 11;
+		unsigned n = 0;
+
+		for (unsigned i = 0; i < HIP_CHANNELS && n < HIP_SCAN_CHANNELS_MOST; i++) {
+			hip_scan_ch[n] = hip_channels[i].frequency;
+			hip_scan_passive[n] = (hip_channels[i].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
+			n++;
+		}
+		hip_scan_n = n;
 		(void)hip_scan_cmd(mem, mbox, h);
 		log_dump(mem, panic_off);
 		lck_mtx_lock(&hip_lock);
