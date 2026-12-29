@@ -22,7 +22,8 @@ zerados: o ABL não liga o CP nem escreve `AP2CP_CFG`. A etapa 1b (`troika_pm=6`
 A etapa 2 (`troika_pm=9`) copiou BOOT/MAIN/VSS de `modem_b` (CRC conferindo), zerou NV, ligou o domínio do CP
 (`RESET_SEQUENCER_STATUS=5`) e o check seguro modo 0 devolveu **0 (aceito)**; o CP não foi iniciado.
 A etapa 3 (`troika_pm=10`) repetiu a carga, escreveu `AP2CP_CFG=1` e viu o CP em `status=1`, mas sem
-`PHONE_START` em 15 s; o estado do AP no mailbox foi ajustado como no vendor e falta retestar.
+`PHONE_START` em 15 s. O estado do AP foi ajustado; o `BOOT` desmontado mostrou que `0xBDBD` no mapa IPC é o
+modo download (o certo é magic 0 para saltar ao MAIN); o código já está corrigido, falta retestar.
 
 ## Próximos passos
 

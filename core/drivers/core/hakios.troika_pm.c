@@ -335,12 +335,14 @@ cp_start(vm_offset_t mem)
 	CP_RD(mbox, 0x88) = 1u << 1 | 1u << 5 | 1u << 14 | 1u << 27;
 	__asm__ volatile ("dsb sy" ::: "memory");
 	say("cp: stage 3: mailbox cleared; AP state word %#x\n", CP_RD(mbox, 0x88));
-	/* as shmem_dload_start does when BOOT arrives: the 4 MB IPC map is cleared and gets the boot magic. */
+	/* Zero the 4 MB IPC map before starting the CP, but leave magic 0: the BOOT disassembly checks
+	 * *(u32 *)0x48000000 (CP view; 0xF8000000 here) against 0xBDBD; with 0xBDBD it stays in download mode, with
+	 * anything else it jumps to MAIN at 0x40010000. PHONE_START then makes us set 0xAA/access 1. */
 	for (uint32_t k = 0; k < (0x400000 / 4); k++)
 		*(volatile uint32_t *)(mem + 0x8000000 + 4 * k) = 0;
-	*(volatile uint32_t *)(mem + 0x8000000) = 0xbdbd;
 	__asm__ volatile ("dsb sy" ::: "memory");
-	say("cp: stage 3: IPC map cleared, boot magic %#x\n", *(volatile uint32_t *)(mem + 0x8000000));
+	say("cp: stage 3: IPC map cleared, magic %#x (not 0xBDBD: boot MAIN)\n",
+	    *(volatile uint32_t *)(mem + 0x8000000));
 	say("cp: stage 3: AP2CP_CFG before %#x; writing 1\n", CP_RD(cfg, 0));
 	CP_RD(cfg, 0) = 1;
 	__asm__ volatile ("dsb sy" ::: "memory");
