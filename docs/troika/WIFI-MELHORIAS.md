@@ -155,3 +155,43 @@ Fontes desta seção: [atualização das regras do Brasil no wireless-regdb](htt
 [tabela atual do Brasil](https://regdb.lizardsystems.com/country/BR),
 [issue do ios-hyper sobre código de país não implementado](https://github.com/melvincarroz/ios-hyper/issues/22) e
 [issue do ios-hyper com a varredura ampla de 5 GHz](https://github.com/melvincarroz/ios-hyper/issues/23).
+
+## Flags e região DFS resolvidas no driver de origem (2026-12-28)
+
+O que faltava acima foi encontrado no driver SCSC público de origem, sem precisar de base de outro
+aparelho. Fatos, com crédito; nenhum código copiado:
+
+- O enum de flags do firmware, `slsi_fw_regulatory_rule_flags` no `mgt.h` do driver SCSC (kernel
+  Samsung público, por exemplo o `android_kernel_samsung_gta4xl` da LineageOS): `NO_IR = 1<<0`,
+  `DFS = 1<<1`, `NO_OFDM = 1<<2`, `NO_INDOOR = 1<<3`, `NO_OUTDOOR = 1<<4`. Não é o enum do nl80211,
+  onde DFS é `1<<4`; é formato próprio, e o driver remapeia um para o outro em
+  `slsi_remap_reg_rule_flags()` no `mgt.c`. Interno é `NO_OUTDOOR` (`0x10`), DFS é `0x02`, os dois
+  juntos `0x12`. Não há flag de TPC neste formato; o TPC entra pela potência reduzida, como na tabela.
+- O `slsi_mlme_set_country()` no `mlme.c` do mesmo driver envia as flags da base cruas, sem remapear,
+  no último octeto de cada regra de 7 octetos. Logo, o octeto de flags da nossa tabela é esse enum.
+- A região DFS da base é atribuída direto ao `dfs_region` do cfg80211 em `slsi_reg_mib_to_regd()`, ou
+  seja, usa a numeração do nl80211: 0 não definida, 1 FCC, 2 ETSI, 3 JP. O Brasil é DFS-FCC na base
+  `wireless-regdb`, logo região **1**.
+- O `reg_info.h` confirma o formato do arquivo que a nossa ferramenta já lê: faixas, regras com
+  `max_eirp` e `flags`, coleções e países com `alpha2` e `dfs_region` nos dois primeiros bits.
+
+Tabela brasileira completa em bytes, pronta para o `scsc_country.bin` (potência proposta de 20 dBm,
+largura de 80 MHz em 5 GHz, como acima). Ainda não testada no aparelho:
+
+| Regra | Flags | 7 octetos |
+|---|---|---|
+| 2402–2472, 40 MHz, 20 dBm | `0x00` | `c4 12 50 13 28 14 00` |
+| 5150–5250, 80 MHz, 20 dBm | `0x10` (só interno) | `3c 28 04 29 50 14 10` |
+| 5250–5350, 80 MHz, 20 dBm | `0x12` (interno, DFS) | `04 29 cc 29 50 14 12` |
+| 5470–5725, 80 MHz, 20 dBm | `0x02` (DFS) | `bc 2a ba 2c 50 14 02` |
+| 5725–5850, 80 MHz, 20 dBm | `0x00` | `ba 2c b4 2d 50 14 00` |
+
+Arquivo inteiro, 39 octetos (`BR`, região 1, 5 regras, regras acima):
+
+    42 52 01 05 c4 12 50 13 28 14 00 3c 28 04 29 50 14 10 04 29 cc 29 50 14 12
+    bc 2a ba 2c 50 14 02 ba 2c b4 2d 50 14 00
+
+Fontes desta seção: driver SCSC público no kernel Samsung
+([mgt.h](https://github.com/LineageOS/android_kernel_samsung_gta4xl/blob/lineage-20/drivers/net/wireless/scsc/mgt.h),
+[mgt.c e mlme.c no kernel do Galaxy A50](https://github.com/prashantpaddune/android_kernel_samsung_a50dd/tree/master/drivers/net/wireless/scsc))
+e [Brasil como DFS-FCC no wireless-regdb](https://lore.kernel.org/wireless-regdb/1383169509-22619-6-git-send-email-mcgrof@do-not-panic.com/T/).
