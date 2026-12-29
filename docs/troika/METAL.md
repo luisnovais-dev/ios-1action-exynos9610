@@ -69,6 +69,15 @@ Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
   em vez de 0 128 255. O teste parou de escrever no `CIContext` por software.
 - **Não testado:** Metal desenhando na tela e nos aplicativos (`metal=2` e `3`).
 
+**Metal nos aplicativos** (`metal=2`, imagem `metal-apps1`, `6794e15f…`): **não funciona**.
+
+- **Visto no aparelho:** a tela fica toda preta. O SpringBoard registra o `HakiosMetalDevice` e morre em ciclo, a cada
+  7 s, com `OS_REASON_GUARD`, namespace 23, código `0xa000000100000000`
+  ([log](logs/2026-12-29-metal-apps1-usb.log)).
+- **Inferência, não confirmada:** o código é o de uma violação de guarda de memória virtual por liberar um trecho não
+  mapeado. Suspeita: algum `munmap`/`vm_deallocate` do plug-in ou do driver. Falta o relatório da queda com a pilha.
+- **Próximo passo:** obter a pilha da queda; a imagem gravada (`metal` desligado) não é afetada.
+
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
 - acrescenta o driver, a biblioteca e o `m2v_test`;
