@@ -77,6 +77,9 @@ Log: [2026-12-29-metal-teste2-usb.log](logs/2026-12-29-metal-teste2-usb.log).
 - **Inferência, não confirmada:** o código é o de uma violação de guarda de memória virtual por liberar um trecho não
   mapeado. Suspeita: algum `munmap`/`vm_deallocate` do plug-in ou do driver. Falta o relatório da queda com a pilha.
 - **Próximo passo:** obter a pilha da queda; a imagem gravada (`metal` desligado) não é afetada.
+- **Imagem `metal-apps2`** (imprime o relatório de queda): o iOS não grava nenhum relatório do SpringBoard neste
+  port. O `mediaserverd` cai do mesmo jeito. Para ter a pilha, o caminho é o kernel escrevê-la em
+  `vm_map_guard_exception` (endereço liberado, `pc`, `lr` e a cadeia de quadros).
 
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
