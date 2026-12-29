@@ -34,7 +34,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | OpenGL ES nos aplicativos | **funciona em parte** (2026-12-29): contextos ES1/ES2/ES3, texturas e shaders de app; o desenho **aparece na tela** (visto pelo mantenedor, 2026-12-29); System Check 60 PASS, 8 FAIL, 11 SKIP e 5 crashes (SceneKit e SpriteKit); faltam GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Vibração | não vibra pelo System Check ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
-| Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
+| Metal | **no branch `claude/metal`, fora da `main`** (2026-12-29): o dispositivo, cálculos e desenho fora da tela funcionam em programa de teste; nos aplicativos derruba a tela inicial ([sessoes/metal.md](sessoes/metal.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
 | Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |

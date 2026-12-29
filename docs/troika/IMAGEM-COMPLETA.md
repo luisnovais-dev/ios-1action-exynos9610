@@ -72,3 +72,13 @@ instalar um IPA (por URL ou pelo Arquivos) e abrir o app instalado; o envio de I
 **Gravado no `boot_b`** (2026-12-28): `vbmeta_b` e depois a imagem de 64 MB (SHA-256 `7279fef5…`), as duas com `OKAY`. No boot
 pela partição: `memory 3594 MB`, `/private/var` de `userdata`, "175 in /Applications, as at the last rescan: nothing to
 do" e o IPA Installer registrado.
+
+## Imagem com OpenGL ES nos aplicativos (2026-12-29)
+
+`completa-6-gl` (64 MB, SHA-256 `2d6b55f4…`), **pronta e ainda não gravada**. Parâmetros iguais aos da tabela acima;
+kernel e ramdisk da `main` `ced8330`. Difere da `completa-5-gl`, testada pela RAM ([GPU.md](GPU.md)), só na data
+(`epoch=`). O Metal fica desligado. No `boot_b`, por enquanto, segue a imagem de 2026-12-28 (`7279fef5…`), que serve
+para voltar atrás.
+
+A temperatura da bateria continua sem vigilância nessa imagem: o trabalho que a lê está no branch
+`claude/carga-s2mu106`, fora da `main`.
