@@ -52,3 +52,23 @@ power.
 **Não conferido:** quantas vezes o bootloader aceita um slot que
 nunca se declara bem-sucedido (se o slot voltar para `a`, `fastboot set_active b`). Para voltar ao estado anterior:
 `fastboot flash boot_b boot_b_twrp_magisk.img`.
+
+## Aplicativo novo não aparecia, e o instalador de IPA
+
+O `SystemCheck.app` ([ios-system-check](https://github.com/xiongnemo/ios-system-check) 1.11, MIT) foi posto em
+`/Applications` de um volume do sistema novo, gravado em `system_b`, e não apareceu: a lista de apps guardada no
+`/var` persistente não era refeita (num boot com o `/var` na memória ele aparecia).
+
+A solução veio do port do Redmi K40 ([hakios-alioth](https://github.com/xiongnemo/hakios-alioth), commit 9bba4d7,
+MIT): `ipainstall.m`, `adhoc_sign.c` e o app IPA Installer, agora em `core/userland/` e no `build.sh`. O serviço
+`com.hakios.apps` registra de novo os apps do sistema quando `/Applications` muda e registra o instalador a cada
+imagem. Tudo vai no ramdisk: a `system_b` não muda.
+
+**Visto num boot pela RAM** ([log](logs/2026-12-28-ipainstall-usb.log)): 174 apps registrados em 86 s (só no primeiro
+boot depois de uma mudança), o System Check na tela inicial, o IPA Installer instalado e aberto. **Não conferido:**
+instalar um IPA (por URL ou pelo Arquivos) e abrir o app instalado; o envio de IPAs pelo computador não foi ligado
+(sem `apps_token=`).
+
+**Gravado no `boot_b`** (2026-12-28): `vbmeta_b` e depois a imagem de 64 MB (SHA-256 `7279fef5…`), as duas com `OKAY`. No boot
+pela partição: `memory 3594 MB`, `/private/var` de `userdata`, "175 in /Applications, as at the last rescan: nothing to
+do" e o IPA Installer registrado.

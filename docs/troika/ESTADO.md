@@ -1,7 +1,7 @@
 # Estado no aparelho (2026-12-28)
 
-O que já se faz no Motorola One Action (troika) e o que falta. Testes pela RAM (`fastboot boot`); o XNU também já mora no `boot_b` e o aparelho liga do zero por ele,
-com o sistema do iOS gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
+O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS está em `system_b` e a imagem completa em
+`boot_b`, com o `vbmeta_b` de verificação desativada; testes novos vão pela RAM (`fastboot boot`) antes de gravar. Detalhes e logs: [IOS-BOOT.md](IOS-BOOT.md).
 
 ## Já funciona (visto no aparelho)
 
@@ -13,6 +13,9 @@ com o sistema do iOS gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-B
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
+| Aplicativo novo em `/Applications` com `/var` persistente | o System Check apareceu na tela inicial ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#aplicativo-novo-não-aparecia-e-o-instalador-de-ipa)) |
+| Vídeo (`AVPlayer`) | o vídeo de teste do System Check tocou ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
+| IPA Installer (do port do K40) | registrado, ícone na tela inicial, o app abre; iniciado também pelo `boot_b` |
 | Nível da bateria no iOS | `s2mu106=1`; não comparado com o Android |
 | Tecla power | acorda a tela; segurar 6 s encerra a execução |
 | Log, captura de tela, toque simulado e reinício pela USB | [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico) |
@@ -26,7 +29,12 @@ com o sistema do iOS gravado em `system_b`. Detalhes e logs: [IOS-BOOT.md](IOS-B
 
 | O quê | Situação |
 |---|---|
+| App Store | com Wi-Fi, "Cannot Connect"; `fairplayd` sem processo; peça só desenhada ([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md)) |
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
+| Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
+| OpenGL ES nos aplicativos | **não funciona**: o app não cria contexto ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
+| Vibração | não vibra pelo System Check ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
+| Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
@@ -49,8 +57,8 @@ Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/20
 (`fastboot set_active b` resolve). Para reiniciar, prefira `echo return > /dev/ttyACM0` ou volume para baixo + power.
 
 A `main` juntou em 2026-12-28 o trabalho dos branches e gerou a primeira imagem com o conjunto validado
-([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal entrou depois dela, sem teste. Alguns logs antigos do iOS
-(`ios1` a `ios7`) são citados mas nunca foram enviados ao repositório.
+([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). O Metal entrou depois dela, sem teste.
+Os logs `ios1` a `ios7` foram recuperados do desktop.
 
 ## Continuar pelo MacBook
 

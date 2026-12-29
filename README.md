@@ -1,9 +1,9 @@
 # iOS 16.5 (XNU) no Motorola One Action (troika, XT2013-1, Exynos 9610)
 
-Fork para um aparelho **sem Qualcomm e sem UEFI**. No aparelho, testes pela RAM e XNU já morando no `boot_b`, ligando do zero: XNU até o `Hello from user space on Darwin!` (um programa próprio como PID 1, não o
-`launchd` da Apple),
-8 núcleos no `hello` (7 no iOS), temperatura, teclas, toque, UFS, GPU, brilho, medidor de bateria, log por USB e início do chip
-Wi-Fi. **O iOS 16.5 roda nele até a tela inicial, com 7 núcleos, GPU e toque**
+Fork para um aparelho **sem Qualcomm e sem UEFI**. **O iOS 16.5 inicia pela partição `boot_b` e liga sozinho**, com 7
+núcleos, 4 GB de RAM, GPU com clock variável, toque, `/var` persistente, brilho, Wi-Fi de 2,4 GHz e um instalador de IPA
+(o instalador abre; instalar um app ainda não foi testado). Falta, entre outras coisas, áudio, câmeras, sensores, modem
+e Bluetooth no iOS. A temperatura da bateria não é vigiada
 ([o que funciona e o que falta](docs/troika/ESTADO.md)).
 
 Comece por [AGENTS.md](AGENTS.md) · [como portar](docs/troika/PORTAR.md) · [documentos do troika](docs/troika/README.md).

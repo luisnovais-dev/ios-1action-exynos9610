@@ -1,0 +1,1248 @@
+usb: setup 15: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+
+  -rw-r--r--  1      883 /redwood/LaunchDaemons/com.apple.logd.plist
+  -rw-r--r--  1     1108 /redwood/LaunchDaemons/com.apple.backboardd.plist
+  -rw-r--r--  1      414 /redwood/LaunchDaemons/com.apple.mediasetupd.plist
+  -rw-r--r--  1      814 /redwood/LaunchDaemons/com.apple.security.cryptexd.plist
+  -rw-r--r--  1      294 /redwood/LaunchDaemons/com.apple.tipsd.plist
+  -rw-r--r--  1      890 /redwood/LaunchDaemons/com.apple.configd.plist
+  -rw-r--r--  1      338 /redwood/LaunchDaemons/com.apple.safarifetcherd.plist
+  -rw-r--r--  1      290 /redwood/LaunchDaemons/com.apple.afcd.plist
+  -rw-r--r--  1      399 /redwood/LaunchDaemons/com.apple.cfprefsd.xpc.daemon.plist
+  -rw-r--r--  1      391 /redwood/LaunchDaemons/com.apple.IOAccelMemoryInfoCollector.plist
+  -rw-r--r--  1      390 /redwood/LaunchDaemons/com.apple.terminusd.plist
+  -rw-r--r--  1      580 /redwood/LaunchDaemons/com.apple.sensorkitd.plist
+  -rw-r--r--  1      408 /redwood/LaunchDaemons/com.apple.mediaremoted.plist
+  -rw-r--r--  1      379 /redwood/LaunchDaemons/com.apple.mobileactivationd.plist
+  -rw-r--r--  1      386 /redwood/LaunchDaemons/com.apple.ClipServices.clipserviced.plist
+  -rw-r--r--  1      419 /redwood/LaunchDaemons/com.apple.managedconfiguration.profiled.plist
+  -rw-r--r--  1      450 /redwood/LaunchDaemons/com.apple.fitnesscoachingd.plist
+  -rw-r--r--  1      400 /redwood/LaunchDaemons/com.apple.datastored.plist
+  -rw-r--r--  1      376 /redwood/LaunchDaemons/com.apple.timezoneupdates.tzd.plist
+  -rw-r--r--  1      509 /redwood/LaunchDaemons/com.apple.security.cloudkeychainproxy3.plist
+  -rw-r--r--  1      433 /redwood/LaunchDaemons/com.apple.corespotlightservice.plist
+  -rw-r--r--  1      346 /redwood/LaunchDaemons/com.apple.cfnetwork.cfnetworkagent.plist
+  -rw-r--r--  1      374 /redwood/LaunchDaemons/com.apple.cdpd.plist
+  -rw-r--r--  1      569 /redwood/LaunchDaemons/com.apple.accountsd.plist
+  -rw-r--r--  1      499 /redwood/LaunchDaemons/com.apple.preboardservice_v2.plist
+  -rw-r--r--  1      675 /redwood/LaunchDaemons/com.apple.liveactivitiesd.plist
+  -rw-r--r--  1      363 /redwood/LaunchDaemons/com.apple.symptomsd.helper.plist
+  -rw-r--r--  1      501 /redwood/LaunchDaemons/com.apple.UsageTrackingAgent.plist
+  -rw-r--r--  1      454 /redwood/LaunchDaemons/com.apple.timed.plist
+  -rw-r--r--  1      502 /redwood/LaunchDaemons/com.apple.coresymbolicationd.plist
+  -rw-r--r--  1      399 /redwood/LaunchDaemons/com.apple.translationd.plist
+  -rw-r--r--  1      885 /redwood/LaunchDaemons/com.apple.email.maild.plist
+  -rw-r--r--  1      424 /redwood/LaunchDaemons/com.apple.UserEventAgent-System.plist
+  -rw-r--r--  1      657 /redwood/LaunchDaemons/com.hakios.wifi.plist
+  -rw-r--r--  1      280 /redwood/LaunchDaemons/com.apple.idamd.plist
+  -rw-r--r--  1      485 /redwood/LaunchDaemons/com.apple.mobile.cache_delete_app_container_caches.plist
+  -rw-r--r--  1      288 /redwood/LaunchDaemons/com.apple.online-auth-agent.xpc.plist
+  -rw-r--r--  1      455 /redwood/LaunchDaemons/com.apple.webkit.webpushd.plist
+  -rw-r--r--  1      543 /redwood/LaunchDaemons/com.apple.icloud.findmydeviced.plist
+  -rw-r--r--  1      372 /redwood/LaunchDaemons/com.apple.SCHelper.plist
+  -rw-r--r--  1      444 /redwood/LaunchDaemons/com.apple.assistant_cdmd.plist
+  -rw-r--r--  1      409 /redwood/LaunchDaemons/com.apple.OTACrashCopier.plist
+  -rw-r--r--  1      630 /redwood/LaunchDaemons/com.apple.trustd.plist
+  -rw-r--r--  1      552 /redwood/LaunchDaemons/com.apple.cfprefsd.xpc.daemon.system.plist
+  -rw-r--r--  1      539 /redwood/LaunchDaemons/com.apple.protectedcloudstorage.protectedcloudkeysyncing.plist
+  -rw-r--r--  1      296 /redwood/LaunchDaemons/com.apple.mDNSResponderHelper.plist
+  -rw-r--r--  1      379 /redwood/LaunchDaemons/com.apple.devicecheckd.plist
+  -rw-r--r--  1      498 /redwood/LaunchDaemons/com.apple.imtransferagent.plist
+  -rw-r--r--  1      295 /redwood/LaunchDaemons/com.apple.softposreaderd.plist
+  -rw-r--r--  1      301 /redwood/LaunchDaemons/com.apple.nanoregistrylaunchd.plist
+  -rw-r--r--  1      384 /redwood/LaunchDaemons/com.apple.SafariBookmarksSyncAgent.plist
+  -rw-r--r--  1      433 /redwood/LaunchDaemons/com.apple.dt.automationmode-writer.plist
+  -rw-r--r--  1      408 /redwood/LaunchDaemons/com.apple.privacyaccountingd.plist
+  -rw-r--r--  1      283 /redwood/LaunchDaemons/com.apple.inboxupdaterd.plist
+  -rw-r--r--  1      291 /redwood/LaunchDaemons/com.apple.pluginkit.pkd.plist
+  -rw-r--r--  1      301 /redwood/LaunchDaemons/com.apple.nexusd.plist
+  -rw-r--r--  1      380 /redwood/LaunchDaemons/com.apple.fontservicesd.plist
+  -rw-r--r--  1     1114 /redwood/LaunchDaemons/com.hakios.varstore.plist
+  -rw-r--r--  1      536 /redwood/LaunchDaemons/com.apple.linkd.plist
+  -rw-r--r--  1      497 /redwood/LaunchDaemons/com.apple.familycircled.plist
+  -rw-r--r--  1      404 /redwood/LaunchDaemons/com.apple.fairplaydeviceidentityd.plist
+  -rw-r--r--  1      411 /redwood/LaunchDaemons/com.apple.reversetemplated.plist
+  -rw-r--r--  1      244 /redwood/LaunchDaemons/com.apple.pfd.plist
+  -rw-r--r--  1      428 /redwood/LaunchDaemons/com.apple.racoon.plist
+  -rw-r--r--  1      351 /redwood/LaunchDaemons/com.apple.neagent-ios.plist
+  -rw-r--r--  1      541 /redwood/LaunchDaemons/com.apple.mobile.insecure_notification_proxy.plist
+  -rw-r--r--  1      694 /redwood/LaunchDaemons/com.apple.nearbyd.plist
+  -rw-r--r--  1      369 /redwood/LaunchDaemons/com.apple.ndoagent.plist
+  -rw-r--r--  1     1377 /redwood/LaunchDaemons/com.apple.searchd.plist
+  -rw-r--r--  1      304 /redwood/LaunchDaemons/com.apple.hangreporter.plist
+  -rw-r--r--  1      386 /redwood/LaunchDaemons/com.apple.Safari.passwordbreachd.plist
+  -rw-r--r--  1      534 /redwood/LaunchDaemons/com.apple.familynotificationd.plist
+  -rw-r--r--  1     1029 /redwood/LaunchDaemons/com.apple.dt.remotepairingdeviced.plist
+  -rw-r--r--  1      418 /redwood/LaunchDaemons/com.apple.revisiond.plist
+  -rw-r--r--  1      356 /redwood/LaunchDaemons/com.apple.betaenrollmentd.plist
+  -rw-r--r--  1      422 /redwood/LaunchDaemons/com.apple.fseventsd.plist
+  -rw-r--r--  1      489 /redwood/LaunchDaemons/com.apple.newsd.plist
+  -rw-r--r--  1      328 /redwood/LaunchDaemons/com.apple.devicemanagementclient.teslad.plist
+  -rw-r--r--  1      400 /redwood/LaunchDaemons/com.apple.scrod.plist
+  -rw-r--r--  1      283 /redwood/LaunchDaemons/com.apple.storagekitd.plist
+  -rw-r--r--  1      424 /redwood/LaunchDaemons/com.apple.handwritingd.plist
+  -rw-r--r--  1      419 /redwood/LaunchDaemons/com.apple.DMHelper.plist
+  -rw-r--r--  1      394 /redwood/LaunchDaemons/com.apple.cmfsyncagent.plist
+  -rw-r--r--  1      282 /redwood/LaunchDaemons/com.apple.corerepaird.plist
+  -rw-r--r--  1      397 /redwood/LaunchDaemons/com.apple.cache_delete.plist
+  -rw-r--r--  1      796 /redwood/LaunchDaemons/com.apple.CarPlayApp.plist
+  -rw-r--r--  1      276 /redwood/LaunchDaemons/com.apple.misagent.plist
+  -rw-r--r--  1      384 /redwood/LaunchDaemons/com.apple.mobile.cache_delete_mobile_backup.plist
+  -rw-r--r--  1      544 /redwood/LaunchDaemons/com.apple.calaccessd.plist
+  -rw-r--r--  1      440 /redwood/LaunchDaemons/com.apple.memory-maintenance.plist
+  -rw-r--r--  1      492 /redwood/LaunchDaemons/com.apple.photos.ImageConversionService.plist
+  -rw-r--r--  1      489 /redwood/LaunchDaemons/com.apple.triald.plist
+  -rw-r--r--  1      429 /redwood/LaunchDaemons/com.apple.security.swcagent.plist
+  -rw-r--r--  1      384 /redwood/LaunchDaemons/com.apple.businessservicesd.plist
+  -rw-r--r--  1      325 /redwood/LaunchDaemons/com.apple.mobilerepaird.plist
+  -rw-r--r--  1      406 /redwood/LaunchDaemons/com.apple.abm-helper.plist
+  -rw-r--r--  1      345 /redwood/LaunchDaemons/com.apple.fs_task_scheduler.plist
+  -rw-r--r--  1      437 /redwood/LaunchDaemons/com.apple.mediaanalysisd.service.plist
+  -rw-r--r--  1      297 /redwood/LaunchDaemons/com.apple.MobileInternetSharing.plist
+  -rw-r--r--  1      447 /redwood/LaunchDaemons/com.apple.nsurlsessiond.plist
+  -rw-r--r--  1      324 /redwood/LaunchDaemons/com.apple.matd.plist
+  -rw-r--r--  1      519 /redwood/LaunchDaemons/com.apple.filesystems.userfsd.plist
+  -rw-r--r--  1     1002 /redwood/LaunchDaemons/com.apple.itunescloudd.plist
+  -rw-r--r--  1      302 /redwood/LaunchDaemons/com.apple.preboardservice.plist
+  -rw-r--r--  1      456 /redwood/LaunchDaemons/com.apple.progressd.plist
+  -rw-r--r--  1      500 /redwood/LaunchDaemons/com.apple.ManagedSettingsAgent.plist
+  -rw-r--r--  1      497 /redwood/LaunchDaemons/com.apple.diagnosticd.plist
+  -rw-r--r--  1      444 /redwood/LaunchDaemons/com.apple.ctkd.plist
+  -rw-r--r--  1      645 /redwood/LaunchDaemons/com.apple.FileProvider.plist
+  -rw-r--r--  1      439 /redwood/LaunchDaemons/com.apple.nesessionmanager.plist
+  -rw-r--r--  1      481 /redwood/LaunchDaemons/com.apple.PaperBoard.plist
+  -rw-r--r--  1      538 /redwood/LaunchDaemons/com.apple.shazamd.plist
+  -rw-r--r--  1     1057 /redwood/LaunchDaemons/com.apple.TextInput.kbd.plist
+  -rw-r--r--  1      285 /redwood/LaunchDaemons/com.apple.AdminLite.plist
+exynos_keys: volume-down seen released: watching it
+  -rw-r--r--  1      565 /redwood/LaunchDaemons/com.apple.mobile.notification_proxy.plist
+  -rw-r--r--  1      485 /redwood/LaunchDaemons/com.apple.icloud.fmfd.plist
+  -rw-r--r--  1      370 /redwood/LaunchDaemons/com.apple.healthappd.plist
+  -rw-r--r--  1      593 /redwood/LaunchDaemons/com.apple.idsremoteurlconnectionagent.plist
+  -rw-r--r--  1      401 /redwood/LaunchDaemons/com.apple.installcoordinationd.plist
+  -rw-r--r--  1      527 /redwood/LaunchDaemons/com.apple.PointerUI.pointeruid.plist
+  -rw-r--r--  1      529 /redwood/LaunchDaemons/com.apple.devicemanagementclient.mdmd.plist
+  -rw-r--r--  1      441 /redwood/LaunchDaemons/com.apple.DesktopServicesHelper.plist
+  -rw-r--r--  1     2359 /redwood/LaunchDaemons/com.apple.SpringBoard.plist
+  -rw-r--r--  1      285 /redwood/LaunchDaemons/com.apple.crash_mover.plist
+  -rw-r--r--  1      425 /redwood/LaunchDaemons/com.apple.uikit.eyedropperd.plist
+  -rw-r--r--  1      384 /redwood/LaunchDaemons/com.apple.ABDatabaseDoctor.plist
+  -rw-r--r--  1      969 /redwood/LaunchDaemons/com.apple.coreduetd.plist
+  -rw-r--r--  1      350 /redwood/LaunchDaemons/com.apple.mlruntimed.plist
+  -rw-r--r--  1      591 /redwood/LaunchDaemons/com.apple.accessoryupdaterd.plist
+  -rw-r--r--  1      484 /redwood/LaunchDaemons/com.apple.peopled.plist
+  -rw-r--r--  1      779 /redwood/LaunchDaemons/com.hakios.demo.plist
+  -rw-r--r--  1      456 /redwood/LaunchDaemons/com.apple.diskarbitrationd.plist
+  -rw-r--r--  1      509 /redwood/LaunchDaemons/com.apple.PosterBoard.plist
+  -rw-r--r--  1      434 /redwood/LaunchDaemons/com.apple.diskimagesiod.plist
+  -rw-r--r--  1      409 /redwood/LaunchDaemons/com.apple.hangtracerd.plist
+  -rw-r--r--  1      476 /redwood/LaunchDaemons/com.apple.CallHistorySyncHelper.plist
+  -rw-r--r--  1      393 /redwood/LaunchDaemons/com.apple.WebBookmarks.webbookmarksd.plist
+  -rw-r--r--  1      468 /redwood/LaunchDaemons/com.apple.voiced.plist
+  -rw-r--r--  1      256 /redwood/LaunchDaemons/com.apple.gpsd.plist
+  -rw-r--r--  1      388 /redwood/LaunchDaemons/com.apple.ckdiscretionaryd.plist
+  -rw-r--r--  1      577 /redwood/LaunchDaemons/com.apple.coordinated.plist
+  -rw-r--r--  1      358 /redwood/LaunchDaemons/com.apple.splashboardd.plist
+  -rw-r--r--  1      428 /redwood/LaunchDaemons/com.apple.certui.relay.plist
+  -rw-r--r--  1      343 /redwood/LaunchDaemons/com.apple.tailspind.plist
+  -rw-r--r--  1      520 /redwood/LaunchDaemons/com.apple.fullkeyboardaccess.plist
+  -rw-r--r--  1      325 /redwood/LaunchDaemons/com.apple.OTATaskingAgent.plist
+  -rw-r--r--  1      356 /redwood/LaunchDaemons/com.apple.filesystems.userfs_helper.plist
+  -rw-r--r--  1      283 /redwood/LaunchDaemons/com.apple.ptpd.plist
+  -rw-r--r--  1      423 /redwood/LaunchDaemons/com.apple.iapauthd.plist
+  -rw-r--r--  1      564 /redwood/LaunchDaemons/com.apple.InputUI.plist
+  -rw-r--r--  1      282 /redwood/LaunchDaemons/com.apple.rtcreportingd.plist
+  -rw-r--r--  1      426 /redwood/LaunchDaemons/com.apple.storekitd.plist
+  -rw-r--r--  1      377 /redwood/LaunchDaemons/com.apple.absd.plist
+  -rw-r--r--  1      330 /redwood/LaunchDaemons/com.apple.securityuploadd.plist
+  -rw-r--r--  1      511 /redwood/LaunchDaemons/com.apple.seserviced.plist
+  -rw-r--r--  1      522 /redwood/LaunchDaemons/com.apple.locationpushd.plist
+  -rw-r--r--  1      511 /redwood/LaunchDaemons/com.apple.ReportMemoryException.plist
+  -rw-r--r--  1      544 /redwood/LaunchDaemons/com.apple.PurpleReverseProxy.plist
+  -rw-r--r--  1     1635 /redwood/LaunchDaemons/com.apple.sharingd.plist
+  -rw-r--r--  1      561 /redwood/LaunchDaemons/com.apple.wifid.plist
+  -rw-r--r--  1      334 /redwood/LaunchDaemons/com.apple.mobile.MCInstall.plist
+  -rw-r--r--  1      619 /redwood/LaunchDaemons/com.apple.mediaanalysisd.plist
+  -rw-r--r--  1      472 /redwood/LaunchDaemons/com.apple.aggregated.plist
+  -rw-r--r--  1     1076 /redwood/LaunchDaemons/com.apple.locationd.plist
+  -rw-r--r--  1      784 /redwood/LaunchDaemons/com.apple.itunesstored.plist
+  -rw-r--r--  1      659 /redwood/LaunchDaemons/com.apple.announced.plist
+  -rw-r--r--  1      968 /redwood/LaunchDaemons/com.apple.corespeechd.plist
+  -rw-r--r--  1      414 /redwood/LaunchDaemons/com.apple.spotlight.IndexAgent.plist
+  -rw-r--r--  1      550 /redwood/LaunchDaemons/com.apple.storebookkeeperd.plist
+  -rw-r--r--  1      388 /redwood/LaunchDaemons/com.apple.sportsd.plist
+  -rw-r--r--  1      413 /redwood/LaunchDaemons/com.apple.proactiveeventtrackerd.plist
+  -rw-r--r--  1      492 /redwood/LaunchDaemons/com.apple.AccessibilityUIServer.plist
+  -rw-r--r--  1      621 /redwood/LaunchDaemons/com.apple.remindd.plist
+  -rw-r--r--  1      600 /redwood/LaunchDaemons/com.apple.touchsetupd.plist
+  -rw-r--r--  1      452 /redwood/LaunchDaemons/com.apple.siriinferenced.plist
+  -rw-r--r--  1      567 /redwood/LaunchDaemons/com.apple.RemoteManagementAgent.plist
+  -rw-r--r--  1      850 /redwood/LaunchDaemons/com.apple.healthd.plist
+  -rw-r--r--  1      329 /redwood/LaunchDaemons/com.apple.dprivacyd.plist
+  -rw-r--r--  1      430 /redwood/LaunchDaemons/com.apple.quicklook.ThumbnailsAgent.plist
+  -rw-r--r--  1      434 /redwood/LaunchDaemons/com.apple.AuthenticationServicesCore.AuthenticationServicesAgent.plist
+  -rw-r--r--  1      510 /redwood/LaunchDaemons/com.apple.powerd.plist
+  -rw-r--r--  1      403 /redwood/LaunchDaemons/com.apple.speechmodeltrainingd.plist
+  -rw-r--r--  1      651 /redwood/LaunchDaemons/com.apple.PowerUIAgent.plist
+  -rw-r--r--  1      634 /redwood/LaunchDaemons/com.apple.lsd.system.plist
+  -rw-r--r--  1      333 /redwood/LaunchDaemons/com.apple.xpc.roleaccountd.plist
+  -rw-r--r--  1      620 /redwood/LaunchDaemons/com.apple.watchlistd.plist
+  -rw-r--r--  1      368 /redwood/LaunchDaemons/com.apple.seld.plist
+  -rw-r--r--  1      355 /redwood/LaunchDaemons/com.apple.deferredmediad.plist
+  -rw-r--r--  1      277 /redwood/LaunchDaemons/com.apple.fdrhelper.plist
+  -rw-r--r--  1      553 /redwood/LaunchDaemons/com.apple.FileCoordination.plist
+  -rw-r--r--  1      490 /redwood/LaunchDaemons/com.apple.corecaptured.plist
+  -rw-r--r--  1      348 /redwood/LaunchDaemons/com.apple.deleted_helper.plist
+  -rw-r--r--  1      444 /redwood/LaunchDaemons/com.apple.AssetCacheLocatorService.plist
+  -rw-r--r--  1      379 /redwood/LaunchDaemons/com.apple.WirelessRadioManager.plist
+  -rw-r--r--  1      359 /redwood/LaunchDaemons/com.apple.tzlinkd.plist
+  -rw-r--r--  1      445 /redwood/LaunchDaemons/com.apple.metrickitd.plist
+  -rw-r--r--  1      626 /redwood/LaunchDaemons/com.apple.nanoprefsyncd.plist
+  -rw-r--r--  1      527 /redwood/LaunchDaemons/com.apple.PassbookUISceneService.plist
+  -rw-r--r--  1      272 /redwood/LaunchDaemons/com.apple.momentsd.plist
+  -rw-r--r--  1      716 /redwood/LaunchDaemons/com.apple.nanotimekitcompaniond.plist
+  -rw-r--r--  1      757 /redwood/LaunchDaemons/com.hakios.thermald.plist
+  -rw-r--r--  1      727 /redwood/LaunchDaemons/com.apple.atc.plist
+  -rw-r--r--  1      661 /redwood/LaunchDaemons/com.apple.iap2d.plist
+  -rw-r--r--  1      646 /redwood/LaunchDaemons/com.apple.cloudpaird.plist
+  -rw-r--r--  1      604 /redwood/LaunchDaemons/com.apple.mediastream.mstreamd.plist
+  -rw-r--r--  1      526 /redwood/LaunchDaemons/com.apple.dataaccess.dataaccessd.plist
+  -rw-r--r--  1      709 /redwood/LaunchDaemons/com.apple.intelligenceplatformd.plist
+  -rw-r--r--  1      395 /redwood/LaunchDaemons/com.apple.pipelined.plist
+  -rw-r--r--  1      509 /redwood/LaunchDaemons/com.apple.VoiceOverTouch.plist
+  -rw-r--r--  1      635 /redwood/LaunchDaemons/com.apple.icloud.fmflocatord.plist
+  -rw-r--r--  1      619 /redwood/LaunchDaemons/com.apple.mDNSResponder.plist
+  -rw-r--r--  1      409 /redwood/LaunchDaemons/com.apple.diskimagesiod.ram.plist
+  -rw-r--r--  1      343 /redwood/LaunchDaemons/com.apple.swcd.plist
+  -rw-r--r--  1      478 /redwood/LaunchDaemons/com.apple.ProxiedCrashCopier.ProxyingDevice.plist
+  -rw-r--r--  1      554 /redwood/LaunchDaemons/com.apple.financed.plist
+  -rw-r--r--  1      488 /redwood/LaunchDaemons/com.apple.diagnosticextensionsd.plist
+  -rw-r--r--  1      661 /redwood/LaunchDaemons/com.apple.ap.promotedcontentd.plist
+  -rw-r--r--  1      529 /redwood/LaunchDaemons/com.apple.amsaccountsd.plist
+  -rw-r--r--  1      364 /redwood/LaunchDaemons/com.apple.mobile.house_arrest.plist
+  -rw-r--r--  1      448 /redwood/LaunchDaemons/com.apple.merchantd.plist
+  -rw-r--r--  1      948 /redwood/LaunchDaemons/com.apple.containermanagerd.plist
+  -rw-r--r--  1      377 /redwood/LaunchDaemons/com.apple.parsec-fbf.plist
+  -rw-r--r--  1      454 /redwood/LaunchDaemons/com.apple.medialibraryd.plist
+  -rw-r--r--  1      264 /redwood/LaunchDaemons/com.apple.mobilecheckpoint.checkpointd.plist
+  -rw-r--r--  1      498 /redwood/LaunchDaemons/com.apple.FamilyControlsAgent.plist
+  -rw-r--r--  1      580 /redwood/LaunchDaemons/com.apple.gamed.plist
+  -rw-r--r--  1      475 /redwood/LaunchDaemons/com.apple.ThreadCommissionerService.plist
+  -rw-r--r--  1      319 /redwood/LaunchDaemons/com.apple.aggregated.addaily.plist
+  -rw-r--r--  1      493 /redwood/LaunchDaemons/com.apple.DragUI.druid.plist
+  -rw-r--r--  1      424 /redwood/LaunchDaemons/com.apple.assetsd.nebulad.plist
+  -rw-r--r--  1      291 /redwood/LaunchDaemons/com.apple.sysdiagnose_helper.plist
+  -rw-r--r--  1      549 /redwood/LaunchDaemons/com.apple.webkit.adattributiond.plist
+  -rw-r--r--  1      296 /redwood/LaunchDaemons/com.apple.mobile_installation_proxy.plist
+  -rw-r--r--  1      507 /redwood/LaunchDaemons/com.apple.accessibility.heard.plist
+  -rw-r--r--  1      887 /redwood/LaunchDaemons/com.apple.Maps.pushdaemon.plist
+  -rw-r--r--  1      498 /redwood/LaunchDaemons/com.apple.askpermissiond.plist
+  -rw-r--r--  1      949 /redwood/LaunchDaemons/com.apple.donotdisturbd.plist
+  -rw-r--r--  1      497 /redwood/LaunchDaemons/com.apple.contacts.donation-agent.plist
+  -rw-r--r--  1      865 /redwood/LaunchDaemons/com.apple.checkerboard.plist
+  -rw-r--r--  1      335 /redwood/LaunchDaemons/com.apple.SyncAgent.plist
+  -rw-r--r--  1      328 /redwood/LaunchDaemons/com.apple.mobile.heartbeat.plist
+  -rw-r--r--  1      326 /redwood/LaunchDaemons/com.apple.storagedatad.plist
+  -rw-r--r--  1      446 /redwood/LaunchDaemons/com.apple.iconservices.iconservicesagent.plist
+  -rw-r--r--  1      389 /redwood/LaunchDaemons/com.apple.filesystems.livefileproviderd.plist
+  -rw-r--r--  1     1029 /redwood/LaunchDaemons/com.apple.ClarityBoard.plist
+  -rw-r--r--  1      556 /redwood/LaunchDaemons/com.apple.remotemanagementd.plist
+  -rw-r--r--  1      303 /redwood/LaunchDaemons/com.apple.BlueTool.plist
+  -rw-r--r--  1      641 /redwood/LaunchDaemons/com.apple.followupd.plist
+  -rw-r--r--  1     2369 /redwood/LaunchDaemons/com.apple.chronod.plist
+  -rw-r--r--  1      269 /redwood/LaunchDaemons/com.apple.powerdatad.plist
+  -rw-r--r--  1      497 /redwood/LaunchDaemons/com.apple.exchangesyncd.plist
+  -rw-r--r--  1      599 /redwood/LaunchDaemons/com.apple.GameController.gamecontrollerd.plist
+  -rw-r--r--  1      470 /redwood/LaunchDaemons/com.apple.fitcore.session.plist
+  -rw-r--r--  1      442 /redwood/LaunchDaemons/com.apple.avatarsd.plist
+  -rw-r--r--  1      336 /redwood/LaunchDaemons/com.apple.sirittsd.plist
+  -rw-r--r--  1      410 /redwood/LaunchDaemons/com.apple.SecureBackupDaemon.plist
+  -rw-r--r--  1      526 /redwood/LaunchDaemons/com.apple.analyticsd.plist
+  -rw-r--r--  1      532 /redwood/LaunchDaemons/com.apple.maps.destinationd.plist
+  -rw-r--r--  1      735 /redwood/LaunchDaemons/com.apple.amsengagementd.plist
+  -rw-r--r--  1      529 /redwood/LaunchDaemons/com.apple.ap.adprivacyd.plist
+  -rw-r--r--  1      381 /redwood/LaunchDaemons/com.apple.perfdiagsselfenabled.plist
+  -rw-r--r--  1      274 /redwood/LaunchDaemons/com.apple.nehelper-embedded.plist
+  -rw-r--r--  1      335 /redwood/LaunchDaemons/com.apple.ospredictiond.plist
+  -rw-r--r--  1      638 /redwood/LaunchDaemons/com.apple.distnoted.xpc.daemon.plist
+  -rw-r--r--  1      588 /redwood/LaunchDaemons/com.apple.assetsd.plist
+  -rw-r--r--  1      814 /redwood/LaunchDaemons/com.apple.lsd.plist
+  -rw-r--r--  1      511 /redwood/LaunchDaemons/com.apple.sleepd.plist
+  -rw-r--r--  1     1090 /redwood/LaunchDaemons/com.apple.appstored.plist
+  -rw-r--r--  1      437 /redwood/LaunchDaemons/com.apple.logd_helper.plist
+  -rw-r--r--  1      561 /redwood/LaunchDaemons/com.apple.ind.plist
+  -rw-r--r--  1      569 /redwood/LaunchDaemons/com.apple.BarcodeSupport.BarcodeNotificationService.plist
+  -rw-r--r--  1      400 /redwood/LaunchDaemons/com.apple.MTLAssetUpgraderD.plist
+  -rw-r--r--  1      709 /redwood/LaunchDaemons/com.apple.rapportd.plist
+  -rw-r--r--  1      490 /redwood/LaunchDaemons/com.apple.MediaRemoteUI.plist
+  -rw-r--r--  1      594 /redwood/LaunchDaemons/com.apple.voicememod.plist
+  -rw-r--r--  1     4505 /redwood/LaunchDaemons/com.apple.mediaserverd.plist
+  -rw-r--r--  1      382 /redwood/LaunchDaemons/com.apple.healthrecordsd.plist
+  -rw-r--r--  1      650 /redwood/LaunchDaemons/com.apple.coreidvd.plist
+  -rw-r--r--  1      884 /redwood/LaunchDaemons/com.apple.remoted.plist
+  -rw-r--r--  1      435 /redwood/LaunchDaemons/com.apple.iosdiagnosticsd.plist
+  -rw-r--r--  1      484 /redwood/LaunchDaemons/com.apple.subridged.plist
+  -rw-r--r--  1      253 /redwood/LaunchDaemons/com.apple.mdt.plist
+  -rw-r--r--  1      476 /redwood/LaunchDaemons/com.apple.biomesyncd.plist
+  -rw-r--r--  1      883 /redwood/LaunchDaemons/com.apple.carkitd.plist
+  -rw-r--r--  1      404 /redwood/LaunchDaemons/com.apple.cloudd.plist
+  -rw-r--r--  1      409 /redwood/LaunchDaemons/com.apple.PerfPowerServicesExtended.plist
+  -rw-r--r--  1      504 /redwood/LaunchDaemons/com.apple.devicedataresetd.plist
+  -rw-r--r--  1      882 /redwood/LaunchDaemons/com.apple.siriactionsd.plist
+  -rw-r--r--  1      691 /redwood/LaunchDaemons/com.apple.biomed.plist
+  -rw-r--r--  1      665 /redwood/LaunchDaemons/com.apple.iapd.plist
+  -rw-r--r--  1      590 /redwood/LaunchDaemons/com.apple.commandandcontrol.plist
+  -rw-r--r--  1      751 /redwood/LaunchDaemons/com.apple.dt.previewsd.plist
+  -rw-r--r--  1      476 /redwood/LaunchDaemons/com.apple.companionauthd.plist
+  -rw-r--r--  1      303 /redwood/LaunchDaemons/com.apple.griddatad.plist
+  -rw-r--r--  1      783 /redwood/LaunchDaemons/com.apple.sysdiagnose.plist
+  -rw-r--r--  1      390 /redwood/LaunchDaemons/com.apple.accessibility.motiontrackingd.plist
+  -rw-r--r--  1      370 /redwood/LaunchDaemons/com.apple.companion_proxy.plist
+  -rw-r--r--  1      509 /redwood/LaunchDaemons/com.apple.CoreAuthentication.daemon.plist
+  -rw-r--r--  1      612 /redwood/LaunchDaemons/com.apple.anomalydetectiond.plist
+  -rw-r--r--  1      565 /redwood/LaunchDaemons/com.apple.StatusKitAgent.plist
+  -rw-r--r--  1      439 /redwood/LaunchDaemons/com.apple.transparencyStaticKey.plist
+  -rw-r--r--  1      493 /redwood/LaunchDaemons/com.apple.appstorecomponentsd.plist
+  -rw-r--r--  1      547 /redwood/LaunchDaemons/com.apple.navd.plist
+  -rw-r--r--  1      326 /redwood/LaunchDaemons/com.apple.countryd.plist
+  -rw-r--r--  1      751 /redwood/LaunchDaemons/com.apple.coreservices.useractivityd.plist
+  -rw-r--r--  1      658 /redwood/LaunchDaemons/com.apple.mobile.usermanagerd.plist
+  -rw-r--r--  1      490 /redwood/LaunchDaemons/com.apple.ClockAngel.plist
+  -rw-r--r--  1      467 /redwood/LaunchDaemons/com.apple.fusiond.plist
+  -rw-r--r--  1      432 /redwood/LaunchDaemons/com.apple.tvremoted.plist
+  -rw-r--r--  1      434 /redwood/LaunchDaemons/com.apple.runningboardd.plist
+  -rw-r--r--  1      568 /redwood/LaunchDaemons/com.apple.checkerboardd.plist
+  -rw-r--r--  1      433 /redwood/LaunchDaemons/com.apple.backgroundassets.user.plist
+  -rw-r--r--  1      455 /redwood/LaunchDaemons/com.apple.and.plist
+  -rw-r--r--  1      425 /redwood/LaunchDaemons/com.apple.AppSSODaemon.plist
+  -rw-r--r--  1      343 /redwood/LaunchDaemons/com.apple.parsecd.plist
+  -rw-r--r--  1      666 /redwood/LaunchDaemons/com.apple.appleaccountd.plist
+  -rw-r--r--  1      611 /redwood/LaunchDaemons/com.apple.spotlightknowledged.plist
+  -rw-r--r--  1      638 /redwood/LaunchDaemons/com.apple.mediaparserd.plist
+  -rw-r--r--  1      512 /redwood/LaunchDaemons/com.apple.fitcore.plist
+  -rw-r--r--  1      643 /redwood/LaunchDaemons/com.apple.symptomsd-diag.plist
+  -rw-r--r--  1      394 /redwood/LaunchDaemons/com.apple.transparencyd.plist
+  -rw-r--r--  1      520 /redwood/LaunchDaemons/com.apple.UIKit.OverlayUI.plist
+  -rw-r--r--  1      372 /redwood/LaunchDaemons/com.apple.mobilestoredemod.plist
+  -rw-r--r--  1      787 /redwood/LaunchDaemons/com.apple.securityd.plist
+  -rw-r--r--  1      329 /redwood/LaunchDaemons/com.apple.streaming_zip_conduit.plist
+  -rw-r--r--  1      281 /redwood/LaunchDaemons/com.apple.NetworkLinkConditioner.plist
+  -rw-r--r--  1      453 /redwood/LaunchDaemons/com.apple.videosubscriptionsd.plist
+  -rw-r--r--  1      345 /redwood/LaunchDaemons/com.apple.networkserviceproxy.plist
+  -rw-r--r--  1      745 /redwood/LaunchDaemons/com.apple.sysdiagnose.darwinos.plist
+  -rw-r--r--  1      541 /redwood/LaunchDaemons/com.apple.cloudphotod.plist
+  -rw-r--r--  1      454 /redwood/LaunchDaemons/com.apple.pasteboard.pasted.plist
+  -rw-r--r--  1      411 /redwood/LaunchDaemons/com.apple.idcredd.plist
+  -rw-r--r--  1      292 /redwood/LaunchDaemons/com.apple.sidecar-relay.plist
+  -rw-r--r--  1      404 /redwood/LaunchDaemons/com.apple.captiveagent.plist
+  -rw-r--r--  1      279 /redwood/LaunchDaemons/com.apple.spindump.plist
+  -rw-r--r--  1      564 /redwood/LaunchDaemons/com.apple.screensharingserver.plist
+  -rw-r--r--  1      440 /redwood/LaunchDaemons/com.apple.localizationswitcherd.plist
+  -rw-r--r--  1      398 /redwood/LaunchDaemons/com.apple.Safari.SafeBrowsing.Service.plist
+  -rw-r--r--  1      586 /redwood/LaunchDaemons/com.apple.tccd.plist
+  -rw-r--r--  1      582 /redwood/LaunchDaemons/com.apple.replayd.plist
+  -rw-r--r--  1      284 /redwood/LaunchDaemons/com.apple.languageassetd.plist
+  -rw-r--r--  1      383 /redwood/LaunchDaemons/com.apple.filesystems.smbclientd.plist
+  -rw-r--r--  1      492 /redwood/LaunchDaemons/com.apple.photos.VideoConversionService.plist
+  -rw-r--r--  1      326 /redwood/LaunchDaemons/com.apple.watchpresenced.plist
+  -rw-r--r--  1      360 /redwood/LaunchDaemons/com.apple.midiserver-ios.plist
+  -rw-r--r--  1      552 /redwood/LaunchDaemons/com.apple.powerlogHelperd.plist
+  -rw-r--r--  1      277 /redwood/LaunchDaemons/com.apple.pcapd.plist
+  drwxr-xr-x  2        0 /redwood/var/preferences
+  drwxr-xr-x  2        0 /redwood/var/mobile
+  drwxr-xr-x  2        0 /redwood/var/preferences/SystemConfiguration
+  -rw-r--r--  1      568 /redwood/var/preferences/SystemConfiguration/preferences.plist
+  drwxr-xr-x  2        0 /redwood/var/mobile/Library
+  drwxr-xr-x  2        0 /redwood/var/mobile/Library/Preferences
+  drwxr-xr-x  2        0 /redwood/private/var
+  -rwxr-xr-x  1    94512 /redwood/lib/libhakios.dylib
+  -rwxr-xr-x  1   207888 /redwood/lib/libhakiosmetal.dylib
+  -rwxr-xr-x  1    69552 /redwood/lib/libhakios.display.dylib
+  drwxr-xr-x  2        0 /redwood/lib/HakiosMetal.bundle
+  drwxr-xr-x  2        0 /redwood/lib/HakiosAudio.driver
+  -rwxr-xr-x  1    67976 /redwood/lib/libhakios.tweaks.dylib
+  -rwxr-xr-x  1   131336 /redwood/lib/libhakios.sb.dylib
+  -rwxr-xr-x  1   128784 /redwood/lib/libhakios.media.dylib
+  -rwxr-xr-x  1    68248 /redwood/lib/libhakios.app.dylib
+  -rw-r--r--  1       12 /redwood/lib/HakiosMetal.bundle/HakiosMetal.clients
+  -rw-r--r--  1      814 /redwood/lib/HakiosMetal.bundle/Info.plist
+  -rwxr-xr-x  1    90712 /redwood/lib/HakiosMetal.bundle/HakiosMetal
+  -rwxr-xr-x  1    68752 /redwood/lib/HakiosAudio.driver/HakiosAudio
+  -rw-r--r--  1     1044 /redwood/lib/HakiosAudio.driver/Info.plist
+  -rw-r--r--  1     1852 /redwood/xpc/extensions.plist.sig
+  -rw-r--r--  1   104731 /redwood/xpc/extensions.plist
+  -rw-r--r--  1   300000 /redwood/share/pattern.bin
+[ ok ] walk our image (readdir, lstat, readlink)
+[ ok ] the system image has the dynamic linker
+  etc/motd: Darwin on hakios: image built 2026-12-27 23:23
+[ ok ] read a small file
+[ ok ] follow a symlink to a directory
+[ ok ] missing file gives ENOENT
+[ ok ] creating a file gives EROFS
+[ ok ] read a 300 KB file and verify every byte
+[ ok ] seek into the middle and read
+[ ok ] mmap the file and verify every byte (page-in)
+
+-- writing files --
+[ ok ] create a file, write 100 KB, read it back
+[ ok ] overwrite in the middle
+[ ok ] append
+[ ok ] truncate, then extend: the new part reads as zeros
+[ ok ] rename
+[ ok ] hard link, remove the first name
+[ ok ] a removed file stays usable while it is open
+[ ok ] symbolic link
+[ ok ] directories: nest, refuse to remove a full one, rename, remove
+[ ok ] shared mapping: what is stored through memory is seen by read()
+[ ok ] and what write() stores is seen through the mapping
+[ ok ] bind a local socket to a name
+[ ok ] 300 files in one directory: create, list, remove
+  lrwxr-xr-x  1       15 /tmp/t/symlink -> some/where else
+  -rw-------  1    65536 /tmp/t/mapped
+  srwxr-xr-x  1        0 /tmp/t/socket
+
+-- memory --
+[ ok ] 64 MB of anonymous memory: touch every page, read it back
+[ ok ] unmap it
+
+-- processes --
+[ ok ] fork
+  child: pid 2, parent 1, 3 arguments: [/redwood/bin/child] [one] [two]
+  child: environment: [GREETING=hello from init]
+[ ok ] exec a second program from the image, collect its exit status
+[ ok ] pipe from a child process
+
+-- dynamic linking --
+usb: setup 16: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+usb> [c10][c11][c30][ 0 (from CMU_TOP)log
+usb: [c10][c11][c30][: not a command (help)
+Hello from a dynamically linked program! pid 4, 3 argument(s)
+uname: Darwin 22.5.0 iPhone10,3
+heap: malloc works (0x13ff05340), stack near 0x16f697638, main at 0x10076fd4c, printf at 0x1d1c5c0b0
+argv[0] = /redwood/bin/hello_dyn
+argv[1] = from
+argv[2] = init
+  /redwood/bin/hello_dyn exited with status 7
+[ ok ] run a program through dyld and the shared cache
+
+-- devices --
+  crw--w--w-  1        0 /dev/console
+  crw-rw-rw-  1        0 /dev/tty
+  crw-rw-rw-  1        0 /dev/null
+  crw-rw-rw-  1        0 /dev/zero
+  crw-------  1        0 /dev/klog
+  crw-------  1        0 /dev/oslog
+  crw-------  1        0 /dev/oslog_stream
+  dr-xr-xr-x  1        0 /dev/fd
+  lr-xr-xr-x  1        0 /dev/stdin -> fd/0
+  lr-xr-xr-x  1        0 /dev/stdout -> fd/1
+  lr-xr-xr-x  1        0 /dev/stderr -> fd/2
+  crw-------  1        0 /dev/pf
+  crw-------  1        0 /dev/pfm
+  crw-rw-rw-  1        0 /dev/ttyp0
+  crw-rw-rw-  1        0 /dev/ptyp0
+  crw-rw-rw-  1        0 /dev/ttyp1
+  crw-rw-rw-  1        0 /dev/ptyp1
+  crw-rw-rw-  1        0 /dev/ttyp2
+  crw-rw-rw-  1        0 /dev/ptyp2
+  crw-rw-rw-  1        0 /dev/ttyp3
+  crw-rw-rw-  1        0 /dev/ptyp3
+  crw-rw-rw-  1        0 /dev/ttyp4
+  crw-rw-rw-  1        0 /dev/ptyp4
+  crw-rw-rw-  1        0 /dev/ttyp5
+  crw-rw-rw-  1        0 /dev/ptyp5
+  crw-rw-rw-  1        0 /dev/ttyp6
+  crw-rw-rw-  1        0 /dev/ptyp6
+  crw-rw-rw-  1        0 /dev/ttyp7
+  crw-rw-rw-  1        0 /dev/ptyp7
+  crw-rw-rw-  1        0 /dev/ttyp8
+  crw-rw-rw-  1        0 /dev/ptyp8
+  crw-rw-rw-  1        0 /dev/ttyp9
+  crw-rw-rw-  1        0 /dev/ptyp9
+  crw-rw-rw-  1        0 /dev/ttypa
+  crw-rw-rw-  1        0 /dev/ptypa
+  crw-rw-rw-  1        0 /dev/ttypb
+  crw-rw-rw-  1        0 /dev/ptypb
+  crw-rw-rw-  1        0 /dev/ttypc
+  crw-rw-rw-  1        0 /dev/ptypc
+  crw-rw-rw-  1        0 /dev/ttypd
+  crw-rw-rw-  1        0 /dev/ptypd
+  crw-rw-rw-  1        0 /dev/ttype
+  crw-rw-rw-  1        0 /dev/ptype
+  crw-rw-rw-  1        0 /dev/ttypf
+  crw-rw-rw-  1        0 /dev/ptypf
+  crw-rw-rw-  1        0 /dev/ptmx
+  crw-------  1        0 /dev/bpf0
+  crw-------  1        0 /dev/bpf1
+  crw-------  1        0 /dev/bpf2
+  crw-------  1        0 /dev/bpf3
+  crw-r--r--  1        0 /dev/fsevents
+  crw-rw-rw-  1        0 /dev/random
+  crw-rw-rw-  1        0 /dev/urandom
+  crw-rw-rw-  1        0 /dev/dtrace
+  crw-rw-rw-  1        0 /dev/dtracehelper
+  crw-rw-rw-  1        0 /dev/lockstat
+  crw-rw-rw-  1        0 /dev/sdt
+  crw-rw-rw-  1        0 /dev/systrace
+  crw-rw-rw-  1        0 /dev/machtrace
+  crw-rw-rw-  1        0 /dev/fbt
+  crw-rw-rw-  1        0 /dev/profile
+  brw-------  1        0 /dev/md0
+  crw-------  1        0 /dev/rmd0
+  crw-rw-rw-  1        0 /dev/hakios-touch
+  brw-r-----  1        0 /dev/ufs_fat
+  crw-r-----  1        0 /dev/rufs_fat
+  brw-r-----  1        0 /dev/ufs_efs
+  crw-r-----  1        0 /dev/rufs_efs
+  brw-r-----  1        0 /dev/ufs_efsbk
+  crw-r-----  1        0 /dev/rufs_efsbk
+  brw-r-----  1        0 /dev/ufs_persist
+  crw-r-----  1        0 /dev/rufs_persist
+  brw-r-----  1        0 /dev/ufs_persist2
+  crw-r-----  1        0 /dev/rufs_persist2
+  brw-r-----  1        0 /dev/ufs_proinfo
+  crw-r-----  1        0 /dev/rufs_proinfo
+  brw-r-----  1        0 /dev/ufs_proinfo_backup
+  crw-r-----  1        0 /dev/rufs_proinfo_backup
+  brw-r-----  1        0 /dev/ufs_metadata
+  crw-r-----  1        0 /dev/rufs_metadata
+  brw-r-----  1        0 /dev/ufs_slotinfo
+  crw-r-----  1        0 /dev/rufs_slotinfo
+  brw-r-----  1        0 /dev/ufs_misc
+  crw-r-----  1        0 /dev/rufs_misc
+  brw-r-----  1        0 /dev/ufs_utags
+  crw-r-----  1        0 /dev/rufs_utags
+  brw-r-----  1        0 /dev/ufs_utagsBackup
+  crw-r-----  1        0 /dev/rufs_utagsBackup
+  brw-r-----  1        0 /dev/ufs_frp
+  crw-r-----  1        0 /dev/rufs_frp
+  brw-r-----  1        0 /dev/ufs_cid
+  crw-r-----  1        0 /dev/rufs_cid
+  brw-r-----  1        0 /dev/ufs_carrier
+  crw-r-----  1        0 /dev/rufs_carrier
+  brw-r-----  1        0 /dev/ufs_kpan
+  crw-r-----  1        0 /dev/rufs_kpan
+  brw-r-----  1        0 /dev/ufs_logs
+  crw-r-----  1        0 /dev/rufs_logs
+  brw-r-----  1        0 /dev/ufs_hw
+  crw-r-----  1        0 /dev/rufs_hw
+  brw-r-----  1        0 /dev/ufs_sp
+  crw-r-----  1        0 /dev/rufs_sp
+  brw-r-----  1        0 /dev/ufs_boot_a
+  crw-r-----  1        0 /dev/rufs_boot_a
+  brw-r-----  1        0 /dev/ufs_boot_b
+  crw-r-----  1        0 /dev/rufs_boot_b
+  brw-r-----  1        0 /dev/ufs_dtbo_a
+  crw-r-----  1        0 /dev/rufs_dtbo_a
+  brw-r-----  1        0 /dev/ufs_dtbo_b
+  crw-r-----  1        0 /dev/rufs_dtbo_b
+  brw-r-----  1        0 /dev/ufs_vbmeta_a
+  crw-r-----  1        0 /dev/rufs_vbmeta_a
+  brw-r-----  1        0 /dev/ufs_vbmeta_b
+  crw-r-----  1        0 /dev/rufs_vbmeta_b
+  brw-r-----  1        0 /dev/ufs_logo_a
+  crw-r-----  1        0 /dev/rufs_logo_a
+  brw-r-----  1        0 /dev/ufs_logo_b
+  crw-r-----  1        0 /dev/rufs_logo_b
+  brw-r-----  1        0 /dev/ufs_modem_a
+  crw-r-----  1        0 /dev/rufs_modem_a
+  brw-r-----  1        0 /dev/ufs_modem_b
+  crw-r-----  1        0 /dev/rufs_modem_b
+  brw-r-----  1        0 /dev/ufs_bootloader_a
+  crw-r-----  1        0 /dev/rufs_bootloader_a
+  brw-r-----  1        0 /dev/ufs_bootloader_b
+  crw-r-----  1        0 /dev/rufs_bootloader_b
+  brw-r-----  1        0 /dev/ufs_ldfw_a
+  crw-r-----  1        0 /dev/rufs_ldfw_a
+  brw-r-----  1        0 /dev/ufs_ldfw_b
+  crw-r-----  1        0 /dev/rufs_ldfw_b
+  brw-r-----  1        0 /dev/ufs_keystorage_a
+  crw-r-----  1        0 /dev/rufs_keystorage_a
+  brw-r-----  1        0 /dev/ufs_keystorage_b
+  crw-r-----  1        0 /dev/rufs_keystorage_b
+  brw-r-----  1        0 /dev/ufs_vendor_a
+  crw-r-----  1        0 /dev/rufs_vendor_a
+  brw-r-----  1        0 /dev/ufs_vendor_b
+  crw-r-----  1        0 /dev/rufs_vendor_b
+  brw-r-----  1        0 /dev/ufs_system_a
+  crw-r-----  1        0 /dev/rufs_system_a
+  brw-r-----  1        0 /dev/ufs_system_b
+  crw-r-----  1        0 /dev/rufs_system_b
+  brw-r-----  1        0 /dev/ufs_oem_a
+  crw-r-----  1        0 /dev/rufs_oem_a
+  brw-r-----  1        0 /dev/ufs_oem_b
+  crw-r-----  1        0 /dev/rufs_oem_b
+  brw-r-----  1        0 /dev/ufs_userdata
+  crw-r-----  1        0 /dev/rufs_userdata
+  crw-rw-rw-  1        0 /dev/hakios-audio
+  crw-rw-rw-  1        0 /dev/vgpu3d
+[ ok ] devfs is mounted on /dev
+[ ok ] /dev/zero
+[ ok ] /dev/null
+  /dev/random: 9e 22 50 f1 a7 00 b5 e1 96 9b ce 1e 59 b6 36 4d
+[ ok ] /dev/random
+
+-- time --
+  slept 200 ms, the clock advanced 200 ms
+[ ok ] sleep and wall clock agree
+
+=== 38 checks, 0 failed ===
+init: library insertion: /redwood/lib/libhakios.dylib backboardd containermanagerd containermanagerd_system;/redwood/lib/libhakios.sb.dylib SpringBoard;/redwood/lib/libhakios.media.dylib mediaserverd;/redwood/lib/libhakios.app.dylib Sileo MobileNotes;/redwood/lib/libhakios.tweaks.dylib Preferences
+init: up to 32768 vnodes
+init: the system image has our audio device
+
+=== /redwood/etc/rc ===
+
+$ exec /sbin/launchd.darwin
+Darwin Ignition Sequence Version 1.0.0: Mon Apr 24 20:19:10 PDT 2023; root:libignition-51~1538/libignition_core/RELEASE_ARM64
+libignition: 1: arguments           :
+libignition: 1:   ignition level    : 0x5
+libignition: 1:   force dylib root  : 0x0
+libignition: 1:   halt after stage  : n/a
+libignition: 1: ignition blob not available
+libignition: 1: configuration         :
+libignition: 1:   program             : launchd.darwin
+libignition: 1:   os environment      : n/a
+libignition: 1:   rd                  : md0
+libignition: 1:   arp0                : n/a
+libignition: 1:   rp                  : n/a
+libignition: 1:   pivot src           : n/a
+libignition: 1:   root ramdisk        : 0x0
+libignition: 1:   restore             : 0x0
+libignition: 1:   root device info    : 0x0
+libignition: 1:   can haz debugger    : 0x1
+libignition: 1:   rootfs mount flags  : 0x4005001
+libignition: 1:   ecid                : 0x0
+libignition: 1:   hardware target     : d22ap
+libignition: 1:   initproc            : 0x1
+libignition: 1:   single user         : 0x0
+libignition: 1:   userspace reboot    : 0x0
+libignition: 1:   secure boot level   : 0x0
+libignition: 1:   os version          : n/a
+libignition: 1: parameters          :
+libignition: 1:   version           : 0x1
+libignition: 1:   argc              : 0x1
+libignition: 1:   log fd            : 0xffffffffffffffff
+libignition: 1:   platform          : 0x2
+libignition: 1: boot spec           :
+libignition: 1:   name              : ramdisk
+libignition: 1:   stage count       : 0x2
+libignition: 1:        hello: commence primary ignition
+libignition: 1:        hello: hello from launchd.darwin.1
+libignition: 1:      goodbye: ignition sequence complete
+com.apple.xpc.launchd|2026-12-28 08:16:35.478338 <Notice>: hello
+com.apple.xpc.launchd|2026-12-28 08:16:35.482314 <Notice>: Darwin Bootstrapper Version 7.0.0: Mon Apr 17 16:36:10 PDT 2023; root:libxpc_executables-2462.120.4~11/launchd/RELEASE_ARM64
+com.apple.xpc.launchd|2026-12-28 08:16:35.482734 <Notice>: boot-args = debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g5859419e loader_return_after=600 epoch=1798456592 usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 hello_wait=90 ufs_native_ro=1 cpus=7 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem exynos_keys=2 usb_gadget=5 bootcpu=4 psci_low=0xDA400000 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=X system_apfs=ufs_system_b restart_to=fastboot
+com.apple.xpc.launchd|2026-12-28 08:16:35.482773 <Notice>: Restore environment starting.
+com.apple.xpc.launchd|2026-12-28 08:16:35.489982 (system) <Notice>: entering ondemand mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.491889 (system) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:35.493171 (fsck) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.493229 (mount-phase-1) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.493277 (data-protection) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.493300 (finish-obliteration) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.493321 (detect-installed-roots) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.493341 (commit-boot-mode) <Notice>: Doing boot task
+com.apple.xpc.launchd|2026-12-28 08:16:35.494481 <Notice>: boot-mode committed: (null)
+com.apple.xpc.launchd|2026-12-28 08:16:35.494516 (restore-datapartition) <Notice>: Doing boot task
+com.apple.xpc.launchd|2026-12-28 08:16:35.503074 (restore-datapartition) <Notice>: optional boot task not present
+com.apple.xpc.launchd|2026-12-28 08:16:35.503136 (mount-phase-2) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.503162 (init-with-data-volume) <Notice>: Doing boot task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504775 (MSUEarlyBootTask) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504811 (fips) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504835 (keybag) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504854 (usermanagerd) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504874 (dirs_cleaner) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504946 <Notice>: launchd logging initialized. name: com.apple.xpc.launchd pid: 1
+com.apple.xpc.launchd|2026-12-28 08:16:35.504950 (xpcroleaccountd) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504952 (init_featureflags) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504956 (auearlyboot) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504958 (tzinit) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504960 (finish-restore) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504962 (finish-demo-restore) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.620970 <Notice>: Flushed 29 logs [limit: 20]
+com.apple.xpc.launchd|2026-12-28 08:16:35.504983 (sysstatuscheck) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.504985 (prng_seedctl) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.505035 <Error>: Unable to open /System/Library/xpc/launchd.plist [2:No such file or directory]
+com.apple.xpc.launchd|2026-12-28 08:16:35.505039 (launchd_cache_loader) <Notice>: Skipping boot-task
+com.apple.xpc.launchd|2026-12-28 08:16:35.505041 <Error>: No MRM cache found
+com.apple.xpc.launchd|2026-12-28 08:16:35.505043 <Warning>: Unable to load cache
+com.apple.xpc.launchd|2026-12-28 08:16:35.505051 <Notice>: launchd UUID: BABC0C9D-BF6E-3513-8BA8-C8E876F3119A
+com.apple.xpc.launchd|2026-12-28 08:16:35.505052 (boot) <Notice>: Early boot complete. Continuing system boot.
+com.apple.xpc.launchd|2026-12-28 08:16:35.506501 (user/501) <Notice>: entering ondemand mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.506559 (user/501) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:35.506566 (system) <Notice>: entering bootstrap mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.506571 (user/501) <Notice>: entering bootstrap mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.526338 (com.apple.mediaartworkd) <Warning>: Unknown ProcessType: AdaptiveUtility
+com.apple.xpc.launchd|2026-12-28 08:16:35.526540 (com.apple.nanoregistryd) <Error>: Unknown key for plist importer (key: TransactionTimeLimitEnabled type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.527741 (user/501/com.apple.sharing.airdropui) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.528317 (com.apple.adid) <Error>: Unknown key for plist importer (key: adi-client type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.528331 (com.apple.adid) <Error>: Unknown key for plist importer (key: CFBundleName type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.528346 (com.apple.adid) <Error>: Unknown key for plist importer (key: com.apple.security.system-container type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.530662 (user/501/com.apple.replaykitangel) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.532108 (user/501/com.apple.proximitycontrold) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.532415 (com.apple.GSSCred) <Error>: Unknown key for plist importer (key: RunLoopType type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.534034 (user/501/com.apple.assistivetouchd) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.536571 (com.apple.keychainsharingmessagingd) <Error>: Unknown key for plist importer (key: CFBundleName type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.538132 (user/501/com.apple.ShortcutsUI) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.538317 (com.apple.awdd) <Error>: The ServiceIPC key is no longer respected. Please remove it.
+com.apple.xpc.launchd|2026-12-28 08:16:35.538510 (com.apple.wcd) <Error>: Unknown key for plist importer (key: TransactionTimeLimitEnabled type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.539239 (com.apple.backboardd) <Error>: Unknown key for plist importer (key: HighPriorityIO type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.539268 (com.apple.backboardd) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.539327 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.backboardd
+com.apple.xpc.launchd|2026-12-28 08:16:35.542844 (com.apple.managedconfiguration.profiled) <Error>: ThrottleInterval set to zero. You're not that important. Ignoring.
+com.apple.xpc.launchd|2026-12-28 08:16:35.545509 (com.apple.preboardservice_v2) <Error>: Invalid type for plist importer (key: Debug type: dictionary), accepted types: [bool]
+com.apple.xpc.launchd|2026-12-28 08:16:35.545525 (com.apple.preboardservice_v2) <Error>: Unknown key for plist importer (key: DEFAULT-OPTIONS type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.545533 (com.apple.preboardservice_v2) <Error>: Unknown key for plist importer (key: Info type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.546926 (user/501/com.apple.UserEventAgent-System) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.546947 (user/501/com.apple.UserEventAgent-System) <Notice>: service state: spawn scheduled
+
+=== /redwood/etc/rc.jobs ===
+
+$ /redwood/bin/hello_dyn started by launchd
+com.apple.xpc.launchd|2026-12-28 08:16:35.546956 (user/501/com.apple.UserEventAgent-System) <Notice>: service state: spawning
+distnoted(17,0x225ed0dc0) malloc: Maximum magazines set to 1
+Hello from a dynamically linked program! pid 23, 4 argument(s)
+uname: Darwin 22.5.0 iPhone10,3
+heap: malloc works (0x101005900), stack near 0x16f8035a8, main at 0x100603d4c, printf at 0x1d1c5c0b0
+argv[0] = /redwood/bin/hello_dyn
+argv[1] = started
+argv[2] = by
+argv[3] = launchd
+com.apple.xpc.launchd|2026-12-28 08:16:35.547089 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+[exit status 7]
+
+$ /redwood/bin/svc_test
+var_store: not asked to keep the data volume (var_store=1): nothing to watch
+hakios: container manager: no personas
+com.apple.xpc.launchd|2026-12-28 08:16:35.547096 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.547106 (user/501/com.apple.UserEventAgent-System) <Notice>: launching: system support
+com.apple.xpc.launchd|2026-12-28 08:16:35.561051 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: xpcproxy spawned with pid 6
+svc_test: pid 24, uid 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.561110 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.561123 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.561390 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.hakios.wifi
+[ ok ] notifyd: register for a notification
+[ ok ] notifyd: store and fetch a state value
+com.apple.xpc.launchd|2026-12-28 08:16:35.562826 (user/501/com.apple.trustd) <Warning>: (lint): _PanicOnCrash key: AutomationOnly not enabled in the current environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.566596 (com.hakios.varstore) <Warning>: Service has increased maximum shutdown time to 65 seconds. This will create a poor experience for the user.
+com.apple.xpc.launchd|2026-12-28 08:16:35.566622 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.hakios.varstore
+2026-12-28 08:16:36.187 distnoted[17:227] # distnote server daemon  absolute time: 0.253659052   civil time: Mon Dec 28 08:16:36 2026   pid: 17 uid: 241  root: yes
+com.apple.xpc.launchd|2026-12-28 08:16:35.567011 (com.apple.familycircled) <Error>: Unknown key for plist importer (key: EnvironmentalVariables type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.567202 (com.apple.fairplaydeviceidentityd) <Error>: Disallowing environment variable: DYLD_PAGEIN_LINKING
+****** USERMANAGERD SESSION SETUP DONE  ****
+thermald: no thermal service in this kernel (thermal=0, or not a phone): nothing to pass on
+com.apple.xpc.launchd|2026-12-28 08:16:35.568703 (com.apple.searchd) <Error>: Unknown key for plist importer (key: NO_StandardOutPath type: string)
+[ ok ] notifyd: post a notification and see it arrive
+com.apple.xpc.launchd|2026-12-28 08:16:35.568717 (com.apple.searchd) <Error>: Unknown key for plist importer (key: NO_StandardErrorPath type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.569202 (com.apple.familynotification) <Error>: Unknown key for plist importer (key: EnvironmentalVariables type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.569448 (user/501/com.apple.dt.remotepairingdeviced) <Warning>: (lint): _PanicOnCrash key: AutomationOnly not enabled in the current environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.570818 (com.apple.DMHelper) <Error>: ThrottleInterval set to zero. You're not that important. Ignoring.
+com.apple.xpc.launchd|2026-12-28 08:16:35.572524 (user/501/com.apple.CarPlayApp) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.573062 (user/501/com.apple.calaccessd) <Warning>: (lint): The HideUntilCheckIn property is an architectural performance issue. Please transition away from it.
+com.apple.xpc.launchd|2026-12-28 08:16:35.573253 (com.apple.memory-maintenance) <Error>: Unknown key for plist importer (key: com.apple.private.memoryinfo type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.576144 (com.apple.FileProvider) <Error>: Unknown key for plist importer (key: com.apple.xpc.activity type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.577787 (user/501/com.apple.PaperBoard) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.579856 (user/501/com.apple.TextInput.kbd) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.580054 (com.apple.AdminLite) <Error>: ThrottleInterval set to zero. You're not that important. Ignoring.
+com.apple.xpc.launchd|2026-12-28 08:16:35.580439 (com.apple.icloud.fmfd) <Error>: The Debug key is no longer respected. Please remove it.
+com.apple.xpc.launchd|2026-12-28 08:16:35.580750 (com.apple.idsfoundation.IDSRemoteURLConnectionAgent) <Error>: Unknown key for plist importer (key: EnablePressureExit type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.582971 (com.apple.SpringBoard) <Error>: Unknown key for plist importer (key: HighPriorityIO type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.583004 (user/501/com.apple.SpringBoard) <Warning>: (lint): The HideUntilCheckIn property is an architectural performance issue. Please transition away from it.
+com.apple.xpc.launchd|2026-12-28 08:16:36.490505 <Notice>: Last log repeated 1 times
+com.apple.xpc.launchd|2026-12-28 08:16:35.583041 (com.apple.SpringBoard) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.583940 (user/501/com.apple.SpringBoard) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.585173 (com.apple.peopled) <Error>: Unknown key for plist importer (key: EnvironmentalVariables type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.585362 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.hakios.demo
+com.apple.xpc.launchd|2026-12-28 08:16:35.587756 (user/501/com.apple.PosterBoard) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.589412 (com.apple.certui.relay) <Error>: ThrottleInterval set to zero. You're not that important. Ignoring.
+com.apple.xpc.launchd|2026-12-28 08:16:35.590688 (user/501/com.apple.fullkeyboardaccess) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.592949 (user/501/com.apple.InputUI) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.593533 (com.apple.absd) <Error>: Unknown key for plist importer (key: CFBundleName type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.594213 (user/501/com.apple.ReportMemoryException) <Error>: (lint): Unrecognized MachService property: DrainMessagesOnCrash
+com.apple.xpc.launchd|2026-12-28 08:16:36.623476 <Notice>: Last log repeated 1 times
+com.apple.xpc.launchd|2026-12-28 08:16:35.594998 (com.apple.wifid) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.595041 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.wifid
+com.apple.xpc.launchd|2026-12-28 08:16:35.597783 (user/501/com.apple.AccessibilityUIServer) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.598984 (com.apple.healthd) <Error>: ThrottleInterval set to zero. You're not that important. Ignoring.
+com.apple.xpc.launchd|2026-12-28 08:16:35.599008 (com.apple.healthd) <Error>: Unknown key for plist importer (key: CFBundleAllowMixedLocalizations type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.599523 (com.apple.AuthenticationServicesCore.AuthenticationServicesAgent) <Error>: Unknown key for plist importer (key: EnabledPressureExit type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.599684 (com.apple.powerd) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.599785 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.powerd
+com.apple.xpc.launchd|2026-12-28 08:16:35.602574 (com.apple.FileCoordination) <Error>: Unknown key for plist importer (key: TransactionTimeLimitEnabled type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.603823 (com.apple.nanoprefsyncd.2) <Error>: Unknown key for plist importer (key: AfterInitialDemand type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.604907 (user/501/com.apple.PassbookUISceneService) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.605466 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.hakios.thermald
+com.apple.xpc.launchd|2026-12-28 08:16:35.605639 (com.apple.atc) <Error>: Unknown key for plist importer (key: com.apple.security.exception.mach-lookup.global-name type: array)
+com.apple.xpc.launchd|2026-12-28 08:16:35.608208 (user/501/com.apple.VoiceOverTouch) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.610612 (user/501/com.apple.containermanagerd) <Warning>: (lint): _PanicOnCrash key: InternalOnly not enabled in the current environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.610782 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.containermanagerd
+com.apple.xpc.launchd|2026-12-28 08:16:35.612386 (com.apple.sysdiagnose_helper) <Error>: Unknown key for plist importer (key: EfficiencyMode type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.613060 (com.apple.Maps.mapspushd) <Error>: Unknown key for plist importer (key: SBMachServices type: array)
+com.apple.xpc.launchd|2026-12-28 08:16:35.613922 (user/501/com.apple.checkerboard) <Error>: Could not import service from caller: path = /redwood/LaunchDaemons/com.apple.checkerboard.plist, caller = launchd.darwin[1], error = 138: Service cannot be loaded on this hardware
+com.apple.xpc.launchd|2026-12-28 08:16:35.614841 (user/501/com.apple.ClarityBoard) <Notice>: Did not import service from caller: path = /redwood/LaunchDaemons/com.apple.ClarityBoard.plist, caller = launchd.darwin[1], error = 152: Service cannot load in current boot environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.615020 (user/501/com.apple.remotemanagementd) <Warning>: The endpoint "com.apple.aps.remotemanagementd.http.apns-dev" defined in plist already exists and is owned by: com.apple.RemoteManagementAgent
+com.apple.xpc.launchd|2026-12-28 08:16:35.615044 (user/501/com.apple.remotemanagementd) <Warning>: The endpoint "com.apple.aps.remotemanagementd.http.apns-prod" defined in plist already exists and is owned by: com.apple.RemoteManagementAgent
+com.apple.xpc.launchd|2026-12-28 08:16:35.615192 (com.apple.BlueTool) <Error>: ThrottleInterval set to zero. You're not that important. Ignoring.
+com.apple.xpc.launchd|2026-12-28 08:16:35.615375 (com.apple.followupd) <Error>: Unknown key for plist importer (key: TransactionTimeLimitTimeoutDelta type: int64)
+com.apple.xpc.launchd|2026-12-28 08:16:35.618360 (com.apple.distnoted.xpc.daemon) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.618408 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.distnoted.xpc.daemon
+com.apple.xpc.launchd|2026-12-28 08:16:35.621563 (user/501/com.apple.MediaRemoteUI) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:37.056851 <Notice>: Flushed 103 logs [limit: 20]
+com.apple.xpc.launchd|2026-12-28 08:16:35.625452 (user/501/com.apple.remoted) <Warning>: (lint): _PanicOnCrash key: AutomationOnly not enabled in the current environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.625466 (user/501/com.apple.remoted) <Warning>: (lint): The HideUntilCheckIn property is an architectural performance issue. Please transition away from it.
+com.apple.xpc.launchd|2026-12-28 08:16:35.625567 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.remoted
+com.apple.xpc.launchd|2026-12-28 08:16:35.627570 (user/501/com.apple.iapd) <Warning>: (lint): The HideUntilCheckIn property is an architectural performance issue. Please transition away from it.
+com.apple.xpc.launchd|2026-12-28 08:16:37.125491 <Notice>: Last log repeated 1 times
+com.apple.xpc.launchd|2026-12-28 08:16:35.628629 (user/501/com.apple.commandandcontrol) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.629455 (com.apple.sysdiagnose) <Error>: Unknown key for plist importer (key: EfficiencyMode type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.630639 (user/501/com.apple.anomalydetectiond) <Error>: Could not import service from caller: path = /redwood/LaunchDaemons/com.apple.anomalydetectiond.plist, caller = launchd.darwin[1], error = 138: Service cannot be loaded on this hardware
+com.apple.xpc.launchd|2026-12-28 08:16:35.631804 (com.apple.coreservices.useractivityd) <Error>: Unknown key for plist importer (key: DrainMessagesAfterFailedInit type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.632052 (user/501/com.apple.mobile.usermanagerd) <Warning>: (lint): _PanicOnCrash key: InternalOnly not enabled in the current environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.632078 (com.apple.mobile.usermanagerd) <Notice>: This key does not do anything: OnDemand
+com.apple.xpc.launchd|2026-12-28 08:16:35.632128 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.mobile.usermanagerd
+objc[13]: Class _BKRuleResolutionTranscript is implemented in both /System/Library/PrivateFrameworks/BackBoardHIDEventFoundation.framework/BackBoardHIDEventFoundation (0x222573ca8) and /usr/libexec/backboardd (0x100510750). One of the two will be used. Which one is undefined.
+com.apple.xpc.launchd|2026-12-28 08:16:35.633814 (user/501/com.apple.ClockAngel) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.634248 (com.apple.tvremoted) <Error>: Unknown key for plist importer (key: CFBundleDisplayName type: string)
+com.apple.xpc.launchd|2026-12-28 08:16:35.634262 (com.apple.tvremoted) <Error>: Unknown key for plist importer (key: _STAttributionDisplayName type: string)
+hakios: window server hooks installed
+com.apple.xpc.launchd|2026-12-28 08:16:35.634493 (com.apple.runningboardd) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+hakios: sensors: 4 of CMDeviceOrientationManager's methods replaced: the orientation comes from the accelerometer of /dev/hakios-sensors
+com.apple.xpc.launchd|2026-12-28 08:16:35.634545 (user/501) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.runningboardd
+hakios: sensors: orientation 1 (portrait)
+hakios: brightness: -[BrightnessSystemClient setProperty:forKey:] taken, its DisplayBrightness goes to the panel
+com.apple.xpc.launchd|2026-12-28 08:16:35.634743 (user/501/com.apple.checkerboardd) <Error>: Could not import service from caller: path = /redwood/LaunchDaemons/com.apple.checkerboardd.plist, caller = launchd.darwin[1], error = 138: Service cannot be loaded on this hardware
+hakios: brightness: -[BrightnessSystem setProperty:forKey:] taken, its DisplayBrightness goes to the panel
+com.apple.xpc.launchd|2026-12-28 08:16:35.635834 (com.apple.spotlightknowledged) <Error>: Unknown key for plist importer (key: NO_EnvironmentVariables type: dictionary)
+exynos_keys: power down
+com.apple.xpc.launchd|2026-12-28 08:16:35.638095 (user/501/com.apple.UIKit.OverlayUI) <Notice>: service will attempt to elide xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.639417 (user/501/com.apple.sysdiagnose) <Error>: Could not import service from caller: path = /redwood/LaunchDaemons/com.apple.sysdiagnose.darwinos.plist, caller = launchd.darwin[1], error = 158: Service cannot be loaded on current os variant
+com.apple.xpc.launchd|2026-12-28 08:16:35.641277 (com.apple.replayd) <Error>: Unknown key for plist importer (key: com.apple.private.security.no-sandbox type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.641292 (com.apple.replayd) <Error>: Unknown key for plist importer (key: UNUserNotificationCenter type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.641924 (com.apple.watchpresenced) <Error>: Unknown key for plist importer (key: EnablePressureExit type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.642071 (user/501/com.apple.midiserver) <Warning>: (lint): The HideUntilCheckIn property is an architectural performance issue. Please transition away from it.
+com.apple.xpc.launchd|2026-12-28 08:16:35.642258 (com.apple.powerlogHelperd) <Error>: Unknown key for plist importer (key: UNUserNotificationCenter type: dictionary)
+com.apple.xpc.launchd|2026-12-28 08:16:35.644418 (system) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.notifyd
+com.apple.xpc.launchd|2026-12-28 08:16:35.648816 (com.apple.logd) <Error>: Unknown key for plist importer (key: BeginTransactionAtShutdown type: bool)
+com.apple.xpc.launchd|2026-12-28 08:16:35.648855 (com.apple.logd) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.648884 (system/com.apple.logd - BSDSystemLogger) <Warning>: System logger socket was not opened during early boot. (Proceeding anyway)
+com.apple.xpc.launchd|2026-12-28 08:16:35.648914 (system) <Notice>: pending spawn, service not yet activated: com.apple.logd
+com.apple.xpc.launchd|2026-12-28 08:16:35.656218 (com.apple.fseventsd) <Error>: The HopefullyExitsLast key is no longer respected. Please remove it.
+com.apple.xpc.launchd|2026-12-28 08:16:35.656228 (com.apple.fseventsd) <Notice>: This service is defined to be constantly running and is inherently inefficient.
+com.apple.xpc.launchd|2026-12-28 08:16:35.656264 (system) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.fseventsd
+exynos_keys: power up
+com.apple.xpc.launchd|2026-12-28 08:16:35.661290 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.690027 (user/501/com.apple.accessibility.axAuditDaemon.deviceservice) <Notice>: Did not import service from caller: path = /System/Library/DeveloperModeLaunchDaemons/com.apple.accessibility.axAuditDaemon.deviceservice.plist, caller = launchd.darwin[1], error = 152: Service cannot load in current boot environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.690206 (user/501/com.apple.instruments.deviceservice) <Notice>: Did not import service from caller: path = /System/Library/DeveloperModeLaunchDaemons/com.apple.instruments.deviceservice.plist, caller = launchd.darwin[1], error = 152: Service cannot load in current boot environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.690316 (user/501/com.apple.sysmond) <Notice>: Did not import service from caller: path = /System/Library/DeveloperModeLaunchDaemons/com.apple.sysmond.plist, caller = launchd.darwin[1], error = 152: Service cannot load in current boot environment
+com.apple.xpc.launchd|2026-12-28 08:16:35.690334 (user/501) <Error>: Failed to bootstrap path: path = /redwood/LaunchDaemons/com.apple.anomalydetectiond.plist, error = 138: Service cannot be loaded on this hardware
+com.apple.xpc.launchd|2026-12-28 08:16:35.690341 (user/501) <Error>: Failed to bootstrap path: path = /redwood/LaunchDaemons/com.apple.checkerboard.plist, error = 138: Service cannot be loaded on this hardware
+com.apple.xpc.launchd|2026-12-28 08:16:35.690348 (user/501) <Error>: Failed to bootstrap path: path = /AppleInternal/Library/LaunchDaemons, error = 2: No such file or directory
+com.apple.xpc.launchd|2026-12-28 08:16:35.690353 (user/501) <Error>: Failed to bootstrap path: path = /AppleInternal/Library/LaunchAngels, error = 2: No such file or directory
+com.apple.xpc.launchd|2026-12-28 08:16:35.690358 (user/501) <Error>: Failed to bootstrap path: path = /redwood/LaunchDaemons/com.apple.sysdiagnose.darwinos.plist, error = 158: Service cannot be loaded on current os variant
+com.apple.xpc.launchd|2026-12-28 08:16:35.690363 (user/501) <Error>: Failed to bootstrap path: path = /redwood/LaunchDaemons/com.apple.checkerboardd.plist, error = 138: Service cannot be loaded on this hardware
+com.apple.xpc.launchd|2026-12-28 08:16:35.690373 (user/501) <Notice>: exiting bootstrap mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.690439 (user/501/com.apple.SpringBoard) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.690460 (user/501/com.apple.SpringBoard) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.690467 (user/501/com.apple.SpringBoard) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.690693 (user/501/com.apple.SpringBoard) <Warning>: Skipping remaining service endpoints for importance boosting.
+exynos_keys: power down
+com.apple.xpc.launchd|2026-12-28 08:16:35.690701 (user/501/com.apple.SpringBoard) <Warning>: Skipping remaining event endpoints for importance boosting.
+a50_tmu: 0=45.6 1=43.6 2=51.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 51.0
+com.apple.xpc.launchd|2026-12-28 08:16:35.690708 (user/501/com.apple.SpringBoard) <Warning>: Skipping remaining instance endpoints for importance boosting.
+com.apple.xpc.launchd|2026-12-28 08:16:35.690774 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.690780 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.690790 (user/501/com.apple.SpringBoard) <Notice>: launching: system support
+com.apple.xpc.launchd|2026-12-28 08:16:35.690813 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.690819 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.690913 (user/501) <Notice>: exiting ondemand mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.690924 (user/501/com.apple.runningboardd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.690936 (user/501/com.apple.runningboardd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.690944 (user/501/com.apple.runningboardd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.691032 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.691038 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.691047 (user/501/com.apple.runningboardd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.692596 (user/501/com.apple.runningboardd [7]) <Notice>: xpcproxy spawned with pid 7
+com.apple.xpc.launchd|2026-12-28 08:16:35.692645 (user/501/com.apple.runningboardd [7]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.692657 (user/501/com.apple.runningboardd [7]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.692691 (user/501/com.apple.powerd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.692710 (user/501/com.apple.powerd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.692718 (user/501/com.apple.powerd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.692824 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.692832 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.692844 (user/501/com.apple.powerd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.700779 (user/501/com.apple.powerd [9]) <Notice>: xpcproxy spawned with pid 9
+com.apple.xpc.launchd|2026-12-28 08:16:35.700832 (user/501/com.apple.powerd [9]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.700844 (user/501/com.apple.powerd [9]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.700867 (user/501/com.apple.remoted) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.700887 (user/501/com.apple.remoted) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.700894 (user/501/com.apple.remoted) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.701008 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.701015 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.701025 (user/501/com.apple.remoted) <Notice>: launching: event publisher
+com.apple.xpc.launchd|2026-12-28 08:16:35.708913 (user/501/com.apple.remoted [10]) <Notice>: xpcproxy spawned with pid 10
+com.apple.xpc.launchd|2026-12-28 08:16:35.708970 (user/501/com.apple.remoted [10]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.708982 (user/501/com.apple.remoted [10]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.709000 (user/501/com.apple.wifid) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.709020 (user/501/com.apple.wifid) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.709028 (user/501/com.apple.wifid) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.709170 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.709179 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.709189 (user/501/com.apple.wifid) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.717681 (user/501/com.apple.wifid [11]) <Notice>: xpcproxy spawned with pid 11
+com.apple.xpc.launchd|2026-12-28 08:16:35.717731 (user/501/com.apple.wifid [11]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.717743 (user/501/com.apple.wifid [11]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.717776 (user/501/com.hakios.varstore) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.717793 (user/501/com.hakios.varstore) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.717800 (user/501/com.hakios.varstore) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.717870 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.717878 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.717887 (user/501/com.hakios.varstore) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.728409 (user/501/com.hakios.varstore [12]) <Notice>: xpcproxy spawned with pid 12
+com.apple.xpc.launchd|2026-12-28 08:16:35.728464 (user/501/com.hakios.varstore [12]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.728478 (user/501/com.hakios.varstore [12]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.728506 (user/501/com.apple.backboardd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.728528 (user/501/com.apple.backboardd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.728537 (user/501/com.apple.backboardd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.728729 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.728737 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.728746 (user/501/com.apple.backboardd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.737774 (user/501/com.apple.backboardd [13]) <Notice>: xpcproxy spawned with pid 13
+com.apple.xpc.launchd|2026-12-28 08:16:35.737833 (user/501/com.apple.backboardd [13]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.737846 (user/501/com.apple.backboardd [13]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.737870 (user/501/com.hakios.thermald) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.737886 (user/501/com.hakios.thermald) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.737894 (user/501/com.hakios.thermald) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.737977 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.737985 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.737995 (user/501/com.hakios.thermald) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.742865 (user/501/com.hakios.thermald [14]) <Notice>: xpcproxy spawned with pid 14
+com.apple.xpc.launchd|2026-12-28 08:16:35.742919 (user/501/com.hakios.thermald [14]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.742931 (user/501/com.hakios.thermald [14]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.742951 (user/501/com.apple.containermanagerd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.742989 (user/501/com.apple.containermanagerd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.742998 (user/501/com.apple.containermanagerd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.743094 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.743102 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.743112 (user/501/com.apple.containermanagerd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.753682 (user/501/com.apple.containermanagerd [15]) <Notice>: xpcproxy spawned with pid 15
+com.apple.xpc.launchd|2026-12-28 08:16:35.753739 (user/501/com.apple.containermanagerd [15]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.753753 (user/501/com.apple.containermanagerd [15]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.753778 (user/501/com.hakios.demo) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.753796 (user/501/com.hakios.demo) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.753804 (user/501/com.hakios.demo) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.753872 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.753882 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.753893 (user/501/com.hakios.demo) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.762601 (user/501/com.hakios.demo [16]) <Notice>: xpcproxy spawned with pid 16
+com.apple.xpc.launchd|2026-12-28 08:16:35.762652 (user/501/com.hakios.demo [16]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.762663 (user/501/com.hakios.demo [16]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.762683 (user/501/com.apple.distnoted.xpc.daemon) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.762701 (user/501/com.apple.distnoted.xpc.daemon) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.762709 (user/501/com.apple.distnoted.xpc.daemon) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.762795 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.762801 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.762811 (user/501/com.apple.distnoted.xpc.daemon) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.770199 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: xpcproxy spawned with pid 17
+com.apple.xpc.launchd|2026-12-28 08:16:35.770249 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.770261 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.770284 (user/501/com.apple.mobile.usermanagerd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.770301 (user/501/com.apple.mobile.usermanagerd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.770308 (user/501/com.apple.mobile.usermanagerd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.770404 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.770411 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.770421 (user/501/com.apple.mobile.usermanagerd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.782363 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: xpcproxy spawned with pid 18
+com.apple.xpc.launchd|2026-12-28 08:16:35.782477 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.782491 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.782515 (user/501/com.hakios.wifi) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.782533 (user/501/com.hakios.wifi) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.782541 (user/501/com.hakios.wifi) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.782609 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.782617 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.782627 (user/501/com.hakios.wifi) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.787271 (user/501/com.hakios.wifi [19]) <Notice>: xpcproxy spawned with pid 19
+com.apple.xpc.launchd|2026-12-28 08:16:35.787327 (user/501/com.hakios.wifi [19]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.787340 (user/501/com.hakios.wifi [19]) <Notice>: service state: xpcproxy
+exynos_keys: volume-down down
+com.apple.xpc.launchd|2026-12-28 08:16:35.788565 (system) <Error>: Failed to bootstrap path: path = /AppleInternal/Library/LaunchDaemons, error = 2: No such file or directory
+com.apple.xpc.launchd|2026-12-28 08:16:35.788580 (system) <Error>: Failed to bootstrap path: path = /AppleInternal/Library/LaunchAngels, error = 2: No such file or directory
+com.apple.xpc.launchd|2026-12-28 08:16:35.788594 (system) <Notice>: exiting bootstrap mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.788602 (system) <Notice>: pending spawn, domain in on-demand-only mode: com.apple.logd
+com.apple.xpc.launchd|2026-12-28 08:16:35.788607 (system) <Notice>: exiting ondemand mode
+com.apple.xpc.launchd|2026-12-28 08:16:35.788618 (system/com.apple.fseventsd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.788637 (system/com.apple.fseventsd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.788644 (system/com.apple.fseventsd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.788738 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.788746 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.788756 (system/com.apple.fseventsd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.805313 (system/com.apple.fseventsd [20]) <Notice>: xpcproxy spawned with pid 20
+com.apple.xpc.launchd|2026-12-28 08:16:35.805370 (system/com.apple.fseventsd [20]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.805383 (system/com.apple.fseventsd [20]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.805398 (system/com.apple.logd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.805413 (system/com.apple.logd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.805420 (system/com.apple.logd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.805551 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.805559 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.805569 (system/com.apple.logd) <Notice>: launching: speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.815908 (system/com.apple.logd [21]) <Notice>: xpcproxy spawned with pid 21
+com.apple.xpc.launchd|2026-12-28 08:16:35.815966 (system/com.apple.logd [21]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.815978 (system/com.apple.logd [21]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.815996 (system/com.apple.notifyd) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.816014 (system/com.apple.notifyd) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:35.816022 (system/com.apple.notifyd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:35.816116 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.816123 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.816133 (system/com.apple.notifyd) <Notice>: launching: event publisher
+com.apple.xpc.launchd|2026-12-28 08:16:35.825859 (system/com.apple.notifyd [22]) <Notice>: xpcproxy spawned with pid 22
+com.apple.xpc.launchd|2026-12-28 08:16:35.825911 (system/com.apple.notifyd [22]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.825924 (system/com.apple.notifyd [22]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:35.826769 (user/501/com.apple.runningboardd [7]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826783 (user/501/com.apple.powerd [9]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826793 (user/501/com.apple.remoted [10]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826805 (user/501/com.apple.wifid [11]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826819 (user/501/com.apple.SpringBoard [8]) <Notice>: service spawned with pid 8
+com.apple.xpc.launchd|2026-12-28 08:16:35.826852 (user/501/com.apple.SpringBoard [8]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826862 (user/501/com.apple.SpringBoard [8]) <Notice>: service state: spawned
+com.apple.xpc.launchd|2026-12-28 08:16:35.826894 (user/501/com.apple.SpringBoard [8]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.826903 (user/501/com.apple.SpringBoard [8]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826925 (user/501/com.apple.SpringBoard [8]) <Notice>: Successfully spawned SpringBoard[8] because system support
+com.apple.xpc.launchd|2026-12-28 08:16:35.826938 (user/501/com.hakios.varstore [12]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826948 (user/501/com.apple.backboardd [13]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.826958 (user/501/com.hakios.thermald [14]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827053 (user/501/com.apple.containermanagerd [15]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827066 (user/501/com.hakios.demo [16]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827076 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827088 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827099 (user/501/com.hakios.wifi [19]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827109 (system/com.apple.fseventsd [20]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827119 (system/com.apple.logd [21]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827127 (system/com.apple.notifyd [22]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.827137 (user/501/com.apple.SpringBoard [8]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.897162 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.897176 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898326 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898339 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898482 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898490 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898621 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898628 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898753 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898759 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898883 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.898890 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+hakios: the switcher no longer asks the render server to cache asynchronous surfaces (it stalled going home)
+com.apple.xpc.launchd|2026-12-28 08:16:35.899477 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.899484 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.901263 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.901276 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.902098 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.902111 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.902310 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.902318 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.902487 (user/501/com.hakios.demo [16]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.902498 (user/501/com.hakios.demo [16]) <Notice>: internal event: INIT, code = 0
+hakios: Siri's orb: the prewarm is watched
+com.apple.xpc.launchd|2026-12-28 08:16:35.902513 (user/501/com.hakios.demo [16]) <Notice>: Successfully spawned init[16] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.902579 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.902586 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.905393 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.905409 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.905433 (user/501/com.apple.mobile.usermanagerd [18]) <Notice>: Successfully spawned usermanagerd[18] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.908543 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.908559 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.908582 (user/501/com.apple.distnoted.xpc.daemon [17]) <Notice>: Successfully spawned distnoted[17] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.910231 (user/501/com.apple.containermanagerd [15]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.910247 (user/501/com.apple.containermanagerd [15]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.910275 (user/501/com.apple.containermanagerd [15]) <Notice>: Successfully spawned containermanagerd[15] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.919989 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.920004 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.920567 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.920580 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.920917 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.920926 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.922880 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.922896 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.923328 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.923339 (user/501) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:35.946330 (user/501/com.hakios.thermald [14]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.946347 (user/501/com.hakios.thermald [14]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.946364 (user/501/com.hakios.thermald [14]) <Notice>: Successfully spawned thermald[14] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.964407 (user/501/com.apple.backboardd [13]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.964424 (user/501/com.apple.backboardd [13]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.964451 (user/501/com.apple.backboardd [13]) <Notice>: Successfully spawned backboardd[13] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.971595 (pid/15 [containermanage]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:35.971628 (pid/15 [containermanage]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:35.981363 (user/501/com.hakios.wifi [19]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.981382 (user/501/com.hakios.wifi [19]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.981398 (user/501/com.hakios.wifi [19]) <Notice>: Successfully spawned net_test[19] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.990626 (user/501/com.hakios.varstore [12]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.990642 (user/501/com.hakios.varstore [12]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.990658 (user/501/com.hakios.varstore [12]) <Notice>: Successfully spawned var_store[12] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:35.998138 (system/com.apple.fseventsd [20]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:35.998156 (system/com.apple.fseventsd [20]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:35.998182 (system/com.apple.fseventsd [20]) <Notice>: Successfully spawned fseventsd[20] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:36.014478 (pid/20 [fseventsd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.014509 (pid/20 [fseventsd]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.023733 (system/com.apple.logd [21]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.023747 (system/com.apple.logd [21]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.023775 (system/com.apple.logd [21]) <Notice>: Successfully spawned logd[21] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:36.031303 (user/501/com.hakios.varstore [12]) <Notice>: exited due to exit(0)
+com.apple.xpc.launchd|2026-12-28 08:16:36.031320 (user/501/com.hakios.varstore [12]) <Notice>: service state: exited
+com.apple.xpc.launchd|2026-12-28 08:16:36.031334 (user/501/com.hakios.varstore [12]) <Notice>: internal event: EXITED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.031342 (user/501) <Notice>: service inactive: com.hakios.varstore
+com.apple.xpc.launchd|2026-12-28 08:16:36.031355 (user/501/com.hakios.varstore [12]) <Notice>: service state: not running
+com.apple.xpc.launchd|2026-12-28 08:16:36.058856 (system/com.apple.notifyd [22]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.058871 (system/com.apple.notifyd [22]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.058897 (system/com.apple.notifyd [22]) <Notice>: Successfully spawned notifyd[22] because event publisher
+com.apple.xpc.launchd|2026-12-28 08:16:36.068242 (user/501/com.apple.remoted [10]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.068260 (user/501/com.apple.remoted [10]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.068287 (user/501/com.apple.remoted [10]) <Notice>: Successfully spawned remoted[10] because event publisher
+com.apple.xpc.launchd|2026-12-28 08:16:36.075506 (pid/22 [notifyd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.075560 (pid/22 [notifyd]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.112970 (user/501/com.apple.wifid [11]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.112985 (user/501/com.apple.wifid [11]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.113013 (user/501/com.apple.wifid [11]) <Notice>: Successfully spawned wifid[11] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:36.148614 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.148630 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.148657 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: Successfully spawned UserEventAgent[6] because system support
+com.apple.xpc.launchd|2026-12-28 08:16:36.160181 (pid/10 [remoted]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.160214 (pid/10 [remoted]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.164265 (pid/18 [usermanagerd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.164295 (pid/18 [usermanagerd]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.165202 (pid/17 [distnoted]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.165233 (pid/17 [distnoted]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.179855 (pid/14 [thermald]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.179885 (pid/14 [thermald]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.219116 (pid/21 [logd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.219148 (pid/21 [logd]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.245370 (pid/14 [thermald]) <Notice>: shutting down
+com.apple.xpc.launchd|2026-12-28 08:16:36.245392 (pid/14 [thermald]) <Notice>: cleaning up
+com.apple.xpc.launchd|2026-12-28 08:16:36.245941 (user/501/com.hakios.thermald [14]) <Notice>: exited due to exit(0)
+com.apple.xpc.launchd|2026-12-28 08:16:36.245956 (user/501/com.hakios.thermald [14]) <Notice>: service state: exited
+com.apple.xpc.launchd|2026-12-28 08:16:36.245970 (user/501/com.hakios.thermald [14]) <Notice>: internal event: EXITED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.245978 (user/501) <Notice>: service inactive: com.hakios.thermald
+com.apple.xpc.launchd|2026-12-28 08:16:36.245989 (user/501/com.hakios.thermald [14]) <Notice>: service state: not running
+com.apple.xpc.launchd|2026-12-28 08:16:36.246013 (system) <Notice>: removing child: pid/14
+com.apple.xpc.launchd|2026-12-28 08:16:36.265307 (user/501) <Warning>: failed activation: name = com.apple.mobile.usermanagerd.xpc, flags = 0x0, requestor = usermanagerd[18], error = 37: Operation already in progress
+com.apple.xpc.launchd|2026-12-28 08:16:36.312013 (system/com.apple.logd_helper) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.312040 (system/com.apple.logd_helper) <Notice>: service state: spawn scheduled
+com.apple.xpc.launchd|2026-12-28 08:16:36.312047 (system/com.apple.logd_helper) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-28 08:16:36.312125 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:36.312131 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:36.312141 (system/com.apple.logd_helper) <Notice>: launching: ipc (mach)
+com.apple.xpc.launchd|2026-12-28 08:16:36.328231 (system/com.apple.logd_helper [25]) <Notice>: xpcproxy spawned with pid 25
+com.apple.xpc.launchd|2026-12-28 08:16:36.328292 (system/com.apple.logd_helper [25]) <Notice>: internal event: SPAWNED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.328304 (system/com.apple.logd_helper [25]) <Notice>: service state: xpcproxy
+com.apple.xpc.launchd|2026-12-28 08:16:36.328363 (system/com.apple.logd_helper [25]) <Notice>: internal event: SOURCE_ATTACH, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.336897 (pid/6 [UserEventAgent]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.336928 (pid/6 [UserEventAgent]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.340168 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:36.340181 (system) <Error>: Unable to find persona with type 6: 3 - No such process
+com.apple.xpc.launchd|2026-12-28 08:16:36.380040 (system/com.apple.logd_helper [25]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.380056 (system/com.apple.logd_helper [25]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.380082 (system/com.apple.logd_helper [25]) <Notice>: Successfully spawned logd_helper[25] because ipc (mach)
+com.apple.xpc.launchd|2026-12-28 08:16:36.386189 (pid/25 [logd_helper]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.386225 (pid/25 [logd_helper]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:36.410458 (user/501/com.apple.runningboardd [7]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.410474 (user/501/com.apple.runningboardd [7]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.410514 (user/501/com.apple.runningboardd [7]) <Notice>: Successfully spawned runningboardd[7] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:36.426920 (user/501/com.apple.powerd [9]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-28 08:16:36.426935 (user/501/com.apple.powerd [9]) <Notice>: internal event: INIT, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:36.426962 (user/501/com.apple.powerd [9]) <Notice>: Successfully spawned powerd[9] because speculative
+com.apple.xpc.launchd|2026-12-28 08:16:36.820276 (pid/11 [wifid]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:36.820307 (pid/11 [wifid]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:40.050951 <Notice>: Flushed 350 logs [limit: 20]
+com.apple.xpc.launchd|2026-12-28 08:16:37.209497 (pid/19 [net_test]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:37.209525 (pid/19 [net_test]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:37.219231 (user/501/com.hakios.wifi [19]) <Notice>: exited due to exit(0)
+com.apple.xpc.launchd|2026-12-28 08:16:37.219249 (user/501/com.hakios.wifi [19]) <Notice>: service state: exited
+com.apple.xpc.launchd|2026-12-28 08:16:37.219264 (user/501/com.hakios.wifi [19]) <Notice>: internal event: EXITED, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:37.219271 (user/501) <Notice>: service inactive: com.hakios.wifi
+com.apple.xpc.launchd|2026-12-28 08:16:37.219283 (user/501/com.hakios.wifi [19]) <Notice>: service state: not running
+com.apple.xpc.launchd|2026-12-28 08:16:37.219412 (pid/19 [net_test]) <Notice>: shutting down
+com.apple.xpc.launchd|2026-12-28 08:16:37.219429 (pid/19 [net_test]) <Notice>: cleaning up
+com.apple.xpc.launchd|2026-12-28 08:16:37.219447 (system) <Notice>: removing child: pid/19
+com.apple.xpc.launchd|2026-12-28 08:16:37.298810 (pid/13 [backboardd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:37.298844 (pid/13 [backboardd]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:38.048534 (pid/8 [SpringBoard]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:38.048566 (pid/8 [SpringBoard]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:38.058733 (pid/7 [runningboardd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:38.058772 (pid/7 [runningboardd]) <Notice>: created
+com.apple.xpc.launchd|2026-12-28 08:16:38.314969 (pid/9 [powerd]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-28 08:16:38.315002 (pid/9 [powerd]) <Notice>: created
+a50_tmu: 0=44.6 1=42.7 2=47.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 47.0
+2026-12-28 08:16:42.864130-0300 backboardd[13:224] [Common] starting /usr/libexec/backboardd...
+2026-12-28 08:16:42.874049-0300 backboardd[13:224] [Common] start prewarm oscard where available...
+2026-12-28 08:16:42.880957-0300 backboardd[13:224] [Common]       prewarm oscard where available ready in 0.00692096s. overall 0.00817742s
+2026-12-28 08:16:42.891476-0300 backboardd[13:224] [Common] start CoreAccessories...
+2026-12-28 08:16:42.881005-0300 backboardd[13:259] [Common] oscard connection event: Connection invalid
+2026-12-28 08:16:42.898152-0300 backboardd[13:224] Make sure you have called init_logging()!
+gLogObjects: 0x0, gNumLogObjects: 0
+com.apple.xpc.launchd|2026-12-28 08:16:42.867913 (user/501/com.apple.cfprefsd.xpc.daemon) <Notice>: internal event: WILL_SPAWN, code = 0
+com.apple.xpc.launchd|2026-12-28 08:16:42.867996 (user/501/com.apple.cfprefsd.xpc.daemon) <Notice>: service state: spawn scheduled
+hakios: SpringBoard: no GPU draws, vibrant views are plain (the lock screen's clock is white)
+hakios: SpringBoard: activation answered here, setup assistant refused, application snapshots as JPEG, the side button's long press checked, battery level from QG, battery state from QG, poster switcher not offered
+[ ok ] cfprefsd: write a preference
+hakios: cellular: _UIStatusBarDataCellularEntry has no such method
+hakios: cellular: _UIStatusBarData has no such method
+hakios: cellular: _UIStatusBarDataEntry has no such method
+hakios: cellular: the kernel says up=-1 registered=-1 bars=-1 dbm=-1 radio=-1
+2026-12-28 08:16:43.045826-0300 backboardd[13:224] [Common]       CoreAccessories ready in 0.154351s. overall 0.173041s
+hakios: cellular: -[_UIStatusBarCellularSignalView setSignalMode:] replaced (types "v24@0:8q16"): active while the kernel says registered
+  greeting = "hello from preferences"
+hakios: cellular: -[SBStatusBarStateAggregator _updateServiceItem:withData:SIMInfo:otherSIMInfo:serviceStringGetter:serviceStringSetter:serviceCrossfadeStringGetter:serviceCrossfadeStringSetter:serviceContentTypeGetter:serviceContentTypeSetter:serviceBadgeStringGetter:serviceBadgeStringSetter:] at 0x1c5043d54, types "v108@0:8i16@20@28@36@?44@?52@?60@?68@?76@?84@?92@?100": looked at
+hakios: cellular: -[SBStatusBarStateAggregator _updateSignalStrengthItem:withData:SIMInfo:barsGetter:barsSetter:] at 0x1c5043430, types "v52@0:8i16@20@28@?36@?44": replaced
+hakios: cellular: aggregator methods: cache:didUpdateActiveAudioRoute: endCoalescentBlock systemApertureChargingElementAssertion _notifyNonItemDataChanged displayReferenceModeStatusDidChangeForDisplayWithConfiguration:newStatus: _updateAirplaneMode cache:didUpdatePickableRoutes: _requestActions: centralManagerDidUpdateState: _updateOverrideDate setBatteryChargingState: _updateBluetoothBatteryItem controller:didChangeOverrideDateFromDate: setBatteryDomain: systemApertureLayoutDidChange: _updateSensorActivityItem _updateSecondaryServiceItem _updateStatusBarItemsWithRelatedSystemApertureElements beginCoalescentBlock _updateActiveAudioRecordingStatusBarStyleOverrideAssertionsForActiveSensorActivityAttributions: batteryDomain _updatePersonNameItem _registerForNotifications _updateSignalStrengthItem:withData:SIMInfo:barsGetter:barsSetter: wifiDataProvider initWithMainDisplayWindowScene: dealloc setShouldShowBluetoothHeadphoneGlyph:andShouldShowBluetoothHeadphoneBatteryPercent: _setTelephonyManager: _updateStewieItem airPlayDomain setWifiDomain: 
+2026-12-28 08:16:43.114909-0300 backboardd[13:224] [Common] start HID system...
+hakios: cellular: aggregator methods: _updateSecondaryDataNetworkItem focusDomain setPlaygroundsDomain: _statusBarData systemApertureVisibleElementIdentifiers _updateStatusBarForSystemStatusDomainName:data: _notifyItemChanged: setAlarmEnabled: _tickRefCount:up:withTransitionBlock: _locationAttributionsForSensorActivityAttributions:includeRecent: _resetTimeItemFormatter setFocusDomain: _setItem:enabled:inList:itemPostState: _updateCallForwardingItem:withInfo: batteryChargingState _updateDisplayWarningItem setAirPlayDomain: _removeAirPlayStatusBarStyleOverrideAssertion _telephonyManager setShowsOverridesForRecording: _removeStewieStatusBarStyleOverrideAssertion _updateStatusBarStyleOverrideAssertionsForSystemStatusDomain:andData: _updateBluetoothItem _noteAirplaneModeChanged mainDisplayWindowScene _updateDataNetworkItem _updateRotationLockItem setSystemApertureVisibleElementIdentifiers: setShowsActivityIndicatorOnHomeScreen: addPostingObserver: _updateCarPlayItem initWithMainDisplayWindowScene:registerForNotifications: _updateAirplayItem 
+2026-12-28 08:16:43.148378-0300 backboardd[13:224] [Common] start HID system open...
+hakios: cellular: aggregator methods: _updateTimeItems setSystemApertureChargingElementAssertion: telephonyDomain callingDomain _removeTetheringStatusBarStyleOverrideAssertion _activeAudioRecordingAttributionsForSensorActivityAttributions: updateStatusBarItem: _updateLocationItem _updateThermalColorItem _updateServiceItem _updateSecondaryCallForwardingItem _updateBluetoothHeadphonesItem wifiDomain _removePlaygroundsStatusBarStyleOverrideAssertion stewieDomain setUserNameOverride: _systemApertureElementIsVisibleForStatusBarItem: _shouldShowPersonName _updateVoiceControlItem setVoiceControlDomain: _updateVPNItem setShowsSyncActivityIndicator: _systemApertureElementIdentifierForStatusBarItem: _setUserSessionController: _statusBarStyleOverrideDescriptorsForCallDescriptors: _updateCallForwardingItem _stopTimeItemTimer _updateLocationItemForLocationAttributions: removePostingObserver: telephonyDataProvider setCallingDomain: _updateTTYItem _updateLockItem .cxx_destruct _restartTimeItemTimer setStewieDomain: batteryDataProvider 
+com.apple.xpc.launchd|2026-12-28 08:16:42.868006 (user/501/com.apple.cfprefsd.xpc.daemon) <Notice>: service state: spawning
+hakios: cellular: aggregator methods: _statusBarBatteryStateForSystemStatusChargingState: playgroundsDomain _setItem:enabled: voiceControlDomain _updateBatteryItems _updateActivityItem _temporarilyOverrideLocationItemForProminentIndication _updateAlarmItem _updateLiquidDetectionItem sendStatusBarActions: _updateCallingStatusBarStyleOverrideAssertionsForCallDescriptors: _updateServiceItem:withData:SIMInfo:otherSIMInfo:serviceStringGetter:serviceStringSetter:serviceCrossfadeStringGetter:serviceCrossfadeStringSetter:serviceContentTypeGetter:serviceContentTypeSetter:serviceBadgeStringGetter:serviceBadgeStringSetter: _updateDataNetworkItem:withData:primary:dataNetworkTypeGetter:dataNetworkTypeSetter: activityDidChangeForSensorActivityDataProvider: _userSessionController centralManager:didUpdatePeripheralConnectionState: _updateSignalStrengthItem _updateTetheringState _updateStateAtomicallyWithoutAnimationUsingBlock: _updateQuietModeItem _invalidateSystemApertureChargingElementAssertionForReason: _updateSecondarySignalStrengthItem 
+hakios: cellular: aggregator methods: _postItem:withState:inList: setTelephonyDomain: setShowsActivityIndicatorEverywhere: _shouldShowEmergencyOnlyStatusForInfo: 
+2026-12-28 08:16:43.178 wifid[11:257] ----- WiFiManager starting, version: WiFiManager-1632.2 Apr 15 2023 01:27:34 -----
+hakios: SpringBoard's frame rate caps raised to 60 a second: fluid settings yes, animation settings yes (sb_fps=0: as Apple set them)
+hakios: battery UI: shows% ok, set-shows% ok, bolt ok, chargePercent ok, setChargePercent ok, lockscreen ring ok
+[ ok ] cfprefsd: read it back
+[ ok ] logd: os_log does not crash
+svc_test: 0 failed
+com.apple.xpc.launchd|2026-12-28 08:16:42.868091 <Warning>: kpersona_find_by_type() failed with ret -1 errno 3 - No such process
+
+$ /redwood/bin/surf_test
+2026-12-28 08:16:43.361 wifid[11:257] WiFiManagerCreate: entering
+2026-12-28 08:16:43.290494-0300 backboardd[13:256] [client] Unable to open 0xfffffecc
+surf_test: surface 1: 64x48, 256 bytes per row, 16384 bytes, base 0x100d28000
+2026-12-28 08:16:43.505251-0300 backboardd[13:224] [PearlEventFilter] AssertMacros: service (value = 0x0),  file: /Library/Caches/com.apple.xbs/Sources/Pearl_UI/PearlEventFilter/PearlEventFilter.mm, line: 302
+2026-12-28 08:16:43.518620-0300 backboardd[13:224] [PearlEventFilter] PearlEventFilter::pearlConnect -> [-536870212: Unknown error: -536870212]
+2026-12-28 08:16:43.546754-0300 backboardd[13:300] AssertMacros: 0 (value = 0x0),  file: /Library/Caches/com.apple.xbs/Sources/BiometricKit/BiometricKit/BiometricKitXPCClient.m, line: 89
+2026-12-28 08:16:43.560418-0300 backboardd[13:300] [Framework-Internal] AssertMacros: 0 (value = 0x0),  file: /Library/Caches/com.apple.xbs/Sources/BiometricKit/BiometricKit/BiometricKitXPCClient.m, line: 535
+2026-12-28 08:16:43.573904-0300 backboardd[13:300] [Framework-Internal-Legacy] AssertMacros: _xpcClient (value = 0x0),  file: /Library/Caches/com.apple.xbs/Sources/BiometricKit/BiometricKit/BiometricKit.m, line: 133
+2026-12-28 08:16:43.557894-0300 backboardd[13:224] [Framework-API] BKDeviceTouchID::deviceAvailableWithFailure -> 0 (0)
+2026-12-28 08:16:43.595502-0300 backboardd[13:224] [Framework-API] BKDevicePearl::deviceAvailableWithFailure -> 0
+surf_test: child: surface 1, 0 wrong pixels
+surf_test: 80 checks, 0 failed
+
+$ /bin/ps -A
+2026-12-28 08:16:43.696859-0300 backboardd[13:224] [Common]       HID system open ready in 0.548493s. overall 0.82409s
+2026-12-28 08:16:43.704147-0300 backboardd[13:224] [Common] start HID system start...
+2026-12-28 08:16:43.718187-0300 backboardd[13:300] [default] BTSessionAttachWithQueue:9
+2026-12-28 08:16:43.735992-0300 backboardd[13:224] [Common]       HID system start ready in 0.0318459s. overall 0.863215s
+2026-12-28 08:16:43.743188-0300 backboardd[13:224] [Common]       HID system ready in 0.628298s. overall 0.870413s
+2026-12-28 08:16:43.750344-0300 backboardd[13:224] [Common] start GS...
+2026-12-28 08:16:43.751834-0300 backboardd[13:346] [default] IOHIDEventSystemServer died. Reestablishing connection.
+2026-12-28 08:16:43.761504-0300 backboardd[13:224] [Common]       GS ready in 0.0111519s. overall 0.888719s
+2026-12-28 08:16:43.768614-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:fffffecc
+2026-12-28 08:16:43.771731-0300 backboardd[13:224] [Common] start window server...
+2026-12-28 08:16:43.785458-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+2026-12-28 08:16:43.806235-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+2026-12-28 08:16:43.808131-0300 backboardd[13:224] [Display] StartWindowServer: Initializing shader cache path: /private/var/containers/Data/System/A73B9E55-0794-46FC-BEFA-75486E0AD719/Library/Caches
+2026-12-28 08:16:43.820747-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+2026-12-28 08:16:43.849738-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+2026-12-28 08:16:43.864491-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+2026-12-28 08:16:43.879764-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+2026-12-28 08:16:43.898598-0300 backboardd[13:300] [connection] 369CB22F-3404-4F72-9421-7A5E95B32963: HIDVS ID:129110fb00000 iohideventsystem_client_dispatch_virtual_service_copy_property:10000003
+MiniIOMobileFramebuffer: MobileGestaltHelper[28] selector 8 (scalars 0 in [0x0 0x0 0x0 0x0], 2 out; structure 0 in, 0 out)
+MiniIOMobileFramebuffer: MobileGestaltHelper[28] selector 28 (scalars 0 in [0x0 0x0 0x0 0x0], 1 out; structure 0 in, 0 out)
+exynos_keys: the power key held for six seconds: back to the loader

@@ -9,6 +9,10 @@ Este documento é a investigação e o registro das etapas implementadas nesta b
 projeto afirma, o que foi relatado no aparelho e o que só existe em código. Nada aqui foi testado no
 aparelho ainda; as ferramentas foram testadas no computador.
 
+A fila de testes da próxima sessão e o desenho da peça estão em [FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md).
+**A importação de autorização do M1, citada adiante, fica fora:** o escopo exclui chaves ou identidade copiadas de
+outro equipamento.
+
 ## As camadas, separadas
 
 Os relatos dos outros ports misturam cinco coisas diferentes. Para o troika, elas são metas separadas,
