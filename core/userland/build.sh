@@ -25,7 +25,8 @@
 #                                   one of JOBS; default: only the window server, which says little)
 #                      INJECT="..." the programs started with a library of ours, "LIBRARY NAME..." per line
 #                                   (default: src/inject.c in backboardd, src/inject_sb.c in SpringBoard,
-#                                   src/inject_media.c in mediaserverd);
+#                                   src/inject_media.c in mediaserverd; a NAME starting with / is a prefix
+#                                   of the executable's path, so the GL library reaches every application);
 #                                   init hands the list to the kernel (etc/inject.conf -> sysctl kern.exec_inject)
 #                      BT=1         Bluetooth on the Galaxy S9 (kernel bt=7, drivers/bluetooth/hakios.bcm4361_bt.c):
 #                                   the jobs com.apple.bluetoothd (its transport BT_HCI_TRANSPORT=H4:POSIX:
@@ -200,7 +201,9 @@ INJECT=${INJECT-"/redwood/lib/libhakios.dylib backboardd containermanagerd conta
 /redwood/lib/libhakios.sb.dylib SpringBoard
 /redwood/lib/libhakios.media.dylib mediaserverd
 /redwood/lib/libhakios.app.dylib Sileo MobileNotes
-/redwood/lib/libhakios.tweaks.dylib Preferences"}
+/redwood/lib/libhakios.tweaks.dylib Preferences
+/redwood/lib/libhakios.gl.dylib /Applications/ /private/var/containers/Bundle/Application/ /var/containers/Bundle/Application/
+/redwood/lib/libhakios.glapp.dylib /Applications/ /private/var/containers/Bundle/Application/ /var/containers/Bundle/Application/"}
 [ -n "$BT" ] && INJECT="$INJECT
 /redwood/lib/libhakios.bluetool.dylib BlueTool"
 [ -n "$STORE" ] && INJECT="$INJECT
@@ -512,6 +515,10 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 			$DYN -dynamiclib -install_name /redwood/lib/libhakios.gl.dylib -Iobj -framework CoreFoundation \
 				-framework IOKit -framework IOSurface -lobjc $M/libOSMesa.8.dylib -o obj/libhakios.gl.dylib \
 				src/eagl.c src/gl_osmesa.c obj/surface_checksum.o
+			# the gl* entry points an application calls (OpenGLES.framework) are sent to the table above
+			./mkglapp.py src/eagl_slots.txt $M/gl.xml > obj/glapp_gen.c
+			$DYN -dynamiclib -install_name /redwood/lib/libhakios.glapp.dylib -framework OpenGLES \
+				-o obj/libhakios.glapp.dylib obj/glapp_gen.c obj/libhakios.gl.dylib
 			$DYN -framework CoreFoundation -framework IOKit $M/libOSMesa.8.dylib -o obj/gl_test src/gl_test.c
 			# ... and what this GPU makes of an unsigned integer turned into a float (src/u2f_test.c)
 			$DYN $M/libOSMesa.8.dylib -o obj/u2f_test src/u2f_test.c
@@ -667,6 +674,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		[ -f obj/air_run ] && cp obj/air_run root/bin/
 		[ -f obj/air_metal_test ] && cp obj/air_metal_test root/bin/
 		[ "$GL" = test ] || cp obj/libhakios.gl.dylib root/lib/
+		[ -f obj/libhakios.glapp.dylib ] && cp obj/libhakios.glapp.dylib root/lib/
 	fi
 	# a program is not started with a library that is not there: it would not start at all
 	echo "$INJECT" | while read -r library names; do

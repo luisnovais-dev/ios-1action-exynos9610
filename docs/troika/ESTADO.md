@@ -11,6 +11,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Tela pela GPU (Mesa/Panfrost, `mali=9 mali_troika=1`) ou por software | 260 MHz por padrão; clock variável com `mali_gov=1` visto até 1053 MHz ([resultados](GPU-RESULTADOS.md)) |
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
+| Imagem no `boot_b` | `completa-6-gl` (OpenGL ES nos apps), desde 2026-12-29; houve um bootloop na primeira gravação, sem causa conhecida ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)) |
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Aplicativo novo em `/Applications` com `/var` persistente | o System Check apareceu na tela inicial ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#aplicativo-novo-não-aparecia-e-o-instalador-de-ipa)) |
@@ -32,10 +33,10 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | App Store | com Wi-Fi, "Cannot Connect"; `fairplayd` sem processo; peça (`STORE=1`) só compilada ([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md)) |
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
 | Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
-| OpenGL ES nos aplicativos | **não funciona**: o app não cria contexto ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
+| OpenGL ES nos aplicativos | **funciona em parte** (2026-12-29): contextos ES1/ES2/ES3, texturas e shaders de app; o desenho **aparece na tela** (visto pelo mantenedor, 2026-12-29); System Check 60 PASS, 8 FAIL, 11 SKIP e 5 crashes (SceneKit e SpriteKit); faltam GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Vibração | não vibra pelo System Check ([SYSTEMCHECK.md](SYSTEMCHECK.md)) |
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
-| Metal nos aplicativos | código na `main`, **só compilado** ([METAL.md](METAL.md)) |
+| Metal | **no branch `claude/metal`, fora da `main`** (2026-12-29): o dispositivo, cálculos e desenho fora da tela funcionam em programa de teste; nos aplicativos derruba a tela inicial ([sessoes/metal.md](sessoes/metal.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
 | Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
 | Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |

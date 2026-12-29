@@ -73,3 +73,39 @@ lida de volta e voltou a 581,25 mV no fim; 48 °C no máximo.
 | Limite de 75 °C e parada de 85 °C | `mali: dvfs: ... MHz at most now`; `TOO HOT` |
 | Clock voltando a subir depois de esfriar | outra linha `MHz at most now` com um teto maior |
 | Consumo de bateria | `s2mu106:`, comparando tetos com o mesmo uso |
+
+## OpenGL ES nos aplicativos, 2026-12-29: 60 passaram, 8 falharam, 1 travou
+
+Imagem local de teste: `root-gl-ipa.apfs` reconstruído com `libhakios.gl.dylib` e `libhakios.glapp.dylib` novas,
+`applog=1`, `/var` limpo por um job de teste no boot. Log: [2026-12-29-systemcheck-gpu-usb.log](logs/2026-12-29-systemcheck-gpu-usb.log).
+
+- **Contextos**: ES1, ES2 e ES3 criados; `glGetString` responde Mesa 25.0.7 / Mali-G72 (Panfrost); 125 extensões;
+  `ctx.bundle` (7 nomes) passou.
+- **Passaram (60)**: FBOs ES2/ES3, texturas (RGBA, RGB565, 4444, 5551, luminância, alpha, BGRA, half float, float,
+  NPOT, mipmap, tamanho máximo, ETC1, ETC2, EAC, ASTC), RTT, VAO, mapbuffer, instancing, MRT, occlusion, fence,
+  finish, depth_texture, framebuffer_fetch, derivatives, discard/invalidate, `es1.screen`, `es2.screen`, `es3.screen`,
+  `es3.screen.msaa`, `es2.screen.discard`, `es3.screen.invalidate`, `displaylink.*`, `coreimage.eagl`,
+  `coreimage.software` e `coreimage.default`.
+- **Falharam (8)**: `ctx.sharegroup`, `es1.fbo.d24s8`, `glkit.view`, `glkit.snapshot`, `glkit.base_effect`,
+  `glkit.texture_loader`, `glkit.texture_loader.async`, `metal.device`.
+- **Pulados (11)**: `es1.fbo.d16`, `es1.depth`, `es1.blend`, `es2.screen.msaa`, PVRTC (4), DXT (2) e `metal.compute`;
+  os dez primeiros foram tentados e falharam.
+- **Crash (1)**: `scenekit.gles2`, SIGSEGV dentro do SceneKit (`SceneKit+0x114204`) depois de `coreimage.eagl` passar;
+  os testes seguintes não rodaram. O crash anterior no `dealloc` do CoreImage (`OSMesaDestroyContext` no Panfrost) foi
+  corrigido em `gl_osmesa.c`.
+
+## OpenGL ES na tela, 2026-12-29: os 84 testes rodaram
+
+Imagem local `gl1.img` (SHA-256 `d0144b63…`), `fastboot boot`: kernel com Wi-Fi, ramdisk com a biblioteca de GL do
+commit `a766b8b`, compilada no macOS. Log filtrado: [2026-12-29-gl-tela-usb.log](logs/2026-12-29-gl-tela-usb.log).
+
+- **Na tela:** o mantenedor rodou todos os testes à mão e viu os quatro quadrantes como descritos. Não há captura
+  dos testes (cada desenho dura 1,5 s).
+- **84 testes:** 60 passaram, 8 falharam, 11 pulados, 5 travaram (`scenekit.gles2`, `scenekit.gles2.snapshot`,
+  `scenekit.default`, `spritekit.view`, `spritekit.texture`, todos com SIGSEGV). As 8 falhas são as da imagem 13; os
+  crashes a mais são testes que ela não chegou a rodar.
+- **Sem regressão vista:** tela de bloqueio, desbloqueio, tela inicial e apagar sozinho. Wi-Fi: conectou nos Ajustes
+  neste boot (relato do mantenedor; o log guardado mostra só a varredura de redes).
+- **Calor:** a 75,0 °C o teto caiu para 949 MHz e depois voltou a 1053 MHz (linha a 48,0 C). Isso mostra o limite de
+  75 °C e a volta do clock, antes não vistos.
+- **Não se sabe:** ES1 (lido pelo processador) visto em separado; apps instalados por IPA; uso longo.

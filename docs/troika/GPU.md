@@ -205,6 +205,34 @@ Com `fps_log=1`, as linhas `fps:` dão os quadros por segundo, o clock e a tempe
 O XNU corta a linha de comando em 608 caracteres. Uma imagem do iOS com esses argumentos passa disso se levar também
 os de Wi-Fi e bateria; o `mkimage.sh` agora recusa a linha longa demais.
 
+## Nos aplicativos (OpenGL ES, 2026-12-29)
+
+A biblioteca de GL do port chega agora a **todo aplicativo**, inclusive os instalados por IPA:
+
+- `kern.exec_inject` aceita, além do nome do executável, um **prefixo de caminho** (`/Applications/` e
+  `/private/var/containers/Bundle/Application/`); o `build.sh` põe `libhakios.gl.dylib` e `libhakios.glapp.dylib` em
+  `etc/inject.conf`. O `libhakios.gl.dylib` continua a ser carregada pelo `backboardd` por `dlopen`.
+- `src/eagl.c` substitui também `initWithAPI:`, `initWithAPI:sharegroup:`, `+setCurrentContext:` e `+currentContext:`.
+  `renderbufferStorage:fromDrawable:` usa `bounds x contentsScale` (ou a tela, quando o GLKit pergunta antes do layout)
+  e as três formas de `presentRenderbuffer:` copiam o renderbuffer para uma de três IOSurfaces (pela GPU, ou lendo de
+  volta) e a põem como `contents` da camada. Visto na tela em 2026-12-29 (os quatro quadrantes, na posição e nas cores certas, relato do mantenedor).
+  `gldrawflip=0` inverte a ordem das linhas. Shaders que já trazem `#version` passam sem o preamble do
+  CoreAnimation; ES1 usa OSMesa.
+- `src/glapp.c`, gerado por `userland/mkglapp.py`, interpõe as 455 funções `gl*` exportadas pelo OpenGLES.framework
+  (`+libhakios.glapp.dylib`) para a tabela do contexto atual (`hakios_gl_current_table`).
+- `hakios_gl_destroy` deixou de chamar `OSMesaDestroyContext`: o CoreImage libera o `EAGLContext` numa thread do
+  libdispatch e o `OSMesaDestroyContext` estourava dentro do Panfrost; o contexto fica até o fim do processo.
+
+Os PASS de `es*.screen` abaixo vieram da leitura do renderbuffer, com a imagem 13, na qual nada chegava à tela. São 84
+testes registrados e 80 rodados. O job de teste `clean_gpucheck` e a injeção no System Check não estão no repositório.
+Cada `EAGLContext` liberado deixa o contexto do Mesa vivo até o fim do processo (vazamento, sem correção).
+
+No System Check de 2026-12-29 (aba GPU, `/var` limpo, imagem local de teste): **60 passaram, 8 falharam, 11 pulados,
+1 travou** em 80 testes; o crash é `scenekit.gles2`, dentro do SceneKit. Resultados completos em
+[SYSTEMCHECK.md](SYSTEMCHECK.md). Ainda falham em GL: `ctx.sharegroup`, `es1.fbo.d24s8`, `glkit.view`,
+`glkit.snapshot`, `glkit.base_effect`, `glkit.texture_loader`, `glkit.texture_loader.async` e `es2.screen.msaa` (tentado);
+`es1.fbo.d16`, `es1.depth`, `es1.blend`, PVRTC e DXT ficam em pulados com falha na tentativa.
+
 ## Riscos
 
 Na tensão e no clock do bootloader não há sobretensão. O risco é a GPU não responder: no S9, ler e resetar a GPU
