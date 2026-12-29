@@ -4545,6 +4545,7 @@ my_setCurrentContext(id self, SEL selector, id context)
 
 	if (e != NULL || context == NULL) {
 		current = e;
+		hakios_gl_make_current(e != NULL ? e->gl : NULL);
 	}
 	if (library_setCurrentContext != NULL) {
 		answer = library_setCurrentContext(self, selector, context);
