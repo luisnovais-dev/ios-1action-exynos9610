@@ -19,8 +19,9 @@ na barra.
 
 ## Próximos passos
 
-1. **Etapa 1 no aparelho (só leitura)**: driver com boot-arg desligado por padrão que lê PMU (`0x11860000`) e
-   mailbox (`0x11920000`), sem SMC, sem `AP2CP_CFG` e sem ler a memória do CP; ver [MODEM.md](../MODEM.md).
+1. **Etapa 1 no aparelho (só leitura)**: já implementada como `troika_pm=5` em
+   `core/drivers/core/hakios.troika_pm.c`; lê PMU (`0x11860000`) e mailbox (`0x11920000`), sem SMC, sem
+   `AP2CP_CFG` e sem ler a memória do CP. Falta compilar e rodar; ver [MODEM.md](../MODEM.md).
 2. Com o resultado, implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
    EXYNOS de 12 bytes, canais do DTS) e adaptar do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610,
    `modem_a`/`modem_b`, TOC com `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI.

@@ -30,6 +30,7 @@ bucks (0x1D, 0x1B, 0x21), o passo de 300 mV + 6,25 mV e os endereços das CMUs d
 | `troika_pm=2` | também lê registradores do PMIC (ID e saídas dos bucks). O pedido escreve na fila e no mailbox do APM (e esvazia respostas antigas); nenhum registrador do PMIC é escrito |
 | `troika_pm=3` | também lê o `PLL_CON0` dos dois clusters na CMU |
 | `troika_pm=4` | o nível 2, mais o plugin `fvp` copiado para a SRAM e anexado, e os três `GET` de DVFS ([FVP.md](FVP.md)). Sem leitura da CMU |
+| `troika_pm=5` | **olhar o CP** (etapa 1 de [MODEM.md](MODEM.md)): lê PMU (`0x11860000`) e mailbox (`0x11920000`); nada escrito, sem SMC, sem `AP2CP_CFG`, sem memória do CP |
 | `troika_pm_write=1` | desligado por padrão. Só destrava pedidos de **outros** drivers, dentro dos limites abaixo |
 
 ### Escritas

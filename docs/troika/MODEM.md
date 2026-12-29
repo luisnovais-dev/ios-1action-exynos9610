@@ -1,7 +1,7 @@
 # Modem (chamadas, SMS, dados)
 
-Estado em 2026-12-29: **estudo inicial**. Nada do modem foi executado no aparelho; este documento junta o que se
-sabe para começar. O branch do tópico é `claude/troika-modem`; o roteiro curto fica em
+Estado em 2026-12-29: **estudo inicial; etapa 1 implementada no kernel (só leitura), ainda não compilada nem
+rodada no aparelho**. Este documento junta o que se sabe para começar. O branch do tópico é `claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
 
 ## Resumo
@@ -22,7 +22,8 @@ sabe para começar. O branch do tópico é `claude/troika-modem`; o roteiro curt
   O caminho pequeno, já visto no S9 com iOS 16.5, é o driver do CP expor `pdp_ip0` e sysctls, um daemon publicar
   o serviço no `configd` e uma injeção no SpringBoard mostrar o sinal. Chamadas e SMS não saem por esse caminho.
 - Primeiro teste: **etapa 1 (olhar)** — só ler o PMU e o mailbox; sem escrever, sem SMC, sem `AP2CP_CFG`, sem
-  carregar firmware e sem ler a memória do CP. Detalhes em [Teste 1](#teste-1-olhar-só-leitura).
+  carregar firmware e sem ler a memória do CP. Implementada como `troika_pm=5` em
+  `core/drivers/core/hakios.troika_pm.c`; detalhes em [Teste 1](#teste-1-olhar-só-leitura).
 
 ## O que o aparelho tem
 
@@ -214,13 +215,15 @@ ou fazer chamadas/SMS sem o mantenedor pedir e acompanhar.
 Objetivo: saber se o domínio do CP já foi ligado neste power-on e o que o ABL deixa no PMU e no mailbox, sem
 escrever nada, sem SMC, sem tocar `AP2CP_CFG` e sem ler a memória do CP.
 
-Sugestão para o driver (boot-arg novo, por exemplo `cp=1`; nada ligado sem ele, como no upstream):
+Implementação: `troika_pm=5` em `core/drivers/core/hakios.troika_pm.c` (driver `TROIKA_PM`, já compilado no
+troika). Sem o argumento, nada roda. **Ainda não foi compilada nem executada**; o código só usa leitura de
+registrador e as mesmas funções do driver `TROIKA_PM` (`ml_io_map`, `say`). O que ele faz:
 
 1. conferir que nenhuma página de `0xF0000000..0xF8A00000` é do XNU (`pmap_valid_page`), como o driver do S9 faz;
 2. mapear `PMU + 0x11860000` e `mailbox + 0x11920000` e **só ler**:
    - PMU: `0x38` (`CP_STAT`, em `0x11860000 + 0x38`; o `exynos-pm` do device tree aponta o offset, não outra
      base), `0x504` (`RESET_SEQUENCER_STATUS`), `0x280`/`0x284`
-     (`CENTRAL_SEQ_CP_CONFIG`/`STATUS`), `0x1320..0x1338` os oito de power-down, `0x3920`/`0x3924`
+     (`CENTRAL_SEQ_CP_CONFIG`/`STATUS`), `0x1320..0x1338` os sete de power-down, `0x3920`/`0x3924`
      (`CLEANY_BUS_CP`), `0x600`/`0x60c` (`wakeup_stat`; bits do device tree: 20 `CP_RESET_REQ`, 24
      `INT_MBOX_CP2AP`, 25 `CP_ACTIVE`, 29 `INT_MBOX_CP2AP_S`);
    - mailbox: `MCUCTLR`, `INTMR0`, `INTSR0`, `INTMR1`, `INTSR1`, `ISSR(0)`…`ISSR(9)`;
@@ -247,7 +250,7 @@ para o desenho do boot. Não despejar a memória em log público.
 
 Imagem e execução (quando o teste for aprovado): no worktree, `make loader-open hello`, `make troika_defconfig &&
 LC_ALL=C make kernel`, depois `devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -o
-xnu-troika-cp1.img cp=1 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
+xnu-troika-pm5.img troika_pm=5 restart_to=fastboot`, com o boot por RAM (`fastboot boot`), e leitura do log pelo TWRP
 ([BOOT.md](BOOT.md)). Um teste por vez; aparelho na mão; nada de `fastboot flash`.
 
 ## O que falta antes de implementar

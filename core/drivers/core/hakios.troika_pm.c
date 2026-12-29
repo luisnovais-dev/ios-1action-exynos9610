@@ -9,6 +9,8 @@
  * troika_pm=3  also the two CPU clusters' PLL registers, read from the SoC's CMU.
  * troika_pm=4  levels 1 and 2, then Samsung's "fvp" plugin copied into the APM's SRAM and attached (hakios.exynos_acpm.c,
  *              docs/troika/FVP.md) and the three DVFS rates asked. No CMU read, no rate or voltage set.
+ * troika_pm=5  the CP's look (stage 1 of docs/troika/MODEM.md): reads PMU and mailbox words only; no writes, no SMC,
+ *              no AP2CP_CFG, no CP memory, no ACPM.
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -177,6 +179,51 @@ hakios_troika_pm_start(void)
 	uint32_t level = 0, khz[LEVELS_MOST], uv[LEVELS_MOST];
 
 	if (!PE_parse_boot_argn("troika_pm", &level, sizeof(level)) || level == 0) {
+		return;
+	}
+	if (level == 5) {
+		/* docs/troika/MODEM.md, Teste 1: the CP as the bootloader left it, read only. */
+		vm_offset_t pmu, mbox;
+		uint32_t v, msg, state, ap;
+
+		say("cp: stage 1 (look, read only): PMU 0x11860000, mailbox 0x11920000; nothing written\n");
+		pmu = ml_io_map(0x11860000ULL, 0x10000);
+		mbox = ml_io_map(0x11920000ULL, 0x1000);
+		if (pmu == 0 || mbox == 0) {
+			say("cp: a mapping failed (PMU %d, mailbox %d): nothing read\n", pmu != 0, mbox != 0);
+			return;
+		}
+#define CP_RD(base, off)	(*(volatile uint32_t *)((base) + (off)))
+		v = CP_RD(pmu, 0x504);
+		say("cp: PMU CP_STAT %#x; RESET_SEQUENCER_STATUS %#x (seq %u; 0 never powered, 5 powered)\n",
+		    CP_RD(pmu, 0x38), v, v & 7);
+		say("cp: PMU CENTRAL_SEQ_CP cfg %#x status %#x; SHARED_PWR_REQ_CP_STATUS %#x\n",
+		    CP_RD(pmu, 0x280), CP_RD(pmu, 0x284), CP_RD(pmu, 0x8004));
+		say("cp: PMU power-down 0x1320..0x1338: %#x %#x %#x %#x %#x %#x %#x\n",
+		    CP_RD(pmu, 0x1320), CP_RD(pmu, 0x1324), CP_RD(pmu, 0x1328), CP_RD(pmu, 0x132c),
+		    CP_RD(pmu, 0x1330), CP_RD(pmu, 0x1334), CP_RD(pmu, 0x1338));
+		say("cp: PMU CLEANY_BUS_CP cfg %#x status %#x\n", CP_RD(pmu, 0x3920), CP_RD(pmu, 0x3924));
+		v = CP_RD(pmu, 0x600);
+		say("cp: PMU wakeup_stat 0x600 %#x (CP_RESET_REQ %u, INT_MBOX_CP2AP %u, CP_ACTIVE %u, "
+		    "INT_MBOX_CP2AP_S %u); 0x60c %#x\n", v, v >> 20 & 1, v >> 24 & 1, v >> 25 & 1, v >> 29 & 1,
+		    CP_RD(pmu, 0x60c));
+		say("cp: mailbox MCUCTLR %#x INTMR0 %#x INTSR0 %#x INTMR1 %#x INTSR1 %#x\n",
+		    CP_RD(mbox, 0x0), CP_RD(mbox, 0x10), CP_RD(mbox, 0x14), CP_RD(mbox, 0x24), CP_RD(mbox, 0x28));
+		for (uint32_t i = 0; i < 10; i++) {
+			say("cp: mailbox ISSR[%u] %#x\n", i, CP_RD(mbox, 0x80 + 4 * i));
+		}
+		msg = CP_RD(mbox, 0x84);
+		ap = CP_RD(mbox, 0x88);
+		state = CP_RD(mbox, 0x8c);
+		say("cp: AP state word %#x; CP message word %#x; CP state word %#x (status %u, LTE active %u, "
+		    "wake lock %u)\n", ap, msg, state, state >> 1 & 0xf, state >> 5 & 1, state >> 6 & 1);
+		if ((msg & 0xc0) == 0xc0)
+			say("cp: CP message is a command (%#x)\n", msg & 0x3f);
+		if ((v >> 25 & 1) || (state >> 1 & 0xf))
+			say("cp: ATTENTION: CP_ACTIVE or CP state is set: the CP may be running; do not load or write\n");
+		else
+			say("cp: stage 1 done: read only; no SMC, no AP2CP_CFG, no CP memory read\n");
+#undef CP_RD
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");
