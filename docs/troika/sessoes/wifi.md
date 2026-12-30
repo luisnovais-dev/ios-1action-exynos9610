@@ -24,8 +24,9 @@ Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.i
 
 ## Próximos passos
 
-A **v11/v12** (locais, só compilam): a v11 publica o `Setup` completo no `wifi_publish` e tem o `scsc_counts`
-compacto; a v12 aumenta `HIP_SLOTS` de 4 para 16 (a fila de TX enchia com 4). Na próxima janela: testar a v12 nos
+A **v11/v12/v13** (locais, só compilam): a v11 publica o `Setup` completo no `wifi_publish` e tem o `scsc_counts`
+compacto; a v12 aumenta `HIP_SLOTS` de 4 para 16 (a fila de TX enchia com 4); a v13 liga HT só se o AP o anuncia. Na
+próxima janela: testar a v13 (ou v12) nos
 Ajustes (IP/proxy), testar o TX/internet (idealmente em rede conhecida; o AP de 28/12 funcionava) e verificar a
 relação do `Private Wi-Fi Address` da UI com o MAC do `en0`. Capturar o msgbuf com `return` para as linhas `printf` de
 `apple80211`. Depois, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz e economia de energia. **Antes, ler** o

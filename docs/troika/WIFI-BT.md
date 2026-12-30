@@ -269,6 +269,14 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Imagem local `xnu-troika-wifi-v12.img` (SHA-256 `98293837…`), com o `root-wifi-v4.apfs` da v11. Sem teste no
   aparelho: testar primeiro o TX/internet (idealmente em rede conhecida) e os Ajustes (IP/proxy).
 
+### v13 (depois da v12; só compila)
+
+- **`UnifiHtActivated` só quando o AP anuncia HT**: o `hip_join_cmd` ligava o MIB `0x07fe` incondicionalmente; agora
+  ele recebe `ht != NULL` (IE 45 do beacon) e só copia esse IE para o pedido de associação quando existe. O AP atual
+  da v10 anunciava as 12 taxas g (`access point rates 12`), então as taxas não explicam o TX; a v12 (16 slots) continua
+  a ser o teste principal, com esta correção de correção para APs sem HT.
+- Imagem local `xnu-troika-wifi-v13.img` (SHA-256 `44be3463…`), com o mesmo `root-wifi-v4.apfs`.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
