@@ -1436,3 +1436,23 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   mais `-80009`, não é o `cpd`, não é o serial, não é o LU, não é a identidade). O que falta testar é a **conta
   real** na configuração atual (a última tentativa real foi na `fairplay-22`, antes dos fixes da 34+); o pedido
   fica registrado para quando o mantenedor puder digitar no aparelho.
+
+
+### fairplay-41 (2026-12-30 05:30): P1 no aparelho — reverse push desligado, remote signing NO
+
+- Referências: iAuth (`src/auth_compat.mm`) e AppleAuthStore (`compat/AppleAuthStoreCompat.mm`, comentário
+  "v58-wave4") desligam o reverse push (`+[AMSDefaults reversePushEnabled]` → 2 =
+  `AMSDefaultsReversePushDisabled`, `-[AMSURLProtocolHandler shouldEnableReversePushForTask:]` → NO, evitando o
+  timeout de 35 s de APSR contra um `apsd` não provisionado em `buyProduct`) e a assinatura remota
+  (`enableRemoteSecuritySigning` → NO em `AMSDefaults`/`AMSURLRequestEncoder`); no 16.5 o seletor é
+  `_shouldEnableReversePushForTask:` (`B24@0:8@16`; `ams-methods.tsv`) e `+[AMSDefaults reversePushEnabled]`
+  é `q16@0:8`.
+- `inject_store.c` ganhou os quatro hooks (com checagem do tipo de retorno; tipo inesperado fica `left alone`) e
+  `core/tools/inject-store-test.sh` ganhou classes de imitação — **9 ok** nos três cenários.
+- `fairplay-41` (`c4744811…`): boot com a `libhakios.store.dylib` nova. Hooks instalados e chamados:
+  `[AMSDefaults reversePushEnabled] returns "q": replaced with 2`, `[AMSURLProtocolHandler
+  _shouldEnableReversePushForTask:] returns "B": replaced with NO`, `[AMSDefaults enableRemoteSecuritySigning]`
+  e `[AMSURLRequestEncoder enableRemoteSecuritySigning]` `returns "B": replaced with NO` em `appstored` e
+  `AppStore`; 4 chamadas `reverse push for task asked: answered NO without waiting on apsd` e várias
+  `remote security signing asked: answered NO (signing is local)`; catálogo anônimo carregou (22 assinaturas
+  Mescal; Today com Duolingo e Roblox; auto-tap 05:31:42).

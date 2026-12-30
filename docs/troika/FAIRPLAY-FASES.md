@@ -63,13 +63,24 @@ e `reversePushEnabled` existem no 20F66; `_AMSFairPlayGetDeviceType` **não** (0
 
 **Artefato:** `inject_store.c` ganhou as portas `AMSFairPlayContext fairplayContextIDWithError:`,
 `fairplayContextWithError:`, `AMSKeybag fairplayContextWithError:` e `fairplayContextIDWithError:` que devolvem
-`nil` imediatamente (sem esperar o XPC do `fairplayd.H2`), com guarda de tipo de retorno object (`@`);
-`sh core/tools/inject-store-test.sh` cobre as quatro portas (`appstored: ok`, `AppStore: ok`, `other: ok`) e
-`inject_store.c` compila para `arm64-apple-ios16.5`. `reversePushEnabled`/`AMSDefaults` não foram ganchoados.
+`nil`/`0` imediatamente (sem esperar o XPC do `fairplayd.H2`), com guarda de tipo de retorno;
+`sh core/tools/inject-store-test.sh` cobre as portas (`appstored: ok`, `AppStore: ok`, `other: ok`) e
+`inject_store.c` compila para `arm64-apple-ios16.5`. Em 2026-12-30 (P1, `fairplay-41`, `c4744811…`) entraram
+também os hooks de reverse push / assinatura remota, seguindo iAuth e AppleAuthStore:
+`+[AMSDefaults reversePushEnabled]` → 2 (`AMSDefaultsReversePushDisabled`), `-[AMSURLProtocolHandler
+_shouldEnableReversePushForTask:]` → NO (sem esperar o APSR/`apsd`, que este rootfs não provisiona),
+`+[AMSDefaults enableRemoteSecuritySigning]` e `-[AMSURLRequestEncoder enableRemoteSecuritySigning]` → NO
+(assinatura local via `sapd`); o teste ganhou classes de imitação e checa os quatro (9 ok). No aparelho, na
+`fairplay-41`, os quatro instalam e são chamados em `appstored`/`AppStore` (`reverse push for task asked:
+answered NO without waiting on apsd`, `remote security signing asked: answered NO`), e o catálogo anônimo
+carregou (22 assinaturas Mescal, Today com cards) sem espera de APSR; os três `not found after 30 s` são
+seletores que o 16.5 não tem (já registrado).
 
 **Status honesto:** **provado no host** que as portas respondem rápido e preservam o original fora dos
-alvos; **não provado no aparelho** que não há laço ou efeito colateral num chamador AMS real. P1 **parcial**
-(não concluído: falta o teste de aparelho e o reversePush).
+alvos; **provado no aparelho** (`fairplay-41`) que os hooks de reverse push/assinatura remota instalam e
+respondem em `appstored`/`AppStore` reais e que o catálogo anônimo carrega sem espera de APSR. O fluxo em
+que o `fairplayd`/reverse push realmente aparecem (compra/login) não foi exercitado porque depende do P3. P1
+**concluído no escopo do P0 (catálogo anônimo)**, não no fluxo autenticado.
 
 ## P2 — Identidade alinhada
 

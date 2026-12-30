@@ -65,6 +65,22 @@
 - (id)fairplayContextWithError:(id)err { (void)err; return @"their-kb"; }
 @end
 
+@interface AMSDefaults : NSObject @end
+@implementation AMSDefaults
++ (long long)reversePushEnabled { return 1; }
++ (BOOL)enableRemoteSecuritySigning { return YES; }
+@end
+
+@interface AMSURLProtocolHandler : NSObject @end
+@implementation AMSURLProtocolHandler
+- (BOOL)_shouldEnableReversePushForTask:(id)task { (void)task; return YES; }
+@end
+
+@interface AMSURLRequestEncoder : NSObject @end
+@implementation AMSURLRequestEncoder
+- (BOOL)enableRemoteSecuritySigning { return YES; }
+@end
+
 int main(void) {
 	@autoreleasepool {
 		BOOL in = [@[@"appstored", @"AppStore"] containsObject:NSProcessInfo.processInfo.processName];
@@ -88,9 +104,15 @@ int main(void) {
 		id fpId = [[AMSFairPlayContext new] fairplayContextIDWithError:nil];
 		id fpCtx = [[AMSFairPlayContext new] fairplayContextWithError:nil];
 		id kbCtx = [[AMSKeybag new] fairplayContextWithError:nil];
+		long long rpEnabled = [AMSDefaults reversePushEnabled];
+		BOOL rpTask = [[AMSURLProtocolHandler new] _shouldEnableReversePushForTask:@"task"];
+		BOOL remoteDefaults = [AMSDefaults enableRemoteSecuritySigning];
+		BOOL remoteEncoder = [[AMSURLRequestEncoder new] enableRemoteSecuritySigning];
 		const char *env = getenv("HAKIOS_STORE_IDENTITY");
 		BOOL fpOk = in ? (fpId == nil && fpCtx == nil && kbCtx == nil)
 		    : ([fpId isEqual:@"their-fp"] && [fpCtx isEqual:@"their-fp"] && [kbCtx isEqual:@"their-kb"]);
+		BOOL pushOk = in ? (rpEnabled == 2 && rpTask == NO && remoteDefaults == NO && remoteEncoder == NO)
+		    : (rpEnabled == 1 && rpTask == YES && remoteDefaults == YES && remoteEncoder == YES);
 		BOOL identityOk;
 		NSString *theirGuid = nil;
 		if (in && env != NULL && env[0] != 0) {
@@ -123,8 +145,8 @@ int main(void) {
 		BOOL ok = in ? [type isEqual:@"dt:1"] && [none isEqual:@"143503-2,8"] &&
 		    [has isEqual:@"143441-1,29"] && [mediaNone isEqual:@"143503-2,8"] && [mediaHas isEqual:@"143441-1,29"] &&
 		    [bagActive isEqual:@"143503-2,8"] && [bagFixed isEqual:@"143503-2,8"] && [cached isEqual:@"143503-2,8"] &&
-		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk && fpOk
-		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk && fpOk &&
+		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk && fpOk && pushOk
+		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk && fpOk && pushOk &&
 		      bagActive == nil && [account isEqual:@"updated"];
 		printf("%s: %s\n", NSProcessInfo.processInfo.processName.UTF8String, ok ? "ok" : "FAILED");
 		return !ok;

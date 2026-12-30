@@ -22,6 +22,11 @@
  *                                                        the persistent 12-hex store GUID from the
  *                                                        identity file (same value in every process)
  *   AMSFairPlayContext / AMSKeybag fairplayContext...  nil + logged, never waiting on fairplayd's XPC
+ *   +[AMSDefaults reversePushEnabled]                    2 (AMSDefaultsReversePushDisabled) and
+ *   -[AMSURLProtocolHandler _shouldEnableReversePushForTask:]   NO: no APSR wait on the apsd this rootfs does not
+ *                                                        provision (AppleAuthStore's ~35 s timeout note)
+ *   +[AMSDefaults enableRemoteSecuritySigning] / -[AMSURLRequestEncoder enableRemoteSecuritySigning]
+ *                                                        NO: Store signing is local (sapd), not a remote service
  *
  * The extra selectors above (2026-12-29) were confirmed present in this fork's own iOS 16.5
  * (20F66) dyld shared cache strings; the facts of where AMS waits came from reading
@@ -370,6 +375,53 @@ our_local_account(id self, SEL cmd, uintptr_t update)
 	return account != NULL ? account : their_local_account(self, cmd, update);
 }
 
+/* Reverse push (APSR) and remote security signing (P1, 2026-12-30). From the store tools' notes:
+ * AppleAuthStore's compat says +[AMSDefaults reversePushEnabled] == 2 (AMSDefaultsReversePushDisabled)
+ * makes -[AMSURLProtocolHandler shouldEnableReversePushForTask:] answer NO at once, avoiding the
+ * 35 s Connection APSR timeout against an unprovisioned apsd on buyProduct; iAuth/AppleAuthStore
+ * answer NO to enableRemoteSecuritySigning (the Store signing here is local, via sapd). The 16.5
+ * selectors were confirmed in this fork's cache dump (ams-methods.tsv): reversePushEnabled
+ * q16@0:8, _shouldEnableReversePushForTask: B24@0:8@16, enableRemoteSecuritySigning B16@0:8. */
+static long
+our_reverse_push_enabled(id self, SEL cmd)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("reverse push enabled asked: answered 2 (disabled) without waiting on apsd");
+	}
+	return 2;
+}
+
+static bool
+our_no_reverse_push(id self, SEL cmd, id task)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	(void)task;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("reverse push for task asked: answered NO without waiting on apsd");
+	}
+	return false;
+}
+
+static bool
+our_no_remote_signing(id self, SEL cmd)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("remote security signing asked: answered NO (signing is local)");
+	}
+	return false;
+}
+
 static struct replacement {
 	const char *class_name, *selector;
 	IMP ours;
@@ -397,6 +449,10 @@ static struct replacement {
 	{ "AMSKeybag", "fairplayContextWithError:", (IMP)our_no_fairplay_context, NULL, false },
 	{ "AMSKeybag", "fairplayContextWithError", (IMP)our_no_fairplay_context0, NULL, false },
 	{ "AMSKeybag", "fairplayContextIDWithError:", (IMP)our_no_fairplay_context, NULL, false },
+	{ "AMSDefaults", "reversePushEnabled", (IMP)our_reverse_push_enabled, NULL, false },
+	{ "AMSURLProtocolHandler", "_shouldEnableReversePushForTask:", (IMP)our_no_reverse_push, NULL, false },
+	{ "AMSDefaults", "enableRemoteSecuritySigning", (IMP)our_no_remote_signing, NULL, false },
+	{ "AMSURLRequestEncoder", "enableRemoteSecuritySigning", (IMP)our_no_remote_signing, NULL, false },
 };
 
 /* Called again for every image: the classes and their categories arrive with their frameworks. */
@@ -426,6 +482,28 @@ install(__unused const struct mach_header *header, __unused intptr_t slide)
 		}
 		r->done = true;
 		method_getReturnType(method, type, sizeof(type));
+		if (strcmp(r->class_name, "AMSDefaults") == 0 && strcmp(r->selector, "reversePushEnabled") == 0 &&
+		    type[0] == 'q') {
+			method_setImplementation(method, r->ours);
+			say("[%s %s] returns \"%s\": replaced with 2 (reverse push disabled)", r->class_name, r->selector, type);
+			continue;
+		}
+		if (strcmp(r->class_name, "AMSURLProtocolHandler") == 0 &&
+		    strcmp(r->selector, "_shouldEnableReversePushForTask:") == 0 && type[0] == 'B') {
+			method_setImplementation(method, r->ours);
+			say("[%s %s] returns \"%s\": replaced with NO (no APSR wait)", r->class_name, r->selector, type);
+			continue;
+		}
+		if (strcmp(r->selector, "enableRemoteSecuritySigning") == 0 && type[0] == 'B') {
+			method_setImplementation(method, r->ours);
+			say("[%s %s] returns \"%s\": replaced with NO (local signing only)", r->class_name, r->selector, type);
+			continue;
+		}
+		if (strcmp(r->selector, "reversePushEnabled") == 0 || strcmp(r->selector, "enableRemoteSecuritySigning") == 0 ||
+		    strcmp(r->selector, "_shouldEnableReversePushForTask:") == 0) {
+			say("[%s %s] returns \"%s\", unexpected: left alone", r->class_name, r->selector, type);
+			continue;
+		}
 		if (type[0] != '@') {
 			/* iOS 16.5: the FairPlay context selectors return an integer context id, not an object.
 			 * Answer 0 immediately instead of waiting on fairplayd.H2's XPC (same fail-fast intent). */
