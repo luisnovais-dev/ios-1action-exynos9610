@@ -378,6 +378,8 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   patch `1001-avf-psci-system-off.patch`, que deixava de aplicar numa árvore nova. O hunk do `loader_return.c` foi
   regenerado contra o arquivo atual; teste em árvore temporária: os patches 1001, 1502, 1503, 1504, 1506, 1507,
   1509, 1520 e 1525 aplicam em ordem sobre o `loader_return.c` rastreado com o resumo.
+- **`xnu/apply.sh` completo** rodou numa árvore temporária limpa: XNU 8796.121.2 + 82 arquivos alterados + 95 novos
+  + 126 drivers, 38 patches numerados; o `loader_return.c` gerado contém `loader_log_printf` e a chamada do resumo.
 - Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v23.img` (SHA-256 `be6993bf…`), com o mesmo
   `root-wifi-v9.apfs` e o restante igual à v22. Só compila; falta testar no aparelho.
 
@@ -432,6 +434,10 @@ Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anon
   `scsc=8`? encaminhar/forjar os vendor commands `0xfce9`/`0xfd48`/`0xfd47`/`0xfdd1`? O `bt1` (root) mostrou
   que `bluetoothd` como root também dispara o `ASSERT` do Skywalk em `nexus.c:1453` (`nxctl_cred` compartilhada com
   `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
+- Pedidos `apple80211` ainda recusados no `bt2` (antes da v22): `386` (4000 bytes, repetido a cada ~5 s), `5`
+  POWERSAVE, `6` PROTMODE, `8` RATE, `18` INT_MIT, `57` MCS, `346`, `387`, `423` e `sets 422`; `51` antes de o
+  país ser definido é normal. Nenhum impediu ping/DNS/TCP na v20; `386` não está nos headers públicos consultados.
+  O resumo da v23 mostra o que sobrou depois de 14/353.
 - Associação em 5 GHz (a varredura já achou redes em 5220/5520 MHz; falta associar e navegar), WPA3/PMF, 802.1X,
   VHT/40/80 MHz, economia de energia, roaming e teste de longa duração.
 - Capturar o `msgbuf` da v20 (e as linhas `apple80211`) numa próxima janela; na v20 não foi rodado.
