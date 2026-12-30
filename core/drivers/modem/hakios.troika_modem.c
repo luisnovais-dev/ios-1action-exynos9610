@@ -898,14 +898,17 @@ hakios_troika_modem_init(void)
 	thread_deallocate(thread);
 }
 
+/* Like the probe's say(): format into a line and print it with printf, which reaches the raw USB console at once.
+ * (vprintf goes to the kernel message buffer only: the driver's lines would show up just in the replay after
+ * loader_return, which the loader makes when the run ends.) */
 static int
 sit_say(const char *format, ...)
 {
+	char line[400];
 	va_list ap;
-	int n;
 
 	va_start(ap, format);
-	n = vprintf(format, ap);
+	vsnprintf(line, sizeof(line), format, ap);
 	va_end(ap);
-	return n;
+	return printf("%s", line);
 }

@@ -678,7 +678,17 @@ aparelho:**
   APN `internet`, protocolo IP), `SETUP_DATA_CALL` (`0x0600`, cid 1, radioTech 13=LTE ou 3=UMTS, APN default) e
   `GET_DATA_CALL_LIST` (`0x0602`) — compilado, **sem teste**;
 - não houve quadro FMT ruim, resposta inesperada nem timeout; as primeiras indicações só chegaram depois de 1 s
-  ("initial frames drained: 0"), o que não impediu o rádio/SIM de funcionar em seguida.
+  ("initial frames drained: 0"), o que não impediu o rádio/SIM de funcionar em seguida. (Os quadros iniciais vêm
+  por volta de 2,3 s depois do `INIT_END`, nas duas FMT: `0xF5` e `0xF6` — o motor lê as duas.)
+- **achado do `modem2`/`modem3`:** o `sit_say` usava `vprintf` direto, que só vai para o buffer do kernel (o
+  console USB cru mostra o que sai por `printf`); o buffer com timestamps só é despejado depois do
+  `loader_return` (~94 s com `hello_wait=90`). Por isso as capturas de 65–70 s de `modem2`/`modem3` não
+  mostraram linhas `modem:` (os `cp: stage` da sonda apareceram porque o `say` dela usa `vsnprintf`+`printf`),
+  e a parada aparente em 23 s era só o fim do bloco cru. O `sit_say` passou a usar `vsnprintf`+`printf`
+  (imagem `modem4`).
+- `xnu-troika-modem4.img` = `c5a5376691df272c46564d0a01c0135e65b4dc63648b3f83d8ec4fadf72d7bb0` (`troika_modem=1`,
+  log ao vivo, dump dos primeiros dados de sinal, attach/setup/data list e estatísticas de IRQ a cada 4 polls):
+  compilado, **sem teste** (a corrida com outra sessão pegou o aparelho em 2026-12-30 01:09).
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número
