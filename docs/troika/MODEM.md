@@ -688,9 +688,28 @@ aparelho:**
   `modem4` mostrou que ainda faltava a chamada que o `say` do `troika_pm.c` faz antes do `printf`:
   **`loader_log_line(line)`** — é ela que põe a linha no console USB na hora (o `printf` sozinho só a leva ao
   buffer do kernel). O `sit_say` do `modem5` chama `loader_log_line` e depois `printf`.
-- `xnu-troika-modem5.img` = `2eb018a63a56a59f2799d8bc3dca487d6c22624fa8a0c83b3102f94a31cb1e98` (`troika_modem=1`,
-  log ao vivo via `loader_log_line`, dump dos primeiros dados de sinal, attach/setup/data list e estatísticas
-  de IRQ a cada 4 polls): compilado, **sem teste** (fairplay ainda usava o aparelho no fim desta rodada).
+**Segundo teste do driver (`modem5`, 2026-12-30 01:19):** log
+[2026-12-30-modem5-console.log](logs/2026-12-30-modem5-console.log), captura de 75 s com log ao vivo
+(`loader_log_line`). Imagem `xnu-troika-modem5.img` =
+`2eb018a63a56a59f2799d8bc3dca487d6c22624fa8a0c83b3102f94a31cb1e98` (`troika_modem=1`). **Visto no aparelho:**
+- link e IRQ: `61` e depois `77` quadros FMT recebidos, `0` ruins, `29` indicações, **`71` e `107` acertos de
+  IRQ** (a SPI 40 está de fato acordando o motor; o polling de 10 ms é só a rede de segurança); a IRQ é anexada,
+  `INTSR0` bit 16, desmascarada e o motor a reconhece;
+- SIM e rede como no `modem1`: SIM 1 aplicação/PIN1 desabilitado, ATR USIM, IMSI/IMEI só forma, attach APN
+  `internet`/IP **aceito** (`cause 0`, sem dados); `SETUP_DATA_CALL` (`0x0600`, cid 1, radioTech 3=UMTS,
+  apn type default, internet, IP) respondeu **cause 0 com 239 B** de dados começando em `ff ff 01 00` (o resto
+  zero), mas `GET_DATA_CALL_LIST` (`0x0602`) voltou **1 byte = `00`** (nenhuma chamada de dados ativa) e o PS
+  segue `0`; ou seja, o CP aceita o pedido mas não ativa o PDP sem registro — o caminho de dados fica pronto
+  para quando houver rede;
+- polls: **CS 3 (`REG_DENIED`), PS 0, RAT 3 (UMTS), LAC `0x9d55`, cell `0x175c329`, operador 72411 → "Vivo"**
+  em todos os polls (o operador variou entre execuções: 72411/Vivo e 72402/TIM, sempre a rede negando o
+  registro);
+- sinal: `GET_SIGNAL_STRENGTH` (`0x0900`) respondeu `flags 0x1`, 62 B, com `data[2..5] = 12` (RSSI em ASU),
+  `data[6..9] = 99` (desconhecido) e `data[58..61] = 40`; pelo adapter (`ProtocolMiscSigStrengthAdapter`,
+  bit 0 → `data+2`/`data+6`) 12 ASU = `-113 + 2*12` = **-89 dBm → 3 barras**; o `modem5` ainda não convertia
+  ASU (ficou 0 dBm/0 barras) e o `modem6` passou a converter.
+- `xnu-troika-modem6.img` = `450d8ebcde957246f38d9e0edad109e47aa86ea26d3fe20ecbcd25816f3362e4`
+  (`troika_modem=1`, mesma coisa + RSSI ASU → dBm/barras e RSRP se `flags & 8`): compilado, **sem teste**.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número

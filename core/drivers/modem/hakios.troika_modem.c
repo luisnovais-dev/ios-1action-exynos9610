@@ -530,33 +530,60 @@ signal_take(const uint8_t *d, uint32_t len, const char *when)
 	static int dumped;
 	int best = 0;
 
+	uint16_t flags;
+	int dbm = 0;
+
 	if (len < 6)
 		return;
+	flags = get16(d);
 	if (dumped < 3) {
 		dumped++;
-		sit_say("modem: signal %s: flags %#x len %u (decoding; raw follows)\n", when, get16(d), len);
+		sit_say("modem: signal %s: flags %#x len %u (decoding; raw follows)\n", when, flags, len);
 		hexdump("signal data", d, len > 64 ? 64 : len);
 	} else if (verbose) {
-		sit_say("modem: signal %s: flags %#x len %u\n", when, get16(d), len);
+		sit_say("modem: signal %s: flags %#x len %u\n", when, flags, len);
 	}
-	for (uint32_t off = 2; off + 4 <= len && off <= 110; off += 4) {
-		int32_t v = (int32_t)get32(d + off);
+	/* The probe of modem5: flags 0x1, len 62, data[2..5] = 12, data[6..9] = 99, data[58..61] = 40, the rest zero.
+	 * The adapter (ProtocolMiscSigStrengthAdapter) reads the first group at data+2 and data+6 for bit 0: RSSI in
+	 * ASU (0..31, 99 unknown) and the bit error rate. So dBm = -113 + 2 * ASU and the bars follow from it. */
+	if (flags & 0x0001) {
+		int32_t asu = (int32_t)get32(d + 2);
 
-		if (v >= -120 && v <= -40 && (best == 0 || v > best))
-			best = v;
+		if (asu >= 0 && asu <= 31)
+			dbm = -113 + 2 * asu;
+		else if (asu != 99)
+			sit_say("modem: signal %s: ASU %d out of range; ignored\n", when, asu);
 	}
-	if (best != 0) {
+	if (dbm == 0 && (flags & 0x0008)) {
+		/* LTE group: data[30..53] (signal strength, RSRP, RSRQ, RSSNR, CQI, ...); RSRP is the second word. */
+		int32_t f[6];
+
+		for (int i = 0; i < 6; i++)
+			f[i] = (int32_t)get32(d + 30 + 4 * i);
+		if (f[1] >= -140 && f[1] <= -40)
+			dbm = f[1];
+	}
+	if (dbm == 0) {
+		for (uint32_t off = 2; off + 4 <= len && off <= 110; off += 4) {
+			int32_t v = (int32_t)get32(d + off);
+
+			if (v >= -120 && v <= -40 && (best == 0 || v > best))
+				best = v;
+		}
+		dbm = best;
+	}
+	if (dbm != 0) {
 		int bars;
 
-		cellular_dbm = -best;
-		if (best >= -85) bars = 4;
-		else if (best >= -95) bars = 3;
-		else if (best >= -105) bars = 2;
+		cellular_dbm = -dbm;
+		if (dbm >= -85) bars = 4;
+		else if (dbm >= -95) bars = 3;
+		else if (dbm >= -105) bars = 2;
 		else bars = 1;
 		cellular_bars = bars;
-		sit_say("modem: signal %s: %d dBm, %d bars\n", when, best, bars);
+		sit_say("modem: signal %s: %d dBm, %d bars\n", when, dbm, bars);
 	} else if (verbose) {
-		sit_say("modem: signal %s: no negative dBm field in %u bytes\n", when, len);
+		sit_say("modem: signal %s: no usable field in %u bytes\n", when, len);
 	}
 }
 
