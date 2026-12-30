@@ -57,6 +57,10 @@ struct apple80211req {
 	user_addr_t req_data __attribute__((aligned(8)));
 };
 
+/* AirDrop/AWDL stub (boot-arg awdl_stub=1), implemented in drivers/wifi/hakios.wlan.cpp. */
+extern int HakiosAWDLStart(const char *name, const uint8_t *mac);
+extern void HakiosAWDLStop(void);
+
 /* (as far as they have come by: the names help reading the log) */
 static const char *
 type_name(int32_t type)
@@ -76,7 +80,12 @@ type_name(int32_t type)
 		{ 79, "STA_STATS" }, { 80, "ROAM_THRESH" }, { 85, "IE" }, { 86, "SCAN_REQ_MULTIPLE" }, { 87, "BTCOEX_MODE" },
 		{ 90, "SCANCACHE_CLEAR" }, { 94, "VIRTUAL_IF_CREATE" }, { 95, "VIRTUAL_IF_DELETE" }, { 103, "CURRENT_NETWORK" },
 		{ 106, "RSSI_BOUNDS" }, { 107, "ROAM" }, { 207, "CHANNELS_INFO" }, { 254, "HW_SUPPORTED_CHANNELS" },
-		{ 353, "NSS" },
+		{ 353, "NSS" }, { 96, "VIRTUAL_IF_ROLE" }, { 97, "VIRTUAL_IF_PARENT" }, { 117, "AWDL_SYNC_ENABLED" },
+		{ 120, "AWDL_PEER_SERVICE_REQUEST" }, { 129, "AWDL_SYNC_CHANNEL_SEQUENCE" }, { 148, "AWDL_STRATEGY" },
+		{ 163, "AWDL_SOCIAL_TIME_SLOTS" }, { 164, "AWDL_PEER_TRAFFIC_REGISTRATION" }, { 217, "AWDL_OPER_MODE" },
+		{ 223, "AWDL_STATISTICS" }, { 229, "AWDL_ADVERTISERS" }, { 244, "AWDL_PREFERRED_CHANNELS" },
+		{ 343, "AWDL_LOW_LATENCY_STATISTICS" }, { 364, "LOWLATENCY_STATISTICS" }, { 389, "USERSPACE_P2P_OPTIONS" },
+		{ 415, "POST_PRESENCE_DONE" }, { 503, "VIRTUAL_IF_STATE" },
 	};
 
 	for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
@@ -217,6 +226,10 @@ static int rssi_event = -1;                     /* (wifi_rssi_event=0 disables t
 static thread_call_t rssi_call;
 static bool rssi_running;
 
+/* AirDrop/AWDL stub (boot-arg awdl_stub=1): what awdl0's Apple80211 requests answer. */
+static uint32_t awdl_sync_flags, awdl_sync_enabled, awdl_strategy, awdl_strategy_param, awdl_oper_mode, awdl_social;
+static uint16_t awdl_preferred = 149, awdl_master = 149, awdl_secondary;
+
 /* ---- channels ---------------------------------------------------------------------------------------- */
 
 static unsigned
@@ -344,11 +357,100 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 
 /* ---- get ---------------------------------------------------------------------------------------------- */
 
+static bool
+is_awdl(const struct apple80211req *request)
+{
+	return strncmp(request->req_if_name, "awdl", 4) == 0;
+}
+
+/* The AirDrop/AWDL stub's Apple80211 GETs: enough for wifip2pd to see an AWDL interface. */
+static int
+get_awdl(struct apple80211req *request)
+{
+	uint32_t w[6] = { 0 };
+
+	switch (request->req_type) {
+	case 4: {
+		uint32_t ch[4] = { 1, 1, 44, 0x12 };   /* outer version, channel version, channel 44, 20 MHz + 5 GHz */
+
+		return give(request, ch, sizeof(ch));
+	}
+	case 9: {
+		static const uint8_t bssid[6] = { 0x00, 0x25, 0x00, 0xff, 0x94, 0x73 };
+
+		return give(request, bssid, sizeof(bssid));
+	}
+	case 12: {
+		static const uint8_t caps[12] = { 0x4c, 0x46, 0x0a, 0, 0x01, 0, 0, 0, 0, 0, 0, 0 };
+
+		return give(request, caps, sizeof(caps));
+	}
+	case 13:
+		w[0] = 1; w[1] = awdl_sync_enabled ? 4 : 0;
+		request->req_val = (int32_t)w[1];
+		return request->req_len >= 8 ? give(request, w, 8) : 0;
+	case 19:
+		w[0] = 1; w[1] = 1; w[2] = 1; w[3] = 0; w[4] = 0; w[5] = 0;
+		return give(request, w, sizeof(w));
+	case 43:
+	case 44: {
+		char name[256] = { 0 };
+
+		strlcpy(name, request->req_type == 43 ? "Hakios AWDL stub 1" : "SCSC S620 (AWDL stub)", sizeof(name));
+		return give(request, name, sizeof(name));
+	}
+	case 96:
+		w[0] = 1; w[1] = 6;                   /* APPLE80211 VIF role: AWDL */
+		request->req_val = 6;
+		return request->req_len >= 8 ? give(request, w, 8) : 0;
+	case 97: {
+		char parent[16] = { 0 };
+
+		strlcpy(parent, "en0", sizeof(parent));
+		return give(request, parent, sizeof(parent));
+	}
+	case 117:
+		w[0] = 1; w[1] = awdl_sync_flags; w[2] = awdl_sync_enabled;
+		return give(request, w, 12);
+	case 129: {
+		uint32_t seq[100];
+		uint8_t *sb = (uint8_t *)seq;
+
+		memset(seq, 0, sizeof(seq));
+		sb[0] = 1; sb[5] = 16; sb[6] = 3; sb[7] = 3; sb[9] = 0xff;
+		for (unsigned i = 0; i < 16; i++) {
+			seq[3 + i * 3] = 1; seq[4 + i * 3] = 44; seq[5 + i * 3] = 0x12;
+		}
+		seq[99] = awdl_strategy;
+		return give(request, seq, sizeof(seq));
+	}
+	case 148:
+		w[0] = 1; w[1] = awdl_strategy; w[2] = awdl_strategy_param; w[3] = 0; w[4] = 0; w[5] = 0;
+		return give(request, w, 24);
+	case 163:
+		w[0] = 1; w[1] = awdl_social;
+		return give(request, w, 8);
+	case 217:
+		w[0] = 1; w[1] = awdl_oper_mode;
+		request->req_val = (int32_t)awdl_oper_mode;
+		return request->req_len >= 8 ? give(request, w, 8) : 0;
+	case 244:
+		w[0] = 1; w[1] = (uint32_t)awdl_preferred | ((uint32_t)awdl_master << 16); w[2] = awdl_secondary;
+		return give(request, w, 12);
+	default:
+		return EOPNOTSUPP;
+	}
+}
+
 static int
 get(struct apple80211req *request)
 {
 	struct hakios_sta_state *state;
 	int error = 0;
+
+	if (is_awdl(request)) {
+		return get_awdl(request);
+	}
 
 	switch (request->req_type) {
 	case 43:
@@ -713,10 +815,173 @@ out:
 	return error;
 }
 
+/* The AirDrop/AWDL stub's Apple80211 SETs on awdl0: accept and keep the state wifip2pd sends. */
+static int
+set_awdl(const struct apple80211req *request, char *said, size_t said_size)
+{
+	uint32_t p[46];
+	int error;
+
+	memset(p, 0, sizeof(p));
+	if (request->req_data == 0) {
+		return EINVAL;
+	}
+	switch (request->req_type) {
+	case 117:                              /* AWDL_SYNC_ENABLED: version, flags, enabled */
+		if (request->req_len < 12 || (error = copyin(request->req_data, p, 12)) != 0) {
+			return request->req_len < 12 ? EINVAL : error;
+		}
+		if (p[0] != 1 || p[2] > 1) {
+			return EINVAL;
+		}
+		lck_mtx_lock(&apple80211_lock);
+		awdl_sync_flags = p[1];
+		awdl_sync_enabled = p[2];
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (awdl0 sync %s)", p[2] ? "on" : "off");
+		return 0;
+	case 148:                              /* AWDL_STRATEGY */
+		if (request->req_len < 12 || (error = copyin(request->req_data, p, 12)) != 0) {
+			return request->req_len < 12 ? EINVAL : error;
+		}
+		if (p[0] != 1) {
+			return EINVAL;
+		}
+		lck_mtx_lock(&apple80211_lock);
+		awdl_strategy = p[1];
+		awdl_strategy_param = p[2];
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (awdl0 strategy)");
+		return 0;
+	case 217:                              /* AWDL_OPER_MODE */
+		if (request->req_len < 8 || (error = copyin(request->req_data, p, 8)) != 0) {
+			return request->req_len < 8 ? EINVAL : error;
+		}
+		if (p[0] != 1) {
+			return EINVAL;
+		}
+		lck_mtx_lock(&apple80211_lock);
+		awdl_oper_mode = p[1];
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (awdl0 oper mode %u)", p[1]);
+		return 0;
+	case 163:                              /* AWDL_SOCIAL_TIME_SLOTS */
+		if (request->req_len < 8 || (error = copyin(request->req_data, p, 8)) != 0) {
+			return request->req_len < 8 ? EINVAL : error;
+		}
+		if (p[0] != 1 || (p[1] & 0xff) > 1) {
+			return EINVAL;
+		}
+		lck_mtx_lock(&apple80211_lock);
+		awdl_social = p[1] & 0xff;
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (awdl0 social slots %u)", p[1] & 0xff);
+		return 0;
+	case 244:                              /* AWDL_PREFERRED_CHANNELS */
+		if (request->req_len < 10 || (error = copyin(request->req_data, p, 10)) != 0) {
+			return request->req_len < 10 ? EINVAL : error;
+		}
+		if (p[0] != 1) {
+			return EINVAL;
+		}
+		lck_mtx_lock(&apple80211_lock);
+		awdl_preferred = (uint16_t)(p[1] & 0xffff);
+		awdl_master = (uint16_t)(p[1] >> 16);
+		awdl_secondary = (uint16_t)(p[2] & 0xffff);
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (awdl0 preferred channels)");
+		return 0;
+	case 389:                              /* USERSPACE_P2P_OPTIONS */
+		if (request->req_len < 16 || (error = copyin(request->req_data, p, 16)) != 0) {
+			return request->req_len < 16 ? EINVAL : error;
+		}
+		if (p[0] != 1) {
+			return EINVAL;
+		}
+		snprintf(said, said_size, " (awdl0 userspace p2p options)");
+		return 0;
+	case 164:                              /* AWDL_PEER_TRAFFIC_REGISTRATION */
+		if (request->req_len < 4 || (error = copyin(request->req_data, p, 4)) != 0) {
+			return request->req_len < 4 ? EINVAL : error;
+		}
+		if (p[0] != 1) {
+			return EINVAL;
+		}
+		snprintf(said, said_size, " (awdl0 traffic registration accepted)");
+		return 0;
+	case 415:                              /* POST_PRESENCE_DONE */
+		if (request->req_len < 12 || (error = copyin(request->req_data, p, 12)) != 0) {
+			return request->req_len < 12 ? EINVAL : error;
+		}
+		if (p[0] != 1) {
+			return EINVAL;
+		}
+		snprintf(said, said_size, " (awdl0 presence done)");
+		return 0;
+	default:
+		return EOPNOTSUPP;
+	}
+}
+
+static int
+set_vif(const struct apple80211req *request, char *said, size_t said_size)
+{
+	uint8_t payload[32] = { 0 };
+	size_t length = request->req_type == 94 ? 32 : 20;
+	uint32_t stub = 0;
+	int error;
+
+	if (!PE_parse_boot_argn("awdl_stub", &stub, sizeof(stub)) || stub == 0) {
+		return EOPNOTSUPP;
+	}
+	if (request->req_data == 0 || request->req_len < length) {
+		return EINVAL;
+	}
+	if ((error = copyin(request->req_data, payload, length)) != 0) {
+		return error;
+	}
+	if (request->req_type == 94) {
+		uint32_t unit = 0, role = 0;
+
+		memcpy(&unit, payload + 0, sizeof(unit));
+		memcpy(&role, payload + 12, sizeof(role));
+		if (role != 6) {                /* A80211_VIF_ROLE_AWDL */
+			snprintf(said, said_size, " (awdl0 stub: role %u refused)", role);
+			return EOPNOTSUPP;
+		}
+		if ((error = HakiosAWDLStart("awdl0", payload + 4)) != 0) {
+			snprintf(said, said_size, " (awdl0 stub: start error %d)", error);
+			return error;
+		}
+		memset(payload + 16, 0, 16);
+		strlcpy((char *)(payload + 16), "awdl0", 16);
+		if ((error = copyout(payload, request->req_data, length)) != 0) {
+			return error;
+		}
+		snprintf(said, said_size, " (awdl0 stub: unit %u made)", unit);
+		return 0;
+	}
+	if (request->req_type == 95) {
+		HakiosAWDLStop();
+		snprintf(said, said_size, " (awdl0 stub: deleted)");
+		return 0;
+	}
+	/* 503 VIRTUAL_IF_STATE: accepted; the stub has no radio state to change. */
+	snprintf(said, said_size, " (awdl0 stub: state accepted)");
+	return 0;
+}
+
 static int
 set(const struct apple80211req *request, char *said, size_t said_size)
 {
+	if (is_awdl(request) && request->req_type != 94 && request->req_type != 95 && request->req_type != 503) {
+		return set_awdl(request, said, said_size);
+	}
 	switch (request->req_type) {
+	case 94:
+	case 95:
+	case 503:
+		return set_vif(request, said, said_size);
 	case 20:
 		return set_join(request, said, said_size);
 	case 22:                                /* leave the network */
