@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.hakios.celld</string>
+	<!-- the troika modem's cellular data context published to configd as a network service, so that names resolve
+	     and iOS routes over cellular when nothing better is up (src/celld.c, adapted from Scion's scion-celld). It
+	     reads kern.hakios.cellular_data/_ip/_gateway/_dns/_mtu from drivers/modem/hakios.troika_modem.c. Without
+	     the modem in this boot (no troika_modem=) it exits 0 at once and is left; it is started again only if it
+	     fails. (No UserName: in this launchd's domain a job that asks for one exits 78 before it runs.) -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/redwood/bin/celld</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>StandardOutPath</key>
+	<string>/dev/console</string>
+	<key>StandardErrorPath</key>
+	<string>/dev/console</string>
+</dict>
+</plist>

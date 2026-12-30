@@ -390,6 +390,14 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		# CoreTelephony in the SDK (or if it does not compile) the rest of the image is built as before.
 		$DYN -fobjc-arc -framework Foundation -framework CoreTelephony -o obj/telephonyd src/telephonyd.m || \
 			echo "build.sh: telephonyd was not built (no CoreTelephony in the SDK?), and its job is left out"
+		# the troika modem's cellular data context as an iOS network service (src/celld.c, com.hakios.celld.plist,
+		# adapted from Scion's scion-celld): it reads kern.hakios.cellular_* and publishes the context in configd's
+		# dynamic store (SystemConfiguration's SCDynamicStore: linked with that framework too, as net_test is). It is
+		# optional: without CoreFoundation/SystemConfiguration in the SDK (or if it does not compile) the rest of the
+		# image is built as before, and the job is left out.
+		rm -f obj/celld
+		$DYN -framework CoreFoundation -framework SystemConfiguration -o obj/celld src/celld.c || \
+			echo "build.sh: celld was not built (no CoreFoundation/SystemConfiguration in the SDK?), and its job is left out"
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
 		$DYN -framework CoreFoundation -framework IOKit -lsqlite3 -o obj/battery_test src/battery_test.c &&
 			{ ${LDID:-ldid} -Ssrc/battery_test.entitlements obj/battery_test 2>/dev/null ||
@@ -553,6 +561,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -f obj/camera_avtest ] && cp obj/camera_avtest root/bin/
 	[ -f obj/record_test ] && cp obj/record_test root/bin/
 	[ -f obj/telephonyd ] && cp obj/telephonyd root/bin/
+	[ -f obj/celld ] && cp obj/celld root/bin/
 	# The same binary as the application below, under /redwood/bin, for its --layer mode:
 	# a CAMetalLayer with no window and no UIKit, driven once. That mode cannot say whether
 	# a frame reaches the panel, and it answers the two questions that come before it -- does
@@ -721,6 +730,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	# CoreTelephony's server, saying "no SIM" (or one subscription: src/telephonyd.m, docs/telephonyd.md).
 	# Only with its program, as on Scion: the job of a program that is not there only makes xpcproxy fail.
 	[ ! -f root/bin/telephonyd ] || cp com.hakios.telephonyd.plist root/LaunchDaemons/
+	# the troika modem's cellular data service in configd (src/celld.c, com.hakios.celld.plist): only with its
+	# program, as with telephonyd, so that a missing celld does not leave a job that only makes xpcproxy fail.
+	[ ! -f root/bin/celld ] || cp com.hakios.celld.plist root/LaunchDaemons/
 	VOLUME=""
 	[ -n "$FLASHBOOT" ] && [ -f $DARWIN/rootfs.slt ] && VOLUME="--root-volume $DARWIN/rootfs.slt"
 	[ -n "$DARWIN_JOBS" ] && OSLOG=${OSLOG-com.apple.backboardd} ./mkjobs.py ${REST:+--rest} $VOLUME $DARWIN/rootfs root/LaunchDaemons $DARWIN_JOBS

@@ -54,6 +54,7 @@ extern uint64_t gic_v3_spi_count(uint32_t intid);
  * travel as the payload of the RAW PDP channels 1..10. */
 extern void hakios_troika_cell_attach(void);
 extern void hakios_troika_cell_receive(const uint8_t *packet, size_t length);
+extern void hakios_troika_cell_drain(void);
 extern void hakios_troika_cell_session(bool up, uint32_t address, uint32_t mask, uint32_t gateway, uint32_t dns1,
     uint32_t dns2, uint32_t mtu);
 
@@ -1566,6 +1567,8 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 	uint32_t polls = 0;
 	for (;;) {
 		engine_wait_ms(10);
+		/* pdp_ip0's waiting packets (hakios.troika_cell.c): each one goes to the CP on the RAW PDP channel. */
+		hakios_troika_cell_drain();
 		if (waited_ms >= 5000) {
 			waited_ms = 0;
 			sit_poll();

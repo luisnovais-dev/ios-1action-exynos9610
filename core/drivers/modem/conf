@@ -18,6 +18,7 @@ driver MODEM
 driver TROIKA_MODEM
 	file    bsd/dev/hakios.troika_modem.c
 	file    bsd/dev/hakios.troika_cell.c
+	file    bsd/dev/hakios.cell_pdp.c
 	requires TROIKA_PM UFS
 	default n
 	help    the Motorola One Action's modem (troika_modem=1): CP stage 2/3 through TROIKA_PM, the legacy 4 MB
