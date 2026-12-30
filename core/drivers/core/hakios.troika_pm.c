@@ -18,7 +18,7 @@
  * troika_pm=8  what the ABL left in the CP's memory: reads one page at TOC, BOOT, MAIN, NV_NORM, NV_PROT and
  *              VSS's offsets, counts nonzero words and logs only the first words; no writes, no SMC.
  * troika_pm=9  the CP's image (stage 2): reads BOOT/MAIN/VSS from modem_b (read only), copies them into the CP's
- *              memory, fills NV_NORM/NV_PROT with zeros, powers the CP's domain and asks the secure
+ *              memory, loads NV_NORM/NV_PROT from the EFS nv_normal.bin/nv_protected.bin (read only), powers the CP's domain and asks the secure
  *              world (SMC 0x82000700, mode 0) to check BOOT+MAIN; the CP is NOT started (no AP2CP_CFG).
  * troika_pm=10 stage 2, then starts the CP: writes 1 to AP2CP_CFG, waits for the CP's PHONE_START (0xC8 in the
  *              mailbox's word 1), initialises the 4 MB IPC map (magic 0xAA/access 1) and replies INIT_END (0xC2).
@@ -49,6 +49,8 @@ int hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4]);
 extern void hakios_acpm_troika_fvp(void);
 extern int hakios_acpm_fvp_attached(void);
 extern int hakios_ufs_read_partition(const char *name, uint64_t offset, uint8_t *dst, uint64_t len, uint64_t *bytes);
+extern int hakios_partition_file(const char *partition, const char *mount, const char *path, uint64_t max,
+    const uint8_t **data, uint64_t *size);
 extern void IOSleep(unsigned int milliseconds);
 static int say(const char *format, ...) __printflike(1, 2);
 #define FVP_ATTACH      (1u << 25 | 2u << 26)   /* the firmware's "attach plugin 2" */
@@ -316,6 +318,34 @@ cp_copy_entry(const char *what, uint32_t part_off, vm_offset_t mem, uint32_t mem
 	say("cp: stage 2: %s %u bytes -> CP +%#x; CRC %#x, TOC %#x: %s\n", what, size, mem_off, crc, expected,
 	    crc == expected ? "SAME" : "DIFFERENT");
 	return crc == expected ? 0 : -1;
+}
+
+/* NV_NORM/NV_PROT of the CP: Android's nv_normal.bin / nv_protected.bin from the EFS ext4 partition, read only
+ * through hakios_partition_file() (hakios.ext4.c; nothing written). The content goes straight into the CP's RAM
+ * and is never logged: only the size and a CRC. If the file cannot be read, leaves the region zeroed as before. */
+static int
+cp_load_nv(vm_offset_t mem, uint32_t mem_off, uint32_t size, const char *path)
+{
+	static const char *const parts[] = { "efs", "EFS" };
+	const uint8_t *data = NULL;
+	uint64_t got = 0;
+	int err = 0;
+
+	for (uint32_t i = 0; i < 2 && data == NULL; i++)
+		err = hakios_partition_file(parts[i], "/efs", path, size, &data, &got);
+	if (data == NULL || got != size) {
+		say("cp: stage 2: %s from EFS not read (err %d, %llu bytes); leaving NV zeroed\n", path, err,
+		    (unsigned long long)got);
+		for (uint32_t k = 0; k < size; k++)
+			*(volatile uint8_t *)(mem + mem_off + k) = 0;
+		return -1;
+	}
+	for (uint32_t k = 0; k < size; k++)
+		*(volatile uint8_t *)(mem + mem_off + k) = data[k];
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("cp: stage 2: %s %llu bytes from EFS -> CP +%#x; CRC %#x (read only, content not logged)\n", path,
+	    (unsigned long long)got, mem_off, cp_crc32((uint8_t *)(mem + mem_off), size));
+	return 0;
 }
 
 /* Hex string for up to 16 bytes: dst needs 33 bytes. */
@@ -826,16 +856,10 @@ cp_stage2_thread(void *arg, __unused wait_result_t wr)
 	if (cp_copy_entry("VSS", cp_toc_off[iv], mem, cp_toc_addr[iv] - CP_BASE, cp_toc_size[iv],
 	    cp_toc_size[iv], cp_toc_crc[iv]) != 0)
 		return;
-	if (inorm >= 0) {
-		for (uint32_t k = 0; k < cp_toc_size[inorm]; k++)
-			*(volatile uint8_t *)(mem + (cp_toc_addr[inorm] - CP_BASE) + k) = 0;
-		say("cp: stage 2: NV_NORM (%u bytes) zeroed\n", cp_toc_size[inorm]);
-	}
-	if (iprot >= 0) {
-		for (uint32_t k = 0; k < cp_toc_size[iprot]; k++)
-			*(volatile uint8_t *)(mem + (cp_toc_addr[iprot] - CP_BASE) + k) = 0;
-		say("cp: stage 2: NV_PROT (%u bytes) zeroed\n", cp_toc_size[iprot]);
-	}
+	if (inorm >= 0)
+		cp_load_nv(mem, cp_toc_addr[inorm] - CP_BASE, cp_toc_size[inorm], "/nv_normal.bin");
+	if (iprot >= 0)
+		cp_load_nv(mem, cp_toc_addr[iprot] - CP_BASE, cp_toc_size[iprot], "/nv_protected.bin");
 	__asm__ volatile ("dsb sy" ::: "memory");
 	cp_smc(CP_SSS_CLK, 0, 0, 0);
 	ans = (uint32_t)cp_smc(CP_SMC, CP_MEM_PA, cp_toc_size[ib], cp_toc_size[im]);

@@ -531,8 +531,27 @@ Para dados, o `libsitril.so` tem os builders: `SIT_SET_INITIAL_ATTACH_APN` (`0x0
 `SIT_SETUP_DATA_CALL` (`0x0600`, 228 B), `SIT_GET_DATA_CALL_LIST` (`0x0602`), `SIT_SET_DATA_CALL` (`0x0618`),
 `SIT_DEACT_DATA_CALL` (`0x0601`); os layouts estão no `libsamsung-ipc` LTE (`include/gprs.h`) e nos builders.
 
+**Decodificação do registro e do SIM (offline, `cp3l`/`cp3m`/`cp3n`):** os adapters do `libsitril.so`
+(`ProtocolNetVoiceRegStateAdapter`, `ProtocolNetDataRegStateAdapter`) leem do payload (após os 12 B do RCM):
+estado em `data[0]`, causa em `data[1]`, RAT em `data[2]` (voz) / `data[3]` (dados), LAC/TAC `u16` em
+`data[3..4]` (voz) / `data[4..5]` (dados), cell id `u32` em `data[7..10]` / `data[8..11]`, PSC em `data[11]` /
+`data[12]`. Visto no `cp3n`: voz `state=3` (RIL `REG_DENIED`), PS `state=0` (não registrado), RAT 3 (UMTS),
+TAC/LAC `0x75e1`, cell id `0x00ab2dba`, PSC `0x54`, causa 0; operador `72405`. O SIM (`GET_SIM_STATUS`, 142 B)
+tem `count=1` aplicação e, pelo `ProtocolSimStatusAdapter` (`payload[72..77]`): PIN1 state `3` (desabilitado),
+PIN2 state `1`, contadores `3/10` — o SIM **não** está bloqueado por PIN. Hipótese para o `REG_DENIED`: a etapa
+2 zerava `NV_NORM`/`NV_PROT` e o CP fica sem IMEI/calibração/NV; sem NV o registro pode ser recusado.
+
+**NV do EFS (nova etapa 2, `cp3p`):** o `efs.img` tem `nv_normal.bin` e `nv_protected.bin` de `0x80000` bytes
+cada (os tamanhos do `NV_NORM`/`NV_PROT` do TOC). O estágio 2 passou a ler esses dois arquivos do EFS via
+`hakios_partition_file("efs", "/efs", ...)` (`hakios.ext4.c`, somente leitura, nada gravado) e copiá-los para a
+RAM do CP; o log mostra só tamanho e CRC, nunca o conteúdo. Os `.md5` do EFS não foram usados. Se a leitura
+falhar, a região fica zerada como antes. Imagem `cp3p` (compilada, **sem teste**):
+`ecd79d6c3eaa6792429f3b238dfe3b199fda3d977128087422d1d246f35b34f0`; o log dirá se o EFS foi lido e se o
+registro muda de `state=3`.
+
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
-etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.
+etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número
+(a leitura dos dois NV do EFS é somente leitura, para a RAM do CP, e só tamanho/CRC vão para o log).
 
 O MAIN começa em `0x40010000` com vetores (`ldr pc, [pc, #0x7c]`) e uma tabela em `+0x80`; o código é grande
 (44 MB) e não foi analisado a fundo. O pacote do Android manda `INIT_START`/`PIF_INIT_DONE` só **depois** de o
