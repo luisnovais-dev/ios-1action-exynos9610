@@ -7,6 +7,7 @@
 # The first line that matches a path decides. A file that no line explains fails the check.
 
 # --- built from this repository -----------------------------------------------------------------------
+open     userland/src/installer/*/*.strings          plain-text (UTF-8 key="value") localization of this fork's own IPA Installer (MIT, from userland/src/installer); not Apple binary .strings
 open     prebuilt/hakios-kernel                   the kernel, built from Apple's open xnu-8796.121.2 plus xnu/hakios.patch and xnu/files: APSL-2.0, corresponding source here and at Apple
 open     prebuilt/loader.efi                      the boot loader, built from xnuloader/loader.c: MIT
 open     prebuilt/userland/*                      our programs and libraries, built from userland/src: MIT
