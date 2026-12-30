@@ -100,3 +100,18 @@ scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
 usb> return
 usb: ending the run: the loader will restart the phone
 --- loader_return() from 0xfffffff00744461c, unslid 0xfffffff00744461c ---
+
+# BR/EDR e resumo do scan (linhas selecionadas)
+scsc-bt: iOS TX unit 2 HCI 0x401 len 8 errno 0
+scsc-bt: iOS RX unit 2 event 0xf HCI 0x401 status 0
+[   73.865103]: scsc-bt: iOS TX unit 2 HCI 0x401 len 8 errno 0
+[   73.870114]: scsc-bt: iOS RX unit 2 event 0xf HCI 0x401 status 0
+scsc-bt: iOS TX unit 2 HCI 0x402 len 3 errno 0
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x402 status 0
+scsc-bt: iOS TX unit 2 HCI 0x405 len 16 errno 0
+scsc-bt: iOS RX unit 2 event 0xf HCI 0x405 status 0
+2026-12-30 00:30:49.583038-0300 bluetoothd[174:1658] [Server.LE.Scan] Scanning stopped successfully.  97 Advertising Events, 0 dropped pkts
+scsc-bt: iOS TX unit 2 HCI 0x40f len 7 errno 0
+scsc-bt: iOS RX unit 2 event 0xf HCI 0x40f status 0
+scsc-bt: iOS TX unit 2 HCI 0x41b len 5 errno 0
+scsc-bt: iOS RX unit 2 event 0xf HCI 0x41b status 0

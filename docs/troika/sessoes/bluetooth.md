@@ -110,8 +110,10 @@ demais da v24; `fastboot boot` pela RAM em janela de fastboot, leitor único per
 - **`0x200b` status 0** duas vezes — `07 01 40 00 30 00 00 00` (ativa) e `07 00 09 06 30 00 00 00` (passiva) — e
   **`0x200c` status 0** (enable/disable). O `bluetoothd` registrou `Discovery scans enabled active ...`,
   `Scanning started successfully`, `Bluetooth scan completed` e iniciou uma segunda varredura passiva.
-- **Conexão ACL:** `Device connected connectCfmCb status 0` e `ACL connected aclConnectCfm ... status 0 incoming 0`
-  (nome do outro aparelho omitido).
+- **Conexão ACL e BR/EDR:** `Device connected connectCfmCb status 0` e `ACL connected aclConnectCfm ... status 0
+  incoming 0` (nome do outro aparelho omitido); `0x0401` (Inquiry), `0x0402` (Inquiry Cancel), `0x0405` (Create
+  Connection), `0x040f` e `0x041b` com status 0; o scan LE terminou com `Scanning stopped successfully. 97 Advertising
+  Events, 0 dropped pkts`.
 - **Sem exit do daemon** nessa janela; `usb> return` → `usb: ending the run`, e o aparelho voltou ao fastboot sem
   panic.
 - **Histórico das tentativas:** 00:10:09 (serial disputada, sem H4 confiável); 00:26:38 (leitor único, mas o `return`

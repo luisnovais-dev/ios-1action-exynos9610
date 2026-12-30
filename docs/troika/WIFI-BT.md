@@ -822,7 +822,9 @@ demais argumentos da v24; `fastboot boot` pela RAM, em janela de fastboot com le
   `Discovery scans enabled active ...`, `Scanning started successfully`, `Bluetooth scan completed` e uma segunda
   varredura passiva (`Scanning started successfully`).
 - **Conexão:** `Device connected connectCfmCb status 0` e `ACL connected aclConnectCfm ... status 0 incoming 0`
-  (nome do outro aparelho omitido).
+  (nome do outro aparelho omitido). O BR/EDR também funcionou: `0x0401` (Inquiry), `0x0402` (Inquiry Cancel),
+  `0x0405` (Create Connection), `0x040f` e `0x041b` (Read Remote Supported Features) com status 0; o scan LE terminou
+  com `Scanning stopped successfully. 97 Advertising Events, 0 dropped pkts`.
 - **Encerramento:** nenhum `exited due to exit(1)` do pid 174 nessa janela; `usb> return` levou a `usb: ending the run`
   e o aparelho voltou ao fastboot sem panic.
 - **Ainda não testado:** pareamento/discoverabilidade pela UI dos Ajustes, áudio, ciclos de reconexão/reinício e
