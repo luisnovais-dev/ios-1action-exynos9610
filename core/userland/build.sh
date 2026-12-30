@@ -41,6 +41,9 @@
 #                                   vendored ADI module in vendor/apple-auth): answers AuthKit's Anisette
 #                                   provisioning in-process instead of over XPC to the real akd/adid
 #                                   (docs/troika/FAIRPLAY-APPSTORE.md)
+#                      FPDEC=1      builds the offline FairPlay helper fpdec (src/fpdec.cpp) over the vendored
+#                                   MIT engine (vendor/iosstore-fairplay) into root/bin/fpdec; loopback only
+#                                   (127.0.0.1:6968), never started by init automatically
 #                                   loading. devices/starlte/BLUETOOTH.md, "iOS"
 #                      EXTRA="..."  more programs for /redwood/bin (files on this machine): one-off
 #                                   diagnostics, which a file given as RC_JOBS can then run
@@ -395,6 +398,14 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		$DYN -framework CoreFoundation -framework CoreGraphics -framework ImageIO -o obj/snap_test src/snap_test.c
 		$DYN -framework CoreFoundation -framework CoreGraphics -framework CoreText -o obj/font_test src/font_test.c
 		$DYN -fobjc-arc -framework Foundation -framework SystemConfiguration -o obj/net_test src/net_test.m
+		# the offline FairPlay helper (FPDEC=1): loopback 127.0.0.1:6968 over the vendored MIT engine; not a
+		# replacement for fairplayd.H2 and never auto-started by init (src/fpdec.cpp)
+		if [ -n "$FPDEC" ]; then
+			VENDOR_FP=../vendor/iosstore-fairplay/app/src/main/cpp
+			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 \
+				-I"$VENDOR_FP" -Isrc -o obj/fpdec src/fpdec.cpp \
+				$(find $VENDOR_FP/fairplay $VENDOR_FP/fairplay/current $VENDOR_FP/core -name '*.cpp' | sort) -lz
+		fi
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
 		$DYN -framework CoreFoundation -framework IOKit -lsqlite3 -o obj/battery_test src/battery_test.c &&
 			{ ${LDID:-ldid} -Ssrc/battery_test.entitlements obj/battery_test 2>/dev/null ||
@@ -546,6 +557,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -f obj/thermald ] && cp obj/thermald root/bin/
 	[ -f obj/cputop ] && cp obj/cputop root/bin/
 	[ -f obj/poster_retry ] && cp obj/poster_retry root/bin/
+	[ -n "$FPDEC" ] && [ -f obj/fpdec ] && cp obj/fpdec root/bin/fpdec   # loopback-only helper, FPDEC=1
 	[ -f obj/cow_test ] && cp obj/cow_test root/bin/
 	[ -f obj/cg_test ] && cp obj/cg_test root/bin/
 	[ -f obj/metal_dev ] && cp obj/metal_dev root/bin/

@@ -755,3 +755,48 @@ londek/ipadecrypt (MIT; helpers GPL), EthanArbuckle/fairplay-decrypt (GPL-3.0, n
 kernel_motorola_exynos9610 (GPL-2.0, leitura), apple-auth/apple-auth (MIT, já vendorizado). O motor MIT da
 iOSStore entra com `LICENSE` e aviso de créditos preservados em `core/userland/vendor/iosstore-fairplay/` e
 `SOURCES.md`.
+
+## Primeira implementação da P4: `fpdec` e o motor vendorizado (2026-12-29, noite)
+
+**O que entrou (só código e teste de host; nada disso rodou no aparelho):**
+
+- `core/userland/vendor/iosstore-fairplay/` — motor FairPlay offline da iOSStore pin `9883225` (MIT), com
+  `LICENSE`, `THIRD_PARTY_NOTICES.md`, vetores públicos de teste e README próprio. Contém `core/`,
+  `fairplay/` e `fairplay/current/` e os testes de host. **Não contém** Unicorn, CURL, o minter GPL, o
+  `fpauth-cli` Rust nem binário da Apple. Única adaptação de compatibilidade: `core/plist.cpp` usa
+  `strtod_l` em locale C sob `__IPHONE_OS_VERSION_MIN_REQUIRED < 260000`, porque `std::from_chars` de ponto
+  flutuante só existe a partir do iOS 26 (resto do motor intocado).
+- `core/userland/src/fpdec.cpp` — helper de loopback `127.0.0.1:6968` (não é substituto do `fairplayd.H2`
+  da Apple; é o serviço lateral que os hooks de instalação consultarão). CLI e HTTP:
+  `status`, `import FILE` (aceita `.fpauth` `IPATFPA1` ou credencial de 16 bytes), `decrypt IN OUT`
+  (o IPA de entrada nunca é alterado; o motor escreve em arquivo novo e confere `LC_CODE_SIGNATURE`
+  antes/depois), `erase`, `serve --port N` (só `127.0.0.1`). O estado fica em `<state>/fairplay/` (0700/0600);
+  a chave nunca é impressa nem logada.
+- `core/userland/build.sh`: opção nova `FPDEC=1`, que compila `fpdec` contra o SDK e copia para
+  `/redwood/bin/fpdec`; **não** é iniciado automaticamente pelo `init`.
+- `core/tools/fairplay-engine-test.sh` — compila o motor no host e roda os 65 testes de FairPlay.
+- `core/tools/fairplay-fpdec-host-test.{sh,cpp}` — compila `fpdec` + motor no host e testa: import de
+  `.fpauth` sintético (`IPATFPA1` de 2 bancos), `status` antes/depois, `decrypt` de um IPA sintético com
+  `plaintext_verified=true` e imagem decriptada (`cryptid=0`), IPA de entrada inalterado, credencial de 16 B,
+  `erase`, rejeição de tamanho errado e a superfície HTTP loopback (`status`/`import`/`erase`/404).
+
+**Provado no host (Mac, 2026-12-29):**
+
+| Teste | Resultado |
+|---|---|
+| `sh core/tools/fairplay-engine-test.sh` | **65 passed, 0 failed** (os E2E com IPA real ficam `skipped: FairPlay sample not present`: não há credencial nem IPA real aqui) |
+| `sh core/tools/fairplay-fpdec-host-test.sh` | **3 passed, 0 failed** (roundtrip com `.fpauth` sintético, credencial de 16 B, HTTP loopback) |
+| Compilação dos 43 `.cpp` do motor para `arm64-apple-ios16.5` | 43/43 só compilam |
+| Linkagem do `fpdec` para `arm64-apple-ios16.5` | linka (Mach-O arm64), **só compilado** |
+
+**Não provado / limites honestos:** nenhuma credencial real (nem `.fpauth` do M1 nem credencial de iPhone)
+foi usada; o `fpdec` nunca rodou no aparelho; não há ainda os hooks em `appstored`/`installd` que redirecionam
+um download real para o `fpdec`; o `fairplayd.H2` de 16.5 continua saindo com `exit(0)` e **não** foi
+substituído; o IPA sintético é o dos vetores públicos do motor, não um app real da App Store. O `.fpauth`
+exportado pelo mantenedor continua **fora do git, desta máquina e desta conversa** — nada dele foi lido,
+listado ou copiado.
+
+**Relação com as fases:** isto é a peça de P4 (autorização importada + work key + decrypt offline) no host;
+P4/Y dependem de P3 (login real) para o fluxo vivo. P0–P3 continuam como na investigação: catálogo Anisette depende
+de o caminho de dados do Wi-Fi funcionar (hoje bloqueado no TX 802.11); e o `sapd`/Mescal, login e hooks de
+sign-in/sign-out seguem como trabalho de dispositivo.
