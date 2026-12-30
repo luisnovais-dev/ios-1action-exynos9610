@@ -327,6 +327,8 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   `Type=IEEE80211`; com um estado falso de router e DNS, os valores do estado foram usados no `State` e `Setup`.
   O harness foi local (não fica no repositório).
 - Imagem local `xnu-troika-wifi-v19.img` (SHA-256 `ab6a9392…`), com `root-wifi-v7.apfs` (novo `net_test`).
+- Variante pronta para o teste A/B de HT: `xnu-troika-wifi-v19-noht.img` (SHA-256 `cea012d7…`), a mesma v19 com
+  `scsc_noht=1` nos boot-args (associa sem HT). Se o TX falhar na v19 normal, testar esta sem remontar imagem.
 
 ## O que ainda falta para cada passo
 
