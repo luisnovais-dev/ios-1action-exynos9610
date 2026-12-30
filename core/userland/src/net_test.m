@@ -302,10 +302,11 @@ wifi_publish(NSString *service)
 		}
 		/*
 		 * The service we publish may be the seeded Setup one, whose UUID is not the dynamic service configd
-		 * uses for the DHCP lease; the lease's DNS servers then live under PrimaryService instead. Try our
-		 * own service first, then configd's primary, before falling back to the router.
+		 * uses for the DHCP lease; the lease's DNS servers then live under PrimaryService instead. Prefer
+		 * configd's live primary when it is another service (our own published copy could be stale after a
+		 * DHCP renewal), then our service, before falling back to the router.
 		 */
-		NSArray *candidates = primary.length != 0 && ![primary isEqual:sid] ? @[ sid, primary ] : @[ sid ];
+		NSArray *candidates = primary.length != 0 && ![primary isEqual:sid] ? @[ primary, sid ] : @[ sid ];
 
 		for (NSString *candidate in candidates) {
 			known = CFBridgingRelease(SCDynamicStoreCopyValue(store, (__bridge CFStringRef)[NSString
