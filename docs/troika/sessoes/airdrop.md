@@ -8,12 +8,14 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-30)
 
-**Estado em 2026-12-30 02:46:** Wi-Fi (v29) e Bluetooth (bt7) validados no boot; o bridge SCSC ganhou os ganchos LE
+**Estado em 2026-12-30 03:00:** Wi-Fi (v29) e Bluetooth (bt7) validados no boot; o bridge SCSC ganhou os ganchos LE
 do AirDrop (bt8–bt11). A UI do AirDrop já foi aberta no aparelho (Ajustes → General → AirDrop), mas o modo "Todos"
 ainda não foi ativado: o teste de UI esbarrou no auto-lock de 30 s. A bt11 testou os hooks (`bt_airdrop=2`) no boot,
-porém sem AirDrop ligado; a bt12 (diagnóstico, ainda não testada) registra os comandos HCI de advertising/scan do host
-para saber se o iOS 16.5 usa o caminho legado (`0x2005`–`0x200a`) ou o estendido (`0x2035`–`0x2039`) quando
-"Everyone for 10 Minutes" for realmente selecionado. O estudo de viabilidade do AWDL está abaixo; nada de AWDL foi
+porém sem AirDrop ligado; a bt12 (diagnóstico) registra os comandos HCI de advertising/scan do host para saber se o
+iOS 16.5 usa o caminho legado (`0x2005`–`0x200a`) ou o estendido (`0x2035`–`0x2039`) quando "Everyone for 10 Minutes"
+for realmente selecionado. A bt13 (local, ainda não testada) junta o kernel da bt12 a um ramdisk novo
+(`root-wifi-bt4.apfs`: `root-wifi-v14` + Bluetooth da bt3 + job `com.apple.wifip2pd`), porque o `wifid` pedia
+`com.apple.wifip2pd` e o job estava fora do ramdisk. O estudo de viabilidade do AWDL está abaixo; nada de AWDL foi
 implementado nem testado.
 
 ## Ganchos encontrados (2026-12-29, leitura; nada testado)
@@ -120,6 +122,16 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   primeiros 400 comandos do host nas faixas `0x2005`–`0x200a`, `0x2035`–`0x2042` e `0xfe29`, com dump dos dados em
   `0x2008`/`0x2037` (o trace genérico `iOS TX` para em 700 comandos). O roteiro automático agora toca "Everyone" logo
   após abrir a tela, antes do auto-lock. A imagem é local e ainda não foi testada no aparelho.
+- **`com.apple.wifip2pd` faltando no ramdisk (2026-12-30):** no log da bt11 o `wifid` pede `com.apple.wifip2pd` ao
+  `launchd` e recebe `failed lookup ... No such process` dez vezes. O system image tem `/usr/libexec/wifip2pd` e o
+  plist stock, mas o `/LaunchDaemons` do ramdisk não tem `com.apple.wifip2pd.plist`: o `mkjobs.py` filtra os jobs
+  pelo `DENY` (que contém `wifi`) e só aceita os nomeados em `DARWIN_JOBS`, como `com.apple.wifid`. O `build.sh`
+  ganhou `WIFIP2PD=1` para incluir o job. O ramdisk local `root-wifi-bt4.apfs` foi feito extraindo o
+  `root-wifi-v14.apfs` e mesclando os arquivos do Bluetooth da `root-wifi-v8-bt3.apfs` (plist verboso do
+  `bluetoothd`, `libhakios.bluetool.dylib`, `etc/bluetool/*`, `fw/btmac.info` e a linha do `BlueTool` no
+  `etc/inject.conf`), mais o plist de `com.apple.wifip2pd` gerado pelo `mkjobs.py`. Validei por extração que o ramdisk
+  final confere com a árvore mesclada (sem arquivos a mais ou a menos). A imagem local `xnu-troika-wifi-bt13.img`
+  (SHA-256 `0f0d7d70…`, kernel da bt12 + `bt_airdrop=2` + esse ramdisk) foi compilada e ainda não testada no aparelho.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
@@ -169,11 +181,13 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
    AirDrop.
 2. **Provas mínimas no MX140:** testar action TX/RX, monitor VIF, data frames AWDL e coexistência (seção acima); se o
    firmware recusar ou não houver TSF, registrar o "não dá" com evidência.
-3. **`wifid`/`wifip2pd`:** entender o que falta para o `wifip2pd` abrir o user client da `awdl0` (interface com
+3. **`wifid`/`wifip2pd`:** a bt13 já leva o job `com.apple.wifip2pd` no ramdisk; ver se o `wifip2pd` sobe, o que
+   registra no console (esperado: reclamar de `awdl0`/AirLink ou encontrar o `en0`) e se o `wifid` para de receber
+   "No such process". Entender o que falta para o `wifip2pd` abrir o user client da `awdl0` (interface com
    `IO80211InterfaceRole = "AirLink"`, `CARD_CAPABILITIES` bit 32); testar `sharingd` e o bloqueio do Wallet
    (`inject_wifid.c`) num volume sem rede salva.
 4. **Bluetooth LE / AirDrop:** selecionar **Everyone for 10 Minutes** na UI sem deixar o aparelho bloquear e, com a
-   bt12, ver no log `HCI air` se o `bluetoothd`/`sharingd` usa advertising legado (`0x2005`–`0x200a`) ou estendido
+   bt13 (ou a bt12), ver no log `HCI air` se o `bluetoothd`/`sharingd` usa advertising legado (`0x2005`–`0x200a`) ou estendido
    (`0x2035`–`0x2039`), qual endereço (público/aleatório) e quais dados (31 bytes) são anunciados. Se usar estendido,
    validar a tradução legada e o encadeamento `0x2006`/`0x2008`/`0x200a` no MX140; se usar legado, confirmar que o
    advertising do AirDrop aparece sem tradução e testar a descoberta com outro aparelho Apple. O scan do `sharingd` já
