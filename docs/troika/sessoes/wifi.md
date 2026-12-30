@@ -74,7 +74,7 @@ pedidos e a última recusa, inclusive se 14/353 foram respondidos. Detalhes em
 Preparada a **v24** (`xnu-troika-wifi-v24.img`, SHA-256 `f4d48eca…`, `root-wifi-v10.apfs`): o `wifi_publish`
 passa a preferir o DNS do `PrimaryService` do configd ao nosso `sid` quando são serviços diferentes (evita usar um
 DNS antigo nosso depois de renew); harness de host com três cenários PASS. Kernel da v23. Só compila; falta testar
-no aparelho. Detalhes em [WIFI-BT.md](../WIFI-BT.md#v24-depois-da-v23-só-compila).
+no aparelho. Detalhes em [WIFI-BT.md](../WIFI-BT.md#décimo-primeiro-teste-v24-no-aparelho-2026-12-29).
 
 Preparada a **v25** (`xnu-troika-wifi-v25.img`, SHA-256 `fffa9d7a…`, `root-wifi-v11.apfs`): tira o resumo
 `apple80211` do `loader_return` (causava panic no `return`) e o põe no stop normal (`hakios_wifi_stop`); no

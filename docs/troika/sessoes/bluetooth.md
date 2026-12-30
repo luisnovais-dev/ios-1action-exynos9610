@@ -9,7 +9,9 @@ Regras comuns: [README.md](README.md).
 ## Onde está (2026-12-29)
 
 Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No iOS, o `bt2` já entrega o H4 ao
-`bluetoothd` e ao `BlueTool`, mas o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc`.
+`bluetoothd` e ao `BlueTool`, mas o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc`. A `bt4`
+(só compila) responde localmente o `0x2007` e os vendor commands OGF `0x3f`, seguindo o `ios-hyper`, onde o
+`0x2007` falhando faz o `bluetoothd` reiniciar.
 
 ### Preparado offline e testado no aparelho (2026-12-29)
 
@@ -47,11 +49,28 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
   Trecho anonimizado em
   [../logs/2026-12-29-bluetooth-bt1-bt2-ios.log](../logs/2026-12-29-bluetooth-bt1-bt2-ios.log).
 
+### bt3/bt4: diagnóstico e respostas locais (2026-12-29; só compila)
+
+- **bt3:** boot-args `bt_probe_scan=0` (pula o `bt_ble_probe()` no boot) e `scsc_bt_only=1` (com `scsc=8`, não
+  sobe a estação Wi-Fi), e root `root-wifi-v8-bt3.apfs` com `OS_ACTIVITY_DT_MODE=YES` no `bluetoothd` para o
+  `os_log` sair no console. Imagens `xnu-troika-wifi-bt3-noscan.img` (SHA-256 `2d87497a…`) e
+  `xnu-troika-wifi-bt3-btonly.img` (`b92b1b26…`), sem as respostas locais da bt4 (ficam como controle).
+- **bt4:** seguindo `drivers/board/bt_hci.h`/`bt_host.c` do `ios-hyper`, `bt_host_command()` responde localmente
+  `0x2007` (Command Complete, status 0, 0 dBm: o `bluetoothd` reinicia quando falha) e todos os vendor commands
+  OGF `0x3f` com os dados que os parsers leem (`0xfd1b` 64 bytes/first `0x51`; `0xfce2` 16 para sub `0x15`/`0x36`,
+  senão 9; `0xfe3b`/`0xfe47` 240 bytes; demais 9 bytes com first = 1º parâmetro). `bt_reply` foi de 8 para 256
+  bytes e o forjamento antigo de `0xfce2`/`0xfd1b` saiu. Imagens `xnu-troika-wifi-bt4.img` (SHA-256
+  `da444b90…`, normal), `xnu-troika-wifi-bt4-noscan.img` (`bae0dfef…`) e `xnu-troika-wifi-bt4-btonly.img`
+  (`22e792fa…`), com `root-wifi-v8-bt3.apfs`. Créditos e agradecimentos em
+  [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+
 ### Roteiro quando o aparelho estiver livre
 
 1. Conferir `fastboot devices`/slot e que nenhum processo lê `/dev/cu.usbmodem*`; um único leitor de serial.
-2. `fastboot boot imagens-troika/xnu-troika-wifi-bt2.img` (RAM; nunca `flash`) e guardar o log bruto em pasta
-   privada (`troika/wifi/` ou equivalente).
+2. `fastboot boot imagens-troika/xnu-troika-wifi-bt4.img` (RAM; nunca `flash`) — a bt2 com o kernel que
+   responde localmente `0x2007`/vendor commands; para isolar o `0x200b`, usar
+   `xnu-troika-wifi-bt4-noscan.img` (`bt_probe_scan=0`) ou `xnu-troika-wifi-bt4-btonly.img` (`scsc_bt_only=1`).
+   Guardar o log bruto em pasta privada (`troika/wifi/` ou equivalente).
 3. Conferir no serial: `scsc-bt: START_CFM`, `scsc-bt: the phone's Bluetooth address, from fw/btmac.info`,
    `HakiosBluetooth: ... local-mac-address` (sem publicar o MAC), `scsc-bt: iOS H4 ... published`,
    `scsc-bt: iOS H4 client connected`, execução dos scripts `D22AP.boot`/`D22AP.init` e `hci info`; ver se o
@@ -66,12 +85,13 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
   `drivers/wifi/hakios.scsc.c` registra o kernel control `com.apple.uart.bluetooth` e chama
   `HakiosBTNodeStart(address, 4000000)`; `drivers/bluetooth/hakios.bt_node.cpp` publica o serviço `bluetooth` com
   `local-mac-address` e `transport-speed`; `CONFIG_HAKIOS_BCM4361_BT=y` no troika compila esse caminho.
-  `scsc_bt_*` já trata comandos do host (`0x0c31`, `0x0c33`, `0x0c35`, `0x0c5a`/`0x0c5b`), forja completions de
-  vendor commands (`0xfce2`/`0xfd1b`), ajusta `LE Set Scan Enable` para o endereço público e faz ACL TX/RX com flow
-  control.
-- **O que falta**: o caminho já funciona até `bluetoothd`/H4 (veja o teste `bt2` acima); o bloqueio atual é o `status 0xc` em
-  `0x2007`/`LE Set Scan Parameters` (`0x200b`) e a saída `exit(1)` do `bluetoothd`. Ver
-  [WIFI-BT.md](../WIFI-BT.md).
+  `scsc_bt_*` já trata comandos do host (`0x0c31`, `0x0c33`, `0x0c35`, `0x0c5a`/`0x0c5b`), ajusta `LE Set Scan
+  Enable` para o endereço público, faz ACL TX/RX com flow control e, na bt4, responde localmente o `0x2007` e
+  todos os vendor commands OGF `0x3f` (`bt_host_command`; ver
+  [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29)).
+- **O que falta**: testar a bt4 no aparelho. O `0x2007` (que faz o `bluetoothd` reiniciar quando falha) e os
+  vendor commands (`0xfce9`/`0xfd48`/`0xfd47`/`0xfdd1` com `status 0x1`) já não vão ao firmware; falta ver se o
+  `bluetoothd` fica vivo, se o `0x200b` ainda recebe `status 0xc` e então Ajustes → Bluetooth (busca/pareamento).
 - **Ganchos de AirDrop/LE no `ios-hyper`**: `Documentation/bluetooth.md` (Qualcomm WCN) descreve `bt_quirks=0x40`
   (anúncios do AirDrop) e `0x80` (escuta), o mapeamento de `0xfe29` para LE Set Extended Scan Enable (`0x2042`) e a
   criação do advertising set antes do comando do `bluetoothd`. Não há prova de que o firmware/controlador SCSC S620
@@ -81,21 +101,23 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
 
 ## Próximos passos
 
-**Diagnóstico `bt3` (2026-12-29, só compila; ver `core/drivers/wifi/hakios.scsc.c`):** duas imagens locais para
-isolar o `0x200b` status `0xc` — `xnu-troika-wifi-bt3-noscan.img` (SHA-256 `2d87497a…`, boot-arg
-`bt_probe_scan=0`, pula o scan BLE do probe) e `xnu-troika-wifi-bt3-btonly.img` (SHA-256 `b92b1b26…`, boot-arg
-`scsc_bt_only=1`, não sobe a estação Wi-Fi). Ambas usam `root-wifi-v8-bt3.apfs` (bt2 + `OS_ACTIVITY_DT_MODE=YES`
-no `bluetoothd` para log verboso). Interpretação: `noscan` OK → estado deixado pelo probe; `btonly` OK e
-`noscan` falhando → coexistência/Wi-Fi; ambos falhando → ler o log do `bluetoothd` e testar os parâmetros do
-`0x200b` (60/30 ms) e o `0x2007`.
+**bt4 (2026-12-29, só compila):** o `ios-hyper` (`drivers/board/bt_hci.h`/`bt_host.c`) mostrou que o `0x2007` faz o
+`bluetoothd` reiniciar quando falha e que os vendor commands OGF `0x3f` precisam ser respondidos localmente com o
+que os parsers leem. A bt4 faz isso em `bt_host_command()` e mantém as sondas `bt_probe_scan=0`/`scsc_bt_only=1`.
+Imagens: `xnu-troika-wifi-bt4.img` (SHA-256 `da444b90…`, normal), `xnu-troika-wifi-bt4-noscan.img`
+(`bae0dfef…`) e `xnu-troika-wifi-bt4-btonly.img` (`22e792fa…`), com `root-wifi-v8-bt3.apfs`
+(`OS_ACTIVITY_DT_MODE=YES` no `bluetoothd`). As bt3 (`2d87497a…`/`b92b1b26…`) ficam como controle sem as
+respostas locais. Créditos e agradecimentos em
+[REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29): `ios-hyper`, port MediaTek do HakiOS e
+OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e `superboyyy/hakios-arm64e-dada`.
 
-1. Investigar por que `LE Set Scan Parameters` (`0x200b`) retorna `0xc` no `bluetoothd` apesar de o probe do kernel
-   (`bt_ble_probe`) ter usado `0x200b`/`0x200c` com status 0. Hipóteses: scan LE deixado ativo; conflito com a
-   varredura Wi-Fi do `scsc=8`; estado do controlador depois do Reset/vendor commands. Testar pular o
-   `bt_ble_probe` no boot, desabilitar o scan explicitamente antes do `bluetoothd` e comparar com o caminho do A50
-   (`a4aa077`/`45fe7a5`).
-2. Verificar os vendor commands `0xfce9`, `0xfd48`, `0xfd47`, `0xfdd1` que recebem `status 0x1` e se o
-   `bluetoothd` precisa de completions forjadas ou de tratamento específico.
+1. Testar a `bt4` no aparelho: conferir `scsc-bt: local HCI ... status 0 data ...` para `0x2007`/vendor e a
+   ausência de `iOS RX ... 0x2007 status 0xc`/vendors `status 0x1`; ver se o `bluetoothd` permanece vivo e se o
+   `0x200b` ainda recebe `status 0xc` (ler o log verboso `OS_ACTIVITY_DT_MODE=YES` para a próxima recusa).
+2. Se o `0x200b` continuar falhando, usar `bt4-noscan` e `bt4-btonly` para separar scan do probe ×
+   coexistência/Wi-Fi; comparar os parâmetros (`interval 0x300`/`window 0x30`, endereço público, filtro) com o
+   `bt_ble_probe` do kernel e com o caminho do A50 (`a4aa077`/`45fe7a5`), e só então considerar responder
+   `0x200b` localmente (não fazer isso antes de saber se o scan real é necessário para busca/pareamento).
 3. Com o `bluetoothd` estável, abrir Ajustes → Bluetooth, testar busca e pareamento; depois avaliar áudio e
    coexistência com Wi-Fi.
 
