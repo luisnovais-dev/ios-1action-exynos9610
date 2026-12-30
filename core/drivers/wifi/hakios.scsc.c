@@ -3318,12 +3318,12 @@ static struct { uint32_t session; uint16_t handle; bool busy; } bt_buffers[BT_AC
 static struct { uint16_t cid; unsigned left; uint16_t rx_credits; } bt_links[BT_ACL_HANDLES];
 static unsigned bt_host_mtu, bt_host_count, bt_host_used;
 static bool bt_host_flow;
-static uint8_t bt_reply[8], bt_reporting;
+/* Room for the longest synthetic Command Complete: event header + 240 vendor bytes (fe3b/fe47). */
+static uint8_t bt_reply[256], bt_reporting;
 static unsigned bt_reply_len;
 static bool bt_reply_pending;
 static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx_said, bt_acl_rx_said;
-static uint16_t bt_vs_opcode;              /* the vendor command whose completion is forged */
-static uint8_t bt_vs_first;                 /* its first parameter: the subopcode iOS matches */
+static unsigned bt_local_said;
 
 
 /* The kernel control terminates HCI host flow control. The firmware's ACL
@@ -3352,6 +3352,52 @@ bt_host_command(const uint8_t *cmd, unsigned length)
 		return 0;                         /* no completion event on success */
 	}
 	if (bt_reply_pending) { return ENOBUFS; }
+	/*
+	 * Broadcom/Apple vendor commands (OGF 0x3f) and the LE transmit-power read
+	 * (0x2007, 0 dBm) are answered here and never sent to the SCSC firmware.
+	 * The firmware does not implement most of them (it returns Unknown Command
+	 * or Command Disallowed, and iOS's bcm_vsc.c parsers abort or time out; its
+	 * HCI initialisation also restarts bluetoothd when 0x2007 fails). The
+	 * lengths below are what the parsers in bluetoothd read after the status;
+	 * the first byte is the vendor sub-command for the _BCM_SubOpcodeChecker.
+	 * This follows ios-hyper drivers/board/bt_hci.h (bt_answer_here /
+	 * bt_command_complete), which in turn credits HakiOS's MediaTek port, the
+	 * OnePlus Nord 2 port of iOS (APSL 2.0), the iOS 16.5 port on popsicle and
+	 * data-a-live; see docs/troika/REFERENCIAS.md.
+	 */
+	if (opcode == 0x2007 || (opcode >> 10) == 0x3f) {
+		unsigned data = 9;
+		unsigned first = length >= 4 ? cmd[3] : 0;
+		if (opcode == 0x2007) {
+			data = 1;
+			first = 0;                       /* advertising TX power: 0 dBm */
+		} else if (opcode == 0xfd1b) {           /* calibration */
+			data = 64;
+			first = 0x51;
+		} else if (opcode == 0xfce2) {           /* a family selected by sub-command */
+			data = (first == 0x15 || first == 0x36) ? 16 : 9;
+			first = 0;
+		} else if (opcode == 0xfe3b || opcode == 0xfe47) {  /* LowPowerCoreStats (~0xc0 bytes) */
+			data = 240;
+			first = 0;
+		}
+		if (7 + data > sizeof(bt_reply) || 4 + data > 255) { return EINVAL; }
+		bt_reply[0] = 4;                          /* H4 event */
+		bt_reply[1] = 0x0e;                       /* Command Complete */
+		bt_reply[2] = (uint8_t)(4 + data);
+		bt_reply[3] = 1;                          /* one command slot */
+		bt_reply[4] = (uint8_t)opcode;
+		bt_reply[5] = (uint8_t)(opcode >> 8);
+		bt_reply[6] = 0;                          /* success */
+		memset(bt_reply + 7, 0, data);
+		if (data != 0) { bt_reply[7] = (uint8_t)first; }
+		bt_reply_len = 7 + data;
+		bt_reply_pending = true;
+		if (bt_local_said++ < 120) {
+			say("scsc-bt: local HCI %#x status 0 data %u first %#x\n", opcode, data, first);
+		}
+		return 0;
+	}
 	if (opcode == 0x0c33) {                    /* Host Buffer Size */
 		if (length != 10 || hip_u16(cmd + 3) == 0 || hip_u16(cmd + 6) == 0 || bt_host_used != 0) {
 			status = 0x12;
@@ -3528,8 +3574,7 @@ scsc_bt_connect(__unused kern_ctl_ref ref, struct sockaddr_ctl *sa, void **info)
 	bt_session++;
 	bt_used = 0;
 	bt_reply_pending = false;
-	bt_vs_opcode = 0;
-	bt_vs_first = 0;
+	bt_local_said = 0;
 	bt_host_mtu = bt_host_count = bt_host_used = 0;
 	bt_host_flow = false;
 	bt_reporting = 0;
@@ -3575,13 +3620,6 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 			}
 		} else if (type == 1 && bt_used >= 4 && bt_used == 4u + bt_fragment[3]) {
 			uint16_t opcode = hip_u16(bt_fragment + 1);
-			if (opcode == 0xfce2 || opcode == 0xfd1b) {
-				/* These two are synchronous: iOS matches the completion by the subopcode in
-				 * the command's first parameter, so remember it for the forged event. The
-				 * caller already holds scsc_bt_lock (this is not a recursive mutex). */
-				bt_vs_opcode = opcode;
-				bt_vs_first = bt_used >= 5 ? bt_fragment[4] : 0;
-			}
 			if (opcode == 0x200b && bt_used >= 11) {
 				/* The controller refuses LE Set Scan Enable (0x200c) with 0x12 for
 				 * iOS's 300 ms interval; its own probe scans at 60 ms / 30 ms and the
@@ -3592,7 +3630,8 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 				bt_fragment[9] = 0;
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
 			}
-			if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b) {
+			if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b ||
+			    opcode == 0x2007 || (opcode >> 10) == 0x3f) {
 				error = bt_host_command(bt_fragment + 1, bt_used - 1);
 			} else if (!bt_hci_send(bt_protocol, bt_mbox, bt_fragment + 1, bt_used - 1)) {
 				error = ENOBUFS;
@@ -3677,30 +3716,7 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 			unit = bt_unit;
 			lck_mtx_unlock(&scsc_bt_lock);
 			if (n > 0 && unit != 0) {
-				/* Broadcom vendor commands the SCSC firmware does not know come back as
-				 * Command Status (Unknown Command). iOS's BCM VSC event parser
-				 * (bcm_vsc.c) rejects a completion with fewer than two bytes after the
-				 * status ("Invalid data size %d") and then times the command out, which
-				 * aborts the whole stack. Complete such a command here as a Command
-				 * Complete with the same status and two zero bytes, so its callback
-				 * finishes; the opcode is echoed so the stack matches it. */
-				uint16_t vendor = n == 6 && h4[1] == 0x0f ? hip_u16(h4 + 5) :
-				    n == 7 && h4[1] == 0x0e ? hip_u16(h4 + 4) : 0;
-				if (vendor == 0xfce2 || vendor == 0xfd1b) {
-					uint8_t first;
-					lck_mtx_lock(&scsc_bt_lock);
-					first = bt_vs_opcode == vendor ? bt_vs_first : 0;
-					lck_mtx_unlock(&scsc_bt_lock);
-					if (n == 6 && h4[1] == 0x0f && h4[3] == 1) {
-						uint8_t response[] = {4, 0x0e, 6, 1, h4[5], h4[6], 1, first, 0};
-						memcpy(h4, response, sizeof(response));
-						n = sizeof(response) - 1;
-					} else if (n == 7 && h4[1] == 0x0e && h4[6] != 0) {
-						uint8_t response[] = {4, 0x0e, 6, 1, h4[4], h4[5], h4[6], first, 0};
-						memcpy(h4, response, sizeof(response));
-						n = sizeof(response) - 1;
-					}
-				}
+				/* Vendor commands and 0x2007 are answered locally in bt_host_command(). */
 				if (n == 70 && h4[1] == 0x0e && hip_u16(h4 + 4) == 0x1002 && h4[6] == 0) {
 					/* The local H4 layer implements these two configuration commands. */
 					h4[7 + 18] |= 0x0c;
