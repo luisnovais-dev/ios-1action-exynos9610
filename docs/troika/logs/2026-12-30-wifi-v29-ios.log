@@ -1,6 +1,6 @@
 # 2026-12-30 01:03:17: xnu-troika-wifi-v29.img (SHA-256 d5c41001d8... completo em imagens-troika/xnu-troika-wifi-v29.img.sha256)
 # Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs, IPs, UUIDs e nomes de rede removidos).
-# Log bruto na pasta local privada troika/wifi/v29-20261230-010317/serial-raw.log.
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/wifi/v29-20261230-010317/serial-raw.log.
 # Resumo: configd aceita o servico semeado e o configura sozinho; published AirPort no UUID semeado;
 # wifi ip com endereco/mascara/roteador; wifi stat com 0 drops; DNS e HTTP/1.1 200 OK; return sem panic.
 # (o resumo apple80211 iniciou como "apple80211: in thi..." e o reset cortou o restante; ver o texto abaixo).

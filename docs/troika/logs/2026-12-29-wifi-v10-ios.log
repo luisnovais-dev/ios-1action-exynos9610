@@ -1,5 +1,5 @@
 # 2026-12-29: xnu-troika-wifi-v10.img (SHA-256 81f2ddbab75d4bdaa8e878b5602cd8f929658fcb96304a2ca58866490f5c086f)
-# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto está na pasta local privada troika/wifi/v10-20261229/.
+# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto (removido em 2026-12-30 depois deste trecho) esteve em troika/wifi/v10-20261229/.
 scsc: the phone's address, from fw/mac.info: <MAC omitido>
 scsc: MLME_SET_COUNTRY_REQ BR, DFS region 1, 5 rules: 0
 scsc: MLME_ADD_SCAN_REQ active, 35 channel(s), 15 passive, name 0 bytes, sender 0xc013, headroom 248

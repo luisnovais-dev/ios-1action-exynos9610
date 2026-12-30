@@ -1,6 +1,6 @@
 # 2026-12-30 01:38:31: xnu-troika-wifi-bt8.img (SHA-256 ab21a379e0... completo em imagens-troika/xnu-troika-wifi-bt8.sha256)
 # Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs e nomes removidos).
-# Log bruto na pasta local privada troika/bt/bt8-20261230-013831/serial-raw.log.
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/bt/bt8-20261230-013831/serial-raw.log.
 # Resumo: bt8 sobe com o cmdline completo da bt7 (usb_gadget=5, himax etc.); hooks LE do AirDrop ativos;
 # BlueTool (unit 1) e bluetoothd (unit 2) no H4; init HCI e scan LE status 0; nenhum 0xfe29/0x2035-0x2039
 # (AirDrop ainda nao ligado na UI); return ao fastboot sem panic.

@@ -1,6 +1,6 @@
 # 2026-12-30 01:48:06: xnu-troika-wifi-bt9.img (SHA-256 a665d197... completo em imagens-troika/xnu-troika-wifi-bt9.sha256)
 # Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs e nomes removidos).
-# Log bruto na pasta local privada troika/bt/bt9-20261230-014806/serial-raw.log.
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/bt/bt9-20261230-014806/serial-raw.log.
 # bt_adv_probe=1: Extended advertising/scan no MX140. HCI 0x2035 = status 0; 0x203d/0x2041/0x2042/0x2036/0x2037/
 # 0x2039 = status 0x0c (Command Disallowed); return ao fastboot sem panic (o teste retornou antes do H4).
 

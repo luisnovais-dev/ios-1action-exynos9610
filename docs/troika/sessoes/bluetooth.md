@@ -104,7 +104,7 @@ Histórico: no `bt2` (2026-12-29), `bluetoothd` e `BlueTool` conectavam no H4, m
 
 Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os
 demais da v24; `fastboot boot` pela RAM em janela de fastboot, leitor único persistente. Log bruto privado em
-`troika/bt/bt7-20261230-002933/`; trecho anonimizado em
+`troika/bt/bt7-20261230-002933/` (removido em 2026-12-30 depois do trecho publicado); trecho anonimizado em
 [../logs/2026-12-30-bluetooth-bt7-ios.log](../logs/2026-12-30-bluetooth-bt7-ios.log).
 
 - `BlueTool` (unit 1, pid 176) conectou no H4 a 52,6 s de kernel e de novo a 67,7 s (`HCI 0x1001`/`0x1009`); o
