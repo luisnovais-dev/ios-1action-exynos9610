@@ -1,0 +1,207 @@
+# Entrega por fase: FairPlay, App Store, login e iCloud (troika, 2026-12-29)
+
+Formato pedido pelo mantenedor: para cada fase, o critério de pronto copiado da fila, a investigação
+(repositórios consultados, achados, créditos), a decisão (reaproveitar / adaptar / implementar do zero),
+o artefato que comprova o critério, o status honesto (provado aqui / relato de terceiros / desenho no papel)
+e a próxima fase. Detalhe de fundo e fontes em [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
+
+**Aviso de estado:** nesta data nada foi testado no aparelho nas fases abaixo (o mantenedor não liberou o
+aparelho). Tudo marcado como "provado" é prova de **host** (Mac/Linux sem aparelho), com log ou teste; o que
+depende do aparelho está dito como tal. Nenhuma credencial real (o `.fpauth` do M1 do mantenedor, a credencial
+de iPhone ou o `enrollment.snapshot`) foi lida, copiada ou listada; nenhum binário da Apple entrou no repositório.
+
+## P0 — Enxergar o catálogo sem login real
+
+**Critério de pronto (copiado):** App Store lista o catálogo (apps, metadados, preços) sem Apple ID real logado;
+catálogo renderiza a partir do ambiente hospedado; nenhum login real é exigido; log ou captura verificável.
+
+**Investigação.** Catálogo anônimo é alcançável por (i) storefront respondido a AMS/ACAccount, (ii) conta local
+sintética, (iii) AMS não travar em FairPlay, (iv) Mescal/SAP local e (v) HTTP/3 e cookies domados; o caminho mais
+completo é o do [ios-hyper](https://github.com/melvincarroz/ios-hyper) (`49d6b60`, sem licença única;
+`components/apple-id/src/inject_store.c`), com [tiann/iauth](https://github.com/tiann/iauth) (`9e2a1e3`, GPL-3.0) e
+[NamiOS](https://github.com/DenialOfGravity/NamiOS) (`1728c52`, MIT) usando `sapd`/`namisapd` local. Só o ios-hyper
+tem relato concreto de catálogo anônimo; iAuth e NamiOS chegaram a login/loja com signer local. Nenhum port
+iOS 16.5 registrou catálogo anônimo funcionando. Fonte primária do troika continua a sessão do upstream em
+`core/docs/ru/notes.md` (bag 200, `fairplayd.H2` morrendo 26 vezes, conteúdo nunca pedido).
+
+**Decisão:** adaptar (sem copiar GPL). Seletores conferidos no próprio cache dyld 20F66 (não em doc de terceiros).
+Implementados em `core/userland/src/inject_store.c` os ganchos de storefront/conta/bag:
+`-[ACAccount ams_storefrontForMediaType:]`, `-[AMSBagActiveAccountProvider bagStorefrontForAccountMediaType:]`,
+`-[AMSBagFixedAccountProvider bagStorefrontForAccountMediaType:]`, `-[AMSBagNetworkDataSource cachedStorefront]`,
+`-[ACAccountStore _ams_localiTunesAccountForAccountMediaType:updateStorefront:]`,
+`-[ACAccountStore _updateStorefrontInLocalAccount:]` (responde `+[AMSBinaryPromise promiseWithSuccess]`),
+além dos três anteriores. Os fatos de onde a AMS chama vieram de leitura de iAuth/ios-hyper, creditados no
+cabeçalho do arquivo e em [SOURCES.md](../../SOURCES.md); os corpos C são escritos de novo aqui.
+
+**Artefato:** código em `core/userland/src/inject_store.c` (compila para `arm64-apple-ios16.5`, só compilação);
+teste de host `core/tools/inject-store-test.sh` com classes de imitação — **8 seletores, `appstored: ok`,
+`AppStore: ok`, `other: ok`**. A seleção de strings confirmada no cache 20F66 está registrada em
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
+
+**Status honesto:** **relato de terceiros** (ios-hyper em iOS 26/27, sem log no repo) para o mecanismo;
+**provado no host** apenas que os ganchos substituem e respondem; **não provado no aparelho**: nenhuma imagem
+com esses ganchos foi iniciada, e faltam o signer Mescal/SAP local (`sapd`), HTTP/3/cookies e o caminho de dados
+do Wi-Fi funcionando (hoje o TX 802.11 não passa). P0 **não está concluído**.
+
+## P1 — Não travar esperando o daemon de assinatura
+
+**Critério de pronto (copiado):** o fluxo não bloqueia indefinidamente esperando `sapd`; `sapd` responde ou há
+fallback documentado; nenhum bloqueio indefinido observável.
+
+**Investigação.** Padrão vencedor nos projetos: short-circuit de XPC de `com.apple.fairplayd*`/`fpsd*`;
+responders imediatos a `AMSFairPlayContext`/`AMSKeybag`/`SSVFairPlay*`; `reversePushEnabled=2`; signer local com
+timeout curto e fail-closed (iAuth `function_hooks.mm` e `auth_compat.mm`, GPL-3.0, não copiados; OneiOS
+`docs/sapd.md`; AppleAuthStore PRs). No troika, o `fairplayd.H2` presente sai com `exit(0)` (~10 ms) e o
+`appstored`/`AppStore` ficam pendurados em promessas AMS; o log de 08:30 mostrou `_sharedComponentFairPlayDeviceType`
+substituído e chamado, e o erro antigo -45061 removido.
+
+**Decisão:** adaptar. O gancho de tipo de dispositivo já existe; o que falta é responder curto-circuitando as
+portas XPC do FairPlay e os textos de erro imediatos. Seletores conferidos no cache 16.5:
+`fairplayContextIDWithError:`, `fairplayContextWithError:`, `AMSFairPlayContext`, `AMSKeybag`, `AMSMescalFairPlay`
+e `reversePushEnabled` existem no 20F66; `_AMSFairPlayGetDeviceType` **não** (0 ocorrências), o nome da versão
+é `AMSFairPlayGetDeviceType` (string de log) e `_sharedComponentFairPlayDeviceType` é o seletor de instância.
+
+**Artefato:** até agora os seletores verificados e o desenho registrados; **nenhum código de fail-fast do XPC
+do FairPlay foi implementado** nesta rodada (o `inject_store.c` cobre o tipo de dispositivo, não os XPC).
+
+**Status honesto:** **desenho no papel** + verificação de existência dos seletores no cache; **não implementado**
+e **não provado no aparelho**. P1 **não está concluído**.
+
+## P2 — Identidade alinhada
+
+**Critério de pronto (copiado):** servir a identidade sintética persistente onde hoje se lê a inventada pelo
+loader; identidade consistente entre reboots; verificável por leitura de arquivo/estado.
+
+**Investigação.** `core/tools/store-identity.py` já cria, em diretório privado 0700 e arquivo 0600, `identity.json`
+com `device_uuid`, `store_guid` de 12 hex, `presentation: mac` e camadas provisionadas (testado no host). A lição
+do AppleAuthStore PR #13 (JeremyGeeker, 2026-12-29, iPadOS 27) foi alinhar `AMSDevice.deviceGUID`,
+`uniqueDeviceId` e `SSDevice.uniqueDeviceIdentifier` ao `store_guid` (HTTP 500 → 200 no `buyProduct`).
+
+**Decisão:** adaptar. `inject_store.c` agora substitui `+[AMSDevice deviceGUID]`, `+[AMSDevice uniqueDeviceId]` e
+`-[SSDevice uniqueDeviceIdentifier]` e devolve o `store_guid` de `identity.json` (em `/private/var/hakios-store/
+identity.json`; `HAKIOS_STORE_IDENTITY` sobrescreve o caminho só para o teste de host); sem arquivo, preserva o
+comportamento original; o GUID nunca é impresso inteiro.
+
+**Artefato:** código no `inject_store.c` (compila para `arm64-apple-ios16.5`); teste de host nos dois cenários
+(sem arquivo: `cmp` original preservado; com arquivo sintético de 12 hex: os três seletores devolvem o mesmo
+valor) — `appstored: ok`, `AppStore: ok`, `other: ok`.
+
+**Status honesto:** **provado no host** que os ganchos leem o arquivo e alinham os três seletores; **não provado
+no aparelho**: o `identity.json` ainda não é criado no `/var` do troika no boot e os testes de reboot
+(consistência entre reinícios) não rodaram. P2 **parcial**: o código está pronto e testado no host; a criação
+do estado no aparelho e a prova de persistência ficam para a sessão autorizada.
+
+## P3 — Login com Apple ID
+
+**Critério de pronto (copiado):** login completa com conta reserva; conta aparece nos Ajustes; App Store reconhece
+o dono; log verificável.
+
+**Investigação.** iAuth (`9e2a1e3`, GPL-3.0) tem login real via AuthKit/SRP com Anisette/ADI/NAC locais e se
+apresenta como Mac (`Mac14,2`/macOS 26.6), com fallback Configurator; OneiOS `docs/sapd.md` (SAP-200/`sapd`),
+NamiOS `namisapd` nativo; ios-hyper faz 2FA pela página da Apple e usa Anisette próprio. Hooks de sign-out
+conhecidos (iAuth/OneiOS: `AAUISignOutFlowControllerDelegate`, `AAUIDeviceLocatorService`, `ACDAccountNotifier`
+etc.) mudam entre iOS 27 e 16.5 e precisam ser revalidados no 20F66. iAuth issues #16/#30/#31/#37: callback de
+`AIDAServiceOwnersManager` sem timeout, 2FA indo para "MacBook", ausência de token APNs e conta bloqueada após
+repetição. `sapd` assina, não descriptografa. Créditos nos relatórios e no `SOURCES.md`.
+
+**Decisão:** adaptar o conceito (fail-fast, Anisette local já vendorizado em `apple-auth`, apresentação Mac) e
+**implementar do zero** o que for GPL; nada de copiar `auth_compat.mm`/`function_hooks.mm`. O `sapd` próprio
+depende de um motor que rode CoreFP/AppleAccount; no troika ainda não existe.
+
+**Artefato:** `inject_anisette.mm` + `inject_anisette_crypto.cpp` + `apple-auth` ADI vendorizado (compilados
+em `arm64-apple-ios16.5`; o teste de host `anisette-adi-host-test.sh` exercita o provisionamento com challenge
+inventado e a rejeição esperada). O login real **não foi implementado**; os hooks de sign-in/sign-out e o `sapd`
+seguem como trabalho de aparelho/porta.
+
+**Status honesto:** **provado no host** só que o módulo ADI e a criptografia ligam e executam a validação;
+**relato de terceiros** para login nas outras gerações; **não provado no troika**. P3 **não está concluído**.
+
+## P4 — Autorização importada do M1
+
+**Critério de pronto (copiado):** work key derivada; app cifrado decripta e abre; IPA de entrada inalterado;
+nenhum binário da Apple empacotado; log/artefato verificável.
+
+**Investigação.** O motor FairPlay offline da [WindySha/iOSStore](https://github.com/WindySha/iOSStore) no pin
+`9883225cbacb7af257477d009eaa2ef1dda2abba` (MIT) deriva work key de `.fpauth` `IPATFPA1` ou credencial de 16 B,
+deriva chave por página (`SUPF`, 4096 B) e descriptografa imagens `cryptid=1` com auditoria de
+`LC_CODE_SIGNATURE`; IPA de entrada inalterado. `IPATFPA1` = magic + hardware de 6 B + contagem 1–2 + bancos
+`u32 LE` tamanho + `SC Info.sidb`. Credencial de iPhone: 16 B; AES-128-CBC sobre `schi.priv` com chave
+`credential XOR 0x30` e IV `MD5(name || iviv[0:16])`; work key em `+0x18`. iAuth/OneiOS têm daemon de loopback
+`:6968` e hooks de instalação (GPL-3.0; só o contrato HTTP foi usado como especificação). ios-hyper usa
+`enrollment.snapshot` exportado do Mac e `unfairplay`/`redwood_fpdec`.
+
+**Decisão:** adaptar/reaproveitar o motor MIT (vendorizado em `core/userland/vendor/iosstore-fairplay/` com
+`LICENSE`, `THIRD_PARTY_NOTICES.md`, vetores públicos e README); implementar do zero o daemon `fpdec`
+(`core/userland/src/fpdec.cpp`) e o script de teste; não copiar GPL, Unicorn, minter GPL nem binário Apple.
+
+**Artefato:**
+- `core/tools/fairplay-engine-test.sh`: **65 passed, 0 failed** no host (os E2E com IPA real ficam `skipped:`
+  sem amostra/credencial);
+- `core/tools/fairplay-fpdec-host-test.sh`: **3 passed, 0 failed** — `.fpauth` sintético (`IPATFPA1`) com
+  import/status, `decrypt` de IPA sintético com `plaintext_verified=true` e `cryptid=0`, IPA de entrada
+  inalterado, credencial de 16 B, `erase`, rejeição de tamanho errado e a superfície HTTP em `127.0.0.1:6968`;
+- compila e linka para `arm64-apple-ios16.5` (`fpdec` de ~1 MB, só compilação, nunca executado no aparelho);
+- `build.sh` ganhou `FPDEC=1` (instala `/redwood/bin/fpdec`; não é iniciado automaticamente).
+
+**Status honesto:** **provado no host** que o motor e o daemon funcionam com vetores sintéticos e que o IPA de
+entrada fica intacto; **não provado no aparelho**: nada com credencial real, nenhum `.fpauth` do M1 manipulado
+(ele continua fora do git/tela/conversa), nenhum app real da App Store; os hooks de instalação que redirecionam
+`appstored`/`installd` ao `fpdec` ainda não existem, então o caminho de instalação não foi ligado ponta a ponta;
+o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app cifrado decripta e abre" não foi satisfeito
+em aparelho e **não é afirmado**; P4 **parcial** (peça offline pronta e testada no host).
+
+## P5 — Push (somente se `apsd` sem token virar o muro)
+
+**Critério de pronto (copiado):** token APNs obtido ou identidade APNs importada funcional; push entrega mudança;
+ou, se importado, documentar que é "push emprestado, não próprio".
+
+**Investigação.** Só o AppleAuthStore tem implementação (`apsd` standalone via `SecPKCS12Import` de
+`apns_identity.p12`); ios-hyper usa o P12 do Mac do dono; iAuth não gera token (issue #37) e só evita o stall;
+OneiOS/NamiOS não têm; nenhum repo mostra push de app de terceiro funcionando. Identidade APNs local é só
+desenho no papel.
+
+**Decisão:** adiar; nada implementado. Quando o `apsd` sem token virar muro, o caminho é P12 do próprio dono
+("push emprestado, não próprio") ou a ideia local sem prova.
+
+**Artefato:** nenhum (registro de beco sem saída nesta rodada).
+
+**Status honesto:** **relato de terceiros** com dependência externa; **não provado**; P5 **não iniciado**.
+
+## P6 — Sincronização iCloud
+
+**Critério de pronto (copiado):** Fotos, Notas, Contatos, Drive, Chaves sincronizando; conduzir investigação e
+verificar como avançar para além do que já existe publicamente.
+
+**Investigação.** Login iCloud funciona em iAuth/NamiOS/ios-hyper/AppleAuthStore; sync só o NamiOS alega (Fotos,
+sem log no repo); iAuth diz "iCloud Drive not working yet"; ios-hyper "Notes/Photos sync not there yet".
+Requer APNs (P5) e mais investigação.
+
+**Decisão:** adiar; não prometer. Estado honesto: "iCloud loga, iCloud não sincroniza".
+
+**Artefato:** nenhum.
+
+**Status honesto:** **relato de terceiros** (um projeto, sem log) e desenho; **não provado**; P6 **não iniciado**.
+
+## Fila de próximos passos (dependências)
+
+1. **Diagnóstico de dados (destrava P0):** quando o mantenedor liberar o aparelho, um boot com a mesma imagem e
+   A/B de AP/canal (canal 1/outro AP), `wifi names`, `wifi dns`, `wifi ping`, `wifi tcp`, `wifi stat`; se preciso
+   um único build sem HT (não copiar IE 45, `UnifiHtActivated=0`). O achado já provado no log de 08:30 é o TX
+   `MA_UNITDATA` falhando (`RETRY_LIMIT`/`TX_LIFETIME`), não IP/UDP/checksum.
+2. **P1:** implementar o fail-fast dos XPC do FairPlay/`reversePushEnabled=2` (seletores confirmados no cache) e
+   testar no aparelho sem travar.
+3. **P2 aparelho:** criar o `identity.json` no `/var` privado do troika e coletar leitura consistente entre
+   reboots.
+4. **P3:** `sapd`/Mescal local + hooks de sign-in/sign-out (seletores revalidados no 20F66) + login com conta
+   reserva; recusa não se repete.
+5. **P4 aparelho:** após P3, imagem com `FPDEC=1` e os hooks de instalação; importar o `.fpauth`/credencial uma
+   única vez (autorização específica; nunca no git) e provar app cifrado abrindo.
+6. **P5/P6:** só depois; push emprestado e sync seguem sem prova pública robusta.
+
+## Créditos desta entrega
+
+`WindySha/iOSStore` (MIT, pin `9883225`), `tiann/iauth` (GPL-3.0, só fatos/contrato, sem código),
+`melvincarroz/ios-hyper` (sem licença única, só fatos/seletores), `UniXNU/AppleAuthStore` (MPL-2.0; PR #13 de
+JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já vendorizado),
+`vizPilot/kernel_motorola_exynos9610` (GPL-2.0, só leitura do driver de fábrica). Lista completa em
+[SOURCES.md](../../SOURCES.md) e em [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
