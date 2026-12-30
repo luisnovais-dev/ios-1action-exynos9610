@@ -538,7 +538,7 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
 | Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, v27 põe `__VERSION__` e v28 corrige o `Model` (`D22AP`, não `N104AP`) que fazia o `configd` remover `NetworkServices`/`Sets` — faltam testar |
-| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` e `0x2007` também falhava. A bt4 responde localmente `0x2007` e os vendor commands OGF `0x3f` (referência do `ios-hyper`), mas só compila: falta testar |
+| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` e `0x2007` também falhava. A bt4 responde localmente `0x2007` e os vendor commands OGF `0x3f`; a bt5 acrescenta o `0x204a` local (quirk `0x10` do `ios-hyper`), mas só compilam: falta testar |
 
 ## Pendências
 
@@ -556,12 +556,14 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
   `BlueTool` injetado roda os scripts `D22AP.*` e o H4 conecta (BlueTool pid 171, `bluetoothd` pid 169); o
   `bluetoothd` recebe `status 0xc` em `LE Set Scan Parameters` (`0x200b`) e em `0x2007` e sai com `exit(1)`,
   reiniciando em ciclo. O `ios-hyper` (`drivers/board/bt_hci.h`) explica que o `0x2007` faz o `bluetoothd`
-  reiniciar quando falha e responde localmente tanto ele (0 dBm) quanto todos os vendor commands OGF `0x3f` com
-  os dados que os parsers leem; a **bt4** faz o mesmo no nosso bridge. Falta testar no aparelho: ver se o
-  `bluetoothd` fica vivo, se `0x200b` ainda dá `status 0xc` e então abrir Ajustes → Bluetooth (busca/pareamento).
-  Se o `0x200b` persistir com 300/30, há `bt4-scan60-btonly`/`bt4-scan60` com o 60/30 do probe (risco de
-  `0x2a81`, como no A50). O `bt1` (root) mostrou que `bluetoothd` como root também dispara o `ASSERT` do Skywalk
-  em `nexus.c:1453` (`nxctl_cred` compartilhada com `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
+  reiniciar quando falha, que os vendor commands OGF `0x3f` precisam de respostas locais e que o `0x204a`
+  (tamanho da lista de periodic advertisers) deve ser respondido com 16 para o controlador não recusar o scan LE
+  legado (`0x200b`). A **bt4** faz as duas primeiras coisas; a **bt5** acrescenta o `0x204a` local. Falta testar no
+  aparelho: ver se o `bluetoothd` fica vivo, se `0x200b` passa a status 0 e então abrir Ajustes → Bluetooth
+  (busca/pareamento). Se o `0x200b` persistir, há `bt5-noscan`/`bt5-btonly` para isolar e `bt5-scan60-btonly` com
+  o 60/30 do probe (risco de `0x2a81`, como no A50). O `bt1` (root) mostrou que `bluetoothd` como root também
+  dispara o `ASSERT` do Skywalk em `nexus.c:1453` (`nxctl_cred` compartilhada com `kernproc`); o plist stock do
+  iOS 16.5 usa `UserName = mobile`.
   Créditos em [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 - Pedidos `apple80211` ainda recusados no `bt2` (antes da v22): `386` (4000 bytes, repetido a cada ~5 s), `5`
   POWERSAVE, `6` PROTMODE, `8` RATE, `18` INT_MIT, `57` MCS, `346`, `387`, `423` e `sets 422`; `51` antes de o
@@ -724,3 +726,23 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   `bt4-scan60-btonly` (60/30 sem Wi-Fi) e só depois `bt4-scan60` (60/30 com Wi-Fi), observando se aparece o
   `0x2a81`; se o daemon morrer mesmo com os comandos locais respondidos, o log `OS_ACTIVITY_DT_MODE=YES` deve
   dizer qual falha o leva ao `exit(1)`. Só compila; nada testado no aparelho.
+
+### Bluetooth: `bt5` (resposta local do `0x204a`; 2026-12-29, só compila)
+
+- **`0x204a` (LE Read Periodic Advertiser List Size) também respondido localmente:** o quirk `BT_Q_LEGACY_LE`
+  (bit `0x10`) do `ios-hyper` responde esse comando com 16 (`04 0e 05 01 4a 20 00 10`), porque depois do único
+  comando de extended advertising da inicialização o controlador pode recusar o scan LE legado (Core 5.x, Vol 4 E
+  3.1.1). Na bt2 o firmware respondeu status 0 ao `0x204a`, mas depois o `0x200b` deu status `0xc`; agora o `0x204a`
+  nunca chega ao firmware (o bt4 ainda encaminhava).
+- `bt_host_command()` passou a tratar `opcode == 0x204a` (data 1, first `0x10`) junto com `0x2007` e OGF `0x3f`;
+  `scsc_bt_send` o desvia para a resposta local. O `0x2024`, `0x2031`, `0x2074` e `0x207d` (também no quirk `0x20`
+  do hyper) continuam indo ao firmware, porque na bt2 o firmware aceitou `0x2024`/`0x2031` com status 0; se a bt5
+  ainda falhar no `0x200b`, o próximo passo é responder esses quatro localmente como o hyper faz.
+- Imagens locais (root `root-wifi-v8-bt3.apfs`, kernel novo): `xnu-troika-wifi-bt5.img` (SHA-256 `0e4f44ec…`,
+  normal), `bt5-noscan.img` (`38d75da3…`, `bt_probe_scan=0`), `bt5-btonly.img` (`a313390c…`, `scsc_bt_only=1`) e
+  `bt5-scan60-btonly.img` (`db1c8f7b…`, `bt_scan_60=1 scsc_bt_only=1`). As bt4/bt4-scan60 ficam como controle sem
+  a resposta local do `0x204a`. Só compila; nada testado no aparelho.
+- **Como interpretar:** o log deve mostrar `scsc-bt: local HCI 0x204a status 0 data 1 first 0x10` e não mais
+  `iOS RX ... HCI 0x204a status 0`; espera-se que o `0x200b` passe a responder status 0 e o `bluetoothd` permaneça
+  vivo. Se o `0x200b` ainda der `0xc`, testar `bt5-noscan`/`bt5-btonly`, depois `bt5-scan60-btonly` e, se
+  necessário, responder localmente `0x2024`/`0x2031`/`0x2074`/`0x207d`.
