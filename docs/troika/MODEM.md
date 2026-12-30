@@ -919,37 +919,58 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   PDU) e loga só tamanho/causa; as indicações `0x0009`, `0x000a`, `0x010c` e `0x010d` agora aparecem no log
   (SMS só com o tamanho, sem conteúdo). Ainda não testado no aparelho.
 
-**Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
-72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
-(`GET_NTW_MODE=0`), tipo preferido 9 aplicado, PS permitido (`GET_PS_SERVICE=1`), assinatura ativa só com
-`SET_UICC_SUBSCRIPTION`, mas o byte enviado era **0 (DEACTIVATE)** em vez de **1 (ACTIVATE)** — e por isso
-responde CS 3 (`REG_DENIED`, reject cause 0) / PS 0. Hipóteses a
-testar, em ordem:
-0. **`ActivationStatus` (testado em 07:33–07:38):** 1 (ACTIVATE) **não acampa** (CS 0/RAT 0); 0 (DEACTIVATE)
-   acampa (CS 3/PS 0, `REG_DENIED` causa 0). O valor 0 não é a causa do “SIM inválido”. O default do driver
-   voltou a **0** (`troika_modem_uicc=0`); 1 e 2 ficam como diagnóstico. **O caminho agora é o RAW/CPLOG**
-   (canal 0x51): nos testes `modem26`–`modem28` o RAW RX recebeu só 3 quadros (fora do canais PDP/CPLOG) e
-   **nenhum CPLOG** — o CP só manda CPLOG quando algo o pede (o `dmd` do Android abre `/dev/umts_dm0` e escreve
-   os comandos de sessão SDM; ver `docs/troika/MODEM.md` e `/tmp/dmd`). Próximo passo: replicar o `start` do SDM
-   no canal RAW 0x51 (ou achar outro caminho de log do CP) para ler `IMEI Certi OK/fail` e `start type`.
-1. **CPLOG (canal 81)**: ler no log do CP `[SIT_0_NET] IMEI Certi OK/fail, start type %d`, `StartFullService`,
-   `SIM Invalid`, `SIM READY` etc. — é o que deve dizer se o CP considera o certificado de IMEI inválido, o SIM
-   inválido, ou se o *start type* virou emergência/limitado.
-2. **`SET_AP_SYSTEM_TIME` (0x949)**: se o CPLOG mostrar `IMEI Certi fail`, testar se mandar a data/hora atual
-   antes do rádio ON muda para `IMEI Certi OK`.
-3. **`modem19-raw-u2` (skip UICC no fluxo novo)**: o UICC=2 antigo (fluxo velho) manteve appState 5 mas não
-   acampou; no fluxo novo (config antes do rádio, sem `0x704`, poll pós-assinatura) pode acampar e registrar.
-4. Se o CPLOG mostrar `IMEI Certi OK` e SIM válido: investigar `StartFullService`, `SET_RADIO_CAPABILITY`
-   (`0x0719`), seleção manual/`SET_UICC` e o *start type*; comparar com o comportamento do Android.
-5. Conferir em outro aparelho/chip se este SIM Vivo registra (para separar SIM/HLR de configuração do CP).
-6. **Dados (`pdp_ip0`/en1):** com o registro de pé, decodificar o `GET_DATA_CALL_LIST` (`0x602`, itens
-   `sit_pdp_data_call_item`; ver `DataCallUtil::FillDataCallListFromModemPayload` no `libsitril`): o response
-   é `u8 count` + `count` itens; `DataCallUtil::processDataCallList` escolhe o layout pelo tamanho total
-   (`count × 132/234/239/246` B por item); o response de `SETUP_DATA_CALL` que já vimos tem **239 B** e casa
-   com `dc_type=3`. O parser de item (`0x1b6750`) mapeia vários campos (protocolo IPv4/IPv6, endereços, DNS;
-   o tipo 3 ainda lê um campo em `item[0xeb]`), mas o layout exato de IP/máscara/gateway/DNS/MTU será confirmado no
-   primeiro response com sessão ativa; então chamar `hakios_troika_cell_session()` com esses valores e testar
-   o en1/ARP/DHCP e o RAW TX do PDP.
+**Próximos passos no registro (SIM Vivo válido, usuário confirmou) — estado em 2026-12-30 08:10:**
+o CP acampa em células reais (72411/Vivo, 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI
+(Luhn OK), está em seleção automática (`GET_NTW_MODE=0`), tipo preferido 9 aplicado, PS permitido
+(`GET_PS_SERVICE=1`) e responde CS 3 (`REG_DENIED`, reject cause 0) / PS 0.
+
+**Já testado e descartado:**
+- `SET_UICC_SUBSCRIPTION` com `ActivationStatus=1` (ACTIVATE) e skip (2): **não acampa** (CS 0/RAT 0, 23
+  indicações). `0` (DEACTIVATE) é o único que acampa; não é a causa do “SIM inválido”. Default = 0.
+- `SET_AP_SYSTEM_TIME` (`0x0949`): responde `RCM_E_UNDEFINED_CMD` (`0x16`) e não muda o camp; switch
+  `troika_modem_time=1` (padrão off).
+- Esperar USIM READY antes do `SET_UICC`, ciclo de energia do SIM (OFF→ON), ciclo de rádio, config antes do
+  rádio (sem `0x704`), `SET_PREFERRED_NTW_TYPE` 9/4/1, `SET_PS_SERVICE`, `SET_DUAL_NTW_AND_PS_TYPE`,
+  `SET_INITIAL_ATTACH_APN`, `SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING` (`0x250` = `0x16`), seleção manual
+  `72411`/RAT 0 antes e depois do camp (`GENERIC_FAILURE`), `SETUP_DATA_CALL` (cause 0, PDP não ativa).
+- Duração total de poll: 40–90 s, sempre CS 3/PS 0. Um único boot (cp3r) acampou em 72411/Vivo — também CS 3.
+- `GET_CS_REG_STATE`/`GET_PS_REG_STATE`: `data[1]` (reject cause) = 0; não é rejeição da rede.
+- **RAW RX/CPLOG:** nos testes `modem26`–`modem28` o RAW RX recebeu só 3 quadros (não-PDP/CPLOG) e **nenhum
+  CPLOG**. O CP não manda CPLOG sozinho: o `dmd` do Android abre `/dev/umts_dm0` e escreve os comandos de
+  sessão SDM (canal RAW 0x51). O driver já drena/valida o RAW e mostra qualquer CPLOG que chegar.
+
+**Ordem sugerida daqui para frente:**
+1. **CPLOG via sessão SDM no canal RAW 0x51** (o caminho mais direto): decodificar no `dmd` (extraído em
+  `/tmp/dmd`, `dmd_modem_write`/`ioctl 0x6f27`, strings `DM_MSG_START_FLAG(0x7F)`/`0x7E`) ou no protocolo SDM
+  (`SCAT`/`samsungparser.py`: `start_magic=0x41414141`, pacote `00 6F 6F 47`) os comandos de start enviados no
+  `umts_dm0` e replicá-los como quadro EXYNOS no canal `0x51` do `raw_tx`. Com o CPLOG vindo, ler
+  `[SIT_0_NET] IMEI Certi OK/fail, start type %d`, `StartFullService`, `SIM Invalid`, `SIM READY`, GMM/PLMN.
+   Alternativa: achar outro log do CP (RFS/ATI/`umts_router`, `SIT_SET_DEBUG_TRACE` `0x090b`, `SET_SELFLOG`
+   `0x093a`/`0x0942`) que indique o mesmo estado.
+2. **Se o CPLOG mostrar `IMEI Certi fail`**: testar `troika_modem_time=1` de novo com CPLOG ligado; se não
+   ajudar, investigar `verify_imei_signature`/`verify_imei_certificate` no CP (`util_imei_verify.c`, itens
+   `CAL.Common.IMEI_CERT_ENC/SIGN`, `CAL.Common.Imei`) e o `SECURE CHECK` (modo 0) — o certificado/assinatura
+   pode estar fora do NV carregado, ou o CP pode estar em *start type* de emergência/limitado.
+3. **Se o CPLOG mostrar `IMEI Certi OK`/SIM válido**: olhar `StartFullService`/`start type` e o que o CP espera
+   do AP (comandos que o RIL manda antes/depois do rádio ON e ainda não enviamos: `SET_RADIO_CAPABILITY`
+   `0x0719`, `SET_UPLMN` `0x0714`, `SET_DS_NTW_TYPE` `0x0716`, `SET_BAND_MODE` `0x0708`, `SET_CDMA...`, etc.);
+   comparar com o comportamento do Android (logs do `libsitril`/dmd).
+4. **Rede/registro de verdade**: com CS 1/5 e PS 1/5, revalidar `SETUP_DATA_CALL`/`GET_DATA_CALL_LIST`, parsear
+   IP/máscara/gateway/DNS/MTU (layout `u8 count` + itens; `count × 132/234/239/246` B; 239 B = `dc_type=3`;
+   parser `0x1b6750`), chamar `hakios_troika_cell_session(...)` para ativar o `en1`/ARP/DHCP e testar o RAW TX
+   do PDP (`hakios_troika_data_transmit`), depois `pdp_ip0`/`configd`.
+5. **SMS/chamadas**: com registro de pé, testar `troika_modem_sms=<PDU hex>` (SMS PDU em hex; 259 B no
+   `SIT_SEND_SMS`), decodificar `SIT_IND_NEW_SMS` (`0x010c`)/status report (`0x010d`), mapear `SIT_DIAL`
+   (`BuildDial`: 91 B, número até 82, tipo/CLIR), `SIT_ANSWER` (`0x4`, sem payload), `SIT_HANGUP` (`0x8`, 8 B),
+   `SIT_IND_CALL_STATE_CHANGED` (`0x9`) e `SIT_IND_CALL_RING` (`0xa`).
+6. **2º SIM**: FMT1 (`0xF6`, SIT_1); o driver já lê os dois canais mas só opera no FMT0. Ligar o slot 2,
+   `GET_SLOT_STATUS`, assinatura e registro do SIM2.
+7. **Driver final**: watchdog/contagem de erros, flow control (REQ_ACK/RES_ACK do RAW/FMT), wrap testado com
+   buffers cheios, timeouts/retry do RCM, RAW TX/RX de dados e teste em boot iOS completo (barras/operadora via
+   `inject_sb.c`; `cellular_registered=0` hoje deixa o status bar sem operadora).
+8. **Isolar SIM/HLR**: testar o chip Vivo noutro aparelho (ou outro chip ativo no troika) para separar
+   SIM/HLR de configuração do CP.
+
 Nada disso está resolvido: o modem ainda **não registra** e, sem registro, não há dados/SMS/chamadas.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
