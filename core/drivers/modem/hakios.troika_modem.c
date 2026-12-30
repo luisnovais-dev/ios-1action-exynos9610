@@ -103,6 +103,7 @@ static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
 static bool verbose;
 static bool irq_attached;
 static int troika_uicc = 0;      /* troika_modem_uicc: byte of SET_UICC_SUBSCRIPTION (0, 1; 2 = do not send it) */
+static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type (9 = LTE/GSM/WCDMA auto, 4 = LTE only) */
 
 static inline uint16_t
 get16(const uint8_t *p)
@@ -717,7 +718,7 @@ sit_start(void)
 			} else {
 				sit_say("modem: SIM status failed (cause %#x)\n", cause);
 			}
-			if (app_state == 5 || tries >= 12)
+			if (app_state == 5 || tries >= 3)
 				break;
 			tries++;
 			IOSleep(500);
@@ -783,7 +784,37 @@ sit_start(void)
 		}
 	}
 
-	/* 3. radio ON again, now that the SIM is ready, and its files were read */
+	/* 3. network configuration with the radio still OFF, so that the search starts with the right settings:
+	 * preferred type (9 = LTE/GSM/WCDMA auto, 4 = LTE only), PS service on, dual mode, and the initial attach APN.
+	 * SET_NTW_MODE_AUTO is NOT sent: it answers GENERIC_FAILURE and GET_NTW_MODE already says automatic (0). */
+	{
+		uint8_t nettype[4], ps = 1, dual[16], attach[238];
+
+		nettype[0] = (uint8_t)troika_rat; nettype[1] = nettype[2] = nettype[3] = 0;
+		dual[0] = (uint8_t)troika_rat; dual[1] = dual[2] = dual[3] = 0;
+		dual[4] = (uint8_t)troika_rat; dual[5] = dual[6] = dual[7] = 0;
+		dual[8] = 1; dual[9] = dual[10] = dual[11] = 0;
+		dual[12] = 1; dual[13] = dual[14] = dual[15] = 0;
+		if (sit_call(0x070a, nettype, sizeof(nettype), &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_PREFERRED_NTW_TYPE (%d): cause %#x\n", troika_rat, cause);
+		if (sit_call(0x0710, &ps, 1, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_PS_SERVICE on: cause %#x\n", cause);
+		if (sit_call(0x072b, dual, sizeof(dual), &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
+		memset(attach, 0, sizeof(attach));
+		attach[0] = 1;
+		attach[1] = 14;
+		memcpy(attach + 4, "internet", 8);
+		attach[205] = 0;
+		attach[206] = 1;
+		attach[207] = 1;
+		attach[236] = 1;
+		attach[237] = 1;
+		if (sit_call(0x0603, attach, sizeof(attach), &cause, NULL, 0, NULL, 2000) == 0)
+			sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x\n", cause);
+	}
+
+	/* 4. radio ON again, now that the SIM and the settings are ready */
 	memset(d, 0, 6);
 	d[0] = 2;               /* ON */
 	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
@@ -791,22 +822,6 @@ sit_start(void)
 	else
 		sit_say("modem: radio power ON failed\n");
 	IOSleep(3000);
-
-	/* 4. radio access and packet service: LTE/GSM/WCDMA auto (RIL type 9), auto selection, PS on, dual mode */
-	{
-		uint8_t nettype[4] = { 9, 0, 0, 0 }, ps = 1;
-		uint8_t dual[16] = { 9, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
-
-		if (sit_call(0x070a, nettype, sizeof(nettype), &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: SET_PREFERRED_NTW_TYPE (auto 9): cause %#x\n", cause);
-		if (sit_call(0x0704, NULL, 0, &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: SET_NTW_MODE_AUTO: cause %#x\n", cause);
-		if (sit_call(0x0710, &ps, 1, &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: SET_PS_SERVICE on: cause %#x\n", cause);
-		if (sit_call(0x072b, dual, sizeof(dual), &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
-	}
-	IOSleep(1000);
 	sit_diag();
 }
 
@@ -861,23 +876,7 @@ sit_data_probe(void)
 	uint16_t cause = 0;
 	uint8_t rt = sit_rat == 13 ? 13 : 3;     /* RIL radio technology: LTE 13, UMTS 3 */
 
-	memset(attach, 0, sizeof(attach));
-	attach[0] = 1;                           /* cid/profile */
-	attach[1] = 14;                          /* constant the attach builder writes */
-	memcpy(attach + 4, "internet", 8);
-	attach[205] = 0;                         /* auth: none */
-	attach[206] = 1;                         /* protocol IP */
-	attach[207] = 1;                         /* roaming protocol IP */
-	attach[236] = 1;                         /* the attach builder's own protocol pair */
-	attach[237] = 1;
-	if (sit_call(0x0603, attach, sizeof(attach), &cause, d, sizeof(d), &len, 2000) == 0) {
-		sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x len %u\n", cause, len);
-		if (len != 0)
-			hexdump("attach response", d, len > 48 ? 48 : len);
-	} else {
-		sit_say("modem: SET_INITIAL_ATTACH_APN: no answer\n");
-	}
-	IOSleep(200);
+	(void)attach;                           /* the initial attach APN was already sent in sit_start, before radio ON */
 	memset(setup, 0, sizeof(setup));
 	setup[0] = 1;                            /* cid */
 	setup[1] = rt;                           /* radio technology */
@@ -1014,9 +1013,11 @@ hakios_troika_modem_init(void)
 
 		if (PE_parse_boot_argn("troika_modem_uicc", &uicc, sizeof(uicc)))
 			troika_uicc = uicc > 2 ? 2 : (int)uicc;
+		if (PE_parse_boot_argn("troika_modem_rat", &uicc, sizeof(uicc)))
+			troika_rat = uicc > 53 ? 53 : (int)uicc;
 	}
-	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s)\n", level, verbose ? "FMT frames logged" : "quiet",
-	    troika_uicc, troika_uicc == 2 ? ", skipped" : "");
+	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
+	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat);
 	if (kernel_thread_start(troika_modem_thread, NULL, &thread) != KERN_SUCCESS) {
 		sit_say("modem: no thread: the modem is not brought up\n");
 		return;

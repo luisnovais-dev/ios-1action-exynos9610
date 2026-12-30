@@ -737,12 +737,27 @@ LTE-only não ajuda; o(auto) 9 é o que acampa em UMTS (e é o valor do driver).
 - **resultado do registro: continua `CS 3 (REG_DENIED)`, `PS 0`**, operador 72402 (TIM), LAC `0xcbd1`, cell
   `0x2dc8b6b`, sinal −99/−101 dBm 2 barras, 67 frames/0 ruins/26 indicações/75 IRQ; o ciclo de rádio **não**
   resolveu.
-- **Hipótese seguinte (do `BuildSimStatus`):** o `GET_SIM_STATUS` traz `appType=2` (USIM), `appState=1`
-  (`DETECTED`, não `READY=5`) e `persoState=2` (`READY`); lemos o SIM 200 ms após ligar e o rádio subiu em
-  seguida. O `modem8` (`xnu-troika-modem8.img` = `d1a3d25252386bdb054b066b8ba66876c7bf44089d4ca80601615f075a20bafc`,
-  `troika_modem=1`) consulta `GET_SIM_STATUS` a cada 500 ms, loga `appType/appState/perso/PIN1/PIN2` até
-  `appState==5` (ou 12 tentativas, ~6 s) **antes** de ligar o rádio; também aceita
-  `troika_modem_uicc=0|1|2` (valor do byte de `SET_UICC_SUBSCRIPTION`, 2 = não enviar). Compilado, **sem teste**.
+**`modem8` (espera USIM READY) e `modem9-u1/u2` (variações de `SET_UICC_SUBSCRIPTION`):** logs
+[modem8](logs/2026-12-30-modem8-console.log), [u1](logs/2026-12-30-modem9u1-console.log),
+[u2](logs/2026-12-30-modem9u2-console.log). O `modem8` (`d1a3d25252386bdb054b066b8ba66876c7bf44089d4ca80601615f075a20bafc`)
+mostrou que com `SET_UICC_SUBSCRIPTION(0)` o `appState` fica **1 em todas as 13 leituras** (não vira 5), o rádio
+acampa em ~5–10 s e o registro continua **CS 3 (`REG_DENIED`), PS 0**; nesse boot acampou em **72405 (Claro)**,
+LAC `0x75e1`, cell `0x00ab2dba/0x00ab76ac`, sinal −89..−93 dBm/3 barras, 79 frames/0 ruins/26 indicações/82 IRQ.
+As variações (imagens `modem9-u1` `c97beb1e…`, UICC=1; `modem9-u2` `4e9ef6b9…`, UICC=2 skip) mostraram o
+contrário do esperado: **com UICC=1 ou skip o `appState` já vem 5 (READY), mas o rádio NÃO acampa** (CS 0, PS 0,
+RAT 0, operador `-`, sinal `flags 0`, `SET_NTW_MODE_AUTO`/`0x704` estoura timeout de 1,5 s e os polls ficam
+zerados). Conclusão: **o valor 0 é o que ativa a assinatura** (o `appState=1` é o normal do CP nesse estado), e
+1/skip desativam a assinatura; o SIM Vivo é lido com IMSI 15 dígitos e IMEI Luhn OK.
+
+**`modem10` (config antes do rádio ON, sem `SET_NTW_MODE_AUTO`):** suspeita de que o CP comece a busca de rede
+antes de receber o tipo preferido/PS/dual/attach APN, e de que o `0x704` (que só devolve
+`RCM_E_GENERIC_FAILURE`) atrapalhe. O `sit_start` agora manda `SET_PREFERRED_NTW_TYPE`, `SET_PS_SERVICE`,
+`SET_DUAL_NTW_AND_PS_TYPE` (os três com o valor de `troika_modem_rat`, padrão 9) e
+`SET_INITIAL_ATTACH_APN` (`internet`, IP) **com o rádio ainda OFF**, não manda `0x704`, e só então liga o rádio.
+Imagens `xnu-troika-modem10-r9.img` = `b1c96d5cefa434cefafc2a55cf150b294f62083686f188f9f8582155f29fa448`
+(`troika_modem=1 troika_modem_rat=9`) e `xnu-troika-modem10-r4.img` =
+`ac004a61d59b02c332f2e6cf9b5d28231eeb61d83f02f6dd1cbe432baa796ea9` (`troika_modem_rat=4`, LTE-only):
+compiladas, **sem teste** (o wifi-bt ocupou o aparelho às 01:47).
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número

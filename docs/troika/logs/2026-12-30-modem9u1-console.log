@@ -1,0 +1,271 @@
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+usb: 1: reading what the boot left
+usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 as the boot left it: DCFG 00020808 DCTL 00f00000 (RUN_STOP 0) DSTS 00d242d9 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+usb: 2: the PHY (exynos9610)
+usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x7270 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=49.5 1=47.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 50.0
+usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+usb: exynos9610: 2g: HSP 10003200 -> 10003300
+usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+usb: exynos9610: 2i: HSP 10003300 -> 10003300
+usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+usb: 3: memory for the controller (32 KB, uncached)
+usb: 3: at 0x884d28000; resetting the core and setting it up as a device (high speed), pull-up off
+usb: 3: device soft reset (DCTL CSFTRST)
+usb: 3: reset done in 10 us
+usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer 0000000884d28000 size 00001000 count 00000000
+usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00020001
+cpu 4 (phys id 0x3) is a slower core: the scheduler uses it after cpu 3 (phys id 0x103)
+cpu 5 (phys id 0x2) is a slower core: the scheduler uses it after cpu 2 (phys id 0x102)
+cpu 6 (phys id 0x1) is a slower core: the scheduler uses it after cpu 1 (phys id 0x101)
+psci: cpu 1 (MPIDR 0x101): the kernel's segments cleaned in 3244 us; CPU_ON with entry 0x883430000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 83 us
+psci: cpu 1: stage 1 after 90 us
+psci: cpu 1: stage 3 after 1252 us
+psci: cpu 2 (MPIDR 0x102): the kernel's segments cleaned in 3242 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 2: the firmware answered 0 (success) in 70 us
+psci: cpu 2: stage 1 after 76 us
+psci: cpu 2: stage 3 after 1236 us
+psci: cpu 3 (MPIDR 0x103): the kernel's segments cleaned in 3243 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 3: the firmware answered 0 (success) in 66 us
+psci: cpu 3: stage 1 after 72 us
+psci: cpu 3: stage 3 after 1232 us
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+usb: bus reset 1
+usb: connected at high speed (DSTS 00028950)
+usb: setup 1: 00 05 0001 0000 0000 -> status 0
+usb: address 1
+usb: setup 2: 80 06 0100 0000 0012 -> in 18
+usb: setup 3: 80 06 0302 0409 0002 -> in 2
+usb: setup 4: 80 06 0302 0409 003c -> in 60
+usb: setup 5: 80 06 0301 0409 0002 -> in 2
+usb: setup 6: 80 06 0301 0409 000e -> in 14
+usb: setup 7: 80 06 0303 0409 0002 -> in 2
+usb: setup 8: 80 06 0303 0409 0004 -> in 4
+usb: setup 9: 80 06 0200 0000 0009 -> in 9
+usb: setup 10: 80 06 0200 0000 0043 -> in 67
+usb: setup 11: 00 09 0001 0000 0000 -> status 0
+usb: bulk IN transfer limit 16384 bytes
+usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+usb: setup 12: 80 06 0304 0409 0002 -> in 2
+usb: setup 13: 80 06 0304 0409 0008 -> in 8
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to
+s2mu106: I2C_0 IICCON 3 IICSTAT 0 IICLC 0; gpp0 CON 1111 DAT f PUD 11110000
+s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)
+s2mu106: gpp0 CON now 1122
+s2mu106: step 3: the bus: master, ACK, PERI / 512 / 4, filter on
+s2mu106: step 4: ask the gauge (0x3b)
+s2mu106: selector 0x0C 0x18, 0x1E 0x3, 0x1F 0
+s2mu106: now: 83.55%, 4173 mV, 0 mA, not charging; raw VBAT 0x858b CURRENT 0x4 SOC 0x3579
+s2mu106: now: the chip at 45.64 C (raw 0x2da5)
+s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+s2mu106: charger 0xe = 0x5
+s2mu106: charger 0xf = 0x80
+s2mu106: charger 0x10 = 0x3
+s2mu106: charger 0x11 = 0x1d
+s2mu106: charger 0x12 = 0x80
+s2mu106: charger 0x13 = 0
+s2mu106: charger 0x14 = 0
+s2mu106: charger 0x15 = 0
+s2mu106: charger 0x16 = 0
+s2mu106: charger 0x17 = 0
+s2mu106: charger 0x18 = 0x3
+s2mu106: charger 0x19 = 0x2e
+s2mu106: charger 0x1a = 0x12
+s2mu106: charger 0x1b = 0x10
+s2mu106: charger 0x1c = 0xd
+s2mu106: charger 0x1d = 0x3c
+s2mu106: charger 0x1e = 0x97
+s2mu106: charger 0x1f = 0x17
+s2mu106: charger 0x20 = 0x57
+s2mu106: charger 0x21 = 0xba
+s2mu106: charger 0x22 = 0x60
+s2mu106: charger 0x23 = 0x16
+s2mu106: charger 0x24 = 0xa
+s2mu106: charger 0x25 = 0x9b
+s2mu106: s2mcs02: no answer at 0x7 (bus step 2)
+s2mu106: step 5: reporting every 5 s
+modem: troika_modem=1: quiet (UICC subscription 1)
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g795d150c
+kern.hakios.thermal_sensors=0=49.5 1=47.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+s2mu106: changed: 83.55%, 4173 mV, 0 mA, on the cable, not charging; raw VBAT 0x858b CURRENT 0x4 SOC 0x3579
+s2mu106: changed: the chip at 45.64 C (raw 0x2da5)
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+usb: setup 14: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+usb: setup 15: 21 20 0000 0000 0007 -> out 7
+usb: setup 16: 21 20 0000 0000 0007 -> out 7
+usb: setup 17: 21 20 0000 0000 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+cp: stage 2: reading partition modem_b (read only)
+cp: TOC[0] BOOT         off 0x200 addr 0x40000000 size 0x1bb0 crc 0x48e05d2f
+cp: TOC[1] MAIN         off 0x1db0 addr 0x40010000 size 0x2a2f790 crc 0x28a338a1
+cp: TOC[2] VSS          off 0x2a31540 addr 0x47900000 size 0x50f978 crc 0x91c74fb8
+cp: TOC[3] NV_NORM      off 0 addr 0x47300000 size 0x80000 crc 0
+cp: TOC[4] NV_PROT      off 0 addr 0x47380000 size 0x80000 crc 0
+cp: stage 2: preloaded head at 0xF0000000: TOC 0x434f54 at +0, BOOT begins at +0x200; will place BOOT at +0, MAIN at +0x10000, VSS at +0x7900000
+cp: stage 2: CP_CTRL before: NS 0x381480 S 0
+cp: stage 2: RESET_SEQUENCER_STATUS after start 5
+cp: stage 2: CP shared power status 0x20001
+cp: stage 2: CP_CTRL after: NS 0x281480 S 0x1
+cp: stage 2: SMC open memory (mode 2): 0xb (CP not working)
+cp: stage 2: BOOT 7088 bytes -> CP +0; CRC 0x48e05d2f, TOC 0x48e05d2f: SAME
+kern.hakios.thermal_max_mc=51000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=49.5 1=48.6 2=51.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 51.0
+cp: stage 2: MAIN 44234640 bytes -> CP +0x10000; CRC 0x28a338a1, TOC 0x28a338a1: SAME
+a50_tmu: 0=49.5 1=48.6 2=51.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 51.0
+kern.hakios.thermal_max_mc=51000
+kern.hakios.thermal_hottest=2
+cp: stage 2: VSS 5306744 bytes -> CP +0x7900000; CRC 0x91c74fb8, TOC 0x91c74fb8: SAME
+ext4: efs: 4096-byte blocks, 5120 of them, 1 groups, features 0x2c2
+ext4: efs:/nv_normal.bin: 524288 bytes in 7 ms
+cp: stage 2: /nv_normal.bin 524288 bytes from EFS -> CP +0x7300000; CRC 0x372e3adc (read only, content not logged)
+ext4: efs:/nv_protected.bin: 524288 bytes in 3 ms
+cp: stage 2: /nv_protected.bin 524288 bytes from EFS -> CP +0x7380000; CRC 0x67af7596 (read only, content not logged)
+cp: stage 2: SECURE CHECK mode 0, memory 0xf0000000, BOOT 7088, MAIN 44234640: 0 (no error)
+cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)
+cp: stage 3: mailbox cleared; AP state word 0x8004022
+cp: stage 3: IPC map cleared, magic 0xbdbd (download mode + stage-4 frame)
+cp: stage 3: AP2CP_CFG before 0; writing 1
+cp: stage 3: AP2CP_CFG now 0x1
+cp: stage 3: CP state word 0x2 (status 1, LTE active 0, wake lock 0)
+cp: stage 3: dl: raw TX frame at 0 (head 0 tail 0 -> head 0x10): cmd 0xA400
+cp: stage 3: waiting: word1 0x83 word3 0x2 INTSR0 0x10000
+cp: stage 3: CP message 0xc8 (command 0x8)
+cp: stage 3: PHONE_START (0xC8) received; initialising IPC map and replying INIT_END
+cp: stage 3: IPC magic 0xaa access 0x1
+cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised
+modem: CP up; link magic 0xaa access 0x1; fmt h/t tx 0/0 rx 0/0 raw tx 0/0 rx 0/0
+modem: mailbox interrupt attached: SPI 40 (GIC INTID 72), INTSR0 bit 16, unmasked
+modem: initial frames drained: 0 FMT frame(s), 0 indication(s)
+modem: radio power before: cause 0 len 4 state 1
+modem: radio power OFF: cause 0
+modem: SIM card power ON: cause 0x2
+modem: UICC subscription (1): cause 0
+modem: SIM status try 0: 130 bytes, 1 app(s), appType 2, appState 5 (READY), perso 2, PIN1 3, PIN2 1
+modem: ATR 33 bytes (USIM yes)
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+modem: slot status 131 bytes (payload not logged)
+modem: IMSI read: 17 bytes, 15 digits (value not logged)
+modem: IMEI read: 15 digits, 14 nonzero, Luhn ok (value not logged, valid shape)
+modem: radio power ON: cause 0
+a50_tmu: 0=49.5 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.5
+modem: SET_PREFERRED_NTW_TYPE (auto 9): cause 0
+a50_tmu: 0=49.5 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.5
+modem: timeout waiting for id 0x704 (token 0x600c) after 1500 ms
+modem: SET_PS_SERVICE on: cause 0
+modem: SET_DUAL_NTW_AND_PS_TYPE: cause 0
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+modem: GET_NTW_MODE: cause 0 len 4 data 00000000
+modem: GET_PREFERRED_NTW_TYPE: cause 0 len 4 data 09000000
+modem: GET_PS_SERVICE: cause 0 len 1 data 01
+modem: GET_RADIO_CAPABILITY: cause 0 len 4 data 88a20200
+modem: GET_UPLMN: cause 0x2 len 0
+modem: GET_BAND_MODE: cause 0 len 8 data 0100000000000000
+modem: GET_DUPLEX_MODE: cause 0 len 2 data 0303
+modem: GET_BASEBAND_VERSION: cause 0 len 320 data 000000000000000000000000000000000000000000000000
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+modem: signal GET: flags 0 len 62 (decoding; raw follows)
+modem: signal data[0..47]: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+modem: signal data[48..61]: 0000000000000000000000000000
+modem: poll: CS 0 PS 0 RAT 0 (radio 0) LAC 0 cell 0 operator - signal 0 dBm 0 bars
+modem: SET_INITIAL_ATTACH_APN (internet, IP): cause 0 len 0
+modem: SETUP_DATA_CALL (cid 1, radioTech 3, internet, IP): cause 0 len 239
+modem: setup response[0..47]: ffff01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+modem: setup response[48..63]: 00000000000000000000000000000000
+modem: GET_DATA_CALL_LIST: cause 0 len 1
+modem: data call list[0..0]: 00
+a50_tmu: 0=49.5 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.5
+psci: cpu 4 (MPIDR 0x3): the kernel's segments cleaned in 3261 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 4: the firmware answered 0 (success) in 76 us
+psci: cpu 4: stage 1 after 81 us
+psci: cpu 4: stage 3 after 1122 us
+psci: cpu 5 (MPIDR 0x2): the kernel's segments cleaned in 3248 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 5: the firmware answered 0 (success) in 64 us
+psci: cpu 5: stage 1 after 70 us
+psci: cpu 5: stage 3 after 1102 us
+psci: cpu 6 (MPIDR 0x1): the kernel's segments cleaned in 3247 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 6: the firmware answered 0 (success) in 62 us
+psci: cpu 6: stage 1 after 69 us
+psci: cpu 6: stage 3 after 1106 us
+a50_tmu: 0=49.5 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.5
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+s2mu106: every 30 s: 83.55%, 4173 mV, 0 mA, on the cable, not charging; raw VBAT 0x858b CURRENT 0xfffc SOC 0x3579
+s2mu106: every 30 s: the chip at 45.28 C (raw 0x2d48)
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+modem: signal GET: flags 0 len 62 (decoding; raw follows)
+modem: signal data[0..47]: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+modem: signal data[48..61]: 0000000000000000000000000000
+modem: poll: CS 0 PS 0 RAT 0 (radio 0) LAC 0 cell 0 operator - signal 0 dBm 0 bars
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+modem: signal GET: flags 0 len 62 (decoding; raw follows)
+modem: signal data[0..47]: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+modem: signal data[48..61]: 0000000000000000000000000000
+modem: poll: CS 0 PS 0 RAT 0 (radio 0) LAC 0 cell 0 operator - signal 0 dBm 0 bars
+a50_tmu: 0=49.5 1=47.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 50.0
+a50_tmu: 0=49.5 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.5
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+modem: poll: CS 0 PS 0 RAT 0 (radio 0) LAC 0 cell 0 operator - signal 0 dBm 0 bars
+modem: link: 59 FMT frames, 0 bad, 19 indications, 51 IRQ hit(s), IRQ attached
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=48.6 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.0
+modem: poll: CS 0 PS 0 RAT 0 (radio 0) LAC 0 cell 0 operator - signal 0 dBm 0 bars
+a50_tmu: 0=49.5 1=47.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 49.5
+kern.hakios.thermal_max_mc=49590
+kern.hakios.thermal_hottest=0
+modem: poll: CS 0 PS 0 RAT 0 (radio 0) LAC 0 cell 0 operator - signal 0 dBm 0 bars
