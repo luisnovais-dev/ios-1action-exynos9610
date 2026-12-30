@@ -697,7 +697,7 @@ sit_start(void)
 			sit_say("modem: SIM card power OFF: cause %#x\n", cause);
 		IOSleep(300);
 	}
-	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 1500) == 0)
+	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 4000) == 0)
 		sit_say("modem: SIM card power ON: cause %#x\n", cause);
 	IOSleep(300);
 	{
@@ -815,8 +815,7 @@ sit_start(void)
 					if (imsi[i] != '0') nz++;
 				}
 			}
-			sit_say("modem: IMEISV read: %u digits, %u nonzero (value not logged, %s)\n", dg, nz,
-			    dg == 16 ? "16 digits: plausible" : "NOT 16 digits");
+			sit_say("modem: IMEISV read: %u digits, %u nonzero (value not logged)\n", dg, nz);
 		} else {
 			sit_say("modem: IMEISV failed (cause %#x)\n", cause);
 		}
@@ -863,17 +862,21 @@ sit_start(void)
 	if (troika_plmn[0] != 0) {
 		uint8_t manual[10];
 		uint32_t n = 0;
+		const char *plmn = troika_plmn;
 
+		if (!strcmp(plmn, "vivo")) plmn = "72411";
+		else if (!strcmp(plmn, "tim")) plmn = "72402";
+		else if (!strcmp(plmn, "claro")) plmn = "72405";
 		memset(manual, 0, sizeof(manual));
-		manual[0] = (uint8_t)troika_rat;
-		while (troika_plmn[n] != 0 && n < 5)
+		manual[0] = 0;          /* RAT 0: as the RIL's manual selection does when no access network is given */
+		while (plmn[n] != 0 && plmn[n] != '#' && n < 5)
 			n++;
-		memcpy(manual + 4, troika_plmn, n);
+		memcpy(manual + 4, plmn, n);
 		manual[4 + n] = '#';
 		if (sit_call(0x0705, manual, sizeof(manual), &cause, NULL, 0, NULL, 2000) == 0)
-			sit_say("modem: SET_NTW_MODE_MANUAL (%s, RAT %d): cause %#x\n", troika_plmn, troika_rat, cause);
+			sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, RAT 0): cause %#x\n", plmn, cause);
 		else
-			sit_say("modem: SET_NTW_MODE_MANUAL (%s): no answer\n", troika_plmn);
+			sit_say("modem: SET_NTW_MODE_MANUAL (%.5s): no answer\n", plmn);
 		IOSleep(500);
 	}
 	sit_diag();

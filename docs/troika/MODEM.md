@@ -784,11 +784,25 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   UICC 0 → appState 1; rádio ON; acampou em **72405 (Claro)**, LAC `0x75e1`, cell `0x00ab2dba`, sinal
   −85/−87 dBm/3–4 barras; continua **CS 3/PS 0**; 73 frames/0 ruins/31 indicações/82 IRQ. O ciclo de energia do
   SIM também não tirou o CP do `REG_DENIED`.
-- **`modem13`** (`6e28b71f…`; `+ troika_modem_plmn=72411` → `dafb113b…`): acrescenta `GET_IMEISV` (`0x0402`, só
-  contagem de dígitos), `SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING` (`0x0250`, `{2,0,1}`) e seleção manual opcional
-  após o rádio ON. No teste de 02:11 o `0x250` respondeu **cause 0x16 (`RCM_E_UNDEFINED_CMD`)** e a captura foi
-  **interrompida por outra sessão** que digitou `button home`/`touch`/`return` no console (o aparelho voltou ao
-  fastboot no meio); o IMEISV e a seleção manual não chegaram a ser vistos. **Sem conclusão.**
+- **`modem13`/`modem14` (IMEISV, slot mapping, seleção manual):** o `0x0250` (`{2,0,1}`) respondeu
+  **cause 0x16 (`RCM_E_UNDEFINED_CMD`)**; o `modem13` foi interrompido por outra sessão no console. O
+  `modem14-plmn` (log [modem14plmn](logs/2026-12-30-modem14plmn-console.log), `11c92949…`) revelou dois bugs
+  nossos: (1) `PE_parse_boot_argn("troika_modem_plmn", …, 8)` com o valor `72411` guardou o **número**
+  (`0x11adb` → bytes `db 1a 01`), não o texto; o PLMN manual enviado foi `db 1a 01` + `#` e o CP respondeu
+  **cause 0x2 (`GENERIC_FAILURE`)** — o teste manual anterior nunca chegou a pedir Vivo; (2) depois do
+  `SET_SIM_CARD_POWER OFF` o `ON` demorou mais de 1,5 s e estourou o timeout (resposta atrasada descartada; o
+  SIM ainda ficou READY). O `modem14-plmn` acampou em 72405 (Claro), LAC `0x75e1`, cell `0x00ab76af`, −89 dBm
+  3 barras, CS 3/PS 0; 75 frames/0 ruins/30 indicações/85 IRQ. **IMEISV (`GET_IMEISV`, `0x0402`)**: 17
+  dígitos, 16 não-zero (valor não logado; o formato do CP parece ser IMEI 15 + SVN 2, não os 16 do IMEISV
+  clássico).
+- **`modem15` (seleção manual de verdade):** o `sit_start` aceita `troika_modem_plmn=vivo|tim|claro` (ou
+  dígitos com `#`) e manda `SET_NTW_MODE_MANUAL` (`0x0705`) com **RAT 0** (é o que o RIL manda quando não há
+  access network: `getRadioTechnologyFromRadioAccessNetwork(0)` → 0; antes usávamos 9/4 por engano), depois do
+  rádio ON; o `SET_SIM_CARD_POWER ON` tem agora timeout de 4 s. Imagens `xnu-troika-modem15.img` =
+  `6af29af3674f53280f231eed20cb38342d066abf5fc1ddf42f13adbf7a0befcc` (sem manual),
+  `modem15-vivo` = `6c91465a5fd56d418340a78a2e9c030cc468c8a8a8a188d5d9ffc9ee8dce6593` (`troika_modem_plmn=vivo`)
+  e `modem15-tim` = `75d59d9441442f12862d3be27cbe5f25945ccb8d61b28c127c91afbfbb5bc172`: compiladas; o teste do
+  `modem15-vivo` foi barrado pela corrida com o wifi-bt em 02:17 (o `fastboot boot` não achou o aparelho).
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
