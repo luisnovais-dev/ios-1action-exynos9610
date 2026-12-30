@@ -148,6 +148,13 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   `5f07e5b9…`) é a bt14 com `OS_ACTIVITY_DT_MODE`/`OS_ACTIVITY_ENABLE_DYNAMIC` também no `sharingd`; local, ainda
   não testada.
 
+- **Prontidão do AirDrop em `sharingd`:** strings do binário mostram `AirDrop not ready: wifi=%d, bluetooth=%d,
+  hotspot=%d, carplay=%d, receivingEnabled=%d`, e os estados `AirDrop Advertising`, `AirDrop Available`,
+  `AirDrop Receiving`, `AirDrop discoverable mode changed` (além de recusas por entitlement, como `%@ is not entitled
+  to do AirDrop discovery`). Isso é consistente com a bt13: mesmo com "Everyone for 10 Minutes" marcado na UI, o
+  advertising pode não começar enquanto a parte `wifi` (AWDL/`wifip2pd`) não estiver pronta; a bt15 (sharingd verboso)
+  deve dizer qual componente está em 0.
+
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
 - **Firmware:** o `mx140.bin` de fábrica (1.835.952 bytes, lido do `vendor`) contém strings de `mlme_nan_internal.c`,
