@@ -120,7 +120,7 @@ int main(void) {
 			identityOk = [devGuid isEqual:@"their-guid"] && [uniqId isEqual:@"their-unique-id"] &&
 			    [ssGuid isEqual:@"their-ss-guid"];
 		}
-		BOOL ok = in ? [type isEqual:@"REDWOOD-INJECTED-NOT-A-FAIRPLAY-DEVICE"] && [none isEqual:@"143503-2,8"] &&
+		BOOL ok = in ? [type isEqual:@"dt:1"] && [none isEqual:@"143503-2,8"] &&
 		    [has isEqual:@"143441-1,29"] && [mediaNone isEqual:@"143503-2,8"] && [mediaHas isEqual:@"143441-1,29"] &&
 		    [bagActive isEqual:@"143503-2,8"] && [bagFixed isEqual:@"143503-2,8"] && [cached isEqual:@"143503-2,8"] &&
 		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk && fpOk

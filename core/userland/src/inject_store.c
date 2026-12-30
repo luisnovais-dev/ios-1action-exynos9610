@@ -3,7 +3,10 @@
  * answers three questions that AppleMediaServices otherwise may wait on for ever with no fairplayd here
  * (docs/troika/FAIRPLAY-SESSAO.md; the facts are from core/docs/ru/notes.md, this file is written anew):
  *
- *   -[AMSUserAgent _sharedComponentFairPlayDeviceType]   a marked stand-in, not a device type
+ *   -[AMSUserAgent _sharedComponentFairPlayDeviceType]   the User-Agent token "dt:1": the Mac SAP-200 mode of
+ *                                                        sapd (SapPlatform::macos) and the same value iAuth's
+ *                                                        hook_fp_devtype_dt1 returns; AppleAuthStore returns nil
+ *                                                        instead of a bogus token so the UA stays verifiable
  *   -[ACAccount ams_storefront]                          Apple's answer, or STOREFRONT where it has none
  *   -[ACAccount ams_storefrontForMediaType:]             same, per media type
  *   -[AMSBagActiveAccountProvider bagStorefrontForAccountMediaType:]
@@ -46,7 +49,10 @@
 #include <unistd.h>
 #include <ctype.h>
 
-#define DEVICE_TYPE CFSTR("REDWOOD-INJECTED-NOT-A-FAIRPLAY-DEVICE")
+/* The AMS User-Agent carries this verbatim (e.g. "MacAppStore/3.0 ... (dt:1)"); a made-up string here makes the
+ * UA disagree with the SAP-200 session sapd builds as SapPlatform::macos and Apple's verifier answers
+ * "verificationFailure" (fairplay-8/9, 401 from sf-api-token-service). iAuth's hook_fp_devtype_dt1 returns the same. */
+#define DEVICE_TYPE CFSTR("dt:1")
 #define STOREFRONT  CFSTR("143503-2,8")          /* Brazil: the country of the Apple ID used */
 #define SAID_CALLS  3
 /* The persistent synthetic identity written by store-identity.py (their choice of STATE_DIR; env
@@ -231,7 +237,7 @@ our_device_type(__unused id self, __unused SEL cmd)
 	static atomic_int calls;
 
 	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
-		say("FairPlay device type asked: answered with the stand-in");
+		say("FairPlay device type asked: answered dt:1 (Mac SAP-200 mode)");
 	}
 	return (id)DEVICE_TYPE;
 }

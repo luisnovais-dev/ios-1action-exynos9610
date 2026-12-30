@@ -1131,6 +1131,14 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - `/kbsync` no aparelho deu 404 porque o runner do `rc.jobs` não entende aspas: `'/kbsync?...'` chegou com as aspas no
   path; o teste de host (`sapd-host-test.sh`) cobre `/kbsync` e `/kbsync.bin` (212 B, dsid>0, guid 6 B; dsid=0 → 400).
   Corrigir a linha do `rc.jobs` (sem aspas) no próximo boot se for testar no aparelho.
+- **Causa provável do 401 encontrada no host**: `inject_store.c` devolvia em
+  `-[AMSUserAgent _sharedComponentFairPlayDeviceType]` a string marcadora `REDWOOD-INJECTED-NOT-A-FAIRPLAY-DEVICE`; esse
+  valor entra **literalmente** no `User-Agent` do AMS (no cliente Mac ele carrega `(dt:1)`). As referências que chegam a
+  login/loja devolvem `@"dt:1"` (iAuth `hook_fp_devtype_dt1`) ou `nil` (AppleAuthStore: "avoid ... polluting AppStore's
+  User-Agent with a bogus client token"); com o marcador o UA mentia sobre o `dt` e a sessão SAP (Mac `dt:1`) não podia
+  verificar. `inject_store.c` passou a devolver **`dt:1`**, coerente com `SapPlatform::macos` do `sapd` e com o UA `(dt:1)`
+  do apple-auth; `inject-store-test.sh` atualizado e passando. Próximo boot da fila (`dt:1` + `sapd`/`inject_mescal`)
+  confirma se o 401 do token service vira 200.
 - O aparelho foi devolvido ao fastboot para a linha `wifi-bt` no fim da captura.
 
 ### Estado no aparelho do `sapd`/`inject_mescal` (fairplay-9) e o que falta
