@@ -896,8 +896,13 @@ testar, em ordem:
    (`0x0719`), seleção manual/`SET_UICC` e o *start type*; comparar com o comportamento do Android.
 5. Conferir em outro aparelho/chip se este SIM Vivo registra (para separar SIM/HLR de configuração do CP).
 6. **Dados (`pdp_ip0`/en1):** com o registro de pé, decodificar o `GET_DATA_CALL_LIST` (`0x602`, itens
-   `sit_pdp_data_call_item`; ver `DataCallUtil::FillDataCallListFromModemPayload` no `libsitril`), chamar
-   `hakios_troika_cell_session()` com IP/máscara/gateway/DNS/MTU e testar o en1/ARP/DHCP e o RAW TX do PDP.
+   `sit_pdp_data_call_item`; ver `DataCallUtil::FillDataCallListFromModemPayload` no `libsitril`): o response
+   é `u8 count` + `count` itens; `DataCallUtil::processDataCallList` escolhe o layout pelo tamanho total
+   (`count × 132/234/239/246` B por item); o response de `SETUP_DATA_CALL` que já vimos tem **239 B** e casa
+   com `dc_type=3`. O parser de item (`0x1b6750`) mapeia vários campos (protocolo IPv4/IPv6, endereços, DNS;
+   o tipo 3 ainda lê um campo em `item[0xeb]`), mas o layout exato de IP/máscara/gateway/DNS/MTU será confirmado no
+   primeiro response com sessão ativa; então chamar `hakios_troika_cell_session()` com esses valores e testar
+   o en1/ARP/DHCP e o RAW TX do PDP.
 Nada disso está resolvido: o modem ainda **não registra** e, sem registro, não há dados/SMS/chamadas.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
