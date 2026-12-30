@@ -957,6 +957,7 @@ static unsigned hip_eapol_n;
 static bool hip_ind_seen, hip_lost, hip_m4_armed, hip_m4_tx_back, hip_m4_acked;
 static int hip_ind_code, hip_m4_status;
 static uint16_t hip_m4_tag, hip_tag_next = 1;
+static int hip_ht = -1;                  /* (scsc_noht=1: associate without HT, a diagnostic for an AP's data path) */
 static uint8_t hip_tx_frame[HAKIOS_NET_FRAME_MAX];
 static unsigned hip_tx_len;
 static volatile int hip_tx_busy;
@@ -2225,7 +2226,12 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 			}
 		}
 		(void)hip_set_rates(mem, mbox, h, rates, nr);
-		ht = hip_ie(hip_target.elements, hip_target.elements_length, 45);  /* WLAN_EID_HT_CAPABILITY */
+		if (hip_ht < 0) {
+			uint32_t noht = 0;
+
+			hip_ht = !(PE_parse_boot_argn("scsc_noht", &noht, sizeof(noht)) && noht != 0);
+		}
+		ht = hip_ht ? hip_ie(hip_target.elements, hip_target.elements_length, 45) : NULL;  /* WLAN_EID_HT_CAPABILITY */
 		(void)hip_set_bool(mem, mbox, h, 0x07fe, ht != NULL, "UnifiHtActivated");
 		ie = hip_ie(hip_target.elements, hip_target.elements_length, 1);
 		if (ie != NULL && infon + 2u + ie[1] <= sizeof(info)) {
