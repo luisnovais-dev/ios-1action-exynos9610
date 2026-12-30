@@ -279,12 +279,15 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   failed") 0,9 s depois do SRP — o `MID is invalid` (-80009) acabou.
 - **P3 — causa do `-80044` (fairplay-28..31, 04:05–04:20)**: o `akd` está em
   `/System/Library/PrivateFrameworks/AuthKit.framework/akd` e tem o **próprio** caminho de provisão de Anisette
-  (`AKSRPService`, `_createProvisioningStartURLRequestWithCompletion`/`_createProvisioningEndURLRequestWithCPIM:`,
-  `_validateMachineID:`, `_unsafe_provisionAnisetteWithCompletion:`). No log da 22, só
-  `anisetteDataForURLRequest:completion:` (3×) veio dos nossos hooks; `MidService` e SRP usam a provisão do `akd` (M_akd).
-  Nosso hook do `AIASSession` reescrevia `MD`/`MD-M`/`MD-RINFO` (headers e `cpd`) com o nosso perfil (M_our) por cima do
-  M_akd → duas máquinas no SRP. **Correção (`e8cec76`)**: o `AIASSession` alinha só a identidade e mantém o anisette do
-  `akd`; o hook loga o MD-M original (`anisette in request: header-mdm=... cpd-mdm=... (ours mdm=...)`). Também: `net_test
-  wifi` antes de abrir a App Store (o `sapd` precisa de rede para o certificado; senão 503/"You must connect…"),
-  `autolock=600`, e `findfile`/`strdump` (fora do repo) para ler strings do rootfs. A **fairplay-31** (`8dbac089…`) está
-  no aparelho com a correção, App Store carregada e captura até ~04:33; a tentativa de login ainda não ocorreu.
+  (`AKSRPService`, `AKNativeAnisetteService`, `_createProvisioningStartURLRequestWithCompletion`/
+  `_createProvisioningEndURLRequestWithCPIM:`, `_validateMachineID:`, `_unsafe_provisionAnisetteWithCompletion:`).
+- **P3 — diagnóstico do SRP (fairplay-31..36, 04:16–04:55)**: testando com um Apple ID fictício (o `o=init` não verifica
+  senha): com o `AIASSession` alinhando só identidade, o SRP sai sem nenhum `X-Apple-I-MD*` e o edge responde **HTTP 503
+  HTML** (`AKAuthenticationError -7005`). Ganchando o `AKNativeAnisetteService` para responder do nosso provedor, o
+  `cpd` do SRP passa a levar `X-Apple-I-MD/MD-M/RINFO` nossos e o GSA responde **HTTP 200** com `Status ec=-80044 hsc=500
+  em="This action cannot be completed at this time."` (`AKAuthenticationError -7018`; o mesmo da conta real na 22). O
+  wrapper mostrou que o fetch nativo do `akd` devolve **nil com `AKAnisetteError -8008`** depois de
+  `MidService/start`+`finishMachineProvisioning` — a provisão nativa falha, por isso os hooks são necessários.
+  **Bloqueio atual**: o GSA recusa o SRP init com `ec=-80044`; próximas hipóteses: atestação/BAA ou campo do `cpd`/headers.
+  Também nesta fase: `net_test wifi` antes de abrir a App Store, `autolock=600`, `findfile`/`strdump` (fora do repo) e os
+  hooks de diagnóstico do `AIASSession` (op, chaves, `URLRequest` final, HTTP status/`Location`, `Status` da resposta).
