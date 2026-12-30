@@ -71,6 +71,43 @@ Detalhe completo, com logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md).
 
 ---
 
+## Estado por área
+
+| Área | Estado | Evidência |
+|---|---|---|
+| Boot até a tela inicial | ✅ Funciona | Sozinho pelo `boot_b`, 7 núcleos, SpringBoard em 13–21 s |
+| Tela / composição por GPU | ✅ Funciona | Mesa/Panfrost na Mali-G72, clock variável até 1053 MHz |
+| OpenGL ES nos aplicativos | ◐ Parcial | 69 PASS / 5 FAIL / 10 SKIP / 0 CRASHED em 84 testes do GPU Check |
+| Metal | ◐ Parcial | Sobe estável, dispositivo visível; aba Metal não fechou, MPS/CoreImage/SpriteKit abertos |
+| Toque + botões | ✅ Funciona | Toque físico Himax confirmado; power acorda e bloqueia |
+| Brilho | ✅ Funciona | Controle de brilho do iOS, painel apagando e bloqueio automático vistos |
+| Wi-Fi | ✅ Funciona | WPA2 2,4/5 GHz, IP/DNS/HTTP 200 nos testes |
+| Bluetooth | ◐ Parcial | Init HCI, scan LE e conexão ACL; sem pareamento pela UI nem áudio ainda |
+| Bateria | ◐ Parcial | Nível mostrado; ícone de carregando parcial, temperatura não vigiada |
+| Áudio / vibração / lanterna | ✕ Não testado | Drivers e imagens prontos, não testados no aparelho |
+| Câmeras / sensores | ✕ Só compila | Drivers novos, não vistos funcionando |
+| Impressão digital | ✕ Falta | Sem driver |
+| Modem / celular | ✕ Falta | Última etapa; sem registro, dados, SMS ou chamadas |
+| Sono com núcleos desligados | ✕ Só compila | Consumo não medido |
+| App Store / Apple ID | ✕ Não funciona | A loja não conecta |
+
+### GPU em números (System Check, no aparelho)
+
+- **OpenGL ES:** contextos ES1/ES2/ES3, texturas, shaders de aplicativo e desenho na tela. O GPU Check fechou
+  em **69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED** em 84 testes (38,7 s). Falhas restantes: um caso FBO do Mesa ES1
+  e CoreImage/SpriteKit pelo Metal; os pulados são extensões que o Mesa/Panfrost não anuncia (PVRTC, DXT, MSAA).
+- **Metal:** na `main`, sistema estável com `metal=2`, SceneKit em Metal passando a 31 updates/s. A aba Metal
+  ainda não fechou uma execução completa: execuções caíram no MPS, e CoreImage/SpriteKit esperam o
+  `MTLFunctionStitching` no frontend. Medido a quente (69–71 °C): control 2,34 ms PASS, arrays 920,49 ms FAIL,
+  toon 42,97 ms FAIL.
+- **Clock e fluidez:** clock variável da GPU visto até **1053 MHz** sem job falho; o tempo de GPU por quadro caiu
+  de ~32 ms para ~13 ms entre 338 e 1053 MHz, mas o movimento ficou em **20–24 fps** porque a thread de desenho
+  gasta **~31 ms de CPU por quadro**. O gargalo é a CPU alimentando a GPU, não a GPU. Detalhe:
+  [docs/troika/GPU-RESULTADOS.md](docs/troika/GPU-RESULTADOS.md) e
+  [docs/troika/METAL.md](docs/troika/METAL.md).
+
+---
+
 ## Por onde começar
 
 A documentação detalhada fica em [docs/troika/](docs/troika/README.md). Comece por aqui:
