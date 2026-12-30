@@ -60,7 +60,7 @@ static const char *const kIdentityFile = "/private/var/hakios-store/identity.jso
 __attribute__((format(printf, 1, 2))) static void
 say(const char *format, ...)
 {
-	char line[400];
+	char line[8192]; /* full SRP dump lines for the fairplay-42 replay (details: 400 was too short) */
 	int n = snprintf(line, sizeof(line), "hakios-anisette: %s: ", who);
 	va_list arguments;
 
@@ -78,11 +78,18 @@ say(const char *format, ...)
  * real one (it is not the pattern Apple's serials use) -- never a real device's identity.
  */
 namespace {
-constexpr const char *kModel = "Mac14,2";
-constexpr const char *kOSVersion = "14.6";
-constexpr const char *kOSBuild = "23G80";
-constexpr const char *kSerialNumber = "REDWOOD-SYNTHETIC-0001"; // marked, never a real serial's shape
-constexpr const char *kClientInfo = "<Mac14,2> <macOS;14.6;23G80> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+/* Apple GSA policy (Dec 2026) wants an up-to-date Mac OS X identity; this is the same one the
+ * reference anisetted (OneiOS/AppleAuthStore) provisions with: "<MacBookPro13,3> <Mac OS X;26.6;25F84>
+ * <com.apple.AuthKit/1 (com.apple.akd/1.0)>", User-Agent "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0",
+ * X-Apple-Client-App-Name "Setup", and X-Apple-I-SRL-NO "0" when there is no real serial.
+ * (fairplay-40; see docs/troika/FAIRPLAY-APPSTORE.md.) */
+constexpr const char *kModel = "MacBookPro13,3";
+constexpr const char *kOSVersion = "26.6";
+constexpr const char *kOSBuild = "25F84";
+constexpr const char *kSerialNumber = "0";
+constexpr const char *kClientInfo = "<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+constexpr const char *kUserAgent = "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0";
+constexpr const char *kAppName = "Setup";
 constexpr const char *kStateDirectory = "/private/var/hakios-anisette";
 
 NSString *
@@ -104,25 +111,30 @@ bytes_of(NSData *data)
 	return apple_auth::Bytes(p, p + data.length);
 }
 
-/* A fresh random device id, kept under kStateDirectory so repeated provisioning looks like the
- * same device to Apple instead of a new one on every launch of the injected process. */
-NSString *
+/* One synthetic device identity for the whole install. The state directory lives under /private/var,
+ * but akd and the apps run as mobile and could not create it: the read missed every time and each
+ * call returned a new UUID. In one SRP request (fairplay-42, 2026-12-30) the headers said device
+ * 13644427... with MD-LU of 897B51D3..., the cpd said device CA475B0A..., and the ADI profile had
+ * been provisioned under yet other values -- several machines in one request, which GSA answers
+ * with ec=-80044 ("This action cannot be completed at this time."). A fixed, clearly synthetic UUID
+ * (never a real device's identifier) is used whenever the file cannot be read or written, so every
+ * process and every call names the same machine; when the file CAN be written its value wins. */
+static NSString *
 persistent_device_id(void)
 {
+	static NSString *const fallback = @"52454457-4F4F-4400-8000-000000000001"; /* "REDWOOD" + 0001 */
 	NSString *path = [NSString stringWithFormat:@"%s/device-id.txt", kStateDirectory];
 	NSString *saved = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
 
-	if (saved.length > 0) {
+	if (saved.length == 36) {
 		return saved;
 	}
-	NSString *fresh = [[NSUUID UUID] UUIDString];
-
 	[[NSFileManager defaultManager] createDirectoryAtPath:@(kStateDirectory)
 	                           withIntermediateDirectories:YES
-	                                            attributes:nil
+	                                            attributes:@{NSFilePosixPermissions : @0777}
 	                                                 error:nil];
-	[fresh writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
-	return fresh;
+	[fallback writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+	return fallback;
 }
 
 NSString *
@@ -228,9 +240,9 @@ device_headers(void)
 	formatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";
 	formatter.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
 	return @{
-		@"User-Agent" : @"akd/1.0",
+		@"User-Agent" : @(kUserAgent),
 		@"Content-Type" : @"application/x-www-form-urlencoded",
-		@"X-Apple-Client-App-Name" : @"akd",
+		@"X-Apple-Client-App-Name" : @(kAppName),
 		@"X-Mme-Device-Id" : persistent_device_id(),
 		@"X-Apple-I-MD-LU" : local_user_hash(),
 		@"X-MMe-Client-Info" : clientInfo,
@@ -690,8 +702,8 @@ align_auth_request(id request, const char *hook)
 	set_request_header(mrequest, local_user_hash(), @"X-Apple-I-MD-LU");
 	set_request_header(mrequest, @(kClientInfo), @"X-MMe-Client-Info");
 	set_request_header(mrequest, @(kSerialNumber), @"X-Apple-I-SRL-NO");
-	set_request_header(mrequest, @"akd/1.0", @"User-Agent");
-	set_request_header(mrequest, @"akd", @"X-Apple-Client-App-Name");
+	/* User-Agent and X-Apple-Client-App-Name are left as AuthKit set them (the reference hooks do not
+	 * touch them either). */
 	set_request_header(mrequest, persistent_device_id(), @"X-Apple-I-Provisioning-Device-Id");
 	static int logged = 0;
 	if (logged++ < 40) {
@@ -770,6 +782,75 @@ dict_set_ci(NSMutableDictionary *dict, NSString *key, id value)
 	}
 }
 
+static void
+dict_set_ci_if_absent(NSMutableDictionary *dict, NSString *key, id value)
+{
+	if (dict == nil || key == nil || value == nil) {
+		return;
+	}
+	for (id existing in [dict allKeys]) {
+		if ([existing isKindOfClass:[NSString class]] &&
+		    [(NSString *)existing caseInsensitiveCompare:key] == NSOrderedSame) {
+			return;
+		}
+	}
+	dict[key] = value;
+}
+
+/* What akd's own AKNativeAnisetteService returned (its provisioning = MidService): captured in the
+ * wrapper below so the SRP request can carry the anisette data of the machine akd provisioned. */
+static NSString *captured_native_mid;
+static NSString *captured_native_otp;
+static unsigned long long captured_native_rinfo;
+
+static void (*original_native_fetch)(id, SEL, BOOL, id);
+static NSString *suffix4_or_none(id value);
+static void
+our_native_fetch_async(id self, SEL cmd, BOOL provision, id completion)
+{
+	void (^orig)(id, NSError *) = completion;
+	captured_native_mid = nil;
+	captured_native_otp = nil;
+	captured_native_rinfo = 0;
+	if (original_native_fetch == NULL) {
+		if (orig != nil) {
+			orig(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:1
+			                         userInfo:@{NSLocalizedDescriptionKey : @"native fetch not hooked"}]);
+		}
+		return;
+	}
+	void (^wrapped)(id, NSError *) = ^(id data, NSError *error) {
+		@try {
+			if (data != nil) {
+				id (*get)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+				id mid = get(data, sel_registerName("machineID"));
+				id otp = get(data, sel_registerName("oneTimePassword"));
+				id rinfo = get(data, sel_registerName("routingInfo"));
+				if ([mid isKindOfClass:[NSString class]]) {
+					captured_native_mid = [(NSString *)mid copy];
+				}
+				if ([otp isKindOfClass:[NSString class]]) {
+					captured_native_otp = [(NSString *)otp copy];
+				}
+				if ([rinfo respondsToSelector:@selector(unsignedLongLongValue)]) {
+					captured_native_rinfo = [rinfo unsignedLongLongValue];
+				}
+				say("AKNativeAnisetteService fetch: data mid=...%s otp=%s rinfo=%llu", suffix4_or_none(mid).UTF8String,
+				    otp != nil ? "yes" : "no", captured_native_rinfo);
+			} else {
+				say("AKNativeAnisetteService fetch: data nil error=%s desc=%s", error != nil ? "yes" : "no",
+				    error != nil ? ([[error description] UTF8String] ?: "?") : "(none)");
+			}
+		} @catch (NSException *exception) {
+			say("AKNativeAnisetteService fetch: inspect failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		}
+		if (orig != nil) {
+			orig(data, error);
+		}
+	};
+	original_native_fetch(self, cmd, provision, wrapped);
+}
+
 static id (*original_aias_request)(id, SEL, id, id, id, id, id, id, id, id);
 static __thread int inside_aias_request = 0;
 
@@ -830,14 +911,26 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			const auto anisette = AnisetteProvider::shared().headers();
 			id h_mdm = dict_get_ci(headers, @"X-Apple-I-MD-M");
 			id c_mdm = dict_get_ci(cpd_in, @"X-Apple-I-MD-M");
-			say("AIASSession: anisette in request: header-mdm=...%s cpd-mdm=...%s header-md=%s cpd-md=%s (ours mdm=...%s)",
+			id c_ri = dict_get_ci(cpd_in, @"X-Apple-I-MD-RINFO");
+			say("AIASSession: anisette in request: header-mdm=...%s cpd-mdm=...%s header-md=%s cpd-md=%s cpd-rinfo-class=%s (ours mdm=...%s)",
 			    suffix4_or_none(h_mdm).UTF8String, suffix4_or_none(c_mdm).UTF8String,
 			    dict_get_ci(headers, @"X-Apple-I-MD") != nil ? "yes" : "no",
 			    dict_get_ci(cpd_in, @"X-Apple-I-MD") != nil ? "yes" : "no",
+			    c_ri != nil ? [NSStringFromClass([c_ri class]) UTF8String] : "none",
 			    suffix4_or_none(ns(anisette.machine_id)).UTF8String);
 			NSString *ci = @(kClientInfo);
 			NSString *dev = persistent_device_id();
 			NSString *lu = local_user_hash();
+			NSString *md = ns(anisette.one_time_password);
+			NSString *mdm = ns(anisette.machine_id);
+			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)anisette.routing_info];
+			const char *md_source = "ours";
+			if (captured_native_mid.length > 0 && captured_native_otp.length > 0) {
+				mdm = captured_native_mid;
+				md = captured_native_otp;
+				rinfo = [NSString stringWithFormat:@"%llu", captured_native_rinfo];
+				md_source = "akd";
+			}
 			effective_client_info = ci;
 			NSMutableDictionary *mh = [headers isKindOfClass:[NSDictionary class]]
 			                              ? [headers mutableCopy]
@@ -845,6 +938,9 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			dict_set_ci(mh, @"X-MMe-Client-Info", ci);
 			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
 			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
+			dict_set_ci_if_absent(mh, @"X-Apple-I-MD", md);
+			dict_set_ci_if_absent(mh, @"X-Apple-I-MD-M", mdm);
+			dict_set_ci_if_absent(mh, @"X-Apple-I-MD-RINFO", rinfo);
 			if (mh[@"X-Apple-I-Provisioning-Device-Id"] != nil) {
 				dict_set_ci(mh, @"X-Apple-I-Provisioning-Device-Id", dev);
 			}
@@ -852,13 +948,29 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				dict_set_ci(mh, @"X-Apple-I-SRL-NO", @(kSerialNumber));
 			}
 			effective_headers = [mh copy];
+			if (strcmp(op.UTF8String, "init") == 0) {
+				NSMutableString *dv = [NSMutableString string];
+				for (NSString *k in [[mh allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+					id v = mh[k];
+					if ([k isEqualToString:@"X-Apple-I-MD"] || [k isEqualToString:@"X-Apple-I-MD-M"] ||
+					    [k isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+						v = @"<md>";
+					}
+					[dv appendFormat:@" %@=[%@]", k, v];
+				}
+				say("SRP-REQ headers:%s", dv.UTF8String);
+			}
 			bool has_cpd = false;
 			id cpd = [data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)data objectForKey:@"cpd"] : nil;
 			if ([cpd isKindOfClass:[NSDictionary class]]) {
 				has_cpd = true;
 				NSMutableDictionary *mc = [(NSDictionary *)cpd mutableCopy];
 				dict_set_ci(mc, @"X-Mme-Device-Id", dev);
-				dict_set_ci(mc, @"X-Apple-I-MD-LU", lu);
+				/* No X-Apple-I-MD-LU in cpd: AuthKit's own client-provided data does not carry it in 16.5
+				 * (only the HTTP header does); fairplay-39 tests whether adding it made GSA refuse. */
+				dict_set_ci_if_absent(mc, @"X-Apple-I-MD", md);
+				dict_set_ci_if_absent(mc, @"X-Apple-I-MD-M", mdm);
+				dict_set_ci_if_absent(mc, @"X-Apple-I-MD-RINFO", rinfo);
 				if (mc[@"X-MMe-Client-Info"] != nil) {
 					dict_set_ci(mc, @"X-MMe-Client-Info", ci);
 				}
@@ -868,14 +980,34 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				if (mc[@"X-Apple-I-SRL-NO"] != nil) {
 					dict_set_ci(mc, @"X-Apple-I-SRL-NO", @(kSerialNumber));
 				}
+				if (strcmp(op.UTF8String, "init") == 0) {
+					NSMutableString *dv = [NSMutableString string];
+					for (NSString *k in [[mc allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+						id v = mc[k];
+						if ([k isEqualToString:@"X-Apple-I-MD"] || [k isEqualToString:@"X-Apple-I-MD-M"] ||
+						    [k isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+							v = @"<md>";
+						}
+						[dv appendFormat:@" %@=[%@]", k, v];
+					}
+					id psObj = [(NSDictionary *)data objectForKey:@"ps"];
+					id uObj = [(NSDictionary *)data objectForKey:@"u"];
+					NSString *psStr = psObj != nil ? [NSString stringWithFormat:@"%@", psObj] : @"(none)";
+					/* the Apple ID is the user's: only its length is logged (fairplay-44) */
+					NSString *uStr = uObj != nil ? [NSString stringWithFormat:@"<redacted %lu chars>",
+					                                                   (unsigned long)[[uObj description] length]]
+					                             : @"(none)";
+					say("SRP-REQ body: o=%s ps=%s u=%s cpd:%s", op.UTF8String, psStr.UTF8String, uStr.UTF8String,
+					    dv.UTF8String);
+				}
 				NSMutableDictionary *mdict = [(NSDictionary *)data mutableCopy];
 				mdict[@"cpd"] = [mc copy];
 				effective_data = [mdict copy];
 			}
 			id cpd_after = [effective_data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)effective_data objectForKey:@"cpd"] : nil;
 			NSURL *u = (NSURL *)url;
-			say("AIASSession: aligned GSA SRP request %s%s (op=%s cpd=%d) cpd-keys=[%s] dev=...%s lu=...%s", (u.host ?: @"").UTF8String,
-			    (u.path ?: @"").UTF8String, op.UTF8String, has_cpd ? 1 : 0, keys_or_dash(cpd_after).UTF8String,
+			say("AIASSession: aligned GSA SRP request %s%s (op=%s cpd=%d md-source=%s cpd-keys=[%s] dev=...%s lu=...%s)", (u.host ?: @"").UTF8String,
+			    (u.path ?: @"").UTF8String, op.UTF8String, has_cpd ? 1 : 0, md_source, keys_or_dash(cpd_after).UTF8String,
 			    suffix4_or_none([cpd_after isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_after objectForKey:@"X-Mme-Device-Id"] : nil).UTF8String,
 			    suffix4_or_none([cpd_after isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_after objectForKey:@"X-Apple-I-MD-LU"] : nil).UTF8String);
 		} catch (const std::exception &error) {
@@ -894,6 +1026,21 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				NSURLRequest *req = (NSURLRequest *)request;
 				say("AIASSession: final URLRequest %s %s header-keys=[%s]", (req.HTTPMethod ?: @"?").UTF8String,
 				    (req.URL.absoluteString ?: @"?").UTF8String, keys_or_dash(req.allHTTPHeaderFields).UTF8String);
+				@try {
+					NSMutableString *fh = [NSMutableString string];
+					NSDictionary *hf = req.allHTTPHeaderFields;
+					for (NSString *k in [[hf allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+						id v = hf[k];
+						if ([k isEqualToString:@"X-Apple-I-MD"] || [k isEqualToString:@"X-Apple-I-MD-M"] ||
+						    [k isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+							v = @"<md>";
+						}
+						[fh appendFormat:@" %@=[%@]", k, v];
+					}
+					say("AIASSession: final URLRequest headers:%s", fh.UTF8String);
+				} @catch (NSException *exception) {
+					say("AIASSession: final headers dump failed");
+				}
 				if (req.HTTPBody.length > 0) {
 					id plist = [NSPropertyListSerialization propertyListWithData:req.HTTPBody
 					                                                     options:0
@@ -905,6 +1052,38 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 						say("AIASSession: final body Request-keys=[%s] cpd-keys=[%s] cpd-dev=...%s", keys_or_dash(requestDict).UTF8String,
 						    keys_or_dash(cpd_out).UTF8String,
 						    suffix4_or_none([cpd_out isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_out objectForKey:@"X-Mme-Device-Id"] : nil).UTF8String);
+						@try {
+							if ([requestDict isKindOfClass:[NSDictionary class]]) {
+								NSMutableString *bv = [NSMutableString string];
+								NSDictionary *rd = (NSDictionary *)requestDict;
+								for (NSString *k in [[rd allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+									id v = rd[k];
+									if ([k isEqualToString:@"A2k"]) {
+										v = [NSString stringWithFormat:@"<data %lu bytes>",
+										                              (unsigned long)[(NSData *)v length]];
+									} else if ([k isEqualToString:@"u"]) {
+										/* the Apple ID is the user's: only its length is logged (fairplay-45) */
+										v = [NSString stringWithFormat:@"<redacted %lu chars>",
+										                              (unsigned long)[[v description] length]];
+									} else if ([k isEqualToString:@"cpd"] && [v isKindOfClass:[NSDictionary class]]) {
+										NSMutableString *cv = [NSMutableString string];
+										for (NSString *ck in [[(NSDictionary *)v allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+											id cval = ((NSDictionary *)v)[ck];
+											if ([ck isEqualToString:@"X-Apple-I-MD"] || [ck isEqualToString:@"X-Apple-I-MD-M"] ||
+											    [ck isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+												cval = @"<md>";
+											}
+											[cv appendFormat:@" %@=[%@]", ck, cval];
+										}
+										v = cv;
+									}
+									[bv appendFormat:@" %@=[%@]", k, v];
+								}
+								say("AIASSession: final body:%s", bv.UTF8String);
+							}
+						} @catch (NSException *exception) {
+							say("AIASSession: final body dump failed");
+						}
 					}
 				}
 			} else {
@@ -920,7 +1099,26 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 /* Diagnostics for the SRP exchange: the URLSession delegate methods AIASSession implements. The
  * response plist's Status (ec/em/hsc) is logged from the task's accumulated data before the original
  * didCompleteWithError: parses or releases it; only the status code/text and key names are kept. */
+static void (*original_aias_did_receive_response)(id, SEL, id, id, id, id);
+static void
+our_aias_did_receive_response(id self, SEL cmd, id session, id dataTask, id response, id completionHandler)
+{
+	if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+		NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+		id location = http.allHeaderFields[@"Location"];
+		say("AIASSession: SRP HTTP %ld %s Location=%s", (long)http.statusCode,
+		    (http.URL.absoluteString ?: @"?").UTF8String,
+		    ([location isKindOfClass:[NSString class]] ? (NSString *)location : @"(none)").UTF8String);
+	}
+	if (original_aias_did_receive_response != NULL) {
+		original_aias_did_receive_response(self, cmd, session, dataTask, response, completionHandler);
+	}
+}
+
 static void (*original_aias_did_receive_data)(id, SEL, id, id, id);
+/* The SRP response is accumulated here so didCompleteWithError: can log its Status (ec/em/hsc) and key
+ * names: AIASSession is not KVC compliant for its data property (fairplay-31: valueForUndefinedKey data). */
+static NSMutableData *srp_response_buffer;
 static void
 our_aias_did_receive_data(id self, SEL cmd, id session, id task, id data)
 {
@@ -928,7 +1126,14 @@ our_aias_did_receive_data(id self, SEL cmd, id session, id task, id data)
 		original_aias_did_receive_data(self, cmd, session, task, data);
 	}
 	if ([data isKindOfClass:[NSData class]]) {
-		say("AIASSession: SRP response chunk %lu bytes", (unsigned long)[(NSData *)data length]);
+		if (srp_response_buffer == nil) {
+			srp_response_buffer = [NSMutableData data];
+		}
+		if (srp_response_buffer.length + [(NSData *)data length] <= 262144) {
+			[srp_response_buffer appendData:(NSData *)data];
+		}
+		say("AIASSession: SRP response chunk %lu bytes (total %lu)", (unsigned long)[(NSData *)data length],
+		    (unsigned long)srp_response_buffer.length);
 	}
 }
 
@@ -937,12 +1142,17 @@ static void
 our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 {
 	@try {
-		id data = [self isKindOfClass:[NSObject class]] ? [self valueForKey:@"data"] : nil;
-		if ([data isKindOfClass:[NSData class]] && [(NSData *)data length] > 0 && [(NSData *)data length] < 262144) {
-			id plist = [NSPropertyListSerialization propertyListWithData:(NSData *)data options:0 format:NULL error:NULL];
+		NSData *data = srp_response_buffer;
+		srp_response_buffer = nil;
+		if (data != nil && data.length > 0 && data.length < 262144) {
+			id plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL];
 			if ([plist isKindOfClass:[NSDictionary class]]) {
 				id response = [(NSDictionary *)plist objectForKey:@"Response"];
-				id status = [response isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)response objectForKey:@"Status"] : nil;
+				id status = [response isKindOfClass:[NSDictionary class]]
+				                ? [(NSDictionary *)response objectForKey:@"Status"]
+				                : [(NSDictionary *)plist objectForKey:@"Status"];
+				say("AIASSession: SRP response %lu bytes top=[%s] Response=[%s]", (unsigned long)data.length,
+				    keys_or_dash(plist).UTF8String, keys_or_dash(response).UTF8String);
 				if ([status isKindOfClass:[NSDictionary class]]) {
 					id ec = [(NSDictionary *)status objectForKey:@"ec"];
 					id em = [(NSDictionary *)status objectForKey:@"em"];
@@ -950,9 +1160,21 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 					say("AIASSession: SRP response Status ec=%s hsc=%s em=%s", [[ec description] UTF8String] ?: "?",
 					    [[hsc description] UTF8String] ?: "?", [[em description] UTF8String] ?: "?");
 				} else {
-					say("AIASSession: SRP response keys=[%s] (no Status)", keys_or_dash(response).UTF8String);
+					say("AIASSession: SRP response has no Status");
 				}
+			} else {
+				const unsigned char *bytes = (const unsigned char *)data.bytes;
+				char snippet[200];
+				size_t n = data.length < sizeof(snippet) - 1 ? data.length : sizeof(snippet) - 1;
+				for (size_t i = 0; i < n; i++) {
+					unsigned char c = bytes[i];
+					snippet[i] = (c >= 32 && c < 127) ? (char)c : (c == '\n' || c == '\r' || c == '\t') ? ' ' : '.';
+				}
+				snippet[n] = 0;
+				say("AIASSession: SRP response %lu bytes not a plist: [%s]", (unsigned long)data.length, snippet);
 			}
+		} else if (data == nil || data.length == 0) {
+			say("AIASSession: SRP response empty");
 		}
 		if (error != nil) {
 			say("AIASSession: SRP task completed with error: %s", [[error description] UTF8String] ?: "?");
@@ -1140,6 +1362,18 @@ hakios_anisette_init(void)
 	           (IMP)our_provision_async) != NULL) {
 		say("[AKAnisetteProvisioningController provisionWithCompletion:] replaced");
 	}
+	if (swizzle("AKNativeAnisetteService", "fetchAnisetteDataAndProvisionIfNecessary:withCompletion:",
+	           (IMP)our_fetch_async) != NULL) {
+		say("[AKNativeAnisetteService fetchAnisetteDataAndProvisionIfNecessary:withCompletion:] replaced");
+	}
+	if (swizzle("AKNativeAnisetteService", "legacyAnisetteDataForDSID:withCompletion:",
+	           (IMP)our_legacy_controller) != NULL) {
+		say("[AKNativeAnisetteService legacyAnisetteDataForDSID:withCompletion:] replaced");
+	}
+	if (swizzle("AKNativeAnisetteService", "provisionAnisetteWithCompletion:",
+	           (IMP)our_provision_async) != NULL) {
+		say("[AKNativeAnisetteService provisionAnisetteWithCompletion:] replaced");
+	}
 	if (swizzle("AKAnisetteProvisioningController", "anisetteDataWithCompletion:",
 	           (IMP)our_anisette_data_async) != NULL) {
 		say("[AKAnisetteProvisioningController anisetteDataWithCompletion:] replaced");
@@ -1179,6 +1413,8 @@ hakios_anisette_init(void)
 	if (original_aias_request != NULL) {
 		say("[AIASSession requestWithURL:data:clientInfo:...] replaced (GSA SRP identity alignment)");
 	}
+	original_aias_did_receive_response = (void (*)(id, SEL, id, id, id, id))swizzle(
+	    "AIASSession", "URLSession:dataTask:didReceiveResponse:completionHandler:", (IMP)our_aias_did_receive_response);
 	original_aias_did_receive_data = (void (*)(id, SEL, id, id, id))swizzle(
 	    "AIASSession", "URLSession:dataTask:didReceiveData:", (IMP)our_aias_did_receive_data);
 	original_aias_did_complete = (void (*)(id, SEL, id, id, id))swizzle(

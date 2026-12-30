@@ -1356,3 +1356,239 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   rede, e a 31 (com o gate de rede) abriu a App Store carregada às ~04:17:50 (Today, ícone de conta azul) com
   `autolock=600`. Até 04:19:26 não houve tentativa de login (log em `troika/fp-20261230-0416/serial-raw.log`, captura até
   ~04:33).
+
+### fairplay-31..36 (2026-12-30 04:16–04:55): diagnóstico do SRP; `ec=-80044` do GSA; a provisão nativa do `akd` falha (`AKAnisetteError -8008`)
+
+- **Teste sem credenciais reais**: com a folha Account da App Store aberta, digitando `test@example.com` / `testpass` por toques no teclado (`touch` do console USB), o `akd` roda o fluxo real (o `o=init` do SRP não verifica senha).
+- **Com o fix do `AIASSession` (só identidade, sem MD — fairplay-31/33)**: o SRP `o=init` sai **sem nenhum `X-Apple-I-MD*`** (headers finais: `Content-Type, X-Apple-AK-Context-Type, X-Apple-Client-App-Name, X-Apple-I-Client-Bundle-Id, X-Apple-I-MD-LU, X-MMe-Client-Info, X-Mme-Device-Id`) e o GSA/edge responde
+  **HTTP 503 com HTML** (`<title>503 Service Temporarily Unavailable</title> … <center>Apple</center>`, 190 bytes) → `AKAuthenticationError -7005`. O `AKNativeAnisetteService` do `akd` (daemon-side) fazia `MidService/startMachineProvisioning` e `finishMachineProvisioning` (alinhados pelos nossos `ak_add*`) e o `cpd` do SRP ficava sem MD.
+- **Hooks no `AKNativeAnisetteService` (fairplay-34)**: `fetchAnisetteDataAndProvisionIfNecessary:withCompletion:`, `legacyAnisetteDataForDSID:withCompletion:` e `provisionAnisetteWithCompletion:` substituídos pelos nossos (como no controller). Aí o `cpd` do SRP passou a vir com `X-Apple-I-MD/MD-M/RINFO` (os nossos) e o GSA respondeu **HTTP 200** com plist `Response=[Status,ptxid]`, `Status ec=-80044 hsc=500 em="This action cannot be completed at this time."` (mesmo erro da conta real na `fairplay-22`; `AKAuthenticationError -7018`).
+- **fairplay-35/36**: o wrapper de captura no `AKNativeAnisetteService` mostrou que o caminho nativo falha: **depois** do `MidService/start`+`finishMachineProvisioning`, o fetch retorna **nil com `Error Domain=AKAnisetteError Code=-8008`**. É por isso que o `cpd` saía sem MD (31/33) e que os nossos hooks são necessários. Com o nosso MD injetado no SRP (`md-source=ours`), o GSA responde `-80044`.
+- **Instrumentação** (em `inject_anisette.mm`): hooks em `AIASSession requestWithURL:data:clientInfo:…`, `URLSession:dataTask:didReceiveResponse:completionHandler:`/`didReceiveData:`/`task:didCompleteWithError:` logam: operação `o`, chaves de `data`/`cpd`/headers, presença e sufixo do MD-M original vs o nosso, `URLRequest` final (headers), HTTP status + `Location`, `Status ec/em/hsc` e trecho do corpo; acumulam os chunks da resposta (o `AIASSession` não é KVC em `data`). Também: `AKNativeAnisetteService` wrapper com captura do `AKAnisetteData` e descrição do erro.
+- **Estado**: o bloqueio atual é o GSA recusar o SRP init com `ec=-80044` (conta fictícia e, na 22, a conta real). Hipóteses para a próxima rodada: atestação/BAA (`X-Apple-Baa*`, `AKAttestationSigner` — a provisão nativa `-8008` pode ser o mesmo problema), ou algum campo do `cpd`/headers que o GSA 16.5 exija (ex.: `X-MMe-Client-Info`/timezone no `cpd`).
+
+### fairplay-37 (2026-12-30 04:55): preservar o MD do AuthKit não muda o `-80044`
+
+- Com os hooks do `AKNativeAnisetteService` respondendo do nosso provedor, o AuthKit já preenche o `cpd` do SRP com
+  `X-Apple-I-MD`/`MD-M`/`RINFO` (o `RINFO` vem como `NSTaggedPointerString`, ou seja string; `MD-LU` e `X-MMe-Client-Info`
+  ficam só nos headers). O `AIASSession` passou a só acrescentar MD/MD-M/RINFO se ausentes (`dict_set_ci_if_absent`).
+- Resultado: mesmo request coerente (cpd com MD/MD-M/RINFO originais do AuthKit, `MD-LU`/`ClientInfo`/`Device-Id`/`SRL-NO`
+  alinhados) → `SRP HTTP 200`, `Response=[Status,ptxid]`, `Status ec=-80044 hsc=500` — igual à `fairplay-34`. A hipótese de
+  o GSA rejeitar o `MD-RINFO` como string foi refutada (o AuthKit já o manda assim).
+
+### fairplay-38 (2026-12-30 05:02): serial sintético de formato plausível — mesmo `-80044`
+
+- Troquei `kSerialNumber` de `REDWOOD-SYNTHETIC-0001` (21 chars) para `SYNTH0000001` (12 alfanuméricos) e repeti o login
+  fictício: o SRP init seguiu idêntico (cpd com MD/MD-M/RINFO do AuthKit + `MD-LU`/`ClientInfo`/`Device-Id`/`SRL-NO`
+  alinhados) e o GSA respondeu `HTTP 200` / `Status ec=-80044 hsc=500` — a hipótese do formato do serial foi refutada.
+- Até aqui, com o request SRP coerente (identidade + anisette do nosso provedor) o GSA sempre responde `ec=-80044` no
+  `o=init` (conta real na 22, fictícia na 34/36/37/38); sem anisette, o edge responde 503. O caminho nativo do `akd` falha
+  (`AKAnisetteError -8008`). O que resta para investigar: atestação/BAA no request SRP, ou a recusa ser de política/conta
+  do lado da Apple.
+
+### fairplay-39 (2026-12-30 05:05–05:14): login pelo Settings e `cpd` sem `MD-LU` — mesmo `-80044`
+
+- O `cpd` do SRP, quando servido pelo AuthKit com o nosso `AKAnisetteData`, **não** leva `X-Apple-I-MD-LU` (só o header
+  `X-Apple-I-MD-LU`); removi a adição de LU ao `cpd` no alinhamento (`fairplay-39`, `6123f299…`) e o GSA respondeu o mesmo
+  `HTTP 200` / `Status ec=-80044 hsc=500` — hipótese refutada.
+- O 429 de `amp-api-edge…/editorial` voltou a impedir o catálogo da App Store de carregar, então fiz o login pelo
+  **Settings** (Preferences): `button home` → engrenagem no dock (≈593,921) → "Sign in to your iPhone" (≈500,211) →
+  campo Apple ID (≈500,452) → `test@example.com` → Next (≈907,95) → Password (≈500,525) → `testpass` → Next. O caminho do
+  Settings usa o mesmo `akd`/`SRP`; o `cpd` ganhou `X-Apple-I-App-Provided-Context` (e o resto igual), e o GSA respondeu
+  `ec=-80044 hsc=500` de novo.
+- **Conclusão acumulada (fairplay-34..39)**: o `-80044` do GSA no SRP `o=init` ocorre com anisette coerente (nosso
+  provedor no `AKAnisetteProvisioningController` e no `AKNativeAnisetteService`), identidade alinhada, com/sem `MD-LU` no
+  `cpd`, serial sintético de 21 ou 12 chars, conta real (22) ou fictícia, App Store ou Settings. A provisão nativa do `akd`
+  falha (`AKAnisetteError -8008`). Sem anisette no SRP o edge responde 503. O bloqueio restante é a recusa do GSA —
+  provavelmente ligada a atestação/máquina real (não ao nosso request).
+
+
+### fairplay-40 (2026-12-30 05:16–05:20): identidade "Mac OS X 26.6" das referências — mesmo `-80044`
+
+- **Regra achada nas referências** (`AppleAuthStore/compat/AppleAuthStoreCompat.mm`, comentário do gancho do
+  `AIASSession`): *"Apple GSA enforces that both HTTP headers (X-MMe-Client-Info, X-Mme-Device-Id) and
+  Request.cpd match the ADI provisioning identity from redwood_anisetted (otherwise returning ec=-22410 or
+  ec=-80044)"*. No nosso código os headers, o `cpd` e o provisionamento (`device_headers()`/`persistent_device_id()`/
+  `local_user_hash()`) já usam a mesma identidade desde a `fairplay-34`.
+- **Identidade de política (Dez/2026)**: o anisetted de referência (OneiOS `oneios_anisetted.mm` /
+  AppleAuthStore `unixnu_anisetted.mm`, ambos com login funcionando em iOS 27.3 em 2026-12-26) provisiona com
+  `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`,
+  `User-Agent: akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0`, `X-Apple-Client-App-Name: Setup`, `X-Apple-I-SRL-NO: 0`
+  ("Provisions with Mac OS X 26.6 identity (required by Apple GSA policy)"), e os ganchos deles **não**
+  sobrescrevem `User-Agent`/`X-Apple-Client-App-Name` nos requests de sign-in (só identidade/MD).
+- **fairplay-40** (`d31153aa…`): `kModel/kOSVersion/kOSBuild/kSerialNumber/kClientInfo` trocados para esses valores,
+  `device_headers()` com o UA/app novos, e `align_auth_request` deixou de reescrever `User-Agent` e
+  `X-Apple-Client-App-Name`. Boot 05:16; provisionamento novo aceito (`provisioning: done, routing info 67437824`
+  em `akd`/`AppStore`/`amsaccountsd`); login `test@example.com`/`testpass` pelo Settings → SRP `o=init` com `cpd`
+  do AuthKit (MD/MD-M/RINFO) + identidade alinhada, `HTTP 200`, `Response=[Status,ptxid]`,
+  `Status ec=-80044 hsc=500 em="This action cannot be completed at this time."` — idêntico. Hipótese da
+  identidade desatualizada refutada.
+- **Contexto público (Dez/2026)**: o `-80045` (mesma mensagem) da SideStore (`SideStore#1709`, `#1675`, discussão
+  `#1666`) é tratado como "Authentication/client flow or Apple-side restriction"; os relatos que funcionam trocam
+  o anisette (servidor remoto / "reset adi.pb"), o que não temos como replicar sem anisette alheia. O OneiOS
+  (iOS 27.3) passa porque tem também a **exceção de BAA/atestacão** (`AKBAAAttestationData` montado do MID/OTP,
+  `_shouldExcludeBAAForProcessName:requestHostName:completion:` → YES, `_isProcessExemptedFromVMBAA` → YES,
+  `AKDevice isStrongDeviceIdentitySupported` → NO) — classes que o AuthKit 16.5 **não tem**
+  (`ak_addAttestationDataHeaders` not found nos 7 alvos); no 16.5 o caminho SRP não envia BAA algum.
+- **Outro teste no mesmo boot (05:26)**: com um e-mail `@icloud.com` inexistente digitado pelo console (`marina.costa@icloud.com`/`testpass`), o SRP `o=init` deu o mesmo `ec=-80044 hsc=500` — o GSA recusa o `o=init` no mesmo ponto para qualquer conta (desconhecida), coerente com a recusa de política do cliente/ambiente.
+- **Leitura**: com identidade/MD/`cpd` coerentes (e batendo com o provisionamento), o GSA recusa o `o=init` antes
+  de devolver `i/s/B`; o `-80044` é recusa de política do lado do servidor para este cliente/ambiente (não é
+  mais `-80009`, não é o `cpd`, não é o serial, não é o LU, não é a identidade). O que falta testar é a **conta
+  real** na configuração atual (a última tentativa real foi na `fairplay-22`, antes dos fixes da 34+); o pedido
+  fica registrado para quando o mantenedor puder digitar no aparelho.
+
+
+### fairplay-41 (2026-12-30 05:30): P1 no aparelho — reverse push desligado, remote signing NO
+
+- Referências: iAuth (`src/auth_compat.mm`) e AppleAuthStore (`compat/AppleAuthStoreCompat.mm`, comentário
+  "v58-wave4") desligam o reverse push (`+[AMSDefaults reversePushEnabled]` → 2 =
+  `AMSDefaultsReversePushDisabled`, `-[AMSURLProtocolHandler shouldEnableReversePushForTask:]` → NO, evitando o
+  timeout de 35 s de APSR contra um `apsd` não provisionado em `buyProduct`) e a assinatura remota
+  (`enableRemoteSecuritySigning` → NO em `AMSDefaults`/`AMSURLRequestEncoder`); no 16.5 o seletor é
+  `_shouldEnableReversePushForTask:` (`B24@0:8@16`; `ams-methods.tsv`) e `+[AMSDefaults reversePushEnabled]`
+  é `q16@0:8`.
+- `inject_store.c` ganhou os quatro hooks (com checagem do tipo de retorno; tipo inesperado fica `left alone`) e
+  `core/tools/inject-store-test.sh` ganhou classes de imitação — **9 ok** nos três cenários.
+- `fairplay-41` (`c4744811…`): boot com a `libhakios.store.dylib` nova. Hooks instalados e chamados:
+  `[AMSDefaults reversePushEnabled] returns "q": replaced with 2`, `[AMSURLProtocolHandler
+  _shouldEnableReversePushForTask:] returns "B": replaced with NO`, `[AMSDefaults enableRemoteSecuritySigning]`
+  e `[AMSURLRequestEncoder enableRemoteSecuritySigning]` `returns "B": replaced with NO` em `appstored` e
+  `AppStore`; 4 chamadas `reverse push for task asked: answered NO without waiting on apsd` e várias
+  `remote security signing asked: answered NO (signing is local)`; catálogo anônimo carregou (22 assinaturas
+  Mescal; Today com Duolingo e Roblox; auto-tap 05:31:42).
+
+
+### fairplay-42 (2026-12-30 05:38): o dump completo do SRP acha a causa do `-80044` — várias identidades no mesmo request
+
+- `say()` tinha buffer de 400 chars (por isso os logs das rodadas anteriores vinham cortados); subiu para 8192 e
+  o hook passou a logar os **valores** de `SRP-REQ headers`, `SRP-REQ body` (`o/ps/u` e `cpd`; MD/MD-M/RINFO
+  mascarados como `<md>`), `final URLRequest headers` e `final body`.
+- Boot `8c7e7808…`, login `test@example.com`/`testpass` pelo Settings: o request montado mostrava **quatro
+  identidades diferentes**:
+  - `SRP-REQ headers` (nosso, antes do original): `X-Mme-Device-Id=[CA475B0A-…]` e
+    `X-Apple-I-MD-LU=[QjE2ODdC…]` — que decodifica para **outro** UUID (B1687BB0-…), não o do Device-Id;
+  - request final (montado pelo `AIASSession`): `X-Mme-Device-Id=[13644427-…]` e
+    `X-Apple-I-MD-LU=[ODk3QjUx…]` (= b64 de 897B51D3-…);
+  - `cpd`: `X-Mme-Device-Id=[CA475B0A-…]`;
+  - o perfil ADI/MD foi provisionado com mais outro par.
+- **Causa**: `persistent_device_id()` (`inject_anisette.mm`) lia
+  `/private/var/hakios-anisette/device-id.txt` e, sem achar, gerava um UUID novo e tentava criar o diretório/arquivo
+  **sem checar erro**; `akd` e os apps rodam como `mobile` e não conseguem criar `/private/var/hakios-anisette`
+  (root), então a leitura falhava sempre e **cada chamada devolvia um UUID novo**; `local_user_hash()` =
+  b64(device id) vinha de outra chamada. É por isso que serial, LU no `cpd`, RINFO e a identidade 26.6 não
+  mudavam nada: o request misturava máquinas.
+- **Prova independente no host**: um probe com o cliente de referência `apple-auth` (ADI vendorizado
+  provisionado de verdade no host: lookup → midStart → midFinish; e SRP `o=init` no formato do `apple-auth`:
+  `cpd` {bootstrap, icscrec, loc, pbe, prkgen, svct=iCloud, …}, `Content-Type: text/x-xml-plist`) com identidade
+  coerente → GSA respondeu `HTTP 200`, `Status ec=-1 hsc=500 em="Error while SRP initial authentication :
+  Unexpected response from IDMS Server"` para `test@example.com` (conta desconhecida) — **sem `-80044`**. O probe ficou no repo: `sh core/tools/gsa-srp-probe.sh` (compila
+  `gsa-probe-adi.cpp` contra o ADI vendorizado + `libcurl` e roda `gsa-srp-probe.py`; só conta fictícia,
+  nenhuma credencial real).
+
+### fairplay-43 (2026-12-30 05:42): identidade única — o `-80044` acabou
+
+- `persistent_device_id()` passou a usar um UUID sintético fixo
+  `52454457-4F4F-4400-8000-000000000001` ("REDWOOD" + 0001; nunca um identificador de aparelho real) quando o
+  arquivo não pode ser lido/escrito (tenta gravar `device-id.txt` com diretório 0777, mas não depende disso);
+  `local_user_hash()` = b64(device id) = `NTI0NTQ0NTctNEY0Ri00NDAwLTgwMDAtMDAwMDAwMDAwMDAx`.
+- Boot `7f761248…`, login `test@example.com`/`testpass` pelo Settings: `SRP-REQ headers`, request final e
+  `cpd` agora **todos** com `X-Mme-Device-Id=52454457-…`, `X-Apple-I-MD-LU=NTI0…`,
+  `X-MMe-Client-Info=<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`,
+  `X-Apple-I-SRL-NO=0`; headers finais: `Content-Type=text/x-xml-plist`, `X-Apple-AK-Context-Type=icloud`,
+  `X-Apple-Client-App-Name=Preferences`, `X-Apple-I-Client-Bundle-Id=com.apple.Preferences`,
+  `X-Apple-I-Auth-Type=2` + MD*; `o=init`, `ps=[s2k, s2k_fo]`, `u=test@example.com`.
+- **Resposta do GSA**: `HTTP 200`, `Response=[Status,ptxid]`, `Status ec=-1 hsc=500 em="Error while SRP initial
+  authentication : Unexpected response from IDMS Server"` — **o `ec=-80044` não aparece mais**; é a mesma resposta
+  que o cliente de referência `apple-auth` recebeu no host para a conta desconhecida. O request foi aceito na
+  camada do GSA (anisette/identidade coerentes) e o erro atual é só `test@example.com` não existir.
+- **Próximo passo**: tentar com conta Apple real — agora deve passar do `o=init` para a verificação de senha/2FA.
+
+
+## P4 — desenho do encaixe de instalação/decrypt para o 16.5 (2026-12-30, pesquisa; NÃO implementado)
+
+- **O que existe no 16.5** (conferido no cache dyld 20F66: ~~/private/tmp/objc165/cd-appstored.txt~~):
+  - ~~AppInstallDownloadTask : Task~~ com ivars ~~_install~~ (~~AppInstall~~), ~~_package~~ (~~AppPackage~~),
+    ~~_installInfo~~, ~~_downloadResponse~~ e método ~~- main~~ (no 16.5 não há a variante
+    ~~mainWithCompletionHandler:~~ que o OneiOS gancha no iOS 27);
+  - ~~AppInstallInstallTask : Task~~ com ~~_install~~, ~~_package~~, ~~_installResponse~~, ~~_logKey~~ e ~~- main~~;
+  - ~~AppInstall~~ e ~~AppPackage~~ herdam de ~~SQLiteMemoryEntity~~ (~~_propertyValues~~ mutável, ~~propertyValues~~,
+    ~~setValuesWithDictionary:~~); ~~AppInstall~~ tem ~~_packages~~; chaves de item usadas pelas referências:
+    ~~package_url~~, ~~sinf~~, ~~uncompressedSize~~, ~~item_id~~/~~adam_id~~, ~~bundle_id~~ (a confirmar num item real);
+  - ~~DecryptDataConsumer : NSObject <AssetDataConsumer>~~ com ~~prepareWithCompletionHandler:~~,
+    ~~consumeData:withCompletionHandler:~~, ~~consumeData:andWaitWithCompletionHandler:~~,
+    ~~finishWithCompletionHandler:~~, ~~reset/truncate/suspend...~~; ivars ~~_session~~ (~~KBCryptOpaque~~),
+    ~~_streamAdapter~~, ~~_sampleSizes~~, ~~_digest~~/~~_digestVerifier~~ (é a porta onde o appstored descriptografa
+    o download cifrado quando há ~~dpInfo~~/~~sinf~~);
+  - ~~MICodeSigningVerifier~~ e ~~+[MICodeSigningVerifier _validateSignatureAndCopyInfoForURL:withOptions:error:]~~
+    existem no cache do 16.5 (alvo do ~~installd~~).
+- **Como as referências resolvem** (só fatos/contrato; código GPL do OneiOS não copiado):
+  - OneiOS (~~OneiOSFairPlayCompat.mm~~, GPL-3.0): gancha ~~-[AppInstallDownloadTask mainWithCompletionHandler:]~~ e
+    ~~-[AppInstallInstallTask main]~~ no ~~appstored~~; lê ~~_package~~/~~_install~~ ~~_propertyValues~~, pega
+    ~~package_url~~ e ~~sinf~~(s), pede ao daemon local (~~127.0.0.1:6968~~) um arquivo local já decriptado (motor
+    FairPlay offline + sinfs da loja) e reescreve o dicionário do pacote para apontar para esse arquivo
+    (~~rewrite_package_asset~~), chamando o ~~main~~ original; guarda o ~~sinf~~ por item; no ~~installd~~ gancha
+    ~~+[MICodeSigningVerifier _validateSignatureAndCopyInfoForURL:withOptions:error:]~~.
+  - AppleAuthStore ("Path B"): evita decriptar interceptando o ~~DownloadDispatch~~ (~~ent/download~~ /
+    ~~volumeStoreDownloadProduct~~) e entregando ao appstored um IPA em texto claro sem ~~dpInfo~~ (aí o
+    ~~DecryptDataConsumer~~ é pulado); depende de ~~kbsync~~ de um aparelho pareado — não temos par, descartado.
+- **Desenho para este fork (a implementar; nada feito ainda)**:
+  1. Hook em ~~-[AppInstallDownloadTask main]~~ (~~appstored~~): ler ~~_package~~/~~_install~~; se houver
+     ~~sinf~~(s) e ~~package_url~~ elegível, obter o IPA decriptado pelo ~~fpdec~~ local (já no rootfs,
+     ~~127.0.0.1:6968~~, com o ~~.fpauth~~ importado do M1 ou credencial de 16 B) e reescrever o pacote para o
+     arquivo local (~~package_url~~/tamanho/~~sinf~~), então chamar o ~~main~~ original.
+  2. Hook em ~~-[AppInstallInstallTask main]~~ (cache do ~~sinf~~ por item/bundle; garantir o pacote local antes do
+     ~~installd~~).
+  3. Se o ~~installd~~ recusar o bundle decriptado, hook em ~~+[MICodeSigningVerifier
+     _validateSignatureAndCopyInfoForURL:withOptions:error:]~~ (a assinatura do IPA não muda ao decriptar; a
+     confirmação é empírica).
+  4. **Aberto**: quem baixa o IPA cifrado (o ~~AppInstallDownloadTask~~ original usa ~~AssetSession~~/
+     ~~AssetRequest~~; ou um cliente próprio do daemon com os cookies da sessão). O ~~DownloadDispatch
+     ent/download~~ exige sessão autenticada — é o mesmo muro do P3; nada disso pode ser testado no aparelho
+     enquanto não houver login real.
+
+
+### fairplay-44/45 (2026-12-30 05:53–05:59): e-mail mascarado no log; App Store e Settings confirmam o IDMS
+
+- O dump do SRP passou a mascarar o Apple ID (`u`) como `<redacted N chars>` — o e-mail do usuário não fica no
+  log (privacidade). Na `fairplay-45` (`b8222944…`), com `test@example.com`: **0 ocorrências** do e-mail no
+  log (`u=<redacted 16 chars>` no `SRP-REQ body` e `u=[<redacted 16 chars>]` no `final body`).
+- **App Store** (folha de conta, ícone azul ≈(900,130); feito na `fairplay-44` e `fairplay-45`): SRP `o=init`
+  com `X-Apple-AK-Context-Type=itunesstore`, `X-Apple-Client-App-Name=AppStore`,
+  `X-Apple-I-Client-Bundle-Id=com.apple.AppStore`, `X-Apple-I-Auth-Type=0/2`, `cpd` com `capp=AppStore`,
+  `cbid=com.apple.AppStore`, `svct=itunesstore`, `at=0` — identidade única (`52454457-…`/`NTI0…`) — GSA
+  `HTTP 200`, `Status ec=-1 hsc=500 em="Error while SRP initial authentication : Unexpected response from
+  IDMS Server"`. O `AKAuthenticationError -7018` traz `NSUnderlyingError … "selected protocol key missing"`
+  (o SRP completo nem começa porque o `init` falhou na conta fictícia).
+- **Settings** (`fairplay-43`): mesmo `Status ec=-1` com `icloud`/`capp=Preferences`/`at=2`. Ou seja, o
+  `-80044` não volta em nenhum dos dois contextos; o que separa a resposta IDMS de um login que segue é a
+  conta real.
+
+
+## Estado em 2026-12-30 06:05 e como retomar
+
+- **P0 (catálogo anônimo)**: provado no aparelho (~~fairplay-16~~ em diante; 22–37 assinaturas Mescal por boot,
+  ~~Today~~ com cards). **P1** (não travar): provado no aparelho na ~~fairplay-41~~ (reverse push desligado,
+  remote signing NO, catálogo carrega). **P2** (identidade/GUID): ok no host e no aparelho.
+- **P3 (login)**: o request SRP do ~~akd~~ agora sai **coerente** (identidade única
+  ~~52454457-4F4F-4400-8000-000000000001~~, MD/MD-M/RINFO do nosso provedor, headers = ~~cpd~~ = provisionamento) e
+  o GSA aceita, indo ao IDMS: para conta fictícia responde ~~ec=-1 "Error while SRP initial authentication :
+  Unexpected response from IDMS Server"~~ (igual ao cliente de referência ~~apple-auth~~ no host). **Falta a
+  tentativa com conta Apple real** (o último teste real foi na ~~fairplay-22~~, antes da correção).
+- **Roteiro do teste real**: bootar a imagem mais recente com o ~~rc.jobs~~ atual (a App Store abre sozinha ~60 s
+  após o boot e o auto-tap tenta carregar o catálogo; se der 429 da Apple, usar Settings: ~~button home~~ →
+  engrenagem ≈(593,921) → "Sign in to your iPhone" ≈(500,211)); digitar o Apple ID/senha; o log em
+  ~~troika/fp-*/serial-raw.log~~ mostra ~~SRP op=init~~/~~o=complete~~/~~Status~~ (o ~~u~~ sai mascarado:
+  ~~<redacted N chars>~~). Depois do ~~init~~ esperar ~~i/s/B~~, ~~o=complete~~ com ~~M1~~, ~~M2~~/~~spd~~ e então o
+  2FA do AuthKit (o código vai para os dispositivos confiáveis da conta).
+- **P4**: motor FairPlay offline + ~~fpdec~~ provados no host e no aparelho com vetores sintéticos (~~fairplay-2/5~~);
+  desenho do encaixe no 16.5 documentado (acima) e hooks de diagnóstico pass-through instalados no ~~appstored~~ na
+  ~~fairplay-46~~ (~~AppInstallDownloadTask main~~/~~AppInstallInstallTask main~~; não exercitados sem download).
+  Falta o rewrite para o IPA decriptado (~~fpdec~~) e a decisão sobre o ~~installd~~; o primeiro download real depende
+  do P3.
+- **P5/P6**: não iniciados (push precisa de identidade APNs — P12 do dono/"emprestado"; iCloud depende de login e
+  de NAC/AAAbsinthe; estado honesto: "iCloud loga, não sincroniza" em terceiros).
+- **Imagens**: as mais recentes são ~~xnu-troika-fairplay-45~~ (~~b8222944…~~) e ~~46~~ (~~4c6d0f02…~~, base atual,
+  com os hooks P4); imagens antigas foram removidas para economizar disco (os hashes ficam nos logs/docs).
+- **Ferramentas voláteis** em ~~/private/tmp~~: ~~fpcap.py~~ (captura robusta), ~~mkfpimg_al.py~~ (imagem com
+  ~~autolock=600~~), ~~fairplay-root/~~ (árvore do rootfs), ~~fp-build/~~ (dylibs), ~~gsa-probe/~~ não (o probe agora
+  é ~~core/tools/gsa-srp-probe.sh~~).

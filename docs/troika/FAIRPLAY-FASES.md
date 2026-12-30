@@ -5,10 +5,11 @@ Formato pedido pelo mantenedor: para cada fase, o critério de pronto copiado da
 o artefato que comprova o critério, o status honesto (provado aqui / relato de terceiros / desenho no papel)
 e a próxima fase. Detalhe de fundo e fontes em [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
 
-**Aviso de estado:** nesta data nada foi testado no aparelho nas fases abaixo (o mantenedor não liberou o
-aparelho). Tudo marcado como "provado" é prova de **host** (Mac/Linux sem aparelho), com log ou teste; o que
-depende do aparelho está dito como tal. Nenhuma credencial real (o `.fpauth` do M1 do mantenedor, a credencial
-de iPhone ou o `enrollment.snapshot`) foi lida, copiada ou listada; nenhum binário da Apple entrou no repositório.
+**Aviso de estado:** escrito em 2026-12-29, antes de o mantenedor liberar o aparelho. Desde 2026-12-29 à noite o
+troika foi usado em rodadas numeradas (`fairplay-1` a `fairplay-41`; log e hashes em
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md)); onde cada fase tem prova de host e/ou de aparelho está dito no
+próprio status de cada uma, com a data. Nenhuma credencial real (o `.fpauth` do M1 do mantenedor, a credencial de
+iPhone ou o `enrollment.snapshot`) foi lida, copiada ou listada; nenhum binário da Apple entrou no repositório.
 
 ## P0 — Enxergar o catálogo sem login real
 
@@ -38,10 +39,11 @@ teste de host `core/tools/inject-store-test.sh` com classes de imitação — **
 `AppStore: ok`, `other: ok`**. A seleção de strings confirmada no cache 20F66 está registrada em
 [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
 
-**Status honesto:** **relato de terceiros** (ios-hyper em iOS 26/27, sem log no repo) para o mecanismo;
-**provado no host** apenas que os ganchos substituem e respondem; **não provado no aparelho**: nenhuma imagem
-com esses ganchos foi iniciada, e faltam o signer Mescal/SAP local (`sapd`), HTTP/3/cookies e o caminho de dados
-do Wi-Fi funcionando (hoje o TX 802.11 não passa). P0 **não está concluído**.
+**Status honesto (atualizado 2026-12-30):** **provado no aparelho** — com o signer Mescal/SAP local (`sapd`), o
+Store AMD, os ganchos de storefront e a rede do Wi-Fi funcionando, o catálogo anônimo da App Store abriu na
+`fairplay-16` (37+ assinaturas Mescal, 0 `verificationFailure`/401) e segue abrindo nas rodadas seguintes
+(`fairplay-22..41`, 22–37 assinaturas, Today com cards; screenshots no histórico). Restam 429 ocasionais de
+seções de editorial (rate limit da Apple, não bloqueio). P0 **concluído no aparelho**.
 
 ## P1 — Não travar esperando o daemon de assinatura
 
@@ -63,13 +65,24 @@ e `reversePushEnabled` existem no 20F66; `_AMSFairPlayGetDeviceType` **não** (0
 
 **Artefato:** `inject_store.c` ganhou as portas `AMSFairPlayContext fairplayContextIDWithError:`,
 `fairplayContextWithError:`, `AMSKeybag fairplayContextWithError:` e `fairplayContextIDWithError:` que devolvem
-`nil` imediatamente (sem esperar o XPC do `fairplayd.H2`), com guarda de tipo de retorno object (`@`);
-`sh core/tools/inject-store-test.sh` cobre as quatro portas (`appstored: ok`, `AppStore: ok`, `other: ok`) e
-`inject_store.c` compila para `arm64-apple-ios16.5`. `reversePushEnabled`/`AMSDefaults` não foram ganchoados.
+`nil`/`0` imediatamente (sem esperar o XPC do `fairplayd.H2`), com guarda de tipo de retorno;
+`sh core/tools/inject-store-test.sh` cobre as portas (`appstored: ok`, `AppStore: ok`, `other: ok`) e
+`inject_store.c` compila para `arm64-apple-ios16.5`. Em 2026-12-30 (P1, `fairplay-41`, `c4744811…`) entraram
+também os hooks de reverse push / assinatura remota, seguindo iAuth e AppleAuthStore:
+`+[AMSDefaults reversePushEnabled]` → 2 (`AMSDefaultsReversePushDisabled`), `-[AMSURLProtocolHandler
+_shouldEnableReversePushForTask:]` → NO (sem esperar o APSR/`apsd`, que este rootfs não provisiona),
+`+[AMSDefaults enableRemoteSecuritySigning]` e `-[AMSURLRequestEncoder enableRemoteSecuritySigning]` → NO
+(assinatura local via `sapd`); o teste ganhou classes de imitação e checa os quatro (9 ok). No aparelho, na
+`fairplay-41`, os quatro instalam e são chamados em `appstored`/`AppStore` (`reverse push for task asked:
+answered NO without waiting on apsd`, `remote security signing asked: answered NO`), e o catálogo anônimo
+carregou (22 assinaturas Mescal, Today com cards) sem espera de APSR; os três `not found after 30 s` são
+seletores que o 16.5 não tem (já registrado).
 
 **Status honesto:** **provado no host** que as portas respondem rápido e preservam o original fora dos
-alvos; **não provado no aparelho** que não há laço ou efeito colateral num chamador AMS real. P1 **parcial**
-(não concluído: falta o teste de aparelho e o reversePush).
+alvos; **provado no aparelho** (`fairplay-41`) que os hooks de reverse push/assinatura remota instalam e
+respondem em `appstored`/`AppStore` reais e que o catálogo anônimo carrega sem espera de APSR. O fluxo em
+que o `fairplayd`/reverse push realmente aparecem (compra/login) não foi exercitado porque depende do P3. P1
+**concluído no escopo do P0 (catálogo anônimo)**, não no fluxo autenticado.
 
 ## P2 — Identidade alinhada
 
@@ -125,7 +138,20 @@ inventado e a rejeição esperada). O login real **não foi implementado**; os h
 seguem como trabalho de aparelho/porta.
 
 **Status honesto:** **provado no host** só que o módulo ADI e a criptografia ligam e executam a validação;
-**relato de terceiros** para login nas outras gerações; **não provado no troika**. P3 **não está concluído**.
+**relato de terceiros** para login nas outras gerações; **não provado no troika**. P3 **não está concluído**. Atualização 2026-12-30 (fairplay-18..40): o login chegou ao SRP `o=init` do `akd` (provisionamento Anisette
+próprio aceito, identidade/MD/`cpd` alinhados ao provisionamento — regra do GSA confirmada nas referências), e o GSA
+sempre responde `Status ec=-80044` ("This action cannot be completed at this time.", `AKAuthenticationError -7018`) no
+`o=init`, com conta real (`fairplay-22`) e fictícia (`fairplay-34..40`), App Store ou Settings; sem anisette o edge devolve
+503. A provisão nativa do `akd` retorna `AKAnisetteError -8008`. Resta uma tentativa com a conta real na configuração
+atual; a hipótese de atestação (BAA) não é testável no AuthKit 16.5, que não tem essas classes. **Atualização
+2026-12-30 05:44 (fairplay-42/43): a causa do `-80044` foi achada e corrigida** — `persistent_device_id()`
+devolvia um UUID novo a cada chamada (o diretório de estado não era criável pelos processos `mobile`), então um
+mesmo request SRP misturava várias identidades (headers, `cpd`, provisionamento ADI); com um UUID sintético fixo
+(`52454457-4F4F-4400-8000-000000000001`, ver FAIRPLAY-APPSTORE.md) o request ficou coerente e o GSA passou a responder `ec=-1
+"Error while SRP initial authentication : Unexpected response from IDMS Server"` para `test@example.com` — o
+mesmo resultado do cliente de referência `apple-auth` no host para uma conta inexistente (confirmado nos dois
+contextos: Settings `icloud` e App Store `itunesstore`; o e-mail do `u` agora é mascarado no log). Falta a
+tentativa com conta real na configuração atual.
 
 ## P4 — Autorização importada do M1
 
@@ -157,25 +183,42 @@ deriva chave por página (`SUPF`, 4096 B) e descriptografa imagens `cryptid=1` c
   (`verified.json`, limpo no `erase`), gravado só quando `plaintext_verified=true`; o teste de host cobre o
   registro e o endpoint (`3 passed, 0 failed`).
 
-**Status honesto:** **provado no host** que o motor e o daemon funcionam com vetores sintéticos e que o IPA de
-entrada fica intacto; **não provado no aparelho**: nada com credencial real, nenhum `.fpauth` do M1 manipulado
-(ele continua fora do git/tela/conversa), nenhum app real da App Store; os hooks de instalação que redirecionam
-`appstored`/`installd` ao `fpdec` ainda não existem, então o caminho de instalação não foi ligado ponta a ponta;
-o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app cifrado decripta e abre" não foi satisfeito
-em aparelho e **não é afirmado**; P4 **parcial** (peça offline pronta e testada no host).
+**Status honesto (atualizado 2026-12-30):** **provado no host** que o motor e o daemon funcionam com vetores
+sintéticos e que o IPA de entrada fica intacto; **provado no aparelho** (`fairplay-2` e `fairplay-5`, logs em
+FAIRPLAY-APPSTORE.md) que o `fpdec` compilado para `arm64-apple-ios16.5` roda, importa um `.fpauth` sintético
+(`IPATFPA1`), descriptografa um IPA sintético com `plaintext_verified=true` (`output_sha256 8b2a7615…`) e que o
+loopback responde (`/v1/fairplay/verified`, `/import`, `/erase`, status). **Não provado**: nada com credencial
+real, nenhum `.fpauth` do M1 manipulado (ele continua fora do git/tela/conversa), nenhum app real da App Store; os
+hooks de instalação que redirecionam `appstored`/`installd` ao `fpdec` ainda não existem (o desenho para o 16.5
+está em FAIRPLAY-APPSTORE.md: `AppInstallDownloadTask -main`, `AppInstallInstallTask -main`,
+`DecryptDataConsumer`, `MICodeSigningVerifier`), então o caminho de instalação não foi ligado ponta a ponta; o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app
+cifrado decripta e abre" não foi satisfeito em aparelho e **não é afirmado**; P4 **parcial** (motor e daemon
+provados em host e em aparelho com vetores sintéticos; falta o encaixe de instalação e uma credencial real).
 
 ## P5 — Push (somente se `apsd` sem token virar o muro)
 
 **Critério de pronto (copiado):** token APNs obtido ou identidade APNs importada funcional; push entrega mudança;
 ou, se importado, documentar que é "push emprestado, não próprio".
 
-**Investigação.** Só o AppleAuthStore tem implementação (`apsd` standalone via `SecPKCS12Import` de
-`apns_identity.p12`); ios-hyper usa o P12 do Mac do dono; iAuth não gera token (issue #37) e só evita o stall;
-OneiOS/NamiOS não têm; nenhum repo mostra push de app de terceiro funcionando. Identidade APNs local é só
-desenho no papel.
+**Investigação (aprof. 2026-12-30).** Só o AppleAuthStore tem implementação de `apsd` standalone: identidade
+APNs em P12 (`/private/var/db/unixnu-auth/apns_identity.p12` + `.pass`; fallback em
+`/private/var/mobile/Library/ApplePushService/`) carregada com `SecPKCS12Import`; o `apsd` conecta direto em
+`courier.push.apple.com:5223`; o token fica em `/private/var/db/unixnu-auth/apns_token.txt` (64–128 hex) e é
+injetado no gancho `-[AKAppleIDPushHelperService publicAPSTokenString]`; `_publicAPSToken` ganha fast-nil
+quando não há token (evita esperar 30 s); e `_shouldProcessPushMessage:withAccount:` suprime o push de código 2FA
+(command 100) porque em hardware não-SEP `+[AKAppleIDCodeGenerator generateLoginCode:]` (`com.apple.adid`,
+`ADIGenerateOTPCode`) sempre falha -45017 → -8004 — o 2FA fica nos dispositivos confiáveis/SMS. O P12 **não é
+gerado no aparelho**: `scripts/macos_apns_mint.m` + `mint_macos_apns_identity.sh` (SIP-disabled macOS) injetam um
+`apsd` privado do macOS com keychain efêmera, tornam o RSA-1024 extraível e chamam
+`-[APSCertificateProvisioner generateClientIdentity]` (assinador de ativação FairPlay + `albert.apple.com`) para
+cunhar um certificado de push novo. ios-hyper usa o P12 do Mac do dono; iAuth não gera token (issue #37) e só evita o
+stall de registro APNs; OneiOS/NamiOS não têm; nenhum repo mostra push de app de terceiro funcionando. Identidade
+APNs local no aparelho é só desenho no papel (não há como cunhar sem macOS/ativação).
 
-**Decisão:** adiar; nada implementado. Quando o `apsd` sem token virar muro, o caminho é P12 do próprio dono
-("push emprestado, não próprio") ou a ideia local sem prova.
+**Decisão:** adiar; nada implementado. Quando o `apsd` sem token virar muro, o caminho é P12 cunhado num macOS
+("push emprestado, não próprio") ou a ideia local sem prova. Para o 2FA do P3: sem APNs no aparelho não vem o push
+"aprovar neste aparelho" (command 100), mas o código enviado aos dispositivos confiáveis do usuário é digitado na
+tela normalmente.
 
 **Artefato:** nenhum (registro de beco sem saída nesta rodada).
 
@@ -186,9 +229,21 @@ desenho no papel.
 **Critério de pronto (copiado):** Fotos, Notas, Contatos, Drive, Chaves sincronizando; conduzir investigação e
 verificar como avançar para além do que já existe publicamente.
 
-**Investigação.** Login iCloud funciona em iAuth/NamiOS/ios-hyper/AppleAuthStore; sync só o NamiOS alega (Fotos,
-sem log no repo); iAuth diz "iCloud Drive not working yet"; ios-hyper "Notes/Photos sync not there yet".
-Requer APNs (P5) e mais investigação.
+**Investigação (aprof. 2026-12-30).** Depois do login AuthKit, a troca do token iCloud acontece em
+`setup.icloud.com/setup/signin/v2/login` e exige o header Absinthe/NAC `X-MMe-Nas-Qualify` (iAuth
+`docs/compatibility.md`: sem ele a Apple devolve HTTP 400); o NAC sai do handshake
+`setup.icloud.com/setup/qualify/{cert,session}` (NACInit → `X-MMe-Nas-Session` → session-info →
+NACKeyEstablishment; no OneiOS re-estabelecido a cada 9 min). Implementações: OneiOS roda o **AOSKit x86-64** (OS X
+10.9, "whitebox NAC") no Unicorn com `absinthe_nac.c` (MPL-2.0, de UniXNU/AppleAuthStore) e expõe `POST /nac/sign`
+no `sapd`; AppleAuthStore tem o relé `macos_nac_relay.m` (`AAAbsintheSigner` do macOS por loopback) e/ou engine
+no aparelho; iAuth faz o qualify em Unicorn ARM64 e alega login iCloud standalone (`POST /setup/signin/v2/login`
+→ 200, 28 477 bytes) e cita o stall de 180 s de registro APNs no Settings; OneiOS ainda precisou ganchar
+`AAURLSessionContext`/`AKAppleIDSession`/`AAResponse`/`AAAbsintheSigner` para nomear a máquina do provedor e
+assinar via `sapd`, e viu HTTP 409 `ICLOUD_UNSUPPORTED_DEVICE` numa conta sem iCloud. Sync: só o NamiOS alega
+(Fotos, sem log no repo); iAuth diz "iCloud Drive not working yet"; ios-hyper "Notes/Photos sync not there yet".
+No nosso fork o `sapd` só tem SAP/Mescal (sem motor NAC); o cache do 16.5 tem `AOSKit` arm64 (extraído em
+`/private/tmp/objc165/ex/AOSKit`), um possível ponto de partida para um assinador NAC — não tentado. Requer o P3
+(login) antes.
 
 **Decisão:** adiar; não prometer. Estado honesto: "iCloud loga, iCloud não sincroniza".
 
@@ -279,12 +334,15 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   failed") 0,9 s depois do SRP — o `MID is invalid` (-80009) acabou.
 - **P3 — causa do `-80044` (fairplay-28..31, 04:05–04:20)**: o `akd` está em
   `/System/Library/PrivateFrameworks/AuthKit.framework/akd` e tem o **próprio** caminho de provisão de Anisette
-  (`AKSRPService`, `_createProvisioningStartURLRequestWithCompletion`/`_createProvisioningEndURLRequestWithCPIM:`,
-  `_validateMachineID:`, `_unsafe_provisionAnisetteWithCompletion:`). No log da 22, só
-  `anisetteDataForURLRequest:completion:` (3×) veio dos nossos hooks; `MidService` e SRP usam a provisão do `akd` (M_akd).
-  Nosso hook do `AIASSession` reescrevia `MD`/`MD-M`/`MD-RINFO` (headers e `cpd`) com o nosso perfil (M_our) por cima do
-  M_akd → duas máquinas no SRP. **Correção (`e8cec76`)**: o `AIASSession` alinha só a identidade e mantém o anisette do
-  `akd`; o hook loga o MD-M original (`anisette in request: header-mdm=... cpd-mdm=... (ours mdm=...)`). Também: `net_test
-  wifi` antes de abrir a App Store (o `sapd` precisa de rede para o certificado; senão 503/"You must connect…"),
-  `autolock=600`, e `findfile`/`strdump` (fora do repo) para ler strings do rootfs. A **fairplay-31** (`8dbac089…`) está
-  no aparelho com a correção, App Store carregada e captura até ~04:33; a tentativa de login ainda não ocorreu.
+  (`AKSRPService`, `AKNativeAnisetteService`, `_createProvisioningStartURLRequestWithCompletion`/
+  `_createProvisioningEndURLRequestWithCPIM:`, `_validateMachineID:`, `_unsafe_provisionAnisetteWithCompletion:`).
+- **P3 — diagnóstico do SRP (fairplay-31..36, 04:16–04:55)**: testando com um Apple ID fictício (o `o=init` não verifica
+  senha): com o `AIASSession` alinhando só identidade, o SRP sai sem nenhum `X-Apple-I-MD*` e o edge responde **HTTP 503
+  HTML** (`AKAuthenticationError -7005`). Ganchando o `AKNativeAnisetteService` para responder do nosso provedor, o
+  `cpd` do SRP passa a levar `X-Apple-I-MD/MD-M/RINFO` nossos e o GSA responde **HTTP 200** com `Status ec=-80044 hsc=500
+  em="This action cannot be completed at this time."` (`AKAuthenticationError -7018`; o mesmo da conta real na 22). O
+  wrapper mostrou que o fetch nativo do `akd` devolve **nil com `AKAnisetteError -8008`** depois de
+  `MidService/start`+`finishMachineProvisioning` — a provisão nativa falha, por isso os hooks são necessários.
+  **Bloqueio atual**: o GSA recusa o SRP init com `ec=-80044`; próximas hipóteses: atestação/BAA ou campo do `cpd`/headers.
+  Também nesta fase: `net_test wifi` antes de abrir a App Store, `autolock=600`, `findfile`/`strdump` (fora do repo) e os
+  hooks de diagnóstico do `AIASSession` (op, chaves, `URLRequest` final, HTTP status/`Location`, `Status` da resposta).
