@@ -1265,6 +1265,7 @@ sit_diag(void)
  * cause; the payload layouts were taken from libsitril.so (BuildSetInitialAttachApn / BuildSetupDataCall and
  * FillApnInfo), see docs/troika/MODEM.md. */
 static bool data_tried;
+static uint32_t data_list_last;
 static void
 sit_data_probe(void)
 {
@@ -1295,10 +1296,30 @@ sit_data_probe(void)
 		sit_say("modem: GET_DATA_CALL_LIST: cause %#x len %u\n", cause, len);
 		if (len != 0)
 			hexdump("data call list", d, len > 320 ? 320 : len);
+		data_list_last = len;
 	} else {
 		sit_say("modem: GET_DATA_CALL_LIST: no answer\n");
 	}
 	data_tried = true;
+}
+
+/* After the first probe, keep reading the data call list every few polls: the PDP may come up a few seconds
+ * after SETUP_DATA_CALL.  Printed only when the length changes (the first active session is what we need). */
+static void
+sit_data_poll(void)
+{
+	uint8_t d[RCM_MAX_DATA];
+	uint32_t len = 0;
+	uint16_t cause = 0;
+
+	if (sit_call(0x0602, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0) {
+		if (len != data_list_last) {
+			data_list_last = len;
+			sit_say("modem: GET_DATA_CALL_LIST (poll): cause %#x len %u\n", cause, len);
+			if (len != 0)
+				hexdump("data call list", d, len > 320 ? 320 : len);
+		}
+	}
 }
 
 /* ---- the interrupt and the engine ------------------------------------------------------------------------------ */
@@ -1397,6 +1418,8 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 				sit_send_sms_pdu(troika_sms_pdu);
 				sms_sent = true;
 			}
+			if (data_tried && !cellular_data && (polls % 4) == 0)
+				sit_data_poll();
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
 				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, RAW TX %u (raw rx head %u tail %u)\n",

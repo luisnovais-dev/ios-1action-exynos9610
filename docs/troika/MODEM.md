@@ -878,6 +878,10 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
 - **`modem25`** (`ec8c9e94ef549efa961131e482667979b8cfdb2e805e94aa2f3d1d769f5f6273`) e **`-u2`**
   (`b117d9cc5db7f5620f2ef2443c605647ae4f063353e5cf7258e97f04eb4f63b0`): acrescentam o envio de SMS por
   `troika_modem_sms=<PDU hex>` depois do registro e o log das indicações de chamada/SMS; são as imagens na fila.
+- **`modem26`** (`df692083aecc6b324279d210f57fc7a388539b0c5ce654aa228370dbb044c903`) e **`-u2`**
+  (`d29da5a8f8e0269809e38c845657aaa8832589ee012fcb28eb001f03742fdc73`): depois do primeiro probe de dados, um
+  `sit_data_poll` relê `GET_DATA_CALL_LIST` (`0x602`) a cada 4 polls, logando o payload inteiro quando o
+  tamanho muda (a sessão pode ativar alguns segundos depois do `SETUP_DATA_CALL`); são as imagens na fila.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
