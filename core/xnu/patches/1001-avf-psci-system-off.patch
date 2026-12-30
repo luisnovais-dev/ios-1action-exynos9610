@@ -1,5 +1,5 @@
 diff --git a/osfmk/arm64/loader_return.c b/osfmk/arm64/loader_return.c
-index 9dcd99b..f3101de 100644
+index 39b941e..1a5b26e 100644
 --- a/osfmk/arm64/loader_return.c
 +++ b/osfmk/arm64/loader_return.c
 @@ -24,6 +24,7 @@
@@ -10,8 +10,8 @@ index 9dcd99b..f3101de 100644
  #include <vm/vm_page.h>
  #include <vm/vm_compressor.h>
  
-@@ -360,6 +361,70 @@ loader_log_append_msgbuf(void)
- 	}
+@@ -374,6 +375,70 @@ loader_log_dump_msgbuf(void)
+ 	loader_log_append_msgbuf();
  }
  
 +/*
@@ -81,7 +81,7 @@ index 9dcd99b..f3101de 100644
  void
  loader_return(void)
  {
-@@ -398,6 +463,7 @@ loader_return(void)
+@@ -419,6 +484,7 @@ loader_return(void)
  		}
  	}
  	loader_jump(0, 0);

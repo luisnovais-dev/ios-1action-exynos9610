@@ -24,7 +24,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | `/var` persistente em `userdata` | dado de um boot presente no seguinte; corte no meio de escrita não testado ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)) |
 | Controle de brilho do iOS | `lcd_bl=3`; o usuário viu a tela escurecer e clarear ([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) |
 | Power apaga o painel e bloqueio automático | `hx83112a=2 autolock=30` ([SONO.md](SONO.md)) |
-| Wi-Fi 2,4 GHz no iOS (`scsc=6 wifi=1`) | conectou pelos Ajustes a uma rede WPA2 e o Safari abriu uma página ([WIFI-BT.md](WIFI-BT.md#sétimo-teste-scsc6-no-ios)) |
+| Wi-Fi no iOS (`scsc=6 wifi=1`) | v24 (2026-12-29): 2,4 e 5 GHz conectam em WPA2; ping 4/4, DNS e HTTP 200 funcionam (`wifi tcp example.com`), com 0 erros de interface; `PHY_MODE`/`NSS` responderam e `-3903` foi a zero (`nSS:1`, linkMaxRate 72200 em 2,4 GHz). Ajustes ainda mostram IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; a v25 alinha o UUID ao serviço semeado (falta testar). Ver [WIFI-BT.md](WIFI-BT.md#décimo-primeiro-teste-v24-no-aparelho-2026-12-29) |
 
 ## Pendente
 
@@ -37,7 +37,8 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal | **em `main`** (merge de `claude/metal`, 2026-12-29): com `metal=2` o sistema sobe estável (0 `hakios-guard`, 0 `MESA: error: mmap`), a tela inicial é desenhada e o System Check vê o dispositivo. Na aba Metal, a `fix7` fez 99 PASS, 23 FAIL, 7 CRASHED (marcados) e 8 SKIP em 137 testes; `metal.event` passou no Run again (100 testes já passam). Na aba GPU, `metal.device`/`metal.compute` passam; `coreimage.software`/`default` falham preto e `scenekit.default` cai pelo seletor `NBCommandBuffer presentDrawable:afterMinimumDuration:` ausente. Restam PVRTC/ClipDistance/FramebufferFetch/StageStoresAndAtomics/intrínsecos AIR, `A1BGR5Unorm`, indiretos/restart/occlusion, SpriteKit/SceneKit, crashes do MPS, `metal.mem.room`/`gputime` e Pixels/Scene/Effects/Flutter ([sessoes/metal.md](sessoes/metal.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
-| Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
+| Bluetooth no iOS | `bt2` (2026-12-29): `bluetoothd` como `mobile`, `BlueTool` com a dylib e H4 conectam (endereço de fábrica em `local-mac-address`); o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc` ([WIFI-BT.md](WIFI-BT.md#bluetooth-no-ios-preparado-offline-e-testado-no-aparelho-2026-12-29)) |
+| Ajustes do Wi-Fi | v24: página de detalhes mostrou IP/máscara/roteador em branco e `Configure Proxy` "Manual" no caminho de fallback DHCP (UUID do IPConfiguration diferente do serviço semeado); `Setup` e `State` estavam completos. v25 publica no UUID do `Setup`/semeado — falta testar. |
 | Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |
 | Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |

@@ -1,0 +1,49 @@
+# 2026-12-29: xnu-troika-wifi-v9.img (SHA-256 38985e8eb7098bdcea3a5b63243c10722ee13b051adfc425f27cfa5dd8f7597a)
+# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto está na pasta local privada troika/wifi/v9-20261229/.
+scsc: the SCSC S620 (Wi-Fi, Bluetooth), 6 step(s)
+scsc: 3: configured (DBUS -> 0xea400000, 58 words of keep-alive patch), CFG_ACK given, the power given back
+scsc: 4: from the chip: channel 1: 01 01 00 00 00 00 ff ff -- SM_MSG_START_CFM: the service started
+scsc: station registered (en0, 2.4 and 5 GHz). A join is WPA2-PSK with CCMP, or an open network.
+scsc: MLME_SET_COUNTRY_REQ BR, DFS region 1, 5 rules: 0
+scsc: MLME_ADD_SCAN_REQ active, 35 channel(s), 15 passive, name 0 bytes, sender 0xc013, headroom 248
+scsc: SCAN network BSSID <MAC omitido> freq 2412 MHz RSSI -58 SSID <SSID omitido>
+scsc: SCAN network BSSID <MAC omitido> freq 2437 MHz RSSI -71 SSID <SSID omitido>
+scsc: SCAN network BSSID <MAC omitido> freq 5220 MHz RSSI -66 SSID <SSID omitido>
+scsc: SCAN network BSSID <MAC omitido> freq 5520 MHz RSSI -75 SSID <SSID omitido>
+scsc: scan done, 14 network(s), debug indications 298
+net_test: wifi-service: the Wi-Fi service for en0 added to configd preferences
+net_test: wifi: en0 is there after 19.0 s
+scsc: sta join BSSID <MAC omitido> WPA2, ssid <SSID omitido>, passphrase 0 bytes
+scsc: MLME_CONNECT_REQ BSSID <MAC omitido> WPA2 freq 2417 sender 0xc02b
+scsc: CONNECT_IND success
+scsc: SETKEYS pairwise id 0 ok (cfm 0)
+scsc: SETKEYS group id 1 ok (cfm 0)
+scsc: M4 transmission status 0
+scsc: MLME_CONNECT_RES sent
+scsc: joined (WPA2), link up
+scsc: data TX 90 bytes type 86dd queued
+scsc: TX confirm id 0x1100 status 1
+scsc: data RX 590 bytes type 0800 (received-frame)
+scsc: DHCP RX 590 bytes dest <IP omitido> -> broadcast
+scsc: TX confirm id 0x1100 status 2
+net_test: waitaddr en0: an address after 42.3 s
+net_test: en0: flags 0x8843 up running, type 0x6, address <MAC omitido>
+net_test: en0: inet <IP omitido> netmask <máscara omitida>
+net_test: wifi: published AirPort <UUID omitido> inet <IP omitido> router <IP omitido>: ok
+net_test:   State:/Network/Interface/en0/AirPort = { "AUTH_TYPE" = { "AUTH_LOWER" = 1; "AUTH_UPPER" = 8; }; CHANNEL = { CHANNEL = 2; "CHANNEL_FLAGS" = 138; }; NOISE = { "NOISE_CTL_AGR" = "-95"; }; RSSI = { "RSSI_CTL_AGR" = "-58"; }; STATE = 4; }
+net_test:   State:/Network/Interface/en0/IPv4 = { Addresses = ( "<IP omitido>" ); ConfigMethod = DHCP; InterfaceName = en0; Router = "<IP omitido>"; SubnetMasks = ( "<máscara omitida>" ); }
+net_test:   State:/Network/Service/<UUID omitido>/IPv4 = { Addresses = ( "<IP omitido>" ); ConfigMethod = DHCP; InterfaceName = en0; Router = "<IP omitido>"; SubnetMasks = ( "<máscara omitida>" ); }
+net_test:   State:/Network/Service/<UUID omitido>/Interface = { DeviceName = en0; Hardware = AirPort; Type = IEEE80211; UserDefinedName = "Wi-Fi"; }
+net_test:   Setup:/Network/Service/5C10D000-0E00-4A7A-9000-5C1000000E00/Interface = { DeviceName = en0; Hardware = AirPort; Type = Ethernet; UserDefinedName = "Wi-Fi"; }
+net_test:   Setup:/Network/Service/5C10D000-0E00-4A7A-9000-5C1000000E00/Proxies = { ExceptionsList = ( "*.local", "169.254/16" ); FTPPassive = 1; }
+usb: wifi ip: en0's link is up; address <IP omitido>, mask <máscara omitida>; the default route's gateway <IP omitido> on en0
+usb: wifi stat: en0 link up; sent 789 frames (117517 bytes), received 491 (102870 bytes); dropped 1276 out, 0 in
+usb: wifi stat: the interface's own count: 491 packets in (102870 bytes, 0 errors), 789 out (117517 bytes, 1276 errors), 0 dropped, 0 of no protocol
+usb: wifi stat: TCP: 76 connections tried, 7 made, 3 dropped; in: 0 packets in order (0 bytes), 0 bad checksum, 3 duplicate, 0 out of order; out: 668 packets, 1 sent again, 539 retransmit timeouts
+usb: wifi ping <IP omitido>: 1: no answer in 1 s
+usb: wifi ping <IP omitido>: 2: no answer in 1 s
+usb: wifi ping <IP omitido>: 3: no answer in 1 s
+usb: wifi ping <IP omitido>: 4: no answer in 1 s
+usb: wifi ping <IP omitido>: 0 of 4 answered (64 bytes each)
+usb: wifi dns <nome omitido>: no answer in 6 s from <IP omitido>: 60
+usb: wifi tcp <IP externo omitido> port 80: no connection after 10000 ms: 36

@@ -10,15 +10,29 @@ rules (1), then the rules.
 
     tools/a50-scsc-country.py slsi_reg_database.bin RU fw-scsc/scsc_country.bin
     tools/a50-scsc-country.py --2g4 BR fw-scsc/scsc_country.bin
+    tools/a50-scsc-country.py --br BR fw-scsc/scsc_country.bin
 """
 import struct, sys
 
-if sys.argv[1] == '--2g4':
-    # A phone whose vendor has no database (the Motorola One Action): one rule, channels 1-11 at 20 dBm, no flags,
-    # which the usual 2.4 GHz domains allow. Not read from any database.
+if sys.argv[1] in ('--2g4', '--br'):
+    # A phone whose vendor has no database (the Motorola One Action). --2g4 keeps the old one-rule file; --br
+    # adds the Brazilian 5 GHz rules of WIFI-MELHORIAS.md (branch investigacao/wifi), from Ato Anatel 14.448/2017
+    # and wireless-regdb: 5150-5250 indoor only (flags 0x10), 5250-5350 indoor + DFS (0x12), 5470-5725 DFS (0x02),
+    # 5725-5850 (0x00), all 80 MHz wide and 20 dBm EIRP; DFS region 1 (FCC). Channel 144 stays out.
     alpha2, out = sys.argv[2].encode(), sys.argv[3]
     assert len(alpha2) == 2
-    open(out, 'wb').write(alpha2 + bytes([0, 1]) + struct.pack('<HHBBB', 2402 * 2, 2472 * 2, 40, 20, 0))
+    if sys.argv[1] == '--2g4':
+        rules = [(2402, 2472, 40, 20, 0x00)]
+        dfs_region = 0
+    else:
+        rules = [(2402, 2472, 40, 20, 0x00), (5150, 5250, 80, 20, 0x10), (5250, 5350, 80, 20, 0x12),
+                 (5470, 5725, 80, 20, 0x02), (5725, 5850, 80, 20, 0x00)]
+        dfs_region = 1
+    body = b''
+    for start, end, bw, power, flags in rules:
+        body += struct.pack('<HHBBB', start * 2, end * 2, bw, power, flags)
+        print('  %u-%u MHz, %u MHz wide, %u dBm, flags %#x' % (start, end, bw, power, flags))
+    open(out, 'wb').write(alpha2 + bytes([dfs_region, len(rules)]) + body)
     sys.exit()
 db, alpha2, out = open(sys.argv[1], 'rb').read(), sys.argv[2].encode(), sys.argv[3]
 off = 0
