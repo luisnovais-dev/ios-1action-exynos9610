@@ -60,7 +60,7 @@ static const char *const kIdentityFile = "/private/var/hakios-store/identity.jso
 __attribute__((format(printf, 1, 2))) static void
 say(const char *format, ...)
 {
-	char line[400];
+	char line[8192]; /* full SRP dump lines for the fairplay-42 replay (details: 400 was too short) */
 	int n = snprintf(line, sizeof(line), "hakios-anisette: %s: ", who);
 	va_list arguments;
 
@@ -111,25 +111,30 @@ bytes_of(NSData *data)
 	return apple_auth::Bytes(p, p + data.length);
 }
 
-/* A fresh random device id, kept under kStateDirectory so repeated provisioning looks like the
- * same device to Apple instead of a new one on every launch of the injected process. */
-NSString *
+/* One synthetic device identity for the whole install. The state directory lives under /private/var,
+ * but akd and the apps run as mobile and could not create it: the read missed every time and each
+ * call returned a new UUID. In one SRP request (fairplay-42, 2026-12-30) the headers said device
+ * 13644427... with MD-LU of 897B51D3..., the cpd said device CA475B0A..., and the ADI profile had
+ * been provisioned under yet other values -- several machines in one request, which GSA answers
+ * with ec=-80044 ("This action cannot be completed at this time."). A fixed, clearly synthetic UUID
+ * (never a real device's identifier) is used whenever the file cannot be read or written, so every
+ * process and every call names the same machine; when the file CAN be written its value wins. */
+static NSString *
 persistent_device_id(void)
 {
+	static NSString *const fallback = @"52454457-4F4F-4400-8000-000000000001"; /* "REDWOOD" + 0001 */
 	NSString *path = [NSString stringWithFormat:@"%s/device-id.txt", kStateDirectory];
 	NSString *saved = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
 
-	if (saved.length > 0) {
+	if (saved.length == 36) {
 		return saved;
 	}
-	NSString *fresh = [[NSUUID UUID] UUIDString];
-
 	[[NSFileManager defaultManager] createDirectoryAtPath:@(kStateDirectory)
 	                           withIntermediateDirectories:YES
-	                                            attributes:nil
+	                                            attributes:@{NSFilePosixPermissions : @0777}
 	                                                 error:nil];
-	[fresh writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
-	return fresh;
+	[fallback writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+	return fallback;
 }
 
 NSString *
@@ -943,6 +948,18 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				dict_set_ci(mh, @"X-Apple-I-SRL-NO", @(kSerialNumber));
 			}
 			effective_headers = [mh copy];
+			if (strcmp(op.UTF8String, "init") == 0) {
+				NSMutableString *dv = [NSMutableString string];
+				for (NSString *k in [[mh allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+					id v = mh[k];
+					if ([k isEqualToString:@"X-Apple-I-MD"] || [k isEqualToString:@"X-Apple-I-MD-M"] ||
+					    [k isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+						v = @"<md>";
+					}
+					[dv appendFormat:@" %@=[%@]", k, v];
+				}
+				say("SRP-REQ headers:%s", dv.UTF8String);
+			}
 			bool has_cpd = false;
 			id cpd = [data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)data objectForKey:@"cpd"] : nil;
 			if ([cpd isKindOfClass:[NSDictionary class]]) {
@@ -962,6 +979,23 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				}
 				if (mc[@"X-Apple-I-SRL-NO"] != nil) {
 					dict_set_ci(mc, @"X-Apple-I-SRL-NO", @(kSerialNumber));
+				}
+				if (strcmp(op.UTF8String, "init") == 0) {
+					NSMutableString *dv = [NSMutableString string];
+					for (NSString *k in [[mc allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+						id v = mc[k];
+						if ([k isEqualToString:@"X-Apple-I-MD"] || [k isEqualToString:@"X-Apple-I-MD-M"] ||
+						    [k isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+							v = @"<md>";
+						}
+						[dv appendFormat:@" %@=[%@]", k, v];
+					}
+					id psObj = [(NSDictionary *)data objectForKey:@"ps"];
+					id uObj = [(NSDictionary *)data objectForKey:@"u"];
+					NSString *psStr = psObj != nil ? [NSString stringWithFormat:@"%@", psObj] : @"(none)";
+					NSString *uStr = uObj != nil ? [NSString stringWithFormat:@"%@", uObj] : @"(none)";
+					say("SRP-REQ body: o=%s ps=%s u=%s cpd:%s", op.UTF8String, psStr.UTF8String, uStr.UTF8String,
+					    dv.UTF8String);
 				}
 				NSMutableDictionary *mdict = [(NSDictionary *)data mutableCopy];
 				mdict[@"cpd"] = [mc copy];
@@ -989,6 +1023,21 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				NSURLRequest *req = (NSURLRequest *)request;
 				say("AIASSession: final URLRequest %s %s header-keys=[%s]", (req.HTTPMethod ?: @"?").UTF8String,
 				    (req.URL.absoluteString ?: @"?").UTF8String, keys_or_dash(req.allHTTPHeaderFields).UTF8String);
+				@try {
+					NSMutableString *fh = [NSMutableString string];
+					NSDictionary *hf = req.allHTTPHeaderFields;
+					for (NSString *k in [[hf allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+						id v = hf[k];
+						if ([k isEqualToString:@"X-Apple-I-MD"] || [k isEqualToString:@"X-Apple-I-MD-M"] ||
+						    [k isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+							v = @"<md>";
+						}
+						[fh appendFormat:@" %@=[%@]", k, v];
+					}
+					say("AIASSession: final URLRequest headers:%s", fh.UTF8String);
+				} @catch (NSException *exception) {
+					say("AIASSession: final headers dump failed");
+				}
 				if (req.HTTPBody.length > 0) {
 					id plist = [NSPropertyListSerialization propertyListWithData:req.HTTPBody
 					                                                     options:0
@@ -1000,6 +1049,34 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 						say("AIASSession: final body Request-keys=[%s] cpd-keys=[%s] cpd-dev=...%s", keys_or_dash(requestDict).UTF8String,
 						    keys_or_dash(cpd_out).UTF8String,
 						    suffix4_or_none([cpd_out isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_out objectForKey:@"X-Mme-Device-Id"] : nil).UTF8String);
+						@try {
+							if ([requestDict isKindOfClass:[NSDictionary class]]) {
+								NSMutableString *bv = [NSMutableString string];
+								NSDictionary *rd = (NSDictionary *)requestDict;
+								for (NSString *k in [[rd allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+									id v = rd[k];
+									if ([k isEqualToString:@"A2k"]) {
+										v = [NSString stringWithFormat:@"<data %lu bytes>",
+										                              (unsigned long)[(NSData *)v length]];
+									} else if ([k isEqualToString:@"cpd"] && [v isKindOfClass:[NSDictionary class]]) {
+										NSMutableString *cv = [NSMutableString string];
+										for (NSString *ck in [[(NSDictionary *)v allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+											id cval = ((NSDictionary *)v)[ck];
+											if ([ck isEqualToString:@"X-Apple-I-MD"] || [ck isEqualToString:@"X-Apple-I-MD-M"] ||
+											    [ck isEqualToString:@"X-Apple-I-MD-RINFO"]) {
+												cval = @"<md>";
+											}
+											[cv appendFormat:@" %@=[%@]", ck, cval];
+										}
+										v = cv;
+									}
+									[bv appendFormat:@" %@=[%@]", k, v];
+								}
+								say("AIASSession: final body:%s", bv.UTF8String);
+							}
+						} @catch (NSException *exception) {
+							say("AIASSession: final body dump failed");
+						}
 					}
 				}
 			} else {

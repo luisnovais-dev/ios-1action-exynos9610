@@ -1456,3 +1456,47 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   `AppStore`; 4 chamadas `reverse push for task asked: answered NO without waiting on apsd` e várias
   `remote security signing asked: answered NO (signing is local)`; catálogo anônimo carregou (22 assinaturas
   Mescal; Today com Duolingo e Roblox; auto-tap 05:31:42).
+
+
+### fairplay-42 (2026-12-30 05:38): o dump completo do SRP acha a causa do `-80044` — várias identidades no mesmo request
+
+- `say()` tinha buffer de 400 chars (por isso os logs das rodadas anteriores vinham cortados); subiu para 8192 e
+  o hook passou a logar os **valores** de `SRP-REQ headers`, `SRP-REQ body` (`o/ps/u` e `cpd`; MD/MD-M/RINFO
+  mascarados como `<md>`), `final URLRequest headers` e `final body`.
+- Boot `8c7e7808…`, login `test@example.com`/`testpass` pelo Settings: o request montado mostrava **quatro
+  identidades diferentes**:
+  - `SRP-REQ headers` (nosso, antes do original): `X-Mme-Device-Id=[CA475B0A-…]` e
+    `X-Apple-I-MD-LU=[QjE2ODdC…]` — que decodifica para **outro** UUID (B1687BB0-…), não o do Device-Id;
+  - request final (montado pelo `AIASSession`): `X-Mme-Device-Id=[13644427-…]` e
+    `X-Apple-I-MD-LU=[ODk3QjUx…]` (= b64 de 897B51D3-…);
+  - `cpd`: `X-Mme-Device-Id=[CA475B0A-…]`;
+  - o perfil ADI/MD foi provisionado com mais outro par.
+- **Causa**: `persistent_device_id()` (`inject_anisette.mm`) lia
+  `/private/var/hakios-anisette/device-id.txt` e, sem achar, gerava um UUID novo e tentava criar o diretório/arquivo
+  **sem checar erro**; `akd` e os apps rodam como `mobile` e não conseguem criar `/private/var/hakios-anisette`
+  (root), então a leitura falhava sempre e **cada chamada devolvia um UUID novo**; `local_user_hash()` =
+  b64(device id) vinha de outra chamada. É por isso que serial, LU no `cpd`, RINFO e a identidade 26.6 não
+  mudavam nada: o request misturava máquinas.
+- **Prova independente no host**: um probe com o cliente de referência `apple-auth` (ADI vendorizado
+  provisionado de verdade no host: lookup → midStart → midFinish; e SRP `o=init` no formato do `apple-auth`:
+  `cpd` {bootstrap, icscrec, loc, pbe, prkgen, svct=iCloud, …}, `Content-Type: text/x-xml-plist`) com identidade
+  coerente → GSA respondeu `HTTP 200`, `Status ec=-1 hsc=500 em="Error while SRP initial authentication :
+  Unexpected response from IDMS Server"` para `test@example.com` (conta desconhecida) — **sem `-80044`**.
+
+### fairplay-43 (2026-12-30 05:42): identidade única — o `-80044` acabou
+
+- `persistent_device_id()` passou a usar um UUID sintético fixo
+  `52454457-4F4F-4400-8000-000000000001` ("REDWOOD" + 0001; nunca um identificador de aparelho real) quando o
+  arquivo não pode ser lido/escrito (tenta gravar `device-id.txt` com diretório 0777, mas não depende disso);
+  `local_user_hash()` = b64(device id) = `NTI0NTQ0NTctNEY0Ri00NDAwLTgwMDAtMDAwMDAwMDAwMDAx`.
+- Boot `7f761248…`, login `test@example.com`/`testpass` pelo Settings: `SRP-REQ headers`, request final e
+  `cpd` agora **todos** com `X-Mme-Device-Id=52454457-…`, `X-Apple-I-MD-LU=NTI0…`,
+  `X-MMe-Client-Info=<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`,
+  `X-Apple-I-SRL-NO=0`; headers finais: `Content-Type=text/x-xml-plist`, `X-Apple-AK-Context-Type=icloud`,
+  `X-Apple-Client-App-Name=Preferences`, `X-Apple-I-Client-Bundle-Id=com.apple.Preferences`,
+  `X-Apple-I-Auth-Type=2` + MD*; `o=init`, `ps=[s2k, s2k_fo]`, `u=test@example.com`.
+- **Resposta do GSA**: `HTTP 200`, `Response=[Status,ptxid]`, `Status ec=-1 hsc=500 em="Error while SRP initial
+  authentication : Unexpected response from IDMS Server"` — **o `ec=-80044` não aparece mais**; é a mesma resposta
+  que o cliente de referência `apple-auth` recebeu no host para a conta desconhecida. O request foi aceito na
+  camada do GSA (anisette/identidade coerentes) e o erro atual é só `test@example.com` não existir.
+- **Próximo passo**: tentar com conta Apple real — agora deve passar do `o=init` para a verificação de senha/2FA.

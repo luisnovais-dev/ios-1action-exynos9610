@@ -143,7 +143,14 @@ próprio aceito, identidade/MD/`cpd` alinhados ao provisionamento — regra do G
 sempre responde `Status ec=-80044` ("This action cannot be completed at this time.", `AKAuthenticationError -7018`) no
 `o=init`, com conta real (`fairplay-22`) e fictícia (`fairplay-34..40`), App Store ou Settings; sem anisette o edge devolve
 503. A provisão nativa do `akd` retorna `AKAnisetteError -8008`. Resta uma tentativa com a conta real na configuração
-atual; a hipótese de atestação (BAA) não é testável no AuthKit 16.5, que não tem essas classes.
+atual; a hipótese de atestação (BAA) não é testável no AuthKit 16.5, que não tem essas classes. **Atualização
+2026-12-30 05:44 (fairplay-42/43): a causa do `-80044` foi achada e corrigida** — `persistent_device_id()`
+devolvia um UUID novo a cada chamada (o diretório de estado não era criável pelos processos `mobile`), então um
+mesmo request SRP misturava várias identidades (headers, `cpd`, provisionamento ADI); com um UUID sintético fixo
+(`52454457-4F4F-4000-…`, ver FAIRPLAY-APPSTORE.md) o request ficou coerente e o GSA passou a responder `ec=-1
+"Error while SRP initial authentication : Unexpected response from IDMS Server"` para `test@example.com` — o
+mesmo resultado do cliente de referência `apple-auth` no host para uma conta inexistente. Falta a tentativa com
+conta real na configuração atual.
 
 ## P4 — Autorização importada do M1
 
