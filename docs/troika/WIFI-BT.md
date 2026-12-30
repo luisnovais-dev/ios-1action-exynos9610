@@ -383,6 +383,16 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v23.img` (SHA-256 `be6993bf…`), com o mesmo
   `root-wifi-v9.apfs` e o restante igual à v22. Só compila; falta testar no aparelho.
 
+### v24 (depois da v23; só compila)
+
+- **DNS do `PrimaryService` tem prioridade**: no `wifi_publish`, quando o `PrimaryService` do configd é outro
+  serviço, o DNS dele é tentado antes do nosso `sid` (que pode guardar um valor antigo depois de um renew do
+  DHCP); depois o nosso `sid`, depois o gateway. Harness de host: três cenários PASS — DNS só no
+  `PrimaryService`; sem DNS nenhum → gateway; ambos com DNS → vence o do `PrimaryService`. Continua com 12 chaves,
+  `ServiceOrder` preservado, sem `Proxies`.
+- Imagem local `xnu-troika-wifi-v24.img` (SHA-256 `f4d48eca…`), com `root-wifi-v10.apfs` (novo `net_test`) e o
+  kernel da v23 (resumo no retorno + `PHY_MODE`/`NSS`). Só compila; falta testar no aparelho.
+
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.

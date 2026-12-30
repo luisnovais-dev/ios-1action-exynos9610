@@ -60,6 +60,11 @@ no `loader_return()` (antes só o driver Qualcomm o chamava; no SCSC nunca saía
 pedidos e a última recusa, inclusive se 14/353 foram respondidos. Detalhes em
 [WIFI-BT.md](../WIFI-BT.md#v23-depois-da-v22-só-compila).
 
+Preparada a **v24** (`xnu-troika-wifi-v24.img`, SHA-256 `f4d48eca…`, `root-wifi-v10.apfs`): o `wifi_publish`
+passa a preferir o DNS do `PrimaryService` do configd ao nosso `sid` quando são serviços diferentes (evita usar um
+DNS antigo nosso depois de renew); harness de host com três cenários PASS. Kernel da v23. Só compila; falta testar
+no aparelho. Detalhes em [WIFI-BT.md](../WIFI-BT.md#v24-depois-da-v23-só-compila).
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
