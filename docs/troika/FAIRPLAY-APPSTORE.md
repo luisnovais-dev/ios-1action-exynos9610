@@ -1288,3 +1288,34 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   `URLSession:dataTask:didReceiveData:`/`URLSession:task:didCompleteWithError:` — para ver exatamente o que sai no SRP e de
   qual passo vem o `-80044`; o aparelho foi liberado para a `wifi-bt` depois da rodada (log em
   `troika/fp-20261230-0226/serial-raw.log`).
+
+### Notas de operação (console USB, autolock, rc.jobs) — fairplay-24 a fairplay-27 (2026-12-30 02:53–04:00)
+
+- **Console de linha do kernel pela USB** (`core/drivers/core/hakios.dwc3.c`, ver `docs/troika/SONO.md`): aceita
+  `button lock|home|up|down`, `touch X Y [X2 Y2 MS]` (milésimos da tela; 4 pontos = swipe), `shot [N]`
+  (`core/tools/usb-shot.py`) e `return` — "Not a shell". Usado nas rodadas: com a tela apagada pelo `autolock`,
+  `button lock` acorda (aparece a tela de bloqueio) e um swipe `touch 500 880 500 200 400` (ou
+  `touch 500 900 500 150 250`) destrava; `usb-shot.py` mostra a tela em PNG (270x630 com `-n 4`). O `usb-shot.py`
+  precisa ser o único leitor da serial e, mesmo assim, um `shot` no meio de uma captura divide os bytes (avisado no
+  próprio script).
+- **`autolock` é parâmetro de boot do kernel** (`autolock=SEGUNDOS`, 5–3600, `docs/troika/SONO.md`): as imagens
+  `fairplay-24` em diante levam `autolock=600` no cmdline (cópia do `mkfpimg.py` trocando `autolock=30` por
+  `autolock=600`), para a App Store destravada durar ~10 min numa tentativa de login; o unlock do `rc.jobs`
+  (`rwtouch wait 45 notify com.hakios.unlock`) não segura a tela sozinho por causa do lock de 30 s.
+- **`rc.jobs`**: palavras separadas por espaço, sem aspas; `&` precisa ser o ÚLTIMO token e `>> ARQUIVO` os DOIS
+  últimos (`run_command()` em `core/userland/src/init.c`); `>>` já redireciona stdout e stderr juntos e o parser não
+  entende `2>&1`. Com `... >> f 2>&1` o redirecionamento não acontece e os tokens extras viram argumentos do
+  programa — foi o que deu `rwtouch: bad step ">>"` na fairplay-25 e deixou `ls26.txt` vazio.
+- **Captura**: uma captura aberta ainda em fastboot morre quando o kernel assume o USB (re-enumeração): o log para
+  ~15–40 s depois do boot (fairplay-27 na primeira tentativa: 1341 linhas e nada de `mescal`). O capturador
+  robusto reabre `/dev/cu.usbmodem*` quando a leitura fica ociosa por alguns segundos e grava em append
+  (`/private/tmp/fpcap.py`, fora do repo); e nunca deixar dois leitores na serial (outra sessão lendo divide os
+  bytes dos dois logs).
+- **Estado das rodadas**: `fairplay-24`/`26`/`27` abriram a App Store por URL e o catálogo carregou depois de um
+  toque na aba Today (o auto-tap `rwtouch tap 0.1 0.95` às vezes não recarrega a página em erro). Na 25 o
+  `strdump /usr/libexec/akd` respondeu `No such file or directory` (o `akd` não está nesse caminho nesse rootfs); a
+  27 lista `/`, `/usr`, `/usr/libexec`, `AuthKit.framework` e `ps -A` em `ls27.txt` e mostra no `--show`, mas o
+  dispositivo foi retomado por outras sessões antes do dumping. **Nenhuma tentativa de login foi registrada** nas
+  rodadas 24–27 (o usuário não estava no aparelho; a tela apagava ou a serial era retomada por `wifi-bt`/
+  `troika-modem`). A `fairplay-27` (`3941f4a8…`) é a imagem pronta para a próxima janela: dylib com o diagnóstico do
+  `AIASSession`, `strdump`, listing do rootfs, `autolock=600` e abertura da App Store por URL.
