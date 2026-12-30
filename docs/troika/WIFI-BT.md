@@ -591,3 +591,20 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   recebem `status 0x1`. Imagem local `xnu-troika-wifi-bt2.img` (SHA-256 `55f486d1…`), root
   `root-wifi-v8-bt2.apfs`. Trecho anonimizado em
   [logs/2026-12-29-bluetooth-bt1-bt2-ios.log](logs/2026-12-29-bluetooth-bt1-bt2-ios.log).
+
+### Bluetooth: diagnóstico `bt3` (2026-12-29; só compila)
+
+- **Boot-args novos em `drivers/wifi/hakios.scsc.c`** (padrão mantém o comportamento da bt2):
+  `bt_probe_scan=0` pula o `bt_ble_probe()` no boot (isola se o scan do probe deixa o controlador em estado que
+  recusa o `0x200b` do `bluetoothd`); `scsc_bt_only=1` (com `scsc=8`) não chama `hip_station()` (isola se a
+  estação Wi-Fi/coexistência é o que causa o `Command Disallowed`).
+- **Log verboso:** o root local `root-wifi-v8-bt3.apfs` é a bt2 com `OS_ACTIVITY_DT_MODE=YES` no
+  `EnvironmentVariables` do `com.apple.bluetoothd.plist`, para o `os_log` do daemon sair no console e dizer por que
+  ele chama `exit(1)`.
+- **Imagens locais:** `xnu-troika-wifi-bt3-noscan.img` (SHA-256 `2d87497a…`, `bt_probe_scan=0`, estação Wi-Fi
+  ligada) e `xnu-troika-wifi-bt3-btonly.img` (SHA-256 `b92b1b26…`, `scsc_bt_only=1`, sem estação Wi-Fi). Mesmo
+  kernel e boot-args da bt2, trocando `scsc=6 wifi=1` por `scsc=8 wifi=1`.
+- **Como interpretar o próximo teste:** se `noscan` deixar o `bluetoothd` vivo e o `0x200b` com status 0, o scan
+  do probe deixava estado; se `btonly` passar e `noscan` falhar, a estação Wi-Fi/coexistência é a causa; se
+  ambos falharem, ler os logs novos do `bluetoothd` e testar os parâmetros do `0x200b` (60/30 ms, como o probe)
+  e a resposta ao `0x2007`. Só compila; nada testado no aparelho.

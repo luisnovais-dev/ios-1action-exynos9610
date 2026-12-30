@@ -81,6 +81,14 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
 
 ## Próximos passos
 
+**Diagnóstico `bt3` (2026-12-29, só compila; ver `core/drivers/wifi/hakios.scsc.c`):** duas imagens locais para
+isolar o `0x200b` status `0xc` — `xnu-troika-wifi-bt3-noscan.img` (SHA-256 `2d87497a…`, boot-arg
+`bt_probe_scan=0`, pula o scan BLE do probe) e `xnu-troika-wifi-bt3-btonly.img` (SHA-256 `b92b1b26…`, boot-arg
+`scsc_bt_only=1`, não sobe a estação Wi-Fi). Ambas usam `root-wifi-v8-bt3.apfs` (bt2 + `OS_ACTIVITY_DT_MODE=YES`
+no `bluetoothd` para log verboso). Interpretação: `noscan` OK → estado deixado pelo probe; `btonly` OK e
+`noscan` falhando → coexistência/Wi-Fi; ambos falhando → ler o log do `bluetoothd` e testar os parâmetros do
+`0x200b` (60/30 ms) e o `0x2007`.
+
 1. Investigar por que `LE Set Scan Parameters` (`0x200b`) retorna `0xc` no `bluetoothd` apesar de o probe do kernel
    (`bt_ble_probe`) ter usado `0x200b`/`0x200c` com status 0. Hipóteses: scan LE deixado ativo; conflito com a
    varredura Wi-Fi do `scsc=8`; estado do controlador depois do Reset/vendor commands. Testar pular o
