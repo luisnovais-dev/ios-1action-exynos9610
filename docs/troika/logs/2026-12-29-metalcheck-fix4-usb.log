@@ -1,0 +1,351 @@
+# Log filtrado da execução do Metal Check em 2026-12-29 (imagem local xnu-troika-metal-fix4.img)
+# Aparelho: Motorola One Action (troika), fastboot boot, metal=2, kernel guard8.
+# Imagem: 7034cc500babe56c818b9d712c8bef3fc05a9158c018b0df3e5b329d68a8fcb3
+# libhakios.vk.dylib 86ebd738dbc8cded5106faa8ecc22a5ad6fc546f2b86b81d99be533f4b187e43
+# libmetal2vulkan.dylib 0848902946b2eaf2a4980744dcf206fedc18f4d4677a0ac5cd0353560f3d247f
+# HakiosMetal.bundle/HakiosMetal 484e35cec40793bd35e806180243aa8c078375a77c20b11c3362af907a9c3238
+# Fonte: trecho filtrado do log serial; linhas metalcheck:/systemcheck: apenas.
+# O log bruto (com ruído do sistema) ficou fora do git.
+
+metalcheck: run: 137 tests (metal.mem.room took the last launch down: marked, skipped until Run again)
+metalcheck: system + iOS 16.5 (20F66), iPhone10,3 (D22AP)
+metalcheck: system + kernel: Darwin Kernel Version 22.5.0: Tue Dec 29 20:08:57 -03 2026
+metalcheck: system + the shared cache: 20F66's, slide 0x265f4000
+metalcheck: system PASS iOS 16.5 (20F66) on iPhone10,3
+metalcheck: app.no_opengles + OpenGLES.framework in the process: yes (the main program links it)
+metalcheck: app.no_opengles + the port's GL library in the process: YES
+metalcheck: app.no_opengles SKIP the main program links OpenGL ES (the GPU tab needs it): Metal is tested next to the port's GL
+metalcheck: gpu.service SKIP no HakiosGPU service: not the K40 port (or its GPU was not started)
+metalcheck: gpu.params SKIP no HakiosGPU to ask
+metalcheck: gpu.supply SKIP the kernel says nothing of the GPU's speeds and supply levels (kern.hakios.gpu_supply: the K40 port's kernel, 12-23 on)
+metalcheck: metal.services + IOAcceleratorES "sgx": MetalPluginName HakiosMetal, MetalPluginClassName HakiosMetalDevice
+metalcheck: metal.services PASS 1 IOAcceleratorES service(s), 1 naming a Metal plug-in
+metalcheck: metal.private + _MTLCommandQueue._commandBufferSemaphore at +0xd0, @"NSObject<OS_dispatch_semaphore>"
+metalcheck: metal.private + _MTLCommandQueue._completionQueue at +0x140, @"NSObject<OS_dispatch_queue>"
+metalcheck: metal.private + _MTLCommandBuffer._needsCommandBufferSemaphoreSignal at +0x180, B
+metalcheck: metal.private PASS 12 classes and initialisers, 3 ivars, 2 protocols: all there
+metalcheck: metal.adddevice + at its 20F66 address: its first 8 instructions
+metalcheck: metal.adddevice PASS MTLAddDevice found by name (not called here)
+metalcheck: metal.device + class NativeBridgeMetalDevice, registry ID 4294967593, unified memory 1
+metalcheck: metal.device PASS "Mali-G72", Apple family 1/4/7 1/0/0
+metalcheck: metal.register PASS "Mali-G72" (NativeBridgeMetalDevice), from Metal's own discovery: nothing registered here
+metalcheck: metal.queue70 PASS 70 command buffers committed and completed, one after the other
+metalcheck: metal.clear.offscreen PASS cleared to blue and read back: B G R A 255 0 0 255
+metalcheck: metal.clear.layer + drawable 360x360, NBTexture
+metalcheck: metal.clear.layer PASS a blue frame presented (top right of the screen), read back B G R A 255 0 0 255
+metalcheck: metal.triangle.offscreen FAIL no pipeline ((null))
+metalcheck: metal.triangle.layer FAIL no pipeline ((null))
+metalcheck: metal.compute + pipeline: 384 threads a group at most, 32 wide
+metalcheck: metal.compute PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 RGBA16Float pattern on the GPU: RGBA16Float: 0 of 4096 halves wrong; (5,7) 3100 3300 3200 3c00 -> 3100 3300 3200 3c00
+metalcheck: metal.compute.unorm8 + pipeline: 384 threads a group at most, 32 wide
+metalcheck: metal.compute.unorm8 PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 pattern on the GPU: every texel back
+metalcheck: metal.lib + its functions: k_iota k_add k_gradient k_reduce k_constants k_sizes k_sizes_rw k_sizes_ro k_gradient_n k_gradient16 k_store_uint v_fullscreen v_colored v_clip1 v_clip2 f_color f_solid f_texture
+metalcheck: metal.lib PASS alioth-tests.metallib: 18 functions
+metalcheck: metal.vertex PASS every pixel B G R A 191 128 64 255: the vertex function made the triangle, the fragment its colour
+metalcheck: metal.vbuffer PASS 2016 pixels inside interpolated right, 2016 outside left as cleared
+metalcheck: metal.texture PASS 16x16 blocks of the texture's 4x4 texels, every pixel right
+metalcheck: metal.compressed FAIL PVRTC RGBA 4bpp: the command buffer ended with status 5: drawPrimitives: draw: Bind(Unsupported(Unsupported { feature: Format, needs: AnyOf([[Extension(ImgFormatPvrtc), Format { format: VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG, usage: Sample
+metalcheck: ... dImage }]]), location: None, symbol: None }))
+metalcheck: metal.packed32 PASS RGB10A2Unorm, BGR10A2Unorm, RG11B10Float and RGB9E5Float: every field in its channel
+metalcheck: metal.blend PASS half red over blue: every pixel B G R A 128 0 128 255
+metalcheck: metal.viewport PASS green in the top left quarter only
+metalcheck: metal.scissor PASS green in the top left quarter only
+metalcheck: metal.cull PASS back faces culled: the red (counter-clockwise) kept; front faces culled: the green kept
+metalcheck: metal.clip FAIL one distance: no pipeline (v_clip1 + f_solid): render pipeline: render pipeline: Unsupported(Unsupported { feature: ClipDistance, needs: AnyOf([[Feature(ShaderClipDistance)]]), location: Some(Metadata { entry: Some("v_clip1"), arg: None, key: N
+metalcheck: ... one }), symbol: None })
+metalcheck: metal.blendcolor PASS every pixel the blend colour, B G R A 191 128 64 255
+metalcheck: metal.indirect FAIL 4096 pixels wrong; (32,32) 0 0 0 255 (green wanted)
+metalcheck: metal.heap PASS a buffer of a 1024 KB heap written on the GPU, every value right (heap used 1024 bytes)
+metalcheck: metal.indirect.dispatch FAIL 128 and 192 of 256 wrong (d1[0] 0xffffffff, d1[128] 0xffffffff; d2[0] 0xffffffff, d2[191] 0xffffffff, d2[192] 0xffffffff)
+metalcheck: metal.depth PASS the nearer red half kept, the farther blue only where nothing nearer was
+metalcheck: metal.msaa PASS resolved: inside white, outside black, 64 edge pixels grey
+metalcheck: metal.iota PASS 256 values, each 3i + 1
+metalcheck: metal.event FAIL MTLSharedEventListener -initWithDispatchQueue: gave nil
+metalcheck: metal.add PASS 1024 sums right
+metalcheck: metal.gradient PASS the gradient, every texel converted to RGBA8 right
+metalcheck: metal.sizes PASS 16x12 every way: write 16x12; read_write 16x12; read 16x12
+metalcheck: metal.gradient.n PASS RGBA8Unorm and RGBA32Float, every texel right
+metalcheck: metal.gradient16 PASS every texel converted from half to RGBA8 right
+metalcheck: metal.store.uint PASS every texel (x, y, 7, 255)
+metalcheck: metal.reduce PASS 1 + 2 + ... + 256 = 32896, in four groups of 64
+metalcheck: metal.constants PASS specialised: every d[i] = 2i + 10
+metalcheck: metal.blit PASS fill, buffer to texture, texture to buffer: every byte 0x5a
+metalcheck: metal.blit.copy PASS buffer to buffer, to a texture, its middle to a second texture, back to a buffer: all 256 bytes
+metalcheck: metal.view.range PASS a pass into mip level 2 (cleared) and level 1 (drawn), six into a cube's faces, views of levels 1-2, of face 3 and of the six as a 2D array, and a kernel from a view of level 2 into a view of level 3: every texel
+metalcheck: metal.mipmaps PASS an RGBA8 chain (the two halves at every level, their average at 1x1), an RGBA16Float one (0.5 throughout) and every face of a cube (face 3 green, face 0 black, down to 1x1)
+metalcheck: metal.spritekit FAIL the middle (32,32) 0 0 0 255, a corner (4,4) 0 0 0 255 (B G R A: magenta and black wanted)
+metalcheck: metal.scenekit + renderingAPI Metal, device Mali-G72
+metalcheck: metal.scenekit FAIL the middle came back R G B A 255 255 255 255 (magenta wanted)
+metalcheck: metal.mtkview PASS 88 frames in 2 s (44 a second), 88 completed, none failed
+metalcheck: metal.engine + 240 frames in 1.60 s (150 a second): 65536 pixels lit, 42025 changes along the rows, bloom peak 1.00, particle 0 at y 0.93 (started 3.49)
+metalcheck: metal.engine PASS 240 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 150 a second, every one completed
+metalcheck: metal.engine.screen PASS 25 engine frames at 1125x2436 on screen in 3.2 s: 7.9 a second (0 times no drawable), every one completed
+metalcheck: metal.engine.screen2 PASS 9 engine frames at 1125x2436 on screen in 3.2 s: 2.8 a second (0 times no drawable), every one completed
+metalcheck: metal.features + right: cube map, two attachments, stencil, texture array
+metalcheck: metal.features FAIL framebuffer fetch: the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Fe
+metalcheck: ... ature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("f_fetch"), arg: Some(2), key: None } at Color(0)), symbol: None })
+metalcheck: metal.parallel FAIL exception NSInvalidArgumentException: -[NBCommandBuffer parallelRenderCommandEncoderWithDescriptor:]: unrecognized selector sent to instance 0x280965220 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad450
+metalcheck: ... 97c 0x100adc564 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58 0x1af49e524 0x1af77e884 0x1ad499154)
+metalcheck: metal.swizzle FAIL exception NSInvalidArgumentException: -[NBTexture swizzle]: unrecognized selector sent to instance 0x280f79b80 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x100adce94 0x100ace004 0x1af59bf30 0x1
+metalcheck: ... af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58 0x1af49e524 0x1af77e884 0x1ad499154)
+metalcheck: metal.vertex.texture PASS a vertex function's texture, through sample() with a vertex sampler and read(): every pixel its colour
+metalcheck: metal.mps CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: mps.histogram FAIL exception NSInvalidArgumentException: -[NBCommandBuffer userDictionary]: unrecognized selector sent to instance 0x280966800 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x1f986cb38 0x1f97ee044 0x
+metalcheck: ... 1f9809d9c 0x1f980a134 0x100ade8a0 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4)
+metalcheck: mps.blur FAIL exception NSInvalidArgumentException: -[NBCommandBuffer userDictionary]: unrecognized selector sent to instance 0x28097d220 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x1f986cb38 0x1f97ee044 0x1f97e
+metalcheck: ... 5b58 0x100adee80 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58)
+metalcheck: mps.convolution FAIL exception NSInvalidArgumentException: -[NBCommandBuffer userDictionary]: unrecognized selector sent to instance 0x28097f160 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x1f986cb38 0x1f97ee044 
+metalcheck: ... 0x1f97e5b58 0x100adf2e0 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58)
+metalcheck: mps.scale FAIL exception NSInvalidArgumentException: -[NBCommandBuffer userDictionary]: unrecognized selector sent to instance 0x28097dfe0 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x1f986cb38 0x1f97ee044 0x1f97
+metalcheck: ... e5b58 0x100adf888 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58)
+metalcheck: mps.probe FAIL exception NSInvalidArgumentException: -[NBCommandBuffer userDictionary]: unrecognized selector sent to instance 0x28097d540 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x1f986cb38 0x1f97ee044 0x1f97
+metalcheck: ... e5b58 0x100ae07a8 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58)
+metalcheck: metal.cvtexture PASS a 4:2:0 frame's two planes through CVMetalTextureCache (R8 64x32, RG8 32x16): every sample right
+metalcheck: metal.msaa.stencil PASS 4x multisampled BGRA8 + 4x Depth32Float_Stencil8 / Stencil8, memoryless, resolved: a clip written into the stencil with no colour, the cover drawn only inside it
+metalcheck: metal.stencil.levels FAIL one memoryless 4x pass cut by an indexed indirect draw (index offset 4) whose arguments the pass wrote: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresA
+metalcheck: ... ndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None }); one memoryless 4x pass cut by a draw of 3,000,000 instances: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsuppo
+metalcheck: ... rted { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None }) (right: one memoryless 4x pass, Depth32Float_Stencil8; two 4x passes, Depth32Float_Stencil8 stored and loaded; two 1x passes, Depth32Flo
+metalcheck: ... at_Stencil8 stored and loaded; two 4x passes, Stencil8 stored and loaded)
+metalcheck: metal.stencil.ref PASS a stencil reference of 259 written and tested as 255 (clamped), and one descriptor for both faces tested against the front reference by front faces and the back one by back faces
+metalcheck: metal.fresh.contents PASS zeros: 6 new 64x64 RGBA8 textures read with -getBytes: and 6 new 16 KB buffers, each after one of its shape was written and let go, and a fresh render target sampled before it was drawn
+metalcheck: metal.stencil.edges PASS Maps' stencil where its triangles cover pixels in part (a mesh with no gap or overlap, its inner edges slanted across pixels): green and no red inside, red outside, in every way: 4x memoryless, greater-or-equal, the mesh once; 4x memor
+metalcheck: ... yless, not-equal, the mesh twice blended; 1x, greater-or-equal, the mesh once; 1x, not-equal, the mesh twice blended
+metalcheck: metal.maps.satellite FAIL the pipeline of the framebuffer read (4x, Depth32Float_Stencil8) was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Fe
+metalcheck: ... ature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("ms_tint"), arg: Some(0), key: None } at Color(0)), symbol: None })
+metalcheck: metal.restart FAIL 32-bit indices: the command buffer ended with status 5: endEncoding: end encoding: OutOfMemory(Device)
+metalcheck: metal.enqueue FAIL scheduled in the order B (before A was committed), want A then B; B's -waitUntilScheduled returned after 0 ms, before A was committed (300 ms); A's fill did not land (byte 255 is 0)
+metalcheck: metal.status FAIL Completed, but the times are not in order: kernel 0.000000..0.000000, GPU 0.000000..0.000000
+metalcheck: metal.mrt.clear PASS each of three attachments got its own clear colour, in a clear-only pass and in a pass with a draw (the loading attachment kept what it held)
+metalcheck: metal.lod.clamp + level 3 sampled: plain 1.00 1.00 1.00 1.00; with the binding's lod range 0..1 0.00 1.00 0.00 1.00
+metalcheck: metal.lod.clamp PASS the dispatch ran, and the binding's lod range 0..1 turned level 3 into level 1 (plain: level 3)
+metalcheck: metal.depth.clamp PASS a triangle beyond the far plane: clipped away with Clip, drawn with Clamp
+metalcheck: metal.refused.skip FAIL pixel (8,0) 0 0 0 0: the left half should be the good draw's blue, the right the first pass's red clear
+metalcheck: metal.dontcare PASS a DontCare depth store: the depth test inside the pass held, the colour kept across a second pass
+metalcheck: metal.setbytes.many + 2048 draws with -setVertexBytes: and -setFragmentBytes:: encoded in 52.2 ms, run and done in 31.0 ms
+metalcheck: metal.setbytes.many PASS 2048 points, each with its own bytes, every pixel right (encode 52.2 ms, run 31.0 ms)
+metalcheck: metal.simd + SIMD-group width 32 (threadExecutionWidth 32)
+metalcheck: metal.simd PASS 14 SIMD-group and quad functions right over 256 threads in groups of 32
+metalcheck: metal.dispatch.nonuniform + 100x37 in 16x16: 0 unwritten, 0 written twice, 0 with a wrong group size; 1000 in 64s: 0 wrong; 0 words written past the grids
+metalcheck: metal.dispatch.nonuniform PASS non-uniform threadgroups: 100x37 threads in 16x16 groups (edges 4 and 5 wide) each run once with its group's size, and 1000 in groups of 64 (an edge of 40) through a threadgroup barrier
+metalcheck: metal.dispatch.nonuniform.grid + 100x37 in 16x16: 0 unwritten, 0 with a wrong grid shape; 3x2 groups of 8x4: 0 wrong; 0 words written past the grids
+metalcheck: metal.dispatch.nonuniform.grid PASS the grid's shape in every threadgroup of a non-uniform 100x37 grid in 16x16 groups (7x3 groups, the edge ones 4 and 5 wide) and of 3x2 groups of 8x4: threadgroup_position_in_grid, threadgroups_per_grid, threads_per_grid, thr
+metalcheck: ... eads_per_threadgroup
+metalcheck: metal.functions.more + 64 threads: atanh 0, asinh 0, acosh 0, sinpi 0, cospi 0, unpack_snorm4x8 0, quad_shuffle_down 0, thread_index_in_quadgroup 0, rhadd 0, hadd 0 wrong
+metalcheck: metal.functions.more PASS atanh, asinh, acosh, sinpi, cospi (within 0.2%), unpack_snorm4x8_to_float, quad_shuffle_down, thread_index_in_quadgroup, rhadd and hadd right over 64 threads
+metalcheck: metal.pointer.loop + 64 threads: 0 wrong sums read through a device pointer, 0 wrong words written through one, 0 wrong threadgroup walks
+metalcheck: metal.pointer.loop PASS pointers advanced in loops: 14 floats read through a device pointer, 7 written through another, 4 through threadgroup memory, in each of 64 threads
+metalcheck: metal.bitcast.repack + 64 threads x 8 words: 0 wrong
+metalcheck: metal.bitcast.repack PASS as_type between uint and uchar4, uint2 and ushort4, ushort and uchar2, both ways, lane 0 the low bits, over 64 threads
+metalcheck: metal.cube.write + 6 faces of 8x8: 0 texels wrong
+metalcheck: metal.cube.write PASS a kernel wrote all six faces of an 8x8 cube texture (texturecube::write with a face), read back face by face
+metalcheck: metal.cube.read + 6 faces of 8x8 read by a kernel: 0 texels wrong
+metalcheck: metal.cube.read PASS a kernel read all six faces of an 8x8 cube texture made for shader reads only (texturecube::read with a face), every texel right
+metalcheck: metal.atomic.cmpxchg + 64 threads: counter 64 (want 64), 0 wrong
+metalcheck: metal.atomic.cmpxchg PASS compare-exchange: 64 retry-loop increments of one counter, and per thread a failing compare (expected read back) and a succeeding one
+metalcheck: metal.threadgroup.multi + 2 groups x 64 threads x 4 reads: 0 wrong
+metalcheck: metal.threadgroup.multi PASS two threadgroup buffers sized at dispatch (256 and 512 bytes) and a static threadgroup array, side by side, each thread's neighbour read back right in both groups
+metalcheck: metal.point.coord + the point's corners (R,G): top left 12,12, top right 243,12, bottom left 12,243, bottom right 243,243; outside 0,0,255; clz 0 wrong of 33
+metalcheck: metal.point.coord PASS a 32-pixel point sprite's [[point_coord]] from 0 at its top left to 1 at its bottom right, and clz of 32- and 16-bit values
+metalcheck: metal.const.array + 64 threads: 0 wrong reads of constant arrays (float, uint, float3, a struct of float/ushort/uchar/half), 0 wrong 16-/8-bit ctz or popcount
+metalcheck: metal.const.array PASS program-scope constant arrays of float, uint, float3 and a mixed struct read at run-time indices, and ctz / popcount of 16- and 8-bit values, over 64 threads
+metalcheck: metal.occlusion FAIL results 4096 (want 4096), 2016 (want 0), 1 (want nonzero), 0xeeeeeeeeeeeeeeee (want 0xeeeeeeeeeeeeeeee, untouched)
+metalcheck: metal.msaa.memoryless PASS resolved from a memoryless 4x attachment: 64 edge pixels grey; a clear-only pass resolved its colour
+metalcheck: metal.msaa.drawable PASS a 4x pass resolved into the drawable (360x360): inside white, outside black, the edge grey
+metalcheck: metal.msaa.screen PASS a 1125x2436 drawable, 4x colour + 4x depth/stencil (memoryless) resolved into it: inside white, outside black, the edge grey; left up beside the orange triangle
+metalcheck: metal.msaa.many PASS into a texture: 1125x2436, 1 clip + 400 draws: 0 of 7 points wrong
+metalcheck: metal.msaa.many.screen PASS into a drawable: 1125x2436, 1 clip + 400 draws: 0 of 7 points wrong
+metalcheck: metal.msaa.depth PASS into a texture: 1125x2436, a depth clip + 400 indexed draws (half blended): 0 of 8 points wrong
+metalcheck: metal.msaa.depth.screen PASS into a drawable: 1125x2436, a depth clip + 400 indexed draws (half blended): 0 of 8 points wrong
+metalcheck: metal.msaa.chain PASS into a texture: 1125x2436, a 4x layer then 400 draws sampling it, one command buffer: 0 of 8 points wrong
+metalcheck: metal.msaa.chain.screen PASS into a drawable: 1125x2436, a 4x layer then 400 draws sampling it, one command buffer: 0 of 8 points wrong
+metalcheck: metal.msaa.vsout PASS a quad through a 4x pass resolved in the tiles, each vertex-stage shape: position first: drawn (centre B G R A 64 128 255 255); position last: drawn (centre B G R A 64 128 255 255); position last, invariant: drawn (centre B G R A 64 128 2
+metalcheck: ... 55 255); position last, invariant, stage_in at buffer 30: drawn (centre B G R A 64 128 255 255);
+metalcheck: metal.api + families answered: Apple1 Apple2 Apple3 Common1 Common2 (feature profile not said); argument buffers tier 0, read-write textures tier 2, raster order groups no
+metalcheck: metal.api + feature sets answered: none; the screen's gamut: sRGB
+metalcheck: metal.api + MTLDevice, NativeBridgeMetalDevice: 105 methods: 0 the driver's, 97 Metal's own classes', 8 missing
+metalcheck: metal.api + MTLDevice missing: currentAllocatedSize heapBufferSizeAndAlignWithLength:options: heapTextureSizeAndAlignWithDescriptor: minimumTextureBufferAlignmentForPixelFormat: newIndirectCommandBufferWithDescriptor:maxCommandCount:options: recommendedMaxWork
+metalcheck: ... ingSetSize sparseTileSizeWithTextureType:pixelFormat:sampleCount: sparseTileSizeWithTextureType:pixelFormat:sampleCount:sparsePageSize:
+metalcheck: metal.api + MTLDevice from Metal's own classes (1): accelerationStructureSizesWithDescriptor: areBarycentricCoordsSupported areProgrammableSamplePositionsSupported areRasterOrderGroupsSupported argumentBuffersSupport convertSparsePixelRegions:toTileRegions:wit
+metalcheck: ... hTileSize:alignmentMode:numRegions: convertSparseTileRegions:toPixelRegions:withTileSize:numRegions: counterSets getDefaultSamplePositions:count: hasUnifiedMemory heapAccelerationStructureSizeAndAlignWithDescriptor: heapAccelerationStructureSizeAndAlignWithSiz
+metalcheck: ... e: isDepth24Stencil8PixelFormatSupported isHeadless isLowPower isRemovable maxArgumentBufferSamplerCount maxBufferLength maxThreadgroupMemoryLength maxThreadsPerThreadgroup minimumLinearTextureAlignmentForPixelFormat: name newAccelerationStructureWithDescripto
+metalcheck: ... r: newAccelerationStructureWithSize: newArgumentEncoderWithArguments: newArgumentEncoderWithBufferBinding: newBinaryArchiveWithDescriptor:error:
+metalcheck: metal.api + MTLDevice from Metal's own classes (2): newBufferWithBytes:length:options: newBufferWithBytesNoCopy:length:options:deallocator: newBufferWithLength:options: newCommandQueue newCommandQueueWithMaxCommandBufferCount: newComputePipelineStateWithDescri
+metalcheck: ... ptor:options:completionHandler: newComputePipelineStateWithDescriptor:options:reflection:error: newComputePipelineStateWithFunction:completionHandler: newComputePipelineStateWithFunction:error: newComputePipelineStateWithFunction:options:completionHandler: new
+metalcheck: ... ComputePipelineStateWithFunction:options:reflection:error: newCounterSampleBufferWithDescriptor:error: newDefaultLibrary newDefaultLibraryWithBundle:error: newDepthStencilStateWithDescriptor: newDynamicLibrary:error: newDynamicLibraryWithURL:error: newEvent ne
+metalcheck: ... wFence newHeapWithDescriptor: newIOCommandQueueWithDescriptor:error: newIOHandleWithURL:compressionMethod:error: newIOHandleWithURL:error: newLibraryWithData:error:
+metalcheck: metal.api + MTLDevice from Metal's own classes (3): newLibraryWithFile:error: newLibraryWithSource:options:completionHandler: newLibraryWithSource:options:error: newLibraryWithStitchedDescriptor:completionHandler: newLibraryWithStitchedDescriptor:error: newLib
+metalcheck: ... raryWithURL:error: newRasterizationRateMapWithDescriptor: newRenderPipelineStateWithDescriptor:completionHandler: newRenderPipelineStateWithDescriptor:error: newRenderPipelineStateWithDescriptor:options:completionHandler: newRenderPipelineStateWithDescriptor:o
+metalcheck: ... ptions:reflection:error: newRenderPipelineStateWithMeshDescriptor:options:completionHandler: newRenderPipelineStateWithMeshDescriptor:options:reflection:error: newRenderPipelineStateWithTileDescriptor:options:completionHandler: newRenderPipelineStateWithTileDe
+metalcheck: ... scriptor:options:reflection:error: newSamplerStateWithDescriptor: newSharedEvent newSharedEventWithHandle: newSharedTextureWithDescriptor: newSharedTextureWithHandle:
+metalcheck: metal.api + MTLDevice from Metal's own classes (4): newTextureWithDescriptor: newTextureWithDescriptor:iosurface:plane: readWriteTextureSupport registryID sampleTimestamps:gpuTimestamp: sparseTileSizeInBytes sparseTileSizeInBytesForSparsePageSize: supports32Bi
+metalcheck: ... tFloatFiltering supports32BitMSAA supportsBCTextureCompression supportsCounterSampling: supportsDynamicLibraries supportsFamily: supportsFeatureSet: supportsFunctionPointers supportsFunctionPointersFromRender supportsPrimitiveMotionBlur supportsPullModelInterp
+metalcheck: ... olation supportsQueryTextureLOD supportsRasterizationRateMapWithLayerCount: supportsRaytracing supportsRaytracingFromRender supportsRenderDynamicLibraries supportsShaderBarycentricCoordinates supportsTextureSampleCount: supportsVertexAmplificationCount:
+metalcheck: metal.api + MTLCommandQueue, NBQueue: 7 methods: 0 the driver's, 6 Metal's own classes', 1 missing
+metalcheck: metal.api + MTLCommandQueue missing: insertDebugCaptureBoundary
+metalcheck: metal.api + MTLCommandQueue from Metal's own classes: commandBuffer commandBufferWithDescriptor: commandBufferWithUnretainedReferences device label setLabel:
+metalcheck: metal.api + MTLCommandBuffer, NBCommandBuffer: 37 methods: 0 the driver's, 27 Metal's own classes', 10 missing
+metalcheck: metal.api + MTLCommandBuffer missing: accelerationStructureCommandEncoder accelerationStructureCommandEncoderWithDescriptor: blitCommandEncoderWithDescriptor: computeCommandEncoderWithDescriptor: errorOptions logs parallelRenderCommandEncoderWithDescriptor: pr
+metalcheck: ... esentDrawable:afterMinimumDuration: resourceStateCommandEncoder resourceStateCommandEncoderWithDescriptor:
+metalcheck: metal.api + MTLCommandBuffer from Metal's own classes: GPUEndTime GPUStartTime addCompletedHandler: addScheduledHandler: blitCommandEncoder commandQueue commit computeCommandEncoder computeCommandEncoderWithDispatchType: device encodeSignalEvent:value: encodeW
+metalcheck: ... aitForEvent:value: enqueue error kernelEndTime kernelStartTime label popDebugGroup presentDrawable: presentDrawable:atTime: pushDebugGroup: renderCommandEncoderWithDescriptor: retainedReferences setLabel: status waitUntilCompleted waitUntilScheduled
+metalcheck: metal.api + MTLTexture, NBTexture: 48 methods: 0 the driver's, 35 Metal's own classes', 13 missing
+metalcheck: metal.api + MTLTexture missing: allocatedSize allowGPUOptimizedContents compressionType firstMipmapInTail gpuResourceID hazardTrackingMode isShareable isSparse makeAliasable newSharedTextureHandle rootResource swizzle tailSizeInBytes
+metalcheck: metal.api + MTLTexture from Metal's own classes: arrayLength buffer bufferBytesPerRow bufferOffset cpuCacheMode depth device getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel:slice: getBytes:bytesPerRow:fromRegion:mipmapLevel: heap heapOffset height io
+metalcheck: ... surface iosurfacePlane isAliasable isFramebufferOnly label mipmapLevelCount newTextureViewWithPixelFormat: newTextureViewWithPixelFormat:textureType:levels:slices: newTextureViewWithPixelFormat:textureType:levels:slices:swizzle: parentRelativeLevel parentRelat
+metalcheck: ... iveSlice parentTexture pixelFormat replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:bytesPerImage: replaceRegion:mipmapLevel:withBytes:bytesPerRow: resourceOptions sampleCount setLabel: setPurgeableState: storageMode textureType usage width
+metalcheck: metal.api + MTLBuffer, NBBuffer: 20 methods: 0 the driver's, 17 Metal's own classes', 3 missing
+metalcheck: metal.api + MTLBuffer missing: addDebugMarker:range: makeAliasable removeAllDebugMarkers
+metalcheck: metal.api + MTLBuffer from Metal's own classes: allocatedSize contents cpuCacheMode device didModifyRange: gpuAddress hazardTrackingMode heap heapOffset isAliasable label length newTextureWithDescriptor:offset:bytesPerRow: resourceOptions setLabel: setPurgeabl
+metalcheck: ... eState: storageMode
+metalcheck: metal.api + MTLSamplerState, NBSampler: 3 methods: 0 the driver's, 2 Metal's own classes', 1 missing
+metalcheck: metal.api + MTLSamplerState missing: gpuResourceID
+metalcheck: metal.api + MTLSamplerState from Metal's own classes: device label
+metalcheck: metal.api + MTLDepthStencilState, NBDepthStencil: 2 methods: 0 the driver's, 2 Metal's own classes', 0 missing
+metalcheck: metal.api + MTLDepthStencilState from Metal's own classes: device label
+metalcheck: metal.api + MTLHeap, NBHeap: 21 methods: 0 the driver's, 17 Metal's own classes', 4 missing
+metalcheck: metal.api + MTLHeap missing: newAccelerationStructureWithDescriptor: newAccelerationStructureWithDescriptor:offset: newAccelerationStructureWithSize: newAccelerationStructureWithSize:offset:
+metalcheck: metal.api + MTLHeap from Metal's own classes: cpuCacheMode currentAllocatedSize device hazardTrackingMode label maxAvailableSizeWithAlignment: newBufferWithLength:options: newBufferWithLength:options:offset: newTextureWithDescriptor: newTextureWithDescriptor:o
+metalcheck: ... ffset: resourceOptions setLabel: setPurgeableState: size storageMode type usedSize
+metalcheck: metal.api + MTLFence, NBFence: 3 methods: 0 the driver's, 3 Metal's own classes', 0 missing
+metalcheck: metal.api + MTLFence from Metal's own classes: device label setLabel:
+metalcheck: metal.api + MTLEvent, NBEvent: 3 methods: 0 the driver's, 3 Metal's own classes', 0 missing
+metalcheck: metal.api + MTLEvent from Metal's own classes: device label setLabel:
+metalcheck: metal.api + MTLSharedEvent, NBSharedEvent: 7 methods: 0 the driver's, 7 Metal's own classes', 0 missing
+metalcheck: metal.api + MTLSharedEvent from Metal's own classes: device label newSharedEventHandle notifyListener:atValue:block: setLabel: setSignaledValue: signaledValue
+metalcheck: metal.api + MTLLibrary, _MTLLibrary: 13 methods: 0 the driver's, 13 Metal's own classes', 0 missing
+metalcheck: metal.api + MTLLibrary from Metal's own classes: device functionNames installName label newFunctionWithDescriptor:completionHandler: newFunctionWithDescriptor:error: newFunctionWithName: newFunctionWithName:constantValues:completionHandler: newFunctionWithName
+metalcheck: ... :constantValues:error: newIntersectionFunctionWithDescriptor:completionHandler: newIntersectionFunctionWithDescriptor:error: setLabel: type
+metalcheck: metal.api + MTLFunction, _MTLFunctionInternal: 13 methods: 0 the driver's, 13 Metal's own classes', 0 missing
+metalcheck: metal.api + MTLFunction from Metal's own classes: device functionConstantsDictionary functionType label name newArgumentEncoderWithBufferIndex: newArgumentEncoderWithBufferIndex:reflection: options patchControlPointCount patchType setLabel: stageInputAttribute
+metalcheck: ... s vertexAttributes
+metalcheck: metal.api + MTLRenderPipelineState, NBRenderPipeline: 17 methods: 0 the driver's, 3 Metal's own classes', 14 missing
+metalcheck: metal.api + MTLRenderPipelineState missing: functionHandleWithFunction:stage: gpuResourceID imageblockMemoryLengthForDimensions: imageblockSampleLength maxTotalThreadgroupsPerMeshGrid maxTotalThreadsPerMeshThreadgroup maxTotalThreadsPerObjectThreadgroup meshTh
+metalcheck: ... readExecutionWidth newIntersectionFunctionTableWithDescriptor:stage: newRenderPipelineStateWithAdditionalBinaryFunctions:error: newVisibleFunctionTableWithDescriptor:stage: objectThreadExecutionWidth supportIndirectCommandBuffers threadgroupSizeMatchesTileSize
+metalcheck: metal.api + MTLRenderPipelineState from Metal's own classes: device label maxTotalThreadsPerThreadgroup
+metalcheck: metal.api + MTLComputePipelineState, NBComputePipeline: 12 methods: 0 the driver's, 4 Metal's own classes', 8 missing
+metalcheck: metal.api + MTLComputePipelineState missing: functionHandleWithFunction: gpuResourceID imageblockMemoryLengthForDimensions: newComputePipelineStateWithAdditionalBinaryFunctions:error: newIntersectionFunctionTableWithDescriptor: newVisibleFunctionTableWithDescr
+metalcheck: ... iptor: staticThreadgroupMemoryLength supportIndirectCommandBuffers
+metalcheck: metal.api + MTLComputePipelineState from Metal's own classes: device label maxTotalThreadsPerThreadgroup threadExecutionWidth
+metalcheck: metal.api + MTLRenderCommandEncoder, NBRenderEncoder: 138 methods: 0 the driver's, 51 Metal's own classes', 87 missing
+metalcheck: metal.api + MTLRenderCommandEncoder missing (1): drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset: drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:pat
+metalcheck: ... chIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance: drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: drawMeshThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerObjectThread
+metalcheck: ... group:threadsPerMeshThreadgroup: drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset: drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBuffer
+metalcheck: ... Offset:instanceCount:baseInstance: executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: executeCommandsInBuffer:withRange:
+metalcheck: metal.api + MTLRenderCommandEncoder missing (2): memoryBarrierWithResources:count:afterStages:beforeStages: memoryBarrierWithScope:afterStages:beforeStages: sampleCountersInBuffer:atSampleIndex:withBarrier: setColorAttachmentMap: setColorStoreAction:atIndex: s
+metalcheck: ... etColorStoreActionOptions:atIndex: setDepthStoreAction: setDepthStoreActionOptions: setDepthTestMinBound:maxBound: setFragmentAccelerationStructure:atBufferIndex: setFragmentIntersectionFunctionTable:atBufferIndex: setFragmentIntersectionFunctionTables:withBuf
+metalcheck: ... ferRange: setFragmentSamplerState:lodMinClamp:lodMaxClamp:atIndex: setFragmentSamplerStates:lodMinClamps:lodMaxClamps:withRange: setFragmentSamplerStates:withRange: setFragmentVisibleFunctionTable:atBufferIndex: setFragmentVisibleFunctionTables:withBufferRange
+metalcheck: ... : setMeshBuffer:offset:atIndex: setMeshBufferOffset:atIndex: setMeshBuffers:offsets:withRange: setMeshBytes:length:atIndex: setMeshSamplerState:atIndex:
+metalcheck: metal.api + MTLRenderCommandEncoder missing (3): setMeshSamplerState:lodMinClamp:lodMaxClamp:atIndex: setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange: setMeshSamplerStates:withRange: setMeshTexture:atIndex: setMeshTextures:withRange: setObjectBuffer:o
+metalcheck: ... ffset:atIndex: setObjectBufferOffset:atIndex: setObjectBuffers:offsets:withRange: setObjectBytes:length:atIndex: setObjectSamplerState:atIndex: setObjectSamplerState:lodMinClamp:lodMaxClamp:atIndex: setObjectSamplerStates:lodMinClamps:lodMaxClamps:withRange: s
+metalcheck: ... etObjectSamplerStates:withRange: setObjectTexture:atIndex: setObjectTextures:withRange: setObjectThreadgroupMemoryLength:atIndex: setScissorRects:count: setStencilStoreAction: setStencilStoreActionOptions: setTessellationFactorBuffer:offset:instanceStride: set
+metalcheck: ... TessellationFactorScale: setThreadgroupMemoryLength:offset:atIndex: setTileAccelerationStructure:atBufferIndex: setTileBuffer:offset:atIndex:
+metalcheck: metal.api + MTLRenderCommandEncoder missing (4): setTileBufferOffset:atIndex: setTileBuffers:offsets:withRange: setTileIntersectionFunctionTable:atBufferIndex: setTileIntersectionFunctionTables:withBufferRange: setTileSamplerState:atIndex: setTileSamplerState:
+metalcheck: ... lodMinClamp:lodMaxClamp:atIndex: setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange: setTileSamplerStates:withRange: setTileTextures:withRange: setTileVisibleFunctionTable:atBufferIndex: setTileVisibleFunctionTables:withBufferRange: setVertexAcceleration
+metalcheck: ... Structure:atBufferIndex: setVertexAmplificationCount:viewMappings: setVertexBuffer:offset:attributeStride:atIndex: setVertexBufferOffset:attributeStride:atIndex: setVertexBuffers:offsets:attributeStrides:withRange: setVertexBytes:length:attributeStride:atIndex
+metalcheck: ... : setVertexIntersectionFunctionTable:atBufferIndex: setVertexIntersectionFunctionTables:withBufferRange: setVertexSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+metalcheck: metal.api + MTLRenderCommandEncoder missing (5): setVertexSamplerStates:lodMinClamps:lodMaxClamps:withRange: setVertexSamplerStates:withRange: setVertexTextures:withRange: setVertexVisibleFunctionTable:atBufferIndex: setVertexVisibleFunctionTables:withBufferRa
+metalcheck: ... nge: setViewports:count: textureBarrier useHeap:stages: useHeaps:count:stages: useResource:usage: useResources:count:usage: useResources:count:usage:stages:
+metalcheck: metal.api + MTLRenderCommandEncoder from Metal's own classes (1): device dispatchThreadsPerTile: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount: d
+metalcheck: ... rawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance: drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset: drawPrimitives:indirectBuffer:indirectBufferOffset
+metalcheck: ... : drawPrimitives:vertexStart:vertexCount: drawPrimitives:vertexStart:vertexCount:instanceCount: drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance: endEncoding insertDebugSignpost: label popDebugGroup pushDebugGroup: setBlendColorRed:green:blue:
+metalcheck: ... alpha: setCullMode: setDepthBias:slopeScale:clamp: setDepthClipMode: setDepthStencilState: setFragmentBuffer:offset:atIndex: setFragmentBufferOffset:atIndex:
+metalcheck: metal.api + MTLRenderCommandEncoder from Metal's own classes (2): setFragmentBuffers:offsets:withRange: setFragmentBytes:length:atIndex: setFragmentSamplerState:atIndex: setFragmentTexture:atIndex: setFragmentTextures:withRange: setFrontFacingWinding: setLabel
+metalcheck: ... : setRenderPipelineState: setScissorRect: setStencilFrontReferenceValue:backReferenceValue: setStencilReferenceValue: setTileBytes:length:atIndex: setTileTexture:atIndex: setTriangleFillMode: setVertexBuffer:offset:atIndex: setVertexBufferOffset:atIndex: setVe
+metalcheck: ... rtexBuffers:offsets:withRange: setVertexBytes:length:atIndex: setVertexSamplerState:atIndex: setVertexTexture:atIndex: setViewport: setVisibilityResultMode:offset: tileHeight tileWidth updateFence:afterStages: useHeap: useHeaps:count: useResource:usage:stages:
+metalcheck: ...  waitForFence:beforeStages:
+metalcheck: metal.api + MTLComputeCommandEncoder, NBComputeEncoder: 42 methods: 0 the driver's, 27 Metal's own classes', 15 missing
+metalcheck: metal.api + MTLComputeCommandEncoder missing: executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: executeCommandsInBuffer:withRange: memoryBarrierWithResources:count: sampleCountersInBuffer:atSampleIndex:withBarrier: setAccelerationStructure:atBufferI
+metalcheck: ... ndex: setImageblockWidth:height: setIntersectionFunctionTable:atBufferIndex: setIntersectionFunctionTables:withBufferRange: setSamplerStates:lodMinClamps:lodMaxClamps:withRange: setSamplerStates:withRange: setStageInRegion: setStageInRegionWithIndirectBuffer:i
+metalcheck: ... ndirectBufferOffset: setVisibleFunctionTable:atBufferIndex: setVisibleFunctionTables:withBufferRange: useResources:count:usage:
+metalcheck: metal.api + MTLComputeCommandEncoder from Metal's own classes: device dispatchThreadgroups:threadsPerThreadgroup: dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup: dispatchThreads:threadsPerThreadgroup: dispatchType endEncoding
+metalcheck: ...  insertDebugSignpost: label memoryBarrierWithScope: popDebugGroup pushDebugGroup: setBuffer:offset:atIndex: setBufferOffset:atIndex: setBuffers:offsets:withRange: setBytes:length:atIndex: setComputePipelineState: setLabel: setSamplerState:atIndex: setSamplerSt
+metalcheck: ... ate:lodMinClamp:lodMaxClamp:atIndex: setTexture:atIndex: setTextures:withRange: setThreadgroupMemoryLength:atIndex: updateFence: useHeap: useHeaps:count: useResource:usage: waitForFence:
+metalcheck: metal.api + MTLBlitCommandEncoder, NBBlitEncoder: 33 methods: 0 the driver's, 17 Metal's own classes', 16 missing
+metalcheck: metal.api + MTLBlitCommandEncoder missing (1): copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options: copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destination
+metalcheck: ... Origin:destinationDimensions: copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options: copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLeve
+metalcheck: ... l:sliceCount:levelCount: copyIndirectCommandBuffer:sourceRange:destination:destinationIndex: getTextureAccessCounters:region:mipLevel:slice:resetCounters:countersBuffer:countersBufferOffset: optimizeContentsForCPUAccess: optimizeContentsForCPUAccess:slice:leve
+metalcheck: ... l: optimizeContentsForGPUAccess: optimizeContentsForGPUAccess:slice:level: optimizeIndirectCommandBuffer:withRange: resetCommandsInBuffer:withRange:
+metalcheck: metal.api + MTLBlitCommandEncoder missing (2): resetTextureAccessCounters:region:mipLevel:slice: resolveCounters:inRange:destinationBuffer:destinationOffset: sampleCountersInBuffer:atSampleIndex:withBarrier: synchronizeTexture:slice:level:
+metalcheck: metal.api + MTLBlitCommandEncoder from Metal's own classes: copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin: copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:
+metalcheck: ...  copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage: copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destination
+metalcheck: ... Origin: copyFromTexture:toTexture: device endEncoding fillBuffer:range:value: generateMipmapsForTexture: insertDebugSignpost: label popDebugGroup pushDebugGroup: setLabel: synchronizeResource: updateFence: waitForFence:
+metalcheck: metal.api FAIL exception NSInvalidArgumentException: -[NBCommandBuffer parallelRenderCommandEncoderWithDescriptor:]: unrecognized selector sent to instance 0x280967b60 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0
+metalcheck: ... x100af47fc 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af45b5f8 0x1af45a8e4 0x1af458b58 0x1af49e524 0x1af77e884 0x1ad499154)
+metalcheck: metal.simd2 + simd2: threads_per_simdgroup 32, threadExecutionWidth 32, 128 threads a group
+metalcheck: metal.simd2 FAIL simd2_ballot: the pipeline was refused: compute pipeline: compute pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "simd2_ballot", block: Some(2), inst: Some(31) }), symbol: 
+metalcheck: ... Some("air.simd_vote_all.i64") })
+metalcheck: metal.simdmatrix + threadExecutionWidth 32; lane 0 read threads_per_simdgroup 32, simdgroup 0; 32 of 32 lanes read 32 and simdgroup 0
+metalcheck: metal.simdmatrix + the largest error of A B + C 0.171 of its bound, of H H + 0.5 0.196 of its bound
+metalcheck: metal.simdmatrix PASS 8x8 matrices in one SIMD-group of 32: A B + C (B loaded transposed), 2 A, a block loaded at an origin, A stored transposed exactly or within their bounds, and H H + 0.5 in halves
+metalcheck: metal.samplepos FAIL the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "samplepos_f", block: Some(0), inst: Some(0) }), symbol: Some("air.get_
+metalcheck: ... sample_position.v2f32") })
+metalcheck: metal.stencil.view PASS a stencil written by three draws (0x11 cleared, 0x5a, 0x5b, 0x12, 0xee) read back exactly through Depth32Float_Stencil8 through an X32_Stencil8 view, Stencil8 itself, Stencil8 through a Stencil8 view, and the Depth32Float_Stencil8's dep
+metalcheck: ... th (0.25 0.5 0.75 1) beside its view
+metalcheck: metal.vertex.widen PASS UChar2 Char2 UShort2 Short2 UChar4 Char4 UShort4 Short4 into float2 / float4: the integers themselves, not normalised (UChar2 (255, 7), Char2 (-128, 127), UShort2 (65535, 300), Short2 (-32768, 32767), ...); UChar4Normalized still k / 25
+metalcheck: ... 5
+metalcheck: metal.local.arrays + local_arrays: 128 threads a group, threadExecutionWidth 32
+metalcheck: metal.local.arrays PASS 1024 threads, seven local arrays each written and read at run-time indices -- float4[12], uint[16], float[80] (arrays of their own), ushort[24], ulong[8], uint[10] x 2 through a chosen pointer (scratch): every digest right
+metalcheck: metal.perf.control + the same draws at 4x MSAA, resolved: 17.92 ms (17.68..18.02, wall 17.92) [no GPU times: the wall's] = 2.8x the control (not a gate)
+metalcheck: metal.perf.control FAIL 100 flat draws over 673x1458 took 6.29 ms (6.23..7.44, wall 6.29) [no GPU times: the wall's] of GPU time a frame: over the gate's 3 ms
+metalcheck: metal.perf.arrays FAIL 573170 (local arrays) and 84978 (constant buffers) of 981234 pixels wrong, the first (256,512), tile 33: R G B nan 0 nan, not 0.25 0.1875 0.875; local arrays 1010.80 ms (1010.55..1010.97, wall 1010.80) [no GPU times: the wall's]; the sam
+metalcheck: ... e chain from constant buffers 1010.84 ms (1010.65..1010.93, wall 1010.84) [no GPU times: the wall's] = 1.0x; the control 6.29 ms = 160.6x
+metalcheck: metal.perf.toon FAIL the toon pass is over 25 ms: 173.88 ms (173.56..174.13, wall 173.88) [no GPU times: the wall's]; the control 6.29 ms = 27.6x
+metalcheck: metal.sampler.index PASS 20 samples right: textures 0-2 through samplers 0, 1, 2, 3 and 15 (alone, and with others bound as decoys), two in one function, a bound sampler beside a constexpr one -- each at the raw varying and at a computed coordinate
+metalcheck: metal.varying.matrix PASS 38 right: half..half4, float..float4 flat and smooth (the 4-wide also centroid and without perspective), short/ushort/int/uint flat; RGBA32Float, RGBA16Float, RG11B10Float, RGBA32Sint, RGBA32Uint
+metalcheck: metal.target.float PASS (1.5, -0.5, 3, 2) unclamped into RGBA16Float, RG11B10Float (0 for the -0.5) and RGBA32Float, after the same function into RGBA8Unorm and from a function used with floats alone
+metalcheck: metal.sample.edge PASS 92 linear samples right (texel centres, between, at and past both edges) by clamp-to-edge, clamp-to-zero, repeat and mirrored repeat, in a kernel and in a fragment shader; and a full-viewport pass's 12 pixels at the raw varying, 1:1 and 
+metalcheck: ... 2x
+metalcheck: metal.texture3d PASS a 4x4x4 RGBA8Unorm uploaded with padded rows and images: all 64 texels read, sampled nearest and linear at their centres in a kernel; 8 linear and 8 nearest samples in a fragment shader; and beside a 2D texture in one function
+metalcheck: metal.packed16 PASS 3 of 4 in Apple's layout (the M4's words read and sampled to their clear colours, clears stored as its words); not made: A1BGR5Unorm
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 672067 pixels wrong (672067 drawn in the pass, 0 only loaded into it) on 1218 rows: 240-1457; the first (656,240), drawn in the pass: R G B 255 
+metalcheck: ... 0 255, not 252 113 188 (sRGB bytes); RG11B10Float 4x kept (StoreAndMultisampleResolve) before each load: the sRGB pass's 671811 pixels wrong (671811 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B
+metalcheck: ...  255 0 255, not 238 116 188 (sRGB bytes); BGRA8Unorm_sRGB 4x kept before each load: pass 1's resolve 678483 pixels wrong (678483 drawn in the pass, 0 only loaded into it) on 1298 rows: 144-159, 176-1457; the first (640,144), drawn in the pass: R G B 255 0 255,
+metalcheck: ...  not 250 63 113 (sRGB bytes); pass 2's 672067 pixels wrong (163586 drawn in the pass, 508481 only loaded into it) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255, not 58 201 91 (sRGB bytes); the sRGB pass's 671811 pixels wrong (
+metalcheck: ... 671811 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255, not 238 116 188 (sRGB bytes); pass 3's 678755 pixels wrong (44188 drawn in the pass, 634567 only loaded into it) on 1314 rows: 144
+metalcheck: ... -1457; the first (656,144), loaded: R G B 255 0 255, not 252 63 113 (sRGB bytes); recycled memory, RG11B10Float 4x, the game's store actions: the sRGB pass's 669491 pixels wrong (669491 drawn in the pass, 0 only loaded into it and noise: not the picture, the r
+metalcheck: ... ecycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255, not 117 155 241 (sRGB bytes); recycled memory, BGRA8Unorm_sRGB 4x, the game's store actions: pass 1's resolve 671299 pixels wr
+metalcheck: ... ong (671299 drawn in the pass, 0 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (560,256), drawn in the pass: R G B 255 0 255, not 208 95 132 (sRGB bytes); pass 2's 66
+metalcheck: ... 7715 pixels wrong (218143 drawn in the pass, 449572 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (640,256), drawn in the pass: R G B 255 0 255, not 222 202 122 (sRGB
+metalcheck: ...  bytes); the sRGB pass's 672307 pixels wrong (672307 drawn in the pass, 0 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255,
+metalcheck: ...  not 117 155 241 (sRGB bytes); pass 3's 667971 pixels wrong (40000 drawn in the pass, 627971 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (592,256), loaded: R G B 25
+metalcheck: ... 5 0 255, not 217 120 81 (sRGB bytes); recycled memory, RG11B10Float 4x kept before each load: the sRGB pass's 670003 pixels wrong (670003 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255,
+metalcheck: ...  not 117 155 241 (sRGB bytes) (on the K40 port: UBWC on 4x textures -- a new one on recycled memory loads noise; boot-arg metal_msaa_ubwc off, the default from 2026-12-23, or metal_fd_debug=noubwc takes UBWC away)
+metalcheck: metal.ui.text PASS text through UI/Default ((A8 + (1, 1, 1, 0)) x vertex colour, SourceAlpha / OneMinusSourceAlpha) right from 64x64, 512x1024 and 1024x1024 atlases into BGRA8Unorm_sRGB and RG11B10Float; the big atlases' bytes and 16 texels of each by read() a
+metalcheck: ... nd sample() (0, 0, 0, a); the frosted panels' chain (4x RG11B10Float scene, resolved, 443x959 copy, a panel sampling it at alpha 0.85, a 1825x200 sRGB banner, text) right into 2048x1536 RGBA8Unorm and 1080x2400 BGRA8Unorm_sRGB
+metalcheck: metal.apple.stencil.refs PASS the stencil references as Apple's GPU takes them (together, apart, together after apart; the triangle counter-clockwise with y up a back face under the default winding): DD.. .DD. DD.. ....
+metalcheck: metal.apple.stencil.masks PASS Apple's stencil bytes in all 12 rows of read and write masks crossed (with each other, with the slot they choose, with the increments' and decrements' carries), the stencil alone and beside a colour target
+metalcheck: metal.apple.ds.copy FAIL exception NSInvalidArgumentException: -[NBBlitEncoder copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:]: unrecognized selector sent to i
+metalcheck: ... nstance 0x2838f1240 (slide 0x265f4000: 0x1ad3d948c 0x1a66c1050 0x1ad53a424 0x113fe8b58 0x1ad3ee938 0x1ad45097c 0x100b02774 0x100ace004 0x1af59bf30 0x1af936390 0x1af92248c 0x1af922390 0x1af59bf30 0x1af59bc50 0x1af59b658 0x1af59b694 0x1af59b110 0x1af45c2e4 0x1af
+metalcheck: ... 45b5f8 0x1af45a8e4 0x1af458b58 0x1af49e524 0x1af77e884 0x1ad499154)
+metalcheck: metal.apple.packed.read FAIL B5G6R5Unorm ar10: 32 of 32 texels wrong, the first (0,0) of 0xf9f9: 1 0.238095 0.806452 1, not 1 1 1 0; B5G6R5Unorm 0ag1: 32 of 32 texels wrong, the first (0,0) of 0xf9f9: 1 0.238095 0.806452 1, not 0 1 0.238095 1; B5G6R5Unorm bgra
+metalcheck: ... : 32 of 32 texels wrong, the first (0,0) of 0xf9f9: 1 0.238095 0.806452 1, not 0.806452 0.238095 1 1; B5G6R5Unorm gggg: 32 of 32 texels wrong, the first (0,0) of 0xf9f9: 1 0.238095 0.806452 1, not 0.238095 0.238095 0.238095 0.238095; A1BGR5Unorm rgba: the text
+metalcheck: ... ure was not made; A1BGR5Unorm ar10: the texture was not made; A1BGR5Unorm 0ag1: the texture was not made; A1BGR5Unorm bgra: the texture was not made; A1BGR5Unorm gggg: the texture was not made; BGR5A1Unorm ar10: 32 of 32 texels wrong, the first (0,0) of 0x6152
+metalcheck: ... : 0.774194 0.322581 0.580645 0, not 0 0.774194 1 0; BGR5A1Unorm 0ag1: 32 of 32 texels wrong, the first (0,0) of 0x6152: 0.774194 0.322581 0.580645 0, not 0 0 0.322581 1; BGR5A1Unorm bgra: 32 of 32 texels wrong, the first (0,0) of 0x6152: 0.774194 0.322581 0.58
+metalcheck: ... 0645 0, not 0.580645 0.322581 0.774194 0; BGR5A1Unorm gggg: 32 of 32 texels wrong, the first (0,0) of 0x6152: 0.774194 0.322581 0.580645 0, not 0.322581 0.322581 0.322581 0.322581; ABGR4Unorm ar10: 32 of 32 texels wrong, the first (0,0) of 0xcaaa: 0.8 0.666667
+metalcheck: ...  0.666667 0.666667, not 0.666667 0.8 1 0; ABGR4Unorm 0ag1: 32 of 32 texels wrong, the first (0,0) of 0xcaaa: 0.8 0.666667 0.666667 0.666667, not 0 0.666667 0.666667 1; ABGR4Unorm bgra: 28 of 32 texels wrong, the first (0,0) of 0xcaaa: 0.8 0.666667 0.666667 0.6
+metalcheck: ... 66667, not 0.666667 0.666667 0.8 0.666667; ABGR4Unorm gggg: 32 of 32 texels wrong, the first (0,0) of 0xcaaa: 0.8 0.666667 0.666667 0.666667, not 0.666667 0.666667 0.666667 0.666667
+metalcheck: metal.varyings.names PASS every fragment input read the vertex output of its own name: GAP (vertex COLOR0, TEXCOORD0, TEXCOORD1, TEXCOORD2; fragment COLOR0, TEXCOORD0, TEXCOORD2) and ORDER (vertex TEXCOORD0, TEXCOORD5, TEXCOORD1; fragment TEXCOORD0, TEXCOORD1,
+metalcheck: ...  TEXCOORD5)
+metalcheck: metal.msaa.bins PASS the game's 4x RG11B10Float colour-only pass (cleared, one draw over the whole target, MultisampleResolve into a one-sample RG11B10Float) right in every pixel at 886x1918, 779x1688, 673x1458 (the control): no block out of place at a bin's e
+metalcheck: ... dge
+metalcheck: metal.msaa.reload FAIL the game's way (pass B adds (0, 0.125, 0), One/One): frame 1: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.5 0.78125 0.0625, not 0.5 0.875 0.0625 -- none of this
+metalcheck: ...  case's colours; frame 2: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.75 0.28125 0.25; frame 3: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (th
+metalcheck: ... e clear); the first (0,0) R G B 1.5 0.03125 1.25; frame 4: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 1 0.03125 0, not 1 0.125 0 -- none of this case's colours (right: pass B with no d
+metalcheck: ... raw (loaded, then resolved)) (Yamanote Rush's rain on the K40 port: its driver resolves a 4x pass that clears and stores MultisampleResolve inside the GPU's tiles, writing the resolve and never the 4x samples, which the next pass then loads; Metal leaves those
+metalcheck: ...  samples undefined, but Unity on this device relies on them being kept; its fix, metal_tile_unresolve (on by default since 2026-12-23; metal_tile_unresolve=0 is the old road), copies the resolve back into every sample before such a load)
+metalcheck: metal.prog.overlap FAIL a pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None })
+metalcheck: metal.mem.room CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: metal.gputime CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: metal.consts.many + compute way: cm_k, 1400 distinct float literals, 256 threads
+metalcheck: metal.consts.many + fragment way: cm_f, 1400 distinct float literals, drawn over 64x64 RGBA32Float
+metalcheck: metal.consts.many PASS 1400 distinct float literals in a kernel and in a fragment shader, each component the exact sum of its 350: all 256 values of cm_k 0.59861517 0.600147724 0.598750591 0.598818302, every pixel of cm_f over 64x64 RGBA32Float 0.597150326 0.5
+metalcheck: ... 97218037 0.597285748 0.597353458 (on the K40 port: the compute and program state that hold such a shader's immediates, a fixed 4 KB before the fix, are big enough)
+metalcheck: metal.compute.skinning + -dispatchThreads: 1000 in groups of 64 (non-uniform), read back: not run (no non-uniform threadgroups: not MTLGPUFamilyApple4)
+metalcheck: metal.compute.skinning + -dispatchThreads: and the draw in one command buffer: not run (no non-uniform threadgroups: not MTLGPUFamilyApple4)
+metalcheck: metal.compute.skinning PASS Unity's skinning kernel (two bones a vertex, the count from buffer 1) right in every way: the kernel alone, read back (1000 vertices: 16 groups of 64, the last 40 threads); then the picture drawn from it in a second command buffer; 
+metalcheck: ... the kernel and the draw in one command buffer (the game's); one command buffer, 1152 vertices (18 whole groups); one command buffer, the count by -setBytes:; one command buffer, the output a private buffer
+metalcheck: metal.stress SKIP opt-in, about 30 s: the Stress button (top left), or systemcheck://metal/stress[?seconds=N]
+metalcheck: metal.compute.skinning.frame SKIP opt-in (a GPU that hangs may stay hung until the phone restarts): systemcheck://metal/skinning
+metalcheck: gpu.hangs SKIP the kernel does not count GPU hangs (kern.hakios.gpu_hangs: the K40 port's kernel, 12-23 on)
+metalcheck: gpu.dropped SKIP the kernel does not count dropped GPU submissions (kern.hakios.gpu_dropped: the K40 port's kernel, 2026-12-23 on)
+metalcheck: done 91 pass, 35 fail, 3 crashed, 8 skipped (137 tests, 110.2 s)

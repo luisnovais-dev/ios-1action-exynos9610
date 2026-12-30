@@ -1,0 +1,93 @@
+# Log filtrado da segunda execução em 2026-12-29 (fix5; mps.histogram/convolution e crashes MPS)
+# Aparelho: Motorola One Action (troika), fastboot boot, kernel guard8.
+# Imagem: 36a6c27e4c5d6564393976dfd77351d781f950a753bcc5190525017133f7edef
+# libmetal2vulkan.dylib 3c31bb91ce7c75dbc1a55bed16c09867604ab51814004c550912451d1b561f35
+# HakiosMetal.bundle/HakiosMetal 61dbf33ad683506a5b3ba80d22443870cd9ea1d394944ef4b646d2c7eb086e9a
+# Fonte: linhas metalcheck:/systemcheck: do log serial; o log bruto ficou fora do git.
+
+metalcheck: run: 137 tests (mps.blur took the last launch down: marked, skipped until Run again)
+metalcheck: system + iOS 16.5 (20F66), iPhone10,3 (D22AP)
+metalcheck: system + kernel: Darwin Kernel Version 22.5.0: Tue Dec 29 20:08:57 -03 2026
+metalcheck: system + the shared cache: 20F66's, slide 0x67c0000
+metalcheck: system PASS iOS 16.5 (20F66) on iPhone10,3
+metalcheck: app.no_opengles + OpenGLES.framework in the process: yes (the main program links it)
+metalcheck: app.no_opengles + the port's GL library in the process: YES
+metalcheck: app.no_opengles SKIP the main program links OpenGL ES (the GPU tab needs it): Metal is tested next to the port's GL
+metalcheck: gpu.service SKIP no HakiosGPU service: not the K40 port (or its GPU was not started)
+metalcheck: gpu.params SKIP no HakiosGPU to ask
+metalcheck: gpu.supply SKIP the kernel says nothing of the GPU's speeds and supply levels (kern.hakios.gpu_supply: the K40 port's kernel, 12-23 on)
+metalcheck: metal.services + IOAcceleratorES "sgx": MetalPluginName HakiosMetal, MetalPluginClassName HakiosMetalDevice
+metalcheck: metal.services PASS 1 IOAcceleratorES service(s), 1 naming a Metal plug-in
+metalcheck: metal.private + _MTLCommandQueue._commandBufferSemaphore at +0xd0, @"NSObject<OS_dispatch_semaphore>"
+metalcheck: metal.private + _MTLCommandQueue._completionQueue at +0x140, @"NSObject<OS_dispatch_queue>"
+metalcheck: metal.private + _MTLCommandBuffer._needsCommandBufferSemaphoreSignal at +0x180, B
+metalcheck: metal.private PASS 12 classes and initialisers, 3 ivars, 2 protocols: all there
+metalcheck: metal.adddevice + at its 20F66 address: its first 8 instructions
+metalcheck: metal.adddevice PASS MTLAddDevice found by name (not called here)
+metalcheck: metal.device + class NativeBridgeMetalDevice, registry ID 4294967593, unified memory 1
+metalcheck: metal.device PASS "Mali-G72", Apple family 1/4/7 1/0/0
+metalcheck: metal.register PASS "Mali-G72" (NativeBridgeMetalDevice), from Metal's own discovery: nothing registered here
+metalcheck: metal.queue70 PASS 70 command buffers committed and completed, one after the other
+metalcheck: metal.clear.offscreen PASS cleared to blue and read back: B G R A 255 0 0 255
+metalcheck: metal.clear.layer + drawable 360x360, NBTexture
+metalcheck: metal.clear.layer PASS a blue frame presented (top right of the screen), read back B G R A 255 0 0 255
+metalcheck: metal.triangle.offscreen FAIL no pipeline ((null))
+metalcheck: metal.triangle.layer FAIL no pipeline ((null))
+metalcheck: metal.compute + pipeline: 384 threads a group at most, 32 wide
+metalcheck: metal.compute PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 RGBA16Float pattern on the GPU: RGBA16Float: 0 of 4096 halves wrong; (5,7) 3100 3300 3200 3c00 -> 3100 3300 3200 3c00
+metalcheck: metal.compute.unorm8 + pipeline: 384 threads a group at most, 32 wide
+metalcheck: metal.compute.unorm8 PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 pattern on the GPU: every texel back
+metalcheck: metal.lib + its functions: k_iota k_add k_gradient k_reduce k_constants k_sizes k_sizes_rw k_sizes_ro k_gradient_n k_gradient16 k_store_uint v_fullscreen v_colored v_clip1 v_clip2 f_color f_solid f_texture
+metalcheck: metal.lib PASS alioth-tests.metallib: 18 functions
+metalcheck: metal.vertex PASS every pixel B G R A 191 128 64 255: the vertex function made the triangle, the fragment its colour
+metalcheck: metal.vbuffer PASS 2016 pixels inside interpolated right, 2016 outside left as cleared
+metalcheck: metal.texture PASS 16x16 blocks of the texture's 4x4 texels, every pixel right
+metalcheck: metal.compressed FAIL PVRTC RGBA 4bpp: the command buffer ended with status 5: drawPrimitives: draw: Bind(Unsupported(Unsupported { feature: Format, needs: AnyOf([[Extension(ImgFormatPvrtc), Format { format: VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG, usage: Sample
+metalcheck: ... dImage }]]), location: None, symbol: None }))
+metalcheck: metal.packed32 PASS RGB10A2Unorm, BGR10A2Unorm, RG11B10Float and RGB9E5Float: every field in its channel
+metalcheck: metal.blend PASS half red over blue: every pixel B G R A 128 0 128 255
+metalcheck: metal.viewport PASS green in the top left quarter only
+metalcheck: metal.scissor PASS green in the top left quarter only
+metalcheck: metal.cull PASS back faces culled: the red (counter-clockwise) kept; front faces culled: the green kept
+metalcheck: metal.clip FAIL one distance: no pipeline (v_clip1 + f_solid): render pipeline: render pipeline: Unsupported(Unsupported { feature: ClipDistance, needs: AnyOf([[Feature(ShaderClipDistance)]]), location: Some(Metadata { entry: Some("v_clip1"), arg: None, key: N
+metalcheck: ... one }), symbol: None })
+metalcheck: metal.blendcolor PASS every pixel the blend colour, B G R A 191 128 64 255
+metalcheck: metal.indirect FAIL 4096 pixels wrong; (32,32) 0 0 0 255 (green wanted)
+metalcheck: metal.heap PASS a buffer of a 1024 KB heap written on the GPU, every value right (heap used 1024 bytes)
+metalcheck: metal.indirect.dispatch FAIL 128 and 192 of 256 wrong (d1[0] 0xffffffff, d1[128] 0xffffffff; d2[0] 0xffffffff, d2[191] 0xffffffff, d2[192] 0xffffffff)
+metalcheck: metal.depth PASS the nearer red half kept, the farther blue only where nothing nearer was
+metalcheck: metal.msaa PASS resolved: inside white, outside black, 64 edge pixels grey
+metalcheck: metal.iota PASS 256 values, each 3i + 1
+metalcheck: metal.event FAIL MTLSharedEventListener -initWithDispatchQueue: gave nil
+metalcheck: metal.add PASS 1024 sums right
+metalcheck: metal.gradient PASS the gradient, every texel converted to RGBA8 right
+metalcheck: metal.sizes PASS 16x12 every way: write 16x12; read_write 16x12; read 16x12
+metalcheck: metal.gradient.n PASS RGBA8Unorm and RGBA32Float, every texel right
+metalcheck: metal.gradient16 PASS every texel converted from half to RGBA8 right
+metalcheck: metal.store.uint PASS every texel (x, y, 7, 255)
+metalcheck: metal.reduce PASS 1 + 2 + ... + 256 = 32896, in four groups of 64
+metalcheck: metal.constants PASS specialised: every d[i] = 2i + 10
+metalcheck: metal.blit PASS fill, buffer to texture, texture to buffer: every byte 0x5a
+metalcheck: metal.blit.copy PASS buffer to buffer, to a texture, its middle to a second texture, back to a buffer: all 256 bytes
+metalcheck: metal.view.range PASS a pass into mip level 2 (cleared) and level 1 (drawn), six into a cube's faces, views of levels 1-2, of face 3 and of the six as a 2D array, and a kernel from a view of level 2 into a view of level 3: every texel
+metalcheck: metal.mipmaps PASS an RGBA8 chain (the two halves at every level, their average at 1x1), an RGBA16Float one (0.5 throughout) and every face of a cube (face 3 green, face 0 black, down to 1x1)
+metalcheck: metal.spritekit FAIL the middle (32,32) 0 0 0 255, a corner (4,4) 0 0 0 255 (B G R A: magenta and black wanted)
+metalcheck: metal.scenekit + renderingAPI Metal, device Mali-G72
+metalcheck: metal.scenekit FAIL the middle came back R G B A 255 255 255 255 (magenta wanted)
+metalcheck: metal.mtkview PASS 90 frames in 2 s (45 a second), 90 completed, none failed
+metalcheck: metal.engine + 234 frames in 2.02 s (116 a second): 65536 pixels lit, 40628 changes along the rows, bloom peak 1.00, particle 0 at y 0.87 (started 3.49)
+metalcheck: metal.engine PASS 234 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 116 a second, every one completed
+metalcheck: metal.engine.screen PASS 21 engine frames at 1125x2436 on screen in 3.3 s: 6.5 a second (0 times no drawable), every one completed
+metalcheck: metal.engine.screen2 PASS 13 engine frames at 1125x2436 on screen in 3.1 s: 4.2 a second (0 times no drawable), every one completed
+metalcheck: metal.features + right: cube map, two attachments, stencil, texture array
+metalcheck: metal.features FAIL framebuffer fetch: the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Fe
+metalcheck: ... ature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("f_fetch"), arg: Some(2), key: None } at Color(0)), symbol: None })
+metalcheck: metal.parallel FAIL the command buffer ended with status 5: setRenderPipelineState: null handle
+metalcheck: metal.swizzle PASS three swizzles (two views, one descriptor's), each through sample() and read(): every texel right
+metalcheck: metal.vertex.texture PASS a vertex function's texture, through sample() with a vertex sampler and read(): every pixel its colour
+metalcheck: metal.mps CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: mps.histogram PASS R8 and BGRA8 histograms (256 bins) right; a clipped quarter added on right (MPSImageHistogram)
+metalcheck: mps.blur CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: mps.convolution PASS a 3 x 3 sharpen of 16 x 12 right, edges clamped (MPSImageConvolution)
+systemcheck: crash: signal 11 at pc MPSCore+0x41b9c, lr MPSCore+0x41b98, frames MPSImage+0x303dc MPSImage+0x1d400 MPSImage+0x3c1c SystemCheck+0x2f8ac SystemCheck+0x1e004 UIKitCore+0x22df30 UIKitCore+0x5c8390 UIKitCore+0x5b448c UIKitCore+0x5b4390 UIKitCore+0x22df30 UIKitCore+0x22dc50 UIKitCore+0x22d658
+metalcheck: mps.scale CRASHED SIGSEGV (the next launch marks it and goes on)

@@ -1,0 +1,206 @@
+2026-12-29 08:01:54.060 mediaserverd[34:377] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:01:54.193134-0300 backboardd[13:244] HakiosMetal: backboardd is not shown the device (metal=2; 1 is metal_test only, 2 all but backboardd, 3 all)
+hakios: metal: no device in this process; CoreAnimation keeps OpenGL ES by itself
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:01:58.332 mediaserverd[80:682] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:02:03.495 SpringBoard[8:219] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:02:04.118 mediaserverd[113:1051] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:02:09.143 mediaserverd[126:1171] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:02:12.823 SpringBoard[132:1222] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:02:15.089 mediaserverd[136:1276] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:01:56.229802 (user/501/com.apple.mediaserverd [34]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:01:59.947449 (user/501/com.apple.mediaserverd [80]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:20.157 mediaserverd[149:1439] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+com.apple.xpc.launchd|2026-12-29 08:02:06.022105 (user/501/com.apple.mediaserverd [113]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:02:10.959308 (user/501/com.apple.mediaserverd [126]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:02:11.584183 (user/501/com.apple.SpringBoard [8]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:18.015746 (user/501/com.apple.mediaserverd [136]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:02:21.073881 (user/501/com.apple.SpringBoard [132]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:02:22.509 SpringBoard[153:1480] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+com.apple.xpc.launchd|2026-12-29 08:02:22.760324 (user/501/com.apple.mediaserverd [149]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:02:24.332000 (pid/37/com.apple.Fitness.FitnessWidget.UUID [138]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:25.939 mediaserverd[157:1583] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:28.425135 (user/501/com.apple.mediaserverd [157]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:30.081612 (user/501/com.apple.SpringBoard [153]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:31.233 SpringBoard[160:1635] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:02:31.531 mediaserverd[161:1656] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:33.214251 (user/501/com.apple.mediaserverd [161]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:36.945860 (user/501/com.apple.SpringBoard [160]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:37.362 mediaserverd[163:1712] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:02:38.152 SpringBoard[162:1698] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:39.159810 (user/501/com.apple.mediaserverd [163]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:43.267 mediaserverd[164:1748] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:43.848375 (user/501/com.apple.SpringBoard [162]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:02:45.051 SpringBoard[165:1767] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+com.apple.xpc.launchd|2026-12-29 08:02:45.117376 (user/501/com.apple.mediaserverd [164]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:49.224 mediaserverd[166:1808] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:50.668630 (user/501/com.apple.SpringBoard [165]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:02:51.006442 (user/501/com.apple.mediaserverd [166]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:51.825 SpringBoard[167:1835] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:02:55.112 mediaserverd[168:1871] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:56.818944 (user/501/com.apple.mediaserverd [168]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:02:57.510185 (user/501/com.apple.SpringBoard [167]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:02:58.661 SpringBoard[169:1906] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:00.926 mediaserverd[170:1942] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:02.588309 (user/501/com.apple.mediaserverd [170]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:04.362567 (user/501/com.apple.SpringBoard [169]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:05.515 SpringBoard[172:1989] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:06.694 mediaserverd[173:2021] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:08.370436 (user/501/com.apple.mediaserverd [173]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:11.236272 (user/501/com.apple.SpringBoard [172]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+CRASHDUMP 0 SpringBoard reports; newest (none)
+CRASHDUMP end
+2026-12-29 08:03:12.353 SpringBoard[174:2058] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:12.476 mediaserverd[175:2085] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:14.160882 (user/501/com.apple.mediaserverd [175]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:18.065280 (user/501/com.apple.SpringBoard [174]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:18.267 mediaserverd[177:2124] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:19.287 SpringBoard[176:2119] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:20.152127 (user/501/com.apple.mediaserverd [177]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:24.258 mediaserverd[178:2160] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:24.965936 (user/501/com.apple.SpringBoard [176]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:26.120086 (user/501/com.apple.mediaserverd [178]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:26.171 SpringBoard[179:2182] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:30.226 mediaserverd[180:2226] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:31.959780 (user/501/com.apple.mediaserverd [180]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:03:32.027466 (user/501/com.apple.SpringBoard [179]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:33.170 SpringBoard[181:2256] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:36.066 mediaserverd[182:2284] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:37.717329 (user/501/com.apple.mediaserverd [182]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:38.823168 (user/501/com.apple.SpringBoard [181]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:39.956 SpringBoard[183:2314] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:41.824 mediaserverd[184:2344] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:43.480409 (user/501/com.apple.mediaserverd [184]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:45.672618 (user/501/com.apple.SpringBoard [183]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:46.806 SpringBoard[185:2380] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:47.587 mediaserverd[186:2404] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:49.247648 (user/501/com.apple.mediaserverd [186]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:52.503381 (user/501/com.apple.SpringBoard [185]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:03:53.406 mediaserverd[188:2453] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:03:53.671 SpringBoard[187:2438] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:03:55.114318 (user/501/com.apple.mediaserverd [188]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 08:03:59.229 mediaserverd[189:2475] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+com.apple.xpc.launchd|2026-12-29 08:03:59.296781 (user/501/com.apple.SpringBoard [187]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:00.494 SpringBoard[190:2499] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:01.089164 (user/501/com.apple.mediaserverd [189]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:05.194 mediaserverd[191:2543] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:06.171187 (user/501/com.apple.SpringBoard [190]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:07.020297 (user/501/com.apple.mediaserverd [191]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:07.352 SpringBoard[192:2564] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:04:11.127 mediaserverd[193:2601] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:12.786043 (user/501/com.apple.mediaserverd [193]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+com.apple.xpc.launchd|2026-12-29 08:04:13.114427 (user/501/com.apple.SpringBoard [192]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:14.277 SpringBoard[194:2635] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:04:16.892 mediaserverd[195:2662] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:18.589261 (user/501/com.apple.mediaserverd [195]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:19.946840 (user/501/com.apple.SpringBoard [194]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:21.082 SpringBoard[196:2689] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:04:22.696 mediaserverd[197:2723] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:24.386275 (user/501/com.apple.mediaserverd [197]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:26.795053 (user/501/com.apple.SpringBoard [196]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:27.924 SpringBoard[198:2755] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:04:28.493 mediaserverd[199:2783] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:30.150815 (user/501/com.apple.mediaserverd [199]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:33.578274 (user/501/com.apple.SpringBoard [198]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD
+2026-12-29 08:04:34.270 mediaserverd[201:2837] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+2026-12-29 08:04:34.754 SpringBoard[200:2821] HakiosMetal: the class HakiosMetalDevice is registered (Metal on Vulkan: metal2vulkan through libmetal2vulkan.dylib)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+com.apple.xpc.launchd|2026-12-29 08:04:36.030895 (user/501/com.apple.mediaserverd [201]) <Notice>: exited with exit reason (namespace: 23 code: 0xa000000100000000) - OS_REASON_GUARD

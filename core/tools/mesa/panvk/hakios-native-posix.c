@@ -175,6 +175,8 @@ int hakios_native_munmap(void *address, size_t length)
             }
         }
         pthread_mutex_unlock(&native_lock);
+        int drm = hakios_drm_unmap_address(address, length);
+        if (drm != 0) return drm > 0 ? 0 : -1;
         return munmap(address, length);
     }
     if ((*p)->length != length) { pthread_mutex_unlock(&native_lock); errno = EINVAL; return -1; }

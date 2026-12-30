@@ -1,0 +1,300 @@
+mali: the Motorola One Action's Mali-G72: steps 1 to 9 of 9 (mali=9)
+mali: step 1: what the boot left, read only
+mali: 1: mapping the PMU (0x11860000), CMU_G3D (0x11430000) and the GPU (0x11500000); nothing is written in this step
+mali: 1: reading the PMU's G3D configuration (0x11864060) and status (0x11864064)
+mali: 1: G3D configuration 0xf, status 0x3000f: the domain is on
+mali: 1: reading CMU_G3D (outside the domain: it answers with the domain off)
+mali: 1: PLL_G3D as found: PLL_CON0 0xa0a00412: M 160, P 4, S 2, 260.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: 1: CMU_G3D +0x100 0 (the G3D on the oscillator), MUX_CLK_G3D_BUSD 0, DIV_CLK_G3D_BUSD 0, DIV_CLK_G3D_BUSP 0x3
+mali: 1: the GPU's own registers are not read before step 2 has raised its supply (S-Boot's 260 MHz at 644 mV hung the S9+'s SoC when its GPU was read and reset)
+mali: 1: ACPM: BUCK5 (vdd_g3d) as found: CTRL 0xd8 ([7:6] = 3: always on), OUT 0x2d = 581 mV
+mali: step 1: done
+mali: step 2: the supply, the clock, power
+mali: 2: troika: the rail is left as the boot loader set it
+mali: 2: PLL_G3D runs at 260 MHz already, the G3D on it: not touched
+mali: 2: the domain is on already: no power-on; it is left on whatever happens
+mali: step 2: done
+mali: step 3: after a power-on: the DTZPC restore, the bus dividers
+mali: 3: the boot left the domain on: its protection and bus dividers stand (the S9+ port restores them only after a power-on of its own); nothing done
+mali: step 3: done
+mali: step 4: GPU_ID and what the GPU has
+mali: 4: reading GPU_ID at 0x11500000, the first read of the GPU: should the run end here, the domain says on and the GPU does not answer (its supply, its clock, or its protection)
+mali: 4: GPU_ID 0x62210010: architecture 6.2 revision 2, product 1, version r0p1, status 0
+mali: 4: MMU_FEATURES 0x2830: 48 bits of GPU address, 40 of physical (the page tables want 35 and 36; the G52 the driver was written for had 0x2823)
+mali: 4: the GPU's tables will be walked from level 0, four levels, as kbase and panfrost have a GPU of this many bits walk them; AS_TRANSCFG 0x10001c6
+mali: 4: shader cores 0x7 (3 of them; above bit 31 0), tiler 0x1, L2 0x1; address spaces 0xff, job slots 0x7
+mali: 4: L2_FEATURES 0x7120206, CORE_FEATURES 0, TILER_FEATURES 0x809, MEM_FEATURES 0x1, THREAD_MAX_THREADS 384, THREAD_TLS_ALLOC 0, COHERENCY_FEATURES 0
+mali: step 4: done
+mali: step 5: a reset
+mali: 5: JM_CONFIG 0, SHADER_CONFIG 0, TILER_CONFIG 0, L2_MMU_CONFIG 0 before the reset
+mali: 5: writing GPU_INT_MASK = 0, GPU_CMD = 1 (soft reset; 2, hard, if it does not finish), then COHERENCY_ENABLE = 31 (none) and L2_MMU_CONFIG &= ~0xf000000
+mali: 5: reset; COHERENCY_ENABLE reads 0x1f, L2_MMU_CONFIG 0
+mali: step 5: done
+mali: step 6: the cores
+mali: 6: writing L2_PWRON 0x1, then SHADER_PWRON 0x7, then TILER_PWRON 0x1, each waited for
+mali: 6: GPU_ID 0x62210010 (Mali-G72 r0p1), 3 shader cores 0x7, tiler 0x1, L2 0x1: all powered
+mali: step 6: done
+mali: step 7: a job in identity mode
+mali: 7: address space 0 in identity mode (AS_TRANSCFG 2); one job on slot 1 at 0x887d00000
+mali: 7: first job, identity mode: interrupts 0x2, slot status 0, MMU fault 0, job status 0x1, the word 0xc0ffee01 -- the GPU ran it
+mali: step 7: done
+mali: step 8: a job through page tables
+mali: 8: the page at GPU address 0x100000 in the GPU's tables (AS_TRANSTAB 0x887d08000, four levels, AS_TRANSCFG 0x10001c6), address space 0 on them; the same job again
+mali: 8: second job, through the GPU's page tables: interrupts 0x2, slot status 0, MMU fault 0, job status 0x1, the word 0xc0ffee01 -- the GPU ran it
+mali: step 8: done
+mali: step 9: HakiosMali
+mali: 9: HakiosMali started: programs can draw with the GPU (Mesa's panfrost; drivers/gpu/hakios.mali.cpp)
+mali: step 9: done
+mali: came up to step 9 of 9: the GPU is there for programs (HakiosMali)
+mali: dvfs: level 0: 260 MHz at 581250 uV
+mali: dvfs: level 1: 338 MHz at 581250 uV
+mali: dvfs: level 2: 385 MHz at 587500 uV
+mali: dvfs: level 3: 455 MHz at 612500 uV
+mali: dvfs: level 4: 572 MHz at 656250 uV
+mali: dvfs: level 5: 683 MHz at 700000 uV
+mali: dvfs: level 6: 764 MHz at 743750 uV
+mali: dvfs: level 7: 839 MHz at 781250 uV
+mali: dvfs: level 8: 949 MHz at 856250 uV
+mali: dvfs: level 9: 1053 MHz at 950000 uV
+mali: dvfs: on: 10 levels up to 1053 MHz, floor 260 MHz, 338 MHz while frames come, down from 75 C (50.0 C now)
+mali: the Motorola One Action's Mali-G72: steps 1 to 9 of 9 (mali=9)
+mali: step 1: what the boot left, read only
+mali: 1: mapping the PMU (0x11860000), CMU_G3D (0x11430000) and the GPU (0x11500000); nothing is written in this step
+mali: 1: reading the PMU's G3D configuration (0x11864060) and status (0x11864064)
+mali: 1: G3D configuration 0xf, status 0x3000f: the domain is on
+mali: 1: reading CMU_G3D (outside the domain: it answers with the domain off)
+mali: 1: PLL_G3D as found: PLL_CON0 0xa0a00412: M 160, P 4, S 2, 260.000 MHz from 26 MHz; enabled, stable; the G3D on the PLL; PLL_CON2 0x30000003
+mali: 1: CMU_G3D +0x100 0 (the G3D on the oscillator), MUX_CLK_G3D_BUSD 0, DIV_CLK_G3D_BUSD 0, DIV_CLK_G3D_BUSP 0x3
+mali: 1: the GPU's own registers are not read before step 2 has raised its supply (S-Boot's 260 MHz at 644 mV hung the S9+'s SoC when its GPU was read and reset)
+mali: 1: ACPM: BUCK5 (vdd_g3d) as found: CTRL 0xd8 ([7:6] = 3: always on), OUT 0x2d = 581 mV
+mali: step 1: done
+mali: step 2: the supply, the clock, power
+mali: 2: troika: the rail is left as the boot loader set it
+mali: 2: PLL_G3D runs at 260 MHz already, the G3D on it: not touched
+mali: 2: the domain is on already: no power-on; it is left on whatever happens
+mali: step 2: done
+mali: step 3: after a power-on: the DTZPC restore, the bus dividers
+mali: 3: the boot left the domain on: its protection and bus dividers stand (the S9+ port restores them only after a power-on of its own); nothing done
+mali: step 3: done
+mali: step 4: GPU_ID and what the GPU has
+mali: 4: reading GPU_ID at 0x11500000, the first read of the GPU: should the run end here, the domain says on and the GPU does not answer (its supply, its clock, or its protection)
+mali: 4: GPU_ID 0x62210010: architecture 6.2 revision 2, product 1, version r0p1, status 0
+mali: 4: MMU_FEATURES 0x2830: 48 bits of GPU address, 40 of physical (the page tables want 35 and 36; the G52 the driver was written for had 0x2823)
+mali: 4: the GPU's tables will be walked from level 0, four levels, as kbase and panfrost have a GPU of this many bits walk them; AS_TRANSCFG 0x10001c6
+mali: 4: shader cores 0x7 (3 of them; above bit 31 0), tiler 0x1, L2 0x1; address spaces 0xff, job slots 0x7
+mali: 4: L2_FEATURES 0x7120206, CORE_FEATURES 0, TILER_FEATURES 0x809, MEM_FEATURES 0x1, THREAD_MAX_THREADS 384, THREAD_TLS_ALLOC 0, COHERENCY_FEATURES 0
+mali: step 4: done
+mali: step 5: a reset
+mali: 5: JM_CONFIG 0, SHADER_CONFIG 0, TILER_CONFIG 0, L2_MMU_CONFIG 0 before the reset
+mali: 5: writing GPU_INT_MASK = 0, GPU_CMD = 1 (soft reset; 2, hard, if it does not finish), then COHERENCY_ENABLE = 31 (none) and L2_MMU_CONFIG &= ~0xf000000
+mali: 5: reset; COHERENCY_ENABLE reads 0x1f, L2_MMU_CONFIG 0
+mali: step 5: done
+mali: step 6: the cores
+mali: 6: writing L2_PWRON 0x1, then SHADER_PWRON 0x7, then TILER_PWRON 0x1, each waited for
+mali: 6: GPU_ID 0x62210010 (Mali-G72 r0p1), 3 shader cores 0x7, tiler 0x1, L2 0x1: all powered
+mali: step 6: done
+mali: step 7: a job in identity mode
+mali: 7: address space 0 in identity mode (AS_TRANSCFG 2); one job on slot 1 at 0x887d00000
+mali: 7: first job, identity mode: interrupts 0x2, slot status 0, MMU fault 0, job status 0x1, the word 0xc0ffee01 -- the GPU ran it
+mali: step 7: done
+mali: step 8: a job through page tables
+mali: 8: the page at GPU address 0x100000 in the GPU's tables (AS_TRANSTAB 0x887d08000, four levels, AS_TRANSCFG 0x10001c6), address space 0 on them; the same job again
+mali: 8: second job, through the GPU's page tables: interrupts 0x2, slot status 0, MMU fault 0, job status 0x1, the word 0xc0ffee01 -- the GPU ran it
+mali: step 8: done
+mali: step 9: HakiosMali
+mali: 9: HakiosMali started: programs can draw with the GPU (Mesa's panfrost; drivers/gpu/hakios.mali.cpp)
+mali: step 9: done
+mali: came up to step 9 of 9: the GPU is there for programs (HakiosMali)
+mali: dvfs: level 0: 260 MHz at 581250 uV
+mali: dvfs: level 1: 338 MHz at 581250 uV
+mali: dvfs: level 2: 385 MHz at 587500 uV
+mali: dvfs: level 3: 455 MHz at 612500 uV
+mali: dvfs: level 4: 572 MHz at 656250 uV
+mali: dvfs: level 5: 683 MHz at 700000 uV
+mali: dvfs: level 6: 764 MHz at 743750 uV
+mali: dvfs: level 7: 839 MHz at 781250 uV
+mali: dvfs: level 8: 949 MHz at 856250 uV
+mali: dvfs: level 9: 1053 MHz at 950000 uV
+mali: dvfs: on: 10 levels up to 1053 MHz, floor 260 MHz, 338 MHz while frames come, down from 75 C (50.0 C now)
+=== /redwood/etc/rc ===
+=== /redwood/etc/rc.jobs ===
+ /redwood/bin/m2v_test /redwood/lib/libhakios.vk.dylib /tmp/m2v /redwood/share/m2v_test.metallib
+hakios-vk: 1 render device(s)
+WARNING: panvk is not a conformant Vulkan implementation, testing use only.
+hakios-vk: physical device 0: VkResult 0
+2026-12-29 07:29:20.202842-0300 backboardd[13:243] HakiosMetal: backboardd is not shown the device (metal=1; 1 is metal_test only, 2 all but backboardd, 3 all)
+hakios: metal: no device in this process; CoreAnimation keeps OpenGL ES by itself
+2026-12-29 07:29:20.528 mediaserverd[37:416] HakiosMetal: mediaserverd is not shown the device (metal=1; 1 is metal_test only, 2 all but backboardd, 3 all)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 72.0 C, 0 switches (0 up, 0 down, 0 capped, 0 us at most); ms per MHz: 260:13358 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+2026-12-29 07:29:29.711 SpringBoard[8:219] HakiosMetal: SpringBoard is not shown the device (metal=1; 1 is metal_test only, 2 all but backboardd, 3 all)
+hakios: Siri's orb prewarms its shaders; MTLCreateSystemDefaultDevice() = nil
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 67.0 C, 2 switches (1 up, 1 down, 0 capped, 116 us at most); ms per MHz: 260:15591 338:664 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+2026-12-29 07:29:44.349 chronod[29:318] HakiosMetal: chronod is not shown the device (metal=1; 1 is metal_test only, 2 all but backboardd, 3 all)
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 11%, 74.0 C, 25 switches (16 up, 9 down, 0 capped, 897 us at most); ms per MHz: 260:2457 338:2675 385:0 455:389 572:32 683:363 764:492 839:0 949:117 1053:3371
+mali: dvfs: 75.0 C: 949 MHz at most now
+mali: dvfs: 57.0 C: 1053 MHz at most now
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 1%, 48.6 C, 34 switches (20 up, 14 down, 1 capped, 1336 us at most); ms per MHz: 260:15235 338:2600 385:0 455:0 572:574 683:16 764:0 839:0 949:0 1053:938
+metalcheck: run: 137 tests
+metalcheck: system + iOS 16.5 (20F66), iPhone10,3 (D22AP)
+metalcheck: system + kernel: Darwin Kernel Version 22.5.0: Tue Dec 29 06:44:15 -03 2026
+metalcheck: system + the shared cache: 20F66's, slide 0x29c30000
+metalcheck: system PASS iOS 16.5 (20F66) on iPhone10,3
+metalcheck: app.no_opengles + OpenGLES.framework in the process: yes (the main program links it)
+metalcheck: app.no_opengles + the port's GL library in the process: YES
+metalcheck: app.no_opengles SKIP the main program links OpenGL ES (the GPU tab needs it): Metal is tested next to the port's GL
+metalcheck: gpu.service SKIP no HakiosGPU service: not the K40 port (or its GPU was not started)
+metalcheck: gpu.params SKIP no HakiosGPU to ask
+metalcheck: gpu.supply SKIP the kernel says nothing of the GPU's speeds and supply levels (kern.hakios.gpu_supply: the K40 port's kernel, 12-23 on)
+metalcheck: metal.services + IOAcceleratorES "sgx": MetalPluginName HakiosMetal, MetalPluginClassName HakiosMetalDevice
+metalcheck: metal.services PASS 1 IOAcceleratorES service(s), 1 naming a Metal plug-in
+metalcheck: metal.private + _MTLCommandQueue._commandBufferSemaphore at +0xd0, @"NSObject<OS_dispatch_semaphore>"
+metalcheck: metal.private + _MTLCommandQueue._completionQueue at +0x140, @"NSObject<OS_dispatch_queue>"
+metalcheck: metal.private + _MTLCommandBuffer._needsCommandBufferSemaphoreSignal at +0x180, B
+metalcheck: metal.private PASS 12 classes and initialisers, 3 ivars, 2 protocols: all there
+metalcheck: metal.adddevice + at its 20F66 address: its first 8 instructions
+metalcheck: metal.adddevice PASS MTLAddDevice found by name (not called here)
+metalcheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+metalcheck: metal.register SKIP no /redwood/lib/libhakios.metal.dylib: not the K40 port, or an image of it built without METAL=1
+metalcheck: metal.queue70 SKIP no device
+metalcheck: metal.clear.offscreen SKIP no device
+metalcheck: metal.clear.layer SKIP no device
+metalcheck: metal.triangle.offscreen SKIP no device
+metalcheck: metal.triangle.layer SKIP no device
+metalcheck: metal.compute SKIP no device
+metalcheck: metal.compute.unorm8 SKIP no device
+metalcheck: metal.lib SKIP no device
+metalcheck: metal.vertex SKIP no device
+metalcheck: metal.vbuffer SKIP no device
+metalcheck: metal.texture SKIP no device
+metalcheck: metal.compressed SKIP no device
+metalcheck: metal.packed32 SKIP no device
+metalcheck: metal.blend SKIP no device
+metalcheck: metal.viewport SKIP no device
+metalcheck: metal.scissor SKIP no device
+metalcheck: metal.cull SKIP no device
+metalcheck: metal.clip SKIP no device
+metalcheck: metal.blendcolor SKIP no device
+metalcheck: metal.indirect SKIP no device
+metalcheck: metal.heap SKIP no device
+metalcheck: metal.indirect.dispatch SKIP no device
+metalcheck: metal.depth SKIP no device
+metalcheck: metal.msaa SKIP no device
+metalcheck: metal.iota SKIP no device
+metalcheck: metal.event SKIP no device
+metalcheck: metal.add SKIP no device
+metalcheck: metal.gradient SKIP no device
+metalcheck: metal.sizes SKIP no device
+metalcheck: metal.gradient.n SKIP no device
+metalcheck: metal.gradient16 SKIP no device
+metalcheck: metal.store.uint SKIP no device
+metalcheck: metal.reduce SKIP no device
+metalcheck: metal.constants SKIP no device
+metalcheck: metal.blit SKIP no device
+metalcheck: metal.blit.copy SKIP no device
+metalcheck: metal.view.range SKIP no device
+metalcheck: metal.mipmaps SKIP no device
+metalcheck: metal.spritekit SKIP no device
+metalcheck: metal.scenekit SKIP no device
+metalcheck: metal.mtkview SKIP no device
+metalcheck: metal.engine SKIP no device
+metalcheck: metal.engine.screen SKIP no device
+metalcheck: metal.engine.screen2 SKIP no device
+metalcheck: metal.features SKIP no device
+metalcheck: metal.parallel SKIP no device
+metalcheck: metal.swizzle SKIP no device
+metalcheck: metal.vertex.texture SKIP no device
+metalcheck: metal.mps SKIP no device
+metalcheck: mps.histogram SKIP no device
+metalcheck: mps.blur SKIP no device
+metalcheck: mps.convolution SKIP no device
+metalcheck: mps.scale SKIP no device
+metalcheck: mps.probe SKIP no device
+metalcheck: metal.cvtexture SKIP no device
+metalcheck: metal.msaa.stencil SKIP no device
+metalcheck: metal.stencil.levels SKIP no device
+metalcheck: metal.stencil.ref SKIP no device
+metalcheck: metal.fresh.contents SKIP no device
+metalcheck: metal.stencil.edges SKIP no device
+metalcheck: metal.maps.satellite SKIP no device
+metalcheck: metal.restart SKIP no device
+metalcheck: metal.enqueue SKIP no device
+metalcheck: metal.status SKIP no device
+metalcheck: metal.mrt.clear SKIP no device
+metalcheck: metal.lod.clamp SKIP no device
+metalcheck: metal.depth.clamp SKIP no device
+metalcheck: metal.refused.skip SKIP no device
+metalcheck: metal.dontcare SKIP no device
+metalcheck: metal.setbytes.many SKIP no device
+metalcheck: metal.simd SKIP no device
+metalcheck: metal.dispatch.nonuniform SKIP no device
+metalcheck: metal.dispatch.nonuniform.grid SKIP no device
+metalcheck: metal.functions.more SKIP no device
+metalcheck: metal.pointer.loop SKIP no device
+metalcheck: metal.bitcast.repack SKIP no device
+metalcheck: metal.cube.write SKIP no device
+metalcheck: metal.cube.read SKIP no device
+metalcheck: metal.atomic.cmpxchg SKIP no device
+metalcheck: metal.threadgroup.multi SKIP no device
+metalcheck: metal.point.coord SKIP no device
+metalcheck: metal.const.array SKIP no device
+metalcheck: metal.occlusion SKIP no device
+metalcheck: metal.msaa.memoryless SKIP no device
+metalcheck: metal.msaa.drawable SKIP no device
+metalcheck: metal.msaa.screen SKIP no device
+metalcheck: metal.msaa.many SKIP no device
+metalcheck: metal.msaa.many.screen SKIP no device
+metalcheck: metal.msaa.depth SKIP no device
+metalcheck: metal.msaa.depth.screen SKIP no device
+metalcheck: metal.msaa.chain SKIP no device
+metalcheck: metal.msaa.chain.screen SKIP no device
+metalcheck: metal.msaa.vsout SKIP no device
+metalcheck: metal.api SKIP no device
+metalcheck: metal.simd2 SKIP no device
+metalcheck: metal.simdmatrix SKIP no device
+metalcheck: metal.samplepos SKIP no device
+metalcheck: metal.stencil.view SKIP no device
+metalcheck: metal.vertex.widen SKIP no device
+metalcheck: metal.local.arrays SKIP no device
+metalcheck: metal.perf.control SKIP no device
+metalcheck: metal.perf.arrays SKIP no device
+metalcheck: metal.perf.toon SKIP no device
+metalcheck: metal.sampler.index SKIP no device
+metalcheck: metal.varying.matrix SKIP no device
+metalcheck: metal.target.float SKIP no device
+metalcheck: metal.sample.edge SKIP no device
+metalcheck: metal.texture3d SKIP no device
+metalcheck: metal.packed16 SKIP no device
+metalcheck: metal.msaa.memory SKIP no device
+metalcheck: metal.ui.text SKIP no device
+metalcheck: metal.apple.stencil.refs SKIP no device
+metalcheck: metal.apple.stencil.masks SKIP no device
+metalcheck: metal.apple.ds.copy SKIP no device
+metalcheck: metal.apple.packed.read SKIP no device
+metalcheck: metal.varyings.names SKIP no device
+metalcheck: metal.msaa.bins SKIP no device
+metalcheck: metal.msaa.reload SKIP no device
+metalcheck: metal.prog.overlap SKIP no device
+metalcheck: metal.mem.room SKIP no device
+metalcheck: metal.gputime SKIP no device
+metalcheck: metal.consts.many SKIP no device
+metalcheck: metal.compute.skinning SKIP no device
+metalcheck: metal.stress SKIP opt-in, about 30 s: the Stress button (top left), or systemcheck://metal/stress[?seconds=N]
+metalcheck: metal.compute.skinning.frame SKIP opt-in (a GPU that hangs may stay hung until the phone restarts): systemcheck://metal/skinning
+metalcheck: gpu.hangs SKIP the kernel does not count GPU hangs (kern.hakios.gpu_hangs: the K40 port's kernel, 12-23 on)
+metalcheck: gpu.dropped SKIP the kernel does not count dropped GPU submissions (kern.hakios.gpu_dropped: the K40 port's kernel, 2026-12-23 on)
+metalcheck: done 4 pass, 1 fail, 0 crashed, 132 skipped (137 tests, 0.1 s)
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 16%, 71.0 C, 57 switches (38 up, 19 down, 1 capped, 1336 us at most); ms per MHz: 260:3133 338:16 385:633 455:36 572:58 683:54 764:85 839:0 949:110 1053:5762
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 14%, 70.0 C, 81 switches (56 up, 25 down, 1 capped, 1336 us at most); ms per MHz: 260:690 338:258 385:1118 455:0 572:36 683:160 764:326 839:292 949:248 1053:6758
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 13%, 54.0 C, 91 switches (63 up, 28 down, 1 capped, 1336 us at most); ms per MHz: 260:3199 338:0 385:0 455:20 572:112 683:0 764:102 839:0 949:32 1053:6612
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 12%, 62.0 C, 122 switches (87 up, 35 down, 1 capped, 1336 us at most); ms per MHz: 260:3962 338:161 385:69 455:17 572:54 683:487 764:48 839:17 949:160 1053:4984
+gpucheck: metal.device + MTLCreateSystemDefaultDevice: nil
+gpucheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 5%, 70.0 C, 142 switches (102 up, 40 down, 1 capped, 2032 us at most); ms per MHz: 260:5084 338:741 385:0 455:49 572:17 683:76 764:0 839:33 949:372 1053:3599
+gpucheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 21%, 72.0 C, 166 switches (118 up, 48 down, 1 capped, 2032 us at most); ms per MHz: 260:3135 338:1134 385:0 455:442 572:297 683:16 764:0 839:98 949:259 1053:4539
+gpucheck: metal.device FAIL no Metal device (MTLCreateSystemDefaultDevice returned nil)
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 29%, 64.0 C, 185 switches (132 up, 53 down, 1 capped, 2032 us at most); ms per MHz: 260:365 338:811 385:0 455:0 572:491 683:582 764:0 839:94 949:106 1053:7409
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 17%, 72.0 C, 211 switches (151 up, 60 down, 1 capped, 2032 us at most); ms per MHz: 260:1475 338:800 385:0 455:54 572:361 683:16 764:19 839:17 949:54 1053:7111
+mali: dvfs: 764 MHz (at most 1053), 743750 uV, load 24%, 74.0 C, 228 switches (161 up, 67 down, 1 capped, 2032 us at most); ms per MHz: 260:85 338:34 385:43 455:0 572:32 683:34 764:41 839:0 949:319 1053:9253
+mali: dvfs: 76.0 C: 949 MHz at most now
+mali: dvfs: 62.0 C: 1053 MHz at most now

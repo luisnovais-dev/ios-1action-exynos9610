@@ -1,0 +1,33 @@
+      m2v_test: start
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test: the services Metal looks for (IOAcceleratorES)
+metal_test:   IOAcceleratorES "sgx": MetalPluginName HakiosMetal, MetalPluginClassName HakiosMetalDevice
+metal_test: what the registry has that is a GPU
+metal_test:   none
+metal_test: the device a program gets
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+FAIL  m2v_test: still running after 40 s; the stack:
+0   m2v_test                            0x00000001010fc4c8 where + 36
+1   libsystem_platform.dylib            0x00000001e5a792f4 UUID + 8948
+2   libsystem_pthread.dylib             0x00000001e5b1230c UUID + 17164
+3   libsystem_pthread.dylib             0x00000001e5b18720 UUID + 42784
+4   libhakios.vk.dylib                  0x00000001055bb6a8 vk_icdGetPhysicalDeviceProcAddr + 2334380
+5   libhakios.vk.dylib                  0x00000001055b9aa8 vk_icdGetPhysicalDeviceProcAddr + 2327212
+6   libhakios.vk.dylib                  0x00000001055bb72c vk_icdGetPhysicalDeviceProcAddr + 2334512
+7   libhakios.vk.dylib                  0x00000001055b9aa8 vk_icdGetPhysicalDeviceProcAddr + 2327212
+8   libhakios.vk.dylib                  0x0000000105295370 panvk_v6_queue_init + 2028
+9   libhakios.vk.dylib                  0x000000010563cbb0 vk_icdGetPhysicalDeviceProcAddr + 2864052
+10  libhakios.vk.dylib                  0x000000010531c938 panvk_v10_utrace_clone_finish_builder + 250644
+11  libhakios.vk.dylib                  0x0000000105310b00 panvk_v10_utrace_clone_finish_builder + 201948
+12  libhakios.vk.dylib                  0x000000010531ceac panvk_v10_utrace_clone_finish_builder + 252040
+13  libhakios.vk.dylib                  0x00000001053259dc panvk_v10_utrace_clone_finish_builder + 287672
+14  libmetal2vulkan.dylib               0x00000001023b4424 vkGetInstanceProcAddr + 809112
+15  libmetal2vulkan.dylib               0x0000000102514cf0 vkGetInstanceProcAddr + 2253156
+16  libmetal2vulkan.dylib               0x00000001023fa544 vkGetInstanceProcAddr + 1096120
+17  libmetal2vulkan.dylib               0x000000010251bc5c vkGetInstanceProcAddr + 2281680
+18  libmetal2vulkan.dylib               0x00000001023e1f4c vkGetInstanceProcAddr + 996288
+19  libmetal2vulkan.dylib               0x00000001022d48c0 nmb_selftest + 600
+20  m2v_test                            0x00000001010fc150 main + 336
+21  dyld                                0x00000001b940f344 UUID + 82756

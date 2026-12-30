@@ -1,0 +1,102 @@
+      m2v_test: start
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+ok    self-test: compute 0 of 1000 wrong, render 0 of 64 wrong, import 0 of 4096 wrong
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+      device: Mali-G72; driver /redwood/lib/libhakios.vk.dylib (vk_icdGetInstanceProcAddr, ICD interface 5); runtime metal2vulkan-720ef1ce9ae2-6bcf0a3a0d8be162
+      library: 5 functions from /redwood/share/m2v_test.metallib (18930 bytes)
+ok    axpb: 4096 floats, 0 wrong (out[1234] = 3564.0, the CPU says 3564.0)
+ok    collatz: 4096 numbers, 0 wrong (the longest: 237 steps from 3711)
+ok    group_sum: 65536 numbers in 256 groups, total 134183984 (the CPU: 134183984), 0 group sums wrong
+ok    triangle: 64x64 RGBA8, 1062 pixels inside and 2619 outside judged (415 on edges not), 0 wrong
+      driver at the end: /redwood/lib/libhakios.vk.dylib (vk_icdGetInstanceProcAddr, ICD interface 5)
+      no-copy buffers copied, the driver importing none: 16384 bytes in (0.08 ms), 16384 out (0.05 ms)
+metal_test: the services Metal looks for (IOAcceleratorES)
+metal_test:   IOAcceleratorES "sgx": MetalPluginName HakiosMetal, MetalPluginClassName HakiosMetalDevice
+metal_test: what the registry has that is a GPU
+metal_test:   none
+metal_test: the device a program gets
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   MTLCreateSystemDefaultDevice() = "Mali-G72", class NativeBridgeMetalDevice
+metal_test:   registry id 4294967593, unified memory 1, max threads per group 384, Apple family 1/4 1/0
+metal_test: what the device makes: buffers, a library (asked by a process of its own)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   a buffer of 65536 bytes (class NBBuffer, storage mode 0): written and read back, 0 words wrong
+metal_test:   newBufferWithBytes: a copy of them
+metal_test:   the GL renderer's library (class NBLibrary): 274 functions, 3 vertex, 271 fragment, 0 kernel, 0 other; the first is clearVertex
+metal_test: blits through Metal: copy and fill, done by the GPU (asked by a process of its own)
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   queue made, buffers at GPU addresses 0x100000000 and 0x100100000, command buffer NBCommandBuffer
+metal_test:   blits: status 4, handler ran, copy ok, fill ok, edges untouched, 1923 us
+metal_test:   blits WORK
+metal_test: what Darwin publishes about graphics (artwork, not rendering)
+metal_test:   GraphicsFeatureSetClass = (none)
+metal_test:   GraphicsFeatureSetFallbacks = (none)
+metal_test:   ArtworkDeviceSubType = (none)
+metal_test:   HasExtendedColorDisplay = <CFBoolean 0x2323058a0 [0x232088180]>{value = false}
+metal_test:   main-screen-class = <CFNumber 0x8d1e1fbb45f0332e [0x232088180]>{value = +15, type = kCFNumberSInt32Type}
+metal_test:   DeviceSupportsMetal = (none)
+metal_test: CoreImage, which has a path without Metal
+metal_test: a CIContext over an EAGLContext (the GPU) (asked by a process of its own)
+metal_test:   asking for a CIContext (over an EAGLContext)...
+metal_test:   /redwood/lib/libhakios.gl.dylib loaded; EAGLContext is ours now
+metal_test:   EAGLContext: EAGLContext, API 3
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   CIContext: CIContext
+metal_test:   backend: OpenGL ES (CI::GLContext)
+metal_test:   the context's Metal device: nil
+metal_test:   running the filter kernel...
+metal_test:   CoreImage rendered: first pixel 0 229 255 255 (inverted orange is about 0 128 255 255)
+metal_test:     signal 11 at address 0x100154330
+metal_test:     pc  0xb119cdc8 unslid (cache slide 0x52f04000)
+metal_test:     lr  0xb119cdc8 unslid
+metal_test:     #0  0xb11a812c unslid
+metal_test:     #1  0xb11a6c74 unslid
+metal_test:     #2  0xb11a5d08 unslid
+metal_test:     #3  0xb11a63e4 unslid
+metal_test:     #4  0xb11a2968 unslid
+metal_test:     #5  0xb0c3b698 unslid
+metal_test:     #6  0xb0a781fc unslid
+metal_test:     #7  0xb0c52acc unslid
+metal_test:   a CIContext over an EAGLContext (the GPU): it faulted, and said above where
+metal_test: a CIContext over an EAGLContext (software Mesa) (asked by a process of its own)
+metal_test:   asking for a CIContext (over an EAGLContext)...
+metal_test:   OSMESA_SOFTWARE=1: Mesa's software driver, not the GPU
+metal_test:   /redwood/lib/libhakios.gl.dylib loaded; EAGLContext is ours now
+metal_test:   EAGLContext: EAGLContext, API 3
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   CIContext: CIContext
+metal_test:   backend: OpenGL ES (CI::GLContext)
+metal_test:   the context's Metal device: nil
+metal_test:   running the filter kernel...
+metal_test:   CoreImage rendered: first pixel 0 229 255 255 (inverted orange is about 0 128 255 255)
+metal_test: the default CIContext (asked by a process of its own)
+metal_test:   asking for a CIContext (the default one)...
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   CIContext: CIContext
+metal_test:   backend: Metal (CI::MetalContext)
+metal_test:   the context's Metal device: NativeBridgeMetalDevice
+metal_test:   running the filter kernel...
+metal_test:   CoreImage rendered: first pixel 0 0 0 255 (inverted orange is about 0 128 255 255)
+metal_test: a software-renderer CIContext (asked by a process of its own)
+metal_test:   asking for a CIContext (software renderer)...
+hakios-vk: 1 render device(s)
+hakios-vk: physical device 0: VkResult 0
+metal_test:   CIContext: CIContext
+metal_test:   backend: Metal (CI::MetalContext)
+metal_test:   the context's Metal device: NativeBridgeMetalDevice
+metal_test:   running the filter kernel...
+metal_test:   CoreImage rendered: first pixel 0 0 0 255 (inverted orange is about 0 128 255 255)
+metal_test: loading the plug-in bundles of /System/Library/Extensions (asked by a process of its own)
+metal_test:   Metal's own base class _MTLDevice: there
+metal_test:   HakiosMetal.bundle: executable HakiosMetal, principal class HakiosMetalDevice -- the class does not load
+metal_test:   AppleMetalGLRenderer.bundle: executable (none), principal class (none) -- loaded, but not a _MTLDevice: Metal would drop it
+metal_test:   AGXGPURawCounterBundle.bundle: executable AGXGPURawCounterBundle, principal class (none) -- loaded, but not a _MTLDevice: Metal would drop it
+metal_test:   AGXMetalA11.bundle: executable AGXMetalA11, principal class AGXPrincipalDevice -- loaded, but not a _MTLDevice: Metal would drop it

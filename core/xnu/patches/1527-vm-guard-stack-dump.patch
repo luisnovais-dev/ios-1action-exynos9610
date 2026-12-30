@@ -1,0 +1,198 @@
+Ao encontrar um buraco num vm_map_delete de usuario, escreve no log do loader (loader_log_line,
+o que chega pela serial) o intervalo pedido (inicio-fim), o pid, o endereco do buraco, pc, lr, sp, fp
+e a cadeia de quadros do usuario (backtrace_user), com o inicio/fim do trecho mapeado de cada
+endereco; le a pilha pela pmap sem page fault, pois o lock do mapa esta em maos.
+
+--- a/osfmk/vm/vm_map.c
++++ b/osfmk/vm/vm_map.c
+@@ -122,9 +122,17 @@
+ #include <sys/mman.h>
+ #include <sys/reboot.h>
+ #include <sys/kdebug_triage.h>
++#include <sys/errno.h>
++#include <stdarg.h>
+ 
+ #include <libkern/section_keywords.h>
+ 
++#if defined(__arm64__)
++#include <arm/pmap/pmap.h>
++#include <arm/thread.h>
++#include <mach/arm/thread_status.h>
++#endif
++
+ #if DEVELOPMENT || DEBUG
+ extern int proc_selfcsflags(void);
+ int vm_log_xnu_user_debug = 0;
+@@ -162,6 +170,8 @@
+ #endif /* __arm64__ */
+ extern int proc_selfpid(void);
+ extern char *proc_name_address(void *p);
++extern void loader_log_line(const char *line);
++extern int vsnprintf(char *, size_t, const char *, va_list);
+ 
+ #if VM_MAP_DEBUG_APPLE_PROTECT
+ int vm_map_debug_apple_protect = 0;
+@@ -7792,8 +7802,130 @@
+ 		}
+ 	}
+ }
++
++#if defined(__arm64__)
++#define HAKIOS_GUARD_FRAMES 24
+ 
++static void
++hakios_guard_log(const char *fmt, ...)
++{
++	char line[256];
++	va_list ap;
++
++	va_start(ap, fmt);
++	vsnprintf(line, sizeof(line), fmt, ap);
++	va_end(ap);
++	loader_log_line(line);
++}
++
+ /*
++ * Le a pilha do usuario sem provocar page fault: o mapa esta com o lock em maos
++ * (vm_map_delete), entao um copyin que falte chamaria vm_fault sobre o mapa
++ * travado. pmap_find_phys_nofault so responde pelo que ja esta mapeado.
++ */
++static errno_t
++hakios_guard_copyin(void *ctx __unused, void *dst, user_addr_t src, size_t size)
++{
++	vm_map_t curmap = current_thread()->map;
++	uint8_t *out = (uint8_t *)dst;
++	vm_map_offset_t va = (vm_map_offset_t)src;
++
++	while (size > 0) {
++		vm_offset_t off = (vm_offset_t)(va & PAGE_MASK);
++		size_t chunk = MIN(size, PAGE_SIZE - off);
++		ppnum_t ppn = pmap_find_phys_nofault(curmap->pmap, (addr64_t)va);
++		if (ppn == 0) {
++			return EFAULT;
++		}
++		bcopy((const void *)phystokv((pmap_paddr_t)(ptoa(ppn) + off)), out, chunk);
++		va += chunk;
++		out += chunk;
++		size -= chunk;
++	}
++	return 0;
++}
++
++static void
++hakios_guard_addr(vm_map_t map, const char *what, int index, uint64_t addr)
++{
++	vm_map_entry_t entry = VM_MAP_ENTRY_NULL;
++	boolean_t found = FALSE;
++
++	if (addr != 0) {
++		found = vm_map_lookup_entry(map, (vm_map_offset_t)addr, &entry);
++	}
++	if (index >= 0) {
++		if (found && entry != VM_MAP_ENTRY_NULL) {
++			hakios_guard_log("hakios-guard: %s[%d] 0x%llx in [0x%llx-0x%llx) prot 0x%x%s\n",
++			    what, index, addr, (uint64_t)entry->vme_start, (uint64_t)entry->vme_end,
++			    entry->protection, entry->is_sub_map ? " submap" : "");
++		} else {
++			hakios_guard_log("hakios-guard: %s[%d] 0x%llx in -\n", what, index, addr);
++		}
++	} else {
++		if (found && entry != VM_MAP_ENTRY_NULL) {
++			hakios_guard_log("hakios-guard: %s 0x%llx in [0x%llx-0x%llx) prot 0x%x%s\n",
++			    what, addr, (uint64_t)entry->vme_start, (uint64_t)entry->vme_end,
++			    entry->protection, entry->is_sub_map ? " submap" : "");
++		} else {
++			hakios_guard_log("hakios-guard: %s 0x%llx in -\n", what, addr);
++		}
++	}
++}
++
++static void
++hakios_guard_dump(vm_map_t map, vm_map_offset_t gap_start, unsigned reason)
++{
++	task_t task = current_task_early();
++	thread_t thread = current_thread();
++	struct arm_saved_state *state;
++	uintptr_t frames[HAKIOS_GUARD_FRAMES];
++	struct backtrace_control ctl = BTCTL_INIT;
++	struct backtrace_user_info info = BTUINFO_INIT;
++	unsigned int nframes, i;
++
++	if (task == NULL || task == kernel_task || thread == NULL || map == NULL) {
++		return;
++	}
++
++	hakios_guard_log("hakios-guard: pid %d [%s] gap 0x%llx reason %u\n",
++	    proc_selfpid(),
++	    get_bsdtask_info(task) ? proc_name_address(get_bsdtask_info(task)) : "?",
++	    (uint64_t)gap_start, reason);
++
++	state = get_user_regs(thread);
++	if (state != NULL && is_saved_state64(state)) {
++		uint64_t pc = (uint64_t)get_saved_state_pc(state);
++		uint64_t lr = (uint64_t)get_saved_state_lr(state);
++		uint64_t sp = (uint64_t)get_saved_state_sp(state);
++		uint64_t fp = (uint64_t)get_saved_state_fp(state);
++
++		hakios_guard_addr(map, "pc", -1, pc);
++		hakios_guard_addr(map, "lr", -1, lr);
++		hakios_guard_log("hakios-guard: sp 0x%llx fp 0x%llx\n", sp, fp);
++
++		ctl.btc_user_copy = hakios_guard_copyin;
++		ctl.btc_user_thread = thread;
++		nframes = backtrace_user(frames, HAKIOS_GUARD_FRAMES, &ctl, &info);
++		for (i = 0; i < nframes; i++) {
++			hakios_guard_addr(map, "frame", (int)i, (uint64_t)frames[i]);
++		}
++		hakios_guard_log("hakios-guard: frames %u%s err %d\n", nframes,
++		    (info.btui_info & BTI_TRUNCATED) ? " truncated" : "",
++		    info.btui_error);
++	} else {
++		hakios_guard_log("hakios-guard: no 64-bit user state\n");
++	}
++}
++#else /* defined(__arm64__) */
++static void
++hakios_guard_dump(vm_map_t map __unused, vm_map_offset_t gap_start __unused,
++    unsigned reason __unused)
++{
++}
++#endif /* defined(__arm64__) */
++
++/*
+  *     vm_map_guard_exception:
+  *
+  *     Generate a GUARD_TYPE_VIRTUAL_MEMORY EXC_GUARD exception.
+@@ -7804,6 +7936,7 @@
+  */
+ static void
+ vm_map_guard_exception(
++	vm_map_t map,
+ 	vm_map_offset_t gap_start,
+ 	unsigned reason)
+ {
+@@ -7827,6 +7960,7 @@
+ 	if (task->task_exc_guard & TASK_EXC_GUARD_VM_FATAL) {
+ 		fatal = TRUE;
+ 	}
++	hakios_guard_dump(map, gap_start, reason);
+ 	thread_guard_violation(current_thread(), code, subcode, fatal);
+ }
+ 
+@@ -8791,10 +8925,15 @@
+ 		    vm_map_offset_t, gap_start,
+ 		    vm_map_offset_t, save_start,
+ 		    vm_map_offset_t, save_end);
++#if defined(__arm64__)
++		hakios_guard_log("hakios-guard: range 0x%llx-0x%llx gap 0x%llx flags 0x%x\n",
++		    (uint64_t)save_start, (uint64_t)save_end, (uint64_t)gap_start,
++		    (unsigned)flags);
++#endif
+ 		if (flags & VM_MAP_REMOVE_GAPS_FAIL) {
+ 			ret.kmr_return = KERN_INVALID_VALUE;
+ 		} else {
+-			vm_map_guard_exception(gap_start, kGUARD_EXC_DEALLOC_GAP);
++			vm_map_guard_exception(map, gap_start, kGUARD_EXC_DEALLOC_GAP);
+ 		}
+ 	}
+ 

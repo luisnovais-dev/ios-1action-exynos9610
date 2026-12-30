@@ -20,6 +20,9 @@
  *
  * Exit status 0 when everything ran and every number is the CPU's.
  */
+#include <execinfo.h>
+#include <signal.h>
+#include <unistd.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -209,7 +212,7 @@ triangle(NmbDevice *device, NmbLibrary *library, NmbQueue *queue, const char *pp
 	const float corners[3][2] = { { -0.8f, -0.8f }, { 0.8f, -0.6f }, { 0.0f, 0.8f } };
 	NmbFunction *vertex = nmb_function_new(library, "triangle_vertex"), *fragment = nmb_function_new(library, "triangle_fragment");
 	struct NmbRenderPipelineDescriptor p;
-	struct NmbTextureDescriptor t = { 2, 70, W, H, 1, 1, 1, 1, 4 | 1, PRIVATE };   /* 2D, RGBA8Unorm, render target and read */
+	struct NmbTextureDescriptor t = { 2, 70, W, H, 1, 1, 1, 1, 4 | 1, PRIVATE, { 2, 3, 4, 5 } };   /* 2D, RGBA8Unorm, render target and read */
 	struct NmbRenderPassDescriptor pass;
 	unsigned inside = 0, outside = 0, wrong = 0, edges = 0;
 
@@ -251,7 +254,7 @@ triangle(NmbDevice *device, NmbLibrary *library, NmbQueue *queue, const char *pp
 	check(nmb_encoder_end(render), "end render");
 	NmbEncoder *blit = nmb_blit_encoder_new(commands);
 	const uint64_t origin[3] = { 0, 0, 0 }, size[3] = { W, H, 1 };
-	check(blit != NULL && nmb_blit_texture_to_buffer(blit, target, 0, 0, origin, size, readback, 0, ROW, ROW * H), "blit");
+	check(blit != NULL && nmb_blit_texture_to_buffer(blit, target, 0, 0, origin, size, readback, 0, ROW, ROW * H, 0), "blit");
 	check(blit != NULL && nmb_encoder_end(blit), "end blit");
 	if (!run(commands, "triangle")) {
 		return;
@@ -325,6 +328,24 @@ triangle(NmbDevice *device, NmbLibrary *library, NmbQueue *queue, const char *pp
 	nmb_function_release(fragment);
 }
 
+/* a run that hangs or crashes says where: the stack of the main thread, then the next job of rc.jobs runs */
+static void
+where(int sig)
+{
+	void *frames[64];
+	int n = backtrace(frames, 64);
+	static const char hang[] = "FAIL  m2v_test: still running after 40 s; the stack:\n";
+	static const char crash[] = "FAIL  m2v_test: crashed; the stack:\n";
+
+	if (sig == SIGALRM) {
+		write(STDOUT_FILENO, hang, sizeof(hang) - 1);
+	} else {
+		write(STDOUT_FILENO, crash, sizeof(crash) - 1);
+	}
+	backtrace_symbols_fd(frames, n, STDOUT_FILENO);
+	_exit(3);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -335,6 +356,12 @@ main(int argc, char **argv)
 	void *bytes;
 
 	setvbuf(stdout, NULL, _IOLBF, 0);       /* a line at a time: a run that hangs still says how far it got */
+	signal(SIGALRM, where);
+	signal(SIGSEGV, where);
+	signal(SIGBUS, where);
+	signal(SIGABRT, where);
+	alarm(40);
+	printf("      m2v_test: start\n");
 	if (argc < 4) {
 		fprintf(stderr, "usage: %s ICD CACHE METALLIB [PPM]\n", argv[0]);
 		return 2;
