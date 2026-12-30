@@ -22,9 +22,9 @@ Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que
 - **Bluetooth LE do AirDrop**: no mesmo port, `Documentation/bluetooth.md` descreve `bt_quirks=0x40` (anunciar) e
   `0x80` (ouvir outros aparelhos), com os vendor commands da Apple traduzidos para HCI; `0xfe29` vira LE Set Extended
   Scan Enable (0x2042) e o endereço do advertising set é guardado para criá-lo antes do primeiro comando do
-  `bluetoothd`. O controller/SoC de lá é Qualcomm, não o SCSC S620. **No troika:** a bt5 já responde localmente
-  os vendor commands OGF `0x3f` (com os dados que os parsers leem), o `0x2007` e o `0x204a` — pré-requisito para os
-  comandos Apple chegarem ao `bluetoothd` —, mas `0xfe29` → `0x2042` e a criação do advertising set
+  `bluetoothd`. O controller/SoC de lá é Qualcomm, não o SCSC S620. **No troika:** a bt6 já responde localmente
+  os vendor commands OGF `0x3f` (com os dados que os parsers leem), o `0x2007`, o `0x204a` e liga os bits LE do
+  `0x1002` — pré-requisito para os comandos Apple chegarem ao `bluetoothd` —, mas `0xfe29` → `0x2042` e a criação do advertising set
   (`bt_quirks=0x40`/`0x80`) **não** foram implementados no bridge SCSC; ficam como gancho para a sessão de
   AirDrop, que precisa confirmar antes se o firmware MX140/controlador oferece extended advertising.
 - **Pré-requisito do `wifid`**: `components/wifi/inject_wifid.c` do `ios-hyper` mostra o auto-join parado no Wallet

@@ -10,8 +10,9 @@ Regras comuns: [README.md](README.md).
 
 Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No iOS, o `bt2` já entrega o H4 ao
 `bluetoothd` e ao `BlueTool`, mas o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc`. A `bt4` responde localmente o `0x2007` e os
-vendor commands OGF `0x3f`; a `bt5` (só compila) acrescenta o `0x204a` local, seguindo os quirks do `ios-hyper`
-(`0x2007` falhando faz o `bluetoothd` reiniciar; `0x204a` com 16 evita o controlador recusar o scan LE legado).
+vendor commands OGF `0x3f`; a `bt5` acrescenta o `0x204a` local; a `bt6` (só compila) liga os bits LE do `0x1002` e
+descarta eventos vendor `0xff`, seguindo os quirks do `ios-hyper` (`0x2007` falhando faz o `bluetoothd` reiniciar;
+`0x204a` com 16 evita o controlador recusar o scan LE legado; os bits LE fazem o `bluetoothd` contar com o stack LE).
 
 ### Preparado offline e testado no aparelho (2026-12-29)
 
@@ -76,15 +77,22 @@ vendor commands OGF `0x3f`; a `bt5` (só compila) acrescenta o `0x204a` local, s
   `0x204a` local. `0x2024`/`0x2031`/`0x2074`/`0x207d` continuam indo ao firmware porque na bt2 o firmware aceitou
   `0x2024`/`0x2031` com status 0; se a bt5 ainda falhar no `0x200b`, o próximo passo é respondê-los localmente como
   o hyper.
+- **bt6:** na resposta `0x1002` (Read Local Supported Commands, status 0, 64 bytes), aplica a máscara do hyper:
+  `0x60` no octeto 24 (LE Read Buffer Size, LE Read Local Supported Features), `f7 ff ff 7f` nos octetos 25–28
+  (comandos LE 4.0–4.2) e `0x0c` no octeto 18 (erroneous data reporting); registra `Read Local Supported Commands: LE
+  bits set`. Também descarta eventos do controlador `0xff` (o hyper `BT_Q_VENDOR_EVENTS`; o `bluetoothd` os tomaria
+  por eventos Broadcom) e registra uma vez `controller vendor event 0xff not delivered`. Imagens
+  `xnu-troika-wifi-bt6.img` (SHA-256 `031adb48…`, normal), `bt6-noscan.img` (`bedc529d…`), `bt6-btonly.img`
+  (`666aba30…`) e `bt6-scan60-btonly.img` (`b6bf63c9…`), com `root-wifi-v8-bt3.apfs`. bt5/bt4 ficam como controle.
 
 ### Roteiro quando o aparelho estiver livre
 
 1. Conferir `fastboot devices`/slot e que nenhum processo lê `/dev/cu.usbmodem*`; um único leitor de serial.
-2. `fastboot boot imagens-troika/xnu-troika-wifi-bt5.img` (RAM; nunca `flash`) — kernel que responde localmente
-   `0x2007`, `0x204a` e vendor commands; para isolar o `0x200b`, usar
-   `xnu-troika-wifi-bt5-noscan.img` (`bt_probe_scan=0`), `xnu-troika-wifi-bt5-btonly.img` (`scsc_bt_only=1`) ou
-   `xnu-troika-wifi-bt5-scan60-btonly.img` (`bt_scan_60=1 scsc_bt_only=1`). Guardar o log bruto em pasta privada
-   (`troika/wifi/` ou equivalente).
+2. `fastboot boot imagens-troika/xnu-troika-wifi-bt6.img` (RAM; nunca `flash`) — kernel que responde localmente
+   `0x2007`, `0x204a` e vendor commands, liga os bits LE do `0x1002` e descarta eventos `0xff`; para isolar o
+   `0x200b`, usar `xnu-troika-wifi-bt6-noscan.img` (`bt_probe_scan=0`), `xnu-troika-wifi-bt6-btonly.img`
+   (`scsc_bt_only=1`) ou `xnu-troika-wifi-bt6-scan60-btonly.img` (`bt_scan_60=1 scsc_bt_only=1`). Guardar o log bruto
+   em pasta privada (`troika/wifi/` ou equivalente).
 3. Conferir no serial: `scsc-bt: START_CFM`, `scsc-bt: the phone's Bluetooth address, from fw/btmac.info`,
    `HakiosBluetooth: ... local-mac-address` (sem publicar o MAC), `scsc-bt: iOS H4 ... published`,
    `scsc-bt: iOS H4 client connected`, execução dos scripts `D22AP.boot`/`D22AP.init` e `hci info`; ver se o
@@ -115,23 +123,25 @@ vendor commands OGF `0x3f`; a `bt5` (só compila) acrescenta o `0x204a` local, s
 
 ## Próximos passos
 
-**bt5 (2026-12-29, só compila):** o `ios-hyper` (`drivers/board/bt_hci.h`/`bt_host.c`) mostrou que o `0x2007` faz o
-`bluetoothd` reiniciar quando falha, que os vendor commands OGF `0x3f` precisam de respostas locais com o que os
-parsers leem e que o `0x204a` deve ser respondido com 16 para o controlador não recusar o scan LE legado. A bt5 faz
-as três coisas em `bt_host_command()` e mantém as sondas `bt_probe_scan=0`/`scsc_bt_only=1`/`bt_scan_60=1`. Imagens:
-`xnu-troika-wifi-bt5.img` (SHA-256 `0e4f44ec…`, normal), `xnu-troika-wifi-bt5-noscan.img` (`38d75da3…`),
-`xnu-troika-wifi-bt5-btonly.img` (`a313390c…`) e `xnu-troika-wifi-bt5-scan60-btonly.img` (`db1c8f7b…`, com
-`bt_scan_60=1 scsc_bt_only=1`), com `root-wifi-v8-bt3.apfs` (`OS_ACTIVITY_DT_MODE=YES` no `bluetoothd`). As
-bt4/bt4-scan60 (`b1e7c120…`/`16fd4f7e…` etc.) ficam como controle sem o `0x204a` local. Créditos e agradecimentos
-em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29): `ios-hyper`, port MediaTek do HakiOS
-e OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e `superboyyy/hakios-arm64e-dada`.
+**bt6 (2026-12-29, só compila):** o `ios-hyper` (`drivers/board/bt_hci.h`/`bt_host.c`, quirks padrão) mostrou que o
+`0x2007` faz o `bluetoothd` reiniciar quando falha, que os vendor commands OGF `0x3f` precisam de respostas locais,
+que o `0x204a` deve ser respondido com 16 (scan LE legado), que a resposta `0x1002` deve anunciar os comandos LE
+4.0–4.2 (octetos 24–28) e que eventos vendor `0xff` do controlador não devem ser entregues ao `bluetoothd`. A bt6
+faz tudo isso em `bt_host_command()`/`scsc_bt_events()` e mantém as sondas `bt_probe_scan=0`/`scsc_bt_only=1`/
+`bt_scan_60=1`. Imagens: `xnu-troika-wifi-bt6.img` (SHA-256 `031adb48…`, normal), `xnu-troika-wifi-bt6-noscan.img`
+(`bedc529d…`), `xnu-troika-wifi-bt6-btonly.img` (`666aba30…`) e `xnu-troika-wifi-bt6-scan60-btonly.img`
+(`b6bf63c9…`, com `bt_scan_60=1 scsc_bt_only=1`), com `root-wifi-v8-bt3.apfs` (`OS_ACTIVITY_DT_MODE=YES` no
+`bluetoothd`). As bt5/bt4 ficam como controle (bt5 sem os bits LE completos/vendor events; bt4 sem `0x204a`).
+Créditos e agradecimentos em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29): `ios-hyper`,
+port MediaTek do HakiOS e OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e
+`superboyyy/hakios-arm64e-dada`.
 
-1. Testar a `bt5` no aparelho: conferir `scsc-bt: local HCI 0x204a status 0 data 1 first 0x10` (e não mais
-   `iOS RX ... HCI 0x204a`), `local HCI` para `0x2007`/vendor, ausência de `iOS RX ... 0x2007 status 0xc`/vendors
-   `status 0x1`; ver se o `bluetoothd` permanece vivo e se o `0x200b` agora responde status 0 (ler o log verboso
-   `OS_ACTIVITY_DT_MODE=YES` para a próxima recusa).
-2. Se o `0x200b` continuar falhando, usar `bt5-noscan`/`bt5-btonly` para separar scan do probe × coexistência/Wi-Fi
-   e depois `bt5-scan60-btonly` (60/30 sem Wi-Fi, atento ao `0x2a81`); se mesmo assim falhar, responder localmente
+1. Testar a `bt6` no aparelho: conferir `scsc-bt: Read Local Supported Commands: LE bits set`, `local HCI 0x204a ...
+   first 0x10` (e não mais `iOS RX ... 0x204a`), `local HCI` para `0x2007`/vendor, ausência de `iOS RX ... 0x2007
+   status 0xc`/vendors `status 0x1`; ver se o `bluetoothd` permanece vivo e se o `0x200b` agora responde status 0
+   (ler o log verboso `OS_ACTIVITY_DT_MODE=YES` para a próxima recusa).
+2. Se o `0x200b` continuar falhando, usar `bt6-noscan`/`bt6-btonly` para separar scan do probe × coexistência/Wi-Fi
+   e depois `bt6-scan60-btonly` (60/30 sem Wi-Fi, atento ao `0x2a81`); se mesmo assim falhar, responder localmente
    `0x2024`/`0x2031`/`0x2074`/`0x207d` como o quirk `0x20` do hyper (não responder `0x200b` localmente antes de saber
    se o scan real é necessário para busca/pareamento).
 3. Com o `bluetoothd` estável, abrir Ajustes → Bluetooth, testar busca e pareamento; depois avaliar áudio e
