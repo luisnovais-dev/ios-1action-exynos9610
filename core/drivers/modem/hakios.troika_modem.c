@@ -100,10 +100,11 @@ static uint16_t fmt_ch_seq[2];          /* [0] FMT0, [1] FMT1 */
 static volatile uint32_t irq_pending;
 static volatile uint64_t irq_count;
 static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
-static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown;
+static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown, raw_cplog_printed;
 static bool verbose;
 static bool irq_attached;
-static int troika_uicc = 0;      /* troika_modem_uicc: byte of SET_UICC_SUBSCRIPTION (0, 1; 2 = do not send it) */
+static int troika_uicc = 1;      /* troika_modem_uicc: ActivationStatus of SET_UICC_SUBSCRIPTION: 1 = ACTIVATE
+				  * (default, as UiccSubActStatus in IRadio 1.0), 0 = DEACTIVATE, 2 = do not send it */
 static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type (9 = LTE/GSM/WCDMA auto, 4 = LTE only) */
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 
@@ -421,10 +422,43 @@ rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
 	sit_say("modem: RCM message with unknown type %u (id %#x, %u bytes)\n", type, msg_id, plen);
 }
 
+/* True when a CPLOG text run mentions one of the things that explain the registration state. */
+static bool
+cplog_key(const char *s)
+{
+	static const char *const keys[] = {
+		"IMEI", "SIM", "PLMN", "REG", "START", "SERVICE", "CERT", "DENIED", "REJECT", "USIM", "PIN", "ATTACH",
+		"SEARCH", "CAMP", "GMM", "EMM", "FAIL", "ERROR", "DBT", "NETWORK", "LOCATION",
+	};
+
+	for (unsigned k = 0; k < sizeof(keys) / sizeof(keys[0]); k++) {
+		uint32_t n = (uint32_t)strlen(keys[k]);
+
+		for (uint32_t i = 0; s[i] != 0; i++) {
+			uint32_t j = 0;
+
+			while (j < n && s[i + j] != 0) {
+				char c = s[i + j];
+
+				if (c >= 'a' && c <= 'z')
+					c = (char)(c - 'a' + 'A');
+				if (c != keys[k][j])
+					break;
+				j++;
+			}
+			if (j == n)
+				return true;
+		}
+	}
+	return false;
+}
+
 /* Read and drop every complete RAW RX frame (same EXYNOS 12 byte header as FMT).  The CP log channel is 81
  * (EXYNOS_CH_ID_CPLOG, "umts_dm0"): its payload is the modem's own debug trace, which is what tells why the
- * network stack refuses the SIM.  For now we only count the channels and print the first few CPLOG payloads
- * (the rest of the RAW traffic is RFS and data, which this driver does not speak yet). */
+ * network stack refuses the SIM.  The first three CPLOG payloads are shown whole (hex + printable runs); after
+ * that only runs that mention IMEI/SIM/PLMN/registration/etc. are printed, up to a budget, so the critical
+ * "IMEI Certi" line is caught even if it comes after many boot log frames.  The rest of the RAW traffic is RFS
+ * and data, which this driver does not speak yet. */
 static void
 raw_pump_rx(void)
 {
@@ -470,7 +504,7 @@ raw_pump_rx(void)
 		if (ch == 0x51) {
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
-			if (raw_cplog_shown < 12) {
+			if (raw_cplog_shown < 3) {
 				raw_cplog_shown++;
 				sit_say("modem: RAW CPLOG frame %u cfg %#x ch_seq %u payload %u\n", raw_frames, get16(hdr + 4),
 				    ch_seq, plen);
@@ -492,6 +526,28 @@ raw_pump_rx(void)
 							memcpy(text, sample + start, show);
 							text[show] = 0;
 							sit_say("modem: cplog text[%u..%u]: %s\n", start, i - 1, text);
+						}
+					}
+				}
+			} else if (take != 0) {
+				for (uint32_t i = 0; i < take && raw_cplog_printed < 160; ) {
+					uint32_t start, run;
+					char text[301];
+
+					while (i < take && (sample[i] < 0x20 || sample[i] >= 0x7f))
+						i++;
+					start = i;
+					while (i < take && sample[i] >= 0x20 && sample[i] < 0x7f)
+						i++;
+					run = i - start;
+					if (run >= 5) {
+						uint32_t show = run > 300 ? 300 : run;
+
+						memcpy(text, sample + start, show);
+						text[show] = 0;
+						if (cplog_key(text)) {
+							raw_cplog_printed++;
+							sit_say("modem: cplog[%u] %s\n", raw_frames, text);
 						}
 					}
 				}
@@ -812,10 +868,11 @@ sit_start(void)
 
 	/* 2. SIM: power it OFF and ON again (the CP may have evaluated the SIM as invalid at boot, before it was
 	 * ready, and camped on "any PLMN"; a power cycle makes it re-read the card), wait for its USIM application
-	 * to say READY (appState 5), and only then give the subscription (troika_modem_uicc: 0 = activate/keep,
-	 * 1 = deactivate, 2 = do not send). The order matters: with the subscription message before the application
-	 * was READY the CP kept appState 1 (detected) and denied the registration; without the message it read
-	 * READY but the radio did not camp at all. */
+	 * to say READY (appState 5), and only then give the subscription. The byte is ActivationStatus, as the RIL
+	 * builds it (SetUiccHandler logs Slot/AppIndex/SubscriptionType/ActivationStatus and BuildSetUicc sends the
+	 * last one); IRadio's UiccSubActStatus is DEACTIVATE = 0, ACTIVATE = 1.  With 0 (what this driver used by
+	 * mistake) the CP dropped appState to 1 (detected), camped on any PLMN and denied the registration; 1 is
+	 * the default now. troika_modem_uicc=2 skips the message (to compare). */
 	{
 		uint8_t zero = 0;
 

@@ -825,7 +825,11 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   `+0x200000`) usa o mesmo cabeçalho EXYNOS de 12 bytes do FMT. O canal **0x51** carrega o log de debug do CP
   (`DBT`/`[SIT_0_NET] …`, a mesma tabela de strings `IMEI Certi OK/fail, start type %d`,
   `SIM IMSI Invalid`, etc.). O driver agora drena o RAW RX (`raw_pump_rx`: valida `sync 0xABCD`, `len`, avança
-  `raw_rx_tail`), conta os quadros e mostra os primeiros 12 payloads do CPLOG (até 1 KB, hex + trechos ASCII).
+  `raw_rx_tail`), conta os quadros e mostra o CPLOG: os 3 primeiros payloads inteiros (até 1 KB, hex) e, nos
+  quadros seguintes, só os runs de texto ASCII que citam `IMEI/SIM/PLMN/REG/START/CERT/SERVICE/DENIED/REJECT/…`
+  (até 160 linhas), para pegar o `IMEI Certi` mesmo que ele venha depois de muitos quadros de boot. O
+  `modem20` trocou o limite antigo de 12 quadros por esse filtro; o `modem21` (abaixo) mudou o default do
+  `ActivationStatus` para 1 (ACTIVATE).
   O primeiro teste com esse código (`modem17-raw`, 02:46) travou no **primeiro quadro CPLOG** por um estouro de
   pilha nosso (`text[97]` para payload de até 160 B); corrigido para `sample[1024]`/`text[301]` e runs de texto.
   O `modem17-raw` também mostrou que o CP já manda CPLOG **sem** comando de start nosso (o crash aconteceu no
@@ -845,12 +849,28 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   `xnu-troika-modem19-raw-u1.img` =
   `ac67a8361be3e9be60f2b2e3bf59113ced9ad8a285fc2a6314985dac47415dac` (`=1`, deactivate). Um runner automático
   espera 60 s sem fairplay/wifi-bt/leitores para rodar u0 e u2 assim que a serial liberar.
+- **Bug do `ActivationStatus` — provável causa do “SIM inválido”:** o handler `SetUiccHandler` loga
+  `Slot(%d), AppIndex(%d), SubscriptionType(%d), ActivationStatus(%d)` e `BuildSetUicc` manda **só o quarto
+  campo, `ActivationStatus`**. No `IRadio` 1.0 (`types.hal`),
+  `enum UiccSubActStatus : int32_t { DEACTIVATE, ACTIVATE }`: **0 = DEACTIVATE, 1 = ACTIVATE**. O driver vinha
+  mandando **0 (deactivate)** por padrão; é isso que explica o `appState` cair de **5 READY → 1 DETECTED**
+  depois do `SET_UICC`, o CP acampar em qualquer PLMN, o `REG_DENIED` com reject cause 0 e a seleção manual
+  responder `GENERIC_FAILURE`. Os testes antigos com `1` (`cp3q`, `modem9-u1`) usaram o fluxo velho
+  (rádio/config/`0x704`), não valem como conclusão. O default do driver agora é **1 (ACTIVATE)**.
+  Imagens novas (compiladas, **sem teste**): `xnu-troika-modem21-raw.img` =
+  `a3c25995abeecd720b3c1be8f83a7e9a2bf6cd55ac4b0f10d92b74626cc825a0` (default: ACTIVATE + CPLOG + poll
+  pós-assinatura + `SET_AP_SYSTEM_TIME`) e `xnu-troika-modem21-raw-u2.img` =
+  `23f776d434015c0b9c92f1b7ad14a83c8e56dc8d3d2d8565820d2c95dbf3c7b9` (`troika_modem_uicc=2`, skip). O runner
+  automático espera 60 s sem fairplay/wifi-bt/leitores e roda as duas em sequência.
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
 (`GET_NTW_MODE=0`), tipo preferido 9 aplicado, PS permitido (`GET_PS_SERVICE=1`), assinatura ativa só com
-`SET_UICC_SUBSCRIPTION(0)` — e ainda assim responde CS 3 (`REG_DENIED`, reject cause 0) / PS 0. Hipóteses a
+`SET_UICC_SUBSCRIPTION`, mas o byte enviado era **0 (DEACTIVATE)** em vez de **1 (ACTIVATE)** — e por isso
+responde CS 3 (`REG_DENIED`, reject cause 0) / PS 0. Hipóteses a
 testar, em ordem:
+0. **`modem21-raw` com `ActivationStatus=1` (ACTIVATE)** no fluxo novo (READY → activate → config → rádio ON):
+   deve manter `appState 5` e, se o diagnóstico estiver certo, acampar na operadora certa e registrar.
 1. **CPLOG (canal 81)**: ler no log do CP `[SIT_0_NET] IMEI Certi OK/fail, start type %d`, `StartFullService`,
    `SIM Invalid`, `SIM READY` etc. — é o que deve dizer se o CP considera o certificado de IMEI inválido, o SIM
    inválido, ou se o *start type* virou emergência/limitado.
