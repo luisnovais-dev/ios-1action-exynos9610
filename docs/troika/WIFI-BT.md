@@ -308,6 +308,14 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   responde `hakios: SCSC S620 (troika)`.
 - Imagem local `xnu-troika-wifi-v17.img` (SHA-256 `1d341ba4…`), mesmo `root-wifi-v5.apfs`.
 
+### v18 (depois da v17; só compila)
+
+- **`Setup` completo também quando o configd já tem o serviço**: no caminho em que `wifi()` encontra um
+  `Setup:/Network/Service/<uuid>/Interface` com `DeviceName=en0` e já há endereço, ele agora extrai o UUID e chama
+  `wifi_publish(uuid)` antes de retornar; antes só o fallback (sem serviço do configd) publicava o `Setup` completo, e
+  um serviço reconhecido cedo podia ficar sem `Global/IPv4`/`IPv4`/serviço.
+- Imagem local `xnu-troika-wifi-v18.img` (SHA-256 `971ba3f7…`), com `root-wifi-v6.apfs` (novo `net_test`).
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
