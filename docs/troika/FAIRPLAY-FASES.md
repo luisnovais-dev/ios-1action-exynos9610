@@ -258,3 +258,10 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   `fairplay-18` (`83fd30ad…`) leva o dylib corrigido; o boot para a segunda tentativa ficou pendente porque a sessão
   `wifi-bt` pegou a serial logo em seguida (01:48/01:49). `fairplay-17` também confirmou o catálogo (34 assinaturas Mescal
   da App Store, 0 `verificationFailure`).
+- **P3 — segunda tentativa (fairplay-18, 01:53)**: sem o hook de erase o `akd` **não crashou mais** (provisionou
+  `routing info 50660608`, respondeu `anisetteDataForURLRequest:completion:` 3×); a App Store mostrou `AKAuthenticationError
+  -7018 "MID is invalid."` e o GSA respondeu `ec=-80009, em="MID is invalid.", hsc=200`. Causa provável: o request do
+  PET/GSA do `akd` levava a identidade do iPhone (Client-Info/Device-Id/MD-LU) enquanto o perfil ADI foi provisionado com a
+  identidade sintética Mac de `device_headers()`. **Correção (`inject_anisette.mm`)**: `align_auth_request()` reescreve esses
+  headers para a identidade do provisionamento nos hooks `anisetteDataForURLRequest:*`; a **fairplay-19** (`fa2972fc…`) está
+  no aparelho com captura de 5 min para a terceira tentativa.

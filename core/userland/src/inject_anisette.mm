@@ -82,6 +82,7 @@ constexpr const char *kModel = "Mac14,2";
 constexpr const char *kOSVersion = "14.6";
 constexpr const char *kOSBuild = "23G80";
 constexpr const char *kSerialNumber = "REDWOOD-SYNTHETIC-0001"; // marked, never a real serial's shape
+constexpr const char *kClientInfo = "<Mac14,2> <macOS;14.6;23G80> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
 constexpr const char *kStateDirectory = "/private/var/hakios-anisette";
 
 NSString *
@@ -221,9 +222,7 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 NSDictionary<NSString *, NSString *> *
 device_headers(void)
 {
-	NSString *clientInfo =
-	    [NSString stringWithFormat:@"<%s> <macOS;%s;%s> <com.apple.AuthKit/1 (com.apple.akd/1.0)>", kModel,
-	              kOSVersion, kOSBuild];
+	NSString *clientInfo = @(kClientInfo);
 	NSDateFormatter *formatter = [NSDateFormatter new];
 
 	formatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";
@@ -635,12 +634,56 @@ our_anisette_data_sync(id self, SEL cmd, id *error)
 	}
 }
 
+/*
+ * The ADI profile is bound to the identity that provisioned it (device_headers(): the synthetic device
+ * id from /private/var/hakios-anisette/device-id.txt, the Mac client info, the MD-LU). AuthKit's own
+ * GSA PET request carries the iPhone's device identity; without aligning these headers Apple answers
+ * ec=-80009 "MID is invalid" (fairplay-18: AKAuthenticationError -7018). AppleAuthStore's
+ * rw_align_aa_token_exchange_req does the same for its token-exchange requests.
+ */
+static void
+align_auth_request(id request)
+{
+	if (request == nil || ![request respondsToSelector:@selector(URL)] ||
+	    ![request respondsToSelector:@selector(setValue:forHTTPHeaderField:)]) {
+		return;
+	}
+	id urlObj = [request performSelector:@selector(URL)];
+	if (![urlObj isKindOfClass:[NSURL class]]) {
+		return;
+	}
+	NSURL *url = urlObj;
+	NSString *host = url.host ?: @"";
+	NSString *path = url.path ?: @"";
+	if (![host hasSuffix:@"apple.com"]) {
+		return;
+	}
+	id oldDevice = nil;
+	if ([request respondsToSelector:@selector(valueForHTTPHeaderField:)]) {
+		oldDevice = [request performSelector:@selector(valueForHTTPHeaderField:) withObject:@"X-Mme-Device-Id"];
+	}
+	NSString *oldSuffix = @"(none)";
+	if ([oldDevice isKindOfClass:[NSString class]] && [(NSString *)oldDevice length] >= 4) {
+		oldSuffix = [(NSString *)oldDevice substringFromIndex:[(NSString *)oldDevice length] - 4];
+	}
+	void (*setHeader)(id, SEL, id, id) = (void (*)(id, SEL, id, id))objc_msgSend;
+	SEL setSel = sel_registerName("setValue:forHTTPHeaderField:");
+	setHeader(request, setSel, persistent_device_id(), @"X-Mme-Device-Id");
+	setHeader(request, setSel, local_user_hash(), @"X-Apple-I-MD-LU");
+	setHeader(request, setSel, @(kClientInfo), @"X-MMe-Client-Info");
+	setHeader(request, setSel, @(kSerialNumber), @"X-Apple-I-SRL-NO");
+	setHeader(request, setSel, @"akd/1.0", @"User-Agent");
+	setHeader(request, setSel, @"akd", @"X-Apple-Client-App-Name");
+	say("auth request %s%s: aligned device identity (was ...%s) to the provisioning identity",
+	    host.UTF8String, path.UTF8String, oldSuffix.UTF8String);
+}
+
 void
 our_anisette_url_async(id self, SEL cmd, id request, id completion)
 {
 	(void)self;
 	(void)cmd;
-	(void)request;
+	align_auth_request(request);
 	void (^block)(id, NSError *) = completion;
 
 	try {
@@ -659,7 +702,7 @@ our_anisette_url_sync(id self, SEL cmd, id request, id *error)
 {
 	(void)self;
 	(void)cmd;
-	(void)request;
+	align_auth_request(request);
 	try {
 		const auto headers = AnisetteProvider::shared().headers();
 		say("anisetteDataForURLRequest:error: answered in-process");

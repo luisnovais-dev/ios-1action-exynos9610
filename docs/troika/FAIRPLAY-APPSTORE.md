@@ -1218,3 +1218,20 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   `fairplay-17` também confirmou o catálogo: 34 assinaturas Mescal da App Store, 0 `verificationFailure`.
 - O boot da `fairplay-18` para a segunda tentativa de login ficou pendente: a sessão `wifi-bt` pegou a serial às 01:48 (`bt9_quick.py`)
   e de novo às 01:49.
+
+### fairplay-18 (2026-12-30 01:53): login passou do `akd` e a Apple respondeu `MID is invalid` (ec -80009)
+
+- Com o hook de `eraseWithCompletion:` removido, o `akd` **não crashou mais**: provisionou o Anisette (`midStartProvisioning` →
+  `provisioning: done, routing info 50660608`) e respondeu `anisetteDataForURLRequest:completion: answered in-process` (3×).
+- A App Store mostrou `SSAccountStore: Failed to convert a raw password into a PET. error = AKAuthenticationError -7018
+  "MID is invalid."`; o erro de baixo é `AppleIDAuthSupport Code=2 "selected protocol key missing"` com o `Status` do GSA:
+  `ec = "-80009"; em = "MID is invalid."; hsc = 200` — ou seja, a Apple respondeu HTTP 200 recusando o machine ID.
+- **Causa provável**: o perfil ADI é amarrado à identidade usada no provisionamento (nosso `device_headers()`: UUID sintético
+  de `device-id.txt`, `X-MMe-Client-Info` Mac14,2/macOS 14.6, `X-Apple-I-MD-LU` = base64 desse UUID). O request do PET/GSA
+  montado pelo `akd` levava a identidade do iPhone (`X-MMe-Client-Info`/`X-Mme-Device-Id`/LU do aparelho). O AppleAuthStore
+  alinha exatamente esses headers (`rw_align_aa_token_exchange_req`) para os mesmos valores do anisetted.
+- **Correção (`fa2972fc…`, fairplay-19)**: `inject_anisette.mm` ganhou `align_auth_request()`: nos hooks
+  `anisetteDataForURLRequest:completion:`/`:error:` (é por onde o request do GSA passa), para hosts `*.apple.com`, ele
+  reescreve `X-Mme-Device-Id`, `X-Apple-I-MD-LU`, `X-MMe-Client-Info`, `X-Apple-I-SRL-NO`, `User-Agent: akd/1.0` e
+  `X-Apple-Client-App-Name: akd` para a identidade do provisionamento, e loga host/path + sufixo do device id antigo.
+  O dylib compila e a `fairplay-19` está no aparelho com captura de 5 min (~02:04:35) para a nova tentativa.
