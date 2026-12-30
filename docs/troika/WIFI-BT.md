@@ -222,6 +222,31 @@ na pasta local privada `troika/wifi/v9-20261229/`, fora do git. Trecho anonimiza
 - As linhas `printf` de `apple80211` não apareceram no `log` do loader; elas ficam no msgbuf, despejado no
   `return`/fim da execução, que não foi enviado.
 
+## Nono teste: v10 no aparelho (2026-12-29)
+
+Imagem `xnu-troika-wifi-v10.img` (SHA-256 `81f2ddba…`), `fastboot boot` pela RAM, slot `b`; nada gravado. Logs
+brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
+[logs/2026-12-29-wifi-v10-ios.log](logs/2026-12-29-wifi-v10-ios.log).
+
+- Regra BR, 35 canais/15 passivos, 12 redes; auto-join WPA2; DHCP; `AUTH_TYPE` 1/8; endereço de fábrica do
+  `fw/mac.info`.
+- **Serviço:** `Setup:` e `State:` passaram a ter o **mesmo UUID** (o do serviço dinâmico do configd), ambos com
+  `DeviceName=en0, Hardware=AirPort, Type=IEEE80211, UserDefinedName="Wi-Fi"` e sem `Proxies`; `State` tem IPv4
+  DHCP e `Global/Proxies = {}`. **Ainda assim** os Ajustes mostraram IP/máscara/roteador em branco e proxy "Manual":
+  o `net_test` viu `Setup: 1 keys` — só `Setup:/Network/Service/<uuid>/Interface`; **faltam**
+  `Setup:/Network/Global/IPv4` (ServiceOrder) e `Setup:/Network/Service/<uuid>/IPv4`.
+- **TX/internet ainda não funcionam no AP atual:** os primeiros dados são IPv4 unicast (`type 0800`); depois
+  `data TX waits for a HIP slot` (fila 7→128), `data TX … not queued` (qfull), `TX confirm` status 1/2
+  (`MA_UNITDATA_CFM` retry limit/lifetime). `wifi stat`: 149 enviados, 290 erros de saída, TCP 13 tentativas/0
+  conexões/96 enviados/83 timeouts; `SCSC tx: calls 439 queued 149 (unicast 16 multicast 2); qfull 290; qmax 128;
+  HIP no slot 138948`. Houve `left the network` e re-associação.
+- O teste que funcionou em 28/12 rodava em **outro AP** (canal 6) e com o MAC de diagnóstico `02:50:...`; aqui o AP
+  é outro (canal 2) e o MAC é o de fábrica. A UI mostra `Private Wi-Fi Address` ligada (`4A:3D:…`), que não é o
+  endereço que o `net_test` viu no `en0` (`fw/mac.info`). Ainda não se sabe se o TX falha por causa do AP atual, do
+  MAC privado ou de outra diferença.
+- O `wifi stat` novo foi **cortado em 160 colunas** antes de cfm/slots; encurtar `scsc_counts`.
+- `apple80211`/msgbuf ainda não capturados (sem `return`).
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -234,9 +259,10 @@ na pasta local privada `troika/wifi/v9-20261229/`, fora do git. Trecho anonimiza
 
 ## Pendências
 
-- Testar a v10 no aparelho: internet/DNS/TCP (correção do `peer_index` de multicast) e os Ajustes (IP e proxy com o
-  serviço `Type=IEEE80211`). Na v9, WPA2 e auto-join funcionaram, mas a internet não funcionou e os Ajustes
-  mostraram IP em branco e proxy "Manual".
+- Na v10, o serviço já tem o mesmo UUID em `Setup`/`State` e `Type=IEEE80211`, mas ainda faltam
+  `Setup:/Network/Global/IPv4` e `Setup:/Network/Service/<uuid>/IPv4`; os Ajustes continuam com IP/proxy em branco/"Manual".
+  O TX unicast ainda não recebe ACK no AP atual; testar em outra rede (a de 28/12 funcionava) e verificar o MAC
+  privado da UI (`4A:3D:…`) contra o endereço real do `en0`. Encurtar `scsc_counts`.
 - Capturar o despejo final do msgbuf (com `return`) para ver as linhas `printf` de `apple80211` (`AUTH_TYPE`,
   `CURRENT_NETWORK`, `COUNTRY_CODE`, `RSSI_BOUNDS`, `NOISE`, evento 39); na v9 o `log` do loader não as trouxe.
 - Associação em 5 GHz: a varredura já achou redes em 5220/5520 MHz na v9; falta associar e navegar.
@@ -288,7 +314,7 @@ parte delas; o que segue dito como "sem teste" continua sem confirmação direta
   barra de status. Fica ligado por padrão (`wifi_rssi_event=0` desliga), é enviado no link-up e repetido a cada 5 s
   enquanto a estação está conectada. Sem teste no aparelho.
 
-### v10 (depois do teste da v9; só compila)
+### v10 (resultado no nono teste; o que falhou está lá)
 
 - **Multicast/broadcast com `peer_index` 0** no `hip_tx_cmd`, e contadores de TX no `wifi stat`. Na v9 os primeiros
   quadros de dados eram IPv6 multicast (`type 86dd`) enviados com `peer_index` 1 (o do AP); o firmware devolveu
