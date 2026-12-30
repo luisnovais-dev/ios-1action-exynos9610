@@ -24,7 +24,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | `/var` persistente em `userdata` | dado de um boot presente no seguinte; corte no meio de escrita não testado ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)) |
 | Controle de brilho do iOS | `lcd_bl=3`; o usuário viu a tela escurecer e clarear ([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) |
 | Power apaga o painel e bloqueio automático | `hx83112a=2 autolock=30` ([SONO.md](SONO.md)) |
-| Wi-Fi no iOS (`scsc=6 wifi=1`) | 2,4 GHz conecta, WPA2 e auto-join; 5 GHz na varredura; na v10 o TX unicast não recebe ACK no AP atual e os Ajustes ainda mostram IP/proxy em branco (falta completar o `Setup` do configd). Ver [WIFI-BT.md](WIFI-BT.md#nono-teste-v10-no-aparelho-2026-12-29) |
+| Wi-Fi no iOS (`scsc=6 wifi=1`) | v20 (2026-12-29): 2,4 GHz conecta, WPA2 e auto-join; ping 4/4, DNS e HTTP 200 funcionam (`wifi tcp example.com`), 0 erros de saída/0 retransmissões; `Setup` completo. 5 GHz ainda só na varredura; falta conferir IP/proxy na tela dos Ajustes. Ver [WIFI-BT.md](WIFI-BT.md#décimo-teste-v20-no-aparelho-2026-12-29) |
 
 ## Pendente
 
@@ -37,7 +37,8 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal | **em `main`** (merge de `claude/metal`, 2026-12-29): com `metal=2` o sistema sobe estável (0 `hakios-guard`, 0 `MESA: error: mmap`), a tela inicial é desenhada e o System Check vê o dispositivo. Na aba Metal, a `fix7` fez 99 PASS, 23 FAIL, 7 CRASHED (marcados) e 8 SKIP em 137 testes; `metal.event` passou no Run again (100 testes já passam). Restam PVRTC/ClipDistance/FramebufferFetch/StageStoresAndAtomics/intrínsecos AIR, `A1BGR5Unorm`, indiretos/restart/occlusion, SpriteKit/SceneKit, crashes do MPS, `metal.mem.room`/`gputime` e Pixels/Scene/Effects/Flutter ([sessoes/metal.md](sessoes/metal.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
-| Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Na v10, IP/proxy dos Ajustes e TX unicast ainda em aberto ([WIFI-BT.md](WIFI-BT.md#nono-teste-v10-no-aparelho-2026-12-29)) |
+| Bluetooth no iOS | `bt2` (2026-12-29): `bluetoothd` como `mobile`, `BlueTool` com a dylib e H4 conectam (endereço de fábrica em `local-mac-address`); o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc` ([WIFI-BT.md](WIFI-BT.md#bluetooth-no-ios-preparado-offline-e-testado-no-aparelho-2026-12-29)) |
+| Ajustes do Wi-Fi na v20 | `Setup` completo e `wifi tcp` funcionando; a página Ajustes → Wi-Fi não foi capturada (o aparelho passou para outra sessão) |
 | Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |
 | Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
