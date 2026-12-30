@@ -649,6 +649,8 @@ dt_prop_padded(struct dt_writer *w, const char *name, const char *value, uint32_
  * what the framebuffer is: sRGB.
  */
 static int gamut_p3;    /* boot-arg gamut=p3 (a test): the iPhone's own "P3" left in place */
+/* boot-arg baseband=1: the /baseband node (run_kernel), so Darwin takes this for a phone with a modem */
+static int dt_baseband;
 
 static void
 dt_identity(struct dt_writer *w, const struct identity_prop *props, uint32_t count, const unsigned char *data)
@@ -4521,6 +4523,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	int unpark_core1 = 0;
 	/* (the loader stays for run after run: what the last run's arguments said must not hold for this one) */
 	gamut_p3 = 0;
+	dt_baseband = 0;
 	/* a run that does not ask for writes does not get them, whatever an earlier run of this
 	 * loader asked for (the loader stays resident across runs) */
 	block_write_requested = 0;
@@ -4553,6 +4556,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 		unpark_core1 |= starts_with(c, "unpark=1") && (c == pi.cmdline || c[-1] == ' ');
 		camera_requested |= starts_with(c, "cam=5") && (c == pi.cmdline || c[-1] == ' ') && (c[5] == 0 || c[5] == ' ');
 		gamut_p3 |= starts_with(c, "gamut=p3") && (c == pi.cmdline || c[-1] == ' ');
+		dt_baseband |= starts_with(c, "baseband=1") && (c == pi.cmdline || c[-1] == ' ') && (c[10] == 0 || c[10] == ' ');
 		/*
 		 * ufs=3: served as ufs=2. The kernel reads its references through this service, then its own driver takes
 		 * the controller (drivers/storage/hakios.ufs.c, ufs_nufs_start); while the page says its list is in, nothing
@@ -4871,6 +4875,19 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	dt_begin(&w, "defaults");
 	dt_prop_u32(&w, "kern.vm_compressor", 2);
 	dt_end(&w);
+
+	/*
+	 * baseband=1: the iPhone's /baseband node, its type and compatible alone (no IMEI, no functions): MobileGestalt's
+	 * HasBaseband, telephony and cellular-data come from it, and with it Settings shows "Cellular" and "Phone". Nothing
+	 * in this kernel matches it; the modem is the troika's (drivers/modem/hakios.troika_modem.c), reached through
+	 * telephonyd (userland/src/telephonyd.m). From Scion (xnuloader/devicetree.c, loader.c).
+	 */
+	if (dt_baseband) {
+		dt_begin(&w, "baseband");
+		dt_prop_str(&w, "device_type", "baseband");
+		dt_prop_str(&w, "compatible", "baseband,n41");
+		dt_end(&w);
+	}
 
 	/* the product: screen class, artwork scale, name ... as on the real phone */
 	dt_begin(&w, "product");

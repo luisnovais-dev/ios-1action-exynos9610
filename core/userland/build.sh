@@ -384,6 +384,12 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		$DYN -framework CoreFoundation -framework CoreGraphics -framework ImageIO -o obj/snap_test src/snap_test.c
 		$DYN -framework CoreFoundation -framework CoreGraphics -framework CoreText -o obj/font_test src/font_test.c
 		$DYN -fobjc-arc -framework Foundation -framework SystemConfiguration -o obj/net_test src/net_test.m
+		# the stand-in for CommCenter's two client services (src/telephonyd.m, com.hakios.telephonyd.plist,
+		# docs/telephonyd.md): CoreTelephony's clients get "no SIM, no service" instead of a failed lookup, and
+		# the answer of one subscription when the kernel's modem says there is a SIM. It is optional: without
+		# CoreTelephony in the SDK (or if it does not compile) the rest of the image is built as before.
+		$DYN -fobjc-arc -framework Foundation -framework CoreTelephony -o obj/telephonyd src/telephonyd.m || \
+			echo "build.sh: telephonyd was not built (no CoreTelephony in the SDK?), and its job is left out"
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
 		$DYN -framework CoreFoundation -framework IOKit -lsqlite3 -o obj/battery_test src/battery_test.c &&
 			{ ${LDID:-ldid} -Ssrc/battery_test.entitlements obj/battery_test 2>/dev/null ||
@@ -546,6 +552,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -f obj/camera_test ] && cp obj/camera_test root/bin/
 	[ -f obj/camera_avtest ] && cp obj/camera_avtest root/bin/
 	[ -f obj/record_test ] && cp obj/record_test root/bin/
+	[ -f obj/telephonyd ] && cp obj/telephonyd root/bin/
 	# The same binary as the application below, under /redwood/bin, for its --layer mode:
 	# a CAMetalLayer with no window and no UIKit, driven once. That mode cannot say whether
 	# a frame reaches the panel, and it answers the two questions that come before it -- does
@@ -711,6 +718,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	# and not by what select-system.py extracted here (--root-volume; seven jobs turn on the difference,
 	# fairplayd among them).
 	cp com.hakios.demo.plist com.hakios.wifi.plist com.hakios.thermald.plist root/LaunchDaemons/
+	# CoreTelephony's server, saying "no SIM" (or one subscription: src/telephonyd.m, docs/telephonyd.md).
+	# Only with its program, as on Scion: the job of a program that is not there only makes xpcproxy fail.
+	[ ! -f root/bin/telephonyd ] || cp com.hakios.telephonyd.plist root/LaunchDaemons/
 	VOLUME=""
 	[ -n "$FLASHBOOT" ] && [ -f $DARWIN/rootfs.slt ] && VOLUME="--root-volume $DARWIN/rootfs.slt"
 	[ -n "$DARWIN_JOBS" ] && OSLOG=${OSLOG-com.apple.backboardd} ./mkjobs.py ${REST:+--rest} $VOLUME $DARWIN/rootfs root/LaunchDaemons $DARWIN_JOBS
