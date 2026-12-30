@@ -34,8 +34,21 @@ relação do `Private Wi-Fi Address` da UI com o MAC do `en0`. Capturar o msgbuf
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.
 
-## Atenção
+## Roteiro para o teste da v20 (só quando o aparelho estiver livre)
 
+1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
+2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar
+   `fastboot boot imagens-troika/xnu-troika-wifi-v20.img` (RAM; nunca `flash`).
+3. Depois do iOS subir: acordar/desbloquear, abrir Ajustes → Wi-Fi, tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
+4. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as saídas.
+5. Mandar `msgbuf` (despeja o buffer de `printf`/`IOLog` do kernel, com as linhas de `apple80211`, sem encerrar) e
+   repetir depois de tentar navegar; guardar o trecho. `wifi stat` mostra os contadores `SCSC c… q… ns… cfm… sl…`.
+6. Encerrar com `return` e guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para
+   `docs/troika/logs/`. Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
+7. Se o TX falhar na v20, repetir o mesmo com `imagens-troika/xnu-troika-wifi-v20-noht.img` (mesmo root, sem HT) e
+   comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`.
+
+## Atenção
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.
 
 ## Prompt para abrir a sessão
