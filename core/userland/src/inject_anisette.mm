@@ -119,18 +119,34 @@ persistent_device_id(void)
 NSString *
 local_user_hash(void)
 {
-	/* Not a secret and not Apple's algorithm for it: any stable per-identity string hashed the same
-	 * way every time is enough for X-Apple-I-MD-LU, which Apple's servers do not validate against
-	 * anything of their own. */
+	/* Mac and iPhone ADI profiles send X-Apple-I-MD-LU as the Base64 text of the device id
+	 * (apple-auth src/client/client.cpp: "Mac and iPhone both store X-Apple-I-MD-LU as the Base64
+	 * text of the device ID"); the other platforms send a hex digest. This fork presents a Mac. */
 	NSData *seed = [persistent_device_id() dataUsingEncoding:NSUTF8StringEncoding];
-	unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+	return [seed base64EncodedStringWithOptions:0];
+}
 
-	CC_SHA256(seed.bytes, (CC_LONG)seed.length, digest);
-	NSMutableString *hex = [NSMutableString stringWithCapacity:2 * CC_SHA256_DIGEST_LENGTH];
-	for (size_t i = 0; i < sizeof(digest); i++) {
-		[hex appendFormat:@"%02x", digest[i]];
+static NSString *
+keys_of(NSDictionary *dictionary)
+{
+	return [[[dictionary allKeys] sortedArrayUsingSelector:@selector(compare:)] componentsJoinedByString:@","];
+}
+
+/* GSA's plists carry these blobs either as <data> or as a Base64 <string>; apple-auth's
+ * binary_field() accepts both. This fork saw midStartProvisioning return spim as a string. */
+static NSData *
+binary_field(NSDictionary *dictionary, NSString *key)
+{
+	id value = dictionary[key];
+
+	if ([value isKindOfClass:[NSData class]]) {
+		return value;
 	}
-	return hex;
+	if ([value isKindOfClass:[NSString class]]) {
+		return [[NSData alloc] initWithBase64EncodedString:value
+		                                           options:NSDataBase64DecodingIgnoreUnknownCharacters];
+	}
+	return nil;
 }
 
 /* Minimal plist-over-HTTPS client, written from scratch against Foundation (not apple-auth's own
@@ -205,7 +221,9 @@ device_headers(void)
 	formatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";
 	formatter.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
 	return @{
+		@"User-Agent" : @"akd/1.0",
 		@"Content-Type" : @"application/x-www-form-urlencoded",
+		@"X-Apple-Client-App-Name" : @"akd",
 		@"X-Mme-Device-Id" : persistent_device_id(),
 		@"X-Apple-I-MD-LU" : local_user_hash(),
 		@"X-MMe-Client-Info" : clientInfo,
@@ -270,13 +288,23 @@ class AnisetteProvider {
 		NSString *finishUrl = urls[@"midFinishProvisioning"];
 
 		if (start == nil || finishUrl == nil) {
-			throw HttpError("the lookup response had no provisioning URLs");
+			throw HttpError("the lookup response had no provisioning URLs (keys: " +
+			                std_string(keys_of(lookup)) + ")");
 		}
-		NSDictionary *started = request_plist(
-		    start, @{@"Header" : @{}, @"Request" : @{}}, headers)[@"Response"];
-		NSData *spim = started[@"spim"];
-		if (![spim isKindOfClass:[NSData class]]) {
-			throw HttpError("midStartProvisioning did not return spim");
+		NSDictionary *startReply = request_plist(
+		    start, @{@"Header" : @{}, @"Request" : @{}}, headers);
+		say("midStartProvisioning reply keys: %s", keys_of(startReply).UTF8String);
+		NSDictionary *started = startReply[@"Response"];
+		if (![started isKindOfClass:[NSDictionary class]]) {
+			throw HttpError("midStartProvisioning had no Response dictionary (keys: " +
+			                std_string(keys_of(startReply)) + ")");
+		}
+		NSData *spim = binary_field(started, @"spim");
+		if (spim == nil) {
+			NSString *status = [[started objectForKey:@"Status"] description];
+			throw HttpError("midStartProvisioning did not return spim (Response keys: " +
+			                std_string(keys_of(started)) + "; Status: " +
+			                std_string(status ?: @"(none)") + ")");
 		}
 		apple_auth::ProvisioningSession session(bytes_of(spim), hardware_,
 		                                        static_cast<std::uint32_t>([[NSDate date] timeIntervalSince1970]),
@@ -289,12 +317,14 @@ class AnisetteProvider {
 		                                                   initWithData:cpim
 		                                                       encoding:NSUTF8StringEncoding]}},
 		    headers)[@"Response"];
-		NSData *trust = finished[@"tk"];
-		NSData *ptm = finished[@"ptm"];
+		NSData *trust = binary_field(finished, @"tk");
+		NSData *ptm = binary_field(finished, @"ptm");
 		NSString *routing = finished[@"X-Apple-I-MD-RINFO"];
 
 		if (trust.length != 16 || ptm == nil || routing == nil) {
-			throw HttpError("midFinishProvisioning answered without tk/ptm/routing info");
+			throw HttpError("midFinishProvisioning answered without tk/ptm/routing info (Response keys: " +
+			                std_string(keys_of(finished)) + "; Status: " +
+			                std_string([[finished objectForKey:@"Status"] description] ?: @"(none)") + ")");
 		}
 		apple_auth::Block trustKey{};
 		[trust getBytes:trustKey.data() length:16];

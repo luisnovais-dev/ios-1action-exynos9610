@@ -1003,3 +1003,84 @@ Visto no aparelho (log troika/fp-20261229-2340/serial-raw.log):
 - return com o kernel corrigido: usb: ending the run: the loader will restart the phone e sem panic; fastboot devices voltou a mostrar o aparelho (slot b). Confirma que o panic era o 7736970 e que o cb3028e resolve.
 
 **O que estes dois boots provam e o que nao provam:** provam no aparelho que (i) o fpdec compilado/linkado para arm64-apple-ios16.5 roda, importa um .fpauth IPATFPA1 sintetico e descriptografa um IPA sintetico com plaintext_verified=true (motor MIT da iOSStore vendorizado); (ii) o store_identity persiste entre reboots e o inject_store.c injetado em appstored instala e chama os ganchos; (iii) os fail-fast de retorno v/I do 16.5 sao instalados; (iv) o return funciona com o kernel sem 7736970. Nao provam ainda: app real da App Store cifrado abrindo (nao ha engine/servico ligado ao fluxo de instalacao nem credencial real); leitura do identity.json pelo appstored (pendencia de dono/permissao acima); provisionamento Anisette com rede; login; P5/P6. Nada do .fpauth do M1 foi usado — so os vetores publicos sinteticos do motor.
+
+## Rodada de 2026-12-30 (madrugada): Anisette com rede, `fpdec` no loopback e `sapd`/Mescal (P3)
+
+### SIGSEGV do Anisette: causa e correção (fairplay-3)
+
+Os boots fairplay-1 e fairplay-2 tiveram 5 SIGSEGV em `amsaccountsd` e SIGSEGV/SIGABRT em `appstored` (o boot sem os
+dylibs, v24, tinha 0). Causa: `inject_anisette.mm` era compilado **sem `-fobjc-arc`**; o completion handler do
+`NSURLSession` guardava `NSData`/`NSError` em variáveis `__block` (em MRC não retidas) e, depois que o pool do handler
+esvaziava, `[transportError localizedDescription]` lia memória liberada. Reproduzido no host com o arquivo real em
+`core/tools/anisette-http-host-test.{sh,mm}`: sem ARC morre em `objc_msgSend` lendo o `NSError` (AddressSanitizer); com
+ARC devolve `HttpError("offline probe")`. Correção: `-fobjc-arc` na linha ANISETTE=1 do `build.sh` (o teste verifica a flag) e
+cabeçalhos alinhados ao cliente do `apple-auth`: `User-Agent: akd/1.0`, `X-Apple-Client-App-Name: akd`,
+`X-Apple-I-MD-LU` = Base64 do device id (perfil Mac).
+
+O `spim` do `midStartProvisioning` chega como **string Base64**, não `<data>`; o código passou a decodificar Base64
+(`spim`/`ptm`/`tk`, como o `binary_field` do apple-auth) e a logar as chaves do `Response` e o `Status`. Diagnóstico
+no aparelho: `midStartProvisioning reply keys: Header,Response`; `Response keys: Status,ptxid,spim`; `Status { ec = 0 }`.
+
+**fairplay-3** (kernel da wifi-bt com `cb3028e`, `d961c533…`; log privado): 0 SIGSEGV/SIGABRT no boot inteiro;
+`appstored` (PID 108) e `amsaccountsd` vivos; App Store aberta pelo toque (`rwtouch wait 110 tap 0.624 0.577`);
+Wi-Fi `joined (WPA2)`; Anisette: `provisioning: starting` → lookup e `midStartProvisioning` responderam (rede/TLS OK),
+a falha era `did not return spim` (o Base64 acima). `midFinishProvisioning`/perfil ainda não foi visto.
+
+### Identidade, `fpdec` e o loopback (`/v1/fairplay/verified`)
+
+`store_identity.c` agora faz `chown(501,501)` do diretório de estado e do `identity.json` quando roda como root
+(criação, `--ensure` existente e `--mark`), para o `appstored` (mobile) ler. Em fairplay-4 a identidade persistiu
+(guid `...1a73`, sem `identity created`) e `fpdec status` respondeu `authorization:true, can_decrypt:true`; os probes de
+loopback rodaram (o `POST /v1/fairplay/erase` respondeu `200` com `{"ok":true,"credentials_removed":0,
+"authorization_removed":true,"verified_cleared":true}`), mas a maioria dos JSON se perdeu na intercalação do console.
+Lição adotada: os comandos do `rc.jobs` escrevem em `/private/var/tmp/<arquivo>` com `>>` (redirecionamento do
+`init`) e o resultado é impresso depois com `fpdec-probe --show`; `fpdec-probe` ganhou `--show`, `--truncate` e `--out`.
+A leitura do `identity.json` pelo `appstored` (linha `device GUID asked: answered with the persistent store GUID`)
+ainda não apareceu em log capturado — fica para o próximo boot.
+
+### `sapd`/Mescal no 20F66: não existe `sapd`; o signer é nosso
+
+- **iOS 16.5 (20F66) não tem `sapd`**: 0 em `rootfs.slt`, 0 no cache dyld, 491 LaunchDaemons sem plist, 0 no root tree.
+  `CommerceKit` também não existe; `StoreKit` tem 0 seletores de Mescal/SAP; o FairPlay de contexto é `/usr/sbin/fairplayd.H2`
+  e `/usr/libexec/fairplaydeviceidentityd`. O Mescal/SAP mora no **AppleMediaServices**: `AMSMescal`, `AMSMescalSession`,
+  `AMSMescalFairPlay`, `AMSMescalAccountPrimeSession`, `NSMutableURLRequest(AppleMediaServices)
+  ams_addMescalHeaderWithType:bag:logKey:`, `AMSURLRequestEncoder setMescalType:`. `StoreServices` tem
+  `SSVFairPlaySAPSession`/`SSVFairPlaySAPContext` (usados por iTunesStore/Radio). Os encodings do 20F66 foram extraídos
+  do cache (`+[AMSMescal signatureFromData:type:bag:error:]` = `@48@0:8@16q24@32^@40`,
+  `-[AMSMescalSession signData:bag:error:]` = `@40@0:8@16@24^@32`, `-[AMSMescalFairPlay signData:error:]` = `@32@0:8@16^@24`,
+  `-[SSVFairPlaySAPSession signatureWithData:error:]` = `@32@0:8@16^@24`, etc.).
+- **Contrato público**: o `sapd` do OneiOS (Rust, MIT com partes GPL) e o `namisapd` do NamiOS (GPL-3.0; não copiado)
+  expõem `POST /sign` em `127.0.0.1:8099` (corpo cru → assinatura SAP-200 crua) e `GET /health`. O setup usa
+  `https://s.mzstatic.com/sap/setupCert.plist` e `https://fpinit.itunes.apple.com/v1/signSapSetup/legacy`; a assinatura é
+  `02 || nonce[16] || authenticator[16] || u32be(len) || blob` (blob 448/464 B → assinatura 485/501 B) e o header de loja é
+  `X-Apple-ActionSignature: base64(assinatura)`. O `sapd` assina e não descriptografa conteúdo.
+- **Vendor**: `core/userland/vendor/apple-auth` agora tem também `src/sap/**` do mesmo pin `98c862f` (MIT), exceto
+  `src/sap/certificate.cpp`; `core/userland/src/sap_certificate.cpp` é nosso (leitor DER, RSA público e=65537, verificação
+  da cadeia; aceita o marcador Apple `1.2.840.113635.100.6.12.2` crítico ou não; sem MbedTLS). `README.md` do vendor e
+  `SOURCES.md` atualizados.
+- **`core/userland/src/sapd.mm`** (`build.sh SAPD=1`): daemon loopback `127.0.0.1:8099`; `GET /health`, `GET /readyz`,
+  `GET /identity` (lê só `store_guid` do `identity.json`), `POST /sign` e `/v1/mescal-sign` (corpo cru → assinatura crua;
+  falha → 503 JSON), `POST /sap-reset`; 404/405/413; HTTP próprio + `NSURLSession` efêmera; TTL de 40 min; sem chave FairPlay.
+- **`core/userland/src/inject_mescal.mm`** (`build.sh MESCAL=1`): hooks nos 11 métodos 16.5 de `AMSMescal`, `AMSMescalSession`,
+  `AMSMescalFairPlay`, `SSVFairPlaySAPSession`, `SSVFairPlaySAPContext` que assinam via `sapd /sign` (cliente POSIX, sem
+  reentrar no AMS), com timeout curto e fail-closed (`nil` + `NSError`). Ainda não injetado no aparelho.
+
+### Provas de host (2026-12-30)
+
+| Teste | Resultado |
+|---|---|
+| `sh core/tools/anisette-http-host-test.sh` | ok: MRC morre em `objc_msgSend` (ASAN), ARC devolve `HttpError`; `build.sh` tem `-fobjc-arc`; arm64 compila |
+| `sh core/tools/sap-engine-host-test.sh` | ok: cadeia e marcador sintéticos, `rsa_public == pow(x,65537,n)`, `request` 354 B; cadeia adulterada e sem marcador rejeitadas |
+| `sh core/tools/sap-online-host-test.sh` | ok: certificado real 2385 B, `setup_request` 354 B, `setup_reply` 1428 B, `session_ready=1`, `signature` 501 B / blob 464 |
+| `sh core/tools/sapd-host-test.sh` | ok: `/health`, `/readyz` (503→200), `POST /sign` 501 B, `/sap-reset`, `/identity` 404, 404/405; setup SAP online |
+| `sh core/tools/inject-mescal-test.sh` | ok: 11 métodos respondem do sapd falso; fail-closed com o sapd parado |
+
+### Estado no aparelho do `sapd` (fairplay-5/6) e o que falta
+
+- fairplay-5 e fairplay-6 foram interrompidos por `return` de outra sessão antes do `--show`: a fairplay-6 chegou a
+  executar `sapd --port 8099 &`, `POST /sign /redwood/share/sap/hello.bin`, `/health`, `/readyz` e `/nope`; os resultados
+  ficaram em `/private/var/tmp/fp6.txt` e `/private/var/tmp/sapd.log` (persistem em `/private/var`). A fairplay-7 é uma
+  lista só de leitura (`--show`) desses dois arquivos; o resultado entra aqui quando o boot rodar.
+- **P3 continua parcial**: o signer SAP-200 existe, assina de verdade no host e está compilado para arm64; falta (i) o boot
+  que mostre `sapd` assinando no aparelho, (ii) o provisionamento Anisette completar (`midFinishProvisioning` → perfil) e
+  (iii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in, KBSYNC/compra). P0/P1/P4/P5/P6 sem mudança de estado.

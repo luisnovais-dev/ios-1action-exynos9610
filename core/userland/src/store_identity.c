@@ -80,12 +80,26 @@ static void identity_path(const char *state, char *out, size_t room)
     snprintf(out, room, "%s/%s", state, IDENTITY_FILE);
 }
 
+/* appstored (uid 501, mobile) reads identity.json through inject_store.c; the boot job that runs
+ * store_identity is root, so hand the directory and the file to mobile when we are root. The
+ * FairPlay engine's own files live below <state>/fairplay/ and stay owned by whoever runs fpdec. */
+static void hand_to_mobile(const char *path)
+{
+    if (geteuid() == 0) {
+        if (chown(path, 501, 501) != 0) {
+            fprintf(stderr, "store_identity: chown %s: %s\n", path, strerror(errno));
+        }
+    }
+}
+
 static int mkdir_private(const char *state)
 {
     if (mkdir(state, 0700) != 0) {
         if (errno != EEXIST) return -1;
     }
-    return chmod(state, 0700) == 0 ? 0 : -1;
+    if (chmod(state, 0700) != 0) return -1;
+    hand_to_mobile(state);
+    return 0;
 }
 
 static int write_identity(const char *state, bool force_refuse)
@@ -148,6 +162,7 @@ static int write_identity(const char *state, bool force_refuse)
         unlink(tmp);
         return 2;
     }
+    hand_to_mobile(path);
     printf("identity created in %s (guid ...%s)\n", state, guid + 8);
     return 0;
 }
@@ -258,6 +273,7 @@ static int mark_layer(const char *state, const char *layer)
         ssize_t w = write(fd, buf, strlen(buf));
         close(fd);
         chmod(path, 0600);
+        hand_to_mobile(path);
         if (w != (ssize_t)strlen(buf)) return 2;
     }
     printf("%s: provisioned\n", layer);
@@ -287,7 +303,11 @@ int main(int argc, char **argv)
         char path[512];
         identity_path(state, path, sizeof(path));
         if (access(path, F_OK) == 0) {
-            return 0;   /* already there: leave it as is */
+            /* already there: leave the contents, but make sure mobile can read what an older
+             * root-owned run left behind */
+            hand_to_mobile(state);
+            hand_to_mobile(path);
+            return 0;
         }
         return write_identity(state, false);
     }

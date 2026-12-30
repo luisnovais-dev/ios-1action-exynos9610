@@ -219,3 +219,23 @@ Requer APNs (P5) e mais investigação.
 JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já vendorizado),
 `vizPilot/kernel_motorola_exynos9610` (GPL-2.0, só leitura do driver de fábrica). Lista completa em
 [SOURCES.md](../../SOURCES.md) e em [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
+
+## Atualização de 2026-12-30 (madrugada): P3 — `sapd`/Mescal local, Anisette com rede
+
+- **Anisette**: a causa do SIGSEGV em `amsaccountsd`/`appstored` era o `inject_anisette.mm` compilado sem `-fobjc-arc`
+  (use-after-free do `NSError` no completion handler do `NSURLSession`); corrigido e confirmado no host
+  (`core/tools/anisette-http-host-test.sh`) e no aparelho (fairplay-3: 0 SIGSEGV/SIGABRT). O GSA passou a responder o
+  `lookup` e o `midStartProvisioning` (com `spim` em Base64, agora decodificado); o perfil (`midFinishProvisioning`) ainda
+  não foi visto. Cabeçalhos alinhados ao cliente do apple-auth (`User-Agent`, `X-Apple-Client-App-Name`, `X-Apple-I-MD-LU`).
+- **P3 signer**: o iOS 16.5 não tem `sapd`; o Mescal/SAP vive no `AppleMediaServices` (`AMSMescal*`, `SSVFairPlaySAP*`).
+  Foram vendorizados os `src/sap/**` do `apple-auth` (MIT, pin `98c862f`) com `sap_certificate.cpp` próprio (sem MbedTLS),
+  escrito o daemon `core/userland/src/sapd.mm` (`SAPD=1`, `127.0.0.1:8099`, `POST /sign` → SAP-200 cru, `/health`, `/readyz`,
+  `/identity`, `/sap-reset`) e os hooks `core/userland/src/inject_mescal.mm` (`MESCAL=1`, 11 métodos do 20F66 → `sapd`).
+- **Provas de host**: `sap-engine-host-test.sh` (cadeia sintética + RSA + request 354 B), `sap-online-host-test.sh`
+  (certificado real 2385 B, setup 1428 B, assinatura 501 B/blob 464), `sapd-host-test.sh` (rotas + sign online),
+  `inject-mescal-test.sh` (11 hooks + fail-closed). Nada disso é teste no aparelho.
+- **No aparelho**: fairplay-3/4 provaram Anisette alcançando a Apple sem crash, App Store aberta pelo toque, identidade
+  persistida e `fpdec`/loopback rodando; a fairplay-6 executou `sapd` e os probes mas foi interrompida antes de imprimir o
+  resultado; a fairplay-7 relê os arquivos persistidos. **P3 segue parcial** (falta o boot que prove `sapd` assinando no
+  aparelho, o perfil Anisette, e o login SRP/2FA/KBSYNC). P4: `fpdec` e `/v1/fairplay/verified` ainda sem os JSON de
+  `verified` capturados de forma limpa no console; o mecanismo está implementado e testado no host.

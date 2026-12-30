@@ -47,6 +47,13 @@
 #                      STORE_IDENTITY=1  builds store_identity (src/store_identity.c), which creates the
 #                                   persistent synthetic identity in /private/var/hakios-store/identity.json;
 #                                   the store hooks in inject_store.c read that file
+#                      SAPD=1       builds the local SAP-200/Mescal signer sapd (src/sapd.mm) over the
+#                                   vendored MIT apple-auth src/sap engine and this fork's
+#                                   sap_certificate.cpp (no MbedTLS) into root/bin/sapd; loopback only
+#                                   (127.0.0.1:8099), never started by init automatically
+#                      MESCAL=1     builds libhakios.mescal.dylib (src/inject_mescal.mm): the 16.5
+#                                   AMSMescal/SSVFairPlay hooks that send signatures to sapd /sign; list
+#                                   it in etc/inject.conf (appstored AppStore storekitd amsaccountsd akd)
 #                                   loading. devices/starlte/BLUETOOTH.md, "iOS"
 #                      EXTRA="..."  more programs for /redwood/bin (files on this machine): one-off
 #                                   diagnostics, which a file given as RC_JOBS can then run
@@ -430,6 +437,21 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		if [ -n "$STORE_IDENTITY" ]; then
 			xnu-clang -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -O1 -o obj/store_identity src/store_identity.c
 		fi
+		# the local SAP-200/Mescal signer (SAPD=1, src/sapd.mm) over the vendored MIT apple-auth
+		# src/sap engine and this fork's sap_certificate.cpp (no MbedTLS); loopback 127.0.0.1:8099
+		if [ -n "$SAPD" ]; then
+			VENDOR_AA=../vendor/apple-auth
+			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 -fobjc-arc \
+				-I$VENDOR_AA/include -I$VENDOR_AA/src -Isrc \
+				-framework Foundation -framework Security \
+				-o obj/sapd src/sapd.mm $VENDOR_AA/src/sap/session.cpp src/sap_certificate.cpp \
+				src/inject_anisette_crypto.cpp $(find $VENDOR_AA/src/adi -name '*.cpp' | sort)
+		fi
+		# the Mescal hooks (MESCAL=1, src/inject_mescal.mm): AMSMescal/SSVFairPlay -> sapd /sign
+		if [ -n "$MESCAL" ]; then
+			$DYN -fobjc-arc -framework Foundation -dynamiclib -install_name /redwood/lib/libhakios.mescal.dylib \
+				-o obj/libhakios.mescal.dylib src/inject_mescal.mm
+		fi
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
 		$DYN -framework CoreFoundation -framework IOKit -lsqlite3 -o obj/battery_test src/battery_test.c &&
 			{ ${LDID:-ldid} -Ssrc/battery_test.entitlements obj/battery_test 2>/dev/null ||
@@ -470,7 +492,10 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		# crypto backend in src/inject_anisette_crypto.cpp)
 		if [ -n "$ANISETTE" ]; then
 			VENDOR_ADI=../vendor/apple-auth
-			$DYN -std=c++20 -I$VENDOR_ADI/include -I$VENDOR_ADI/src -Isrc -dynamiclib \
+			# -fobjc-arc: request_plist()'s NSURLSession completion handler stores the response's NSData and NSError
+			# into __block variables that outlive the handler's autorelease pool; under MRC those were freed before
+			# the wait returned and amsaccountsd/appstored crashed with SIGSEGV right after "provisioning: starting".
+			$DYN -fobjc-arc -std=c++20 -I$VENDOR_ADI/include -I$VENDOR_ADI/src -Isrc -dynamiclib \
 				-install_name /redwood/lib/libhakios.anisette.dylib -framework Foundation -framework Security -lobjc \
 				-o obj/libhakios.anisette.dylib $(find $VENDOR_ADI/src -name '*.cpp' | sort) \
 				src/inject_anisette_crypto.cpp src/inject_anisette.mm
@@ -583,6 +608,8 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -f obj/poster_retry ] && cp obj/poster_retry root/bin/
 	[ -n "$FPDEC" ] && [ -f obj/fpdec ] && cp obj/fpdec root/bin/fpdec   # loopback-only helper, FPDEC=1
 	[ -n "$STORE_IDENTITY" ] && [ -f obj/store_identity ] && cp obj/store_identity root/bin/store_identity
+	[ -n "$SAPD" ] && [ -f obj/sapd ] && cp obj/sapd root/bin/sapd   # loopback-only Mescal/SAP signer, SAPD=1
+	[ -n "$MESCAL" ] && [ -f obj/libhakios.mescal.dylib ] && cp obj/libhakios.mescal.dylib root/lib/
 	[ -f obj/cow_test ] && cp obj/cow_test root/bin/
 	[ -f obj/cg_test ] && cp obj/cg_test root/bin/
 	[ -f obj/metal_dev ] && cp obj/metal_dev root/bin/

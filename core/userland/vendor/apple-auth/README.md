@@ -1,66 +1,112 @@
-# apple-auth (ADI module only)
+# apple-auth (ADI and SAP-200 engine)
 
-This directory vendors, **unmodified**, the ADI/GrandSlam-Anisette subset of
+This directory vendors, **unmodified**, two algorithm modules of
 [apple-auth/apple-auth](https://github.com/apple-auth/apple-auth), pinned at
-commit `98c862f7bebc8283a9b87f1578e703f0765dc81d` (2026-11-02), MIT license
-(`LICENSE`, kept as upstream). It is a clean-room, from-scratch reimplementation
-of Apple's ADI/CoreADI algorithm — "recovered protocol formulas and fixed
-algorithm parameters" per its own `THIRD_PARTY_NOTICES.md` — not Apple's code
-and not a copy of any specific device's identity or keys: the serial number,
-UDID and the random session entropy are supplied by the caller (see
-`docs/troika/FAIRPLAY-APPSTORE.md`, "On-device Anisette provider" for how this
-fork supplies them and why that stays inside the project's scope rules).
+commit `98c862f7bebc8283a9b87f1578e703f0765dc81d` (2026-11-02, v0.1.3), MIT
+license (`LICENSE`, kept as upstream):
+
+- the ADI/GrandSlam-Anisette core (`src/adi/**`, its data table
+  `src/data_mask.hpp`, and `include/apple_auth/core.hpp`): the part whose own
+  README describes as "the caller supplies HTTP and the clock"
+  (`ProvisioningSession`, `Profile`);
+- the SAP-200 engine (`src/sap/**` except `src/sap/certificate.cpp`), which
+  `SapSession` uses to sign store requests: "SAP 200. The caller supplies the
+  certificate and setup reply over HTTPS." Same pin, same MIT license.
+
+It is a clean-room, from-scratch reimplementation of Apple's ADI/CoreADI and
+SAP-200 algorithms — "recovered protocol formulas and fixed algorithm
+parameters" per its own `THIRD_PARTY_NOTICES.md` — not Apple's code and not a
+copy of any specific device's identity or keys: the serial number, UDID and
+the random session entropy are supplied by the caller (see
+`docs/troika/FAIRPLAY-APPSTORE.md` for how this fork supplies them and why that
+stays inside the project's scope rules).
 
 ## What is here, and what is not
 
-Only the ADI core (`src/adi/**`, its two data tables `src/data_mask.hpp` and
-`include/apple_auth/core.hpp`) is vendored: the part whose own README describes
-as "the caller supplies HTTP and the clock" (`ProvisioningSession`, `Profile`,
-`SapSession`). **Not vendored**: apple-auth's own HTTP client, GrandSlam login
-(password/SRP), Store/TestFlight/download modules, and its MbedTLS-based
-`src/crypto/*`. The crypto primitives these ADI files call (AES-128 single
-block, SHA-1/256, MD5, a CSPRNG) are reimplemented in this fork's own
-`core/userland/src/inject_anisette_crypto.cpp` on top of Darwin's own
-CommonCrypto — already present in the Darwin userland this port carries — so
-no MbedTLS build is needed. `include/apple_auth/export.h`, which apple-auth
-generates from CMake, is replaced here by this fork's own trivial empty-macro
-header (not vendored: it has no content of apple-auth's to vendor).
+Vendored from the pin above, with the upstream banner line added to each file:
 
-## Why ADI alone, and why this is still accurate work
+- `src/adi/**`, `src/data_mask.hpp`, `include/apple_auth/core.hpp`: ADI core;
+- `src/sap/session.cpp`, the `src/sap/*.hpp` headers and the `src/sap/data/**`
+  tables: SAP-200 session, setup request/reply decoding, session blob and
+  signing.
+
+**Not vendored**: apple-auth's own HTTP client, GrandSlam login (password/SRP),
+Store/TestFlight/download modules, its MbedTLS-based `src/crypto/*`, and
+upstream `src/sap/certificate.cpp` (which parses and verifies the SAP
+certificate chain and does the RSA public operation through MbedTLS). The two
+pieces that need cryptography are this fork's own:
+
+- `core/userland/src/inject_anisette_crypto.cpp`: AES-128, SHA-1/256, MD5 and a
+  CSPRNG over Darwin's CommonCrypto (already in the userland this port
+  carries), plus the `apple_auth::crypto::random/wipe/check` helper the
+  vendored code calls; `src/crypto/backend.hpp` here is the fork's own stub
+  (not upstream's MbedTLS one);
+- `core/userland/src/sap_certificate.cpp`: the fork's own DER reader, big-int
+  RSA public operation (`e = 65537`) and certificate-chain verification for the
+  two functions upstream's `certificate.cpp` exports. No MbedTLS, no X.509
+  library, no Apple code. It accepts the Apple marker extension both
+  non-critical and critical.
+
+`include/apple_auth/export.h`, which apple-auth generates from CMake, is
+replaced here by this fork's own trivial empty-macro header.
+
+## Why these modules, and why this is still accurate work
 
 Apple's gsa.apple.com accepts this library's provisioning handshake (its own
-README: "tested successfully with Apple's servers"); that is the step the
-troika is stuck on (`ADIProvisioningEnd failed. Error: -43004`, measured on
-other ports with their own bridges — see FAIRPLAY-APPSTORE.md). Reusing a
-correct, already-tested reimplementation of the formula is faster and more
-honest than re-deriving it from the troika's own failing attempts, and it
-keeps the fork's "reaproveitar inspirando-se, sem copiar" rule: this is the one
-module that is an actual algorithm (like a cipher), not a device's identity,
-so vendoring it verbatim with full attribution is the correct way to reuse it,
-the same way the fork already reuses Mesa or the XNU kernel source.
+README: "tested successfully with Apple's servers"), and its SAP-200 engine is
+the one the NamiOS project uses in `namisapd` (MIT apple-auth v0.1.3, no
+Unicorn and no Apple binary). Reusing a correct, already-tested
+reimplementation of the formulas is faster and more honest than re-deriving
+them from the troika's own failing attempts, and it keeps the fork's
+"reaproveitar inspirando-se, sem copiar" rule: these are algorithms (like a
+cipher), not a device's identity, so vendoring them with full attribution is
+the correct way to reuse them, the same way the fork already reuses Mesa or
+the XNU kernel source.
 
 ## Now used by
 
-`core/userland/src/inject_anisette.mm` (build.sh `ANISETTE=1`): hooks
-AuthKit's `AKAnisetteProvisioningController` inside `appstored`, `AppStore`,
-`accountsd`, `amsaccountsd` and `akd`, drives a `ProvisioningSession`/`Profile`
-from this module with its own `NSURLSession` HTTPS calls to `gsa.apple.com`,
-and answers in-process instead of going over XPC to the real `akd`/`adid`.
-Cross-compiles for arm64-apple-ios16.5 (`core/tools/anisette-adi-host-test.sh`
-checks the host build; the arm64 one is checked by hand with the same
-command, `-target arm64-apple-ios16.5 -isysroot <iPhoneOS16.5.sdk>`, no
-separate script yet).
+- `core/userland/src/inject_anisette.mm` (build.sh `ANISETTE=1`): hooks
+  AuthKit's `AKAnisetteProvisioningController` inside `appstored`, `AppStore`,
+  `accountsd`, `amsaccountsd` and `akd`, drives a `ProvisioningSession`/`Profile`
+  from the ADI module with its own `NSURLSession` HTTPS calls to `gsa.apple.com`,
+  and answers in-process instead of going over XPC to the real `akd`/`adid`.
+- `core/userland/src/sapd.mm` (build.sh `SAPD=1`): the local 127.0.0.1:8099
+  signer. It fetches the public SAP setup certificate
+  (`https://s.mzstatic.com/sap/setupCert.plist`), runs `SapSession(certificate,
+  SapPlatform::macos)` through `https://fpinit.itunes.apple.com/v1/signSapSetup/legacy`
+  and signs posted bodies; the certificate chain and RSA are this fork's
+  `sap_certificate.cpp`.
+- `core/userland/src/inject_mescal.mm` (build.sh `MESCAL=1`): hooks the iOS
+  16.5 `AMSMescal`/`AMSMescalSession`/`AMSMescalFairPlay` and
+  `SSVFairPlaySAPSession`/`SSVFairPlaySAPContext` signature methods to call
+  `sapd /sign`, fail-closed with a short timeout.
+
+## Proven so far
+
+- **Host, offline**: `core/tools/sap-engine-host-test.sh` — synthetic RSA-2048
+  chain with Apple's marker extension (openssl, generated per run), chain and
+  marker checks, `rsa_public()` equal to Python's `pow(x, 65537, n)`,
+  `SapSession::request()` = 354 bytes; tampered chain and missing marker
+  rejected.
+- **Host, online**: `core/tools/sap-online-host-test.sh` — real public
+  certificate (2385-byte container), real setup reply (1428 bytes), session
+  ready, `sign()` = 501 bytes with the 464-byte blob and valid framing.
+  `core/tools/sapd-host-test.sh` runs the same through the daemon's HTTP
+  routes (`/health`, `/readyz`, `POST /sign`, `/sap-reset`, 404/405).
+- **Device**: `sapd` arm64 builds and is in the fairplay-6 test image; its
+  device result is recorded in `docs/troika/FAIRPLAY-APPSTORE.md` (the run was
+  cut short before printing its log; the result is recovered on the next boot).
 
 ## Not done yet
 
-- **No request has reached `gsa.apple.com`.** The provisioning sequence
-  (`inject_anisette.mm`) is written and compiles for arm64-apple-ios, but has
-  not run inside a booted process, on the troika or anywhere else.
-- No on-disk cache of the provisioned `Profile`: a process restart
-  provisions again. `apple-auth`'s own `Profile::export_file`/`import_file`
-  (vendored, unused so far) would cover this.
-- Login itself (SRP/GrandSlam password exchange) is not touched: Apple's own
-  AuthKit, already in the Darwin userland this fork carries, does that part
-  once Anisette answers at all, which is the one thing this module and hook
-  are for (docs/troika/FAIRPLAY-APPSTORE.md, "O que falta para chegar no
-  resultado do iAuth").
+- **Anisette provisioning has not completed**: on the device the GSA lookup
+  and `midStartProvisioning` now answer with the network up (fairplay-3), and
+  `spim`/ptm/tk are accepted as Base64 strings (apple-auth's own `binary_field`
+  does that); the next device run must show `midFinishProvisioning` and a
+  profile. Anisette headers have not yet gone out with a working profile.
+- No on-disk cache of the provisioned `Profile`: a process restart provisions
+  again. `Profile::export_file`/`import_file` (vendored, unused) would cover it.
+- **Login itself has not run**: SRP/GrandSlam password exchange, 2FA, APNs and
+  the 16.5 sign-in hooks beyond the Mescal signature are still open
+  (`docs/troika/FAIRPLAY-FASES.md`, P3). `sapd` signs and does not decrypt
+  content; KBSYNC (buyProduct) is not vendored yet.
