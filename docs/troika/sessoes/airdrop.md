@@ -186,6 +186,13 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   responder a esses pedidos e sustentar a interface `awdl0` (AirLink). O plist stock fica em
   `/System/Library/LaunchDaemons/com.apple.wifip2pd.plist` no system image; o `mkjobs.py` o deixava de fora porque
   `wifi` está no `DENY` (opt-in `WIFIP2PD=1` no `build.sh`).
+- **O que falta no kernel para o `wifip2pd`:** o binário importa `Apple80211Open`, `Apple80211BindToInterfaceWithService`,
+  `Apple80211RawGet/Set`, `Apple80211RawP2PEventMonitoringInit` e `IOServiceOpen`. No troika, `hakios.wlan.cpp` publica
+  o controlador `IO80211Controller` e o `en0` com `IO80211InterfaceRole = "Infrastructure"`, mas o
+  `HakiosWLAN::newUserClient` devolve `kIOReturnUnsupported`; não há serviço `AirLink` nem user client do anel de
+  eventos. Em `hakios.apple80211.c`, `VIRTUAL_IF_CREATE`/`VIRTUAL_IF_DELETE` (94/95) só aparecem na tabela de nomes e
+  caem em `EOPNOTSUPP`. O hyper resolve isso com `drivers/iokit/BoardAWDL.cpp` (serviço `AirLink`, selectors 0–7 e
+  anel de 64 KiB) e `drivers/board/awdl_apple80211.c`; é o próximo grande bloco para o AWDL.
 - **Experimentos mínimos (quando Wi-Fi/Bluetooth estiverem validados):** (a) emitir `MLME_REGISTER_ACTION_FRAME_REQ`
   (vendor-specific) e `MLME_SEND_FRAME_REQ` de um action AWDL no canal 44 e ver `CFM`, `FRAME_TRANSMISSION_IND` e se um
   monitor/segundo aparelho recebe; (b) testar VIF monitor em 5220 MHz e se entrega action/data frames, RSSI e algum
