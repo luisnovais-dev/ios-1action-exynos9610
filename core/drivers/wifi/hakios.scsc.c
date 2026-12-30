@@ -3394,8 +3394,12 @@ bt_host_command(const uint8_t *cmd, unsigned length)
 	}
 	if (bt_reply_pending) { return ENOBUFS; }
 	/*
-	 * Broadcom/Apple vendor commands (OGF 0x3f) and the LE transmit-power read
-	 * (0x2007, 0 dBm) are answered here and never sent to the SCSC firmware.
+	 * Broadcom/Apple vendor commands (OGF 0x3f), the LE transmit-power read
+	 * (0x2007, 0 dBm) and the LE periodic-advertiser list size (0x204a, 16) are
+	 * answered here and never sent to the SCSC firmware. The 0x204a answer
+	 * follows hyper's BT_Q_LEGACY_LE quirk: after the one extended-advertising
+	 * command of the initialisation, a controller may refuse legacy LE scanning
+	 * (Core 5.x, Vol 4 E 3.1.1).
 	 * The firmware does not implement most of them (it returns Unknown Command
 	 * or Command Disallowed, and iOS's bcm_vsc.c parsers abort or time out; its
 	 * HCI initialisation also restarts bluetoothd when 0x2007 fails). The
@@ -3406,12 +3410,15 @@ bt_host_command(const uint8_t *cmd, unsigned length)
 	 * OnePlus Nord 2 port of iOS (APSL 2.0), the iOS 16.5 port on popsicle and
 	 * data-a-live; see docs/troika/REFERENCIAS.md.
 	 */
-	if (opcode == 0x2007 || (opcode >> 10) == 0x3f) {
+	if (opcode == 0x2007 || opcode == 0x204a || (opcode >> 10) == 0x3f) {
 		unsigned data = 9;
 		unsigned first = length >= 4 ? cmd[3] : 0;
 		if (opcode == 0x2007) {
 			data = 1;
 			first = 0;                       /* advertising TX power: 0 dBm */
+		} else if (opcode == 0x204a) {           /* keep legacy LE scanning allowed */
+			data = 1;
+			first = 0x10;                    /* 16 entries */
 		} else if (opcode == 0xfd1b) {           /* calibration */
 			data = 64;
 			first = 0x51;
@@ -3678,7 +3685,7 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
 			}
 			if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b ||
-			    opcode == 0x2007 || (opcode >> 10) == 0x3f) {
+			    opcode == 0x2007 || opcode == 0x204a || (opcode >> 10) == 0x3f) {
 				error = bt_host_command(bt_fragment + 1, bt_used - 1);
 			} else if (!bt_hci_send(bt_protocol, bt_mbox, bt_fragment + 1, bt_used - 1)) {
 				error = ENOBUFS;
