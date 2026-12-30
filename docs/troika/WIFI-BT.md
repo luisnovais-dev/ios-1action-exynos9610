@@ -495,8 +495,9 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
   reiniciar quando falha e responde localmente tanto ele (0 dBm) quanto todos os vendor commands OGF `0x3f` com
   os dados que os parsers leem; a **bt4** faz o mesmo no nosso bridge. Falta testar no aparelho: ver se o
   `bluetoothd` fica vivo, se `0x200b` ainda dá `status 0xc` e então abrir Ajustes → Bluetooth (busca/pareamento).
-  O `bt1` (root) mostrou que `bluetoothd` como root também dispara o `ASSERT` do Skywalk em `nexus.c:1453`
-  (`nxctl_cred` compartilhada com `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
+  Se o `0x200b` persistir com 300/30, há `bt4-scan60-btonly`/`bt4-scan60` com o 60/30 do probe (risco de
+  `0x2a81`, como no A50). O `bt1` (root) mostrou que `bluetoothd` como root também dispara o `ASSERT` do Skywalk
+  em `nexus.c:1453` (`nxctl_cred` compartilhada com `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
   Créditos em [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 - Pedidos `apple80211` ainda recusados no `bt2` (antes da v22): `386` (4000 bytes, repetido a cada ~5 s), `5`
   POWERSAVE, `6` PROTMODE, `8` RATE, `18` INT_MIT, `57` MCS, `346`, `387`, `423` e `sets 422`; `51` antes de o
@@ -633,11 +634,18 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   - `bt_reply` cresceu de 8 para 256 bytes; o forjamento antigo de `0xfce2`/`0xfd1b` saiu (esses comandos não
     vão mais ao firmware). `0x204a`, `0x200b` e `0x200c` continuam indo ao firmware (`0x204a` respondeu status 0
     na bt2).
+  - boot-arg diagnóstico `bt_scan_60=1` (padrão 0): reescreve o `0x200b` para 60/30 ms, os mesmos parâmetros do
+    `bt_ble_probe`; o histórico do A50 (`45fe7a5`) lembra que 300 ms fazia o controlador recusar o `0x200c` com
+    `0x12`, mas que 60/30 tomava metade do tempo de antena e o firmware falhava com `0x2a81`. Por isso o padrão
+    segue 300/30 e o 60/30 é só diagnóstico, a usar se a bt4 ainda falhar no `0x200b` (preferir primeiro
+    `bt4-scan60-btonly`, sem estação Wi-Fi).
 - **Imagens locais** (root `root-wifi-v8-bt3.apfs` com `OS_ACTIVITY_DT_MODE=YES`, kernel novo e boot-args da v24
   trocando `scsc=6 wifi=1` por `scsc=8 wifi=1`):
-  - `xnu-troika-wifi-bt4.img` — SHA-256 `da444b90…` — normal;
-  - `xnu-troika-wifi-bt4-noscan.img` — SHA-256 `bae0dfef…` — com `bt_probe_scan=0`;
-  - `xnu-troika-wifi-bt4-btonly.img` — SHA-256 `22e792fa…` — com `scsc_bt_only=1`.
+  - `xnu-troika-wifi-bt4.img` — SHA-256 `b1e7c120…` — normal;
+  - `xnu-troika-wifi-bt4-noscan.img` — SHA-256 `26336ead…` — com `bt_probe_scan=0`;
+  - `xnu-troika-wifi-bt4-btonly.img` — SHA-256 `d79ec21e…` — com `scsc_bt_only=1`;
+  - `xnu-troika-wifi-bt4-scan60.img` — SHA-256 `16fd4f7e…` — com `bt_scan_60=1` (Wi-Fi ligado);
+  - `xnu-troika-wifi-bt4-scan60-btonly.img` — SHA-256 `4834b1dc…` — com `bt_scan_60=1 scsc_bt_only=1`.
 - **Verificação offline dos quadros sintéticos** (modelo em Python do mesmo cálculo; o kernel só compila):
   `0x2007` → `04 0e 05 01 07 20 00 00` (8 bytes); `0xfd1b` → 71 bytes com `... 1b fd 00 51`; `0xfce2` sub
   `0x15`/`0x36` → 23 bytes, sub `0x0d` → 16 bytes; `0xfe3b`/`0xfe47` → 247 bytes; `0xfce9` sub `0x24` → 16
@@ -645,5 +653,8 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
 - **Como interpretar o próximo teste:** esperar que o `bluetoothd` passe do ponto em que a bt2 saía por causa do
   `0x2007`; no log, os comandos agora devem aparecer como `scsc-bt: local HCI 0x... status 0 data ...` e não
   mais como `iOS RX ... status 0x1`/`0xc` do firmware. Se o daemon ficar vivo, ver se `0x200b` ainda recebe
-  `status 0xc` e ler o log verboso para a próxima recusa; se ainda falhar, comparar com `bt4-noscan` e
-  `bt4-btonly` (mesma lógica da bt3). Só compila; nada testado no aparelho.
+  `status 0xc` e ler o log verboso para a próxima recusa. Se ainda falhar no `0x200b`, comparar primeiro com
+  `bt4-noscan` e `bt4-btonly` (mesma lógica da bt3) e, se o `0x200b` continuar recusado com 300/30, testar
+  `bt4-scan60-btonly` (60/30 sem Wi-Fi) e só depois `bt4-scan60` (60/30 com Wi-Fi), observando se aparece o
+  `0x2a81`; se o daemon morrer mesmo com os comandos locais respondidos, o log `OS_ACTIVITY_DT_MODE=YES` deve
+  dizer qual falha o leva ao `exit(1)`. Só compila; nada testado no aparelho.

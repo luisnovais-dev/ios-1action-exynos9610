@@ -59,10 +59,13 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
   `0x2007` (Command Complete, status 0, 0 dBm: o `bluetoothd` reinicia quando falha) e todos os vendor commands
   OGF `0x3f` com os dados que os parsers leem (`0xfd1b` 64 bytes/first `0x51`; `0xfce2` 16 para sub `0x15`/`0x36`,
   senão 9; `0xfe3b`/`0xfe47` 240 bytes; demais 9 bytes com first = 1º parâmetro). `bt_reply` foi de 8 para 256
-  bytes e o forjamento antigo de `0xfce2`/`0xfd1b` saiu. Imagens `xnu-troika-wifi-bt4.img` (SHA-256
-  `da444b90…`, normal), `xnu-troika-wifi-bt4-noscan.img` (`bae0dfef…`) e `xnu-troika-wifi-bt4-btonly.img`
-  (`22e792fa…`), com `root-wifi-v8-bt3.apfs`. Créditos e agradecimentos em
-  [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+  bytes e o forjamento antigo de `0xfce2`/`0xfd1b` saiu. O boot-arg diagnóstico `bt_scan_60=1` (padrão 0)
+  reescreve o `0x200b` para 60/30 ms, como o probe e como a primeira versão do A50 (`45fe7a5`), que depois
+  voltou a 300/30 porque 60/30 tomava metade da antena e o firmware falhava com `0x2a81`. Imagens
+  `xnu-troika-wifi-bt4.img` (SHA-256 `b1e7c120…`, normal), `xnu-troika-wifi-bt4-noscan.img` (`26336ead…`),
+  `xnu-troika-wifi-bt4-btonly.img` (`d79ec21e…`), `xnu-troika-wifi-bt4-scan60.img` (`16fd4f7e…`) e
+  `xnu-troika-wifi-bt4-scan60-btonly.img` (`4834b1dc…`), com `root-wifi-v8-bt3.apfs`. Créditos e
+  agradecimentos em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 
 ### Roteiro quando o aparelho estiver livre
 
@@ -104,10 +107,11 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
 **bt4 (2026-12-29, só compila):** o `ios-hyper` (`drivers/board/bt_hci.h`/`bt_host.c`) mostrou que o `0x2007` faz o
 `bluetoothd` reiniciar quando falha e que os vendor commands OGF `0x3f` precisam ser respondidos localmente com o
 que os parsers leem. A bt4 faz isso em `bt_host_command()` e mantém as sondas `bt_probe_scan=0`/`scsc_bt_only=1`.
-Imagens: `xnu-troika-wifi-bt4.img` (SHA-256 `da444b90…`, normal), `xnu-troika-wifi-bt4-noscan.img`
-(`bae0dfef…`) e `xnu-troika-wifi-bt4-btonly.img` (`22e792fa…`), com `root-wifi-v8-bt3.apfs`
-(`OS_ACTIVITY_DT_MODE=YES` no `bluetoothd`). As bt3 (`2d87497a…`/`b92b1b26…`) ficam como controle sem as
-respostas locais. Créditos e agradecimentos em
+Imagens: `xnu-troika-wifi-bt4.img` (SHA-256 `b1e7c120…`, normal), `xnu-troika-wifi-bt4-noscan.img`
+(`26336ead…`), `xnu-troika-wifi-bt4-btonly.img` (`d79ec21e…`), `xnu-troika-wifi-bt4-scan60.img`
+(`16fd4f7e…`, com `bt_scan_60=1`) e `xnu-troika-wifi-bt4-scan60-btonly.img` (`4834b1dc…`, com
+`bt_scan_60=1 scsc_bt_only=1`), com `root-wifi-v8-bt3.apfs` (`OS_ACTIVITY_DT_MODE=YES` no `bluetoothd`). As
+bt3 (`2d87497a…`/`b92b1b26…`) ficam como controle sem as respostas locais. Créditos e agradecimentos em
 [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29): `ios-hyper`, port MediaTek do HakiOS e
 OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e `superboyyy/hakios-arm64e-dada`.
 
@@ -115,9 +119,9 @@ OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e `superboyyy/hakio
    ausência de `iOS RX ... 0x2007 status 0xc`/vendors `status 0x1`; ver se o `bluetoothd` permanece vivo e se o
    `0x200b` ainda recebe `status 0xc` (ler o log verboso `OS_ACTIVITY_DT_MODE=YES` para a próxima recusa).
 2. Se o `0x200b` continuar falhando, usar `bt4-noscan` e `bt4-btonly` para separar scan do probe ×
-   coexistência/Wi-Fi; comparar os parâmetros (`interval 0x300`/`window 0x30`, endereço público, filtro) com o
-   `bt_ble_probe` do kernel e com o caminho do A50 (`a4aa077`/`45fe7a5`), e só então considerar responder
-   `0x200b` localmente (não fazer isso antes de saber se o scan real é necessário para busca/pareamento).
+   coexistência/Wi-Fi; se a recusa persistir com 300/30, testar `bt4-scan60-btonly` (60/30 sem Wi-Fi) e depois
+   `bt4-scan60` (com Wi-Fi), observando se surge o `0x2a81`; só então considerar responder `0x200b` localmente
+   (não fazer isso antes de saber se o scan real é necessário para busca/pareamento).
 3. Com o `bluetoothd` estável, abrir Ajustes → Bluetooth, testar busca e pareamento; depois avaliar áudio e
    coexistência com Wi-Fi.
 
