@@ -146,7 +146,8 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   rastreio `HCI air` não estava ativo; a bt14 (kernel recompilado + `wifip2pd` verboso) é o próximo teste. O
   `wifianalyticsd` apareceu como `failed lookup` 3 vezes (não deve impedir o LE, mas fica anotado). Como reserva, a bt15 (`xnu-troika-wifi-bt15.img`, SHA-256
   `5f07e5b9…`) é a bt14 com `OS_ACTIVITY_DT_MODE`/`OS_ACTIVITY_ENABLE_DYNAMIC` também no `sharingd`; local, ainda
-  não testada.
+  não testada. Trecho anonimizado em
+  [../logs/2026-12-30-bluetooth-bt13-ios.log](../logs/2026-12-30-bluetooth-bt13-ios.log).
 
 - **Advertising legado no controller (bt13):** no boot o `bluetoothd` registra `BT chip support for BT Spec
   advertisingsets : disabled`, `support for BT 5.0 advertising sets is disabled` e `Extended Advertising is disabled`;

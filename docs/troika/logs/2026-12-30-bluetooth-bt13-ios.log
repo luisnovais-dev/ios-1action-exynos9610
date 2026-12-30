@@ -1,0 +1,24 @@
+# 2026-12-30 03:59-04:01: xnu-troika-wifi-bt13.img (SHA-256 0f0d7d70...), root root-wifi-bt4.apfs.
+# Teste no aparelho: AirDrop -> Everyone for 10 Minutes selecionado (capturas privadas); wifip2pd spawna e sai com exit(1).
+# A bt13 usou o hakios-kernel antigo (01:56), sem o rastreio HCI air; trecho anonimizado (MACs, SSIDs e nomes removidos).
+
+scsc-bt: AirDrop LE hooks enabled (bt_airdrop=2, 0xfe29 -> 0x200c, legacy adv)
+
+# Controlador sem extended advertising; a pilha usa instancias legadas.
+2026-12-30 03:00:39.945075-0300 bluetoothd[177:1711] [Server.Core] BT chip support for BT Spec advertisingsets : disabled
+2026-12-30 03:00:39.945200-0300 bluetoothd[177:1711] [Server.Core] support for BT 5.0 advertising sets is disabled
+2026-12-30 03:00:39.945287-0300 bluetoothd[177:1711] [Server.Core] BT chip support for extended advertisingsets : disabled
+2026-12-30 03:00:39.945390-0300 bluetoothd[177:1711] [Server.Core] support for Extended Advertising is disabled
+2026-12-30 03:00:40.939040-0300 bluetoothd[177:1750] [Server.LE.Advertise] Stack supports 4 advertising instances
+2026-12-30 03:00:40.939673-0300 bluetoothd[177:1750] [Server.LE.Advertise] background advertising sessions:AppleMFG:0 Extended:0
+
+# Job wifip2pd presente: spawna via XPC e sai com exit(1); o launchd reexecuta a cada 10 s.
+com.apple.xpc.launchd|2026-12-30 04:00:39.505177 (user/501/com.apple.wifip2pd) <Notice>: service state: spawning
+com.apple.xpc.launchd|2026-12-30 04:00:39.543161 (user/501/com.apple.wifip2pd [217]) <Notice>: service state: running
+com.apple.xpc.launchd|2026-12-30 04:00:39.543300 (user/501/com.apple.wifip2pd [217]) <Notice>: Successfully spawned wifip2pd[217] because ipc (mach)
+com.apple.xpc.launchd|2026-12-30 04:00:39.653395 (user/501/com.apple.wifip2pd [217]) <Notice>: exited due to exit(1)
+com.apple.xpc.launchd|2026-12-30 04:00:39.653678 (user/501/com.apple.wifip2pd) <Notice>: Service only ran for 0 seconds. Pushing respawn out by 10 seconds.
+
+# sharingd abre sessao de scan LE (UUID do AirDrop); depois do toque em Everyone nao houve StartAdvertising/AppleMFG > 0.
+2026-12-30 04:00:45.667136-0300 bluetoothd[177:2688] [Server.XPC] Sending 'state updated' event with state "On" to session "com.apple.sharingd-central-82-38"
+2026-12-30 04:00:45.670562-0300 bluetoothd[177:2688] [Server.LE.Scan] Received 'start Unspecified scan' request  , without duplicates, duration:unlimited, UUID [ 9AA4730F-B25C-4CC3-B821-C931559FC196 ] on 1M PHY scan timing 30/300
