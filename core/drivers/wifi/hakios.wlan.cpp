@@ -37,6 +37,9 @@
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IOService.h>
 #include <IOKit/IOUserClient.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
+#include <libkern/libkern.h>
+#include <sys/errno.h>
 
 #ifndef kIOMessageServicePropertyChange
 #define kIOMessageServicePropertyChange  ((unsigned)0xe00001d0) /* iokit_common_msg(0x1d0) */
@@ -251,4 +254,208 @@ HakiosWLANStart(const char * interface, const uint8_t * address)
 		wlan->release();
 	}
 	controller->release();
+}
+
+/* ---- AirDrop/AWDL stub (boot-arg awdl_stub=1): AirLink service and its user client ---- */
+
+#define HAKIOS_AWDL_RING_SIZE   (64 * 1024)
+
+class HakiosAWDLUserClient : public IOUserClient
+{
+	OSDeclareDefaultStructors(HakiosAWDLUserClient);
+
+public:
+	virtual bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
+	virtual void free() APPLE_KEXT_OVERRIDE;
+	virtual IOReturn clientClose() APPLE_KEXT_OVERRIDE;
+	virtual IOReturn clientMemoryForType(UInt32 type, IOOptionBits *options, IOMemoryDescriptor **memory) APPLE_KEXT_OVERRIDE;
+	virtual IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *arguments,
+	    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference) APPLE_KEXT_OVERRIDE;
+
+private:
+	IOBufferMemoryDescriptor *fRing, *fState;
+};
+
+OSDefineMetaClassAndStructors(HakiosAWDLUserClient, IOUserClient);
+
+bool
+HakiosAWDLUserClient::start(IOService *provider)
+{
+	const IOOptionBits options = (IOOptionBits)kIODirectionInOut | (IOOptionBits)kIOMemoryKernelUserShared;
+
+	if (!IOUserClient::start(provider)) {
+		return false;
+	}
+	fRing = IOBufferMemoryDescriptor::withOptions(options, HAKIOS_AWDL_RING_SIZE, PAGE_SIZE);
+	fState = IOBufferMemoryDescriptor::withOptions(options, PAGE_SIZE, PAGE_SIZE);
+	if (fRing == NULL || fState == NULL) {
+		OSSafeReleaseNULL(fRing);
+		OSSafeReleaseNULL(fState);
+		stop(provider);
+		return false;
+	}
+	bzero(fState->getBytesNoCopy(), PAGE_SIZE);
+	return true;
+}
+
+void
+HakiosAWDLUserClient::free()
+{
+	OSSafeReleaseNULL(fRing);
+	OSSafeReleaseNULL(fState);
+	IOUserClient::free();
+}
+
+IOReturn
+HakiosAWDLUserClient::clientClose()
+{
+	terminate();
+	return kIOReturnSuccess;
+}
+
+IOReturn
+HakiosAWDLUserClient::clientMemoryForType(UInt32 type, IOOptionBits *options, IOMemoryDescriptor **memory)
+{
+	IOBufferMemoryDescriptor *md = type == 1 ? fRing : type == 2 ? fState : NULL;
+
+	if (md == NULL) {
+		return kIOReturnBadArgument;
+	}
+	md->retain();
+	*memory = md;
+	*options = type == 1 ? kIOMapReadOnly : 0;
+	return kIOReturnSuccess;
+}
+
+IOReturn
+HakiosAWDLUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *arguments,
+    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
+{
+	static unsigned said;
+
+	if (said++ < 24) {
+		IOLog("HakiosAWDL: selector %u\n", selector);
+	}
+	switch (selector) {
+	case 0:                                 /* Apple80211 get passthrough: not implemented in the stub */
+		return kIOReturnUnsupported;
+	case 1:
+	case 5:
+	case 7:                                 /* use user client? / events? / DriverKit? */
+		if (arguments->structureOutput == NULL || arguments->structureOutputSize < 1) {
+			return kIOReturnBadArgument;
+		}
+		*(uint8_t *)arguments->structureOutput = (uint8_t)(selector == 5);
+		arguments->structureOutputSize = 1;
+		return kIOReturnSuccess;
+	case 3:
+	case 4:                                 /* start/stop watching the event ring: no events yet */
+		return kIOReturnSuccess;
+	case 2:                                 /* async wake-up reference: accepted, never fired in the stub */
+		return kIOReturnSuccess;
+	default:
+		return kIOReturnUnsupported;
+	}
+}
+
+class HakiosAWDLInterface : public IOService
+{
+	OSDeclareDefaultStructors(HakiosAWDLInterface);
+
+public:
+	virtual IOReturn newUserClient(task_t task, void *security, UInt32 type, OSDictionary *properties,
+	    IOUserClient **handler) APPLE_KEXT_OVERRIDE;
+};
+
+OSDefineMetaClassAndStructors(HakiosAWDLInterface, IOService);
+
+IOReturn
+HakiosAWDLInterface::newUserClient(task_t task, void *security, UInt32 type, OSDictionary *properties,
+    IOUserClient **handler)
+{
+	HakiosAWDLUserClient *client;
+
+	if (type != 0) {
+		return kIOReturnBadArgument;
+	}
+	client = OSTypeAlloc(HakiosAWDLUserClient);
+	if (client == NULL || !client->initWithTask(task, security, type, properties)) {
+		OSSafeReleaseNULL(client);
+		return kIOReturnNoMemory;
+	}
+	if (!client->attach(this)) {
+		client->release();
+		return kIOReturnError;
+	}
+	if (!client->start(this)) {
+		client->detach(this);
+		client->release();
+		return kIOReturnError;
+	}
+	*handler = client;
+	IOLog("HakiosAWDL: user client opened\n");
+	return kIOReturnSuccess;
+}
+
+static HakiosAWDLInterface *g_awdl;
+
+extern "C" int
+HakiosAWDLStart(const char *name, const uint8_t *mac)
+{
+	IOService *platform = IOService::getPlatform();
+	HakiosAWDLInterface *s;
+	OSNumber *n;
+	OSData *m;
+	const char *ifname = name != NULL ? name : "awdl0";
+
+	if (g_awdl != NULL) {
+		return 0;
+	}
+	s = OSTypeAlloc(HakiosAWDLInterface);
+	if (s == NULL || platform == NULL || !s->init()) {
+		OSSafeReleaseNULL(s);
+		return ENOMEM;
+	}
+	s->setName(ifname);
+	s->setProperty("IOInterfaceName", ifname);
+	s->setProperty("BSD Name", ifname);
+	s->setProperty("IOInterfaceNamePrefix", "awdl");
+	s->setProperty("IO80211InterfaceRole", "AirLink");
+	s->setProperty("IO80211VirtualInterfaceRole", "AirLink");
+	s->setProperty("NativeSandboxGrantProcess", "wifip2pd,wifid");
+	if ((n = OSNumber::withNumber(0ULL, 32)) != NULL) {
+		s->setProperty("IOInterfaceUnit", n);
+		n->release();
+	}
+	if ((n = OSNumber::withNumber(6ULL, 32)) != NULL) {
+		s->setProperty("IOInterfaceType", n);
+		n->release();
+	}
+	if (mac != NULL && (m = OSData::withBytes(mac, 6)) != NULL) {
+		s->setProperty("IOMACAddress", m);
+		m->release();
+	}
+	if (!s->attach(platform)) {
+		s->release();
+		return ENODEV;
+	}
+	if (!s->start(platform)) {
+		s->detach(platform);
+		s->release();
+		return ENODEV;
+	}
+	s->registerService();
+	g_awdl = s;
+	IOLog("HakiosAWDL: %s published (AirLink stub)\n", ifname);
+	return 0;
+}
+
+extern "C" void
+HakiosAWDLStop(void)
+{
+	if (g_awdl != NULL) {
+		g_awdl->terminate();
+		OSSafeReleaseNULL(g_awdl);
+		IOLog("HakiosAWDL: AirLink stub removed\n");
+	}
 }

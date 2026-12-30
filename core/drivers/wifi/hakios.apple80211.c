@@ -57,6 +57,10 @@ struct apple80211req {
 	user_addr_t req_data __attribute__((aligned(8)));
 };
 
+/* AirDrop/AWDL stub (boot-arg awdl_stub=1), implemented in drivers/wifi/hakios.wlan.cpp. */
+extern int HakiosAWDLStart(const char *name, const uint8_t *mac);
+extern void HakiosAWDLStop(void);
+
 /* (as far as they have come by: the names help reading the log) */
 static const char *
 type_name(int32_t type)
@@ -714,9 +718,61 @@ out:
 }
 
 static int
+set_vif(const struct apple80211req *request, char *said, size_t said_size)
+{
+	uint8_t payload[32] = { 0 };
+	size_t length = request->req_type == 94 ? 32 : 20;
+	uint32_t stub = 0;
+	int error;
+
+	if (!PE_parse_boot_argn("awdl_stub", &stub, sizeof(stub)) || stub == 0) {
+		return EOPNOTSUPP;
+	}
+	if (request->req_data == 0 || request->req_len < length) {
+		return EINVAL;
+	}
+	if ((error = copyin(request->req_data, payload, length)) != 0) {
+		return error;
+	}
+	if (request->req_type == 94) {
+		uint32_t unit = 0, role = 0;
+
+		memcpy(&unit, payload + 0, sizeof(unit));
+		memcpy(&role, payload + 12, sizeof(role));
+		if (role != 6) {                /* A80211_VIF_ROLE_AWDL */
+			snprintf(said, said_size, " (awdl0 stub: role %u refused)", role);
+			return EOPNOTSUPP;
+		}
+		if ((error = HakiosAWDLStart("awdl0", payload + 4)) != 0) {
+			snprintf(said, said_size, " (awdl0 stub: start error %d)", error);
+			return error;
+		}
+		memset(payload + 16, 0, 16);
+		strlcpy((char *)(payload + 16), "awdl0", 16);
+		if ((error = copyout(payload, request->req_data, length)) != 0) {
+			return error;
+		}
+		snprintf(said, said_size, " (awdl0 stub: unit %u made)", unit);
+		return 0;
+	}
+	if (request->req_type == 95) {
+		HakiosAWDLStop();
+		snprintf(said, said_size, " (awdl0 stub: deleted)");
+		return 0;
+	}
+	/* 503 VIRTUAL_IF_STATE: accepted; the stub has no radio state to change. */
+	snprintf(said, said_size, " (awdl0 stub: state accepted)");
+	return 0;
+}
+
+static int
 set(const struct apple80211req *request, char *said, size_t said_size)
 {
 	switch (request->req_type) {
+	case 94:
+	case 95:
+	case 503:
+		return set_vif(request, said, said_size);
 	case 20:
 		return set_join(request, said, said_size);
 	case 22:                                /* leave the network */
