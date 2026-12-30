@@ -847,7 +847,7 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
 - **Ainda falta:** cercar `0x2041` com o scan ligado e, com o AirDrop ligado na UI, ver se `0xfe29`/`0x2035`–`0x2039`
   aparecem e se o MX140 responde status 0 a `0x2042`/`0x2036`/`0x2035`.
 
-### Bluetooth: `bt9` (probe de extended advertising/scan; só compila)
+### Bluetooth: `bt9` (probe de extended advertising/scan; testado no aparelho em 2026-12-30)
 
 - **`bt_adv_probe=1`:** em `bt_ble_probe()`, depois da varredura passiva e antes de publicar o H4, envia ao
   controlador `0x203d` (Clear Advertising Sets), `0x2041` (Set Extended Scan Parameters), `0x2042` on/off (Scan
@@ -855,8 +855,14 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   `0x2039` on/off (enable/disable do set 0) e `0x203d`; `bt_hci_command()` registra
   `HCI <opcode> Command Complete status <x>` para cada um. Sem o boot-arg, nada muda.
 - Imagem local `xnu-troika-wifi-bt9.img` (SHA-256 `a665d197…`), cmdline da bt7 + `scsc=8 wifi=1 bt_airdrop=1
-  bt_adv_probe=1`, `-s 36000`. `make-kernel` compilou; **não testada** (aguardando janela). Serve para saber se o
-  MX140 aceita extended scan/adv antes de ligar o AirDrop na UI.
+  bt_adv_probe=1`, `-s 36000`. **Testada em 2026-12-30 01:48:06:** depois do probe normal (`0x2001`/`0x200b`/`0x200c`
+  status 0), `0x203d` → `0x0c`, `0x2041` → `0x0c`, `0x2042` on/off → `0x0c`, `0x2035` → `0`, `0x2036` → `0x0c`,
+  `0x2035` de novo → `0`, `0x2037` → `0x0c`, `0x2039` on/off → `0x0c`, `0x203d` → `0x0c`; `adv probe: done`,
+  `AirDrop LE hooks enabled`, H4 publicado e `return` ao fastboot sem panic (o teste retornou antes do H4, sem unit 1/2).
+  Log em [logs/2026-12-30-bluetooth-bt9-ios.log](logs/2026-12-30-bluetooth-bt9-ios.log). Interpretação provisória: o
+  MX140 recusa extended advertising/scan com `Command Disallowed` (`0x0c`); `0x2035` isolado devolve status 0, mas sem
+  `0x2036`/`0x2037`/`0x2039` não cria nem anuncia o set. O `0x200b`/`0x200c` legado funciona; para o AirDrop LE,
+  testar o scan legado (`bt_airdrop=2`) e estudar tradução para advertising legado.
 
 ## Teste da bt7 no aparelho (2026-12-30)
 
