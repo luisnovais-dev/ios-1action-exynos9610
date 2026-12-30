@@ -569,6 +569,34 @@ sai em blocos de 80 bytes (o `say` trunca em 400 chars — era por isso que falt
 grandes). Imagem `cp3r` (compilada, **sem teste**):
 `4650cf711d5606dc1587c978069db542be048edb6cfdf63bca58effbf90b3b0f`.
 
+**Builders SIT de rede e dados (decodificados do `libsitril.so`; para o cliente RCM):**
+
+- `SIT_SET_PREFERRED_NTW_TYPE` (`0x070a`, 16 B): data `u32` = RIL preferred network type (tabela 0..0x35; 9 =
+  LTE/GSM/WCDMA auto) — foi o que enviamos.
+- `SIT_SET_NTW_MODE_AUTO` (`0x0704`, 12 B, sem dados); `SIT_GET_AVAILABLE_NETWORKS` (`0x0706`, 12 B, sem dados).
+- `SIT_SET_PS_SERVICE` (`0x0710`, 13 B): `data[0] = 1` (allow data).
+- `SIT_SET_DUAL_NTW_AND_PS_TYPE` (`0x072b`, 28 B): 4 ints = 2 tipos de rede (traduzidos) + 2 flags; enviamos
+  9, 9, 1, 1.
+- `SIT_SET_NTW_MODE_MANUAL` (`0x0705`, 22 B): `u32` RAT (9) + PLMN em 6 bytes ASCII (`"72402#"`).
+- `SIT_SET_UICC_SUBSCRIPTION` (`0x0249`, 13 B): `data[0]` = ActivationStatus; 0 manteve a rede, 1 zerou
+  operador/CS/PS.
+- `SIT_SET_INITIAL_ATTACH_APN` (`0x0603`, 250 B = 12+238): `data[0]` = profile id; `data[1]` = 14; `data[2]` =
+  (`rat==1`); `data[4..103]` = APN (100 B); `data[105..153]` = user (49); `data[155..203]` = pass (49);
+  `data[205]` = auth; `data[206]` = protocol (1=IP, 2=IPV6, 3=IPV4V6); `data[207]` = protocol roaming;
+  `data[236]`/`data[237]` ainda incertos (1 ou 3); o resto zero.
+- `SIT_SETUP_DATA_CALL` (`0x0600`, 240 B = 12+228), `SIT_GET_DATA_CALL_LIST` (`0x0602`, 12 B),
+  `SIT_DEACT_DATA_CALL` (`0x0601`), `SIT_SET_DATA_PROFILE` (`0x0613`).
+
+**Para o driver de verdade:** o driver `MODEM` já existente em `drivers/modem` é do POCO X5 Pro (redwood,
+Qualcomm/QMI/GLINK/SMP2P) e não serve para o troika; mas expõe
+`sysctl kern.hakios.cellular_{up,registered,bars,operator,data,mtu,ip,gateway,dns,dbm,radio}`
+(`drivers/modem/hakios.mpss.c:5136-5156`), que é o contrato que o userland/daemon lê. O driver do troika deve
+nascer em `drivers/modem` (ou em `drivers/core`, junto do `TROIKA_PM`) e implementar: anéis FMT0/FMT1 (TX/RX,
+wrap, padding 8) e RAW (TX/RX, 2 MiB), interrupções do mailbox (ISSR0=0x82/INTGR1 bit0 para enviar; INTSR0
+bit16 ao receber) e IRQ SPI 75, RCM request/response com tokens (timeout/reuso), cliente SIT (SIM, rede,
+dados, SMS, chamadas) e a publicação desses sysctls; a sonda atual em `hakios.troika_pm.c` é a referência do
+protocolo.
+
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número
 (a leitura dos dois NV do EFS é somente leitura, para a RAM do CP, e só tamanho/CRC vão para o log).
