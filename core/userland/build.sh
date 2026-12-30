@@ -21,6 +21,7 @@
 #                      JOBS="..."   labels of the stock Darwin launchd jobs to load (default: DARWIN_JOBS)
 #                      REST=1       ... and the rest of them, started only when asked for (see mkjobs.py)
 #                      WIFID=0      without wifid, Darwin's Wi-Fi daemon, which is in by default (see below)
+#                      WIFIP2PD=1   also load com.apple.wifip2pd, the peer-to-peer Wi-Fi/AWDL daemon wifid asks for
 #                      OSLOG="..."  labels of the jobs whose os_log output goes to the console ("all": every
 #                                   one of JOBS; default: only the window server, which says little)
 #                      INJECT="..." the programs started with a library of ours, "LIBRARY NAME..." per line
@@ -186,6 +187,9 @@ DARWIN_JOBS=${JOBS-"
 # (Count a QEMU run log with its duplicate lines removed: run-darwin.sh prints launchd's log twice.)
 # WIFID=0 leaves it out.
 [ "${WIFID-1}" != 0 ] && DARWIN_JOBS="$DARWIN_JOBS com.apple.wifid"
+# Peer-to-peer Wi-Fi (AirDrop/AWDL): wifid looks up com.apple.wifip2pd, whose label contains "wifi" and is therefore
+# left out by mkjobs.py's default DENY list. WIFIP2PD=1 loads its job; the program is in the system image.
+[ -n "$WIFIP2PD" ] && DARWIN_JOBS="$DARWIN_JOBS com.apple.wifip2pd"
 # Bluetooth (BT=1): bluetoothd at load, BlueTool when bluetoothd asks it (mkjobs.py gives bluetoothd BT_HCI_TRANSPORT)
 if [ -n "$BT" ]; then
 	DARWIN_JOBS="$DARWIN_JOBS com.apple.bluetoothd com.apple.BlueTool"
