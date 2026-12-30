@@ -3425,6 +3425,7 @@ static bool bt_reply_pending;
 static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx_said, bt_acl_rx_said;
 static unsigned bt_local_said;
 static unsigned bt_air_trace, bt_air_data;
+static unsigned bt_rx_sub_said;
 static bool bt_scan_60;                   /* diagnostic: probe's 60/30 ms for LE Set Scan Parameters */
 /* AirDrop LE (opt-in, bt_airdrop=1): hyper's BT_Q_LE_SCAN, 0xfe29 -> 0x2042 (bt_airdrop=2: 0x200c). */
 static bool bt_airdrop, bt_airdrop_legacy, bt_adv_legacy;
@@ -4160,10 +4161,20 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 				}
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
 			}
+			if (opcode == 0x200c && bt_used >= 6) {
+				/* The Bluetooth settings page scans with filter_duplicates on; the controller then
+				 * suppresses every address the boot probe already heard and the page lists nothing.
+				 * Off, as in the AirDrop scan path (bt_host_command's 0xfe29 translation). */
+				if (bt_fragment[5] != 0) {
+					bt_fragment[5] = 0;
+					say("scsc-bt: LE scan enable: duplicate filter cleared (page would list nothing)\n");
+				}
+			}
 			/* AirDrop diagnostics: log the LE advertising/scanning commands the host sends,
 			 * since the generic iOS TX trace stops after its first 700 commands. */
 			if (((opcode >= 0x2005 && opcode <= 0x200a && opcode != 0x2007) ||
-			    (opcode >= 0x2035 && opcode <= 0x2042) || opcode == 0xfe29) && bt_air_trace++ < 400) {
+			    (opcode >= 0x2035 && opcode <= 0x2042) || opcode == 0xfe29 ||
+			    opcode == 0x0c13 || opcode == 0x0c14) && bt_air_trace++ < 400) {
 				unsigned plen = bt_fragment[3];
 				say("scsc-bt: HCI air %#x len %u:", opcode, plen);
 				for (unsigned k = 0; k < plen && k < 8; k++) { say(" %02x", bt_fragment[4 + k]); }
@@ -4338,6 +4349,10 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 					unsigned opcode = n >= 6 && h4[1] == 0x0e ? hip_u16(h4 + 4) : n == 6 && h4[1] == 0x0f ? hip_u16(h4 + 5) : 0;
 					unsigned status = h4[1] == 0x0e && n >= 6 ? h4[6] : h4[1] == 0x0f && n == 6 ? h4[3] : 0;
 					say("scsc-bt: iOS RX unit %u event %#x HCI %#x status %#x\n", unit, h4[1], opcode, status);
+				}
+				if (h4[1] == 0x3e && n >= 4 && bt_rx_sub_said++ < 400) {
+					/* LE Meta: what bluetoothd actually receives (2 = advertising report). */
+					say("scsc-bt: iOS RX unit %u LE subevent %#x len %u\n", unit, h4[3], n);
 				}
 			}
 			bt_hci_pop(bt_protocol, bt_mbox, index);
