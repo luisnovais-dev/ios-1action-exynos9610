@@ -182,28 +182,28 @@ cp: stage 3: IPC magic 0xaa access 0x1
 cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised
 cp: link: map h/t: fmt tx 0/0 rx 0/0; raw tx 0/0 rx 0/0; magic 0xaa access 0x1
 cp: link: t=0.0 s msg 0xc8 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0xc8 0x8004022 0x22 fmt 0/0 raw 0/0
-cp: link: RAW RX #0 at 0: seq 0 frag 0xc000 len 48 ch 0x29 ch_seq 0 payload[36] 040000001cREDACTED_DIGITSf415544494f5f534c53492e62696e000000
+cp: link: RAW RX #0 at 0: seq 0 frag 0xc000 len 48 ch 0x29 ch_seq 0 payload[36] 040000001c000000040000001200000043505f415544494f5f534c53492e62696e000000
 cp: link: t=1.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0x83 0x8004022 0x22 fmt 0/0 raw 0x30/0x30
 cp: link: t=2.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0x83 0x8004022 0x22 fmt 0/0 raw 0x30/0x30
 cp: link: FMT RX #0 at 0: seq 1 frag 0xc000 len 20 ch 0xf6 ch_seq 0 | rcm t2 id 0x803 rlen 8 tok 0 | REDACTED_DIGITS
-cp: link: FMT RX #1 at 24: seq 2 frag 0xc000 len 24 ch 0xf6 ch_seq 0x1 | rcm t2 id 0x802 rlen 12 tok 0 | 020002080cREDACTED_DIGITS
+cp: link: FMT RX #1 at 24: seq 2 frag 0xc000 len 24 ch 0xf6 ch_seq 0x1 | rcm t2 id 0x802 rlen 12 tok 0 | 020002080c00000000000000
 cp: link: FMT RX #2 at 48: seq 3 frag 0xc000 len 20 ch 0xf6 ch_seq 0x2 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #3 at 72: seq 4 frag 0xc000 len 21 ch 0xf6 ch_seq 0x3 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #4 at 96: seq 5 frag 0xc000 len 21 ch 0xf5 ch_seq 0 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #5 at 120: seq 6 frag 0xc000 len 20 ch 0xf5 ch_seq 0x1 | rcm t2 id 0x803 rlen 8 tok 0 | REDACTED_DIGITS
-cp: link: FMT RX #6 at 144: seq 7 frag 0xc000 len 24 ch 0xf5 ch_seq 0x2 | rcm t2 id 0x802 rlen 12 tok 0 | 020002080cREDACTED_DIGITS
-cp: link: FMT RX #7 at 168: seq 8 frag 0xc000 len 31 ch 0xf5 ch_seq 0x3 | rcm t2 id 0x248 rlen 19 tok 0x980a0000 | REDACTED_DIGITSaREDACTED_DIGITS
+cp: link: FMT RX #6 at 144: seq 7 frag 0xc000 len 24 ch 0xf5 ch_seq 0x2 | rcm t2 id 0x802 rlen 12 tok 0 | 020002080c00000000000000
+cp: link: FMT RX #7 at 168: seq 8 frag 0xc000 len 31 ch 0xf5 ch_seq 0x3 | rcm t2 id 0x248 rlen 19 tok 0x980a0000 | 02004802130000000a98550149621076212654
 cp: link: FMT RX #8 at 200: seq 9 frag 0xc000 len 20 ch 0xf5 ch_seq 0x4 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #9 at 224: seq 10 frag 0xc000 len 21 ch 0xf5 ch_seq 0x5 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #10 at 248: seq 11 frag 0xc000 len 21 ch 0xf6 ch_seq 0x4 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #11 at 272: seq 12 frag 0xc000 len 20 ch 0xf5 ch_seq 0x6 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
-cp: link: FMT RX #12 at 296: seq 13 frag 0xc000 len 727 ch 0xf5 ch_seq 0x7 | rcm t2 id 0xd rlen 715 tok 0 | 02000d00cbREDACTED_DIGITScp: link: FMT RX #13 at 1024: seq 14 frag 0xc000 len 254 ch 0xf5 ch_seq 0x8 | rcm t2 id 0x303 rlen 242 tok 0xe80000 | 02000303f2000000e800d081eREDACTED_DIGITSf20436869708f140350726f6d6f636fREDACTED_DIGITSf7465738f09064d6575205669766f8f0eREDACTED_DIGITSf63696169738f100c4e6fREDACTED_DIGITSe666f8f110f4dREDACTED_DIGITSf738f14134a6f676f7320652041706c6963617469766f7cp: link: sent FMT req id 0x801 token 0x4101 rlen 12 exynos_len 24 wire 24; tx head 0x18
+cp: link: FMT RX #12 at 296: seq 13 frag 0xc000 len 727 ch 0xf5 ch_seq 0x7 | rcm t2 id 0xd rlen 715 tok 0 | 02000d00cb02000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cp: link: FMT RX #13 at 1024: seq 14 frag 0xc000 len 254 ch 0xf5 ch_seq 0x8 | rcm t2 id 0x303 rlen 242 tok 0xe80000 | 02000303f2000000e800d081e581030125008202818285095669766f20436869708f140350726f6d6f636f65732065205061636f7465738f09064d6575205669766f8f0e09526564657320536f63696169738f100c4e6f746963696173206520496e666f8f110f4d757369636173206520566964656f738f14134a6f676f7320652041706c6963617469766f7cp: link: sent FMT req id 0x801 token 0x4101 rlen 12 exynos_len 24 wire 24; tx head 0x18
 cp: link: sent FMT req id 0x800 token 0x4102 rlen 18 exynos_len 30 wire 32; tx head 0x38
-cp: link: FMT RX #14 at 1280: seq 15 frag 0xc000 len 28 ch 0xf5 ch_seq 0x9 | rcm t1 id 0x801 rlen 16 tok 0x4101 | REDACTED_DIGITSa000000
+cp: link: FMT RX #14 at 1280: seq 15 frag 0xc000 len 28 ch 0xf5 ch_seq 0x9 | rcm t1 id 0x801 rlen 16 tok 0x4101 | 0100010810000141000000000a000000
 cp: link: FMT RX #15 at 1312: seq 16 frag 0xc000 len 20 ch 0xf5 ch_seq 0xa | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #16 at 1336: seq 17 frag 0xc000 len 21 ch 0xf5 ch_seq 0xb | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
-cp: link: FMT RX #17 at 1360: seq 18 frag 0xc000 len 24 ch 0xf5 ch_seq 0xc | rcm t1 id 0x800 rlen 12 tok 0x4102 | 010000080cREDACTED_DIGITS
-cp: link: FMT RX #18 at 1384: seq 19 frag 0xc000 len 24 ch 0xf5 ch_seq 0xd | rcm t2 id 0x802 rlen 12 tok 0x20000 | 020002080cREDACTED_DIGITS
+cp: link: FMT RX #17 at 1360: seq 18 frag 0xc000 len 24 ch 0xf5 ch_seq 0xc | rcm t1 id 0x800 rlen 12 tok 0x4102 | 010000080c00024100000000
+cp: link: FMT RX #18 at 1384: seq 19 frag 0xc000 len 24 ch 0xf5 ch_seq 0xd | rcm t2 id 0x802 rlen 12 tok 0x20000 | 020002080c00000002000000
 cp: link: FMT RX #19 at 1408: seq 20 frag 0xc000 len 21 ch 0xf5 ch_seq 0xe | rcm t2 id 0xc28 rlen 9 tok 0 | 0200280c0900000000
 kern.hakios.thermal_max_mc=50573
 kern.hakios.thermal_hottest=0
@@ -212,22 +212,22 @@ a50_tmu: 0=50.5 1=48.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degre
 cp: link: t=4.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x598/0x598 raw 0x30/0x30
 cp: link: t=5.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x598/0x598 raw 0x30/0x30
 cp: link: sent FMT req id 0x24c token 0x4104 rlen 13 exynos_len 25 wire 32; tx head 0x58
-cp: link: FMT RX #20 at 1432: seq 21 frag 0xc000 len 24 ch 0xf5 ch_seq 0xf | rcm t1 id 0x24c rlen 12 tok 0x4104 | 01004c020cREDACTED_DIGITS
+cp: link: FMT RX #20 at 1432: seq 21 frag 0xc000 len 24 ch 0xf5 ch_seq 0xf | rcm t1 id 0x24c rlen 12 tok 0x4104 | 01004c020c00044100000200
 cp: link: sent FMT req id 0x249 token 0x4105 rlen 13 exynos_len 25 wire 32; tx head 0x78
-cp: link: FMT RX #21 at 1456: seq 22 frag 0xc000 len 727 ch 0xf5 ch_seq 0x10 | rcm t2 id 0xd rlen 715 tok 0x32370000 | 02000d00cbREDACTED_DIGITScp: link: FMT RX #22 at 2184: seq 23 frag 0xc000 len 20 ch 0xf5 ch_seq 0x11 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
+cp: link: FMT RX #21 at 1456: seq 22 frag 0xc000 len 727 ch 0xf5 ch_seq 0x10 | rcm t2 id 0xd rlen 715 tok 0x32370000 | 02000d00cb020000373234313123000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cp: link: FMT RX #22 at 2184: seq 23 frag 0xc000 len 20 ch 0xf5 ch_seq 0x11 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
 cp: link: FMT RX #23 at 2208: seq 24 frag 0xc000 len 21 ch 0xf5 ch_seq 0x12 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
-cp: link: FMT RX #24 at 2232: seq 25 frag 0xc000 len 24 ch 0xf5 ch_seq 0x13 | rcm t1 id 0x249 rlen 12 tok 0x4105 | 010049020cREDACTED_DIGITS
+cp: link: FMT RX #24 at 2232: seq 25 frag 0xc000 len 24 ch 0xf5 ch_seq 0x13 | rcm t1 id 0x249 rlen 12 tok 0x4105 | 010049020c00054100000000
 cp: link: FMT RX #25 at 2256: seq 26 frag 0xc000 len 20 ch 0xf5 ch_seq 0x14 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
 cp: link: FMT RX #26 at 2280: seq 27 frag 0xc000 len 20 ch 0xf5 ch_seq 0x15 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
-cp: link: FMT RX #27 at 2304: seq 28 frag 0xc000 len 727 ch 0xf5 ch_seq 0x16 | rcm t2 id 0xd rlen 715 tok 0 | 02000d00cbREDACTED_DIGITScp: link: FMT RX #28 at 3032: seq 29 frag 0xc000 len 20 ch 0xf5 ch_seq 0x17 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
+cp: link: FMT RX #27 at 2304: seq 28 frag 0xc000 len 727 ch 0xf5 ch_seq 0x16 | rcm t2 id 0xd rlen 715 tok 0 | 02000d00cb020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cp: link: FMT RX #28 at 3032: seq 29 frag 0xc000 len 20 ch 0xf5 ch_seq 0x17 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
 cp: link: sent FMT req id 0x200 token 0x4106 rlen 12 exynos_len 24 wire 24; tx head 0x90
-cp: link: FMT RX #29 at 3056: seq 30 frag 0xc000 len 154 ch 0xf5 ch_seq 0x18 | rcm t1 id 0x200 rlen 142 tok 0x4106 | 010000028eREDACTED_DIGITSa0000000871002fffff00189000001ffREDACTED_DIGITSa030a0000163b9f96801fc78031e073fe2115574a330e3f333500aREDACTED_DIGITSaREDACTED_DIGITScp: link: t=6.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xc90/0xc90 raw 0x30/0x30
+cp: link: FMT RX #29 at 3056: seq 30 frag 0xc000 len 154 ch 0xf5 ch_seq 0x18 | rcm t1 id 0x200 rlen 142 tok 0x4106 | 010000028e0006410000000001030102010210a0000000871002fffff00189000001ff000000000000000000000000000000000000000000000000000000000000000000000000000301030a030a0000163b9f96801fc78031e073fe2115574a330e3f333500a000000000000000000000000a9855014962107621265400000000000000000000000000000000cp: link: t=6.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xc90/0xc90 raw 0x30/0x30
 cp: link: sent FMT req id 0x212 token 0x4107 rlen 12 exynos_len 24 wire 24; tx head 0xa8
-cp: link: FMT RX #30 at 3216: seq 31 frag 0xc000 len 59 ch 0xf5 ch_seq 0x19 | rcm t1 id 0x212 rlen 47 tok 0x4107 | 010012022fREDACTED_DIGITSb9f96801fc78031e073fe2115574a330e3f333500aREDACTED_DIGITS
-cp: link: RAW RX #1 at 48: seq 32 frag 0xc000 len 24 ch 0x29 ch_seq 0 payload[12] REDACTED_DIGITS
+cp: link: FMT RX #30 at 3216: seq 31 frag 0xc000 len 59 ch 0xf5 ch_seq 0x19 | rcm t1 id 0x212 rlen 47 tok 0x4107 | 010012022f0007410000000001163b9f96801fc78031e073fe2115574a330e3f333500a00000000000000000000000
+cp: link: RAW RX #1 at 48: seq 32 frag 0xc000 len 24 ch 0x29 ch_seq 0 payload[12] 070001000400000003000000
 cp: link: sent FMT req id 0x24d token 0x4108 rlen 12 exynos_len 24 wire 24; tx head 0xc0
-cp: link: FMT RX #31 at 3280: seq 33 frag 0xc000 len 155 ch 0xf5 ch_seq 0x1a | rcm t1 id 0x24d rlen 143 tok 0x4108 | 01004d028fREDACTED_DIGITSb9f96801fc78031e073fe2115574a330e3f333500aREDACTED_DIGITSaREDACTED_DIGITScp: link: sent FMT req id 0x400 token 0x4109 rlen 13 exynos_len 25 wire 32; tx head 0xe0
-cp: link: FMT RX #32 at 3440: seq 34 frag 0xc000 len 41 ch 0xf5 ch_seq 0x1b | rcm t1 id 0x400 rlen 29 tok 0x4109 | 010000041dREDACTED_DIGITSfREDACTED_DIGITS
+cp: link: FMT RX #31 at 3280: seq 33 frag 0xc000 len 155 ch 0xf5 ch_seq 0x1a | rcm t1 id 0x24d rlen 143 tok 0x4108 | 01004d028f00084100000000020101163b9f96801fc78031e073fe2115574a330e3f333500a00000000000000000000000000a985501496210762126540000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000cp: link: sent FMT req id 0x400 token 0x4109 rlen 13 exynos_len 25 wire 32; tx head 0xe0
+cp: link: FMT RX #32 at 3440: seq 34 frag 0xc000 len 41 ch 0xf5 ch_seq 0x1b | rcm t1 id 0x400 rlen 29 tok 0x4109 | 010000041d000941000000000f37323431313732393533383333373200
 cp: link: t=7.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xda0/0xda0 raw 0x48/0x48
 a50_tmu: 0=50.5 1=48.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 50.5
 kern.hakios.thermal_max_mc=50573
@@ -237,18 +237,18 @@ cp: link: sent FMT req id 0x70a token 0x4113 rlen 16 exynos_len 28 wire 32; tx h
 cp: link: sent FMT req id 0x704 token 0x4114 rlen 12 exynos_len 24 wire 24; tx head 0x118
 cp: link: sent FMT req id 0x710 token 0x4115 rlen 13 exynos_len 25 wire 32; tx head 0x138
 cp: link: sent FMT req id 0x72b token 0x4116 rlen 28 exynos_len 40 wire 40; tx head 0x160
-cp: link: FMT RX #33 at 3488: seq 35 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1c | rcm t1 id 0x70a rlen 12 tok 0x4113 | 01000a070cREDACTED_DIGITS
-cp: link: FMT RX #34 at 3512: seq 36 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1d | rcm t1 id 0x704 rlen 12 tok 0x4114 | 010004070cREDACTED_DIGITS
-cp: link: FMT RX #35 at 3536: seq 37 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1e | rcm t1 id 0x710 rlen 12 tok 0x4115 | 010010070cREDACTED_DIGITS
-cp: link: FMT RX #36 at 3560: seq 38 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1f | rcm t1 id 0x72b rlen 12 tok 0x4116 | 01002b070cREDACTED_DIGITS
+cp: link: FMT RX #33 at 3488: seq 35 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1c | rcm t1 id 0x70a rlen 12 tok 0x4113 | 01000a070c00134100000000
+cp: link: FMT RX #34 at 3512: seq 36 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1d | rcm t1 id 0x704 rlen 12 tok 0x4114 | 010004070c00144100000200
+cp: link: FMT RX #35 at 3536: seq 37 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1e | rcm t1 id 0x710 rlen 12 tok 0x4115 | 010010070c00154100000000
+cp: link: FMT RX #36 at 3560: seq 38 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1f | rcm t1 id 0x72b rlen 12 tok 0x4116 | 01002b070c00164100000000
 cp: link: t=9.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xe00/0xe00 raw 0x48/0x48
 cp: link: t=10.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xe00/0xe00 raw 0x48/0x48
 cp: link: FMT RX #37 at 3584: seq 39 frag 0xc000 len 20 ch 0xf5 ch_seq 0x20 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
 cp: link: FMT RX #38 at 3608: seq 40 frag 0xc000 len 20 ch 0xf5 ch_seq 0x21 | rcm t2 id 0x70e rlen 8 tok 0 | 02000e0708000000
-cp: link: FMT RX #39 at 3632: seq 41 frag 0xc000 len 24 ch 0xf5 ch_seq 0x22 | rcm t2 id 0x72d rlen 12 tok 0x37090000 | 02002d070cREDACTED_DIGITS
+cp: link: FMT RX #39 at 3632: seq 41 frag 0xc000 len 24 ch 0xf5 ch_seq 0x22 | rcm t2 id 0x72d rlen 12 tok 0x37090000 | 02002d070c00000009373234
 cp: link: t=11.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xe48/0xe48 raw 0x48/0x48
 cp: link: FMT RX #40 at 3656: seq 42 frag 0xc000 len 82 ch 0xf5 ch_seq 0x23 | rcm t2 id 0x906 rlen 70 tok 0x10000 | REDACTED_DIGITS
-cp: link: RAW RX #2 at 72: seq 43 frag 0xc000 len 36 ch 0x29 ch_seq 0 payload[24] REDACTED_DIGITS
+cp: link: RAW RX #2 at 72: seq 43 frag 0xc000 len 36 ch 0x29 ch_seq 0 payload[24] 060002001000000001000000000000005251000002000000
 cp: link: t=12.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0xea0/0xea0 raw 0x70/0x70
 kern.hakios.thermal_max_mc=50000
 kern.hakios.thermal_hottest=2
@@ -256,9 +256,9 @@ a50_tmu: 0=49.5 1=48.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degre
 cp: link: sent FMT req id 0x700 token 0x4117 rlen 12 exynos_len 24 wire 24; tx head 0x178
 cp: link: sent FMT req id 0x701 token 0x4118 rlen 12 exynos_len 24 wire 24; tx head 0x190
 cp: link: sent FMT req id 0x702 token 0x4119 rlen 12 exynos_len 24 wire 24; tx head 0x1a8
-cp: link: FMT RX #41 at 3744: seq 44 frag 0xc000 len 80 ch 0xf5 ch_seq 0x24 | rcm t1 id 0x700 rlen 68 tok 0x4117 | REDACTED_DIGITSd1cb0000d49bdc0285feffREDACTED_DIGITSffffff7fffffff7fREDACTED_DIGITS
-cp: link: FMT RX #42 at 3824: seq 45 frag 0xc000 len 63 ch 0xf5 ch_seq 0x25 | rcm t1 id 0x701 rlen 51 tok 0x4118 | REDACTED_DIGITSd1cb0000d49bdc0285feffREDACTED_DIGITS
-cp: link: FMT RX #43 at 3888: seq 46 frag 0xc000 len 131 ch 0xf5 ch_seq 0x26 | rcm t1 id 0x702 rlen 119 tok 0x4119 | REDACTED_DIGITSd1cb0000
+cp: link: FMT RX #41 at 3744: seq 44 frag 0xc000 len 80 ch 0xf5 ch_seq 0x24 | rcm t1 id 0x700 rlen 68 tok 0x4117 | 010000074400174100000000030003d1cb0000d49bdc0285feff00000000000000000000000000000000000000000000ffffff7fffffff7f000000000001000155110000
+cp: link: FMT RX #42 at 3824: seq 45 frag 0xc000 len 63 ch 0xf5 ch_seq 0x25 | rcm t1 id 0x701 rlen 51 tok 0x4118 | 01000107330018410000000000000003d1cb0000d49bdc0285feff000000000000000000000000000000000000000055110000
+cp: link: FMT RX #43 at 3888: seq 46 frag 0xc000 len 131 ch 0xf5 ch_seq 0x26 | rcm t1 id 0x702 rlen 119 tok 0x4119 | 01000207770019410000000037323430322300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d1cb0000
 cp: link: t=13.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xfb8/0xfb8 raw 0x70/0x70
 cp: link: t=14.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0xfb8/0xfb8 raw 0x70/0x70
 psci: cpu 4 (MPIDR 0x3): the kernel's segments cleaned in 3245 us; CPU_ON with entry 0x883430000 (SMC)
@@ -288,9 +288,9 @@ s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
 cp: link: sent FMT req id 0x700 token 0x4120 rlen 12 exynos_len 24 wire 24; tx head 0x1c0
 cp: link: sent FMT req id 0x701 token 0x4121 rlen 12 exynos_len 24 wire 24; tx head 0x1d8
 cp: link: sent FMT req id 0x702 token 0x4122 rlen 12 exynos_len 24 wire 24; tx head 0x1f0
-cp: link: FMT RX #44 at 4024: seq 47 frag 0xc000 len 80 ch 0xf5 ch_seq 0x27 | rcm t1 id 0x700 rlen 68 tok 0x4120 | REDACTED_DIGITSd1cb0000d49bdc0285feffREDACTED_DIGITSffffff7fffffff7fREDACTED_DIGITS
-cp: link: FMT RX #45 at 8: seq 48 frag 0xc000 len 63 ch 0xf5 ch_seq 0x28 | rcm t1 id 0x701 rlen 51 tok 0x4121 | REDACTED_DIGITSd1cb0000d49bdc0285feffREDACTED_DIGITS
-cp: link: FMT RX #46 at 72: seq 49 frag 0xc000 len 131 ch 0xf5 ch_seq 0x29 | rcm t1 id 0x702 rlen 119 tok 0x4122 | REDACTED_DIGITSd1cb0000
+cp: link: FMT RX #44 at 4024: seq 47 frag 0xc000 len 80 ch 0xf5 ch_seq 0x27 | rcm t1 id 0x700 rlen 68 tok 0x4120 | 010000074400204100000000030003d1cb0000d49bdc0285feff00000000000000000000000000000000000000000000ffffff7fffffff7f000000000000000000000000
+cp: link: FMT RX #45 at 8: seq 48 frag 0xc000 len 63 ch 0xf5 ch_seq 0x28 | rcm t1 id 0x701 rlen 51 tok 0x4121 | 01000107330021410000000000000003d1cb0000d49bdc0285feff000000000000000000000000000000000000000055110000
+cp: link: FMT RX #46 at 72: seq 49 frag 0xc000 len 131 ch 0xf5 ch_seq 0x29 | rcm t1 id 0x702 rlen 119 tok 0x4122 | 01000207770022410000000037323430322300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d1cb0000
 cp: link: t=18.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0xd0/0xd0 raw 0x70/0x70
 cp: link: t=19.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0xd0/0xd0 raw 0x70/0x70
 cp: link: t=20.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0xd0/0xd0 raw 0x70/0x70
@@ -304,10 +304,10 @@ a50_tmu: 0=49.5 1=48.6 2=49.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degre
 cp: link: sent FMT req id 0x700 token 0x4123 rlen 12 exynos_len 24 wire 24; tx head 0x208
 cp: link: sent FMT req id 0x701 token 0x4124 rlen 12 exynos_len 24 wire 24; tx head 0x220
 cp: link: sent FMT req id 0x702 token 0x4125 rlen 12 exynos_len 24 wire 24; tx head 0x238
-cp: link: FMT RX #49 at 256: seq 52 frag 0xc000 len 80 ch 0xf5 ch_seq 0x2c | rcm t1 id 0x700 rlen 68 tok 0x4123 | REDACTED_DIGITSd1cb0000d89bdc0285feffREDACTED_DIGITSffffff7fffffff7fREDACTED_DIGITSd110000
+cp: link: FMT RX #49 at 256: seq 52 frag 0xc000 len 80 ch 0xf5 ch_seq 0x2c | rcm t1 id 0x700 rlen 68 tok 0x4123 | 010000074400234100000000030003d1cb0000d89bdc0285feff00000000000000000000000000000000000000000000ffffff7fffffff7f00000000000100013d110000
 cp: link: FMT RX #50 at 336: seq 53 frag 0xc000 len 82 ch 0xf5 ch_seq 0x2d | rcm t2 id 0x906 rlen 70 tok 0x10000 | REDACTED_DIGITS
-cp: link: FMT RX #51 at 424: seq 54 frag 0xc000 len 63 ch 0xf5 ch_seq 0x2e | rcm t1 id 0x701 rlen 51 tok 0x4124 | REDACTED_DIGITSd1cb0000d89bdc0285feffREDACTED_DIGITSd110000
-cp: link: FMT RX #52 at 488: seq 55 frag 0xc000 len 131 ch 0xf5 ch_seq 0x2f | rcm t1 id 0x702 rlen 119 tok 0x4125 | REDACTED_DIGITSd1cb0000
+cp: link: FMT RX #51 at 424: seq 54 frag 0xc000 len 63 ch 0xf5 ch_seq 0x2e | rcm t1 id 0x701 rlen 51 tok 0x4124 | 01000107330024410000000000000003d1cb0000d89bdc0285feff00000000000000000000000000000000000000003d110000
+cp: link: FMT RX #52 at 488: seq 55 frag 0xc000 len 131 ch 0xf5 ch_seq 0x2f | rcm t1 id 0x702 rlen 119 tok 0x4125 | 01000207770025410000000037323430322300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d1cb0000
 cp: link: t=23.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x270/0x270 raw 0x70/0x70
 cp: link: t=24.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0x270/0x270 raw 0x70/0x70
 cp: link: t=25.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0x270/0x270 raw 0x70/0x70
@@ -319,22 +319,22 @@ cp: link: t=27.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x800402
 cp: link: sent FMT req id 0x700 token 0x4126 rlen 12 exynos_len 24 wire 24; tx head 0x250
 cp: link: sent FMT req id 0x701 token 0x4127 rlen 12 exynos_len 24 wire 24; tx head 0x268
 cp: link: sent FMT req id 0x702 token 0x4128 rlen 12 exynos_len 24 wire 24; tx head 0x280
-cp: link: FMT RX #53 at 624: seq 56 frag 0xc000 len 80 ch 0xf5 ch_seq 0x30 | rcm t1 id 0x700 rlen 68 tok 0x4126 | REDACTED_DIGITSd1cb0000d89bdc0285feffREDACTED_DIGITSffffff7fffffff7fREDACTED_DIGITSd110000
-cp: link: FMT RX #54 at 704: seq 57 frag 0xc000 len 63 ch 0xf5 ch_seq 0x31 | rcm t1 id 0x701 rlen 51 tok 0x4127 | REDACTED_DIGITSd1cb0000d89bdc0285feffREDACTED_DIGITSd110000
-cp: link: FMT RX #55 at 768: seq 58 frag 0xc000 len 131 ch 0xf5 ch_seq 0x32 | rcm t1 id 0x702 rlen 119 tok 0x4128 | REDACTED_DIGITSd1cb0000
+cp: link: FMT RX #53 at 624: seq 56 frag 0xc000 len 80 ch 0xf5 ch_seq 0x30 | rcm t1 id 0x700 rlen 68 tok 0x4126 | 010000074400264100000000030003d1cb0000d89bdc0285feff00000000000000000000000000000000000000000000ffffff7fffffff7f00000000000100013d110000
+cp: link: FMT RX #54 at 704: seq 57 frag 0xc000 len 63 ch 0xf5 ch_seq 0x31 | rcm t1 id 0x701 rlen 51 tok 0x4127 | 01000107330027410000000000000003d1cb0000d89bdc0285feff00000000000000000000000000000000000000003d110000
+cp: link: FMT RX #55 at 768: seq 58 frag 0xc000 len 131 ch 0xf5 ch_seq 0x32 | rcm t1 id 0x702 rlen 119 tok 0x4128 | 01000207770028410000000037323430322300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d1cb0000
 cp: link: t=28.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x388/0x388 raw 0x70/0x70
 cp: link: t=29.0 s msg 0x83 state 0x20 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x20 fmt 0x388/0x388 raw 0x70/0x70
-cp: link: FMT raw +0: REDACTED_DIGITScdab300000c03f00fREDACTED_DIGITS
-cp: link: FMT raw +0x20: 00000003d1cb0000d49bdc0285feffREDACTED_DIGITS
-cp: link: FMT raw +0x40: REDACTED_DIGITScdab310000c08300fREDACTED_DIGITS
+cp: link: FMT raw +0: 0001000155110000cdab300000c03f00f5280000010001073300214100000000
+cp: link: FMT raw +0x20: 00000003d1cb0000d49bdc0285feff0000000000000000000000000000000000
+cp: link: FMT raw +0x40: 0000005511000000cdab310000c08300f5290000010002077700224100000000
 cp: link: FMT raw +0x60: REDACTED_DIGITS
 cp: link: FMT raw +0x80: REDACTED_DIGITS
 cp: link: FMT raw +0xa0: REDACTED_DIGITS
-cp: link: FMT raw +0xc0: REDACTED_DIGITSd1cb00000000c01400cdab320000c01400f52a000002000e07
+cp: link: FMT raw +0xc0: 00000000000000d1cb00000000c01400cdab320000c01400f52a000002000e07
 cp: link: FMT raw +0xe0: 0800000000c01500cdab330000c01400f52b000002000e070800000000c01500
-cp: link: RAW raw +0: cdab000000cREDACTED_DIGITScREDACTED_DIGITS
-cp: link: RAW raw +0x20: 5544494f5f534c53492e62696e000000cdab200000cREDACTED_DIGITS
-cp: link: RAW raw +0x40: REDACTED_DIGITScdab2b0000cREDACTED_DIGITS
+cp: link: RAW raw +0: cdab000000c0300029000000040000001c000000040000001200000043
+cp: link: RAW raw +0x20: 5544494f5f534c53492e62696e000000cdab200000c018002900000007
+cp: link: RAW raw +0x40: 0400000003000000cdab2b0000c0240029000000060002001000000001
 cp: link: watched 12 s; saw 56 FMT frames, 3 RAW frames; CP msg 0x83 state 0x20 INTSR0 0x10000; final h/t fmt 0x388/0x388 raw 0x70/0x70
 kern.hakios.thermal_max_mc=49590
 kern.hakios.thermal_hottest=0

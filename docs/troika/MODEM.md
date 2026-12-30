@@ -566,26 +566,66 @@ e as respostas de CS/PS/operador ficaram **todas zeradas** (a rede sumiu; o SIM 
 `cp3r` o byte voltou a 0 e foram acrescentados: `GET_AVAILABLE_NETWORKS` (`0x0706`, sem payload) depois do 2º
 poll e `SET_NTW_MODE_MANUAL` (`0x0705`, payload `u32 9` + `"72402#"`) depois do 4º poll; o log de FMT agora
 sai em blocos de 80 bytes (o `say` trunca em 400 chars — era por isso que faltava 1 byte nos payloads
-grandes). Imagem `cp3r` (compilada, **sem teste**):
-`4650cf711d5606dc1587c978069db542be048edb6cfdf63bca58effbf90b3b0f`.
+grandes). Imagem `cp3r`: `4650cf711d5606dc1587c978069db542be048edb6cfdf63bca58effbf90b3b0f`.
+
+**Resultados do `cp3r`/`cp3s`/`cp3t` (rede, lista de redes, seleção manual e IMEI):** logs
+[cp3r](logs/2026-12-29-cp3r-console.log), [cp3s](logs/2026-12-29-cp3s-console.log) e
+[cp3t](logs/2026-12-29-cp3t-console.log). O `cp3r` repetiu o `cp3p` e pediu `GET_AVAILABLE_NETWORKS` (`0x0706`)
+sem payload. O `cp3s` (`8382c11994e9d4c552b021e84c16c3a87ceb6519567da9534ad42a6c65ede6e4`) mandou o `0x0706` com o
+payload que o framework usa (a variante `BuildQueryAvailableNetwork(int)`: `u32` RAT; valores 1..6 viram o
+próprio valor, o resto vira 0) e duas seleções manuais (`0x0705`, `u32` RAT 4 + `"72411#"`/`"72402#"`). O
+`cp3t` (`af4a3ae63a839818dd6f1acbb4a4f7dce661d5b16bc4aff3ba6080f0053936ff`) acrescentou `GET_IMEI` (`0x0401`;
+o log só traz estatísticas: 15 dígitos ASCII, 14 não-zero — IMEI plausível, valor nunca registrado).
+Resultados:
+
+- operador **72411** em todos os polls (a home do IMSI), RAT 3 (UMTS), TAC `0x9d55`, cell `0x0175c329`, PSC
+  `0x6a`; CS `state=3` (`REG_DENIED`), PS `0` e causa 0 do início ao fim, antes e depois das duas seleções
+  manuais (ambas responderam cause 0, mas não mudaram o estado); `GET_AVAILABLE_NETWORKS` voltou vazia
+  (rlen 12) com RAT 0 e com RAT 3.
+- PIN1 desabilitado (`3` = `RIL_PINSTATE_DISABLED`), ATR/IMSI lidos, IMEI válido: não é SIM ausente, SIM
+  bloqueado por PIN nem IMEI inválido. **Conclusão provisória: a rede recusa o registro deste SIM
+  (barrado/inativo do lado da operadora); falta testar com outro chip ativo (72402/72405) quando houver.**
+- Em `cp3s`/`cp3t` os tokens das seleções manuais (`0x4131`/`0x4132`) colidiram com os dos polls seguintes
+  (`0x4131`/`0x4132`); corrigido no `cp3u` (extras em `0x5000`.., dados em `0x5100`..).
+
+Imagem `cp3u` (compilada, **sem teste**):
+`c82c8f5092d0f495c72620be675ecc269a03cf198e856a071d2b77cb262783cd`: `SET_PREFERRED_NTW_TYPE` = **4 (LTE
+only)** e dual 4/4, polls a cada 3 s (6 polls), e depois `SET_INITIAL_ATTACH_APN` (`0x0603`, APN `internet`,
+protocolo IP), `SETUP_DATA_CALL` (`0x0600`, cid 1, radioTech 13=LTE, APN type default) e `GET_DATA_CALL_LIST`
+(`0x0602`).
 
 **Builders SIT de rede e dados (decodificados do `libsitril.so`; para o cliente RCM):**
 
-- `SIT_SET_PREFERRED_NTW_TYPE` (`0x070a`, 16 B): data `u32` = RIL preferred network type (tabela 0..0x35; 9 =
-  LTE/GSM/WCDMA auto) — foi o que enviamos.
-- `SIT_SET_NTW_MODE_AUTO` (`0x0704`, 12 B, sem dados); `SIT_GET_AVAILABLE_NETWORKS` (`0x0706`, 12 B, sem dados).
+- `SIT_SET_PREFERRED_NTW_TYPE` (`0x070a`, 16 B): data `u32` = RIL preferred network type. Tabela
+  `translateNetworktype` (0..0x35): 0..12 → o mesmo valor (4 = LTE only, 9 = LTE/GSM/WCDMA auto); 13..22 →
+  23..32; 23..28 → 13..18; 29 → 33; 30..33 → 34..37; 34..49 e >0x35 → 10; 50..53 → 50..53. Enviamos 9
+  (`cp3l`..`cp3t`) e agora 4 (`cp3u`).
+- `SIT_SET_NTW_MODE_AUTO` (`0x0704`, 12 B, sem dados).
+- `SIT_GET_AVAILABLE_NETWORKS` (`0x0706`): **duas** variantes — sem payload (12 B) e `BuildQueryAvailableNetwork(int)`
+  (16 B: `u32` RAT, 1..6 → o próprio valor, resto → 0). O framework chama a variante com `int` (RAT em
+  `data[0..3]`); sem payload ou com RAT 3 a resposta veio vazia (rlen 12).
 - `SIT_SET_PS_SERVICE` (`0x0710`, 13 B): `data[0] = 1` (allow data).
-- `SIT_SET_DUAL_NTW_AND_PS_TYPE` (`0x072b`, 28 B): 4 ints = 2 tipos de rede (traduzidos) + 2 flags; enviamos
-  9, 9, 1, 1.
-- `SIT_SET_NTW_MODE_MANUAL` (`0x0705`, 22 B): `u32` RAT (9) + PLMN em 6 bytes ASCII (`"72402#"`).
+- `SIT_SET_DUAL_NTW_AND_PS_TYPE` (`0x072b`, 28 B): 4 ints = 2 tipos de rede (traduzidos por
+  `translateNetworktype`) + 2 flags; enviamos 9, 9, 1, 1 e depois 4, 4, 1, 1.
+- `SIT_SET_NTW_MODE_MANUAL` (`0x0705`, 22 B): `u32` RAT + PLMN em 6 bytes ASCII com `#` (`"72411#"`,
+  `"72402#"`); o builder aceita comprimento 5 ou 6 e RAT até 0x10.
 - `SIT_SET_UICC_SUBSCRIPTION` (`0x0249`, 13 B): `data[0]` = ActivationStatus; 0 manteve a rede, 1 zerou
   operador/CS/PS.
-- `SIT_SET_INITIAL_ATTACH_APN` (`0x0603`, 250 B = 12+238): `data[0]` = profile id; `data[1]` = 14; `data[2]` =
-  (`rat==1`); `data[4..103]` = APN (100 B); `data[105..153]` = user (49); `data[155..203]` = pass (49);
-  `data[205]` = auth; `data[206]` = protocol (1=IP, 2=IPV6, 3=IPV4V6); `data[207]` = protocol roaming;
-  `data[236]`/`data[237]` ainda incertos (1 ou 3); o resto zero.
-- `SIT_SETUP_DATA_CALL` (`0x0600`, 240 B = 12+228), `SIT_GET_DATA_CALL_LIST` (`0x0602`, 12 B),
-  `SIT_DEACT_DATA_CALL` (`0x0601`), `SIT_SET_DATA_PROFILE` (`0x0613`).
+- `SIT_SET_INITIAL_ATTACH_APN` (`0x0603`, 250 B = 12+238, `BuildSetInitialAttachApn(PdpContext*, bool)`):
+  `data[0]` = byte baixo de `PdpContext[0]` (o `cid`/perfil); `data[1]` = **14** (constante); `data[2]` =
+  (`PdpContext[0x28]==1`); `data[3]` = tipo de APN (`GetProtocolApnType`: default=1); `data[4..103]` = APN
+  (100 B); `data[105..153]` = user (49); `data[155..203]` = pass (49); `data[205]` = auth (1..4, senão 0);
+  `data[206]`/`data[207]` = protocolo/roaming de `FillApnInfo` (1=IP, 2=IPV6, 3=IPV4V6); `data[236]`/
+  `data[237]` = o par de protocolo do attach (mesmo mapeamento; o builder grava a partir de
+  `ApnSetting+0x158`); o resto zero.
+- `SIT_SETUP_DATA_CALL` (`0x0600`, 240 B = 12+228, `BuildSetupDataCall(radioTech, PdpContext*, rilSocketId,
+  apnTypesBitmap, handoverAddr)`): `data[0]` = `cid` (byte baixo de `PdpContext[0]`); `data[1]` = radio
+  technology RIL (13=LTE, 3=UMTS; `FillApnInfo` trata 4..8/12 à parte); `data[2]` = (`PdpContext[0x28]==1`);
+  `data[3]` = tipo de APN (default=1); `data[4..103]` APN; `data[105..153]` user; `data[155..203]` pass;
+  `data[205]` auth; `data[206]`/`data[207]` protocolo/roaming; o resto zero. O `setup` do `cp3u` usa cid 1,
+  radioTech 13, APN `internet`, protocolo IP.
+- `SIT_GET_DATA_CALL_LIST` (`0x0602`, 12 B, sem dados), `SIT_DEACT_DATA_CALL` (`0x0601`, 16 B: `u32` cid),
+  `SIT_SET_DATA_PROFILE` (`0x0613`, 306 B: perfil + APN etc.).
 
 **Para o driver de verdade:** o driver `MODEM` já existente em `drivers/modem` é do POCO X5 Pro (redwood,
 Qualcomm/QMI/GLINK/SMP2P) e não serve para o troika; mas expõe

@@ -432,7 +432,9 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 
 	say("cp: link: map h/t: fmt tx %#x/%#x rx %#x/%#x; raw tx %#x/%#x rx %#x/%#x; magic %#x access %#x\n",
 	    map[2], map[3], map[4], map[5], map[6], map[7], map[8], map[9], map[0], map[1]);
-	for (uint32_t t = 0; t < 3000 && bad == 0; t++) {
+	uint32_t t = 0;
+
+	for (t = 0; t < 5000 && bad == 0; t++) {
 		uint32_t h = map[4], tl = map[5];
 
 		while (h != tl && nfmt < 120 && tl < fmt_sz && h < fmt_sz) {
@@ -454,6 +456,22 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			    plen >= 4 ? (p[14] | p[15] << 8) : 0, plen >= 6 ? (p[16] | p[17] << 8) : 0,
 			    plen >= 10 ? (p[18] | p[19] << 8 | p[20] << 16 | (uint32_t)p[21] << 24) : 0);
 			IOSleep(10);
+			if (plen >= 4 && (p[14] | p[15] << 8) == 0x0401) {
+				uint32_t dl = plen >= 12 ? plen - 12 : 0, digits = 0, nzdig = 0, nz = 0;
+				const volatile uint8_t *d = p + 24;
+
+				for (uint32_t i = 0; i < dl; i++) {
+					uint8_t c = d[i];
+
+					if (c >= '0' && c <= '9') {
+						digits++;
+						if (c != '0') nzdig++;
+					}
+					if (c != 0) nz++;
+				}
+				say("cp: link: IMEI response: cause %u data len %u ascii digits %u nonzero digits %u nonzero bytes %u (value not logged)\n",
+				    plen >= 12 ? (p[22] | p[23] << 8) : 0, dl, digits, nzdig, nz);
+			} else
 			for (uint32_t co = 0; co < show; co += 80) {
 				uint32_t cn = (show - co) > 80 ? 80 : (show - co);
 				char hex[161];
@@ -544,6 +562,8 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			uint8_t zero = 0;
 
 			cp_fmt_request(mem, mbox, 0x0400, 0x4109, &zero, 1); /* SIT_GET_IMSI */
+			IOSleep(20);
+			cp_fmt_request(mem, mbox, 0x0401, 0x410a, 0, 0); /* SIT_GET_IMEI (stats only; never logged) */
 			stage = 6;
 			t_stage = t;
 		}
@@ -566,9 +586,9 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			t_stage = t;
 		}
 		if (stage == 6 && t >= t_stage + 200) {
-			uint8_t nettype[4] = { 9, 0, 0, 0 }; /* u32 translateNetworktype(9) = 9 (LTE/GSM/WCDMA auto) */
+			uint8_t nettype[4] = { 4, 0, 0, 0 }; /* RIL preferred type 4 = LTE only (was 9 = LTE/GSM/WCDMA auto) */
 			uint8_t ps[1] = { 1 };
-			uint8_t dual[16] = { 9, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+			uint8_t dual[16] = { 4, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
 
 			cp_fmt_request(mem, mbox, 0x070a, 0x4113, nettype, sizeof(nettype)); /* SET_PREFERRED_NTW_TYPE */
 			IOSleep(30);
@@ -589,8 +609,8 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			stage = 10;
 			t_stage = t;
 		}
-		if (stage == 10 && t >= t_stage + 500) {
-			if (polls < 8) {
+		if (stage == 10 && t >= t_stage + 300) {
+			if (polls < 6) {
 				uint32_t tok = 0x4120 + polls * 3;
 
 				cp_fmt_request(mem, mbox, 0x0700, tok, 0, 0);
@@ -599,20 +619,58 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				IOSleep(20);
 				cp_fmt_request(mem, mbox, 0x0702, tok + 2, 0, 0);
 				if (polls == 1) {
-					cp_fmt_request(mem, mbox, 0x0706, 0x4130, 0, 0); /* GET_AVAILABLE_NETWORKS */
+					uint8_t rat[4] = { 3, 0, 0, 0 };
+
+					cp_fmt_request(mem, mbox, 0x0706, 0x5000, rat, sizeof(rat)); /* GET_AVAILABLE_NETWORKS with RAT */
+					IOSleep(20);
+				}
+				if (polls == 2) {
+					uint8_t m11[10] = { 4, 0, 0, 0, '7', '2', '4', '1', '1', '#' };
+
+					cp_fmt_request(mem, mbox, 0x0705, 0x5001, m11, sizeof(m11)); /* manual home 72411 (RAT/LTE 4) */
 					IOSleep(20);
 				}
 				if (polls == 3) {
-					uint8_t manual[10] = { 9, 0, 0, 0, '7', '2', '4', '0', '2', '#' };
+					uint8_t m02[10] = { 4, 0, 0, 0, '7', '2', '4', '0', '2', '#' };
 
-					cp_fmt_request(mem, mbox, 0x0705, 0x4131, manual, sizeof(manual)); /* manual 72402 */
+					cp_fmt_request(mem, mbox, 0x0705, 0x5002, m02, sizeof(m02)); /* manual visiting 72402 (RAT/LTE 4) */
 					IOSleep(20);
 				}
 				polls++;
 				t_stage = t;
 			} else {
 				stage = 11;
+				t_stage = t;
 			}
+		}
+		if (stage == 11 && t >= t_stage + 300) {
+			uint8_t attach[238], setup[228];
+
+			memset(attach, 0, sizeof(attach));
+			attach[0] = 1;        /* profile/cid */
+			attach[1] = 14;       /* constant the attach builder writes */
+			memcpy(attach + 4, "internet", 8);
+			attach[205] = 0;      /* auth: none */
+			attach[206] = 1;      /* protocol IP */
+			attach[207] = 1;
+			attach[236] = 1;      /* attach's protocol fields */
+			attach[237] = 1;
+			cp_fmt_request(mem, mbox, 0x0603, 0x5100, attach, sizeof(attach)); /* SIT_SET_INITIAL_ATTACH_APN */
+			IOSleep(40);
+			memset(setup, 0, sizeof(setup));
+			setup[0] = 1;         /* cid */
+			setup[1] = 13;        /* radio tech: LTE */
+			setup[2] = 0;
+			setup[3] = 1;         /* APN type: default */
+			memcpy(setup + 4, "internet", 8);
+			setup[205] = 0;       /* auth: none */
+			setup[206] = 1;       /* protocol IP */
+			setup[207] = 1;
+			cp_fmt_request(mem, mbox, 0x0600, 0x5101, setup, sizeof(setup)); /* SIT_SETUP_DATA_CALL */
+			IOSleep(40);
+			cp_fmt_request(mem, mbox, 0x0602, 0x5102, 0, 0); /* SIT_GET_DATA_CALL_LIST */
+			stage = 12;
+			t_stage = t;
 		}
 		if ((t % 100) == 0)
 			say("cp: link: t=%u.%u s msg %#x state %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x fmt %#x/%#x raw %#x/%#x\n",
@@ -637,8 +695,8 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 		say("cp: link: RAW raw +%#x: %s\n", base, hex);
 		IOSleep(30);
 	}
-	say("cp: link: watched 12 s; saw %u FMT frames, %u RAW frames; CP msg %#x state %#x INTSR0 %#x; final h/t fmt %#x/%#x raw %#x/%#x\n",
-	    nfmt, nraw, CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), map[4], map[5], map[8], map[9]);
+	say("cp: link: watched %u.%u s; saw %u FMT frames, %u RAW frames; CP msg %#x state %#x INTSR0 %#x; final h/t fmt %#x/%#x raw %#x/%#x\n",
+	    t / 100, (t % 100) / 10, nfmt, nraw, CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), map[4], map[5], map[8], map[9]);
 }
 
 /* The BOOT's own log: it writes a count at 0x48000c00 and characters from 0x48000c04 (its view; our view is
