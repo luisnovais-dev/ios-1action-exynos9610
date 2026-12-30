@@ -3877,7 +3877,15 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	say("scsc-bt: START_CFM, controller flags %#x, features %#x\n", r32(protocol, 0x4c), r32(protocol, 0x50));
 	static const uint8_t reset[] = {0x03, 0x0c, 0}, read_address[] = {0x09, 0x10, 0};
 	if (bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL) && bridge) {
-		bool scan_ok = bt_ble_probe(protocol, mbox);
+		bool scan_ok = true;
+		uint32_t probe_scan = 1;
+
+		PE_parse_boot_argn("bt_probe_scan", &probe_scan, sizeof(probe_scan));
+		if (probe_scan != 0) {
+			scan_ok = bt_ble_probe(protocol, mbox);
+		} else {
+			say("scsc-bt: bt_probe_scan=0: skipping the BLE probe scan\n");
+		}
 		if (scan_ok && bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL)) {
 			bool read_ok = bt_hci_command(protocol, mbox, read_address, sizeof(read_address), hci_address);
 			bool hci_set = read_ok && (hci_address[0] || hci_address[1] || hci_address[2] || hci_address[3] ||
@@ -4055,6 +4063,12 @@ scsc_start(uint32_t steps)
 		scsc_bt_probe(mem, mbox, panic_off, steps == 8);
 	}
 	if (steps >= 6) {
+		uint32_t bt_only = 0;
+
+		if (steps == 8 && PE_parse_boot_argn("scsc_bt_only", &bt_only, sizeof(bt_only)) && bt_only != 0) {
+			say("scsc: BT-only diagnostic: the Wi-Fi station is not started\n");
+			return;
+		}
 		hip_station(mem, mbox, panic_off);		/* does not return: it keeps the queues */
 	} else if (steps >= 4) {
 		hip_probe(mem, mbox, steps >= 5);
