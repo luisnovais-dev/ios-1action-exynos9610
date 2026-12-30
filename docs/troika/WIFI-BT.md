@@ -458,7 +458,10 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   para `preferences-<model antigo>.plist` e os **remove** das preferências, e depois cria uma configuração padrão. Era
   isso que fazia o `5C10…` nunca aparecer no dynamic store da v24 e deixava os Ajustes sem o IPv4/State do serviço
   semeado. Agora o `build.sh` usa `DEVICE_MODEL` (padrão `D22AP`) e o `wifi_service()` lê `sysctl hw.model` e corrige
-  um `Model` divergente em volumes mantidos, mesmo quando só ele está errado, preservando o serviço.
+  um `Model` divergente em volumes mantidos, mesmo quando só ele está errado, preservando o serviço. Confirmado no
+  loader: a identidade do iPhone X na raiz da árvore do XNU (`core/xnuloader/identity.h`, gerada da DT do IPSW) tem
+  `compatible = "D22AP\0iPhone10,3\0"`, e `IODTPlatformExpert::getModelName()` devolve o primeiro `compatible` — logo
+  `hw.model` é `D22AP`.
 - Host: `wifi_service_test` PASS em 5 cenários — template antigo (`N104AP`, sem `__VERSION__`) → `Model D22AP`, versão
   `20191120` e serviço mantido; arquivo atual → não regrava; serviço `IEEE80211`/`Proxies` vazio → corrigido; `Model`
   errado com versão certa → só o `Model` muda e o serviço fica; volume novo → criado com `D22AP`, versão e serviço.
