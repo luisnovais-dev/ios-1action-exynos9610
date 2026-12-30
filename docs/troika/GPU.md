@@ -222,16 +222,23 @@ A biblioteca de GL do port chega agora a **todo aplicativo**, inclusive os insta
   (`+libhakios.glapp.dylib`) para a tabela do contexto atual (`hakios_gl_current_table`).
 - `hakios_gl_destroy` deixou de chamar `OSMesaDestroyContext`: o CoreImage libera o `EAGLContext` numa thread do
   libdispatch e o `OSMesaDestroyContext` estourava dentro do Panfrost; o contexto fica até o fim do processo.
+- O `dealloc` também deixou de reativar contexto sem drawable: o CoreImage libera um `EAGLContext` interno sem
+  drawable numa thread do libdispatch e `OSMesaMakeCurrent` estourava ali (crash em `libOSMesa.8.dylib+0x7cc8a0`, via
+  `hakios_gl_make_current`/`my_dealloc`). Agora `my_dealloc` só chama `hakios_gl_make_current` e solta os drawables
+  quando o contexto tem drawable (`renderbuffer != 0`); não chama `OSMesaMakeCurrent(NULL)`. Validado no aparelho.
 
-Os PASS de `es*.screen` abaixo vieram da leitura do renderbuffer, com a imagem 13, na qual nada chegava à tela. São 84
-testes registrados e 80 rodados. O job de teste `clean_gpucheck` e a injeção no System Check não estão no repositório.
-Cada `EAGLContext` liberado deixa o contexto do Mesa vivo até o fim do processo (vazamento, sem correção).
+Os PASS de `es*.screen` com a imagem 13 vieram da leitura do renderbuffer, na qual nada chegava à tela (corrigido
+depois na `a766b8b`). São 84 testes registrados. O job de teste `clean_gpucheck` e a injeção no System Check não estão
+no repositório. Cada `EAGLContext` liberado deixa o contexto do Mesa vivo até o fim do processo (vazamento conhecido).
 
-No System Check de 2026-12-29 (aba GPU, `/var` limpo, imagem local de teste): **60 passaram, 8 falharam, 11 pulados,
-1 travou** em 80 testes; o crash é `scenekit.gles2`, dentro do SceneKit. Resultados completos em
-[SYSTEMCHECK.md](SYSTEMCHECK.md). Ainda falham em GL: `ctx.sharegroup`, `es1.fbo.d24s8`, `glkit.view`,
-`glkit.snapshot`, `glkit.base_effect`, `glkit.texture_loader`, `glkit.texture_loader.async` e `es2.screen.msaa` (tentado);
-`es1.fbo.d16`, `es1.depth`, `es1.blend`, PVRTC e DXT ficam em pulados com falha na tentativa.
+No System Check de 2026-12-29 com `metal=2`, kernel fix7 e a correção do dealloc (`glmetal3`, log filtrado em
+[2026-12-29-systemcheck-gpu-metal-usb.log](logs/2026-12-29-systemcheck-gpu-metal-usb.log)): **60 passaram, 11
+falharam, 10 pulados e 3 travaram** em 84 testes, em três execuções (os crashes ficam marcados). `metal.device` e
+`metal.compute` passam; `coreimage.eagl` passa; `coreimage.software` e `coreimage.default` falham preto com Metal.
+Crasham `scenekit.gles2` e `scenekit.gles2.snapshot` (SIGSEGV em `SceneKit+0x114204`) e `scenekit.default` (seletor
+`NBCommandBuffer presentDrawable:afterMinimumDuration:` ausente no frontend Metal, seguido de SIGABRT). Ainda falham em
+GL: `ctx.sharegroup`, `es1.fbo.d24s8`, os 5 `glkit.*`; `es1.fbo.d16`, `es1.depth`, `es1.blend`, `es2.screen.msaa`,
+PVRTC e DXT ficam em pulados com falha na tentativa. Resultados completos em [SYSTEMCHECK.md](SYSTEMCHECK.md).
 
 ## Riscos
 

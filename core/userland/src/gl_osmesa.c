@@ -49,7 +49,7 @@ struct hakios_gl {
 };
 
 struct hakios_gl *
-hakios_gl_create(int version)
+hakios_gl_create_shared(int version, void *share)
 {
 	const int attributes[] = {
 		OSMESA_FORMAT, OSMESA_RGBA, OSMESA_DEPTH_BITS, 24, OSMESA_STENCIL_BITS, 8,
@@ -58,11 +58,28 @@ hakios_gl_create(int version)
 	};
 	struct hakios_gl *gl = calloc(1, sizeof(*gl));
 
-	if (gl != NULL && (gl->context = OSMesaCreateContextAttribs(attributes, NULL)) == NULL) {
+	if (gl != NULL && (gl->context = OSMesaCreateContextAttribs(attributes, (OSMesaContext)share)) == NULL) {
 		free(gl);
 		gl = NULL;
 	}
 	return gl;
+}
+
+struct hakios_gl *
+hakios_gl_create(int version)
+{
+	return hakios_gl_create_shared(version, NULL);
+}
+
+/*
+ * The Mesa context behind the handle: the first context of an EAGLSharegroup, and what a later context of
+ * the same group is created sharing with. hakios_gl_destroy() does not destroy the Mesa context (see below),
+ * so the pointer stays valid for the process even after the context that made it is freed.
+ */
+void *
+hakios_gl_share(struct hakios_gl *gl)
+{
+	return gl != NULL ? (void *)gl->context : NULL;
 }
 
 int
