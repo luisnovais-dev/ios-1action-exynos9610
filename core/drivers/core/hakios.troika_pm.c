@@ -318,41 +318,99 @@ cp_copy_entry(const char *what, uint32_t part_off, vm_offset_t mem, uint32_t mem
 	return crc == expected ? 0 : -1;
 }
 
-/* After INIT_END: watch the FMT ring of the 4 MB map for a few seconds, log the words of each frame's
- * EXYNOS header (0xABCD sync, len, ch id) and the raw head/tail positions, so the next test shows whether
- * the CP sends anything and what the channel/length of the first frame is. Read only apart from moving the
- * ring's rx tail past what was read (as the vendor driver does on receive). */
+/* Hex string for up to 16 bytes: dst needs 33 bytes. */
+static void
+cp_hex(char *dst, const volatile uint8_t *src, uint32_t n)
+{
+	static const char h[] = "0123456789abcdef";
+
+	for (uint32_t i = 0; i < n; i++) {
+		uint8_t c = src[i];
+
+		dst[2 * i] = h[c >> 4];
+		dst[2 * i + 1] = h[c & 15];
+	}
+	dst[2 * n] = 0;
+}
+
+/* After INIT_END: watch FMT RX and RAW RX for 12 s, log each frame's EXYNOS header and the first bytes of its
+ * payload (hex), and the mailbox/interrupt words once a second. Advances the rx tails past what was read, as the
+ * vendor driver does on receive; no other writes. */
 static void
 cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 {
 	volatile uint32_t *map = (volatile uint32_t *)(mem + 0x8000000);
-	uint8_t *fmt_rx = (uint8_t *)(mem + 0x8000000 + 0x2000);       /* shmem_4mb_phys_map: fmt_rx_buff at 0x2000 */
-	uint32_t fmt_rx_size = 4096;
-	uint32_t said = 0;
+	volatile uint8_t *fmt_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x2000);
+	volatile uint8_t *raw_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x200000);
+	const uint32_t fmt_sz = 4096, raw_sz = 0x200000;
+	uint32_t nfmt = 0, nraw = 0, bad = 0;
 
-	say("cp: link: FMT heads/tails: tx_head %#x tx_tail %#x rx_head %#x rx_tail %#x\n", map[2], map[3], map[4],
-	    map[5]);
-	for (uint32_t t = 0; t < 600; t++) {
-		uint32_t head = map[4], tail = map[5];
+	say("cp: link: map h/t: fmt tx %#x/%#x rx %#x/%#x; raw tx %#x/%#x rx %#x/%#x; magic %#x access %#x\n",
+	    map[2], map[3], map[4], map[5], map[6], map[7], map[8], map[9], map[0], map[1]);
+	for (uint32_t t = 0; t < 1200 && bad == 0; t++) {
+		uint32_t h = map[4], tl = map[5];
 
-		if (head != tail && head < fmt_rx_size && tail < fmt_rx_size && said < 12) {
-			uint32_t n = (head + fmt_rx_size - tail) % fmt_rx_size;
-			uint8_t *p = fmt_rx + tail;
+		while (h != tl && nfmt < 24 && tl < fmt_sz && h < fmt_sz) {
+			uint32_t n = (h + fmt_sz - tl) % fmt_sz;
+			volatile uint8_t *p = fmt_rx + tl;
+			uint16_t sync = p[0] | p[1] << 8;
+			uint16_t len = p[6] | p[7] << 8;
+			uint32_t plen, show, step;
+			char hex[33];
 
-			if (n >= 12) {
-				uint16_t sync = (uint16_t)p[0] | (uint16_t)p[1] << 8;
-				uint16_t len = (uint16_t)p[6] | (uint16_t)p[7] << 8;
-
-				say("cp: link: FMT RX at %u, %u bytes: sync %#x len %u ch %#x ch_seq %#x\n", tail, n, sync, len,
-				    p[8], p[9]);
-				said++;
-				map[5] = head;
+			if (sync != 0xabcd || len < 12 || len > n) {
+				say("cp: link: FMT RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
+				bad = 1;
+				break;
 			}
+			plen = len - 12;
+			show = plen > 16 ? 16 : plen;
+			cp_hex(hex, p + 12, show);
+			say("cp: link: FMT RX #%u at %u: len %u ch %#x ch_seq %#x payload[%u] %s\n", nfmt, tl, len, p[8],
+			    p[9], plen, hex);
+			nfmt++;
+			step = (len + 7) & ~7u;
+			tl = (tl + step) % fmt_sz;
+			map[5] = tl;
+			__asm__ volatile ("dsb sy" ::: "memory");
+			h = map[4];
 		}
+		h = map[8];
+		tl = map[9];
+		while (h != tl && nraw < 16 && tl < raw_sz && h < raw_sz) {
+			uint32_t n = (h + raw_sz - tl) % raw_sz;
+			volatile uint8_t *p = raw_rx + tl;
+			uint16_t sync = p[0] | p[1] << 8;
+			uint16_t len = p[6] | p[7] << 8;
+			uint32_t plen, show, step;
+			char hex[33];
+
+			if (sync != 0xabcd || len < 12 || len > n) {
+				say("cp: link: RAW RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
+				bad = 1;
+				break;
+			}
+			plen = len - 12;
+			show = plen > 16 ? 16 : plen;
+			cp_hex(hex, p + 12, show);
+			say("cp: link: RAW RX #%u at %u: len %u ch %#x ch_seq %#x payload[%u] %s\n", nraw, tl, len, p[8],
+			    p[9], plen, hex);
+			nraw++;
+			step = (len + 7) & ~7u;
+			tl = (tl + step) % raw_sz;
+			map[9] = tl;
+			__asm__ volatile ("dsb sy" ::: "memory");
+			h = map[8];
+		}
+		if ((t % 100) == 0)
+			say("cp: link: t=%u.%u s msg %#x state %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x fmt %#x/%#x raw %#x/%#x\n",
+			    t / 100, (t % 100) / 10, CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14),
+			    CP_RD(mbox, 0x80), CP_RD(mbox, 0x84), CP_RD(mbox, 0x88), CP_RD(mbox, 0x8c), map[4],
+			    map[5], map[8], map[9]);
 		IOSleep(10);
 	}
-	say("cp: link: watched 6 s; CP message word %#x, state %#x, INTSR0 %#x; final heads/tails rx %#x/%#x\n",
-	    CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), map[4], map[5]);
+	say("cp: link: watched 12 s; saw %u FMT frames, %u RAW frames; CP msg %#x state %#x INTSR0 %#x; final h/t fmt %#x/%#x raw %#x/%#x\n",
+	    nfmt, nraw, CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), map[4], map[5], map[8], map[9]);
 }
 
 /* The BOOT's own log: it writes a count at 0x48000c00 and characters from 0x48000c04 (its view; our view is

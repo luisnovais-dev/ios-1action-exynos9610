@@ -35,3 +35,9 @@ aproveita-se o método, não endereços nem drivers. Ao copiar código, dar o cr
   `drivers/modem/shannon/` (MIT-0). Serve de base de protocolo e estágios, não como cópia direta: o troika usa
   Shannon S337AP, PMU/SMC próprios do 9610, outra memória e outros canais. O estudo do troika está em
   [MODEM.md](MODEM.md).
+- `sipc_fmt_hdr` (payload do FMT): o [Flock-You-Android, docs/shannon-modem-diagnostic-implementation.md](https://github.com/MaxwellDPS/Flock-You-Android/blob/1e32a5da438771e75e94de5e5959b6ed6e7e3ebf/docs/shannon-modem-diagnostic-implementation.md)
+  descreve o cabeçalho SIPC (`u16 len; u8 msg_seq; u8 ack_seq; u8 main_cmd; u8 sub_cmd; u8 cmd_type`; 7 bytes)
+  e os grupos de comando (NET/SEC/MISC/SMS/CALL/GPRS); o [ztOS, modem_prj.h](https://github.com/Zerone-Laboratories/ztOS/blob/ce4640d8f379dc6021f3aa0ea062ce1128717af5/modem/zrn-modem/modem_prj.h)
+  traz o mesmo `struct __packed sipc_fmt_hdr`. São referências para decodificar o payload do primeiro quadro
+  FMT que o CP mandou (`len=20, ch=0xF5`); os valores numéricos de `main_cmd`/`sub_cmd` do S337AP ainda não
+  estão confirmados.

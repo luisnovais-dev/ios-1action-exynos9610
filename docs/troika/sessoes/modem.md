@@ -33,13 +33,13 @@ quadro `0xABCD` (`len=20, ch=0xF5`). Falta decodificar os quadros e responder ao
 
 1. **Teste 2a**: o caminho de leitura do TOC pelo UFS foi exercitado na etapa 2 (TOC lido de `modem_b`, UFS
    read-only, `ufs_native_ref_fnv` com `0x`); o `troika_pm=7` isolado não rodou.
-2. **Link**: decodificar os quadros do FMT/RAW (payload do primeiro quadro `ch=0xF5`, `len=20`) e responder ao
-   handshake SIPC4/FMT; depois registrar no `configd` e dados. Ver [MODEM.md](../MODEM.md).
-3. **Link**: depois da carga, implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
-   EXYNOS de 12 bytes, canais do DTS) e adaptar do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610,
-   `modem_a`/`modem_b`, TOC com `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI.
-4. Depois: rede/registro, dados (`pdp_ip0`), daemon no `configd` e barras; SMS, chamadas e CommCenter só
-   depois de dados, e com decisão do mantenedor.
+2. **Link**: imagem pendente `xnu-troika-pm11.img` (SHA-256 `746370db…`, ainda sem teste) com dump hex dos
+   quadros FMT/RAW e registro periódico de mailbox/interrupções. Decodificar o payload do primeiro quadro
+   (`ch=0xF5`, `len=20`, candidato a `sipc_fmt_hdr`) e responder ao handshake SIPC4/FMT. Depois implementar o
+   link legado do GPL do troika em XNU (mapa de 4 MB, filas FMT/RAW, quadros EXYNOS de 12 bytes, canais do
+   DTS), adaptando do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610, `modem_a`/`modem_b`, TOC com
+   `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI. Ver [MODEM.md](../MODEM.md).
+3. Depois: registrar no `configd` e dados (`pdp_ip0`); SMS, chamadas e CommCenter só com decisão do mantenedor.
 
 ## Atenção
 

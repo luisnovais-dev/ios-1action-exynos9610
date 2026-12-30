@@ -424,6 +424,17 @@ ch=0xf5` (240 bytes em `fmt_rx_buff`, tail 0 → 0xf0); estado do CP `0x22` (sta
 voltou ao fastboot. **Próximo:** capturar/decodificar os quadros do FMT e do RAW (payload do primeiro quadro
 ch 0xF5) e responder ao handshake do link (SIPC4/FMT), depois rede/dados.
 
+**Próxima sonda (compilada, imagem pronta, ainda não testada no aparelho):** o `cp_link_watch` agora percorre
+todas as filas FMT RX (`fmt_rx_buff`, 4 KiB) e RAW RX (`raw_rx_buff`, 2 MiB), imprime para cada quadro o
+cabeçalho EXYNOS (`len`, `ch`, `ch_seq`) e até 16 bytes do payload em hex, avança os `tail`s como o driver do
+vendor e registra a cada segundo `word1`/`word3` e `INTSR0`/`ISSR0-3`. O payload do primeiro quadro FMT
+(`len=20`, 8 bytes) deve começar com o `sipc_fmt_hdr` do SIPC4 (ver [REFERENCIAS.md](REFERENCIAS.md)); com os
+bytes em mão dá para identificar `main_cmd`/`sub_cmd`/`cmd_type`. Imagem `xnu-troika-pm11.img` (SHA-256
+`746370dbb15fdcc44b0cfc46873ce0abfccf3a4bb990eada6b2cc5069073ac75`). No firmware do CP
+(`modem_b.img`, strings de `hw_Shm_SIT.c`) aparecem `[Shm] Sent CMD_PHONE_START`, `[Shm] Received
+CMD_INIT_END: 0x%X`, `SHM_CMD_PHONE_START:0x%X`, `SHM_CMD_STATUS:0x%08X` e `IPC_RX > CH_ID ... RCM_TYPE ...
+RCM_ID ... RCM_LEN`.
+
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.
 
