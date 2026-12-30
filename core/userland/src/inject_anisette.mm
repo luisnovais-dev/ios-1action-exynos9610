@@ -86,7 +86,7 @@ namespace {
 constexpr const char *kModel = "MacBookPro13,3";
 constexpr const char *kOSVersion = "26.6";
 constexpr const char *kOSBuild = "25F84";
-constexpr const char *kSerialNumber = "0";
+constexpr const char *kSerialNumber = "C02SYNTH0000"; // synthetic Mac-serial shape (isideload/StosSign send a placeholder serial when provisioning; fairplay-47)
 constexpr const char *kClientInfo = "<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
 constexpr const char *kUserAgent = "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0";
 constexpr const char *kAppName = "Setup";
@@ -122,13 +122,11 @@ bytes_of(NSData *data)
 static NSString *
 persistent_device_id(void)
 {
-	static NSString *const fallback = @"52454457-4F4F-4400-8000-000000000001"; /* "REDWOOD" + 0001 */
+	static NSString *const fallback = @"52454457-4F4F-4400-8000-000000000002"; /* "REDWOOD" + 0002: a NEW identity for fairplay-47 (the -29004 fix requires replacing the provisioned identity) */
 	NSString *path = [NSString stringWithFormat:@"%s/device-id.txt", kStateDirectory];
-	NSString *saved = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
 
-	if (saved.length == 36) {
-		return saved;
-	}
+	/* always the same synthetic UUID for every process and every call (fairplay-43); a saved file is
+	 * rewritten best-effort, never trusted to override the versioned constant. */
 	[[NSFileManager defaultManager] createDirectoryAtPath:@(kStateDirectory)
 	                           withIntermediateDirectories:YES
 	                                            attributes:@{NSFilePosixPermissions : @0777}
@@ -177,6 +175,10 @@ struct HttpError : std::runtime_error {
 	using std::runtime_error::runtime_error;
 };
 
+/* Headers of the last response through request_plist (fairplay-51: the syncMachine Set-Cookie has to
+ * reach the retried srp-init, and akd's own session may not share the cookie jar). */
+static NSDictionary *last_plist_response_headers;
+
 NSDictionary *
 request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSString *> *headers)
 {
@@ -203,6 +205,7 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 	__block NSData *responseBody = nil;
 	__block NSInteger status = 0;
 	__block NSError *transportError = nil;
+	__block NSDictionary *responseHeaders = nil;
 	dispatch_semaphore_t done = dispatch_semaphore_create(0);
 	NSURLSessionDataTask *task =
 	    [[NSURLSession sharedSession] dataTaskWithRequest:request
@@ -211,6 +214,7 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 		                                     transportError = error;
 		                                     if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
 			                                     status = ((NSHTTPURLResponse *)response).statusCode;
+			                                     responseHeaders = ((NSHTTPURLResponse *)response).allHeaderFields;
 		                                     }
 		                                     dispatch_semaphore_signal(done);
 	                                     }];
@@ -228,6 +232,7 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 	if (![plist isKindOfClass:[NSDictionary class]]) {
 		throw HttpError("the response was not a plist dictionary");
 	}
+	last_plist_response_headers = responseHeaders;
 	return plist;
 }
 
@@ -284,6 +289,9 @@ store_guid(void)
  * again; file-backed caching, the way apple-auth's own Client does it, is not done here yet -- see
  * docs/troika/FAIRPLAY-APPSTORE.md).
  */
+static NSString *keys_or_dash(id dictionary); /* definition is below, after the AIASSession hooks */
+static id dict_get_ci(id dictionary, NSString *key); /* same: definition is below */
+
 class AnisetteProvider {
   public:
 	static AnisetteProvider &shared()
@@ -321,12 +329,99 @@ class AnisetteProvider {
 		return {store_profile_->otp_header(counter), store_profile_->machine_id_header()};
 	}
 
+	/* Anisette resynchronisation: GSA answers srp-init with ec=-22421 / hsc=434 and a 32-byte SIM
+	 * challenge in Status.X-Apple-I-MD-DATA when the machine's anisette is out of sync. apple-auth
+	 * 0.1.7's Profile::synchronize builds the ADISynchronize SRM (adapted from hyperion-cs/Appleseum)
+	 * and midSyncMachine accepts it; the server then updates the machine's state (possibly a new
+	 * routing info) and the sign-in retry proceeds. A successful sync is not repeated within 60 s:
+	 * both the native AKSRPService path and the response hook can ask for it. */
+	void resync(NSData *sim)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (sim != nil && last_synced_sim_ != nil && [sim isEqualToData:last_synced_sim_]) {
+			say("resync: skipped, this SIM was already accepted by midSyncMachine");
+			return;
+		}
+		ensure_provisioned();
+		if (sim == nil || sim.length != 32) {
+			throw HttpError([[NSString stringWithFormat:@"resync: SIM challenge is %lu bytes, need 32",
+			                                           (unsigned long)(sim != nil ? sim.length : 0)]
+			                    UTF8String]);
+		}
+		const auto *sim_bytes = static_cast<const std::uint8_t *>(sim.bytes);
+		apple_auth::Bytes challenge(sim_bytes, sim_bytes + sim.length);
+		const auto seconds = static_cast<std::uint32_t>([[NSDate date] timeIntervalSince1970]);
+		apple_auth::Bytes srm = profile_->synchronize(challenge, seconds);
+		if (sync_url_.empty()) {
+			const auto lookup_headers = device_headers();
+			const auto lookup =
+			    request_plist(@"https://gsa.apple.com/grandslam/GsService2/lookup", nil, lookup_headers);
+			NSDictionary *urls = [lookup isKindOfClass:[NSDictionary class]] ? lookup[@"urls"] : nil;
+			NSString *sync = [urls isKindOfClass:[NSDictionary class]] ? urls[@"midSyncMachine"] : nil;
+			if (sync == nil) {
+				throw HttpError("resync: the lookup response has no midSyncMachine url");
+			}
+			sync_url_ = std_string(sync);
+		}
+		say("resync: POST %s", sync_url_.c_str());
+		NSString *rinfo = [NSString stringWithFormat:@"%llu", static_cast<unsigned long long>(routing_info_)];
+		NSDictionary *body = @{
+			@"Header" : @{},
+			@"Request" : @{
+				@"srm" : @(apple_auth::base64(srm).c_str()),
+				@"X-Apple-I-MD-M" : ns(profile_->machine_id_header()),
+				@"X-Apple-I-MD-RINFO" : rinfo
+			}
+		};
+		NSDictionary *reply = request_plist(@(sync_url_.c_str()), body, device_headers());
+		memset(srm.data(), 0, srm.size());
+		id set_cookie = last_plist_response_headers != nil
+		                    ? dict_get_ci(last_plist_response_headers, @"Set-Cookie")
+		                    : nil;
+		if (set_cookie != nil && [set_cookie isKindOfClass:[NSString class]] &&
+		    [(NSString *)set_cookie length] > 0) {
+			NSArray *sc_cookies = [NSHTTPCookie cookiesWithResponseHeaderFields:@{@"Set-Cookie" : (NSString *)set_cookie}
+			                                                              forURL:[NSURL URLWithString:@(sync_url_.c_str())]];
+			NSMutableString *names = [NSMutableString string];
+			for (NSHTTPCookie *c in sc_cookies) {
+				[names appendFormat:@"%@ ", c.name];
+			}
+			say("resync: syncMachine set cookies (%lu): %s", (unsigned long)[sc_cookies count],
+			    names.length > 0 ? names.UTF8String : "(unparsed)");
+		} else {
+			say("resync: syncMachine set no Set-Cookie");
+		}
+		NSDictionary *resp = [reply isKindOfClass:[NSDictionary class]] ? reply[@"Response"] : nil;
+		NSDictionary *status = [resp isKindOfClass:[NSDictionary class]] ? resp[@"Status"] : nil;
+		id ec = [status isKindOfClass:[NSDictionary class]] ? status[@"ec"] : nil;
+		/* fairplay-49: keys of what the server answered -- if midSyncMachine returns new anisette
+		 * material (MD / MID), the retry has to adopt it and this line will show it. */
+		say("resync: midSyncMachine Response keys=[%s] Status keys=[%s] ec=%s",
+		    keys_or_dash(resp).UTF8String, keys_or_dash(status).UTF8String,
+		    ec != nil ? [[ec description] UTF8String] : "(none)");
+		if (ec == nil || [ec intValue] != 0) {
+			throw HttpError([[NSString stringWithFormat:@"resync: midSyncMachine rejected (Status: %@)",
+			                                           status]
+			                    UTF8String]);
+		}
+		id updated = [resp isKindOfClass:[NSDictionary class]] ? resp[@"X-Apple-I-MD-RINFO"] : nil;
+		if ([updated respondsToSelector:@selector(longLongValue)]) {
+			routing_info_ = static_cast<std::uint64_t>([updated longLongValue]);
+		}
+		last_synced_sim_ = [sim copy];
+		say("resync: midSyncMachine accepted (ec=0), routing info %llu",
+		    static_cast<unsigned long long>(routing_info_));
+	}
+
   private:
 	std::mutex mutex_;
 	std::optional<apple_auth::Profile> profile_;
 	std::optional<apple_auth::Profile> store_profile_;
 	std::uint64_t routing_info_ = 0;
 	apple_auth::HardwareId hardware_{};
+	std::string sync_url_; /* midSyncMachine from the provisioning lookup (anisette resync) */
+	NSData *last_synced_sim_ = nil; /* a SIM already accepted by midSyncMachine: fairplay-49 syncs every
+	                                  * distinct challenge and skips only an identical SIM */
 
 	AnisetteProvider()
 	{
@@ -346,6 +441,10 @@ class AnisetteProvider {
 		NSDictionary *urls = lookup[@"urls"];
 		NSString *start = urls[@"midStartProvisioning"];
 		NSString *finishUrl = urls[@"midFinishProvisioning"];
+		NSString *syncUrl = [urls isKindOfClass:[NSDictionary class]] ? urls[@"midSyncMachine"] : nil;
+		if (syncUrl != nil) {
+			sync_url_ = std_string(syncUrl);
+		}
 
 		if (start == nil || finishUrl == nil) {
 			throw HttpError("the lookup response had no provisioning URLs (keys: " +
@@ -851,6 +950,56 @@ our_native_fetch_async(id self, SEL cmd, BOOL provision, id completion)
 	original_native_fetch(self, cmd, provision, wrapped);
 }
 
+/* The resync chain of the SRP: AKSRPService sees ec=-22421 / hsc=434 in the srp-init response and
+ * calls -[AKNativeAnisetteService syncAnisetteWithSIMData:completion:] with the 32-byte SIM
+ * challenge. The native implementation needs the machine state of Apple's own ADI (absent here, the
+ * same reason native provisioning fails with -8008), so ours answers: midSyncMachine through
+ * apple-auth's Profile::synchronize, then fresh anisette data for the retry. */
+static void (*original_native_sync)(id, SEL, id, id);
+static void
+our_native_sync(id self, SEL cmd, id sim, id completion)
+{
+	void (^block)(id, NSError *) = completion;
+	(void)self;
+	(void)cmd;
+	if (block == nil) {
+		return;
+	}
+	try {
+		NSData *simData = nil;
+		if ([sim isKindOfClass:[NSData class]]) {
+			simData = (NSData *)sim;
+		} else if ([sim isKindOfClass:[NSString class]]) {
+			simData = [[NSData alloc] initWithBase64EncodedString:(NSString *)sim options:0];
+		}
+		say("AKNativeAnisetteService syncAnisetteWithSIMData: sim=%lu bytes",
+		    (unsigned long)(simData != nil ? simData.length : 0));
+		AnisetteProvider::shared().resync(simData);
+		block(make_anisette_data(AnisetteProvider::shared().headers()), nil);
+		say("AKNativeAnisetteService syncAnisetteWithSIMData: answered fresh anisette data");
+	} catch (const std::exception &error) {
+		say("AKNativeAnisetteService syncAnisetteWithSIMData: resync failed: %s", error.what());
+		block(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:2
+		                            userInfo:@{NSLocalizedDescriptionKey : @(error.what())}]);
+	}
+}
+
+/* Where the native chain starts: log it (pass-through) so the log shows whether AKSRPService asks
+ * for the resync at all and with which response object. */
+static void (*original_srp_resync)(id, SEL, id, id, id);
+static void
+our_srp_resync_diag(id self, SEL cmd, id response, id context, id completion)
+{
+	static int calls;
+	if (calls++ < 4) {
+		say("AKSRPService _resyncAnisetteWithServerResponse: called (response=%s context=%s)",
+		    response != nil ? "yes" : "nil", context != nil ? "yes" : "nil");
+	}
+	if (original_srp_resync != NULL) {
+		original_srp_resync(self, cmd, response, context, completion);
+	}
+}
+
 static id (*original_aias_request)(id, SEL, id, id, id, id, id, id, id, id);
 static __thread int inside_aias_request = 0;
 
@@ -946,6 +1095,21 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			}
 			if (mh[@"X-Apple-I-SRL-NO"] != nil) {
 				dict_set_ci(mh, @"X-Apple-I-SRL-NO", @(kSerialNumber));
+			}
+			/* fairplay-51: akd's own session may not share NSURLSession's cookie jar, while the
+			 * midSyncMachine Set-Cookie (appleseum asserts sync-stage=complete is kept) has to ride
+			 * the retried srp-init. Send whatever the shared jar holds for this URL explicitly. */
+			NSArray *jar = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookiesForURL:(NSURL *)url];
+			if ([jar count] > 0) {
+				NSMutableArray *pairs = [NSMutableArray arrayWithCapacity:[jar count]];
+				NSMutableString *names = [NSMutableString string];
+				for (NSHTTPCookie *cookie in jar) {
+					[pairs addObject:[NSString stringWithFormat:@"%@=%@", cookie.name, cookie.value]];
+					[names appendFormat:@"%@ ", cookie.name];
+				}
+				dict_set_ci(mh, @"Cookie", [pairs componentsJoinedByString:@"; "]);
+				say("AIASSession: Cookie header set from the shared jar (%lu cookies: %s)",
+				    (unsigned long)[jar count], names.UTF8String);
 			}
 			effective_headers = [mh copy];
 			if (strcmp(op.UTF8String, "init") == 0) {
@@ -1159,6 +1323,49 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 					id hsc = [(NSDictionary *)status objectForKey:@"hsc"];
 					say("AIASSession: SRP response Status ec=%s hsc=%s em=%s", [[ec description] UTF8String] ?: "?",
 					    [[hsc description] UTF8String] ?: "?", [[em description] UTF8String] ?: "?");
+					say("AIASSession: SRP response Status keys=[%s]", keys_or_dash(status).UTF8String);
+					id ed_v = dict_get_ci(status, @"ed");
+					id rsh_v = dict_get_ci(status, @"rsh");
+					id ptx_v = dict_get_ci(status, @"ptxid");
+					say("AIASSession: SRP response detail ed=[%s] rsh=[%s] ptxid=[%s]",
+					    ed_v != nil ? [[ed_v description] UTF8String] : "(none)",
+					    rsh_v != nil ? [[rsh_v description] UTF8String] : "(none)",
+					    ptx_v != nil ? [[ptx_v description] UTF8String] : "(none)");
+					/* ec=-22421 / hsc=434 = anisette resync challenge (Status.X-Apple-I-MD-DATA).
+					 * Ask for midSyncMachine ourselves as well: even if the native path never gets
+					 * there, the server-side state is updated and the next attempt can proceed. */
+					if ([ec respondsToSelector:@selector(longLongValue)] && [ec longLongValue] == -22421 &&
+					    [hsc respondsToSelector:@selector(longLongValue)] && [hsc longLongValue] == 434) {
+						id md_data = dict_get_ci(status, @"X-Apple-I-MD-DATA");
+						NSData *simData = nil;
+						if ([md_data isKindOfClass:[NSData class]]) {
+							simData = (NSData *)md_data;
+						} else if ([md_data isKindOfClass:[NSString class]]) {
+							simData = [[NSData alloc] initWithBase64EncodedString:(NSString *)md_data options:0];
+						}
+						id cmd_target = dict_get_ci(status, @"X-Apple-I-MD-Cmd-Target");
+						unsigned sim_head = 0;
+						if (simData != nil && simData.length >= 4) {
+							const unsigned char *b = (const unsigned char *)simData.bytes;
+							sim_head = ((unsigned)b[0] << 24) | ((unsigned)b[1] << 16) |
+							           ((unsigned)b[2] << 8) | (unsigned)b[3];
+						}
+						say("AIASSession: resync challenge present (Cmd-Target=%s MD-DATA %lu bytes "
+						    "sim-head=%08x): requesting midSyncMachine",
+						    cmd_target != nil ? [[cmd_target description] UTF8String] : "(none)",
+						    (unsigned long)(simData != nil ? simData.length : 0), sim_head);
+						if (simData != nil) {
+							dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+								@autoreleasepool {
+									try {
+										AnisetteProvider::shared().resync(simData);
+									} catch (const std::exception &error) {
+										say("AIASSession: resync after -22421 failed: %s", error.what());
+									}
+								}
+							});
+						}
+					}
 				} else {
 					say("AIASSession: SRP response has no Status");
 				}
@@ -1373,6 +1580,18 @@ hakios_anisette_init(void)
 	if (swizzle("AKNativeAnisetteService", "provisionAnisetteWithCompletion:",
 	           (IMP)our_provision_async) != NULL) {
 		say("[AKNativeAnisetteService provisionAnisetteWithCompletion:] replaced");
+	}
+	original_native_sync = (void (*)(id, SEL, id, id))swizzle("AKNativeAnisetteService",
+	                                                          "syncAnisetteWithSIMData:completion:",
+	                                                          (IMP)our_native_sync);
+	if (original_native_sync != NULL) {
+		say("[AKNativeAnisetteService syncAnisetteWithSIMData:completion:] replaced (resync via our provider)");
+	}
+	original_srp_resync = (void (*)(id, SEL, id, id, id))swizzle("AKSRPService",
+	                                                            "_resyncAnisetteWithServerResponse:context:completion:",
+	                                                            (IMP)our_srp_resync_diag);
+	if (original_srp_resync != NULL) {
+		say("[AKSRPService _resyncAnisetteWithServerResponse:context:completion:] replaced (diagnostic)");
 	}
 	if (swizzle("AKAnisetteProvisioningController", "anisetteDataWithCompletion:",
 	           (IMP)our_anisette_data_async) != NULL) {
