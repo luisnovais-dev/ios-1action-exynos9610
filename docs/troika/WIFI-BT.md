@@ -798,6 +798,7 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   `0x204a` e `0x2024`/`0x2031`/`0x2074`/`0x207d`; ver se o `bluetoothd` passa do `0x200b` (status 0) e fica vivo. Se
   ainda falhar, `bt7-noscan`/`bt7-btonly`/`bt7-scan60-btonly` isolam probe/coexistência/parâmetros; se nada, ler o
   log verboso `OS_ACTIVITY_DT_MODE=YES`.
-- **Único outro status não zero da bt2:** `0x0c2c` retornou `status 0x11` 7 vezes; o `bluetoothd` continuou depois
-  dele e o hyper não o trata, então não foi alterado. Se a bt7 ainda falhar após o `0x200b`, ver no log verboso se
-  `0x0c2c` é o próximo alvo.
+- **Único outro status não zero da bt2:** `0x0c2c` (OCF `0x2c`, **Write Hold Mode Activity**, comando BR/EDR
+  obsoleto, 1 parâmetro) retornou `status 0x11` (Unsupported Feature) 7 vezes; o `bluetoothd` continuou depois dele e
+  o hyper não o trata, então não foi alterado nem precisa de resposta local — é só um comando obsoleto que o
+  firmware não suporta.
