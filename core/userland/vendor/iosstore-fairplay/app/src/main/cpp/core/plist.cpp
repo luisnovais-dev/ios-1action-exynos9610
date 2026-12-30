@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cerrno>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include "core/fmt.h"
@@ -420,8 +422,22 @@ std::optional<double> parse_rust_f64(std::string_view s) {
     }
     if (i != s.size()) return std::nullopt;
     double value = 0;
+#if defined(__apple_build_version__) && defined(__IPHONE_OS_VERSION_MIN_REQUIRED) && __IPHONE_OS_VERSION_MIN_REQUIRED < 260000
+    /* troika (iOS 16.5) adaptation, 2026-12-29: floating-point std::from_chars is iOS 26+.
+     * The grammar was already validated above, so strtod_l in the C locale gives the same
+     * correctly-rounded value; ERANGE keeps the overflow/underflow branch below. */
+    std::string text(s);
+    errno = 0;
+    char* endp = nullptr;
+    value = ::strtod_l(text.c_str(), &endp, nullptr);
+    bool fp_range = (errno == ERANGE);
+    struct { int ec; const char* ptr; } result{fp_range ? (int)std::errc::result_out_of_range : 0, endp};
+    (void)result;
+    if (fp_range) {
+#else
     auto result = std::from_chars(s.data(), s.data() + s.size(), value, std::chars_format::general);
     if (result.ec == std::errc::result_out_of_range) {
+#endif
         // Overflow -> infinity, underflow -> zero (Rust saturates).
         bool overflow;
         size_t first_nonzero = s.find_first_of("123456789");
@@ -444,9 +460,15 @@ std::optional<double> parse_rust_f64(std::string_view s) {
             overflow = magnitude + exponent > 0;
         }
         value = overflow ? std::numeric_limits<double>::infinity() : 0.0;
+#if !(defined(__apple_build_version__) && defined(__IPHONE_OS_VERSION_MIN_REQUIRED) && __IPHONE_OS_VERSION_MIN_REQUIRED < 260000)
     } else if (result.ec != std::errc() || result.ptr != s.data() + s.size()) {
         return std::nullopt;
     }
+#else
+    } else if (endp != text.c_str() + text.size()) {
+        return std::nullopt;
+    }
+#endif
     return negative ? -value : value;
 }
 

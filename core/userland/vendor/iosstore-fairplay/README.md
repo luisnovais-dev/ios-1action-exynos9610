@@ -2,7 +2,7 @@
 
 Subconjunto do [WindySha/iOSStore](https://github.com/WindySha/iOSStore) no commit fixado
 `9883225cbacb7af257477d009eaa2ef1dda2abba` (2026-12-21, licenca MIT — `LICENSE` preservada), o mesmo pin
-usado pelo iAuth e pelo OneiOS. Nada foi modificado; os avisos de terceiros (`THIRD_PARTY_NOTICES.md`) e os
+usado pelo iAuth e pelo OneiOS. Nada foi modificado, exceto a adaptação mínima de compatibilidade descrita abaixo; os avisos de terceiros (`THIRD_PARTY_NOTICES.md`) e os
 vetores publicos de teste (`app/src/main/cpp/tests/data/fairplay/*.json`) vieram junto.
 
 ## O que entrou
@@ -41,3 +41,11 @@ Fatos de mecanismo e formato vieram de: WindySha/iOSStore (MIT), everettjf/ipato
 DrWhax/unfairplay (MIT), londek/ipadecrypt (MIT), Melvin (melvincarroz/ios-hyper, sem licenca unica; apenas
 referencia de comportamento), tiann/iauth e akshaynexus/OneiOS (GPL-3.0; nenhuma linha copiada — o contrato HTTP
 e a arquitetura do daemon de loopback foram reescritos do zero).
+
+## Adaptacao minima para iOS 16.5 (unico arquivo alterado)
+
+`core/plist.cpp`: `std::from_chars` de ponto flutuante so existe a partir do iOS 26; o alvo do troika e
+`arm64-apple-ios16.5`. Sob `__IPHONE_OS_VERSION_MIN_REQUIRED < 260000`, o parse usa `strtod_l` em locale C
+(a gramatica ja validada antes) e mantem o ramo de overflow/underflow. Nada mais dos fontes vendorizados
+foi tocado; a suite de host continua 65/65 e o alvo `arm64-apple-ios16.5` compila os 43 `.cpp` de
+`core/`, `fairplay/` e `fairplay/current/` (só compilacao, sem link nem teste em aparelho).
