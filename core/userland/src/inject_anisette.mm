@@ -745,6 +745,213 @@ our_set_all_headers(id self, SEL cmd, id fields)
 	align_auth_request(self, "setAllHTTPHeaderFields");
 }
 
+/* The SRP ("cpd") sign-in requests in akd go through AppleIDAuthSupport's AIASSession, not through the
+ * NSMutableURLRequest adders: -[AIASSession requestWithURL:data:clientInfo:proxiedClientInfo:
+ * companionClientInfo:appleITeamId:appleIClientId:additionalHeaders:] (iOS 16.5 signature read from the
+ * 20F66 AppleIDAuthSupport: @80@0:8@16^{__CFDictionary=}24@32@40@48@56@64@72). AppleAuthStore documents
+ * that GSA checks both the headers (X-MMe-Client-Info, X-Mme-Device-Id, X-Apple-I-MD*) and Request.cpd
+ * against the ADI provisioning identity; OneiOS's OneiOSGsaIdentity.mm and AppleAuthStore's
+ * hook_aias_request_with_url align the same fields there. This does the same for akd and GSA hosts.
+ */
+static void
+dict_set_ci(NSMutableDictionary *dict, NSString *key, id value)
+{
+	if (dict == nil || key == nil) {
+		return;
+	}
+	for (id existing in [dict allKeys]) {
+		if ([existing isKindOfClass:[NSString class]] &&
+		    [(NSString *)existing caseInsensitiveCompare:key] == NSOrderedSame) {
+			[dict removeObjectForKey:existing];
+		}
+	}
+	if (value != nil) {
+		dict[key] = value;
+	}
+}
+
+static id (*original_aias_request)(id, SEL, id, id, id, id, id, id, id, id);
+static __thread int inside_aias_request = 0;
+
+static NSString *
+suffix4_or_none(id value)
+{
+	if ([value isKindOfClass:[NSString class]] && [(NSString *)value length] >= 4) {
+		return [(NSString *)value substringFromIndex:[(NSString *)value length] - 4];
+	}
+	return @"(none)";
+}
+
+static NSString *
+keys_or_dash(id dictionary)
+{
+	return [dictionary isKindOfClass:[NSDictionary class]] ? keys_of((NSDictionary *)dictionary) : @"(not a dict)";
+}
+
+static id
+our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, id companion, id team, id client, id headers)
+{
+	id effective_data = data;
+	id effective_client_info = clientInfo;
+	id effective_headers = headers;
+
+	if (inside_aias_request == 0 && who != NULL && strcmp(who, "akd") == 0 && [url isKindOfClass:[NSURL class]] &&
+	    signin_host([(NSURL *)url host] ?: @"")) {
+		inside_aias_request++;
+		try {
+			NSString *op = @"(none)";
+			if ([data isKindOfClass:[NSDictionary class]]) {
+				id o = [(NSDictionary *)data objectForKey:@"o"];
+				if ([o isKindOfClass:[NSString class]]) {
+					op = o;
+				}
+			}
+			id cpd_in = [data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)data objectForKey:@"cpd"] : nil;
+			say("AIASSession: SRP op=%s data-keys=[%s] cpd-keys=[%s] header-keys=[%s]", op.UTF8String,
+			    keys_or_dash(data).UTF8String, keys_or_dash(cpd_in).UTF8String, keys_or_dash(headers).UTF8String);
+			const auto anisette = AnisetteProvider::shared().headers();
+			NSString *ci = @(kClientInfo);
+			NSString *dev = persistent_device_id();
+			NSString *lu = local_user_hash();
+			NSString *md = ns(anisette.one_time_password);
+			NSString *mdm = ns(anisette.machine_id);
+			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)anisette.routing_info];
+			effective_client_info = ci;
+			NSMutableDictionary *mh = [headers isKindOfClass:[NSDictionary class]]
+			                              ? [headers mutableCopy]
+			                              : [NSMutableDictionary dictionary];
+			dict_set_ci(mh, @"X-MMe-Client-Info", ci);
+			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
+			dict_set_ci(mh, @"X-Apple-I-MD", md);
+			dict_set_ci(mh, @"X-Apple-I-MD-M", mdm);
+			dict_set_ci(mh, @"X-Apple-I-MD-RINFO", rinfo);
+			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
+			if (mh[@"X-Apple-I-Provisioning-Device-Id"] != nil) {
+				dict_set_ci(mh, @"X-Apple-I-Provisioning-Device-Id", dev);
+			}
+			if (mh[@"X-Apple-I-SRL-NO"] != nil) {
+				dict_set_ci(mh, @"X-Apple-I-SRL-NO", @(kSerialNumber));
+			}
+			effective_headers = [mh copy];
+			bool has_cpd = false;
+			id cpd = [data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)data objectForKey:@"cpd"] : nil;
+			if ([cpd isKindOfClass:[NSDictionary class]]) {
+				has_cpd = true;
+				NSMutableDictionary *mc = [(NSDictionary *)cpd mutableCopy];
+				dict_set_ci(mc, @"X-Mme-Device-Id", dev);
+				dict_set_ci(mc, @"X-Apple-I-MD", md);
+				dict_set_ci(mc, @"X-Apple-I-MD-M", mdm);
+				dict_set_ci(mc, @"X-Apple-I-MD-LU", lu);
+				dict_set_ci(mc, @"X-Apple-I-MD-RINFO",
+				            [mc[@"X-Apple-I-MD-RINFO"] isKindOfClass:[NSNumber class]]
+				                ? (id)@(anisette.routing_info)
+				                : (id)rinfo);
+				if (mc[@"X-MMe-Client-Info"] != nil) {
+					dict_set_ci(mc, @"X-MMe-Client-Info", ci);
+				}
+				if (mc[@"X-Apple-I-Provisioning-Device-Id"] != nil) {
+					dict_set_ci(mc, @"X-Apple-I-Provisioning-Device-Id", dev);
+				}
+				if (mc[@"X-Apple-I-SRL-NO"] != nil) {
+					dict_set_ci(mc, @"X-Apple-I-SRL-NO", @(kSerialNumber));
+				}
+				NSMutableDictionary *mdict = [(NSDictionary *)data mutableCopy];
+				mdict[@"cpd"] = [mc copy];
+				effective_data = [mdict copy];
+			}
+			id cpd_after = [effective_data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)effective_data objectForKey:@"cpd"] : nil;
+			NSURL *u = (NSURL *)url;
+			say("AIASSession: aligned GSA SRP request %s%s (op=%s cpd=%d) cpd-keys=[%s] dev=...%s lu=...%s", (u.host ?: @"").UTF8String,
+			    (u.path ?: @"").UTF8String, op.UTF8String, has_cpd ? 1 : 0, keys_or_dash(cpd_after).UTF8String,
+			    suffix4_or_none([cpd_after isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_after objectForKey:@"X-Mme-Device-Id"] : nil).UTF8String,
+			    suffix4_or_none([cpd_after isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_after objectForKey:@"X-Apple-I-MD-LU"] : nil).UTF8String);
+		} catch (const std::exception &error) {
+			say("AIASSession: alignment failed: %s", error.what());
+		}
+		inside_aias_request--;
+	}
+	id session = original_aias_request == NULL
+	                  ? nil
+	                  : original_aias_request(self, cmd, url, effective_data, effective_client_info, proxied, companion, team,
+	                                          client, effective_headers);
+	if (session != nil && effective_data != data) {
+		@try {
+			id request = [session isKindOfClass:[NSObject class]] ? [session valueForKey:@"URLRequest"] : nil;
+			if ([request isKindOfClass:[NSURLRequest class]]) {
+				NSURLRequest *req = (NSURLRequest *)request;
+				say("AIASSession: final URLRequest %s %s header-keys=[%s]", (req.HTTPMethod ?: @"?").UTF8String,
+				    (req.URL.absoluteString ?: @"?").UTF8String, keys_or_dash(req.allHTTPHeaderFields).UTF8String);
+				if (req.HTTPBody.length > 0) {
+					id plist = [NSPropertyListSerialization propertyListWithData:req.HTTPBody
+					                                                     options:0
+					                                                      format:NULL
+					                                                       error:NULL];
+					if ([plist isKindOfClass:[NSDictionary class]]) {
+						id requestDict = [(NSDictionary *)plist objectForKey:@"Request"];
+						id cpd_out = [requestDict isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)requestDict objectForKey:@"cpd"] : nil;
+						say("AIASSession: final body Request-keys=[%s] cpd-keys=[%s] cpd-dev=...%s", keys_or_dash(requestDict).UTF8String,
+						    keys_or_dash(cpd_out).UTF8String,
+						    suffix4_or_none([cpd_out isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)cpd_out objectForKey:@"X-Mme-Device-Id"] : nil).UTF8String);
+					}
+				}
+			} else {
+				say("AIASSession: session URLRequest not available (%s)", request != nil ? "other class" : "nil");
+			}
+		} @catch (NSException *exception) {
+			say("AIASSession: URLRequest inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		}
+	}
+	return session;
+}
+
+/* Diagnostics for the SRP exchange: the URLSession delegate methods AIASSession implements. The
+ * response plist's Status (ec/em/hsc) is logged from the task's accumulated data before the original
+ * didCompleteWithError: parses or releases it; only the status code/text and key names are kept. */
+static void (*original_aias_did_receive_data)(id, SEL, id, id, id);
+static void
+our_aias_did_receive_data(id self, SEL cmd, id session, id task, id data)
+{
+	if (original_aias_did_receive_data != NULL) {
+		original_aias_did_receive_data(self, cmd, session, task, data);
+	}
+	if ([data isKindOfClass:[NSData class]]) {
+		say("AIASSession: SRP response chunk %lu bytes", (unsigned long)[(NSData *)data length]);
+	}
+}
+
+static void (*original_aias_did_complete)(id, SEL, id, id, id);
+static void
+our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
+{
+	@try {
+		id data = [self isKindOfClass:[NSObject class]] ? [self valueForKey:@"data"] : nil;
+		if ([data isKindOfClass:[NSData class]] && [(NSData *)data length] > 0 && [(NSData *)data length] < 262144) {
+			id plist = [NSPropertyListSerialization propertyListWithData:(NSData *)data options:0 format:NULL error:NULL];
+			if ([plist isKindOfClass:[NSDictionary class]]) {
+				id response = [(NSDictionary *)plist objectForKey:@"Response"];
+				id status = [response isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)response objectForKey:@"Status"] : nil;
+				if ([status isKindOfClass:[NSDictionary class]]) {
+					id ec = [(NSDictionary *)status objectForKey:@"ec"];
+					id em = [(NSDictionary *)status objectForKey:@"em"];
+					id hsc = [(NSDictionary *)status objectForKey:@"hsc"];
+					say("AIASSession: SRP response Status ec=%s hsc=%s em=%s", [[ec description] UTF8String] ?: "?",
+					    [[hsc description] UTF8String] ?: "?", [[em description] UTF8String] ?: "?");
+				} else {
+					say("AIASSession: SRP response keys=[%s] (no Status)", keys_or_dash(response).UTF8String);
+				}
+			}
+		}
+		if (error != nil) {
+			say("AIASSession: SRP task completed with error: %s", [[error description] UTF8String] ?: "?");
+		}
+	} @catch (NSException *exception) {
+		say("AIASSession: response inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_aias_did_complete != NULL) {
+		original_aias_did_complete(self, cmd, session, task, error);
+	}
+}
+
 #define HAKIOS_AK_HEADER_ADDER(name)                                                           \
 	static void (*original_##name)(id, SEL);                                               \
 	static void our_##name(id self, SEL cmd)                                               \
@@ -951,6 +1158,20 @@ hakios_anisette_init(void)
 	    (void (*)(id, SEL, id))swizzle("NSMutableURLRequest", "setAllHTTPHeaderFields:", (IMP)our_set_all_headers);
 	if (original_set_all_headers != NULL) {
 		say("[NSMutableURLRequest setAllHTTPHeaderFields:] replaced (sign-in identity alignment)");
+	}
+	original_aias_request =
+	    (id (*)(id, SEL, id, id, id, id, id, id, id, id))swizzle("AIASSession",
+	        "requestWithURL:data:clientInfo:proxiedClientInfo:companionClientInfo:appleITeamId:appleIClientId:additionalHeaders:",
+	        (IMP)our_aias_request);
+	if (original_aias_request != NULL) {
+		say("[AIASSession requestWithURL:data:clientInfo:...] replaced (GSA SRP identity alignment)");
+	}
+	original_aias_did_receive_data = (void (*)(id, SEL, id, id, id))swizzle(
+	    "AIASSession", "URLSession:dataTask:didReceiveData:", (IMP)our_aias_did_receive_data);
+	original_aias_did_complete = (void (*)(id, SEL, id, id, id))swizzle(
+	    "AIASSession", "URLSession:task:didCompleteWithError:", (IMP)our_aias_did_complete);
+	if (original_aias_did_complete != NULL) {
+		say("[AIASSession URLSession:task:didCompleteWithError:] replaced (SRP response diagnostics)");
 	}
 #define HAKIOS_INSTALL_ADDER(name)                                                         \
 	original_##name = (void (*)(id, SEL))swizzle("NSMutableURLRequest", #name, (IMP)our_##name); \

@@ -1262,3 +1262,29 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   sessão enviou `return` às ~02:15, então **não houve tentativa de login** nessa rodada; log em
   `troika/fp-20261230-0213/serial-raw.log`. Próximo boot (`fairplay-21`): abrir a App Store por URL com
   `battery_test open itms-apps://itunes.apple.com/` (tem o entitlement `com.apple.springboard.opensensitiveurl`) em vez do tap.
+
+### fairplay-22 (2026-12-30 02:26): o login passou do `MID is invalid`; SRP (`AIASSession`) alinhado; GSA responde `ec=-80044`
+
+- Boot 02:26:44 (`537d389e…`). Para abrir a App Store sem depender do tap cego (que na 20 caiu em Preferences), o `rc.jobs`
+  passou a usar `rwtouch wait 45 notify com.hakios.unlock` (destrava via `SBLockScreenManager`, `hakios: unlock: asked,
+  answer 1`) e `battery_test open itms-apps://itunes.apple.com/` (`it does`); a App Store subiu às 02:27:29 (pid 179) com os
+  três dylibs (anisette/store/mescal) e o catálogo carregou (32 assinaturas Mescal, 0 `verificationFailure`).
+- Todos os hooks instalaram no `akd`, inclusive `[AIASSession requestWithURL:data:clientInfo:...]`. Os `ak_add*` alinharam
+  `GsService2/lookup/v2`, `GsService2/fetchAuthMode` (`was ...F22B`), `MidService/startMachineProvisioning` e
+  `MidService/finishMachineProvisioning`: `X-MMe-Client-Info`, `X-Mme-Device-Id`, `X-Apple-I-SRL-NO` e
+  `X-Apple-I-MD-LU` reescritos para a identidade do provisionamento.
+- **Tentativa do usuário (02:29:54–02:30:28)**: o `fetchAuthMode` **passou** (não houve mais `MID is invalid`), o fluxo
+  seguiu para `MidService/startMachineProvisioning` (02:29:55) → `finishMachineProvisioning` (02:29:57) → e o SRP:
+  `AIASSession: aligned GSA SRP request gsa.apple.com/grandslam/GsService2 (cpd=1)` às 02:30:27.95 (headers + `cpd` com
+  MD/MD-M/RINFO/LU/Device-Id/Client-Info já da identidade do provisionamento). 0,9 s depois a App Store mostrou
+  `Failed to convert a raw password into a PET. error = AKAuthenticationError -7018 "This action cannot be completed at this
+  time."` com `Status: ec = "-80044"; em = "This action cannot be completed at this time."; hsc = 500`; o usuário viu
+  \"this action cannot be completed at this time verification failed\". Uma segunda tentativa (02:30:28–02:31:05) repetiu
+  o mesmo fluxo e o mesmo `AIASSession` alinhado.
+- **Leitura**: o `ec=-80009` (MID inválido) foi resolvido pelo alinhamento dos headers nos `ak_add*` + SRP; agora o GSA
+  recusa o SRP com `ec=-80044` (HTTP 500). Houve ~30 s entre `finishMachineProvisioning` e o SRP nas duas tentativas (rede
+  lenta ou timeout do MidService; o dylib não loga essas respostas). A `fairplay-23` (`3021fb47…`) instrumenta o
+  `AIASSession` — operação `o`, chaves de `data`/`cpd`/headers, `URLRequest` final e `Status` da resposta via
+  `URLSession:dataTask:didReceiveData:`/`URLSession:task:didCompleteWithError:` — para ver exatamente o que sai no SRP e de
+  qual passo vem o `-80044`; o aparelho foi liberado para a `wifi-bt` depois da rodada (log em
+  `troika/fp-20261230-0226/serial-raw.log`).

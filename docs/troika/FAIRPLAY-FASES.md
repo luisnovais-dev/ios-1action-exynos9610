@@ -269,6 +269,13 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   `ak_addDeviceUDIDHeader`/`ak_addProvisioningUDIDHeader`/`ak_addLocalUserUUIDHashHeader`). **Correção**: `inject_anisette.mm`
   ganhou hooks nesses `ak_add*` (e em `setValue:forHTTPHeaderField:`/`setAllHTTPHeaderFields:`) que reaplicam a identidade do
   provisionamento só em `gsa.apple.com`/`gsas.apple.com`/`idmsa.apple.com`, incluindo `X-Apple-I-Provisioning-Device-Id` — o
-  mesmo desenho de OneiOS (`OneiOSGsaIdentity.mm`) e AppleAuthStore (`rw_apply_gsa_identity_to_mreq`). A **fairplay-20**
-  (`b991bbea…`) está montada e bootou às 02:13, mas o tap automático abriu Preferences e outra sessão reiniciou o aparelho
-  antes de qualquer login; próxima rodada (`fairplay-21`) abre a App Store por URL (`battery_test open itms-apps://...`).
+  mesmo desenho de OneiOS (`OneiOSGsaIdentity.mm`) e AppleAuthStore (`rw_apply_gsa_identity_to_mreq`).
+- **P3 — quarta tentativa (fairplay-22, 02:29)**: a App Store foi aberta por URL (`rwtouch notify com.hakios.unlock` +
+  `battery_test open itms-apps://itunes.apple.com/`; o tap cego da 20 tinha caído em Preferences). Com os hooks dos `ak_add*`
+  + `AIASSession` (alinhando `clientInfo`, `additionalHeaders` e `cpd` com MD/MD-M/RINFO/LU/Device-Id/Client-Info), o
+  `fetchAuthMode` **passou** e o fluxo seguiu `fetchAuthMode` → `MidService/startMachineProvisioning` →
+  `finishMachineProvisioning` → SRP (`AIASSession: aligned GSA SRP request gsa.apple.com/grandslam/GsService2 (cpd=1)`). O
+  GSA então respondeu `ec=-80044`, `em="This action cannot be completed at this time."`, `hsc=500` (tela: "verification
+  failed") 0,9 s depois do SRP — o `MID is invalid` (-80009) acabou. A `fairplay-23` (`3021fb47…`) instrumenta o
+  `AIASSession` (operação `o`, chaves de `data`/`cpd`/headers, `URLRequest` final, `Status` da resposta) para diagnosticar
+  o `-80044`.
