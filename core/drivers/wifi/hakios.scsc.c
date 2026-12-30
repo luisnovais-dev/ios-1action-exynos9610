@@ -961,6 +961,21 @@ static uint8_t hip_tx_frame[HAKIOS_NET_FRAME_MAX];
 static unsigned hip_tx_len;
 static volatile int hip_tx_busy;
 static unsigned hip_tx_said, hip_rx_said, hip_cfm_said;
+static unsigned hip_txq_said;
+static unsigned hip_txq_head, hip_txq_tail;           /* both under hip_lock */
+
+/*
+ * What the data path did, for the USB console's "wifi stat" (scsc_counts): whether frames failed before the queue,
+ * the queue filled, no HIP slot was free, or the firmware returned a bad transmission status. Written from the
+ * network thread and the HIP thread; a word more or less is fine in a report.
+ */
+static struct {
+	unsigned tx_calls, tx_queued, tx_not_joined, tx_bad, tx_no_alive, tx_qfull, tx_copy_fail;
+	unsigned tx_unicast, tx_multicast;
+	unsigned hip_no_slot, hip_no_fill, hip_push_fail;
+	unsigned qmax, tx_qfull_said;
+	unsigned cfm_ok, cfm_retry, cfm_lifetime, cfm_other;
+} hip_tx_stat;
 
 /* What the command now in flight is waiting to hear. Only the HIP thread touches this. */
 static struct {
@@ -2463,6 +2478,10 @@ hip_tx_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	}
 	slot = hip_slot_get();
 	if (slot < 0) {
+		hip_tx_stat.hip_no_slot++;
+		if (hip_tx_stat.hip_no_slot <= 8 || (hip_tx_stat.hip_no_slot % 1024) == 0) {
+			say("scsc: data TX waits for a HIP slot (queue %u)\n", hip_txq_tail - hip_txq_head);
+		}
 		err = EAGAIN;
 		goto out;
 	}
@@ -2473,19 +2492,32 @@ hip_tx_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 		hip_tag_next = 1;
 	}
 	if (!hip_fill(mem, h, ref, 0x1000, sender, 34, hip_tx_frame, len, &f)) {
+		hip_tx_stat.hip_no_fill++;
 		hip_slot_busy[slot] = 0;
 		err = EIO;
 		goto out;
 	}
 	hip_put16(f + 12, tag);
 	hip_put16(f + 14, 0x8000);
-	hip_put16(f + 16, 1);
+	/*
+	 * peer_index 1 is the associated access point, peer_index 0 is the group (multicast/broadcast) queue: Samsung's
+	 * slsi_tx_data() maps the multicast queue to 0, and sap_ma_txdone() calls peer_index 0 the multicast one. A
+	 * broadcast/MAC-multicast frame sent as peer 1 is encrypted with the pairwise key and never acknowledged; it also
+	 * holds a HIP slot for the whole retry lifetime, starving the unicast queue.
+	 */
+	hip_put16(f + 16, (hip_tx_frame[0] & 1) ? 0 : 1);
 	hip_put16(f + 18, 1);
+	if ((hip_tx_frame[0] & 1) != 0) {
+		hip_tx_stat.tx_multicast++;
+	} else {
+		hip_tx_stat.tx_unicast++;
+	}
 	/*
 	 * Do not wait for the TX buffer: that serialized every TCP segment on HIP (scsc31 RTT hundreds of ms).
 	 * The slot is freed when q2 returns the ref in hip_drain.
 	 */
 	if (!hip_push(h, mbox, 0, ref)) {
+		hip_tx_stat.hip_push_fail++;
 		hip_slot_busy[slot] = 0;
 		err = EIO;
 	} else {
@@ -2557,6 +2589,19 @@ hip_rx_other(uint16_t id, const uint8_t *s, unsigned siglen, const uint8_t *data
 		return true;
 	}
 	if (id == 0x1100 || id == 0x2110) {
+		if (id == 0x1100 && siglen >= 14) {
+			uint16_t status = hip_u16(s + 12);
+
+			if (status == 0) {
+				hip_tx_stat.cfm_ok++;
+			} else if (status == 1) {
+				hip_tx_stat.cfm_retry++;
+			} else if (status == 2) {
+				hip_tx_stat.cfm_lifetime++;
+			} else {
+				hip_tx_stat.cfm_other++;
+			}
+		}
 		if (siglen >= 14 && hip_u16(s + 12) != 0 && hip_cfm_said++ < 6) {
 			say("scsc: TX confirm id %#x status %u\n", id, hip_u16(s + 12));
 		}
@@ -2772,14 +2817,20 @@ scsc_channels(struct hakios_sta_channel *channels, unsigned most)
  */
 #define HIP_TXQ 128
 static struct { uint16_t length; uint8_t bytes[HAKIOS_NET_FRAME_MAX]; } hip_txq[HIP_TXQ];
-static unsigned hip_txq_head, hip_txq_tail;           /* both under hip_lock */
 
 static bool
 scsc_transmit(mbuf_t packet, size_t length)
 {
 	bool queued = false;
+	unsigned depth = 0;
 
+	hip_tx_stat.tx_calls++;
 	if (!hip_joined_v || packet == NULL || length < 14 || length > HAKIOS_NET_FRAME_MAX) {
+		if (!hip_joined_v) {
+			hip_tx_stat.tx_not_joined++;
+		} else {
+			hip_tx_stat.tx_bad++;
+		}
 		return false;
 	}
 	lck_mtx_lock(&hip_lock);
@@ -2790,12 +2841,25 @@ scsc_transmit(mbuf_t packet, size_t length)
 			hip_txq[at].length = (uint16_t)length;
 			hip_txq_tail++;
 			queued = true;
+			hip_tx_stat.tx_queued++;
+		} else {
+			hip_tx_stat.tx_copy_fail++;
 		}
+	} else if (!hip_alive) {
+		hip_tx_stat.tx_no_alive++;
+	} else {
+		hip_tx_stat.tx_qfull++;
+	}
+	depth = hip_txq_tail - hip_txq_head;
+	if (depth > hip_tx_stat.qmax) {
+		hip_tx_stat.qmax = depth;
 	}
 	lck_mtx_unlock(&hip_lock);
-	if (!queued && hip_tx_said < 8) {
-		say("scsc: data TX %u bytes not queued\n", (unsigned)length);
-		hip_tx_said++;
+	if (!queued && hip_txq_said < 8) {
+		say("scsc: data TX %u bytes not queued: joined %d alive %d depth %u (qfull %u, copy fails %u, not joined %u)\n",
+		    (unsigned)length, hip_joined_v, hip_alive, depth, hip_tx_stat.tx_qfull, hip_tx_stat.tx_copy_fail,
+		    hip_tx_stat.tx_not_joined);
+		hip_txq_said++;
 	}
 	return queued;
 }
@@ -2829,10 +2893,26 @@ hip_txq_run(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, unsigned *
 	return true;
 }
 
+/* A few words for "wifi stat": where the data path drops frames, and what the firmware said of its transmissions. */
+static void
+scsc_counts(char *line, size_t room)
+{
+	snprintf(line, room, "; SCSC tx: calls %u queued %u (unicast %u multicast %u); before queue: not joined %u bad %u "
+	    "no alive %u qfull %u copy %u; qmax %u now %u; HIP no slot %u no fill %u push fail %u; cfm ok %u retry %u "
+	    "lifetime %u other %u; slots %u%u%u%u",
+	    hip_tx_stat.tx_calls, hip_tx_stat.tx_queued, hip_tx_stat.tx_unicast, hip_tx_stat.tx_multicast,
+	    hip_tx_stat.tx_not_joined, hip_tx_stat.tx_bad, hip_tx_stat.tx_no_alive, hip_tx_stat.tx_qfull,
+	    hip_tx_stat.tx_copy_fail, hip_tx_stat.qmax, hip_txq_tail - hip_txq_head, hip_tx_stat.hip_no_slot,
+	    hip_tx_stat.hip_no_fill, hip_tx_stat.hip_push_fail, hip_tx_stat.cfm_ok, hip_tx_stat.cfm_retry,
+	    hip_tx_stat.cfm_lifetime, hip_tx_stat.cfm_other, hip_slot_busy[0], hip_slot_busy[1], hip_slot_busy[2],
+	    hip_slot_busy[3]);
+}
+
 static struct hakios_net_link scsc_link = {
 	.name = "the SCSC S620",
 	.wireless = true,
 	.transmit = scsc_transmit,
+	.counts = scsc_counts,
 };
 
 static struct hakios_sta_ops scsc_ops = {

@@ -467,6 +467,7 @@ wifi_service(void)
 	NSMutableDictionary *root, *services, *sets, *set, *network, *links, *global, *ipv4, *interfaces;
 	NSMutableArray *order;
 	NSData *out;
+	bool updated = false;
 
 	[files createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
 	data = [NSData dataWithContentsOfFile:path];
@@ -482,20 +483,60 @@ wifi_service(void)
 	root = object != nil ? [object mutableCopy] : [NSMutableDictionary dictionaryWithDictionary:@{ @"__VERSION__": @20191120 }];
 	services = [[root objectForKey:@"NetworkServices"] isKindOfClass:NSDictionary.class] ?
 	    [[root objectForKey:@"NetworkServices"] mutableCopy] : [NSMutableDictionary dictionary];
-	for (id value in services.allValues) {
-		NSDictionary *iface = [value isKindOfClass:NSDictionary.class] ? [value objectForKey:@"Interface"] : nil;
+	{
+		bool have_en0 = false;
 
-		if ([iface isKindOfClass:NSDictionary.class] && [iface[@"DeviceName"] isEqual:@"en0"]) {
-			printf("net_test: wifi-service: preferences already have a service for en0 (%s): unchanged\n",
-			    ((NSString *)iface[@"DeviceName"]).UTF8String);
-			return;
+		for (id value in services.allValues) {
+			NSDictionary *iface = [value isKindOfClass:NSDictionary.class] ? [value objectForKey:@"Interface"] : nil;
+
+			if ([iface isKindOfClass:NSDictionary.class] && [iface[@"DeviceName"] isEqual:@"en0"]) {
+				have_en0 = true;
+				break;
+			}
+		}
+		if (have_en0) {
+			NSDictionary *old = services[sid];
+			NSMutableDictionary *fixed = [old isKindOfClass:NSDictionary.class] ? [old mutableCopy] : nil;
+			NSDictionary *iface = fixed != nil ? fixed[@"Interface"] : nil;
+			NSDictionary *proxies = fixed != nil ? fixed[@"Proxies"] : nil;
+			bool changed = false;
+
+			/*
+			 * The dynamic service configd makes for the 16.5 AirPort object is Type IEEE80211, not Ethernet. Our first
+			 * template (from scion-kernel, written for another OS) had Ethernet; configd then made its own service,
+			 * while Settings showed ours (Setup) with no state: blank IP and a Proxies dictionary read as "Manual".
+			 */
+			if ([iface isKindOfClass:NSDictionary.class] && [iface[@"Hardware"] isEqual:@"AirPort"] &&
+			    [iface[@"Type"] isEqual:@"Ethernet"]) {
+				NSMutableDictionary *m = [iface mutableCopy];
+
+				m[@"Type"] = @"IEEE80211";
+				fixed[@"Interface"] = m;
+				changed = true;
+			}
+			/* a Proxies dictionary with no HTTP/HTTPS/PAC switch is what made Settings show "Manual" */
+			if ([proxies isKindOfClass:NSDictionary.class] && proxies[@"HTTPEnable"] == nil &&
+			    proxies[@"HTTPSEnable"] == nil && proxies[@"ProxyAutoConfigEnable"] == nil &&
+			    proxies[@"ProxyAutoDiscoveryEnable"] == nil) {
+				[fixed removeObjectForKey:@"Proxies"];
+				changed = true;
+			}
+			if (!changed) {
+				printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
+				return;
+			}
+			services[sid] = fixed;
+			root[@"NetworkServices"] = services;
+			updated = true;
+			printf("net_test: wifi-service: updated our en0 service (Type IEEE80211, proxy off)\n");
+		} else {
+			services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
+			    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"IEEE80211",
+				@"UserDefinedName": @"Wi-Fi" },
+			    @"UserDefinedName": @"Wi-Fi" };
+			root[@"NetworkServices"] = services;
 		}
 	}
-	services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
-	    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet", @"UserDefinedName": @"Wi-Fi" },
-	    @"Proxies": @{ @"ExceptionsList": @[ @"*.local", @"169.254/16" ], @"FTPPassive": @1 },
-	    @"UserDefinedName": @"Wi-Fi" };
-	root[@"NetworkServices"] = services;
 	sets = [[root objectForKey:@"Sets"] isKindOfClass:NSDictionary.class] ? [[root objectForKey:@"Sets"] mutableCopy] :
 	    [NSMutableDictionary dictionary];
 	NSString *current = [root[@"CurrentSet"] isKindOfClass:NSString.class] ? root[@"CurrentSet"] : @"";
@@ -544,7 +585,8 @@ wifi_service(void)
 	}
 	chmod(path.fileSystemRepresentation, 0644);
 	chown(path.fileSystemRepresentation, 0, 0);
-	printf("net_test: wifi-service: the Wi-Fi service for en0 added to configd preferences\n");
+	printf("net_test: wifi-service: the Wi-Fi service for en0 %s in configd preferences\n",
+	    updated ? "updated" : "added");
 }
 
 /*

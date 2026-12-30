@@ -176,16 +176,18 @@ fi
 mkdir -p var/preferences/SystemConfiguration
 # The Wi-Fi network service for en0, so that configd runs DHCP from the first boot and Settings has
 # a service to show: a fresh /private/var otherwise has none until iOS makes one itself (minutes
-# later). The service keys follow Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh
-# (MIT-0), adapted for our template; net_test wifi-service keeps existing volumes in step.
+# later). The service follows Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh
+# (MIT-0), with two changes seen on 16.5: Type is IEEE80211 (the type of configd's own dynamic AirPort
+# service; with Ethernet configd made a second service and Settings showed this one with no state) and
+# there is no Proxies dictionary (the scion one made Settings show "Manual"). net_test wifi-service
+# keeps existing volumes in step.
 python3 - "${DEVICE_NAME-iPhone}" <<'PY'
 import plistlib, sys
 n = sys.argv[1]
 SVC = '5C10D000-0E00-4A7A-9000-5C1000000E00'
 SET = '5C10D000-5E70-4A7A-9000-5C1000005E70'
 service = {'DNS': {}, 'IPv4': {'ConfigMethod': 'DHCP'}, 'IPv6': {'ConfigMethod': 'Automatic'},
-           'Interface': {'DeviceName': 'en0', 'Hardware': 'AirPort', 'Type': 'Ethernet', 'UserDefinedName': 'Wi-Fi'},
-           'Proxies': {'ExceptionsList': ['*.local', '169.254/16'], 'FTPPassive': 1},
+           'Interface': {'DeviceName': 'en0', 'Hardware': 'AirPort', 'Type': 'IEEE80211', 'UserDefinedName': 'Wi-Fi'},
            'UserDefinedName': 'Wi-Fi'}
 p = {'System': {'System': {'ComputerName': n, 'ComputerNameEncoding': 0, 'HostName': n.replace(' ', '-')},
                 'Network': {'HostNames': {'LocalHostName': n.replace(' ', '-')}}},
