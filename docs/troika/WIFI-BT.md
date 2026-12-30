@@ -322,6 +322,10 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   `State:/Network/Global/IPv4` (`Router`) e `State:/Network/Service/<sid>/DNS` (`ServerAddresses`) do configd e usa
   esses valores (com os fallbacks antigos só quando não há estado). Assim IP/proxy/DNS ficam certos também em redes
   cujo gateway não termina em `.1` ou cujo DNS é outro.
+- Verificado em harness de host com o `SCDynamicStore` mockado: 12 chaves publicadas; `Setup` com `Type=Ethernet`,
+  `Global/IPv4` com `ServiceOrder` do UUID ativo, objeto do serviço, `IPv4`, `IPv6` e `Interface`; `State` com
+  `Type=IEEE80211`; com um estado falso de router e DNS, os valores do estado foram usados no `State` e `Setup`.
+  O harness foi local (não fica no repositório).
 - Imagem local `xnu-troika-wifi-v19.img` (SHA-256 `ab6a9392…`), com `root-wifi-v7.apfs` (novo `net_test`).
 
 ## O que ainda falta para cada passo
