@@ -10,6 +10,7 @@ FIRMWARE.xml.zip is Motorola's package for the phone (only vendor.img is read). 
                        other countries: channels 1-11 (--2g4; the vendor has no database)
     fw-wifi/mac.info   with --dtb: the phone's own live device tree, androidboot.wifimacaddr. It is the phone's
                        address: the file stays local. No partition of the phone is read or written.
+    fw-bt/btmac.info   with --dtb: the same device tree, androidboot.btmacaddr; local too.
 userland/build.sh puts these into fw/ of the small image.
 """
 import argparse
@@ -95,13 +96,22 @@ def main():
                         os.path.join(out, 'scsc_country.bin')], check=True)
     if a.dtb:
         with open(a.dtb, 'rb') as f:
-            found = re.search(rb'androidboot\.wifimacaddr=([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})', f.read())
+            dtb = f.read()
+        found = re.search(rb'androidboot\.wifimacaddr=([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})', dtb)
         if not found:
             sys.exit('no androidboot.wifimacaddr in %s' % a.dtb)
         os.makedirs(os.path.join(ROOT, 'fw-wifi'), exist_ok=True)
         with open(os.path.join(ROOT, 'fw-wifi', 'mac.info'), 'wb') as f:
             f.write(found.group(1) + b'\n')
         print('fw-wifi/mac.info: written')
+        found = re.search(rb'androidboot\.btmacaddr=([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})', dtb)
+        if found:
+            os.makedirs(os.path.join(ROOT, 'fw-bt'), exist_ok=True)
+            with open(os.path.join(ROOT, 'fw-bt', 'btmac.info'), 'wb') as f:
+                f.write(found.group(1) + b'\n')
+            print('fw-bt/btmac.info: written')
+        else:
+            print('no androidboot.btmacaddr in %s: no fw-bt/btmac.info' % a.dtb)
 
 
 if __name__ == '__main__':

@@ -3783,6 +3783,43 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 }
 #endif
 
+/*
+ * The phone's own Bluetooth address: boot-arg bt_mac or fw/btmac.info (androidboot.btmacaddr, written by
+ * tools/troika-scsc-fw.py --dtb). Kept in HCI's byte order (LAP low byte first), the order Read BD_ADDR gives and
+ * HakiosBTNodeStart() reverses for local-mac-address. False when neither has a valid address.
+ */
+static bool
+scsc_bt_mac_load(uint8_t address[6])
+{
+	char text[32] = "";
+	const uint8_t *file = NULL;
+	uint64_t size = 0;
+	uint8_t addr[6];
+	const char *from = NULL;
+
+	if (PE_parse_boot_arg_str("bt_mac", text, sizeof(text)) && text[0] != 0) {
+		if (hakios_macaddr_parse(text, strlen(text), addr)) {
+			from = "boot-arg bt_mac";
+		} else {
+			say("scsc-bt: bt_mac is not an address\n");
+		}
+	}
+	if (from == NULL) {
+		file = hakios_image_file("fw", "btmac.info", &size, NULL);
+		if (file != NULL && hakios_macaddr_parse((const char *)file, size > 64 ? 64 : (size_t)size, addr)) {
+			from = "fw/btmac.info";
+		}
+	}
+	if (from == NULL) {
+		return false;
+	}
+	for (int i = 0; i < 6; i++) {
+		address[i] = addr[5 - i];
+	}
+	say("scsc-bt: the phone's Bluetooth address, from %s: %02x:%02x:%02x:..:..:..\n", from, addr[0], addr[1], addr[2]);
+	return true;
+}
+
 static void
 scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge)
 {
@@ -3803,6 +3840,9 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	uint32_t conf = heap_alloc(mem, (uint32_t)config_size, 0);
 	uint8_t *b = (uint8_t *)(mem + bhcs), *p = (uint8_t *)(mem + proto);
 	vm_offset_t protocol = mem + proto;
+	uint8_t address[6] = {0}, hci_address[6] = {0};
+	bool have_factory = bridge && scsc_bt_mac_load(address);
+	bool have_address = have_factory;
 	/* BT consumes the complete HCF, unlike the WLAN MIB record area. */
 	memcpy((void *)(mem + conf), config, (size_t)config_size);
 	hip_put32(b, 2);
@@ -3810,9 +3850,16 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	hip_put32(b + 8, BT_PROTOCOL_SIZE);
 	hip_put32(b + 12, conf);
 	hip_put32(b + 16, (uint32_t)config_size);
-	/* Diagnostic local address. The probe neither advertises nor connects. */
-	hip_put32(b + 20, 2);
-	hip_put16(b + 26, 0x0250);
+	if (have_factory) {
+		/* struct BHCS: LAP (24 bits), UAP, NAP (padded to offset 26); the address is in HCI byte order. */
+		hip_put32(b + 20, (uint32_t)address[0] | (uint32_t)address[1] << 8 | (uint32_t)address[2] << 16);
+		b[24] = address[3];
+		hip_put16(b + 26, (uint16_t)(address[4] | (uint16_t)address[5] << 8));
+	} else {
+		/* Diagnostic local address. The probe neither advertises nor connects. */
+		hip_put32(b + 20, 2);
+		hip_put16(b + 26, 0x0250);
+	}
 	hip_put32(p, BT_PROTOCOL_MAGIC);
 	hip_put16(p + 0x04, 2);                /* AP -> M4 foreground */
 	hip_put16(p + 0x14, BT_R4_BG);         /* AP -> R4 background */
@@ -3829,17 +3876,27 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	}
 	say("scsc-bt: START_CFM, controller flags %#x, features %#x\n", r32(protocol, 0x4c), r32(protocol, 0x50));
 	static const uint8_t reset[] = {0x03, 0x0c, 0}, read_address[] = {0x09, 0x10, 0};
-	uint8_t address[6] = {0};
 	if (bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL) && bridge) {
 		bool scan_ok = bt_ble_probe(protocol, mbox);
-		if (scan_ok && bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL) &&
-		    bt_hci_command(protocol, mbox, read_address, sizeof(read_address), address) &&
-		    (address[0] || address[1] || address[2] || address[3] || address[4] || address[5])) {
+		if (scan_ok && bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL)) {
+			bool read_ok = bt_hci_command(protocol, mbox, read_address, sizeof(read_address), hci_address);
+			bool hci_set = read_ok && (hci_address[0] || hci_address[1] || hci_address[2] || hci_address[3] ||
+			    hci_address[4] || hci_address[5]);
+
+			if (hci_set && have_factory && memcmp(hci_address, address, 6) != 0) {
+				say("scsc-bt: controller reports another BD_ADDR than fw/btmac.info; keeping the phone's address\n");
+			}
+			if (!have_address && hci_set) {
+				memcpy(address, hci_address, 6);
+				have_address = true;
+			}
+			if (have_address) {
 #ifdef HAKIOS_BCM4361_BT
-			if (scsc_bt_publish(protocol, mbox, address)) { goto out; }
+				if (scsc_bt_publish(protocol, mbox, address)) { goto out; }
 #else
-			say("scsc-bt: iOS bridge requires the existing BT registry helper (HAKIOS_BCM4361_BT)\n");
+				say("scsc-bt: iOS bridge requires the existing BT registry helper (HAKIOS_BCM4361_BT)\n");
 #endif
+			}
 		}
 	}
 	say("scsc-bt: STOP_CFM %s\n", bt_service_request(mem, mbox, 2, 0) ? "received" : "timed out");

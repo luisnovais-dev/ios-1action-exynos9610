@@ -759,6 +759,12 @@ if [ -z "$SHARE" ] && [ -f ../fw-wifi/mac.info ]; then
 	mkdir -p root/fw
 	install -m 0644 ../fw-wifi/mac.info root/fw/mac.info
 fi
+# ... the phone's own Bluetooth address for the SCSC S620's bridge (fw-bt/btmac.info, from androidboot.btmacaddr
+# through tools/troika-scsc-fw.py --dtb). Yours: left out with SHARE=1.
+if [ -z "$SHARE" ] && [ -f ../fw-bt/btmac.info ]; then
+	mkdir -p root/fw
+	install -m 0644 ../fw-bt/btmac.info root/fw/btmac.info
+fi
 # ... and the image of the Wi-Fi DSP, from /vendor/firmware_mnt/image of the same Android into ../fw-wifi
 # (drivers/wifi/hakios.wifi.c; 7.6 MB), with what the radio's firmware is sent once it runs: this phone's
 # board data and the regulatory database (image/qca6750 there; 60 and 24 KB)
