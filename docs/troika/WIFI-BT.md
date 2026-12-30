@@ -277,6 +277,13 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   a ser o teste principal, com esta correção de correção para APs sem HT.
 - Imagem local `xnu-troika-wifi-v13.img` (SHA-256 `44be3463…`), com o mesmo `root-wifi-v4.apfs`.
 
+### v14 (depois da v13; só compila)
+
+- **Boot-arg `scsc_noht=1`**: força a associação sem HT (`UnifiHtActivated=0`, sem copiar o IE 45 do beacon). É um
+  diagnóstico para o caso de o caminho de dados do AP atual falhar por HT; por padrão o comportamento é o da v13
+  (HT só se o beacon o anuncia). Para testar, gerar uma imagem com `scsc_noht=1` nos argumentos do `mkimage.sh`.
+- Imagem local `xnu-troika-wifi-v14.img` (SHA-256 `a238a6fd…`), mesmo `root-wifi-v4.apfs`.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
