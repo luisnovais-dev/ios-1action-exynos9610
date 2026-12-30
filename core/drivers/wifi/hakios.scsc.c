@@ -2897,11 +2897,9 @@ hip_txq_run(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, unsigned *
 static void
 scsc_counts(char *line, size_t room)
 {
-	snprintf(line, room, "; SCSC tx: calls %u queued %u (unicast %u multicast %u); before queue: not joined %u bad %u "
-	    "no alive %u qfull %u copy %u; qmax %u now %u; HIP no slot %u no fill %u push fail %u; cfm ok %u retry %u "
-	    "lifetime %u other %u; slots %u%u%u%u",
-	    hip_tx_stat.tx_calls, hip_tx_stat.tx_queued, hip_tx_stat.tx_unicast, hip_tx_stat.tx_multicast,
-	    hip_tx_stat.tx_not_joined, hip_tx_stat.tx_bad, hip_tx_stat.tx_no_alive, hip_tx_stat.tx_qfull,
+	/* (the console keeps 160 bytes: compact labels, everything before the cut) */
+	snprintf(line, room, "; SCSC c%u q%u u%u m%u qf%u cp%u qx%u now%u ns%u nf%u pf%u cfm%u/%u/%u/%u sl%u%u%u%u",
+	    hip_tx_stat.tx_calls, hip_tx_stat.tx_queued, hip_tx_stat.tx_unicast, hip_tx_stat.tx_multicast, hip_tx_stat.tx_qfull,
 	    hip_tx_stat.tx_copy_fail, hip_tx_stat.qmax, hip_txq_tail - hip_txq_head, hip_tx_stat.hip_no_slot,
 	    hip_tx_stat.hip_no_fill, hip_tx_stat.hip_push_fail, hip_tx_stat.cfm_ok, hip_tx_stat.cfm_retry,
 	    hip_tx_stat.cfm_lifetime, hip_tx_stat.cfm_other, hip_slot_busy[0], hip_slot_busy[1], hip_slot_busy[2],

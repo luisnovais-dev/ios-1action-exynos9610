@@ -294,6 +294,16 @@ wifi_publish(NSString *service)
 		NSString *ipv4_key = [NSString stringWithFormat:@"State:/Network/Service/%@/IPv4", sid];
 		NSString *dns_key = [NSString stringWithFormat:@"State:/Network/Service/%@/DNS", sid];
 		NSString *setup_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/Interface", sid];
+		NSString *service_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@", sid];
+		NSString *setup_ipv4_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/IPv4", sid];
+		NSString *setup_ipv6_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/IPv6", sid];
+		NSString *setup_dns_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/DNS", sid];
+		NSDictionary *setup_service = @{ @"UserDefinedName": @"Wi-Fi" };
+		NSDictionary *setup_ipv4 = @{ @"ConfigMethod": @"DHCP" };
+		NSDictionary *setup_ipv6 = @{ @"ConfigMethod": @"Automatic" };
+		NSDictionary *setup_global = @{ @"ServiceOrder": @[ sid ] };
+		NSDictionary *setup_airport = @{ @"JoinMode": @"Automatic" };
+		NSDictionary *setup_dns = @{};
 
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)iface_key, (__bridge CFDictionaryRef)iface);
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)ipv4_key, (__bridge CFDictionaryRef)ipv4) && ok;
@@ -301,6 +311,17 @@ wifi_publish(NSString *service)
 		ok = SCDynamicStoreSetValue(store, CFSTR("State:/Network/Interface/en0/IPv4"), (__bridge CFDictionaryRef)ipv4) && ok;
 		ok = SCDynamicStoreSetValue(store, CFSTR("State:/Network/Global/IPv4"), (__bridge CFDictionaryRef)global) && ok;
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_key, (__bridge CFDictionaryRef)iface) && ok;
+		/*
+		 * Settings' Wi-Fi detail reads the service from the Setup store: its Interface alone left IP/mask/router blank and
+		 * Configure Proxy "Manual". Publish the same pieces a real service has (no Proxies key: proxy off), and make it the
+		 * only one in the IPv4 order so Settings shows the service that actually got the DHCP lease.
+		 */
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)service_key, (__bridge CFDictionaryRef)setup_service) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_ipv4_key, (__bridge CFDictionaryRef)setup_ipv4) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_ipv6_key, (__bridge CFDictionaryRef)setup_ipv6) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_dns_key, (__bridge CFDictionaryRef)setup_dns) && ok;
+		ok = SCDynamicStoreSetValue(store, CFSTR("Setup:/Network/Global/IPv4"), (__bridge CFDictionaryRef)setup_global) && ok;
+		ok = SCDynamicStoreSetValue(store, CFSTR("Setup:/Network/Interface/en0/AirPort"), (__bridge CFDictionaryRef)setup_airport) && ok;
 		printf("net_test: wifi: published AirPort %s inet %s router %s: %s\n", sid.UTF8String, addr, router,
 		    ok ? "ok" : "set failed");
 	}
