@@ -1149,10 +1149,14 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   resultados vão para `/private/var/hakios-store/`.
 - A **fairplay-9** rodou (ver acima): `sapd` assinou no aparelho via `inject_mescal`/`AMSMescal` (GETs e POSTs), `Mescal Failed`
   não aparece mais, e o bloqueio visível passou a ser o `401 {status = verificationFailure}` do token service da App Store.
-- A **fairplay-10** (`e9333b90…`) já leva o `dt:1` no `User-Agent` (via `inject_store.c`), o `sapd` com KBSYNC e o probe
-  `/kbsync` sem aspas; resultados em `/private/var/hakios-store/fp10.txt` e `sapd.log`. É o próximo boot, quando o aparelho
-  sair da linha `wifi-bt`.
+- A **fairplay-10** (`e9333b90…`, `dt:1` no UA) subiu; `sapd` respondeu `GET /health` (`sap_ready:false` antes, `hits:1`
+  depois), `POST /sign` manual `200` com 501 B e, **pela primeira vez no aparelho, `GET /kbsync?dsid=12345&guid=001122334455`
+  → `200` com `{"ok":true,"bytes":212,...}`** (KBSYNC 212 B; dsid/hardware sintéticos). `sapd.log`: `SAP setup: done`,
+  `sign(16 bytes) -> 501 bytes`. A App Store, porém, não chegou à frente nessa rodada (o processo restaurou no boot, mas o
+  toque não o trouxe; `hits` ficou 0 até o sign manual e não houve `hakios-mescal: AppStore`), então o efeito do `dt:1` no
+  401 ainda não foi medido. A **fairplay-11** (`894646c0…`) repete com `button home` + 2 taps e `sleep 130`; resultado entra
+  aqui.
 - **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
-  (fairplay-5); falta (i) confirmar se o `dt:1` no UA destrava o token service (401 → 200) e o catálogo, (ii) o login em si
-  (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC/compra no fluxo real (o `/kbsync` de host passa; o do aparelho
-  falhou só pela aspas do `rc.jobs`, corrigida na fairplay-10). P0/P1/P4/P5/P6 sem mudança de estado.
+  (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); falta (i) confirmar se o `dt:1` no UA destrava o token
+  service (401 → 200) e o catálogo (fairplay-11), (ii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC
+  no fluxo real de compra. P0/P1/P4/P5/P6 sem mudança de estado.
