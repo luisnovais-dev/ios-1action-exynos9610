@@ -200,13 +200,25 @@ provados em host e em aparelho com vetores sintéticos; falta o encaixe de insta
 **Critério de pronto (copiado):** token APNs obtido ou identidade APNs importada funcional; push entrega mudança;
 ou, se importado, documentar que é "push emprestado, não próprio".
 
-**Investigação.** Só o AppleAuthStore tem implementação (`apsd` standalone via `SecPKCS12Import` de
-`apns_identity.p12`); ios-hyper usa o P12 do Mac do dono; iAuth não gera token (issue #37) e só evita o stall;
-OneiOS/NamiOS não têm; nenhum repo mostra push de app de terceiro funcionando. Identidade APNs local é só
-desenho no papel.
+**Investigação (aprof. 2026-12-30).** Só o AppleAuthStore tem implementação de `apsd` standalone: identidade
+APNs em P12 (`/private/var/db/unixnu-auth/apns_identity.p12` + `.pass`; fallback em
+`/private/var/mobile/Library/ApplePushService/`) carregada com `SecPKCS12Import`; o `apsd` conecta direto em
+`courier.push.apple.com:5223`; o token fica em `/private/var/db/unixnu-auth/apns_token.txt` (64–128 hex) e é
+injetado no gancho `-[AKAppleIDPushHelperService publicAPSTokenString]`; `_publicAPSToken` ganha fast-nil
+quando não há token (evita esperar 30 s); e `_shouldProcessPushMessage:withAccount:` suprime o push de código 2FA
+(command 100) porque em hardware não-SEP `+[AKAppleIDCodeGenerator generateLoginCode:]` (`com.apple.adid`,
+`ADIGenerateOTPCode`) sempre falha -45017 → -8004 — o 2FA fica nos dispositivos confiáveis/SMS. O P12 **não é
+gerado no aparelho**: `scripts/macos_apns_mint.m` + `mint_macos_apns_identity.sh` (SIP-disabled macOS) injetam um
+`apsd` privado do macOS com keychain efêmera, tornam o RSA-1024 extraível e chamam
+`-[APSCertificateProvisioner generateClientIdentity]` (assinador de ativação FairPlay + `albert.apple.com`) para
+cunhar um certificado de push novo. ios-hyper usa o P12 do Mac do dono; iAuth não gera token (issue #37) e só evita o
+stall de registro APNs; OneiOS/NamiOS não têm; nenhum repo mostra push de app de terceiro funcionando. Identidade
+APNs local no aparelho é só desenho no papel (não há como cunhar sem macOS/ativação).
 
-**Decisão:** adiar; nada implementado. Quando o `apsd` sem token virar muro, o caminho é P12 do próprio dono
-("push emprestado, não próprio") ou a ideia local sem prova.
+**Decisão:** adiar; nada implementado. Quando o `apsd` sem token virar muro, o caminho é P12 cunhado num macOS
+("push emprestado, não próprio") ou a ideia local sem prova. Para o 2FA do P3: sem APNs no aparelho não vem o push
+"aprovar neste aparelho" (command 100), mas o código enviado aos dispositivos confiáveis do usuário é digitado na
+tela normalmente.
 
 **Artefato:** nenhum (registro de beco sem saída nesta rodada).
 
@@ -217,9 +229,21 @@ desenho no papel.
 **Critério de pronto (copiado):** Fotos, Notas, Contatos, Drive, Chaves sincronizando; conduzir investigação e
 verificar como avançar para além do que já existe publicamente.
 
-**Investigação.** Login iCloud funciona em iAuth/NamiOS/ios-hyper/AppleAuthStore; sync só o NamiOS alega (Fotos,
-sem log no repo); iAuth diz "iCloud Drive not working yet"; ios-hyper "Notes/Photos sync not there yet".
-Requer APNs (P5) e mais investigação.
+**Investigação (aprof. 2026-12-30).** Depois do login AuthKit, a troca do token iCloud acontece em
+`setup.icloud.com/setup/signin/v2/login` e exige o header Absinthe/NAC `X-MMe-Nas-Qualify` (iAuth
+`docs/compatibility.md`: sem ele a Apple devolve HTTP 400); o NAC sai do handshake
+`setup.icloud.com/setup/qualify/{cert,session}` (NACInit → `X-MMe-Nas-Session` → session-info →
+NACKeyEstablishment; no OneiOS re-estabelecido a cada 9 min). Implementações: OneiOS roda o **AOSKit x86-64** (OS X
+10.9, "whitebox NAC") no Unicorn com `absinthe_nac.c` (MPL-2.0, de UniXNU/AppleAuthStore) e expõe `POST /nac/sign`
+no `sapd`; AppleAuthStore tem o relé `macos_nac_relay.m` (`AAAbsintheSigner` do macOS por loopback) e/ou engine
+no aparelho; iAuth faz o qualify em Unicorn ARM64 e alega login iCloud standalone (`POST /setup/signin/v2/login`
+→ 200, 28 477 bytes) e cita o stall de 180 s de registro APNs no Settings; OneiOS ainda precisou ganchar
+`AAURLSessionContext`/`AKAppleIDSession`/`AAResponse`/`AAAbsintheSigner` para nomear a máquina do provedor e
+assinar via `sapd`, e viu HTTP 409 `ICLOUD_UNSUPPORTED_DEVICE` numa conta sem iCloud. Sync: só o NamiOS alega
+(Fotos, sem log no repo); iAuth diz "iCloud Drive not working yet"; ios-hyper "Notes/Photos sync not there yet".
+No nosso fork o `sapd` só tem SAP/Mescal (sem motor NAC); o cache do 16.5 tem `AOSKit` arm64 (extraído em
+`/private/tmp/objc165/ex/AOSKit`), um possível ponto de partida para um assinador NAC — não tentado. Requer o P3
+(login) antes.
 
 **Decisão:** adiar; não prometer. Estado honesto: "iCloud loga, iCloud não sincroniza".
 
