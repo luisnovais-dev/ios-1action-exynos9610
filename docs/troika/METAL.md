@@ -6,6 +6,10 @@ dispositivo "Mali-G72". O System Check roda as abas GPU e Metal; na aba Metal o 
 (SIGABRT no MPSMatrix) e o `metal.mem.room` foi morto por jetsam (footprint de 910 MB antes de alocar 1,5 GB).
 Resultados, limites e o que ainda falta estão abaixo. `metal=1` continua como antes.
 
+**Atualização 2026-12-30:** o frontend ganhou `presentDrawable:afterMinimumDuration:` e `logs`; o
+`scenekit.default` (SCNView em Metal) deixou de crashar e passou no GPU Check (69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED).
+Nova rodada da aba Metal: ver "2026-12-30: frontend, CoreImage por Metal e aba Metal" abaixo.
+
 ## O caminho
 
 Aplicativo → Metal (plug-in `HakiosMetal.bundle`) → `libmetal2vulkan.dylib` ([metal2vulkan](https://github.com/steelbrain/metal2vulkan)
@@ -342,6 +346,74 @@ frontend que aceita funções da Apple):
   - **8 SKIP:** `app.no_opengles`, `gpu.service`, `gpu.params`, `gpu.supply`, `gpu.hangs`, `gpu.dropped` (K40),
     `metal.stress` e `metal.compute.skinning.frame` (opt-in).
 - **Ainda não rodaram:** Pixels, Scene, Effects e Flutter. O CoreImage por Metal (preto) continua em aberto.
+
+## 2026-12-30: frontend, CoreImage por Metal e aba Metal
+
+**Frontend (`NativeBridgeMetalFrontend.mm`, as duas cópias: `metal-wip/frontend/` e `core/userland/src/metalvk/`):**
+
+- `-[NBCommandBuffer presentDrawable:afterMinimumDuration:]` agenda `[drawable presentAfterMinimumDuration:]` no
+  handler de conclusão (ou `present` se o drawable não responder). Era o seletor ausente que derrubava o
+  `scenekit.default` com `NSInvalidArgumentException`.
+- `-[NBCommandBuffer logs]` devolve um `NSArray` vazio (o protocolo `MTLLogContainer` é `NSObject` +
+  `NSFastEnumeration`). Sem ele, o handler de conclusão do SceneKit em `-[NBCommandBuffer finish]` gerava
+  `unrecognized selector`. Commit `6429508`; a `glmetal8` foi montada com o plugin recompilado com o mesmo SDK do
+  fix7 (iPhoneOS 27.3, min 16.0).
+- Diagnóstico novo no console: a recusa de pipeline diz a classe/ponteiro do objeto (`foreign render pipeline: nil
+  0x0`); falhas de `renderDescriptor`/`nbFunctionFrom` (função sem `bitcodeData`, AIR recusado, biblioteca recusada)
+  agora saem no log em vez de só ficarem em `native_bridge_metal_status`.
+
+**Visto no aparelho (`glmetal8`, GPU Check):**
+
+- `scenekit.default` (Metal) rodou 31 updates/s e deu PASS; antes a `glmetal5` caía em `-[NBCommandBuffer logs]` e a
+  `fix7` em `presentDrawable:afterMinimumDuration:`. `scenekit.gles2` e `.snapshot` continuam PASS (GL, com o
+  `_private` do `EAGLContext` corrigido do lado da sessão de GPU).
+- **Pendente no SceneKit Metal:** no `scenekit.default` o `setRenderPipelineState:` ainda recebe `nil` 32 vezes
+  (`foreign render pipeline: nil 0x0`) e **não** há log de falha do nosso `newRenderPipelineState…` — o SceneKit não
+  chega ao nosso pipeline ou o perde; por isso o PASS de `scenekit.default` é só de atualizações (o teste não olha
+  píxeis) e `metal.scenekit` (snapshot) segue branco. Causa a investigar no caminho Metal/SceneKit.
+- `render descriptor refused: (null) (v=(null) f=NBFunction)` aparece nos testes com função de vértice nil (os
+  `metal.triangle.offscreen`/`.layer`, que dependem do hack de quad do port K40); é esperado e classificado como
+  K40-only.
+
+**CoreImage/SpriteKit por Metal — MTLFunctionStitching ausente:**
+
+- `coreimage.software`, `coreimage.default` e `spritekit.texture` falham pretos/zero com Metal. Os dois CIContext
+  saem `(metal 2/3)` mesmo com `kCIContextUseSoftwareRenderer`; sem Metal (imagem 13) ambos passavam pelo GL.
+- No log de `SystemCheck`: `Failed to load 'ci_stdlib'/'ci_filters'/'ci_filters_stitchable' Metal library` e
+  `Metal library creation failed: Error Domain=MTLLibraryErrorDomain Code=2 "descriptor.functions[0] does not
+  conform to MTLFunction."` (com o DAG `ciKernelMain` composto de `_ci_early_out`, `_ci_init_destcoord`,
+  `_ci_read_pixel`, `_ci_write_pixel`). O CoreImage moderno compõe os kernels com **MTLFunctionStitching**
+  (`newLibraryWithStitchedDescriptor:error:`, iOS 15+); o frontend não implementa esse método, então a chamada cai na
+  implementação herdada de `_MTLDevice` da Apple, que só aceita funções dela e rejeita nossos `NBFunction`.
+- **Classificação:** Metal/frontend (falta suporte a bibliotecas "stitched" no frontend e/ou no metal2vulkan), não GL
+  e não K40. Sem isso, o caminho Metal do CoreImage e o `spritekit.texture` continuam sem pixels; `spritekit.view`
+  roda a ~12,7 updates/s sem recusa de pipeline registrada (também Metal/CoreImage).
+
+**Aba Metal na `glmetal8` (log filtrado:
+[2026-12-30-metalcheck-glmetal8-usb.log](logs/2026-12-30-metalcheck-glmetal8-usb.log)):**
+
+- 137 testes; cinco execuções acionadas por Run/Run again. As quatro primeiras caíram em `MPSCore`/MPS: SIGSEGV
+  `pc MPSCore+0x41b9c` em `mps.scale`, `mps.blur` e `mps.probe`, e SIGABRT em `Metal`/`MPSCore`/`MPSMatrix`
+  (`metal.mps`); `metal.engine.screen` também aparece como tendo derrubado uma execução. A quinta passou por
+  `metal.mem.room` **PASS** (2,91 s, footprint 472 → 2524 MB) e ainda rodava, sem `done`, quando a captura foi
+  encerrada (~170 s).
+- Resultados vistos em pelo menos uma execução (119 testes distintos): 93 PASS, 18 FAIL, 4 SKIP, 4 CRASHED; a aba
+  **não fechou `done`** nesta rodada. `metal.spritekit` continua preto e `metal.scenekit` branco; as falhas por
+  recurso (`metal.compressed`, `metal.clip`, `metal.features`, `metal.maps.satellite`, `metal.stencil.levels`,
+  `metal.prog.overlap`, `metal.simd2`, `metal.samplepos`), sinais (`metal.apple.packed.read`), comportamento
+  (`metal.indirect`, `.dispatch`, `metal.restart`, `metal.occlusion`) e K40/port (`metal.triangle.*`,
+  `metal.refused.skip`, `metal.msaa.*`) seguem como na `fix7`. Os crashes do MPS continuam abertos (Metal/MPS, não é
+  K40).
+- **`metal.perf.*` (5ª execução, aparelho já quente):** `metal.perf.control` **PASS** 2,34 ms (mediana de 7; 2,28–2,77;
+  wall 3,15; gate 3 ms; 4x MSAA resolvido 6,45 ms); `metal.perf.arrays` FAIL 920,49 ms (869,99–978,56; gate de 60 ms);
+  `metal.perf.toon` FAIL 42,97 ms (42,73–43,14; wall 43,68; controle 2,34 ms = 18,3x; gate 25 ms).
+- **Temperatura/clock:** o aparelho já estava a 69–71 °C no boot e a 69–71 °C no trecho do `perf`; `mali: dvfs: 1053
+  MHz (at most 1053), 950000 uV, load 21%, 70.2 C, ... 4 capped`; CPU PLL A73 1456 MHz, 69 °C. **Não é uma medição a
+  frio** — o control passou mesmo assim, e a `fix7` (5,45–7,99 ms) não se confirmou como regressão; `arrays`/`toon`
+  continuam dependentes dos gates calibrados no K40.
+- **Reinício no Run again:** não foi observado nesta rodada. As execuções caíram o app (SystemCheck) em `MPSCore`;
+  o aparelho não reiniciou, apenas o app foi reaberto. O reinício visto na imagem 2 em 2026-12-29 continua sem
+  reprodução/confirmação.
 
 ## Referências e créditos
 

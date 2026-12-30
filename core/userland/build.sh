@@ -200,9 +200,9 @@ mkdir -p var/preferences/SystemConfiguration
 # (MIT-0), with one change: there is no Proxies dictionary (it made Settings show "Manual"). Type stays
 # Ethernet in Setup, as in real SystemConfiguration (macOS's own AirPort service and the scion script);
 # State reports the live interface as IEEE80211. net_test wifi-service keeps existing volumes in step.
-python3 - "${DEVICE_NAME-iPhone}" <<'PY'
+python3 - "${DEVICE_NAME-iPhone}" "${DEVICE_MODEL:-D22AP}" <<'PY'
 import plistlib, sys
-n = sys.argv[1]
+n, model = sys.argv[1], sys.argv[2]
 SVC = '5C10D000-0E00-4A7A-9000-5C1000000E00'
 SET = '5C10D000-5E70-4A7A-9000-5C1000005E70'
 service = {'DNS': {}, 'IPv4': {'ConfigMethod': 'DHCP'}, 'IPv6': {'ConfigMethod': 'Automatic'},
@@ -215,7 +215,7 @@ p = {'System': {'System': {'ComputerName': n, 'ComputerNameEncoding': 0, 'HostNa
                                 'Interface': {'en0': {'AirPort': {'JoinMode': 'Automatic'}}},
                                 'Service': {SVC: {'__LINK__': '/NetworkServices/' + SVC}}},
                     'UserDefinedName': 'Automatic'}},
-     'CurrentSet': '/Sets/' + SET, 'Model': 'N104AP'}
+     'CurrentSet': '/Sets/' + SET, 'Model': model, '__VERSION__': 20191120}
 plistlib.dump(p, open('var/preferences/SystemConfiguration/preferences.plist', 'wb'))
 PY
 # The programs (file names) started with a library of ours inside them: "LIBRARY NAME..." per line

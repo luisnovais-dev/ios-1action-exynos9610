@@ -6,7 +6,15 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** WIFI-BT.md; no branch `investigacao/wifi`: WIFI-MELHORIAS.md.
 
-## Onde está (2026-12-29, depois do teste da v20)
+## Onde está (2026-12-30, depois do teste da v29)
+
+Na **v29** (2026-12-30), o `configd` configurou sozinho o serviço semeado de en0 e o `net_test` publicou o AirPort
+nesse UUID; `wifi ip` mostrou link up, endereço, máscara `255.255.255.0` e gateway; `Setup` tinha as 7 chaves (IPv4
+DHCP, IPv6 automático, DNS, `Interface` Type Ethernet/Hardware AirPort); `wifi stat` não teve drops; DNS e
+`wifi tcp example.com 80 /` deram `HTTP/1.1 200 OK` (928 bytes em 59 ms); e `return` voltou ao fastboot sem panic
+(o resumo `apple80211: in this run` começou a sair e o reset cortou a linha). Falta a conferência visual dos
+Ajustes (IP/máscara/roteador/proxy) e a lista de 5 GHz sem toggle; log anonimizado em
+[logs/2026-12-30-wifi-v29-ios.log](../logs/2026-12-30-wifi-v29-ios.log).
 
 Na **v24** (décimo primeiro teste), o Wi-Fi conectou em **2,4 GHz e 5 GHz** e navegou nas duas: em 5 GHz o
 `msgbuf` mostrou `MLME_CONNECT_REQ ... freq 5220` e `joined (WPA2), link up`; ping 4/4, DNS e HTTP 200
@@ -46,10 +54,10 @@ Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.i
 
 ## Próximos passos
 
-O que falta: testar a v25 nos Ajustes (IP/máscara/roteador/proxy) e no `return` (resumo `apple80211` seguro);
-WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia e teste de longa duração. A lista de redes de 5 GHz só
-apareceu depois de desligar/religar o Wi-Fi (o último scan do `wifid` foi de 1 canal); investigar se vale forçar
-varredura completa ao abrir os Ajustes. **Antes, ler** o
+O que falta: capturar os Ajustes da v29 (IP/máscara/roteador/`Configure Proxy`) e a lista de 5 GHz sem
+desligar/religar o Wi-Fi; a v29 já publicou o IP no serviço semeado e o `return` não deu panic (o resumo
+`apple80211` foi cortado pelo reset — capturá-lo inteiro se possível); depois WPA3/PMF, 802.1X, VHT/40/80 MHz,
+economia de energia e teste de longa duração. **Antes, ler** o
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.
 
@@ -83,27 +91,65 @@ serviço certo; a escolha do serviço (`wifi_setup_en0_service`) passou em 6 cen
 segue PASS nos 3 de DNS. Só compila; falta testar no aparelho. Detalhes em
 [WIFI-BT.md](../WIFI-BT.md#v25-depois-da-v24-só-compila).
 
-## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
+Preparada a **v26** (`xnu-troika-wifi-v26.img`, SHA-256 `eb4e0595…`, `root-wifi-v11.apfs`): o `hip_scan_cmd()`
+preserva as redes de canais não varridos quando o `wifid` pede varredura parcial (3/1 canal) — antes cada uma zerava
+a lista e as redes de 5 GHz sumiam; varredura completa (35 canais) ou direcionada por nome continuam zerando, e
+falha mantém a lista anterior. Modelo local PASS em 3 cenários; o kernel inclui também bt4/`bt_scan_60` (não usados
+com `scsc=6`). Só compila; falta testar no aparelho.
 
-1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
-2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar
-   `fastboot boot imagens-troika/xnu-troika-wifi-v20.img` (RAM; nunca `flash`).
-3. Depois do iOS subir: acordar/desbloquear; abrir Ajustes pela pasta **Utilities** da página 2 (o segundo ícone do
-   dock abriu o System Check neste teste) e entrar em Wi-Fi; tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
-   Para aparecer a rede de 5 GHz, desligar/religar o Wi-Fi na própria página (força varredura completa).
-4. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as saídas.
-5. Mandar `msgbuf` (despeja o buffer de `printf`/`IOLog` do kernel, com as linhas de `apple80211`, sem encerrar) e
-   repetir depois de tentar navegar; guardar o trecho. `wifi stat` mostra os contadores `SCSC c… q… ns… cfm… sl…`.
-6. Encerrar com `return` e guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para
-   `docs/troika/logs/`. Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
-7. Se o TX falhar na v20, repetir o mesmo com `imagens-troika/xnu-troika-wifi-v20-noht.img` (mesmo root, sem HT) e
-   comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`. Na v21, usar uma rede com **DNS diferente do gateway** e
-   conferir que o DNS publicado em `State`/`Setup` é o do DHCP (fallback pelo `PrimaryService`), não o gateway.
-8. Antes do `return`, capturar `msgbuf`; no encerramento, guardar o resumo `apple80211: in this run: ...` (mostra
-   quais pedidos foram recusados; a partir da v25 ele sai no stop normal, sem o panic do v24).
+Preparada a **v27** (`xnu-troika-wifi-v27.img`, SHA-256 `74a00aa8…`, `root-wifi-v12.apfs`): o `preferences.plist` do
+template não tinha `__VERSION__` e o `configd` não publicava o serviço semeado `5C10…` no dynamic store (zero
+ocorrências no log bruto da v24; só o `9164…` do IPConfiguration aparecia). Agora o `build.sh` inclui
+`'__VERSION__': 20191120`, o `wifi_service()` corrige volumes mantidos sem a chave (mesmo com o serviço de en0 já
+presente) e o root local `root-wifi-v12.apfs` já tem a semente com versão; o `net_test` novo passou no host em 4
+cenários (`wifi_service_test`) e os testes de `wifi_setup_en0_service`/DNS seguem PASS. Só compila; falta testar no
+aparelho.
+
+Preparada a **v28** (`xnu-troika-wifi-v28.img`, SHA-256 `8f3125ce…`, `root-wifi-v13.apfs`): o template tinha
+`Model = N104AP` (iPhone XR do scion), mas o aparelho é `D22AP`; no `configd`, `Model` diferente de `hw.model` faz o
+`PreferencesMonitor` copiar `NetworkServices`/`Sets` para `preferences-<model>.plist` e removê-los, criando uma
+configuração padrão — daí o serviço semeado `5C10…` não aparecer no dynamic store. Agora o `build.sh` usa
+`DEVICE_MODEL` (padrão `D22AP`), o `wifi_service()` corrige `Model` divergente pelo `sysctl hw.model` (preservando o
+serviço) e o root local já tem `Model D22AP` + `__VERSION__`; `wifi_service_test` PASS em 5 cenários. Só compila; falta
+testar no aparelho.
+
+A **v29** (`xnu-troika-wifi-v29.img`, SHA-256 `d5c41001…`, `root-wifi-v14.apfs`) juntou as correções da v28 e
+diagnóstico no serial; host: 6 + 3 + 5 cenários PASS. **Testada no aparelho em 2026-12-30:** o `configd` configurou o
+serviço semeado e o IP foi publicado nele, com DNS/HTTP 200 e `return` sem panic (ver
+[o teste](../WIFI-BT.md#décimo-segundo-teste-v29-no-aparelho-2026-12-30)); falta a captura dos Ajustes.
+
+## Roteiro para o teste da v29 (imagem atual)
+
+1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`; um
+   único leitor da serial. Se outra sessão estiver usando a serial, não iniciar o teste.
+2. Abrir o leitor para `troika/wifi/v29-<data>/serial-raw.log` e dar
+   `fastboot boot imagens-troika/xnu-troika-wifi-v29.img` (RAM; nunca `flash`).
+3. Antes de tocar na tela, conferir no serial:
+   - `net_test: wifi-service: ...` — se o volume mantido tinha `Model N104AP`, deve mostrar `Model N104AP -> D22AP`;
+     se já estava atual, `unchanged`;
+   - `net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address` (o `configd` aceitou a
+     semente) ou, se não, `configd has no network service for en0`; no fallback,
+     `fallback publishes on the Setup service for en0` (esperado) ou `... seeded UUID ...`;
+   - `net_test: wifi: published AirPort <UUID> inet ... router ...: ok`, de preferência no UUID `5C10…`.
+4. Depois do iOS subir: acordar/desbloquear; abrir Ajustes pela pasta **Utilities** da página 2 (no teste da v24, toque
+   `148 464`; o segundo ícone do dock era o System Check) e entrar em Wi-Fi → info (i) da rede; conferir
+   IP/máscara/roteador preenchidos, `Configure Proxy` (não deve ficar “Manual”) e DNS. Conferir na lista as redes de
+   5 GHz sem desligar/religar o Wi‑Fi (a v26 preserva as redes de canais não varridos); se só aparecerem 2,4 GHz,
+   anotar e guardar o log `sta scan`.
+5. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as
+   saídas (em 2,4 GHz e, se possível, em 5 GHz).
+6. Antes do `return`, mandar `msgbuf`; encerrar com `return` e confirmar que o aparelho volta ao fastboot sem panic e
+   que o resumo `apple80211: in this run: ...` aparece no serial.
+7. Guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para `docs/troika/logs/`.
+   Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
 
 ## Atenção
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.
+Um só leitor da serial: em 2026-12-30, dois leitores (duas sessões) dividiram os bytes de `serial-raw.log` e nenhum
+recebeu o log completo. Antes de iniciar, conferir `lsof /dev/cu.usbmodem*` vazio e nenhum outro script de teste ativo
+(`ps aux | grep -E "fastboot|usbmodem|serial|usb-shot|reader"`). O `fastboot boot` também pode ser disputado: subir a
+imagem apenas quando o aparelho estiver em fastboot sem leitor, iniciar o leitor só depois do `fastboot boot` retornar
+OKAY e encerrá-lo assim que o `return` terminar.
 
 ## Prompt para abrir a sessão
 

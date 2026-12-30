@@ -1,0 +1,292 @@
+# Log filtrado do GPU Check do System Check em 2026-12-29
+# Aparelho: Motorola One Action (troika), fastboot boot, kernel fix7.
+# Imagem: xnu-troika-glmetal3.img (sha256 77b1cf10683fb1fdf2a307ee73581561d81efe4f567cefd61c643708aafd33c7)
+# Kernel fix7: ccba01ada413f0abe8ed6d410da928bb4ea146bd1cbed6695ab0f9c45419374e
+# libhakios.gl.dylib: 964cba070ecbc829c9a82bfa90350ae05706bbe74f612882d7574b746116df97 (com a correcao do dealloc)
+# Boot-args relevantes: metal=2 applog=1 mali=9 mali_troika=1 mali_acpm=1; SystemCheck injetado em etc/inject.conf.
+# Fonte: linhas gpucheck:/systemcheck: do console serial; log bruto fora do git.
+# Tres execucoes: a primeira rodou ate scenekit.gles2 (SIGSEGV), a segunda retomou e parou em
+# scenekit.gles2.snapshot (SIGSEGV), a terceira retomou e fechou os 84 testes (os testes que cairam
+# ficam marcados e sao pulados nas execucoes seguintes).
+
+# ===== 1a execucao (0 marcadores) =====
+hakios: SystemCheck: started as uid 501 (effective 501), watching for what kills it
+hakios-gl: -[EAGLContext initWithAPI:] (@24@0:8Q16) replaced
+hakios-gl: -[EAGLContext initWithAPI:sharegroup:] (@32@0:8Q16@24) replaced
+hakios-gl: -[EAGLContext initWithAPI:properties:] (@32@0:8Q16@24) replaced
+hakios-gl: -[EAGLContext renderbufferStorage:fromDrawable:] (B32@0:8Q16@24) replaced
+hakios-gl: -[EAGLContext presentRenderbuffer:] (B24@0:8Q16) replaced
+hakios-gl: -[EAGLContext presentRenderbuffer:atTime:] (B32@0:8Q16d24) replaced
+hakios-gl: -[EAGLContext presentRenderbuffer:afterMinimumDuration:] (B32@0:8Q16d24) replaced
+hakios-gl: -[EAGLContext API] (Q16@0:8) replaced
+hakios-gl: -[EAGLContext sharegroup] (@16@0:8) replaced
+hakios-gl: -[EAGLContext setParameter:to:] (Q28@0:8I16^i20) replaced
+hakios-gl: -[EAGLContext getMacroContextPrivate] (^{EAGLMacroContext=}16@0:8) replaced
+hakios-gl: -[EAGLContext texImageIOSurface:target:internalFormat:width:height:format:type:plane:invert:] (B72@0:8^{__IOSurface=}16Q24Q32I40I44Q48Q56I64B68) replaced
+hakios-gl: -[EAGLContext attachImage:toCoreSurface:invertedRender:] (B36@0:8Q16^{__IOSurface=}24B32) replaced
+hakios-gl: -[EAGLContext dealloc] (v16@0:8) replaced
+hakios-gl: +[EAGLContext setCurrentContext:] replaced
+hakios-gl: +[EAGLContext currentContext] replaced
+hakios-glapp: loaded
+gpucheck: start 1.11 iPhone10,3 16.5
+gpucheck: log /var/mobile/Containers/Data/Application/<app>/Documents/gpucheck.log, 84 tests, 0 marked from earlier launches
+gpucheck: ctx.es1 + GL_VENDOR Mesa
+gpucheck: ctx.es1 + GL_RENDERER Mali-G72 (Panfrost)
+gpucheck: ctx.es1 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+gpucheck: ctx.es1 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+gpucheck: ctx.es1 + GL_MAX_TEXTURE_UNITS 0
+gpucheck: ctx.es1 + some of these queries gave GL_INVALID_ENUM (a limit this context does not know)
+gpucheck: ctx.es1 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+gpucheck: ctx.es1 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+gpucheck: ctx.es1 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+gpucheck: ctx.es1 + GL_EXTENSIONS: 125
+gpucheck: ctx.es1 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+gpucheck: ctx.es1 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+gpucheck: ctx.es1 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+gpucheck: ctx.es1 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+gpucheck: ctx.es1 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+gpucheck: ctx.es1 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+gpucheck: ctx.es1 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+gpucheck: ctx.es1 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+gpucheck: ctx.es1 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+gpucheck: ctx.es1 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+gpucheck: ctx.es1 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+gpucheck: ctx.es1 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+gpucheck: ctx.es1 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+gpucheck: ctx.es1 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+gpucheck: ctx.es1 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+gpucheck: ctx.es1 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+gpucheck: ctx.es1 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+gpucheck: ctx.es1 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+gpucheck: ctx.es1 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es2 + GL_VENDOR Mesa
+gpucheck: ctx.es2 + GL_RENDERER Mali-G72 (Panfrost)
+gpucheck: ctx.es2 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+gpucheck: ctx.es2 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+gpucheck: ctx.es2 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+gpucheck: ctx.es2 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+gpucheck: ctx.es2 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+gpucheck: ctx.es2 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+gpucheck: ctx.es2 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+gpucheck: ctx.es2 + GL_EXTENSIONS: 125
+gpucheck: ctx.es2 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+gpucheck: ctx.es2 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+gpucheck: ctx.es2 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+gpucheck: ctx.es2 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+gpucheck: ctx.es2 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+gpucheck: ctx.es2 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+gpucheck: ctx.es2 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+gpucheck: ctx.es2 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+gpucheck: ctx.es2 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+gpucheck: ctx.es2 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+gpucheck: ctx.es2 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+gpucheck: ctx.es2 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+gpucheck: ctx.es2 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+gpucheck: ctx.es2 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+gpucheck: ctx.es2 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+gpucheck: ctx.es2 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+gpucheck: ctx.es2 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+gpucheck: ctx.es2 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+gpucheck: ctx.es2 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es3 + GL_VENDOR Mesa
+gpucheck: ctx.es3 + GL_RENDERER Mali-G72 (Panfrost)
+gpucheck: ctx.es3 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+gpucheck: ctx.es3 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+gpucheck: ctx.es3 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+gpucheck: ctx.es3 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+gpucheck: ctx.es3 + GL_MAJOR/MINOR_VERSION 3.1, GL_NUM_EXTENSIONS 125, GL_MAX_DRAW_BUFFERS 8
+gpucheck: ctx.es3 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+gpucheck: ctx.es3 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+gpucheck: ctx.es3 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+gpucheck: ctx.es3 + GL_EXTENSIONS: 125
+gpucheck: ctx.es3 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+gpucheck: ctx.es3 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+gpucheck: ctx.es3 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+gpucheck: ctx.es3 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+gpucheck: ctx.es3 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+gpucheck: ctx.es3 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+gpucheck: ctx.es3 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+gpucheck: ctx.es3 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+gpucheck: ctx.es3 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+gpucheck: ctx.es3 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+gpucheck: ctx.es3 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+gpucheck: ctx.es3 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+gpucheck: ctx.es3 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+gpucheck: ctx.es3 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+gpucheck: ctx.es3 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+gpucheck: ctx.es3 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+gpucheck: ctx.es3 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+gpucheck: ctx.es3 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+gpucheck: ctx.es3 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.sharegroup + sharegroup (null) (the second's: (null))
+gpucheck: ctx.sharegroup FAIL in the second context: GL_INVALID_OPERATION
+gpucheck: ctx.bundle PASS all 7 names found in OpenGLES's bundle; through them "OpenGL ES 3.1 Mesa 25.0.7", max texture 16384, as the direct calls
+gpucheck: es1.fbo.d16 + GL_OES_framebuffer_object is not listed: trying anyway
+gpucheck: es1.fbo.d16 SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.fbo.d24s8 FAIL framebuffer (RGBA8, DEPTH24_STENCIL8): GL_INVALID_OPERATION
+gpucheck: es1.depth + GL_OES_framebuffer_object is not listed: trying anyway
+gpucheck: es1.depth SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.blend + GL_OES_framebuffer_object is not listed: trying anyway
+gpucheck: es1.blend SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, no depth): GL_INVALID_OPERATION)
+gpucheck: es2.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+gpucheck: es2.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es2.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+gpucheck: es2.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es2.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es2.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: es3.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+gpucheck: es3.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es3.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+gpucheck: es3.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es3.glsl300 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+gpucheck: es3.glsl300 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 300 es: centre red, corner blue
+gpucheck: es3.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es3.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: tex.rgba8 + glTexImage2D RGBA/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+gpucheck: tex.rgba8 PASS RGBA/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.rgb565 + glTexImage2D RGB/UNSIGNED_SHORT_5_6_5 4x4: GL_NO_ERROR
+gpucheck: tex.rgb565 PASS RGB/UNSIGNED_SHORT_5_6_5 4x4: upload GL_NO_ERROR, drawn (206,202,49,255) as it should
+gpucheck: tex.rgba4444 + glTexImage2D RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: GL_NO_ERROR
+gpucheck: tex.rgba4444 PASS RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.rgba5551 + glTexImage2D RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: GL_NO_ERROR
+gpucheck: tex.rgba5551 PASS RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: upload GL_NO_ERROR, drawn (206,99,49,255) as it should
+gpucheck: tex.luminance + glTexImage2D LUMINANCE 4x4: GL_NO_ERROR
+gpucheck: tex.luminance PASS LUMINANCE 4x4: upload GL_NO_ERROR, drawn (180,180,180,255) as it should
+gpucheck: tex.alpha + glTexImage2D ALPHA 4x4: GL_NO_ERROR
+gpucheck: tex.alpha PASS ALPHA 4x4: upload GL_NO_ERROR, drawn (0,0,0,120) as it should
+gpucheck: tex.luminance_alpha + glTexImage2D LUMINANCE_ALPHA 4x4: GL_NO_ERROR
+gpucheck: tex.luminance_alpha PASS LUMINANCE_ALPHA 4x4: upload GL_NO_ERROR, drawn (180,180,180,120) as it should
+gpucheck: tex.bgra8 + glTexImage2D BGRA_EXT/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+gpucheck: tex.bgra8 PASS BGRA_EXT/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.half_float + glTexImage2D RGBA/HALF_FLOAT_OES 4x4: GL_NO_ERROR
+gpucheck: tex.half_float PASS RGBA/HALF_FLOAT_OES 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.float + glTexImage2D RGBA/FLOAT 4x4: GL_NO_ERROR
+gpucheck: tex.float PASS RGBA/FLOAT 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.npot PASS 30x18 RGBA, CLAMP_TO_EDGE, NEAREST: both halves where they should be
+gpucheck: tex.mipmap PASS glGenerateMipmap GL_NO_ERROR; the 1-texel checkerboard at 1/8 size samples level 3: (128,128,128,255)
+gpucheck: tex.max_size PASS GL_MAX_TEXTURE_SIZE 16384: 16384x4, 4x16384, 4096x4096 drawn right; 16385x4 refused (GL_INVALID_VALUE); 16384x16384 (1024 MB) not tried
+gpucheck: tex.pvrtc4.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc4.rgb + glCompressedTexImage2D PVRTC RGB 4bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc4.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc4.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc4.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc4.rgba + glCompressedTexImage2D PVRTC RGBA 4bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc4.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc4.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc2.rgb + glCompressedTexImage2D PVRTC RGB 2bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc2.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc2.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc2.rgba + glCompressedTexImage2D PVRTC RGBA 2bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc2.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc2.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.etc1 + glCompressedTexImage2D ETC1_RGB8_OES 32x32: GL_NO_ERROR
+gpucheck: tex.etc1 PASS ETC1_RGB8_OES 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgb + glCompressedTexImage2D COMPRESSED_RGB8_ETC2 (ES3) 32x32: GL_NO_ERROR
+gpucheck: tex.etc2.rgb PASS COMPRESSED_RGB8_ETC2 (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgba_eac + glCompressedTexImage2D COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: GL_NO_ERROR
+gpucheck: tex.etc2.rgba_eac PASS COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,160) as it should
+gpucheck: tex.astc4x4 + glCompressedTexImage2D COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: GL_NO_ERROR
+gpucheck: tex.astc4x4 PASS COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.dxt1 + GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 is not listed: trying anyway
+gpucheck: tex.dxt1 + glCompressedTexImage2D COMPRESSED_RGB_S3TC_DXT1 32x32: GL_NO_ERROR
+gpucheck: tex.dxt1 + also: corner (0,0,0,255), want (206,202,49,255)
+gpucheck: tex.dxt1 SKIP no GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,255))
+gpucheck: tex.dxt5 + GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 is not listed: trying anyway
+gpucheck: tex.dxt5 + glCompressedTexImage2D COMPRESSED_RGBA_S3TC_DXT5 32x32: GL_NO_ERROR
+gpucheck: tex.dxt5 + also: corner (0,0,0,255), want (206,202,49,160)
+gpucheck: tex.dxt5 SKIP no GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,160))
+gpucheck: es2.rtt PASS drawn into a 16x16 texture, then with it: centre red, corner green
+gpucheck: es2.vao PASS glGen/Bind/IsVertexArrayOES: the vertex array alone drew the triangle
+gpucheck: es3.vao PASS glGen/Bind/IsVertexArray: the vertex array alone drew the triangle
+gpucheck: es2.mapbuffer PASS glMapBufferOES(GL_WRITE_ONLY_OES) gave memory; what was written there drew the triangle
+gpucheck: es3.mapbufferrange PASS written through glMapBufferRange, drawn, and read back the same
+gpucheck: es3.instanced PASS glDrawArraysInstanced, 2 instances: gl_InstanceID placed them, glVertexAttribDivisor coloured them
+gpucheck: es3.mrt PASS one draw wrote red to attachment 0, green to attachment 1 (GL_MAX_DRAW_BUFFERS 8)
+gpucheck: es2.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es3.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es2.fence PASS glClientWaitSyncAPPLE: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es3.fence PASS glClientWaitSync: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es2.finish PASS glFinish idle 0.10 ms; 100 full 512x512 triangles: submitted in 1.73 ms, finished after 5.20 ms
+gpucheck: es2.depth_texture PASS DEPTH_COMPONENT/UNSIGNED_INT texture: written as the depth attachment, sampled back as 0.5
+gpucheck: es2.framebuffer_fetch PASS gl_LastFragData compiles and reads the framebuffer: 1 - (204,102,51,255) came out (51,153,204,0)
+gpucheck: es2.derivatives PASS dFdx, dFdy and fwidth all 1/32 across 32 pixels, as they should
+gpucheck: es2.discard PASS glDiscardFramebufferEXT: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es3.invalidate PASS glInvalidateFramebuffer: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es1.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es1.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+gpucheck: es1.screen PASS 30 presents at 15.6/s (longest call 89.6 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es2.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es2.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+gpucheck: es2.screen PASS 30 presents at 55.1/s (longest call 15.4 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es3.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es3.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+gpucheck: es3.screen PASS 30 presents at 54.7/s (longest call 21.6 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es2.screen.msaa + GL_APPLE_framebuffer_multisample is not listed: trying anyway
+gpucheck: es2.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es2.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+gpucheck: es2.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+gpucheck: es2.screen.msaa SKIP no GL_APPLE_framebuffer_multisample (tried anyway: FAIL resolved: centre (0,0,0,0), want (255,128,0,*); resolved: corner (0,0,0,0), want (26,26,26,*))
+gpucheck: es3.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es3.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+gpucheck: es3.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+gpucheck: es3.screen.msaa PASS 10 frames 4 x MSAA, resolved through glBlitFramebuffer and presented; centre and corner right, 14 mixed pixels on the edges (8 rows)
+gpucheck: es2.screen.discard + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es2.screen.discard + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+gpucheck: es2.screen.discard PASS 21 frames, glDiscardFramebufferEXT of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: es3.screen.invalidate + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es3.screen.invalidate + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+gpucheck: es3.screen.invalidate PASS 21 frames, glInvalidateFramebuffer of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: glkit.view + on screen now (about 0.5 s): GLKViewController cycling red, green, blue
+gpucheck: glkit.view + also: GL error left at the end: GL_INVALID_OPERATION
+gpucheck: glkit.view FAIL drawable 0x0, want 1125x2436
+gpucheck: glkit.snapshot + also: GL error left at the end: GL_INVALID_OPERATION
+gpucheck: glkit.snapshot FAIL snapshot returned nil
+gpucheck: glkit.base_effect FAIL centre (0,0,255,255), want (255,128,0,255)
+gpucheck: glkit.texture_loader FAIL textureWithContentsOfData:: drawn (0,0,0,255) below and (0,0,0,255) above, want red below and blue above
+gpucheck: glkit.texture_loader.async FAIL the completion handler did not come in 5 s
+gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: coreimage.eagl + <CIContext: 0x13306c170 (opengles2 1)>
+gpucheck: coreimage.eagl PASS contextWithEAGLContext:: CIColorInvert of red rendered cyan
+gpucheck: coreimage.software + <CIContext: 0x1181e9630 (metal 2) MTLDevice=0x12d87ca70>
+gpucheck: coreimage.software FAIL inverted red (0,0,0,255), want (0,255,255,*)
+gpucheck: coreimage.default + <CIContext: 0x28272da40 (metal 3) MTLDevice=0x12d87ca70>
+gpucheck: coreimage.default FAIL inverted red (0,0,0,255), want (0,255,255,*)
+gpucheck: metal.device + MTLCreateSystemDefaultDevice: Mali-G72
+gpucheck: metal.device + MTLCopyAllDevices: not exported
+gpucheck: metal.device + CAMetalLayer: the class is there
+gpucheck: metal.device + supports MTLGPUFamilyApple4 (A11): NO
+gpucheck: metal.device PASS Mali-G72
+gpucheck: metal.compute PASS add_one over 64 floats on Mali-G72: all right
+gpucheck: scenekit.gles2 + renderingAPI OpenGL ES 2, eaglContext set
+gpucheck: scenekit.gles2 + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+systemcheck: crash: signal 11 at pc SceneKit+0x114204, lr SceneKit+0x114200, frames SceneKit+0xf89d0 SceneKit+0xf9b20 SceneKit+0xfa2b4 SceneKit+0x11b040 SceneKit+0xf2104 SceneKit+0x2404b4 SceneKit+0x23e6b4 SceneKit+0x23f400 SceneKit+0xf15c4 SceneKit+0x1a1c40 SceneKit+0x125d8 SceneKit+0xbc80
+gpucheck: scenekit.gles2 CRASHED SIGSEGV (the next launch marks it and goes on)
+com.apple.xpc.launchd|2026-12-29 22:46:15.281001 (user/501/UIKitApplication:com.anzupop.ios.systemcheck[8a09][rb-legacy] [183]) <Notice>: exited due to SIGSEGV
+
+# ===== 2a execucao (retomada, 1 marcado) =====
+gpucheck: log /var/mobile/Containers/Data/Application/<app>/Documents/gpucheck.log, 84 tests, 1 marked from earlier launches
+gpucheck: scenekit.gles2.snapshot + renderingAPI OpenGL ES 2, eaglContext set
+gpucheck: scenekit.gles2.snapshot + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+systemcheck: crash: signal 11 at pc SceneKit+0x114204, lr SceneKit+0x114200, frames SceneKit+0xf89d0 SceneKit+0xf9b20 SceneKit+0xfa2b4 SceneKit+0x11b040 SceneKit+0xf2104 SceneKit+0x2404b4 SceneKit+0x23e6b4 SceneKit+0x23f400 SceneKit+0xf15c4 SceneKit+0x1a1c40 SceneKit+0x125d8 SceneKit+0xbc80
+gpucheck: scenekit.gles2.snapshot CRASHED SIGSEGV (the next launch marks it and goes on)
+com.apple.xpc.launchd|2026-12-29 22:47:06.454530 (user/501/UIKitApplication:com.anzupop.ios.systemcheck[2f27][rb-legacy] [200]) <Notice>: exited due to SIGSEGV
+
+# ===== 3a execucao (retomada, 2 marcados) =====
+gpucheck: log /var/mobile/Containers/Data/Application/<app>/Documents/gpucheck.log, 84 tests, 2 marked from earlier launches
+gpucheck: scenekit.gles2.snapshot CRASHED SIGSEGV: the app died
+gpucheck: spritekit.view + on screen now for 1 s: an orange square turning on dark grey, SpriteKit's FPS at the bottom right
+gpucheck: spritekit.view FAIL 11 update: calls in 1.0 s
+gpucheck: spritekit.texture FAIL the sprite's texture (0,0,0,0), want (255,0,255,*)
+gpucheck: scenekit.default + renderingAPI Metal, eaglContext nil
+gpucheck: scenekit.default + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+gpucheck: scenekit.default CRASHED exception NSInvalidArgumentException: -[NBCommandBuffer presentDrawable:afterMinimumDuration:]: unrecognized selector sent to instance 0x281639130 (slide 0x3c058000: 0x1c2e3d48c 0x1bc125050 0x1c2f9e424 0x114b78b58 0x1c2e52938 0x1c2eb49
+gpucheck: ... 7c 0x20b21b380 0x20b11d8ac 0x20b22e394 0x20b30b394 0x1c9bdf780 0x1c9b8173c 0x1c9b937ac 0x1c9b85168 0x1c9b85d70 0x1c9b8fdc8 0x20cd2bbd0 0x20cd2b720) (the next launch marks it and goes on)
+systemcheck: crash: signal 6 at pc libsystem_kernel.dylib+0x7158, lr libsystem_pthread.dylib+0xd5f8, frames libsystem_c.dylib+0x1c4b8 libc++abi.dylib+0x13f54 libc++abi.dylib+0x4a4c libobjc.A.dylib+0x1a014 libc++abi.dylib+0x13424 libc++abi.dylib+0x133d4 libdispatch.dylib+0x64794 libdispatch.dylib+0x673c libdispatch.dylib+0x187ac libdispatch.dylib+0xa168 libdispatch.dylib+0xad70 libdispatch.dylib+0x14dc8
+gpucheck: scenekit.default CRASHED SIGABRT (the next launch marks it and goes on)
+com.apple.xpc.launchd|2026-12-29 22:47:28.925216 (user/501/UIKitApplication:com.anzupop.ios.systemcheck[0935][rb-legacy] [201]) <Notice>: exited due to SIGABRT
+

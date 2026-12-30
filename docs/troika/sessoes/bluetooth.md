@@ -6,12 +6,23 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** [WIFI-BT.md](../WIFI-BT.md), [SYSTEMCHECK.md](../SYSTEMCHECK.md).
 
-## Onde está (2026-12-29)
+## Onde está (2026-12-30)
 
-Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No iOS, o `bt2` já entrega o H4 ao
-`bluetoothd` e ao `BlueTool`, mas o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc`. A `bt4`
-(só compila) responde localmente o `0x2007` e os vendor commands OGF `0x3f`, seguindo o `ios-hyper`, onde o
-`0x2007` falhando faz o `bluetoothd` reiniciar.
+**Bluetooth funcionando no iOS até onde foi testado:** a **bt7** (quirks padrão do `ios-hyper`, ver abaixo) subiu no
+aparelho em 2026-12-30, o `bluetoothd` completou o init HCI, o scan LE foi habilitado (`0x200b`/`0x200c` status 0),
+a varredura LE iniciou/completou e uma conexão ACL foi estabelecida (status 0); o `return` voltou ao fastboot sem
+panic. Falta testar pareamento/discoverabilidade pela UI dos Ajustes, áudio, reconexão e coexistência longa com
+Wi-Fi. Log anonimizado em
+[../logs/2026-12-30-bluetooth-bt7-ios.log](../logs/2026-12-30-bluetooth-bt7-ios.log).
+
+A **bt8** (gancho LE do AirDrop, opt-in `bt_airdrop=1`) subiu em 2026-12-30 com o cmdline completo e o mesmo init
+HCI/scan LE, com `AirDrop LE hooks enabled`; `return` sem panic. Como o AirDrop ainda não foi ligado na UI, nenhum
+`0xfe29`/`0x2035`–`0x2039` apareceu. Log em
+[../logs/2026-12-30-bluetooth-bt8-ios.log](../logs/2026-12-30-bluetooth-bt8-ios.log).
+
+Histórico: no `bt2` (2026-12-29), `bluetoothd` e `BlueTool` conectavam no H4, mas `0x2007` e `0x200b` davam
+`status 0xc` e o `bluetoothd` saía com `exit(1)`. As bt4–bt6 foram os passos intermediários (respostas locais de
+`0x2007`/vendor OGF `0x3f`, `0x204a`, bits LE do `0x1002` e descarte de eventos `0xff`) até a bt7.
 
 ### Preparado offline e testado no aparelho (2026-12-29)
 
@@ -66,14 +77,63 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
   `xnu-troika-wifi-bt4-btonly.img` (`d79ec21e…`), `xnu-troika-wifi-bt4-scan60.img` (`16fd4f7e…`) e
   `xnu-troika-wifi-bt4-scan60-btonly.img` (`4834b1dc…`), com `root-wifi-v8-bt3.apfs`. Créditos e
   agradecimentos em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+- **bt5:** acrescenta a resposta local do `0x204a` (LE Read Periodic Advertiser List Size) com data 1/first
+  `0x10` (16), o quirk `BT_Q_LEGACY_LE` do hyper: depois do comando de extended advertising da inicialização o
+  controlador pode recusar o scan LE legado (`0x200b`, Core 5.x Vol 4 E 3.1.1). Quadro sintético:
+  `04 0e 05 01 4a 20 00 10`. Imagens `xnu-troika-wifi-bt5.img` (SHA-256 `0e4f44ec…`, normal),
+  `xnu-troika-wifi-bt5-noscan.img` (`38d75da3…`, `bt_probe_scan=0`), `xnu-troika-wifi-bt5-btonly.img`
+  (`a313390c…`, `scsc_bt_only=1`) e `xnu-troika-wifi-bt5-scan60-btonly.img` (`db1c8f7b…`,
+  `bt_scan_60=1 scsc_bt_only=1`), com `root-wifi-v8-bt3.apfs`. As bt4/bt4-scan60 ficam como controle sem o
+  `0x204a` local. `0x2024`/`0x2031`/`0x2074`/`0x207d` continuam indo ao firmware porque na bt2 o firmware aceitou
+  `0x2024`/`0x2031` com status 0; se a bt5 ainda falhar no `0x200b`, o próximo passo é respondê-los localmente como
+  o hyper.
+- **bt6:** na resposta `0x1002` (Read Local Supported Commands, status 0, 64 bytes), aplica a máscara do hyper:
+  `0x60` no octeto 24 (LE Read Buffer Size, LE Read Local Supported Features), `f7 ff ff 7f` nos octetos 25–28
+  (comandos LE 4.0–4.2) e `0x0c` no octeto 18 (erroneous data reporting); registra `Read Local Supported Commands: LE
+  bits set`. Também descarta eventos do controlador `0xff` (o hyper `BT_Q_VENDOR_EVENTS`; o `bluetoothd` os tomaria
+  por eventos Broadcom) e registra uma vez `controller vendor event 0xff not delivered`. Imagens
+  `xnu-troika-wifi-bt6.img` (SHA-256 `031adb48…`, normal), `bt6-noscan.img` (`bedc529d…`), `bt6-btonly.img`
+  (`666aba30…`) e `bt6-scan60-btonly.img` (`b6bf63c9…`), com `root-wifi-v8-bt3.apfs`. bt5/bt4 ficam como controle.
+- **bt7:** responde localmente também `0x2024` (LE Write Suggested Default Data Length), `0x2031` (LE Set Default
+  PHY), `0x2074` e `0x207d` com status 0 e sem dados (`04 0e 04 01 24 20 00` etc.), sem enviá-los ao firmware — o
+  quirk `BT_Q_QCA_LE` completo. Reúne todos os padrões (`BT_Q_DEFAULT`) do hyper. Imagens `xnu-troika-wifi-bt7.img`
+  (SHA-256 `5c46e0b2…`, normal), `bt7-noscan.img` (`fdab066a…`), `bt7-btonly.img` (`6e417d37…`) e
+  `bt7-scan60-btonly.img` (`35c5fa78…`), com `root-wifi-v8-bt3.apfs`. bt6 fica como controle sem a lista QCA.
+
+### Teste da bt7 no aparelho (2026-12-30 00:29:33) — init HCI, scan LE e conexão ACL
+
+Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os
+demais da v24; `fastboot boot` pela RAM em janela de fastboot, leitor único persistente. Log bruto privado em
+`troika/bt/bt7-20261230-002933/`; trecho anonimizado em
+[../logs/2026-12-30-bluetooth-bt7-ios.log](../logs/2026-12-30-bluetooth-bt7-ios.log).
+
+- `BlueTool` (unit 1, pid 176) conectou no H4 a 52,6 s de kernel e de novo a 67,7 s (`HCI 0x1001`/`0x1009`); o
+  `bluetoothd` (unit 2, pid 174) conectou a 72,7 s.
+- `Read Local Supported Commands: LE bits set`; respostas locais `local HCI 0x2031`/`0x2024`/`0x204a`
+  (`first 0x10`)/`0x2007` (`first 0`)/`0xc33`/`0xc31`/`0xc5b`, todas status 0; `0x0c2c` continuou `status 0x11`
+  (obsoleto) e foi tolerado.
+- **`0x200b` status 0** duas vezes — `07 01 40 00 30 00 00 00` (ativa) e `07 00 09 06 30 00 00 00` (passiva) — e
+  **`0x200c` status 0** (enable/disable). O `bluetoothd` registrou `Discovery scans enabled active ...`,
+  `Scanning started successfully`, `Bluetooth scan completed` e iniciou uma segunda varredura passiva.
+- **Conexão ACL e BR/EDR:** `Device connected connectCfmCb status 0` e `ACL connected aclConnectCfm ... status 0
+  incoming 0` (nome do outro aparelho omitido); `0x0401` (Inquiry), `0x0402` (Inquiry Cancel), `0x0405` (Create
+  Connection), `0x040f` e `0x041b` com status 0; o scan LE terminou com `Scanning stopped successfully. 97 Advertising
+  Events, 0 dropped pkts`.
+- **Sem exit do daemon** nessa janela; `usb> return` → `usb: ending the run`, e o aparelho voltou ao fastboot sem
+  panic.
+- **Histórico das tentativas:** 00:10:09 (serial disputada, sem H4 confiável); 00:26:38 (leitor único, mas o `return`
+  saiu 8 s após a primeira unit 1, antes da unit 2; só BlueTool/hci info). O script rápido foi corrigido para esperar
+  a unit 2 e depois capturar 6 s de init; foi o que permitiu o teste de 00:29:33.
+- **Ainda falta:** pareamento/discoverabilidade pela UI dos Ajustes, áudio, ciclos de reconexão/reinício e coexistência
+  de longa duração com Wi-Fi.
 
 ### Roteiro quando o aparelho estiver livre
 
 1. Conferir `fastboot devices`/slot e que nenhum processo lê `/dev/cu.usbmodem*`; um único leitor de serial.
-2. `fastboot boot imagens-troika/xnu-troika-wifi-bt4.img` (RAM; nunca `flash`) — a bt2 com o kernel que
-   responde localmente `0x2007`/vendor commands; para isolar o `0x200b`, usar
-   `xnu-troika-wifi-bt4-noscan.img` (`bt_probe_scan=0`) ou `xnu-troika-wifi-bt4-btonly.img` (`scsc_bt_only=1`).
-   Guardar o log bruto em pasta privada (`troika/wifi/` ou equivalente).
+2. `fastboot boot imagens-troika/xnu-troika-wifi-bt7.img` (RAM; nunca `flash`) — kernel com todos os quirks padrão do
+   hyper; para isolar o `0x200b`, usar `xnu-troika-wifi-bt7-noscan.img` (`bt_probe_scan=0`),
+   `xnu-troika-wifi-bt7-btonly.img` (`scsc_bt_only=1`) ou `xnu-troika-wifi-bt7-scan60-btonly.img`
+   (`bt_scan_60=1 scsc_bt_only=1`). Guardar o log bruto em pasta privada (`troika/wifi/` ou equivalente).
 3. Conferir no serial: `scsc-bt: START_CFM`, `scsc-bt: the phone's Bluetooth address, from fw/btmac.info`,
    `HakiosBluetooth: ... local-mac-address` (sem publicar o MAC), `scsc-bt: iOS H4 ... published`,
    `scsc-bt: iOS H4 client connected`, execução dos scripts `D22AP.boot`/`D22AP.init` e `hci info`; ver se o
@@ -84,6 +144,9 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
 
 ## Ganchos encontrados e o que falta
 
+- **Driver de fábrica do BT:** `drivers/misc/samsung/scsc_bt/scsc_bluez.c`/`scsc_bt_module.c` (kernel GPL da Motorola, só
+  consulta) é um passthrough H4/virtual tty para o BlueZ (`scsc_recv_pkts`, `bt_fs->read/write`), sem init LE ou
+  quirks HCI próprios; não há sequência adicional a portar de lá.
 - **O que já existe no kernel do troika**: `scsc=8` inicia o BLE e publica o transporte H4: `scsc_bt_publish()` em
   `drivers/wifi/hakios.scsc.c` registra o kernel control `com.apple.uart.bluetooth` e chama
   `HakiosBTNodeStart(address, 4000000)`; `drivers/bluetooth/hakios.bt_node.cpp` publica o serviço `bluetooth` com
@@ -104,30 +167,29 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
 
 ## Próximos passos
 
-**bt4 (2026-12-29, só compila):** o `ios-hyper` (`drivers/board/bt_hci.h`/`bt_host.c`) mostrou que o `0x2007` faz o
-`bluetoothd` reiniciar quando falha e que os vendor commands OGF `0x3f` precisam ser respondidos localmente com o
-que os parsers leem. A bt4 faz isso em `bt_host_command()` e mantém as sondas `bt_probe_scan=0`/`scsc_bt_only=1`.
-Imagens: `xnu-troika-wifi-bt4.img` (SHA-256 `b1e7c120…`, normal), `xnu-troika-wifi-bt4-noscan.img`
-(`26336ead…`), `xnu-troika-wifi-bt4-btonly.img` (`d79ec21e…`), `xnu-troika-wifi-bt4-scan60.img`
-(`16fd4f7e…`, com `bt_scan_60=1`) e `xnu-troika-wifi-bt4-scan60-btonly.img` (`4834b1dc…`, com
-`bt_scan_60=1 scsc_bt_only=1`), com `root-wifi-v8-bt3.apfs` (`OS_ACTIVITY_DT_MODE=YES` no `bluetoothd`). As
-bt3 (`2d87497a…`/`b92b1b26…`) ficam como controle sem as respostas locais. Créditos e agradecimentos em
+**bt7 testada no aparelho em 2026-12-30:** o init HCI completou (`Read Local Supported Commands: LE bits set`;
+`0x2007`/`0x204a`/`0x2024`/`0x2031` locais), `0x200b`/`0x200c` responderam status 0, o scan LE iniciou/completou e
+uma conexão ACL foi estabelecida (status 0); `return` ao fastboot sem panic (ver o teste acima). Imagem
+`xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), variantes `-noscan` (`fdab066a…`), `-btonly` (`6e417d37…`) e
+`-scan60-btonly` (`35c5fa78…`); bt6/bt5/bt4 ficam como controles. Créditos e agradecimentos em
 [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29): `ios-hyper`, port MediaTek do HakiOS e
 OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e `superboyyy/hakios-arm64e-dada`.
 
-1. Testar a `bt4` no aparelho: conferir `scsc-bt: local HCI ... status 0 data ...` para `0x2007`/vendor e a
-   ausência de `iOS RX ... 0x2007 status 0xc`/vendors `status 0x1`; ver se o `bluetoothd` permanece vivo e se o
-   `0x200b` ainda recebe `status 0xc` (ler o log verboso `OS_ACTIVITY_DT_MODE=YES` para a próxima recusa).
-2. Se o `0x200b` continuar falhando, usar `bt4-noscan` e `bt4-btonly` para separar scan do probe ×
-   coexistência/Wi-Fi; se a recusa persistir com 300/30, testar `bt4-scan60-btonly` (60/30 sem Wi-Fi) e depois
-   `bt4-scan60` (com Wi-Fi), observando se surge o `0x2a81`; só então considerar responder `0x200b` localmente
-   (não fazer isso antes de saber se o scan real é necessário para busca/pareamento).
-3. Com o `bluetoothd` estável, abrir Ajustes → Bluetooth, testar busca e pareamento; depois avaliar áudio e
-   coexistência com Wi-Fi.
+1. Abrir Ajustes → Bluetooth e conferir o toggle, a busca e a lista de dispositivos; testar pareamento com um
+   aparelho próximo e tentar conectar/reconectar; guardar `msgbuf` e o log verboso.
+2. Avaliar áudio (A2DP/HFP) e, se possível, LE/HID; confirmar que a conexão ACL sobe e o áudio sai.
+3. Testar ciclos de desligar/religar Bluetooth e Wi-Fi, reinício do `bluetoothd` e coexistência longa; se o `0x200b`
+   regredir, comparar `bt7-noscan`/`bt7-btonly`/`bt7-scan60-btonly`; se o daemon cair, guardar o log
+   `OS_ACTIVITY_DT_MODE=YES` e o `msgbuf`.
+4. Guardar o log bruto em pasta privada e trecho anonimizado em `docs/troika/logs/`.
 
 ## Atenção
 
 Divide o branch com o Wi-Fi: rodar depois dele, não em paralelo.
+Um só leitor da serial: em 2026-12-30, dois leitores (duas sessões) dividiram os bytes de `serial-raw.log` e nenhum
+recebeu o log completo — inclusive a tentativa da bt7 das 00:10:09 ficou sem o H4. Antes de iniciar, conferir
+`lsof /dev/cu.usbmodem*` vazio e nenhum outro script de teste ativo; subir a imagem só com o aparelho em fastboot sem
+leitor, iniciar o leitor só depois do `fastboot boot` retornar OKAY e encerrá-lo quando o `return` terminar.
 Após o teste de 2026-12-29 o aparelho passou para outra sessão; não rodar nada no dispositivo sem liberação.
 
 ## Prompt para abrir a sessão

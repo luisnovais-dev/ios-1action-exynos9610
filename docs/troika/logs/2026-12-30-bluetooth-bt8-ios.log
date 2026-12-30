@@ -1,0 +1,32 @@
+# 2026-12-30 01:38:31: xnu-troika-wifi-bt8.img (SHA-256 ab21a379e0... completo em imagens-troika/xnu-troika-wifi-bt8.sha256)
+# Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs e nomes removidos).
+# Log bruto na pasta local privada troika/bt/bt8-20261230-013831/serial-raw.log.
+# Resumo: bt8 sobe com o cmdline completo da bt7 (usb_gadget=5, himax etc.); hooks LE do AirDrop ativos;
+# BlueTool (unit 1) e bluetoothd (unit 2) no H4; init HCI e scan LE status 0; nenhum 0xfe29/0x2035-0x2039
+# (AirDrop ainda nao ligado na UI); return ao fastboot sem panic.
+
+scsc-bt: AirDrop LE hooks enabled (bt_airdrop=1, 0xfe29 -> 0x2042)
+scsc-bt: iOS H4 command/event/ACL transport published
+scsc-bt: iOS H4 client connected, unit 1 pid 165
+scsc-bt: iOS H4 client connected, unit 2 pid 163
+scsc-bt: Read Local Supported Commands: LE bits set
+scsc-bt: local HCI 0x204a status 0 data 1 first 0x10
+scsc-bt: local HCI 0x2007 status 0 data 1 first 0
+scsc-bt: LE cmd 0x200b: 07 00 e0 01 30 00 00 00
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200b status 0
+scsc-bt: LE cmd 0x200c: 02 01 01
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
+[   49.158173]: scsc-bt: iOS H4 client connected, unit 1 pid 165
+[   64.241263]: scsc-bt: iOS H4 client connected, unit 1 pid 165
+[   69.268795]: scsc-bt: iOS H4 client connected, unit 2 pid 163
+[   69.900955]: scsc-bt: Read Local Supported Commands: LE bits set
+[   69.976654]: scsc-bt: local HCI 0x204a status 0 data 1 first 0x10
+[   70.163147]: scsc-bt: local HCI 0x2007 status 0 data 1 first 0
+[   70.410041]: scsc-bt: LE cmd 0x200b: 07 00 e0 01 30 00 00 00
+[   70.414904]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x200b status 0
+[   70.414947]: scsc-bt: LE cmd 0x200c: 02 01 01
+[   70.419936]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
+scsc-bt: LE cmd 0x200c: 02 00 01
+scsc-bt: LE cmd 0x200b: 07 01 40 00 30 00 00 00
+usb> return
+usb: ending the run: the loader will restart the phone

@@ -526,10 +526,28 @@ reach(const char *name)
  * replaced. Running in init's /etc/rc before launchd seeds a kept /private/var; build.sh writes
  * the same service into a new data volume's template.
  */
+static NSString *wifi_service_path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+static NSString *wifi_service_model;              /* (tests: the hw.model to use; nil reads it from the kernel) */
+
+static NSString *
+wifi_hw_model(void)
+{
+	char model[64] = "";
+	size_t size = sizeof(model) - 1;
+
+	if (wifi_service_model.length != 0) {
+		return wifi_service_model;
+	}
+	if (sysctlbyname("hw.model", model, &size, NULL, 0) != 0 || model[0] == 0) {
+		return nil;
+	}
+	return [NSString stringWithUTF8String:model];
+}
+
 static void
 wifi_service(void)
 {
-	static NSString *const path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+	NSString *path = wifi_service_path;
 	NSString *const sid = wifi_service_id;
 	static NSString *const setid = @"5C10D000-5E70-4A7A-9000-5C1000005E70";
 	NSFileManager *files = [NSFileManager defaultManager];
@@ -555,6 +573,23 @@ wifi_service(void)
 		}
 	}
 	root = object != nil ? [object mutableCopy] : [NSMutableDictionary dictionaryWithDictionary:@{ @"__VERSION__": @20191120 }];
+	/* Real preferences carry SCPreferences' version; a synthetic file without it may be ignored by configd. */
+	bool added_version = root[@"__VERSION__"] == nil;
+	if (added_version) {
+		root[@"__VERSION__"] = @20191120;
+		updated = true;
+	}
+	/*
+	 * configd's PreferencesMonitor compares Model with hw.model and, if they differ, backs up and removes
+	 * NetworkServices/Sets to start a default configuration: the seeded service vanished after the first run.
+	 */
+	NSString *hw_model = wifi_hw_model();
+	NSString *old_model = [root[@"Model"] isKindOfClass:NSString.class] ? root[@"Model"] : @"(none)";
+	bool model_changed = hw_model.length != 0 && ![hw_model isEqual:root[@"Model"]];
+	if (model_changed) {
+		root[@"Model"] = hw_model;
+		updated = true;
+	}
 	services = [[root objectForKey:@"NetworkServices"] isKindOfClass:NSDictionary.class] ?
 	    [[root objectForKey:@"NetworkServices"] mutableCopy] : [NSMutableDictionary dictionary];
 	{
@@ -596,13 +631,23 @@ wifi_service(void)
 				changed = true;
 			}
 			if (!changed) {
-				printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
-				return;
+				if (!added_version && !model_changed) {
+					printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
+					return;
+				}
+				if (added_version) {
+					printf("net_test: wifi-service: added __VERSION__ to %s\n", path.UTF8String);
+				}
+				if (model_changed) {
+					printf("net_test: wifi-service: Model %s -> %s\n", old_model.UTF8String, hw_model.UTF8String);
+				}
 			}
 			services[sid] = fixed;
 			root[@"NetworkServices"] = services;
 			updated = true;
-			printf("net_test: wifi-service: updated our en0 service (Type Ethernet, proxy off)\n");
+			if (changed) {
+				printf("net_test: wifi-service: updated our en0 service (Type Ethernet, proxy off)\n");
+			}
 		} else {
 			services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
 			    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
@@ -686,6 +731,11 @@ wifi_setup_en0_service(void)
 	if (session != NULL) {
 		CFRelease(session);
 	}
+	if (service_id.length != 0) {
+		printf("net_test: wifi: fallback publishes on the Setup service for en0\n");
+	} else {
+		printf("net_test: wifi: fallback publishes on the seeded UUID (no Setup service for en0 in configd)\n");
+	}
 	return service_id.length != 0 ? service_id : wifi_service_id;
 }
 
@@ -703,7 +753,7 @@ wifi(void)
 	char arguments[1024] = "";
 	size_t size = sizeof(arguments) - 1;
 	double start = seconds();
-	bool wanted = false, there = false;
+	bool wanted = false, there = false, said_service = false;
 
 	if (sysctlbyname("kern.bootargs", arguments, &size, NULL, 0) != 0) {
 		return;
@@ -742,13 +792,19 @@ wifi(void)
 		if (session != NULL) {
 			CFRelease(session);
 		}
-		if (configd_has_it && show("en0", true)) {
-			printf("net_test: wifi: configd has a network service for en0 after %.1f s: it configures it itself\n", seconds() - start);
-			if (service_id.length != 0) {
-				wifi_publish(service_id);
-				store("Setup:/Network/.*");
+		if (configd_has_it) {
+			if (show("en0", true)) {
+				printf("net_test: wifi: configd has a network service for en0 after %.1f s: it configures it itself\n", seconds() - start);
+				if (service_id.length != 0) {
+					wifi_publish(service_id);
+					store("Setup:/Network/.*");
+				}
+				return;
 			}
-			return;
+			if (!said_service) {
+				printf("net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address\n");
+				said_service = true;
+			}
 		}
 		if (seconds() - start > 45) {
 			break;

@@ -609,11 +609,11 @@ static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **er
  if([function isKindOfClass:[NBFunction class]])return (NBFunction *)function;
  static SEL bitcode;
  if(!bitcode)bitcode=sel_getUid("bitcodeData");
- if(![function respondsToSelector:bitcode]){if(error)*error=nbError(@"foreign function");return nil;}
+ if(![function respondsToSelector:bitcode]){if(error)*error=nbError(@"foreign function");NBLOG(@"native-metal: function refused: %@ has no bitcodeData",NSStringFromClass([function class]));return nil;}
  NSData *data=((NSData *(*)(id,SEL))objc_msgSend)(function,bitcode);
- if(!data || data.length<4){if(error)*error=nbError(@"foreign function has no AIR");return nil;}
+ if(!data || data.length<4){if(error)*error=nbError(@"foreign function has no AIR");NBLOG(@"native-metal: function refused: %@ has no AIR (%lu bytes)",NSStringFromClass([function class]),(unsigned long)data.length);return nil;}
  NmbLibrary *library=nmb_library_new(gDevice,data.bytes,data.length,true);
- if(!library){if(error)*error=nbError([NSString stringWithFormat:@"foreign function: %@",lastError()]);return nil;}
+ if(!library){if(error)*error=nbError([NSString stringWithFormat:@"foreign function: %@",lastError()]);NBLOG(@"native-metal: function AIR refused: %@ (%@)",lastError(),NSStringFromClass([function class]));return nil;}
  NSString *name=[function respondsToSelector:@selector(name)]?[function name]:nil;
  NmbFunction *handle=name?nmb_function_new(library,name.UTF8String):NULL;
  if(!handle && nmb_library_function_count(library)>0) {
@@ -621,7 +621,7 @@ static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **er
   handle=nmb_function_new(library,only);
   if(handle && !name)name=[NSString stringWithUTF8String:only];
  }
- if(!handle){nmb_library_release(library);if(error)*error=nbError([NSString stringWithFormat:@"foreign function %@: %@",name?:@"?",lastError()]);return nil;}
+ if(!handle){if(error)*error=nbError([NSString stringWithFormat:@"foreign function %@: %@",name?:@"?",lastError()]);NBLOG(@"native-metal: function handle refused: %@ (%@)",lastError(),name?:@"?");nmb_library_release(library);return nil;}
  NBFunction *wrapped=[NBFunction new];wrapped.handle=handle;wrapped.ownedLibrary=library;wrapped.name=name?:@"";
  wrapped.functionType=(MTLFunctionType)nmb_function_type(handle);
  keep.push_back(wrapped);
@@ -990,7 +990,7 @@ static void waitForResource(id resource) {
 @end
 @implementation NBRenderEncoder
 - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state {
- if(![(id)state isKindOfClass:[NBRenderPipeline class]]){[self.commandBuffer refuse:@"foreign render pipeline"];return;}
+ if(![(id)state isKindOfClass:[NBRenderPipeline class]]){[self.commandBuffer refuse:[NSString stringWithFormat:@"foreign render pipeline: %s %p",state?object_getClassName(state):"nil",state]];return;}
  [self check:nmb_render_set_pipeline(self.handle,[(NBRenderPipeline *)state handle]) what:"setRenderPipelineState"];
 }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {[self buffer:b offset:o index:i stage:1];}
@@ -1269,6 +1269,9 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  char text[512]={};nmb_command_buffer_error(_handle,text,sizeof text);
  return nbError([NSString stringWithUTF8String:text]);
 }
+// SceneKit's completed handler reads the command buffer's logs (it does so when the buffer failed); the runtime collects none, so an
+// empty container is the answer. NSArray is NSFastEnumeration and answers count, objectAtIndex: and the rest of NSObject.
+- (id<MTLLogContainer>)logs {return (id<MTLLogContainer>)[NSArray array];}
 // Debug groups and cache hints name work for tools and the driver's caches; they change nothing the GPU computes here.
 - (void)pushDebugGroup:(NSString *)name {(void)name;}
 - (void)popDebugGroup {}
@@ -1350,6 +1353,8 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 // A drawable (RenderBox's CAMetalLayer path) is presented once the GPU has written it: this runtime's scheduling comes before completion.
 - (void)presentDrawable:(id<MTLDrawable>)drawable {[self addCompletedHandler:^(id<MTLCommandBuffer>){[drawable present];}];}
 - (void)presentDrawable:(id<MTLDrawable>)drawable atTime:(CFTimeInterval)time {[self addCompletedHandler:^(id<MTLCommandBuffer>){[drawable presentAtTime:time];}];}
+// SceneKit presents a drawable with a minimum duration between frames; honour it on the drawable Apple's CAMetalLayer made.
+- (void)presentDrawable:(id<MTLDrawable>)drawable afterMinimumDuration:(CFTimeInterval)duration {[self addCompletedHandler:^(id<MTLCommandBuffer>){if([drawable respondsToSelector:@selector(presentAfterMinimumDuration:)])[drawable presentAfterMinimumDuration:duration];else [drawable present];}];}
 - (void)enqueue {
  if(self.committed)return;
  self.enqueued=YES;
@@ -2034,14 +2039,17 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
                                                         reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error {
  if(reflection)*reflection=nil;
  auto *p=new NmbRenderPipelineDescriptor();std::vector<id> keep;
- if(!renderDescriptor(d,p,keep,error)){delete p;return nil;}
+ if(!renderDescriptor(d,p,keep,error)){delete p;NBLOG(@"native-metal: render descriptor refused: %@ (v=%@ f=%@)",error?[(*error) localizedDescription]:@"-",NSStringFromClass([(id)d.vertexFunction class]),NSStringFromClass([(id)d.fragmentFunction class]));return nil;}
  std::vector<NmbBinaryArchive *> archives;
  if(!pipelineArchives(d.binaryArchives,archives,error)){delete p;return nil;}
  const NmbPipelineOptions creation={(uint64_t)options,archives.data(),archives.size()};
  const uint64_t pipelineBegan=nowUs();const NBCost costBegan=NBCost::now();
  NmbRenderPipeline *handle=nmb_render_pipeline_new_with_options(gDevice,p,&creation);delete p;gTimePipeline.add(pipelineBegan);
  journalRenderPipeline(d,pipelineBegan,handle?nullptr:nmb_last_error(),gJournalPath.empty()?std::string():NBCost::now().since(costBegan));
- if(!handle)return failWith<id<MTLRenderPipelineState>>(error,@"render pipeline",nil);
+ if(!handle){
+  NBLOG(@"native-metal: render pipeline refused: %@ (v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu)",lastError(),NSStringFromClass([(id)d.vertexFunction class]),NSStringFromClass([(id)d.fragmentFunction class]),(unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,(unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat);
+  return failWith<id<MTLRenderPipelineState>>(error,@"render pipeline",nil);
+ }
  NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;gPipelines++;if(error)*error=nil;return (id<MTLRenderPipelineState>)state;
 }
 // Scion: descriptors are caller-owned and mutable; capture their submission-time
