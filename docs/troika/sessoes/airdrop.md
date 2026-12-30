@@ -282,8 +282,21 @@ Só o modo "Todos" interessa. Nada de conta, certificado ou identidade Apple cop
 ## Prompt para abrir a sessão
 
 ```text
-Tópico: AirDrop, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
-Atualize a main, leia docs/troika/sessoes/README.md e docs/troika/sessoes/airdrop.md e siga-os:
-branch claude/troika-airdrop, commit e push conforme avança, logs anonimizados, documentação em dia.
+Tópico: AirDrop modo "Todos" ponta a ponta, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
+Atualize a main, leia docs/troika/sessoes/README.md, docs/troika/sessoes/airdrop.md (inteiro) e
+docs/troika/REFERENCIAS.md e siga-os: branch claude/troika-airdrop (criar a partir da main), commit e push conforme
+avança, logs anonimizados, documentação em dia (docs-check antes de commitar). Não teste no aparelho sem que eu diga
+que ele está livre. Só o modo "Todos" — nada de conta, certificado ou identidade Apple; todo código reaproveitado
+(ios-hyper/OneiOS/brunostjohn, driver SCSC) creditado em REFERENCIAS.md.
+Onde parou: eu ativei "Everyone for 10 Minutes" na tela (2026-12-30, confirmado por pixel nas capturas) e o
+bluetoothd reiniciou o stack LE, mas ZERO comandos de advertising saíram (0x2006/0x2008/0x200a/0x203x/0xfe29;
+AppleMFG:0) e o Mac não viu o aparelho. Causa raiz conhecida: o wifip2pd morre 20× por boot com "Sandbox check failed
+... [CoreP2P/Sandbox.swift:109]" (o perfil /System/Library/Sandbox/Profiles não está no system image) e é o bloqueio
+único para o AWDL. O stub AirLink/awdl0 (awdl_stub=1, set_vif 94/95/503, GET/SET do awdl0) já está no kernel, não
+validado. Imagem: xnu-troika-wifi-bt18.img (1793aa73…) com traços HCI air, subevent LE, 0x0c13/0x0c14 e roots
+verbosos (bt6).
+Primeiro passo: resolver o perfil de sandbox do wifip2pd (conferir os .dmg do IPSW e/ou interpretar Sandbox.swift:109),
+montar o ramdisk novo (apfs-extract.py + mkapfs.py já usados) e rodar comigo ativando o Everyone de novo; depois
+validar o stub AirLink e o pedido VIRTUAL_IF_CREATE (94/95/503) e o que o sharingd faz em seguida.
 Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```

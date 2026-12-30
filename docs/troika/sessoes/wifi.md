@@ -164,8 +164,17 @@ OKAY e encerrá-lo assim que o `return` terminar.
 ## Prompt para abrir a sessão
 
 ```text
-Tópico: Wi-Fi, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
-Atualize a main, leia docs/troika/sessoes/README.md e docs/troika/sessoes/wifi.md e siga-os:
-branch claude/wifi-bt, commit e push conforme avança, logs anonimizados, documentação em dia.
+Tópico: Wi-Fi (fechar a v29), no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
+Atualize a main, leia docs/troika/sessoes/README.md, docs/troika/sessoes/wifi.md e docs/troika/WIFI-BT.md e siga-os:
+branch claude/wifi-bt, commit e push conforme avança, logs anonimizados, documentação em dia (rode
+python3 core/tools/docs-check.py antes de commitar). Não teste no aparelho sem que eu diga que ele está livre.
+Onde parou: o Wi-Fi funciona no log (v29: auto-join WPA2, DHCP, DNS 6 ms, HTTP 200, apple80211 respondendo; a bt18
+repetiu com scsc=8 wifi=1). Falta a captura visual: Ajustes → Wi-Fi → detalhes (IP/máscara/roteador/Configure Proxy)
+e a lista de 5 GHz. Bloqueio conhecido: tocar na linha Wi-Fi dos Ajustes congela a navegação (seção "Bloqueio" em
+sessoes/wifi.md) — as duas execuções que tocaram ali travaram o Preferences e a causa ainda não foi achada. Imagem:
+xnu-troika-wifi-bt18.img (SHA-256 1793aa73…, traços de HCI ligados); fastboot boot, nunca flash.
+Primeiro passo: com a bt18, tocar na linha Wi-Fi, capturar e ler o log em torno do toque (apple80211/set_scan/wifid)
+para achar onde o Preferences trava; depois retomar a captura dos detalhes. Pontos ainda não testados, para documentar
+ao fim: WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia, roaming e varredura em segundo plano.
 Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```

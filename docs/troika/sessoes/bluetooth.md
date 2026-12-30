@@ -221,8 +221,18 @@ Após o teste de 2026-12-29 o aparelho passou para outra sessão; não rodar nad
 ## Prompt para abrir a sessão
 
 ```text
-Tópico: Bluetooth, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
-Atualize a main, leia docs/troika/sessoes/README.md e docs/troika/sessoes/bluetooth.md e siga-os:
-branch claude/wifi-bt, commit e push conforme avança, logs anonimizados, documentação em dia.
-Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
+Tópico: Bluetooth (página, nome e descoberta), no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
+Atualize a main, leia docs/troika/sessoes/README.md, docs/troika/sessoes/bluetooth.md e docs/troika/WIFI-BT.md e siga-os:
+branch claude/wifi-bt, commit e push conforme avança, logs anonimizados, documentação em dia (docs-check antes de
+commitar). Não teste no aparelho sem que eu diga que ele está livre.
+Onde parou: init HCI, scan LE, ACL e a UI básica passaram (bt7) e os ganchos do AirDrop (bt_airdrop=2) estão no kernel.
+Três achados abertos na seção "Diagnóstico de 2026-12-30": (1) o nome em "discoverable as" aparece (null) —
+MG DeviceName/ComputerName = iPhone, mas o bluetoothd sobe com localname: iOS e nunca manda 0x0c13; (2) a página
+Bluetooth não lista aparelhos — o fix do filtro de duplicados está no kernel e a bt18 confirmou "duplicate filter
+cleared" + 331 relatórios LE (subevent 0x2) + inquiry 0x401 + active scan, mas a tela não mudou em 14 s; (3)
+pareamento/áudio não testados (precisam de acessório). Imagem: xnu-troika-wifi-bt18.img (1793aa73…), com bluetoothd
+verboso (root bt6).
+Primeiro passo: rodar a bt18, abrir Ajustes → Bluetooth, capturar antes/depois e ler o log (contador "N advertisements
+delivered" da sessão da página, bytes do relatório 0x3e, filtros BD_VSC/PCF, 0x0c13/0x0c14) para decidir entre filtro
+PCF, nome ou dados do relatório. Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```
