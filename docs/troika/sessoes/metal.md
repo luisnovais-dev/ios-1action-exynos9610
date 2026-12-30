@@ -82,6 +82,36 @@ Tudo em `main` (merge do branch `claude/metal` em 2026-12-29); o branch e a work
   estão em `METAL.md`; a sessão de GPU pode ajudar com os que são do caminho Metal/GL, mas não deve mexer no kernel nem
   nos arquivos de Metal sem combinar com a sessão de Metal.
 
+## Recebido da sessão de GPU (2026-12-30)
+
+A sessão de GPU (`claude/kind-proskuriakova-94541b`) implementou no frontend, nas duas cópias
+(`metal-wip/frontend/` e `core/userland/src/metalvk/`), o que faltava para os apps Metal (commit `6429508`):
+`-[NBCommandBuffer presentDrawable:afterMinimumDuration:]`, `-[NBCommandBuffer logs]` (array vazio) e diagnóstico
+de recusa de pipeline (`foreign render pipeline: <classe/ponteiro>`, falhas de `renderDescriptor`/`nbFunctionFrom`).
+
+- **Visto no aparelho (imagem local `glmetal8`, kernel fix7, `HakiosMetal` fix10):** o GPU Check fechou 84 testes
+  com 69 PASS, 5 FAIL, 10 SKIP e **0 CRASHED**; `scenekit.default` (Metal) deixou de crashar e deu PASS (31
+  updates/s). `scenekit.gles2`/`.snapshot` também passam (correção do `_private` do EAGLContext, do lado do GL).
+  Logs: [2026-12-30-systemcheck-gpu-glmetal8-usb.log](../logs/2026-12-30-systemcheck-gpu-glmetal8-usb.log) e
+  [2026-12-30-metalcheck-glmetal8-usb.log](../logs/2026-12-30-metalcheck-glmetal8-usb.log).
+- **Aberto no SceneKit Metal:** o `setRenderPipelineState:` ainda recebe nil 32 vezes no `scenekit.default`
+  (`foreign render pipeline: nil 0x0`) sem nenhuma falha registrada do nosso `newRenderPipelineState…`; o
+  `metal.scenekit` (snapshot) segue branco. O PASS de `scenekit.default` é só de atualizações/s.
+- **CoreImage/SpriteKit Metal:** `coreimage.software`, `coreimage.default` e `spritekit.texture` seguem pretos/zero.
+  O CoreImage pede `newLibraryWithStitchedDescriptor:error:` (MTLFunctionStitching); como o frontend não o implementa,
+  a chamada cai no `_MTLDevice` da Apple, que rejeita nossos `NBFunction`
+  (`descriptor.functions[0] does not conform to MTLFunction`); aparecem `Failed to load
+  'ci_stdlib'/'ci_filters'/'ci_filters_stitchable'`. `spritekit.view` roda a ~12,7 updates/s. Classificado como
+  **Metal/frontend**, não GL nem K40.
+- **Aba Metal na `glmetal8`:** 5 execuções, 4 crashes em `MPSCore`/MPS (`mps.scale`, `mps.blur`, `mps.probe`,
+  `metal.mps`; `metal.engine.screen` também aparece) e a 5ª passou por `metal.mem.room` PASS (2,91 s, 2524 MB) e não
+  fechou `done` (~170 s). 119 testes distintos com resultado em alguma execução: 93 PASS, 18 FAIL, 4 SKIP, 4 CRASHED.
+  `metal.perf.control` PASS 2,34 ms (gate 3 ms), `arrays` FAIL 920,49 ms e `toon` FAIL 42,97 ms — **aparelho já
+  quente** (69–71 °C; 1053 MHz/70,2 °C no trecho), não é medição a frio. Não houve reinício do aparelho no Run again;
+  só o app caiu em `MPSCore`.
+- `metal.triangle.offscreen`/`.layer` registram `render descriptor refused: (null) (v=(null) f=NBFunction)` — testes
+  K40 de função de vértice nil; esperado.
+
 ## Próximos passos
 
 1. Investigar os indiretos (`metal.indirect`, `metal.indirect.dispatch`) e `metal.restart` (OOM em 32 bits).

@@ -144,3 +144,51 @@ reativa o contexto e solta drawables quando o contexto tem drawable (`renderbuff
 - **A observar:** um Run again na imagem 2 (sem boot limpo, depois de dois ciclos) terminou com todos os serviços do
   sistema encerrando juntos durante `es3.screen.invalidate`, sem `done` nem stack; não se repetiu nos boots limpos e a
   causa não foi confirmada.
+
+## GPU Check com GLKit, SceneKit e sharegroup corrigidos, 2026-12-30: 69 PASS, 0 CRASHED
+
+Imagem local `xnu-troika-glmetal8.img` (SHA-256 `99d1a0cbaf09b2e3df846cb7f71c53840e1470ebed3a8919b9811fed06b214df`),
+`fastboot boot`: mesmo kernel fix7 (`ccba01ad…`), `metal=2 applog=1`, `libhakios.gl.dylib`
+`c67bd16a…` e `HakiosMetal` `c295110c…` (compilado com o SDK iPhoneOS 27.3, min 16.0, como o fix7). Log filtrado:
+[2026-12-30-systemcheck-gpu-glmetal8-usb.log](logs/2026-12-30-systemcheck-gpu-glmetal8-usb.log).
+
+- **Visto no aparelho:** uma execução, 84 testes, `done 69 pass, 5 fail, 0 crashed, 0 hung, 10 skipped (38.7 s)`.
+- **Crashes eliminados (causas):**
+  - `scenekit.gles2` e `scenekit.gles2.snapshot` (SIGSEGV em `SceneKit+0x114204`, depois de
+    `renderbufferStorage:fromDrawable: … error`): o `EAGLContext` não tinha `_private`; os stubs da Apple
+    (GLKit/SceneKit) caíam em tabela nula. Corrigido no `eagl.c` com o prefixo `head[4]` e `_private` apontando para
+    ele (a TSD da Apple é limpa no dealloc). Ambos PASS.
+  - `scenekit.default` (Metal): faltavam `-[NBCommandBuffer presentDrawable:afterMinimumDuration:]` e
+    `-[NBCommandBuffer logs]`. O primeiro causava `NSInvalidArgumentException`/SIGABRT; o segundo surgiu no handler
+    de conclusão depois do primeiro. Implementados no frontend (commit `6429508`); agora PASS (31 updates/s). O
+    pipeline Metal do SceneKit ainda chega nil (`foreign render pipeline: nil 0x0`), então o desenho em si não está
+    validado (ver [METAL.md](METAL.md)).
+- **Passaram a mais em relação à `glmetal3`:** os 5 `glkit.*` (`view`, `snapshot`, `base_effect`, `texture_loader`,
+  `texture_loader.async`), `ctx.sharegroup`, `scenekit.gles2`, `scenekit.gles2.snapshot` e `scenekit.default`.
+  - `glkit.base_effect`: a reescrita GLSL definia `lowp/mediump` como `highp`, mas `sampler2D` sem qualificador
+    ficava em lowp em um estágio e highp no outro (erro `unit2d`). Defaults `precision highp sampler2D/Cube/3D/2DArray`
+    fazem o link passar.
+  - `ctx.sharegroup`/`glkit.texture_loader.async`: `OSMesaCreateContextAttribs` com contexto compartilhado e objeto
+    `EAGLSharegroup` com `_private` de 0x20 bytes (`API` no primeiro campo); `-sharegroup` devolve o objeto e
+    `initWithAPI:sharegroup:` compartilha texturas/buffers/programas no Mesa.
+- **FAIL (5):** `es1.fbo.d24s8` (GL/Mesa ES1, `GL_INVALID_OPERATION`); `coreimage.software` e `coreimage.default`
+  (Metal/CoreImage: falta `MTLFunctionStitching` no frontend — `descriptor.functions[0] does not conform to
+  MTLFunction`, `ci_stdlib`/`ci_filters` não carregam; sem Metal os dois passam pelo GL); `spritekit.view`
+  (14 updates em 1,1 s) e `spritekit.texture` (`0,0,0,0`) — Metal/CoreImage, não K40.
+- **SKIP (10):** FBOs ES1 (3), MSAA de ES2, PVRTC (4), DXT (2) — extensões ausentes no Mesa/Panfrost; GL.
+- **Anteriores:** `glmetal5` 65 PASS, 8 FAIL, 10 SKIP, 1 CRASHED; `glmetal7` 67 PASS, 6 FAIL, 10 SKIP, 1 CRASHED
+  (`glkit.texture_loader.async` com SIGSEGV em `OpenGLES+0x735c` porque o `EAGLSharegroup` não tinha `_private`);
+  `glmetal8` 69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED.
+- **Código:** `core/userland/src/eagl.c`, `gl_osmesa.c`, `hakios.gl.h` (commits `699d00a`, `5f29d17`) e
+  `metal-wip/frontend/NativeBridgeMetalFrontend.mm` + cópia em `core/userland/src/metalvk/` (commit `6429508`).
+  Kernel inalterado (fix7).
+
+**Aba Metal na mesma imagem** (log filtrado
+[2026-12-30-metalcheck-glmetal8-usb.log](logs/2026-12-30-metalcheck-glmetal8-usb.log)): 5 execuções; as quatro
+primeiras caíram em `MPSCore`/MPS (`MPSCore+0x41b9c` em `mps.scale`, `mps.blur`, `mps.probe`; `SIGABRT` em
+`MPSCore`/`MPSMatrix` em `metal.mps`) e a quinta passou por `metal.mem.room` PASS (2,91 s, footprint 2524 MB) e
+ainda rodava sem `done` quando a captura terminou (~170 s). 119 testes distintos com resultado em pelo menos uma
+execução: 93 PASS, 18 FAIL, 4 SKIP, 4 CRASHED; a aba não fechou `done`. `metal.perf.control` PASS 2,34 ms
+(gate 3 ms; 4x MSAA 6,45 ms); `metal.perf.arrays` FAIL 920,49 ms; `metal.perf.toon` FAIL 42,97 ms (controle
+2,34 ms = 18,3x). **Não foi a frio:** no boot a temperatura já era 69–71 °C e no trecho do `perf` a Mali ficou a
+1053 MHz / 70,2 °C. Não houve reinício do aparelho; só o app caiu e foi reaberto.

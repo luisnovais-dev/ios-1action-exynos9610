@@ -180,6 +180,89 @@ telas `es*.screen` (inclusive `es3.screen.msaa`, `es2.screen.discard`, `es3.scre
 Na fix7 a aba Metal fez `done 99 pass, 23 fail, 7 crashed, 8 skipped (137 tests, 66.8 s)`; `metal.event` passou no Run
 again, perfazendo 100 PASS. Detalhes em [METAL.md](METAL.md).
 
+### 2026-12-30: GPU Check com os crashes do SceneKit/GLKit e o sharegroup corrigidos
+
+Imagem local `xnu-troika-glmetal8.img` (SHA-256 `99d1a0cb…`), `fastboot boot`: o mesmo kernel fix7 (`ccba01ad…`),
+`metal=2 applog=1`, `libhakios.gl.dylib` `c67bd16a…` (com o `_private` do `EAGLContext`, sharegroup real e defaults
+highp de samplers) e `HakiosMetal` `c295110c…` (`presentDrawable:afterMinimumDuration:`, `logs` e diagnóstico de
+pipeline). SystemCheck em `etc/inject.conf`. Log filtrado:
+[2026-12-30-systemcheck-gpu-glmetal8-usb.log](logs/2026-12-30-systemcheck-gpu-glmetal8-usb.log).
+
+**Visto no aparelho:** 84 testes numa execução, sem crash: `done 69 pass, 5 fail, 0 crashed, 0 hung, 10 skipped
+(84 tests, 38.7 s)`.
+
+**Causas dos crashes e correções (vistas no aparelho):**
+
+- `scenekit.gles2` e `scenekit.gles2.snapshot`: o `EAGLContext` não tinha o ivar `_private` preenchido, então os stubs
+  `gl*` do OpenGLES.framework (que GLKit e SceneKit chamam em vez do nosso glapp) liam tabela nula e eram no-op; o
+  SceneKit dereferenciava o que não recebia. O `struct eagl` ganhou o prefixo de 0x20 bytes que a Apple espera
+  (`head[0]` = objeto EAGLContext; bit 0 de `[0x18]` evita retain/release dela) e `_private` passa a apontar para ele;
+  no dealloc a TSD da Apple é limpa antes de liberar a memória. Os dois PASS.
+- `scenekit.default` (Metal): faltavam `-[NBCommandBuffer presentDrawable:afterMinimumDuration:]` (SceneKit apresenta
+  o drawable com duração mínima) e `-[NBCommandBuffer logs]` (o handler de conclusão o lê quando o buffer falha). O
+  primeiro causava `NSInvalidArgumentException`/SIGABRT e, corrigido, o segundo causava o mesmo em
+  `-[NBCommandBuffer finish]`. No frontend `presentAfterMinimumDuration:` vai ao drawable e `logs` devolve um
+  `NSArray` vazio. `scenekit.default` passou a rodar e deu PASS (31 updates/s). **Atenção:** o pipeline Metal do
+  SceneKit ainda chega nil (`foreign render pipeline: nil 0x0`, 32 vezes) e o snapshot Metal do SceneKit
+  (`metal.scenekit`, na aba Metal) continua branco; o teste da GPU só mede updates/s. O desenho Metal do SceneKit
+  segue em aberto (ver [METAL.md](METAL.md)).
+- `glkit.base_effect`: o link falhava com `declarations for uniform 'unit2d' have mismatching precision qualifiers`;
+  a reescrita GLSL transforma `lowp`/`mediump` em `highp`, mas `sampler2D` sem qualificador ficava no default lowp em
+  um estágio e highp no outro. Os defaults `precision highp sampler2D/Cube/3D/2DArray` na reescrita fazem o programa
+  linkar; PASS.
+- `ctx.sharegroup` e `glkit.texture_loader.async`: `-sharegroup` devolvia nil e `initWithAPI:sharegroup:` ignorava o
+  grupo. Agora cada grupo é um `EAGLSharegroup` com `_private` de 0x20 bytes (`API` no primeiro campo, como o
+  GLKTextureLoader lê) e os contextos do grupo usam `OSMesaCreateContextAttribs` com o contexto compartilhado do
+  primeiro; `-sharegroup` devolve o objeto. Ambos PASS (o loader assíncrono cria um contexto no sharegroup e a
+  textura aparece no contexto chamador).
+
+**Resultado por família:** PASS 69 (todos os `ctx.*`, FBOs/texturas/telas ES2/ES3, displaylink, os 5 `glkit.*`,
+`coreimage.eagl`, `metal.device`, `metal.compute`, `scenekit.gles2`, `.snapshot` e `.default`); FAIL 5; SKIP 10.
+
+**FAIL (5):**
+
+- `es1.fbo.d24s8` — `GL_INVALID_OPERATION` no FBO RGBA8+DEPTH24_STENCIL8 do contexto ES1 (`es1.fbo.d16`, `es1.depth`
+  e `es1.blend` são SKIP pelo mesmo motivo: o perfil ES1 do Mesa não tem as extensões de FBO). **GL/Mesa**; ES2/ES3
+  passam.
+- `coreimage.software` e `coreimage.default` — pretos `(0,0,0,255)` com Metal. Os dois `CIContext` saem `(metal …)`
+  mesmo com `kCIContextUseSoftwareRenderer`; sem Metal (imagem 13) ambos passavam pelo caminho GL. No caminho Metal o
+  CoreImage pede `newLibraryWithStitchedDescriptor:error:` (MTLFunctionStitching) e, como o frontend não o
+  implementa, a chamada cai no `_MTLDevice` da Apple, que rejeita os nossos `NBFunction`
+  (`descriptor.functions[0] does not conform to MTLFunction`); aparecem também `Failed to load
+  'ci_stdlib'/'ci_filters'/'ci_filters_stitchable' Metal library`. **Metal/frontend (falta MTLFunctionStitching) +
+  caminho Metal do CoreImage**; não é GL.
+- `spritekit.view` (14 updates em 1,1 s, ~12,7/s < 30) e `spritekit.texture` (textura `0,0,0,0`) — família
+  Metal/CoreImage (as falhas de `ci_*`/stitching aparecem na janela do `spritekit.texture`); não são K40-only. O
+  `spritekit.view` não registrou recusa de pipeline do nosso frontend; o ritmo cai. **Metal/CoreImage**.
+
+**SKIP (10, tentativa falhou):** `es1.fbo.d16`, `es1.depth`, `es1.blend` (falta `GL_OES_framebuffer_object` no ES1),
+`es2.screen.msaa` (falta `GL_APPLE_framebuffer_multisample`), PVRTC4/PVRTC2 (falta
+`GL_IMG_texture_compression_pvrtc`), DXT1/DXT5 (falta S3TC/DXT). **GL/Mesa/Panfrost** (extensões ausentes), não
+K40-only.
+
+**Antes destes resultados:** na `glmetal5` (só o `_private` do EAGLContext + `presentDrawable:afterMinimumDuration:`)
+foram 65 PASS, 8 FAIL, 10 SKIP, 1 CRASHED (`scenekit.default` em `-[NBCommandBuffer logs]`); `ctx.sharegroup`,
+`glkit.base_effect` e `glkit.texture_loader.async` ainda falhavam. Na `glmetal7` (+ sharegroup e precisão) foram
+67 PASS, 6 FAIL, 10 SKIP, 1 CRASHED (`glkit.texture_loader.async` SIGSEGV em `OpenGLES+0x735c` porque o
+`EAGLSharegroup` não tinha `_private`); `ctx.sharegroup` e `glkit.base_effect` passaram e `scenekit.default` já não
+crashava (26 updates). A `glmetal8` corrige o `_private` do sharegroup (`API` em `[0]`).
+
+**Aba Metal (mesma imagem `glmetal8`, aba Metal acionada na tela; log filtrado
+[2026-12-30-metalcheck-glmetal8-usb.log](logs/2026-12-30-metalcheck-glmetal8-usb.log)):** 137 testes; cinco
+execuções, as quatro primeiras caíram em `MPSCore`/MPS (SIGSEGV `MPSCore+0x41b9c` em `mps.scale`, `mps.blur`,
+`mps.probe`; SIGABRT `MPSCore`/`MPSMatrix` em `metal.mps`) e a quinta passou por `metal.mem.room` (PASS 2,91 s,
+footprint 2524 MB) e ainda rodava sem `done` quando a captura foi encerrada (~170 s). Resultados vistos em pelo menos
+uma execução (119 testes distintos): 93 PASS, 18 FAIL, 4 SKIP, 4 CRASHED; a aba **não fechou `done`** nesta rodada.
+Não houve reinício do aparelho: só o app caiu e foi reaberto. `metal.spritekit` continua preto, `metal.scenekit`
+branco; `metal.indirect`, `metal.indirect.dispatch`, `metal.restart`, `metal.occlusion`, `metal.compressed`,
+`metal.clip`, `metal.features`, `metal.maps.satellite`, `metal.stencil.levels`, `metal.prog.overlap`, `metal.simd2`,
+`metal.samplepos`, `metal.apple.packed.read`, `metal.triangle.*` e `metal.refused.skip` seguem falhando como na
+`fix7`. **`metal.perf.*`** (5ª execução, **aparelho já quente**: 69–71 °C no início, 69–71 °C e 70,2 °C / 1053 MHz no
+trecho): `metal.perf.control` PASS 2,34 ms (gate 3 ms; 4x MSAA 6,45 ms), `metal.perf.arrays` FAIL 920,49 ms,
+`metal.perf.toon` FAIL 42,97 ms (controle 2,34 ms = 18,3x; gate 25 ms). **Não é uma medição a frio**: o aparelho
+vinha de outras sessões e o teto de 1053 MHz estava ativo; `arrays` e `toon` continuam com as ressalvas de gate K40.
+`metal.engine.screen` foi citado como tendo derrubado uma das execuções (ver log).
+
 ## Vídeo
 
 `AVPlayer` tocou o vídeo de teste de 640×360 em repetição, com o tempo avançando e `readyForDisplay 1`. **Passou.**
