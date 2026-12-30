@@ -316,6 +316,14 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   um serviço reconhecido cedo podia ficar sem `Global/IPv4`/`IPv4`/serviço.
 - Imagem local `xnu-troika-wifi-v18.img` (SHA-256 `971ba3f7…`), com `root-wifi-v6.apfs` (novo `net_test`).
 
+### v19 (depois da v18; só compila)
+
+- **Roteador e DNS reais no `wifi_publish`**: antes ele assumia gateway `x.y.z.1` e DNS = gateway; agora lê
+  `State:/Network/Global/IPv4` (`Router`) e `State:/Network/Service/<sid>/DNS` (`ServerAddresses`) do configd e usa
+  esses valores (com os fallbacks antigos só quando não há estado). Assim IP/proxy/DNS ficam certos também em redes
+  cujo gateway não termina em `.1` ou cujo DNS é outro.
+- Imagem local `xnu-troika-wifi-v19.img` (SHA-256 `ab6a9392…`), com `root-wifi-v7.apfs` (novo `net_test`).
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
