@@ -81,6 +81,41 @@
 - (BOOL)enableRemoteSecuritySigning { return YES; }
 @end
 
+@interface AppPackage : NSObject
+@property (copy) NSDictionary *propertyValues;
+@end
+@implementation AppPackage
+@end
+
+@interface AppInstall : NSObject
+@property (copy) NSDictionary *propertyValues;
+@end
+@implementation AppInstall
+@end
+
+static int g_app_dl_calls = 0;
+static int g_app_inst_calls = 0;
+
+@interface AppInstallDownloadTask : NSObject {
+	AppPackage *_package;
+	AppInstall *_install;
+}
+- (void)main;
+@end
+@implementation AppInstallDownloadTask
+- (void)main { g_app_dl_calls++; }
+@end
+
+@interface AppInstallInstallTask : NSObject {
+	AppPackage *_package;
+	AppInstall *_install;
+}
+- (void)main;
+@end
+@implementation AppInstallInstallTask
+- (void)main { g_app_inst_calls++; }
+@end
+
 int main(void) {
 	@autoreleasepool {
 		BOOL in = [@[@"appstored", @"AppStore"] containsObject:NSProcessInfo.processInfo.processName];
@@ -113,6 +148,23 @@ int main(void) {
 		    : ([fpId isEqual:@"their-fp"] && [fpCtx isEqual:@"their-fp"] && [kbCtx isEqual:@"their-kb"]);
 		BOOL pushOk = in ? (rpEnabled == 2 && rpTask == NO && remoteDefaults == NO && remoteEncoder == NO)
 		    : (rpEnabled == 1 && rpTask == YES && remoteDefaults == YES && remoteEncoder == YES);
+		AppPackage *pkg = [AppPackage new];
+		pkg.propertyValues = @{
+			@"package_url" : [NSURL URLWithString:@"https://downloaddispatch.itunes.apple.com/WebObjects/DownloadDispatch.woa/wa/ent/download?token=SECRET"],
+			@"sinf" : [NSData dataWithBytes:"abc" length:3],
+			@"bundle_id" : @"com.example.synthetic", @"item_id" : @1
+		};
+		AppInstall *ins = [AppInstall new];
+		ins.propertyValues = @{ @"bundle_id" : @"com.example.synthetic", @"item_id" : @1 };
+		AppInstallDownloadTask *dlTask = [AppInstallDownloadTask new];
+		[dlTask setValue:pkg forKey:@"_package"];
+		[dlTask setValue:ins forKey:@"_install"];
+		[dlTask main];
+		AppInstallInstallTask *instTask = [AppInstallInstallTask new];
+		[instTask setValue:pkg forKey:@"_package"];
+		[instTask setValue:ins forKey:@"_install"];
+		[instTask main];
+		BOOL p4Ok = (g_app_dl_calls == 1 && g_app_inst_calls == 1);
 		BOOL identityOk;
 		NSString *theirGuid = nil;
 		if (in && env != NULL && env[0] != 0) {
@@ -145,8 +197,8 @@ int main(void) {
 		BOOL ok = in ? [type isEqual:@"dt:1"] && [none isEqual:@"143503-2,8"] &&
 		    [has isEqual:@"143441-1,29"] && [mediaNone isEqual:@"143503-2,8"] && [mediaHas isEqual:@"143441-1,29"] &&
 		    [bagActive isEqual:@"143503-2,8"] && [bagFixed isEqual:@"143503-2,8"] && [cached isEqual:@"143503-2,8"] &&
-		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk && fpOk && pushOk
-		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk && fpOk && pushOk &&
+		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk && fpOk && pushOk && p4Ok
+		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk && fpOk && pushOk && p4Ok &&
 		      bagActive == nil && [account isEqual:@"updated"];
 		printf("%s: %s\n", NSProcessInfo.processInfo.processName.UTF8String, ok ? "ok" : "FAILED");
 		return !ok;

@@ -27,6 +27,10 @@
  *                                                        provision (AppleAuthStore's ~35 s timeout note)
  *   +[AMSDefaults enableRemoteSecuritySigning] / -[AMSURLRequestEncoder enableRemoteSecuritySigning]
  *                                                        NO: Store signing is local (sapd), not a remote service
+ *   -[AppInstallDownloadTask main] / -[AppInstallInstallTask main]  pass-through diagnostic log of the
+ *                                                        item's propertyValues keys, package_url host/path and
+ *                                                        sinf shape (P4 design; changes nothing; a real call
+ *                                                        needs a logged-in download)
  *
  * The extra selectors above (2026-12-29) were confirmed present in this fork's own iOS 16.5
  * (20F66) dyld shared cache strings; the facts of where AMS waits came from reading
@@ -115,7 +119,7 @@ __attribute__((format(printf, 1, 2)))
 static void
 say(const char *format, ...)
 {
-	char line[320];
+	char line[1024]; /* the P4 package dump lists every key of the item */
 	int n = snprintf(line, sizeof(line), "hakios-store: %s: ", who);
 	va_list arguments;
 
@@ -422,6 +426,127 @@ our_no_remote_signing(id self, SEL cmd)
 	return false;
 }
 
+/* P4 (2026-12-30): diagnostic pass-through hooks on the two Store install tasks of the 16.5 cache
+ * (docs/troika/FAIRPLAY-APPSTORE.md, "P4 — desenho do encaixe de instalacao/decrypt para o 16.5"):
+ * -[AppInstallDownloadTask main] and -[AppInstallInstallTask main] are void, no arguments (the iOS 27
+ * mainWithCompletionHandler: variant does not exist here). They change nothing: they only log what the
+ * item carries (propertyValues keys, package_url host+path, sinf shape, bundle id) so the decrypt step
+ * (DecryptDataConsumer -> fpdec) can be wired from evidence on the first real download. Only the URL's
+ * host and path are printed (no query string/token). Not exercised on a phone yet. */
+static void (*their_app_dl_main)(id, SEL);
+static void (*their_app_inst_main)(id, SEL);
+
+static const char *
+cstr(id object)
+{
+	if (object == NULL) {
+		return "(nil)";
+	}
+	id description = ((id (*)(id, SEL))objc_msgSend)(object, sel_registerName("description"));
+	if (description == NULL) {
+		return "(no description)";
+	}
+	const char *text = ((const char *(*)(id, SEL))objc_msgSend)(description, sel_registerName("UTF8String"));
+	return text != NULL ? text : "(not UTF-8)";
+}
+
+static bool
+responds(id object, const char *selector)
+{
+	return object != NULL && class_respondsToSelector(object_getClass(object), sel_registerName(selector));
+}
+
+static id
+ivar_object(id object, const char *name)
+{
+	Ivar ivar = object != NULL ? class_getInstanceVariable(object_getClass(object), name) : NULL;
+	return ivar != NULL ? object_getIvar(object, ivar) : NULL;
+}
+
+static void
+log_appinstall_task(const char *task, id self)
+{
+	id package = ivar_object(self, "_package");
+	id install = ivar_object(self, "_install");
+	id props = responds(package, "propertyValues")
+	               ? ((id (*)(id, SEL))objc_msgSend)(package, sel_registerName("propertyValues"))
+	               : NULL;
+	id iprops = responds(install, "propertyValues")
+	                ? ((id (*)(id, SEL))objc_msgSend)(install, sel_registerName("propertyValues"))
+	                : NULL;
+	id sinf = NULL, url = NULL, bundle = NULL;
+	const char *host = "(none)", *path = "(none)";
+	char sinf_buffer[64];
+	const char *sinf_shape = "(none)";
+
+	if (props != NULL && responds(props, "objectForKey:")) {
+		sinf = ((id (*)(id, SEL, id))objc_msgSend)(props, sel_registerName("objectForKey:"), (id)CFSTR("sinf"));
+		url = ((id (*)(id, SEL, id))objc_msgSend)(props, sel_registerName("objectForKey:"), (id)CFSTR("package_url"));
+		bundle = ((id (*)(id, SEL, id))objc_msgSend)(props, sel_registerName("objectForKey:"), (id)CFSTR("bundle_id"));
+	}
+	Class nsurl = objc_getClass("NSURL");
+	id nsurl_object = NULL;
+	if (url != NULL && nsurl != Nil) {
+		if (responds(url, "host")) {
+			nsurl_object = url;
+		} else if (responds(url, "length")) {
+			nsurl_object = ((id (*)(id, SEL, id))objc_msgSend)((id)nsurl, sel_registerName("URLWithString:"), url);
+		}
+	}
+	if (nsurl_object != NULL) {
+		host = cstr(((id (*)(id, SEL))objc_msgSend)(nsurl_object, sel_registerName("host")));
+		path = cstr(((id (*)(id, SEL))objc_msgSend)(nsurl_object, sel_registerName("path")));
+	}
+	if (sinf != NULL) {
+		if (responds(sinf, "length")) {
+			snprintf(sinf_buffer, sizeof(sinf_buffer), "data(%lu bytes)",
+			         (unsigned long)((unsigned long (*)(id, SEL))objc_msgSend)(sinf, sel_registerName("length")));
+			sinf_shape = sinf_buffer;
+		} else if (responds(sinf, "count")) {
+			snprintf(sinf_buffer, sizeof(sinf_buffer), "array(%lu items)",
+			         (unsigned long)((unsigned long (*)(id, SEL))objc_msgSend)(sinf, sel_registerName("count")));
+			sinf_shape = sinf_buffer;
+		} else {
+			sinf_shape = cstr(sinf);
+		}
+	}
+	say("%s: package keys=[%s] install keys=[%s] bundle=[%s] url=[%s%s] sinf=%s (unchanged; P4 diagnostic)",
+	    task,
+	    (props != NULL && responds(props, "allKeys"))
+	        ? cstr(((id (*)(id, SEL))objc_msgSend)(props, sel_registerName("allKeys")))
+	        : "(none)",
+	    (iprops != NULL && responds(iprops, "allKeys"))
+	        ? cstr(((id (*)(id, SEL))objc_msgSend)(iprops, sel_registerName("allKeys")))
+	        : "(none)",
+	    cstr(bundle), host, path, sinf_shape);
+}
+
+static void
+our_app_dl_main(id self, SEL cmd)
+{
+	static atomic_int calls;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		log_appinstall_task("P4 AppInstallDownloadTask", self);
+	}
+	if (their_app_dl_main != NULL) {
+		their_app_dl_main(self, cmd);
+	}
+}
+
+static void
+our_app_inst_main(id self, SEL cmd)
+{
+	static atomic_int calls;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		log_appinstall_task("P4 AppInstallInstallTask", self);
+	}
+	if (their_app_inst_main != NULL) {
+		their_app_inst_main(self, cmd);
+	}
+}
+
 static struct replacement {
 	const char *class_name, *selector;
 	IMP ours;
@@ -453,6 +578,8 @@ static struct replacement {
 	{ "AMSURLProtocolHandler", "_shouldEnableReversePushForTask:", (IMP)our_no_reverse_push, NULL, false },
 	{ "AMSDefaults", "enableRemoteSecuritySigning", (IMP)our_no_remote_signing, NULL, false },
 	{ "AMSURLRequestEncoder", "enableRemoteSecuritySigning", (IMP)our_no_remote_signing, NULL, false },
+	{ "AppInstallDownloadTask", "main", (IMP)our_app_dl_main, &their_app_dl_main, false },
+	{ "AppInstallInstallTask", "main", (IMP)our_app_inst_main, &their_app_inst_main, false },
 };
 
 /* Called again for every image: the classes and their categories arrive with their frameworks. */
@@ -482,6 +609,15 @@ install(__unused const struct mach_header *header, __unused intptr_t slide)
 		}
 		r->done = true;
 		method_getReturnType(method, type, sizeof(type));
+		if (strcmp(r->selector, "main") == 0 && type[0] == 'v' &&
+		    (strcmp(r->class_name, "AppInstallDownloadTask") == 0 ||
+		     strcmp(r->class_name, "AppInstallInstallTask") == 0)) {
+			*(IMP *)r->theirs = method_getImplementation(method);
+			method_setImplementation(method, r->ours);
+			say("[%s %s] returns \"%s\": replaced with a diagnostic pass-through (P4)", r->class_name,
+			    r->selector, type);
+			continue;
+		}
 		if (strcmp(r->class_name, "AMSDefaults") == 0 && strcmp(r->selector, "reversePushEnabled") == 0 &&
 		    type[0] == 'q') {
 			method_setImplementation(method, r->ours);
