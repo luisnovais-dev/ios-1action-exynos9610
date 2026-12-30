@@ -247,3 +247,8 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   editorial e a conta (login). **P0 provado no aparelho**; **P1** ok; **P2** ok (GUID lido no appstored); **P4** com
   `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de instalação; **P3** (login SRP/GrandSlam, 2FA, sign-in) e
   **P5/P6** inalterados. Qual mudança destravou o 401 (Store AMD vs híbrido) não foi isolada — a 16 tem as duas.
+- **P3 preparação (fairplay-17)**: `inject_anisette.mm` ganhou os seis métodos do lado login da
+  `AKAnisetteProvisioningController` (`anisetteDataWithCompletion:`, `anisetteDataWithError:`,
+  `anisetteDataForURLRequest:completion:`, `anisetteDataForURLRequest:error:`, `provisionWithCompletion:`, `eraseWithCompletion:`),
+  e o `inject.conf` injeta também em `Preferences`/`appleaccountd`. Compila e `anisette-http-host-test.sh` passa; o boot da
+  `fairplay-17` (`b35fbc54…`) fica para uma tentativa de login da conta reserva na App Store (conta/2FA só no aparelho).

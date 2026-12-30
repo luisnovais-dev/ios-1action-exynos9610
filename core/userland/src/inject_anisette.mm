@@ -588,6 +588,111 @@ our_proxy_legacy(id self, SEL cmd, id context, id dsid, id completion)
 	}
 }
 
+static id
+anisette_failure(id *error, const std::exception &exception)
+{
+	if (error != NULL) {
+		*error = [NSError errorWithDomain:@"com.hakios.anisette"
+		                             code:1
+		                         userInfo:@{NSLocalizedDescriptionKey : @(exception.what())}];
+	}
+	return nil;
+}
+
+/* The login (GrandSlam/AuthKit) side of AKAnisetteProvisioningController: the classes above answer
+ * the two fetch... variants that AMS uses; these answer the rest of the same controller's anisette
+ * calls from the one in-process provider, so AuthKit's SRP login does not wait on akd/adid. */
+void
+our_anisette_data_async(id self, SEL cmd, id completion)
+{
+	(void)self;
+	(void)cmd;
+	void (^block)(id, NSError *) = completion;
+
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("anisetteDataWithCompletion: answered in-process");
+		block(make_anisette_data(headers), nil);
+	} catch (const std::exception &error) {
+		say("anisetteDataWithCompletion: failed: %s", error.what());
+		block(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:1
+		                         userInfo:@{NSLocalizedDescriptionKey : @(error.what())}]);
+	}
+}
+
+static id
+our_anisette_data_sync(id self, SEL cmd, id *error)
+{
+	(void)self;
+	(void)cmd;
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("anisetteDataWithError: answered in-process");
+		return make_anisette_data(headers);
+	} catch (const std::exception &exception) {
+		say("anisetteDataWithError: failed: %s", exception.what());
+		return anisette_failure(error, exception);
+	}
+}
+
+void
+our_anisette_url_async(id self, SEL cmd, id request, id completion)
+{
+	(void)self;
+	(void)cmd;
+	(void)request;
+	void (^block)(id, NSError *) = completion;
+
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("anisetteDataForURLRequest:completion: answered in-process");
+		block(make_anisette_data(headers), nil);
+	} catch (const std::exception &error) {
+		say("anisetteDataForURLRequest:completion: failed: %s", error.what());
+		block(nil, [NSError errorWithDomain:@"com.hakios.anisette" code:1
+		                         userInfo:@{NSLocalizedDescriptionKey : @(error.what())}]);
+	}
+}
+
+static id
+our_anisette_url_sync(id self, SEL cmd, id request, id *error)
+{
+	(void)self;
+	(void)cmd;
+	(void)request;
+	try {
+		const auto headers = AnisetteProvider::shared().headers();
+		say("anisetteDataForURLRequest:error: answered in-process");
+		return make_anisette_data(headers);
+	} catch (const std::exception &exception) {
+		say("anisetteDataForURLRequest:error: failed: %s", exception.what());
+		return anisette_failure(error, exception);
+	}
+}
+
+/* Provisioning happens lazily inside headers(); the completion just reports success. */
+void
+our_provision_async(id self, SEL cmd, id completion)
+{
+	(void)self;
+	(void)cmd;
+	void (^block)(id) = completion;
+
+	say("provisionWithCompletion: answered in-process");
+	block(nil);
+}
+
+void
+our_erase_async(id self, SEL cmd, id completion)
+{
+	(void)self;
+	(void)cmd;
+	void (^block)(id) = completion;
+
+	say("eraseWithCompletion: answered in-process");
+	block(nil);
+}
+
 /*
  * The real one, found by reading two sources, not by guessing: this fork's own notes.md (the
  * category method pattern on NSMutableURLRequest, `ams_addCookiesForAccount:...`,
@@ -645,7 +750,7 @@ our_ams_add_anisette(id self, SEL cmd, id account, long type, id bag)
 __attribute__((constructor)) static void
 hakios_anisette_init(void)
 {
-	static const char *targets[] = {"appstored", "AppStore", "accountsd", "amsaccountsd", "akd"};
+	static const char *targets[] = {"appstored", "AppStore", "accountsd", "amsaccountsd", "akd", "Preferences", "appleaccountd"};
 	const char *name = getprogname();
 	bool ours = false;
 
@@ -689,6 +794,30 @@ hakios_anisette_init(void)
 	if (swizzle("_AKAnisetteProviderProxy", "legacyAnisetteDataForContext:DSID:withCompletion:",
 	           (IMP)our_proxy_legacy) != NULL) {
 		say("[_AKAnisetteProviderProxy legacyAnisetteDataForContext:DSID:withCompletion:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "provisionWithCompletion:",
+	           (IMP)our_provision_async) != NULL) {
+		say("[AKAnisetteProvisioningController provisionWithCompletion:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "eraseWithCompletion:",
+	           (IMP)our_erase_async) != NULL) {
+		say("[AKAnisetteProvisioningController eraseWithCompletion:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "anisetteDataWithCompletion:",
+	           (IMP)our_anisette_data_async) != NULL) {
+		say("[AKAnisetteProvisioningController anisetteDataWithCompletion:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "anisetteDataWithError:",
+	           (IMP)our_anisette_data_sync) != NULL) {
+		say("[AKAnisetteProvisioningController anisetteDataWithError:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "anisetteDataForURLRequest:completion:",
+	           (IMP)our_anisette_url_async) != NULL) {
+		say("[AKAnisetteProvisioningController anisetteDataForURLRequest:completion:] replaced");
+	}
+	if (swizzle("AKAnisetteProvisioningController", "anisetteDataForURLRequest:error:",
+	           (IMP)our_anisette_url_sync) != NULL) {
+		say("[AKAnisetteProvisioningController anisetteDataForURLRequest:error:] replaced");
 	}
 	if (swizzle("NSMutableURLRequest", "ams_addAnisetteHeadersForAccount:type:bag:",
 	           (IMP)our_ams_add_anisette) != NULL) {
