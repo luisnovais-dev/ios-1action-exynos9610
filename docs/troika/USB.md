@@ -8,6 +8,10 @@ A captura do teste E começa depois da abertura da porta, não na primeira linha
 começo, mande `log` ao console: `echo log | sudo tee /dev/ttyACM0`. No Linux, leia com
 `sudo sh -c 'stty -F /dev/ttyACM0 raw -echo; cat /dev/ttyACM0'`.
 
+Para despejar também o buffer de `printf`/`IOLog` do kernel (as linhas de `apple80211`, `wifi stat`, etc.) **sem
+encerrar a execução**, mande `msgbuf` ao console (`echo msgbuf | sudo tee /dev/ttyACM0`; no Mac,
+`printf 'msgbuf\n' > /dev/cu.usbmodem*`). O despejo do msgbuf no fim da execução continua acontecendo com `return`.
+
 Pela mesma porta se captura a tela, se simulam toques e botões e se encerra a execução:
 [IOS-BOOT.md](IOS-BOOT.md#controlar-o-ios-pela-usb-sem-toque-físico).
 

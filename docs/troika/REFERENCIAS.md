@@ -27,3 +27,23 @@ aproveita-se o método, não endereços nem drivers. Ao copiar código, dar o cr
 - Vários apps falhavam por permissões (TCC, entitlements) e por serviços que o `launchd` relançava sem parar.
 - A memória do modem pode virar RAM para o iOS: arriscado e, lá, ainda não testado.
 - Há uma investigação de Bluetooth com áudio (`docs/gracerlte-community.md`); o nosso chip é outro.
+
+## Wi-Fi, Bluetooth e AirDrop (2026-12-29)
+
+Referências consultadas por leitura nesta sessão. Agradecimentos aos autores dos projetos abaixo; nada foi copiado sem
+crédito no código ou nesta página.
+
+| Projeto | O que foi usado ou inspirado | Licença vista |
+|---|---|---|
+| [Scion-Project/scion-kernel](https://github.com/Scion-Project/scion-kernel) | `tools/ios27/wifi/63-wifi-netservice.sh`: o serviço Wi-Fi (en0, DHCP, IPv6 automático, proxy padrão) em `preferences.plist`, adaptado em `build.sh`, `net_test.m` e `rc.launchd`; `drivers/wifi/hakios.apple80211.c` e suas notas de `RSSI_BOUNDS`, `COUNTRY_CODE`/ruído, e a ideia de responder os pedidos que o `wifid` repete | script com SPDX MIT-0; kernel HakiOS em duas licenças por diretório (`LICENSES.md`) |
+| [Angelpro09xd/ios-sapphire](https://github.com/Angelpro09xd/ios-sapphire) | `xnu/patches/0297-sapphire-wlan-rssi-bounds.patch` (RSSI_BOUNDS: `-95/-20/-85`); `0323-sapphire-ionetworkstack.patch` explica o `MiniIONetworkStack`; `0157`/`0158` já estavam no `hakios.wlan.cpp` (crédito no próprio arquivo). `CREDITS.md` credita o HackiOS | patches de kernel derivados do HackiOS, APSL 2.0 (ver `CREDITS.md`) |
+| [xiongnemo/hakios-alioth](https://github.com/xiongnemo/hakios-alioth) | `devices/redmi-k40/overlays/xnu/files/bsd/dev/hakios.apple80211.c`: tratamento de `COUNTRY_CODE` (51) e anotações de WPA3/802.1X que orientam o que falta; `docs/alioth/wifi-settings.md` descreve o alvo de Wi-Fi nos Ajustes | HakiOS, duas licenças por diretório (APSL/MIT, ver `LICENSE`/`LICENSE.APSL`) |
+| [oosexgang/hakios-xnu-kernel](https://github.com/oosexgang/hakios-xnu-kernel) (HackiOS) | origem do `MiniIONetworkStack.cpp` que já está no nosso XNU e do caminho de registry que o `configd` procura | APSL 2.0; userland MIT (conforme créditos do ios-sapphire) |
+| [melvincarroz/ios-hyper](https://github.com/melvincarroz/ios-hyper) | `Documentation/bluetooth.md`, `drivers/board/awdl*.c`, `awdl_apple80211.c`, `drivers/iokit/BoardAWDL.cpp`, `components/wifi/inject_wifid.c`: ganchos de AWDL/AirDrop, do bit 32 em `CARD_CAPABILITIES`, do controlador LE (anúncios/escuta) e do bloqueio de auto-join do `wifid` pelo Wallet; documentados em `sessoes/airdrop.md` e `sessoes/bluetooth.md` | AWDL sob BSD-2-Clause-Patent (OneiOS/brunostjohn; ver `NOTICE.md`); demais ver `LICENSES` |
+| [akshaynexus/OneiOS](https://github.com/akshaynexus/OneiOS) e [brunostjohn/ios-on-switch-lmao](https://github.com/brunostjohn/ios-on-switch-lmao) | implementação AWDL de referência usada pelo ios-hyper (`drivers/net/awdl`, BSD-2-Clause-Patent) | BSD-2-Clause-Patent |
+| [Scion-Project/hakios-starlte](https://github.com/Scion-Project/hakios-starlte) | `WIFI.md`: observação de que o `configd` cria o serviço de rede do `en0` em ~6 s quando os objetos de registry estão certos; serviu de contraste para o nosso `net_test wifi` | ver `LICENSING.md` do projeto |
+| [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610) e [prashantpaddune/android_kernel_samsung_a50dd](https://github.com/prashantpaddune/android_kernel_samsung_a50dd) | código-fonte do driver SCSC/SLSI da Samsung consultado só para conferir o formato do protocolo: descritor de canal de varredura (frequência em meio-MHz + byte de `FAPI_SCANPOLICY_PASSIVE`), `MLME_SET_COUNTRY_REQ` (7 octetos por regra) e o layout do `BHCS` (`include/scsc/api/bhcs.h`: LAP/UAP/NAP do endereço BT); nada copiado | kernel GPL; usado como referência de protocolo |
+| `investigacao/wifi` (`docs/troika/WIFI-MELHORIAS.md`) | causa do WEP, ordem dos testes, tabela regulatória brasileira de 5 GHz e bytes das regras; Anatel Ato 14.448/2017 e wireless-regdb citados lá | documento interno do fork |
+
+Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
+desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.

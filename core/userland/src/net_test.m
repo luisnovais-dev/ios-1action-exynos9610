@@ -61,6 +61,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <notify.h>
 
@@ -257,6 +258,8 @@ wifi_publish(NSString *service)
 	SCDynamicStoreRef store;
 	NSString *sid;
 	Boolean ok;
+	NSString *router_text;
+	NSArray *servers = nil;
 
 	if (getifaddrs(&list) == 0) {
 		for (a = list; a != NULL; a = a->ifa_next) {
@@ -282,24 +285,92 @@ wifi_publish(NSString *service)
 		printf("net_test: wifi: no SCDynamicStore to publish\n");
 		return;
 	}
+	router_text = @(router);
+	{
+		/* keep the router and DNS DHCP/configd already gave us; x.y.z.1 and DNS = router are only the fallbacks */
+		NSDictionary *known = CFBridgingRelease(SCDynamicStoreCopyValue(store, CFSTR("State:/Network/Global/IPv4")));
+		NSString *primary = nil;
+
+		if ([known isKindOfClass:NSDictionary.class]) {
+			if ([known[@"Router"] isKindOfClass:NSString.class]) {
+				router_text = known[@"Router"];
+				strlcpy(router, router_text.UTF8String, sizeof(router));
+			}
+			if ([known[@"PrimaryService"] isKindOfClass:NSString.class]) {
+				primary = known[@"PrimaryService"];
+			}
+		}
+		/*
+		 * The service we publish may be the seeded Setup one, whose UUID is not the dynamic service configd
+		 * uses for the DHCP lease; the lease's DNS servers then live under PrimaryService instead. Try our
+		 * own service first, then configd's primary, before falling back to the router.
+		 */
+		NSArray *candidates = primary.length != 0 && ![primary isEqual:sid] ? @[ sid, primary ] : @[ sid ];
+
+		for (NSString *candidate in candidates) {
+			known = CFBridgingRelease(SCDynamicStoreCopyValue(store, (__bridge CFStringRef)[NSString
+			    stringWithFormat:@"State:/Network/Service/%@/DNS", candidate]));
+			if ([known isKindOfClass:NSDictionary.class] && [known[@"ServerAddresses"] isKindOfClass:NSArray.class] &&
+			    [known[@"ServerAddresses"] count] != 0) {
+				servers = known[@"ServerAddresses"];
+				break;
+			}
+		}
+	}
+	if (servers == nil) {
+		servers = @[ router_text ];
+	}
 	{
 		NSDictionary *iface = @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"IEEE80211",
 			@"UserDefinedName": @"Wi-Fi" };
+		NSDictionary *setup_iface = @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
+			@"UserDefinedName": @"Wi-Fi" };
 		NSDictionary *ipv4 = @{ @"Addresses": @[ @(addr) ], @"SubnetMasks": @[ mask[0] ? @(mask) : @"255.255.255.0" ],
-			@"Router": @(router), @"InterfaceName": @"en0", @"ConfigMethod": @"DHCP" };
-		NSDictionary *dns = @{ @"ServerAddresses": @[ @(router) ] };
-		NSDictionary *global = @{ @"PrimaryInterface": @"en0", @"PrimaryService": sid, @"Router": @(router) };
+			@"Router": router_text, @"InterfaceName": @"en0", @"ConfigMethod": @"DHCP" };
+		NSDictionary *dns = @{ @"ServerAddresses": servers };
+		NSDictionary *global = @{ @"PrimaryInterface": @"en0", @"PrimaryService": sid, @"Router": router_text };
 		NSString *iface_key = [NSString stringWithFormat:@"State:/Network/Service/%@/Interface", sid];
 		NSString *ipv4_key = [NSString stringWithFormat:@"State:/Network/Service/%@/IPv4", sid];
 		NSString *dns_key = [NSString stringWithFormat:@"State:/Network/Service/%@/DNS", sid];
 		NSString *setup_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/Interface", sid];
+		NSString *service_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@", sid];
+		NSString *setup_ipv4_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/IPv4", sid];
+		NSString *setup_ipv6_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/IPv6", sid];
+		NSString *setup_dns_key = [NSString stringWithFormat:@"Setup:/Network/Service/%@/DNS", sid];
+		NSDictionary *setup_service = @{ @"UserDefinedName": @"Wi-Fi" };
+		NSDictionary *setup_ipv4 = @{ @"ConfigMethod": @"DHCP" };
+		NSDictionary *setup_ipv6 = @{ @"ConfigMethod": @"Automatic" };
+		NSMutableArray *order = [NSMutableArray arrayWithObject:sid];
+		NSDictionary *old_global = CFBridgingRelease(SCDynamicStoreCopyValue(store, CFSTR("Setup:/Network/Global/IPv4")));
+
+		if ([old_global isKindOfClass:NSDictionary.class] && [old_global[@"ServiceOrder"] isKindOfClass:NSArray.class]) {
+			for (id item in old_global[@"ServiceOrder"]) {
+				if ([item isKindOfClass:NSString.class] && ![item isEqual:sid] && ![order containsObject:item]) {
+					[order addObject:item];
+				}
+			}
+		}
+		NSDictionary *setup_global = @{ @"ServiceOrder": order };
+		NSDictionary *setup_airport = @{ @"JoinMode": @"Automatic" };
+		NSDictionary *setup_dns = @{};
 
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)iface_key, (__bridge CFDictionaryRef)iface);
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)ipv4_key, (__bridge CFDictionaryRef)ipv4) && ok;
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)dns_key, (__bridge CFDictionaryRef)dns) && ok;
 		ok = SCDynamicStoreSetValue(store, CFSTR("State:/Network/Interface/en0/IPv4"), (__bridge CFDictionaryRef)ipv4) && ok;
 		ok = SCDynamicStoreSetValue(store, CFSTR("State:/Network/Global/IPv4"), (__bridge CFDictionaryRef)global) && ok;
-		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_key, (__bridge CFDictionaryRef)iface) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_key, (__bridge CFDictionaryRef)setup_iface) && ok;
+		/*
+		 * Settings' Wi-Fi detail reads the service from the Setup store: its Interface alone left IP/mask/router blank and
+		 * Configure Proxy "Manual". Publish the same pieces a real service has (no Proxies key: proxy off), and make it the
+		 * only one in the IPv4 order so Settings shows the service that actually got the DHCP lease.
+		 */
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)service_key, (__bridge CFDictionaryRef)setup_service) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_ipv4_key, (__bridge CFDictionaryRef)setup_ipv4) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_ipv6_key, (__bridge CFDictionaryRef)setup_ipv6) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_dns_key, (__bridge CFDictionaryRef)setup_dns) && ok;
+		ok = SCDynamicStoreSetValue(store, CFSTR("Setup:/Network/Global/IPv4"), (__bridge CFDictionaryRef)setup_global) && ok;
+		ok = SCDynamicStoreSetValue(store, CFSTR("Setup:/Network/Interface/en0/AirPort"), (__bridge CFDictionaryRef)setup_airport) && ok;
 		printf("net_test: wifi: published AirPort %s inet %s router %s: %s\n", sid.UTF8String, addr, router,
 		    ok ? "ok" : "set failed");
 	}
@@ -441,6 +512,154 @@ reach(const char *name)
 }
 
 /*
+ * The Wi-Fi network service in configd's preferences before the first Wi-Fi boot.
+ *
+ * Adapted from Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh (MIT-0), which
+ * found that a root that never had Wi-Fi has no network service for en0: the first join succeeds,
+ * but configd's DHCP waits about four minutes until iOS creates the service itself. The same
+ * keys iOS writes go here (en0 "Wi-Fi", AirPort interface, IPv4 DHCP, IPv6 automatic, the default
+ * proxy exceptions, and the set that orders it), and an existing service for en0 is never
+ * replaced. Running in init's /etc/rc before launchd seeds a kept /private/var; build.sh writes
+ * the same service into a new data volume's template.
+ */
+static void
+wifi_service(void)
+{
+	static NSString *const path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+	static NSString *const sid = @"5C10D000-0E00-4A7A-9000-5C1000000E00";
+	static NSString *const setid = @"5C10D000-5E70-4A7A-9000-5C1000005E70";
+	NSFileManager *files = [NSFileManager defaultManager];
+	NSString *dir = [path stringByDeletingLastPathComponent];
+	NSData *data;
+	NSError *error = nil;
+	NSPropertyListFormat format = NSPropertyListXMLFormat_v1_0;
+	id object = nil;
+	NSMutableDictionary *root, *services, *sets, *set, *network, *links, *global, *ipv4, *interfaces;
+	NSMutableArray *order;
+	NSData *out;
+	bool updated = false;
+
+	[files createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+	data = [NSData dataWithContentsOfFile:path];
+	if (data.length != 0) {
+		object = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListMutableContainersAndLeaves
+		    format:&format error:&error];
+		if (![object isKindOfClass:NSDictionary.class]) {
+			printf("net_test: wifi-service: %s is not a property list: %s\n", path.UTF8String,
+			    error != nil ? error.localizedDescription.UTF8String : "not a dictionary");
+			return;
+		}
+	}
+	root = object != nil ? [object mutableCopy] : [NSMutableDictionary dictionaryWithDictionary:@{ @"__VERSION__": @20191120 }];
+	services = [[root objectForKey:@"NetworkServices"] isKindOfClass:NSDictionary.class] ?
+	    [[root objectForKey:@"NetworkServices"] mutableCopy] : [NSMutableDictionary dictionary];
+	{
+		bool have_en0 = false;
+
+		for (id value in services.allValues) {
+			NSDictionary *iface = [value isKindOfClass:NSDictionary.class] ? [value objectForKey:@"Interface"] : nil;
+
+			if ([iface isKindOfClass:NSDictionary.class] && [iface[@"DeviceName"] isEqual:@"en0"]) {
+				have_en0 = true;
+				break;
+			}
+		}
+		if (have_en0) {
+			NSDictionary *old = services[sid];
+			NSMutableDictionary *fixed = [old isKindOfClass:NSDictionary.class] ? [old mutableCopy] : nil;
+			NSDictionary *iface = fixed != nil ? fixed[@"Interface"] : nil;
+			NSDictionary *proxies = fixed != nil ? fixed[@"Proxies"] : nil;
+			bool changed = false;
+
+			/*
+			 * Real SystemConfiguration keeps the AirPort interface as Type Ethernet in the Setup preferences (macOS's own
+			 * service and scion-kernel's script do); the dynamic State interface reports IEEE80211. Put an old service of
+			 * ours back to Ethernet in Setup.
+			 */
+			if ([iface isKindOfClass:NSDictionary.class] && [iface[@"Hardware"] isEqual:@"AirPort"] &&
+			    [iface[@"Type"] isEqual:@"IEEE80211"]) {
+				NSMutableDictionary *m = [iface mutableCopy];
+
+				m[@"Type"] = @"Ethernet";
+				fixed[@"Interface"] = m;
+				changed = true;
+			}
+			/* a Proxies dictionary with no HTTP/HTTPS/PAC switch is what made Settings show "Manual" */
+			if ([proxies isKindOfClass:NSDictionary.class] && proxies[@"HTTPEnable"] == nil &&
+			    proxies[@"HTTPSEnable"] == nil && proxies[@"ProxyAutoConfigEnable"] == nil &&
+			    proxies[@"ProxyAutoDiscoveryEnable"] == nil) {
+				[fixed removeObjectForKey:@"Proxies"];
+				changed = true;
+			}
+			if (!changed) {
+				printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
+				return;
+			}
+			services[sid] = fixed;
+			root[@"NetworkServices"] = services;
+			updated = true;
+			printf("net_test: wifi-service: updated our en0 service (Type Ethernet, proxy off)\n");
+		} else {
+			services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
+			    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
+				@"UserDefinedName": @"Wi-Fi" },
+			    @"UserDefinedName": @"Wi-Fi" };
+			root[@"NetworkServices"] = services;
+		}
+	}
+	sets = [[root objectForKey:@"Sets"] isKindOfClass:NSDictionary.class] ? [[root objectForKey:@"Sets"] mutableCopy] :
+	    [NSMutableDictionary dictionary];
+	NSString *current = [root[@"CurrentSet"] isKindOfClass:NSString.class] ? root[@"CurrentSet"] : @"";
+	NSString *name = [current hasPrefix:@"/Sets/"] ? [current substringFromIndex:6] : nil;
+	if (name != nil && [sets[name] isKindOfClass:NSDictionary.class]) {
+		set = [sets[name] mutableCopy];
+		sets[name] = set;
+	} else {
+		set = [NSMutableDictionary dictionaryWithDictionary:@{ @"UserDefinedName": @"Automatic" }];
+		sets[setid] = set;
+		root[@"CurrentSet"] = [@"/Sets/" stringByAppendingString:setid];
+	}
+	network = [[set objectForKey:@"Network"] isKindOfClass:NSDictionary.class] ? [[set objectForKey:@"Network"] mutableCopy] :
+	    [NSMutableDictionary dictionary];
+	set[@"Network"] = network;
+	links = [[network objectForKey:@"Service"] isKindOfClass:NSDictionary.class] ?
+	    [[network objectForKey:@"Service"] mutableCopy] : [NSMutableDictionary dictionary];
+	links[sid] = @{ @"__LINK__": [@"/NetworkServices/" stringByAppendingString:sid] };
+	network[@"Service"] = links;
+	global = [[network objectForKey:@"Global"] isKindOfClass:NSDictionary.class] ?
+	    [[network objectForKey:@"Global"] mutableCopy] : [NSMutableDictionary dictionary];
+	network[@"Global"] = global;
+	ipv4 = [[global objectForKey:@"IPv4"] isKindOfClass:NSDictionary.class] ?
+	    [[global objectForKey:@"IPv4"] mutableCopy] : [NSMutableDictionary dictionary];
+	global[@"IPv4"] = ipv4;
+	order = [ipv4[@"ServiceOrder"] isKindOfClass:NSArray.class] ? [ipv4[@"ServiceOrder"] mutableCopy] : [NSMutableArray array];
+	if (![order containsObject:sid]) {
+		[order insertObject:sid atIndex:0];
+	}
+	ipv4[@"ServiceOrder"] = order;
+	interfaces = [[network objectForKey:@"Interface"] isKindOfClass:NSDictionary.class] ?
+	    [[network objectForKey:@"Interface"] mutableCopy] : [NSMutableDictionary dictionary];
+	network[@"Interface"] = interfaces;
+	if (![interfaces[@"en0"] isKindOfClass:NSDictionary.class]) {
+		interfaces[@"en0"] = @{ @"AirPort": @{ @"JoinMode": @"Automatic" } };
+	}
+	if (![root[@"Model"] isKindOfClass:NSString.class]) {
+		root[@"Model"] = @"N104AP";
+	}
+	root[@"Sets"] = sets;
+	out = [NSPropertyListSerialization dataWithPropertyList:root format:format options:0 error:&error];
+	if (out == nil || ![out writeToFile:path options:0 error:&error]) {
+		printf("net_test: wifi-service: cannot write %s: %s\n", path.UTF8String,
+		    error != nil ? error.localizedDescription.UTF8String : "unknown error");
+		return;
+	}
+	chmod(path.fileSystemRepresentation, 0644);
+	chown(path.fileSystemRepresentation, 0, 0);
+	printf("net_test: wifi-service: the Wi-Fi service for en0 %s in configd preferences\n",
+	    updated ? "updated" : "added");
+}
+
+/*
  * With wifi=1 among the kernel's arguments: wait for en0, and for configd's own network service for
  * it ("Wi-Fi", made of the radio's IOKit objects, drivers/wifi/hakios.wlan.cpp). That service runs
  * DHCP by itself, and it has to be the one that does: wifid takes the interface for usable only
@@ -466,6 +685,7 @@ wifi(void)
 	if (!wanted) {
 		return;
 	}
+	wifi_service();
 	while (!(there = if_nametoindex("en0") != 0) && seconds() - start < 120) {
 		usleep(500000);
 	}
@@ -479,17 +699,25 @@ wifi(void)
 		SCDynamicStoreRef session = SCDynamicStoreCreate(NULL, CFSTR("net_test"), NULL, NULL);
 		NSArray *keys = session ? CFBridgingRelease(SCDynamicStoreCopyKeyList(session, CFSTR("Setup:/Network/Service/[^/]+/Interface"))) : nil;
 		bool configd_has_it = false;
+		NSString *service_id = nil;
 
 		for (NSString *key in keys) {
 			NSDictionary *interface = CFBridgingRelease(SCDynamicStoreCopyValue(session, (__bridge CFStringRef)key));
 
-			configd_has_it |= [interface isKindOfClass:NSDictionary.class] && [interface[@"DeviceName"] isEqual:@"en0"];
+			if ([interface isKindOfClass:NSDictionary.class] && [interface[@"DeviceName"] isEqual:@"en0"]) {
+				configd_has_it = true;
+				service_id = [[key stringByDeletingLastPathComponent] lastPathComponent];
+			}
 		}
 		if (session != NULL) {
 			CFRelease(session);
 		}
 		if (configd_has_it && show("en0", true)) {
 			printf("net_test: wifi: configd has a network service for en0 after %.1f s: it configures it itself\n", seconds() - start);
+			if (service_id.length != 0) {
+				wifi_publish(service_id);
+				store("Setup:/Network/.*");
+			}
 			return;
 		}
 		if (seconds() - start > 45) {
@@ -666,6 +894,8 @@ main(int argc, char **argv)
 				usleep((useconds_t)(atof(argv[++i]) * 1e6));
 			} else if (strcmp(step, "wifi") == 0) {
 				wifi();
+			} else if (strcmp(step, "wifi-service") == 0) {
+				wifi_service();
 			} else if (strcmp(step, "watch") == 0 && i + 1 < argc) {
 				watch(atof(argv[++i]));
 			} else if (strcmp(step, "wrongjoin") == 0) {

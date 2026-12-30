@@ -187,11 +187,28 @@ fi
 # The device's name (Settings, Bluetooth's "discoverable as ..."): MobileGestalt's UserAssignedDeviceName comes from
 # SystemConfiguration's preferences; without them it is null. DEVICE_NAME= changes it.
 mkdir -p var/preferences/SystemConfiguration
+# The Wi-Fi network service for en0, so that configd runs DHCP from the first boot and Settings has
+# a service to show: a fresh /private/var otherwise has none until iOS makes one itself (minutes
+# later). The service follows Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh
+# (MIT-0), with one change: there is no Proxies dictionary (it made Settings show "Manual"). Type stays
+# Ethernet in Setup, as in real SystemConfiguration (macOS's own AirPort service and the scion script);
+# State reports the live interface as IEEE80211. net_test wifi-service keeps existing volumes in step.
 python3 - "${DEVICE_NAME-iPhone}" <<'PY'
 import plistlib, sys
 n = sys.argv[1]
+SVC = '5C10D000-0E00-4A7A-9000-5C1000000E00'
+SET = '5C10D000-5E70-4A7A-9000-5C1000005E70'
+service = {'DNS': {}, 'IPv4': {'ConfigMethod': 'DHCP'}, 'IPv6': {'ConfigMethod': 'Automatic'},
+           'Interface': {'DeviceName': 'en0', 'Hardware': 'AirPort', 'Type': 'Ethernet', 'UserDefinedName': 'Wi-Fi'},
+           'UserDefinedName': 'Wi-Fi'}
 p = {'System': {'System': {'ComputerName': n, 'ComputerNameEncoding': 0, 'HostName': n.replace(' ', '-')},
-                'Network': {'HostNames': {'LocalHostName': n.replace(' ', '-')}}}}
+                'Network': {'HostNames': {'LocalHostName': n.replace(' ', '-')}}},
+     'NetworkServices': {SVC: service},
+     'Sets': {SET: {'Network': {'Global': {'IPv4': {'ServiceOrder': [SVC]}},
+                                'Interface': {'en0': {'AirPort': {'JoinMode': 'Automatic'}}},
+                                'Service': {SVC: {'__LINK__': '/NetworkServices/' + SVC}}},
+                    'UserDefinedName': 'Automatic'}},
+     'CurrentSet': '/Sets/' + SET, 'Model': 'N104AP'}
 plistlib.dump(p, open('var/preferences/SystemConfiguration/preferences.plist', 'wb'))
 PY
 # The programs (file names) started with a library of ours inside them: "LIBRARY NAME..." per line
@@ -791,6 +808,12 @@ fi
 if [ -z "$SHARE" ] && [ -f ../fw-wifi/mac.info ]; then
 	mkdir -p root/fw
 	install -m 0644 ../fw-wifi/mac.info root/fw/mac.info
+fi
+# ... the phone's own Bluetooth address for the SCSC S620's bridge (fw-bt/btmac.info, from androidboot.btmacaddr
+# through tools/troika-scsc-fw.py --dtb). Yours: left out with SHARE=1.
+if [ -z "$SHARE" ] && [ -f ../fw-bt/btmac.info ]; then
+	mkdir -p root/fw
+	install -m 0644 ../fw-bt/btmac.info root/fw/btmac.info
 fi
 # ... and the image of the Wi-Fi DSP, from /vendor/firmware_mnt/image of the same Android into ../fw-wifi
 # (drivers/wifi/hakios.wifi.c; 7.6 MB), with what the radio's firmware is sent once it runs: this phone's

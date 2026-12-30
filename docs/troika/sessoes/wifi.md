@@ -6,16 +6,67 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** WIFI-BT.md; no branch `investigacao/wifi`: WIFI-MELHORIAS.md.
 
-## Onde está (2026-12-29)
+## Onde está (2026-12-29, depois do teste da v20)
 
-2,4 GHz conecta pelos Ajustes e o Safari abre páginas. Os Ajustes mostram WPA2 como WEP, sem IP e com proxy "Manual".
+Na **v20** (décimo teste), o Wi-Fi **navegou**: regra BR, varredura de 35 canais (15 passivos), 14 redes, auto-join
+WPA2, DHCP, `wifi ip` com IP/máscara `255.255.255.0`/gateway, ping 4/4 ao gateway, DNS de `google.com` (12 ms) e
+`wifi tcp example.com 80 /` devolvendo **`HTTP/1.1 200 OK`** (928 bytes em 59 ms, 2 leituras), com 0 erros de saída
+e 0 retransmissões; `SCSC c173 q173 u148 m19 qf0 cp0 qx16 now0 ns18 nf0 pf0 cfm0/0/0/0 sl1100`. O `net_test`
+publicou o AirPort com o UUID ativo, `inet <IP omitido> router <IP omitido>: ok`, e o `Setup` tem **7 chaves**
+(`Global/IPv4` com `ServiceOrder`, objeto do serviço, `DNS`, `IPv4` DHCP, `IPv6` automático, `Interface` com
+`Type=Ethernet` e `Interface/en0/AirPort` com `JoinMode=Automatic`); o `configd` configura o serviço sozinho aos
+19,4 s. A tela inicial mostrou o ícone de Wi-Fi cheio; **a página Ajustes → Wi-Fi não foi capturada** porque o
+aparelho passou para outra sessão logo depois do teste. Log bruto em `troika/wifi/v20-20261229-222526/` (privado);
+trecho anonimizado em [logs/2026-12-29-wifi-v20-ios.log](../logs/2026-12-29-wifi-v20-ios.log).
+
+Na **v9** e na **v10**, vistos no aparelho: WPA2 reconhecido (`AUTH_TYPE = { AUTH_LOWER = 1; AUTH_UPPER = 8 }`),
+auto-join sem toque, DHCP/IPv4 e endereço de fábrica do `fw/mac.info`; a varredura achou 14/12 redes em 2,4 e 5 GHz
+(35 canais, 15 passivos, `MLME_SET_COUNTRY_REQ BR` com 5 regras aceita). Logs brutos em `troika/wifi/v9-20261229/` e
+`troika/wifi/v10-20261229/` (privados); trechos anonimizados em
+[logs/2026-12-29-wifi-v9-ios.log](../logs/2026-12-29-wifi-v9-ios.log) e
+[logs/2026-12-29-wifi-v10-ios.log](../logs/2026-12-29-wifi-v10-ios.log).
+
+Na **v10**, `Setup`/`State` têm o mesmo UUID e `Type=IEEE80211`, sem `Proxies`, mas o `Setup` só tem `Interface`
+(faltam `Global/IPv4` e `IPv4`); os Ajustes continuam com IP/máscara/roteador em branco e proxy "Manual". O TX
+unicast ainda não recebe ACK no AP atual: fila cheia (128), `data TX waits for a HIP slot`, `TX confirm` status 1/2 e
+290 erros de saída em 149 quadros; houve `left the network` e re-associação. O teste que funcionou em 28/12 era em
+**outro AP** (canal 6) e com o MAC de diagnóstico `02:50:…`; aqui o AP é outro (canal 2) e a UI mostra `Private Wi-Fi
+Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.info`).
 
 ## Próximos passos
 
-Corrigir a segurança informada ao iOS, o DHCP pelo `configd` e o proxy; depois 5 GHz. **Antes, ler** o `WIFI-MELHORIAS.md` de `investigacao/wifi`: já há causa do WEP e caminho do 5 GHz (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`). Não escrever naquele branch sem o mantenedor pedir.
+O que falta: conferir na tela dos Ajustes da v20 o IP/máscara/roteador e o `Configure Proxy` (a página não foi
+capturada; o `Setup` completo e o `wifi tcp` já funcionaram), testar associação em 5 GHz, WPA3/PMF, 802.1X,
+VHT/40/80 MHz, economia de energia e um teste de longa duração. Capturar o `msgbuf` da v20 para as linhas `printf` de
+`apple80211` (não foi rodado nesta execução). **Antes, ler** o
+`WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
+Não escrever naquele branch sem o mantenedor pedir.
+
+Preparada offline a **v21** (`xnu-troika-wifi-v21.img`, SHA-256 `3c458458…`, `root-wifi-v9.apfs`, mesmo kernel da
+v20): o `wifi_publish` agora, se o `sid` semeado do `Setup` não tiver DNS, usa o DNS do `PrimaryService` do
+`State` antes de cair no gateway (validado em harness de host com `SCDynamicStore` mockado; 12 chaves, sem
+`Proxies`). Falta testar no aparelho, idealmente numa rede com DNS diferente do gateway. Detalhes em
+[WIFI-BT.md](../WIFI-BT.md#v21-depois-da-v20-só-compila).
+
+## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
+
+1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
+2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar
+   `fastboot boot imagens-troika/xnu-troika-wifi-v20.img` (RAM; nunca `flash`).
+3. Depois do iOS subir: acordar/desbloquear, abrir Ajustes pelo **segundo ícone ao lado do discador** (dica do
+   usuário) e entrar em Wi-Fi; tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
+4. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as saídas.
+5. Mandar `msgbuf` (despeja o buffer de `printf`/`IOLog` do kernel, com as linhas de `apple80211`, sem encerrar) e
+   repetir depois de tentar navegar; guardar o trecho. `wifi stat` mostra os contadores `SCSC c… q… ns… cfm… sl…`.
+6. Encerrar com `return` e guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para
+   `docs/troika/logs/`. Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
+7. Se o TX falhar na v20, repetir o mesmo com `imagens-troika/xnu-troika-wifi-v20-noht.img` (mesmo root, sem HT) e
+   comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`. Na v21, usar uma rede com **DNS diferente do gateway** e
+   conferir que o DNS publicado em `State`/`Setup` é o do DHCP (fallback pelo `PrimaryService`), não o gateway.
+8. Antes do `return`, capturar `msgbuf`; no encerramento, guardar o resumo `apple80211: in this run: ...` (mostra
+   quais pedidos foram recusados, inclusive os `-3903` de `maxInterfacePHYRate`/`SpatialStreams`).
 
 ## Atenção
-
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.
 
 ## Prompt para abrir a sessão

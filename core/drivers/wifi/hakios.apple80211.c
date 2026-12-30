@@ -33,7 +33,9 @@
  */
 #include <kern/kalloc.h>
 #include <kern/locks.h>
+#include <kern/thread_call.h>
 #include <libkern/libkern.h>
+#include <pexpert/pexpert.h>
 #include <sys/errno.h>
 #include <sys/kern_event.h>
 #include <sys/kernel.h>
@@ -91,6 +93,8 @@ type_name(int32_t type)
 #define CHANNEL_5GHZ            0x10u
 #define CHANNEL_ACTIVE          0x80u           /* the radio may send there */
 #define CHANNEL_DFS             0x100u
+/* The noise floor told beside the signal; ios-hyper and the alioth overlay use -95 dBm so 16.5 has a SNR for its bars. */
+#define NOISE_FLOOR_DBM         (-95)
 
 struct apple80211_channel {
 	uint32_t version, channel, flags;
@@ -193,7 +197,7 @@ _Static_assert(sizeof(struct apple80211_scan_result) == 1164 && offsetof(struct 
 
 /* Apple80211's events (APPLE80211_M_...) */
 enum { EVENT_POWER_CHANGED = 1, EVENT_SSID_CHANGED = 2, EVENT_BSSID_CHANGED = 3, EVENT_LINK_CHANGED = 4, EVENT_ASSOC_DONE = 9,
-       EVENT_SCAN_DONE = 10 };
+       EVENT_SCAN_DONE = 10, EVENT_RSSI_CHANGED = 39 };
 
 static const char interface_name[16] = "en0";   /* (drivers/net/hakios.net.c makes one interface, and that is its name) */
 
@@ -201,6 +205,16 @@ static LCK_GRP_DECLARE(apple80211_lock_group, "hakios-apple80211");
 static LCK_MTX_DECLARE(apple80211_lock, &apple80211_lock_group);
 static unsigned result_next;                    /* which of what the last scan heard a SCAN_RESULT request gets next */
 static uint32_t join_result;                    /* of the last join asked for: 0 while it runs, then Apple80211's number */
+/*
+ * wifid's COUNTRY_CODE (51), kept and given back as the alioth overlay does (xiongnemo/hakios-alioth,
+ * devices/redmi-k40/overlays/xnu/files/bsd/dev/hakios.apple80211.c, APSL 2.0): the radio's regulatory
+ * country is the one from fw/scsc_country.bin, not rewritten here.
+ */
+static uint8_t country[3];
+static bool country_set;
+static int rssi_event = -1;                     /* (wifi_rssi_event=0 disables the signal event 39) */
+static thread_call_t rssi_call;
+static bool rssi_running;
 
 /* ---- channels ---------------------------------------------------------------------------------------- */
 
@@ -230,6 +244,25 @@ channel_fill(struct apple80211_channel *channel, unsigned frequency, unsigned fl
 	    0 : CHANNEL_ACTIVE) | (flags & HAKIOS_STA_CHANNEL_RADAR ? CHANNEL_DFS : 0);
 }
 
+/* The beacon's elements, never past the storage (ios-hyper's bss_elements_length; see REFERENCIAS.md). */
+static unsigned
+bss_elements_length(const struct hakios_sta_bss *bss)
+{
+	return bss->elements_length <= sizeof(bss->elements) ? bss->elements_length : sizeof(bss->elements);
+}
+
+/* Whether the information elements carry one of this id (the walk stops safely on a short or cut one). */
+static bool
+elements_have(const uint8_t *elements, unsigned length, unsigned id)
+{
+	for (unsigned at = 0; at + 2 <= length && elements[at + 1] <= length - at - 2; at += 2 + elements[at + 1]) {
+		if (elements[at] == id) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* ---- what the caller is given back ------------------------------------------------------------------- */
 
 /* At most as many bytes as it has room for. */
@@ -246,29 +279,54 @@ give_network(const struct apple80211req *request, const struct hakios_sta_bss *b
 {
 	struct apple80211_scan_result *result = kalloc_data(sizeof(*result), Z_WAITOK | Z_ZERO);
 	unsigned room = sizeof(result->elements);
+	unsigned caller_room = 0;
+	bool caller_room_read = false;
+	unsigned elements;
 	int error;
 
 	if (result == NULL) {
 		return ENOMEM;
 	}
 	if (request->req_len >= sizeof(*result) && copyin(request->req_data, result, offsetof(struct apple80211_scan_result,
-	    elements)) == 0 && result->elements_length < room) {
-		room = result->elements_length;
+	    elements)) == 0) {
+		caller_room = result->elements_length;
+		caller_room_read = true;
+		/* (a caller that leaves elements_length zero at full size wants the whole result, not zero elements) */
+		if (caller_room != 0 && caller_room < room) {
+			room = caller_room;
+		}
 	}
 	bzero(result, sizeof(*result));
 	result->version = 1;
 	channel_fill(&result->channel, bss->frequency, 0);
 	result->rssi = bss->rssi;
+	result->noise_known = 1;
+	result->noise = NOISE_FLOOR_DBM;
+	result->snr = (int16_t)(bss->rssi - NOISE_FLOOR_DBM);
 	result->beacon_interval = bss->beacon_interval;
 	result->capability = bss->capability;
 	memcpy(result->bssid, bss->bssid, sizeof(result->bssid));
 	result->ssid_length = bss->ssid_length;
 	memcpy(result->ssid, bss->ssid, bss->ssid_length);
 	result->age_ms = bss->age_ms;
-	result->elements_length = (uint16_t)(bss->elements_length <= room ? bss->elements_length : 0);
+	elements = bss_elements_length(bss);
+	result->elements_length = (uint16_t)(elements <= room ? elements : 0);
 	memcpy(result->elements, bss->elements, result->elements_length);
+	{
+		static unsigned network_said;
+		const char *kind = request->req_type == 103 ? "CURRENT_NETWORK" : request->req_type == 11 ? "SCAN_RESULT" : "network";
+
+		if (network_said < 64) {
+			network_said++;
+			printf("apple80211: %s answer: request %u bytes, caller room %u%s, room %u, cap %#x, bss elements %u "
+			    "(RSN %s), sent elements %u (RSN %s)\n", kind, request->req_len, caller_room_read ? caller_room : room,
+			    caller_room_read ? (caller_room == 0 ? " (0: full)" : "") : " by default", room, bss->capability, elements,
+			    elements_have(bss->elements, elements, 48) ? "yes" : "no", result->elements_length,
+			    elements_have(result->elements, result->elements_length, 48) ? "yes" : "no");
+		}
+	}
 	/* the rates it says it has (elements 1 and 50: units of 500 kbit/s, the top bit marks the ones everybody must have) */
-	for (unsigned at = 0; at + 2 <= bss->elements_length && at + 2 + bss->elements[at + 1] <= bss->elements_length;
+	for (unsigned at = 0; at + 2 <= elements && at + 2 + bss->elements[at + 1] <= elements;
 	    at += 2 + bss->elements[at + 1]) {
 		for (unsigned i = 0; (bss->elements[at] == 1 || bss->elements[at] == 50) && i < bss->elements[at + 1]; i++) {
 			unsigned rate = (bss->elements[at + 2 + i] & 0x7f) / 2;
@@ -294,7 +352,7 @@ get(struct apple80211req *request)
 	switch (request->req_type) {
 	case 43:
 	case 44: {                              /* the driver's and the hardware's name: the text alone, in 256 bytes */
-		static const char name[256] = "hakios: ath11k for the WCN6750";
+		static const char name[256] = "hakios: SCSC S620 (troika)";
 
 		return give(request, name, sizeof(name));
 	}
@@ -324,6 +382,20 @@ get(struct apple80211req *request)
 	case 15:                                /* the mode: a station (APPLE80211_M_STA) */
 		request->req_val = 1;
 		return 0;
+	case 106: {				/* the RSSI bounds: version, least, most, auto-join threshold (dBm) */
+		/*
+		 * wifid reads these once as the device opens and refuses to auto-join networks below
+		 * the threshold. Left unanswered, its threshold stayed 0 dBm and every network was
+		 * "below minimum RSSI threshold" (found by ios-sapphire patch 0297 and the Scion
+		 * kernel's RSSI_BOUNDS note; both answer the same four words).
+		 */
+		struct {
+			uint32_t version;
+			int32_t least, most, threshold;
+		} answer = { .version = 1, .least = -95, .most = -20, .threshold = -85 };
+
+		return give(request, &answer, sizeof(answer));
+	}
 	case 27:
 	case 254: {                             /* the channels the radio may tune to */
 		struct apple80211_channels *answer;
@@ -369,6 +441,16 @@ get(struct apple80211req *request)
 		request->req_val = (int32_t)join_result;
 		lck_mtx_unlock(&apple80211_lock);
 		return 0;
+	case 51: {				/* the country code wifid set last: the code's 3 bytes alone */
+		uint8_t code[3];
+		bool have;
+
+		lck_mtx_lock(&apple80211_lock);
+		have = country_set;
+		memcpy(code, country, sizeof(code));
+		lck_mtx_unlock(&apple80211_lock);
+		return have ? give(request, code, sizeof(code)) : EOPNOTSUPP;
+	}
 	case 11: {                              /* what the last scan heard, one access point a request; EIO: that was all */
 		struct hakios_sta_bss *bss = kalloc_data(sizeof(*bss), Z_WAITOK);
 		unsigned index;
@@ -433,6 +515,16 @@ get(struct apple80211req *request)
 		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
 		break;
 	}
+	case 17: {                              /* the noise floor, in the same shape as RSSI (16) */
+		struct {
+			uint32_t version, radios, unit;
+			int32_t each[4], all, each_ext[4], all_ext;
+		} answer = { .version = 1, .radios = 1, .each = { NOISE_FLOOR_DBM }, .all = NOISE_FLOOR_DBM,
+			     .each_ext = { NOISE_FLOOR_DBM }, .all_ext = NOISE_FLOOR_DBM };
+
+		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
+		break;
+	}
 	case 103:                               /* all of it, as a scan's result */
 		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give_network(request, &state->bss);
 		break;
@@ -440,13 +532,20 @@ get(struct apple80211req *request)
 		struct {                        /* nothing more, for a network whose beacon has no RSN element (48) */
 			uint32_t version, lower, upper, extended;
 		} answer = { .version = 1, .lower = 1, .upper = 8 };
-		bool secured = false;
+		bool secured = elements_have(state->bss.elements, state->bss.elements_length, 48);
 
-		for (unsigned at = 0; at + 2 <= state->bss.elements_length; at += 2 + state->bss.elements[at + 1]) {
-			secured |= state->bss.elements[at] == 48;
-		}
 		if (!secured && state->bss.elements_length != 0) {
 			answer.upper = 0;
+		}
+		{
+			static unsigned auth_type_said;
+
+			if (auth_type_said < 32) {
+				auth_type_said++;
+				printf("apple80211: AUTH_TYPE answer: lower %u upper %u extended %u, phase %d, capability %#x, "
+				    "elements %u, RSN %s\n", answer.lower, answer.upper, answer.extended, state->phase,
+				    state->bss.capability, state->bss.elements_length, secured ? "yes" : "no");
+			}
 		}
 
 		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
@@ -470,7 +569,8 @@ set_scan(const struct apple80211req *request, char *said, size_t said_size)
 	unsigned unknown = 0;
 	int error;
 
-	if (request->req_len != sizeof(*asked)) {
+	/* (a newer wifid's scan request can be longer; the fields read here are at its start, as ios-hyper does) */
+	if (request->req_len < sizeof(*asked)) {
 		return EINVAL;
 	}
 	if (!hakios_sta_present()) {
@@ -482,10 +582,12 @@ set_scan(const struct apple80211req *request, char *said, size_t said_size)
 		error = asked == NULL || what == NULL ? ENOMEM : error;
 		goto out;
 	}
-	if (asked->ssid_length <= sizeof(what->ssid)) {
-		what->ssid_length = (uint8_t)asked->ssid_length;
-		memcpy(what->ssid, asked->ssid, asked->ssid_length);
+	if (asked->ssid_length > sizeof(what->ssid) || asked->channel_count > 400 || asked->name_count > 10) {
+		error = EINVAL;
+		goto out;
 	}
+	what->ssid_length = (uint8_t)asked->ssid_length;
+	memcpy(what->ssid, asked->ssid, asked->ssid_length);
 	what->passive = asked->scan_type == 2;
 	what->dwell_ms = asked->dwell_ms;
 	/* (more channels than there is room to name: every channel) */
@@ -597,6 +699,26 @@ set(const struct apple80211req *request, char *said, size_t said_size)
 	}
 	case 10:
 		return set_scan(request, said, said_size);
+	case 51: {				/* 8 bytes: a version word, then the code's 3 bytes (2 letters and a qualifier) */
+		uint8_t asked[8];
+		int error;
+
+		if (request->req_len < sizeof(asked) || (error = copyin(request->req_data, asked, sizeof(asked))) != 0) {
+			return request->req_len < sizeof(asked) ? EINVAL : error;
+		}
+		for (unsigned i = 4; i < 6; i++) {
+			if (!((asked[i] >= 'A' && asked[i] <= 'Z') || (asked[i] >= '0' && asked[i] <= '9'))) {
+				snprintf(said, said_size, " (not a country code at byte 4)");
+				return EINVAL;
+			}
+		}
+		lck_mtx_lock(&apple80211_lock);
+		memcpy(country, &asked[4], sizeof(country));
+		country_set = true;
+		lck_mtx_unlock(&apple80211_lock);
+		snprintf(said, said_size, " (a country code, kept)");
+		return 0;
+	}
 	/*
 	 * Requests of iOS 16's wifid that this driver has no use for (383 every five seconds, 4104 bytes; 365; 419): refused,
 	 * wifid retried 383 for 10-15 s, and Settings stood still that long when a network was chosen. Taken and ignored.
@@ -628,6 +750,48 @@ post(uint32_t code, const void *data, uint32_t length)
 		message.dv[1].data_ptr = __DECONST(void *, data);
 	}
 	kev_post_msg(&message);
+}
+
+/*
+ * The signal event 39 (APPLE80211_M_RSSI_CHANGED) is what wifid turns into the status bar's Wi-Fi bars
+ * (the alioth overlay's post_rssi()): a flag byte then the value for RSSI (0x04), per-core RSSI (0x08),
+ * SNR (0x0b) and noise (0x0e). The 16.5 layout is 0xb4 bytes. Enabled by default, off with wifi_rssi_event=0.
+ */
+static void
+post_rssi(int16_t rssi)
+{
+	uint8_t data[0xb4] = { 0 };
+	int32_t all = rssi;
+	int16_t noise = NOISE_FLOOR_DBM, snr = (int16_t)(rssi - noise);
+
+	data[0x00] = 1;
+	memcpy(data + 0x04, &all, sizeof(all));
+	data[0x08] = 1;
+	data[0x09] = data[0x0a] = (uint8_t)(int8_t)rssi;
+	data[0x0b] = 1;
+	memcpy(data + 0x0c, &snr, sizeof(snr));
+	data[0x0e] = 1;
+	memcpy(data + 0x10, &noise, sizeof(noise));
+	post(EVENT_RSSI_CHANGED, data, sizeof(data));
+}
+
+static void
+rssi_tick(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
+{
+	struct hakios_sta_state *state = kalloc_data(sizeof(*state), Z_WAITOK | Z_ZERO);
+	uint64_t deadline;
+
+	if (state != NULL) {
+		hakios_sta_state(state);
+		if (state->phase == HAKIOS_STA_JOINED && state->bss.rssi < 0) {
+			post_rssi(state->bss.rssi);
+		}
+		kfree_data(state, sizeof(*state));
+	}
+	if (rssi_call != NULL && rssi_running) {
+		clock_interval_to_deadline(5, NSEC_PER_SEC, &deadline);
+		thread_call_enter_delayed(rssi_call, deadline);
+	}
 }
 
 /* What the station side says has happened (drivers/wifi/hakios.sta.c calls this, on its thread or the station's). */
@@ -670,6 +834,27 @@ hakios_apple80211_event(enum hakios_sta_event event, int status)
 		post(EVENT_SSID_CHANGED, NULL, 0);
 		post(EVENT_BSSID_CHANGED, NULL, 0);
 		post(EVENT_LINK_CHANGED, &link, sizeof(link));
+		if (status == 1 && link.rssi < 0) {
+			if (rssi_event < 0) {
+				uint32_t on = 1;
+
+				PE_parse_boot_argn("wifi_rssi_event", &on, sizeof(on));
+				rssi_event = on != 0;
+			}
+			if (rssi_event != 0) {
+				post_rssi((int16_t)link.rssi);
+				if (rssi_call == NULL) {
+					rssi_call = thread_call_allocate(rssi_tick, NULL);
+				}
+				if (rssi_call != NULL && !rssi_running) {
+					uint64_t deadline;
+
+					rssi_running = true;
+					clock_interval_to_deadline(5, NSEC_PER_SEC, &deadline);
+					thread_call_enter_delayed(rssi_call, deadline);
+				}
+			}
+		}
 		break;
 	}
 	}
