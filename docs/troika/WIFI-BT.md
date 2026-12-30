@@ -429,6 +429,23 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   inclui as respostas locais de Bluetooth da bt4 e o `bt_scan_60` (não usados com `scsc=6`), boot-args da v24. Só
   compila; falta testar no aparelho.
 
+### v27 (depois da v26; só compila)
+
+- **`__VERSION__` no `preferences.plist`:** o template `var/preferences/SystemConfiguration/preferences.plist` gerado
+  pelo `build.sh` não tinha `__VERSION__` (o `wifi_service()` só o punha ao criar o arquivo do zero). No v24 o
+  `configd` nunca publicou o serviço semeado `5C10…` no dynamic store (zero ocorrências no log bruto; só o `9164…`
+  do IPConfiguration apareceu), o que deixava os Ajustes sem o IPv4/State desse serviço. Agora o `build.sh` inclui
+  `'__VERSION__': 20191120` e `wifi_service()` corrige um `preferences.plist` mantido que não tenha a chave (mesmo
+  quando o serviço de en0 já existe), regravando o arquivo. A escolha do serviço no fallback DHCP continua em
+  `wifi_setup_en0_service()`.
+- Host: `wifi_service()` recebeu caminho injetável (`wifi_service_path`) para teste; `wifi_service_test` PASS em 4
+  cenários — arquivo antigo sem versão (adiciona `20191120`, mantém serviço/Sets), arquivo atualizado (não regrava),
+  serviço `IEEE80211` + `Proxies` vazio (volta a Ethernet, remove `Proxies`, adiciona versão) e volume novo (cria com
+  versão e serviço). `wifi_setup_test` (6 cenários) e `wifi_publish_test` (3) seguem PASS.
+- Imagem local `xnu-troika-wifi-v27.img` (SHA-256 `74a00aa8…`), root `root-wifi-v12.apfs` (`net_test` novo + semente
+  com `__VERSION__`), kernel da v26 (merge de varreduras parciais + bt4/`bt_scan_60`, não usados com `scsc=6`),
+  boot-args da v24. Só compila; falta testar no aparelho.
+
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
@@ -482,7 +499,8 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
   em branco, `Configure IP` sem valor e `Configure Proxy = Manual`; `Private Wi‑Fi Address` ligado,
   `Configure DNS = Automatic`. O `net_test` publicou `State` (20 chaves) e `Setup` (7 chaves) completos e com o
   mesmo UUID (`9164…`), mas esse UUID veio do `dhcp("en0")`/IPConfiguration; as preferências têm o serviço semeado
-  (`5C10…`). A v25 publica no serviço do `Setup`/semeado para alinhar com os Ajustes.
+  (`5C10…`). A v25 publica no serviço do `Setup`/semeado para alinhar com os Ajustes; a v27 acrescenta o `__VERSION__`
+  que o template não tinha e faz o `configd` aceitar as preferências semeadas.
 - **Panic no `return`:** encerrar com `return` disparou
   `panic(cpu 0 caller ...): Console I/O from interrupt-disabled context @serial_console.c:168` — o resumo
   `apple80211` chamado no `loader_return` faz `printf` com as interrupções desligadas. O aparelho voltou sozinho
@@ -496,14 +514,15 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
-| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, falta testar |
+| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado e v27 põe `__VERSION__` no `preferences.plist` (o `configd` não publicava o serviço semeado), faltam testar |
 | `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` e `0x2007` também falhava. A bt4 responde localmente `0x2007` e os vendor commands OGF `0x3f` (referência do `ios-hyper`), mas só compila: falta testar |
 
 ## Pendências
 
 - **Ajustes do Wi‑Fi:** na v24 a página de detalhes ainda mostrou IP/máscara/roteador em branco e `Configure Proxy`
   "Manual" no caminho de fallback DHCP (UUID do IPConfiguration ≠ UUID semeado do `Setup`/preferências). A v25
-  publica no UUID do `Setup`/`5C10…`; falta testar no aparelho.
+  publica no UUID do `Setup`/`5C10…`; a v27 acrescenta o `__VERSION__` que faltava no `preferences.plist` (o
+  `configd` não publicava o serviço `5C10…` no dynamic store). Falta testar no aparelho.
 - **Resumo `apple80211`/`return`:** na v24 o resumo no `loader_return` causou panic; a v25 o move para
   `hakios_wifi_stop` (parada normal). Capturar o resumo no próximo teste.
 - **Lista de 5 GHz nos Ajustes:** no v24 só apareceu após desligar/religar o Wi‑Fi; as varreduras parciais do

@@ -89,6 +89,14 @@ a lista e as redes de 5 GHz sumiam; varredura completa (35 canais) ou direcionad
 falha mantém a lista anterior. Modelo local PASS em 3 cenários; o kernel inclui também bt4/`bt_scan_60` (não usados
 com `scsc=6`). Só compila; falta testar no aparelho.
 
+Preparada a **v27** (`xnu-troika-wifi-v27.img`, SHA-256 `74a00aa8…`, `root-wifi-v12.apfs`): o `preferences.plist` do
+template não tinha `__VERSION__` e o `configd` não publicava o serviço semeado `5C10…` no dynamic store (zero
+ocorrências no log bruto da v24; só o `9164…` do IPConfiguration aparecia). Agora o `build.sh` inclui
+`'__VERSION__': 20191120`, o `wifi_service()` corrige volumes mantidos sem a chave (mesmo com o serviço de en0 já
+presente) e o root local `root-wifi-v12.apfs` já tem a semente com versão; o `net_test` novo passou no host em 4
+cenários (`wifi_service_test`) e os testes de `wifi_setup_en0_service`/DNS seguem PASS. Só compila; falta testar no
+aparelho.
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
