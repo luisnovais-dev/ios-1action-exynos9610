@@ -899,3 +899,23 @@ GET responde `{"ok":true,"verified":true|false,"expires_in":N}`. O arquivo de es
 conteúdo não é impresso. **Teste de host** (`sh core/tools/fairplay-fpdec-host-test.sh`): o hash da saída
 aparece no registro 0600, `erase` limpa; **3 passed, 0 failed**. Como antes, é só host: nenhum hook de
 `installd`/`appstored` consome isso ainda, e nada rodou no aparelho.
+
+## P2 no userland: `store_identity` em C (2026-12-29, noite)
+
+O userland do troika não tem Python, então `core/tools/store-identity.py` (que gerou o
+`identity.json` no host) ganhou um gêmeo em C: `core/userland/src/store_identity.c`, com o mesmo
+arquivo (`version`, `device_uuid` v4, `store_guid` de 12 hex, `presentation: mac`, `provisioned` com
+as quatro camadas), gerado com `/dev/urandom`, em diretório 0700 e arquivo 0600, nunca copiado de um
+aparelho real e com o GUID impresso só pelos 4 últimos dígitos. Comandos:
+`--ensure` (idempotente, para o boot), `--init` (recusa sobrescrever), `--show`, `--mark LAYER`.
+Caminho padrão: `/private/var/hakios-store/identity.json` — o mesmo que `inject_store.c` lê nos
+ganchos de `AMSDevice`/`SSDevice`.
+
+**Integração:** `build.sh` ganhou `STORE_IDENTITY=1` (compila `obj/store_identity` para
+`arm64-apple-ios16.5` e copia para `root/bin/store_identity`); não há linha em `rc.jobs` ainda — a
+criação no boot e a ordem (antes de `appstored`/`AppStore`) ficam para a sessão de aparelho.
+**Teste de host:** `sh core/tools/store-identity-c-test.sh` (compila com `cc -Wall -Wextra -Werror`,
+roda `--ensure` duas vezes, modos 0700/0600, GUID de 12 hex, `--show` só com sufixo, `--mark`,
+`--init` recusando existente) — **ok**; compila para `arm64-apple-ios16.5` (binário host e alvo).
+**Limite:** não rodou no aparelho; a criação do arquivo no `/var` do troika e a prova de
+persistência entre reboots continuam pendentes.

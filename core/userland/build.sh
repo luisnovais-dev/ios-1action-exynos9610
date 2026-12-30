@@ -44,6 +44,9 @@
 #                      FPDEC=1      builds the offline FairPlay helper fpdec (src/fpdec.cpp) over the vendored
 #                                   MIT engine (vendor/iosstore-fairplay) into root/bin/fpdec; loopback only
 #                                   (127.0.0.1:6968), never started by init automatically
+#                      STORE_IDENTITY=1  builds store_identity (src/store_identity.c), which creates the
+#                                   persistent synthetic identity in /private/var/hakios-store/identity.json;
+#                                   the store hooks in inject_store.c read that file
 #                                   loading. devices/starlte/BLUETOOTH.md, "iOS"
 #                      EXTRA="..."  more programs for /redwood/bin (files on this machine): one-off
 #                                   diagnostics, which a file given as RC_JOBS can then run
@@ -406,6 +409,10 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 				-I"$VENDOR_FP" -Isrc -o obj/fpdec src/fpdec.cpp \
 				$(find $VENDOR_FP/fairplay $VENDOR_FP/fairplay/current $VENDOR_FP/core -name '*.cpp' | sort) -lz
 		fi
+		# the persistent synthetic store identity (STORE_IDENTITY=1, src/store_identity.c)
+		if [ -n "$STORE_IDENTITY" ]; then
+			xnu-clang -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -O1 -o obj/store_identity src/store_identity.c
+		fi
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
 		$DYN -framework CoreFoundation -framework IOKit -lsqlite3 -o obj/battery_test src/battery_test.c &&
 			{ ${LDID:-ldid} -Ssrc/battery_test.entitlements obj/battery_test 2>/dev/null ||
@@ -558,6 +565,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -f obj/cputop ] && cp obj/cputop root/bin/
 	[ -f obj/poster_retry ] && cp obj/poster_retry root/bin/
 	[ -n "$FPDEC" ] && [ -f obj/fpdec ] && cp obj/fpdec root/bin/fpdec   # loopback-only helper, FPDEC=1
+	[ -n "$STORE_IDENTITY" ] && [ -f obj/store_identity ] && cp obj/store_identity root/bin/store_identity
 	[ -f obj/cow_test ] && cp obj/cow_test root/bin/
 	[ -f obj/cg_test ] && cp obj/cg_test root/bin/
 	[ -f obj/metal_dev ] && cp obj/metal_dev root/bin/
