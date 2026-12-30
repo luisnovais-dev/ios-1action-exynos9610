@@ -3395,6 +3395,217 @@ bt_scan_event(uint8_t *h4, int *n)
 	say("scsc-bt: AirDrop scan %#x status %#x -> 0xfe29\n", op, status);
 }
 
+/* AirDrop LE announcements (opt-in, bt_airdrop=1): hyper's BT_Q_ADV_ADDR. bluetoothd sets an advertising set
+ * through Apple's vendor commands, gives it an address (0x2035) before making it (0x2036) and then sends its data
+ * (0x2037) and enables it (0x2039). The controller refuses an address for a set it does not have yet, and refuses
+ * the data/enable of a set that was never made. Keep the address and answer done; when the 0x2036 is answered,
+ * send the address and hold its answer until the controller takes it. Before the first 0x2037 or 0x2039 of a set
+ * not made, hold it and make the set here (legacy, non-connectable, 30-40 ms, all three channels, plus the kept
+ * address if any); then send the held command and let its answer be bluetoothd's. */
+#define BT_ADV_SETS 16
+static struct {
+	uint16_t made, pending;
+	uint8_t addr[BT_ADV_SETS][6];
+	int params_set;
+	uint8_t held[32];
+	unsigned held_len;
+	bool ours_out;
+	uint8_t ours_status;
+	unsigned kept, sent;
+	uint8_t chain[2][32];
+	unsigned chain_len[2], chain_count, chain_next;
+	uint8_t host[260];
+	unsigned host_len;
+	uint8_t chain_status[2];
+	unsigned made_here;
+} bt_adv;
+
+static void
+bt_adv_reset(void)
+{
+	memset(&bt_adv, 0, sizeof(bt_adv));
+	bt_adv.params_set = -1;
+}
+
+static void
+bt_make_reply(uint16_t op, unsigned data, int first)
+{
+	bt_reply[0] = 4; bt_reply[1] = 0x0e; bt_reply[2] = (uint8_t)(4 + data); bt_reply[3] = 1;
+	bt_reply[4] = (uint8_t)op; bt_reply[5] = (uint8_t)(op >> 8); bt_reply[6] = 0;
+	memset(bt_reply + 7, 0, data);
+	if (data != 0 && first >= 0) { bt_reply[7] = (uint8_t)first; }
+	bt_reply_len = 7 + data;
+	bt_reply_pending = true;
+}
+
+static bool
+bt_adv_before(const uint8_t *c, unsigned n)
+{
+	uint16_t op = hip_u16(c + 1);
+	unsigned set;
+	bool random;
+	static const uint8_t parameters[25] = {
+		0, 0x10, 0x00, 0x30, 0x00, 0x00, 0x40, 0x00, 0x00, 0x07,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7f, 0x01, 0x00, 0x01, 0, 0x00,
+	};
+	uint8_t *p;
+
+	if (bt_adv.chain_count != 0 || n > sizeof(bt_adv.host)) { return false; }
+	if (op == 0x2037 && n >= 5) {
+		set = c[4];
+	} else if (op == 0x2039 && n >= 10 && c[4] == 1 && c[5] == 1) {
+		set = c[6];
+	} else {
+		return false;
+	}
+	if (set >= BT_ADV_SETS || (bt_adv.made & (1u << set))) { return false; }
+	random = (bt_adv.pending & (1u << set)) != 0;
+	p = bt_adv.chain[0];
+	p[0] = 4; p[1] = 0x36; p[2] = 0x20; p[3] = sizeof(parameters);
+	memcpy(p + 4, parameters, sizeof(parameters));
+	p[4] = (uint8_t)set;
+	p[4 + 10] = random ? 1 : 0;
+	p[4 + 23] = (uint8_t)(set & 0x0f);
+	bt_adv.chain_len[0] = 4 + sizeof(parameters);
+	bt_adv.chain_count = 1;
+	if (random) {
+		p = bt_adv.chain[1];
+		p[0] = 4; p[1] = 0x35; p[2] = 0x20; p[3] = 7;
+		p[4] = (uint8_t)set;
+		memcpy(p + 5, bt_adv.addr[set], 6);
+		bt_adv.chain_len[1] = 11;
+		bt_adv.chain_count = 2;
+		bt_adv.pending &= (uint16_t)~(1u << set);
+	}
+	bt_adv.made |= (uint16_t)(1u << set);
+	bt_adv.made_here++;
+	memcpy(bt_adv.host, c, n);
+	bt_adv.host_len = n;
+	bt_adv.chain_next = 1;
+	if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.chain[0] + 1, bt_adv.chain_len[0] - 1)) {
+		bt_adv.chain_count = 0;
+		bt_adv.host_len = 0;
+		return false;
+	}
+	say("scsc-bt: AirDrop set %u made here (0x2036%s), held command %#x\n", set, random ? "+0x2035" : "", op);
+	return true;
+}
+
+/* 1: command consumed (synthetic reply or chain started), 0: send it on, -1: no room. Called with lock. */
+static int
+bt_adv_command(const uint8_t *c, unsigned n)
+{
+	uint16_t op = hip_u16(c + 1);
+	unsigned set = n >= 5 ? c[4] : BT_ADV_SETS;
+
+	if (bt_reply_pending) { return -1; }
+	switch (op) {
+	case 0x0c03:
+	case 0x203d:
+		bt_adv.made = bt_adv.pending = 0;
+		bt_adv.params_set = -1;
+		return 0;
+	case 0x203c:
+		if (set < BT_ADV_SETS) {
+			bt_adv.made &= (uint16_t)~(1u << set);
+			bt_adv.pending &= (uint16_t)~(1u << set);
+		}
+		return 0;
+	case 0x2036:
+		bt_adv.params_set = set < BT_ADV_SETS ? (int)set : -1;
+		return 0;
+	case 0x2035:
+		if (set >= BT_ADV_SETS || n < 4 + 7 || c[3] < 7 || (bt_adv.made & (1u << set))) { return 0; }
+		memcpy(bt_adv.addr[set], c + 5, 6);
+		bt_adv.pending |= (uint16_t)(1u << set);
+		bt_adv.kept++;
+		bt_make_reply(op, 0, -1);
+		say("scsc-bt: AirDrop set %u address kept (0x2035)\n", set);
+		return 1;
+	case 0x2037:
+	case 0x2039:
+		return bt_adv_before(c, n) ? 1 : 0;
+	default:
+		return 0;
+	}
+}
+
+/* Called from the event thread. Consumed events leave *n at 0; a replaced event keeps its length. */
+static void
+bt_adv_event(uint8_t *h4, int *n)
+{
+	uint16_t op;
+	unsigned set;
+
+	lck_mtx_lock(&scsc_bt_lock);
+	if (*n < 6 || h4[1] != 0x0e) {
+		lck_mtx_unlock(&scsc_bt_lock);
+		return;
+	}
+	op = hip_u16(h4 + 4);
+	if (bt_adv.chain_count != 0) {
+		const uint8_t *now = bt_adv.chain[bt_adv.chain_next - 1];
+		uint16_t nowop = (uint16_t)(now[1] | (now[2] << 8));
+
+		if (op == nowop) {
+			bt_adv.chain_status[bt_adv.chain_next - 1] = h4[6];
+			if (bt_adv.chain_next < bt_adv.chain_count) {
+				unsigned idx = bt_adv.chain_next;
+				if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.chain[idx] + 1, bt_adv.chain_len[idx] - 1)) {
+					say("scsc-bt: AirDrop chain send failed\n");
+				}
+				bt_adv.chain_next++;
+			} else {
+				if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.host + 1, bt_adv.host_len - 1)) {
+					say("scsc-bt: AirDrop held send failed\n");
+				}
+				bt_adv.chain_count = 0;
+				bt_adv.host_len = 0;
+			}
+			*n = 0;
+			lck_mtx_unlock(&scsc_bt_lock);
+			return;
+		}
+	}
+	if (op == 0x2035 && bt_adv.ours_out) {
+		bt_adv.ours_out = false;
+		bt_adv.ours_status = h4[6];
+		if (bt_adv.held_len == 0 || bt_adv.held_len > sizeof(bt_adv.held)) {
+			*n = 0;
+		} else {
+			memcpy(h4, bt_adv.held, bt_adv.held_len);
+			*n = (int)bt_adv.held_len - 1;
+			bt_adv.held_len = 0;
+		}
+		say("scsc-bt: AirDrop address given (0x2035 status %#x)\n", bt_adv.ours_status);
+		lck_mtx_unlock(&scsc_bt_lock);
+		return;
+	}
+	if (op == 0x2036 && bt_adv.params_set >= 0) {
+		set = (unsigned)bt_adv.params_set;
+		bt_adv.params_set = -1;
+		if (h4[6] == 0 && set < BT_ADV_SETS) {
+			bt_adv.made |= (uint16_t)(1u << set);
+			if ((bt_adv.pending & (1u << set)) && !bt_adv.ours_out && *n + 1 <= (int)sizeof(bt_adv.held)) {
+				uint8_t cmd[11] = {4, 0x35, 0x20, 7, 0, 0, 0, 0, 0, 0, 0};
+
+				bt_adv.pending &= (uint16_t)~(1u << set);
+				memcpy(bt_adv.held, h4, (size_t)*n + 1);
+				bt_adv.held_len = (unsigned)*n + 1;
+				cmd[4] = (uint8_t)set;
+				memcpy(cmd + 5, bt_adv.addr[set], 6);
+				if (bt_hci_send(bt_protocol, bt_mbox, cmd + 1, 10)) {
+					bt_adv.ours_out = true;
+					bt_adv.sent++;
+					*n = 0;
+				} else {
+					bt_adv.held_len = 0;
+				}
+			}
+		}
+	}
+	lck_mtx_unlock(&scsc_bt_lock);
+}
 
 /* The kernel control terminates HCI host flow control. The firmware's ACL
  * RX ring is separate, so never forward these host buffer commands to R4. */
@@ -3696,6 +3907,7 @@ scsc_bt_connect(__unused kern_ctl_ref ref, struct sockaddr_ctl *sa, void **info)
 	bt_scan_held_len = 0;
 	bt_scan_expect = 0;
 	bt_scan_on = false;
+	bt_adv_reset();
 	memset(bt_links, 0, sizeof(bt_links));
 	lck_mtx_unlock(&scsc_bt_lock);
 	say("scsc-bt: iOS H4 client connected, unit %u pid %d\n", sa->sc_unit, proc_pid(current_proc()));
@@ -3712,6 +3924,7 @@ scsc_bt_disconnect(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info
 		bt_scan_held_len = 0;
 		bt_scan_expect = 0;
 		bt_scan_on = false;
+		bt_adv_reset();
 	}
 	lck_mtx_unlock(&scsc_bt_lock);
 	return 0;
@@ -3760,12 +3973,17 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 				}
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
 			}
-			if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b ||
-			    opcode == 0x2007 || opcode == 0x204a || opcode == 0x2024 || opcode == 0x2031 ||
-			    opcode == 0x2074 || opcode == 0x207d || (opcode >> 10) == 0x3f) {
-				error = bt_host_command(bt_fragment + 1, bt_used - 1);
-			} else if (!bt_hci_send(bt_protocol, bt_mbox, bt_fragment + 1, bt_used - 1)) {
+			int adv = bt_airdrop ? bt_adv_command(bt_fragment, bt_used) : 0;
+			if (adv < 0) {
 				error = ENOBUFS;
+			} else if (adv == 0) {
+				if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b ||
+				    opcode == 0x2007 || opcode == 0x204a || opcode == 0x2024 || opcode == 0x2031 ||
+				    opcode == 0x2074 || opcode == 0x207d || (opcode >> 10) == 0x3f) {
+					error = bt_host_command(bt_fragment + 1, bt_used - 1);
+				} else if (!bt_hci_send(bt_protocol, bt_mbox, bt_fragment + 1, bt_used - 1)) {
+					error = ENOBUFS;
+				}
 			}
 			if (bt_tx_said++ < 700 && opcode != 0x200b && opcode != 0x200c) {
 				say("scsc-bt: iOS TX unit %u HCI %#x len %u errno %d\n", unit, opcode, bt_used - 1, error);
@@ -3848,7 +4066,12 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 			unit = bt_unit;
 			lck_mtx_unlock(&scsc_bt_lock);
 			if (n > 0 && unit != 0) {
+				if (bt_airdrop) {
+					bt_adv_event(h4, &n);
+					if (n <= 0) { bt_hci_pop(bt_protocol, bt_mbox, index); continue; }
+				}
 				bt_scan_event(h4, &n);
+				if (n <= 0) { bt_hci_pop(bt_protocol, bt_mbox, index); continue; }
 				if (n >= 2 && h4[1] == 0xff) {
 					/* hyper's BT_Q_VENDOR_EVENTS: bluetoothd would take a controller's own vendor event for
 					 * Broadcom's. */
@@ -3883,6 +4106,7 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 					bt_scan_held_len = 0;
 					bt_scan_expect = 0;
 					bt_scan_on = false;
+					bt_adv_reset();
 					memset(bt_links, 0, sizeof(bt_links));
 					lck_mtx_unlock(&scsc_bt_lock);
 				}
@@ -3941,6 +4165,7 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 	}
 	bt_protocol = protocol;
 	bt_mbox = mbox;
+	bt_adv_reset();
 	strlcpy(reg.ctl_name, "com.apple.uart.bluetooth", sizeof(reg.ctl_name));
 	reg.ctl_flags = CTL_FLAG_REG_SOCK_STREAM;
 	reg.ctl_recvsize = 64 * 1024;
