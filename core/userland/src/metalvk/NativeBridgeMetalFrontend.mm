@@ -12,6 +12,7 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <IOSurface/IOSurfaceRef.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include <algorithm>
 #include <atomic>
@@ -354,6 +355,7 @@ static void waitForResource(id resource);
 @property(nonatomic) IOSurfaceRef surface;
 @property(nonatomic) NSUInteger offset,rowBytes;
 @property(nonatomic,strong) id<MTLTexture> parent;
+@property(nonatomic) NSUInteger parentLevel,parentSlice;
 @property(nonatomic,strong) id<MTLHeap> parentHeap;
 @property(nonatomic) NSUInteger heapOffset;
 @end
@@ -444,6 +446,8 @@ static bool textureDescriptor(MTLTextureDescriptor *d,NmbTextureDescriptor *out)
 - (NSUInteger)bufferOffset {return _offset;}
 - (NSUInteger)bufferBytesPerRow {return _rowBytes;}
 - (id<MTLTexture>)parentTexture {return _parent;}
+- (NSUInteger)parentRelativeLevel {return _parentLevel;}
+- (NSUInteger)parentRelativeSlice {return _parentSlice;}
 - (NSUInteger)rotation {return 0;}
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state {
  const uint64_t answer=nmb_texture_set_purgeable_state(_handle,state);
@@ -463,7 +467,9 @@ NB_RESOURCE_SPI
 }
 - (id<MTLTexture>)newTextureViewWithPixelFormat:(MTLPixelFormat)format textureType:(MTLTextureType)type levels:(NSRange)levels slices:(NSRange)slices {
  const uint64_t l[2]={levels.location,levels.length},s[2]={slices.location,slices.length};
- return [self view:nmb_texture_new_view(_handle,format,type,l,s,false)];
+ id<MTLTexture> result=[self view:nmb_texture_new_view(_handle,format,type,l,s,false)];
+ if([(id)result isKindOfClass:[NBTexture class]]){NBTexture *texture=(NBTexture *)result;texture.parentLevel=levels.location;texture.parentSlice=slices.location;}
+ return result;
 }
 - (void)replaceRegion:(MTLRegion)r mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice withBytes:(const void *)bytes bytesPerRow:(NSUInteger)row bytesPerImage:(NSUInteger)image {
  const uint64_t region[6]={r.origin.x,r.origin.y,r.origin.z,r.size.width,r.size.height,r.size.depth};
@@ -537,14 +543,41 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 @end
 @interface NBFunction : NBObject
 @property(nonatomic) NmbFunction *handle;
+@property(nonatomic) NmbLibrary *ownedLibrary;
 @property(nonatomic,copy) NSString *name;
 @property(nonatomic) MTLFunctionType functionType;
 @property(nonatomic) std::string constantsText;   // name:type:hex of each constant value it was specialized with (the journal's)
 @end
 @implementation NBFunction
-- (void)dealloc {nmb_function_release(_handle);}
+- (void)dealloc {if(_handle)nmb_function_release(_handle);if(_ownedLibrary)nmb_library_release(_ownedLibrary);}
 - (MTLFunctionOptions)options {return MTLFunctionOptionNone;}
 @end
+// A function that came from Apple's compiler (newLibraryWithSource: or a library Metal made
+// from it) is an _MTLFunction, not ours. Its AIR is in -bitcodeData; make an NBFunction over
+// that module, so a pipeline descriptor can take it like any function of a metallib.
+static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **error) {
+ if(!function)return nil;
+ if([function isKindOfClass:[NBFunction class]])return (NBFunction *)function;
+ static SEL bitcode;
+ if(!bitcode)bitcode=sel_getUid("bitcodeData");
+ if(![function respondsToSelector:bitcode]){if(error)*error=nbError(@"foreign function");return nil;}
+ NSData *data=((NSData *(*)(id,SEL))objc_msgSend)(function,bitcode);
+ if(!data || data.length<4){if(error)*error=nbError(@"foreign function has no AIR");return nil;}
+ NmbLibrary *library=nmb_library_new(gDevice,data.bytes,data.length,true);
+ if(!library){if(error)*error=nbError([NSString stringWithFormat:@"foreign function: %@",lastError()]);return nil;}
+ NSString *name=[function respondsToSelector:@selector(name)]?[function name]:nil;
+ NmbFunction *handle=name?nmb_function_new(library,name.UTF8String):NULL;
+ if(!handle && nmb_library_function_count(library)>0) {
+  char only[256]={};nmb_library_function_name(library,0,only,sizeof only);
+  handle=nmb_function_new(library,only);
+  if(handle && !name)name=[NSString stringWithUTF8String:only];
+ }
+ if(!handle){nmb_library_release(library);if(error)*error=nbError([NSString stringWithFormat:@"foreign function %@: %@",name?:@"?",lastError()]);return nil;}
+ NBFunction *wrapped=[NBFunction new];wrapped.handle=handle;wrapped.ownedLibrary=library;wrapped.name=name?:@"";
+ wrapped.functionType=(MTLFunctionType)nmb_function_type(handle);
+ keep.push_back(wrapped);
+ return wrapped;
+}
 // The target's own accessors of MTLFunctionConstantValues (as the offline frontend reads them); their ABI is checked before any call.
 @interface MTLFunctionConstantValues (NBOriginalConstantAccess)
 - (NSArray *)newIndexedConstantArray;
@@ -643,7 +676,9 @@ static std::string quartzCoreCallers();
 }
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name {
  const uint64_t functionBegan=nowUs();
- NmbFunction *handle=name?nmb_function_new(_handle,name.UTF8String):nullptr;gTimeFunction.add(functionBegan);
+ NmbFunction *handle=name?nmb_function_new_zero_constants(_handle,name.UTF8String):nullptr;
+ if(!handle && name)handle=nmb_function_new(_handle,name.UTF8String);
+ gTimeFunction.add(functionBegan);
  if(!handle)return nil;
  NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
  return (id<MTLFunction>)function;
@@ -820,6 +855,10 @@ static void waitForResource(id resource) {
 - (void)offset:(NSUInteger)offset index:(NSUInteger)index stage:(uint32_t)stage {
  [self check:nmb_encoder_set_buffer_offset(_handle,stage,offset,(uint32_t)index) what:"setBufferOffset"];
 }
+- (uint64_t)globalTraceObjectID {return (uint64_t)(uintptr_t)self;}
+- (void)setGlobalTraceObjectID:(uint64_t)value {(void)value;}
+- (void)useHeap:(id<MTLHeap>)heap {(void)heap;}
+- (void)useHeaps:(const id<MTLHeap> __unsafe_unretained [])heaps count:(NSUInteger)count {(void)heaps;(void)count;}
 @end
 
 @interface NBComputeEncoder : NBEncoder
@@ -1412,12 +1451,13 @@ static void journalRenderPipeline(MTLRenderPipelineDescriptor *d,uint64_t began,
  for(char &c:line)if(c=='\n')c=' ';
  journal(line);
 }
-// A render pipeline descriptor in the bridge's form; false, with the error, for a function of another device.
-static bool renderDescriptor(MTLRenderPipelineDescriptor *d,NmbRenderPipelineDescriptor *p,NSError **error) {
- if(![(id)d.vertexFunction isKindOfClass:[NBFunction class]] || (d.fragmentFunction && ![(id)d.fragmentFunction isKindOfClass:[NBFunction class]])) {
-  if(error)*error=nbError(@"foreign function");return false;
- }
- p->vertex=[(NBFunction *)d.vertexFunction handle];p->fragment=d.fragmentFunction?[(NBFunction *)d.fragmentFunction handle]:nullptr;
+// A render pipeline descriptor in the bridge's form; false, with the error, for a function that cannot be made ours.
+static bool renderDescriptor(MTLRenderPipelineDescriptor *d,NmbRenderPipelineDescriptor *p,std::vector<id> &keep,NSError **error) {
+ NBFunction *vertex=nbFunctionFrom(d?d.vertexFunction:nil,keep,error);
+ if(!vertex)return false;
+ NBFunction *fragment=nil;
+ if(d.fragmentFunction){fragment=nbFunctionFrom(d.fragmentFunction,keep,error);if(!fragment)return false;}
+ p->vertex=[vertex handle];p->fragment=fragment?[fragment handle]:nullptr;
  for(unsigned i=0;i<8;i++) {
   MTLRenderPipelineColorAttachmentDescriptor *a=d.colorAttachments[i];
   p->colors[i]={(uint64_t)a.pixelFormat,(uint64_t)a.writeMask,(uint64_t)a.blendingEnabled,(uint64_t)a.sourceRGBBlendFactor,(uint64_t)a.destinationRGBBlendFactor,
@@ -1488,16 +1528,17 @@ static bool renderDescriptor(MTLRenderPipelineDescriptor *d,NmbRenderPipelineDes
 @end
 
 // Creation and archive population must use the same complete supported descriptor.
-// The handles of a linked-function list, false for one the frontend did not make.
-static bool linkedHandles(NSArray<id<MTLFunction>> *functions,std::vector<NmbFunction *> &out) {
- for(id<MTLFunction> f in functions){if(![(id)f isKindOfClass:[NBFunction class]])return false;out.push_back([(NBFunction *)f handle]);}
+// The handles of a linked-function list, false if its AIR cannot be made a function of ours.
+static bool linkedHandles(NSArray<id<MTLFunction>> *functions,std::vector<NmbFunction *> &out,std::vector<id> &keep) {
+ for(id<MTLFunction> f in functions){NBFunction *wrapped=nbFunctionFrom(f,keep,nil);if(!wrapped)return false;out.push_back([wrapped handle]);}
  return true;
 }
 
 // The handles `p` points at live in `linked` and `privateLinked`, which outlive its use.
 static bool computeDescriptor(MTLComputePipelineDescriptor *d,NmbComputePipelineDescriptor *p,std::vector<NmbFunction *> &linkedStore,
-                              std::vector<NmbFunction *> &privateStore,NSError **error) {
- if(!d || ![(id)d.computeFunction isKindOfClass:[NBFunction class]]){if(error)*error=nbError(@"foreign compute function");return false;}
+                              std::vector<NmbFunction *> &privateStore,std::vector<id> &keep,NSError **error) {
+ NBFunction *computeFunction=nbFunctionFrom(d?d.computeFunction:nil,keep,error);
+ if(!d || !computeFunction){if(error && !*error)*error=nbError(@"foreign compute function");return false;}
  // Metal may materialize empty stage/linked descriptors on access. Preserve the
  // default meaning while refusing state this frontend cannot yet represent.
  MTLStageInputOutputDescriptor *stage=d.stageInputDescriptor;
@@ -1512,12 +1553,12 @@ static bool computeDescriptor(MTLComputePipelineDescriptor *d,NmbComputePipeline
  if(linked.binaryFunctions.count || linked.groups.count || d.preloadedLibraries.count || d.insertLibraries.count) {
   if(error)*error=nbError(@"compute binary/grouped linked functions and dynamic libraries are not implemented");return false;
  }
- if(!linkedHandles(linked.functions,linkedStore) || !linkedHandles(linked.privateFunctions,privateStore)) {
+ if(!linkedHandles(linked.functions,linkedStore,keep) || !linkedHandles(linked.privateFunctions,privateStore,keep)) {
   if(error)*error=nbError(@"foreign linked function");return false;
  }
  p->linked=linkedStore.data();p->linked_count=linkedStore.size();
  p->private_linked=privateStore.data();p->private_linked_count=privateStore.size();
- p->function=[(NBFunction *)d.computeFunction handle];p->max_threads=d.maxTotalThreadsPerThreadgroup;
+ p->function=[computeFunction handle];p->max_threads=d.maxTotalThreadsPerThreadgroup;
  p->multiple_of_execution_width=d.threadGroupSizeIsMultipleOfThreadExecutionWidth;p->indirect=d.supportIndirectCommandBuffers;
  p->max_call_stack_depth=d.maxCallStackDepth;p->adding_binary_functions=d.supportAddingBinaryFunctions;
  for(NSUInteger index=0;index<31;++index)p->mutability[index]=d.buffers[index].mutability;
@@ -1532,14 +1573,14 @@ static bool computeDescriptor(MTLComputePipelineDescriptor *d,NmbComputePipeline
 - (void)dealloc {nmb_binary_archive_release(_handle);}
 - (NSUInteger)options {return 0;}
 - (BOOL)addRenderPipelineFunctionsWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error {
- auto *p=new NmbRenderPipelineDescriptor();
- const bool ok=renderDescriptor(d,p,error) && nmb_binary_archive_add_render(_handle,p);delete p;
+ auto *p=new NmbRenderPipelineDescriptor();std::vector<id> keep;
+ const bool ok=renderDescriptor(d,p,keep,error) && nmb_binary_archive_add_render(_handle,p);delete p;
  if(!ok)return failWith<BOOL>(error,@"archive render pipeline",NO);
  if(error)*error=nil;return YES;
 }
 - (BOOL)addComputePipelineFunctionsWithDescriptor:(MTLComputePipelineDescriptor *)d error:(NSError **)error {
- NmbComputePipelineDescriptor p={};std::vector<NmbFunction *> linked,privateLinked;
- if(!computeDescriptor(d,&p,linked,privateLinked,error))return NO;
+ NmbComputePipelineDescriptor p={};std::vector<NmbFunction *> linked,privateLinked;std::vector<id> keep;
+ if(!computeDescriptor(d,&p,linked,privateLinked,keep,error))return NO;
  if(!nmb_binary_archive_add_compute_descriptor(_handle,&p))return failWith<BOOL>(error,@"archive compute pipeline",NO);
  if(error)*error=nil;return YES;
 }
@@ -1713,18 +1754,20 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)function options:(MTLPipelineOption)options
                                                          reflection:(MTLAutoreleasedComputePipelineReflection *)reflection error:(NSError **)error {
  if(reflection)*reflection=nil;
- if(![(id)function isKindOfClass:[NBFunction class]]){if(error)*error=nbError(@"foreign function");return nil;}
+ std::vector<id> keep;
+ NBFunction *pipelineFunction=nbFunctionFrom(function,keep,error);
+ if(!pipelineFunction)return nil;
  const NmbPipelineOptions creation={(uint64_t)options,nullptr,0};
  const uint64_t pipelineBegan=nowUs();
- NmbComputePipeline *handle=nmb_compute_pipeline_new_with_options(gDevice,[(NBFunction *)function handle],&creation);gTimePipeline.add(pipelineBegan);
+ NmbComputePipeline *handle=nmb_compute_pipeline_new_with_options(gDevice,[pipelineFunction handle],&creation);gTimePipeline.add(pipelineBegan);
  if(!handle)return failWith<id<MTLComputePipelineState>>(error,@"compute pipeline",nil);
  NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;gPipelines++;if(error)*error=nil;return (id<MTLComputePipelineState>)state;
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)d options:(MTLPipelineOption)options
                                                        reflection:(MTLAutoreleasedComputePipelineReflection *)reflection error:(NSError **)error {
  if(reflection)*reflection=nil;
- NmbComputePipelineDescriptor p={};std::vector<NmbFunction *> linked,privateLinked;
- if(!computeDescriptor(d,&p,linked,privateLinked,error))return nil;
+ NmbComputePipelineDescriptor p={};std::vector<NmbFunction *> linked,privateLinked;std::vector<id> keep;
+ if(!computeDescriptor(d,&p,linked,privateLinked,keep,error))return nil;
  std::vector<NmbBinaryArchive *> archives;
  if(!pipelineArchives(d.binaryArchives,archives,error))return nil;
  const NmbPipelineOptions creation={(uint64_t)options,archives.data(),archives.size()};
@@ -1740,8 +1783,8 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                         reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error {
  if(reflection)*reflection=nil;
- auto *p=new NmbRenderPipelineDescriptor();
- if(!renderDescriptor(d,p,error)){delete p;return nil;}
+ auto *p=new NmbRenderPipelineDescriptor();std::vector<id> keep;
+ if(!renderDescriptor(d,p,keep,error)){delete p;return nil;}
  std::vector<NmbBinaryArchive *> archives;
  if(!pipelineArchives(d.binaryArchives,archives,error)){delete p;return nil;}
  const NmbPipelineOptions creation={(uint64_t)options,archives.data(),archives.size()};

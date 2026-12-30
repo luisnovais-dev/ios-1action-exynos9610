@@ -33,6 +33,23 @@ pulados, sem dispositivo Metal) ficou para trás: o app já cria contexto GL e a
 `scenekit.gles2`, o Metal, SceneKit/SpriteKit e o restante não-GL seguem no trabalho de Metal ([METAL.md](METAL.md));
 GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT são o que resta de GL.
 
+### 2026-12-29 (noite): Metal em `metal=2`
+
+Com as imagens locais `fix2`/`fix3` (kernel `guard8`, driver com contagem de referências e mapeamento por faixa,
+frontend que aceita funções de `newLibraryWithSource:`):
+
+- **Visto no aparelho:** 0 `hakios-guard` e 0 `MESA: error: mmap`; SpringBoard, mediaserverd, backboardd e chronod
+  estáveis; a tela inicial aparece; o dispositivo "Mali-G72" é criado nos processos.
+- **Aba GPU:** 59 PASS, 10 FAIL, 5 CRASHED, 0 HUNG, 10 SKIP (84 testes, 108 s). `metal.device PASS`;
+  `metal.compute FAIL` (`foreign function` no `fix2`); `coreimage.software`/`default` FAIL (preto); os 5
+  `scenekit`/`spritekit` CRASHED estão marcados de execuções anteriores.
+- **Aba Metal (`fix3`):** 129 resultados de 137: 65 PASS, 59 FAIL, 4 SKIP, 1 CRASHED (`metal.mps`, marcado).
+  8 testes não reportaram porque o app foi morto por jetsam em `metal.mem.room` (footprint de 910 MB antes de
+  alocar 1,5 GB; no `fix2` passou com 413 MB). `metal.mps` cai com SIGABRT no MPSMatrix.
+- **Ainda não rodaram:** Pixels, Scene, Effects e Flutter. O resumo das linhas lidas no console está em
+  [2026-12-29-metal-check-resumo.log](logs/2026-12-29-metal-check-resumo.log) (log bruto perdido na limpeza do `/tmp`);
+  detalhes, limites e créditos em [METAL.md](METAL.md).
+
 ## Vídeo
 
 `AVPlayer` tocou o vídeo de teste de 640×360 em repetição, com o tempo avançando e `readyForDisplay 1`. **Passou.**
@@ -58,10 +75,12 @@ GLKit, sharegroup, FBO de ES1, MSAA de ES2 e PVRTC/DXT são o que resta de GL.
 
 ## O que não foi rodado
 
-GPS, Motion, Effects, Pixels, Scene, Flutter e IR. Pixels, Scene e Effects dependem de Metal.
+GPS, Motion, Effects, Pixels, Scene, Flutter e IR. Pixels, Scene e Effects dependem de Metal. Na noite de
+2026-12-29 rodaram as abas GPU e Metal em `metal=2` (seção acima); as outras continuam por rodar.
 
 ## Próximos passos sugeridos
 
 1. GLKit (`renderbufferStorage:fromDrawable:`/`presentRenderbuffer:`), sharegroup, FBO de ES1 e MSAA de ES2.
-2. Metal, SceneKit/SpriteKit e o crash do `scenekit.gles2` ([METAL.md](METAL.md)).
+2. Metal: fechar `metal.mps` (SIGABRT) e `metal.mem.room` (jetsam), os recursos de shader/MSAA e os seletores
+   ausentes; depois Pixels, Scene, Effects e CoreImage ([METAL.md](METAL.md)).
 3. Sensores, áudio e vibração: imagens prontas ainda não testadas ([ROTEIRO.md](ROTEIRO.md)).

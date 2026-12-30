@@ -98,6 +98,7 @@ int drmSyncobjTransfer(int fd, uint32_t dst_handle, uint64_t dst_point, uint32_t
  */
 void *hakios_drm_map(int fd, uint32_t handle, uint64_t size);
 void hakios_drm_unmap(int fd, uint32_t handle, void *address);
+int hakios_drm_unmap_address(void *address, size_t length);
 
 /*
  * Not libdrm's either: what the memory of an IOSurface would be like as a buffer (the kernel's

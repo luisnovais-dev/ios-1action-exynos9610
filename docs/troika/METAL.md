@@ -1,8 +1,10 @@
 # Metal no troika: estado (2026-12-29)
 
-**Estado em 2026-12-29:** com `metal=1`, o `m2v_test` passa na Mali-G72 e a API Metal cria o dispositivo; com
-`metal=2`, o SpringBoard e o `mediaserverd` entram em ciclo com `OS_REASON_GUARD` (causa achada, ainda não
-corrigida; ver "Pilha pelo kernel" abaixo).
+**Estado em 2026-12-29 (noite):** a queda `OS_REASON_GUARD` com `metal=2` foi corrigida e vista no aparelho:
+SpringBoard, mediaserverd e os outros processos ficam estáveis, a tela inicial é desenhada e os aplicativos recebem o
+dispositivo "Mali-G72". O System Check roda as abas GPU e Metal; na aba Metal o `metal.mps` derrubou o app
+(SIGABRT no MPSMatrix) e o `metal.mem.room` foi morto por jetsam (footprint de 910 MB antes de alocar 1,5 GB).
+Resultados, limites e o que ainda falta estão abaixo. `metal=1` continua como antes.
 
 ## O caminho
 
@@ -16,7 +18,9 @@ no Galaxy S9+ pelo autor dela.
 `core/tools/mk-panvk.sh` compila o `libhakios.vk.dylib` para iOS: o PanVk do Mesa 25.0.7 (o mesmo que o
 `mk-mesa.sh` fixa) sobre o libdrm do HakiosMali (`core/tools/mesa/hakios-drm`), com o nó de render virtual e os
 sync objects do [`metal-wip`](../../metal-wip/README.md), que entram só nesta build (`HAKIOS_NATIVE_SYNC`). As
-mudanças no Mesa estão em `core/tools/mesa/panvk/`. **O driver acha a GPU; o `m2v_test` passou no aparelho**
+mudanças no Mesa estão em `core/tools/mesa/panvk/` e `core/tools/mesa/panfrost-darwin.patch`; o transporte IOKit e
+a contagem de referências estão em `core/tools/mesa/hakios-drm/hakios.drm.c`, `xf86drm.h` e
+`core/tools/mesa/panvk/hakios-native-posix.c`. **O driver acha a GPU; o `m2v_test` passou no aparelho**
 (rodadas de 2026-12-29 abaixo).
 
 Duas coisas que o driver faz aqui e o Mesa não faz:
@@ -171,3 +175,104 @@ compilado.**
 | `m2v-compile-deadline` | não | não; é pequeno de refazer |
 | `0012`, `0013`, `0019`, `0020`, `0027` a `0031`, `0033`, `0038`, `m2v-idle-memory`, `m2v-spare-command-pools` | não | memória e desempenho; não dependem da GPU em princípio (não conferido um a um) |
 | `0011`, `0017`, `0021`, `0024`, `0036`, `0037`, `90101`, `90110` | não | ajustados ao Turnip/Adreno |
+## Correção do guard e do PanVk (2026-12-29, noite)
+
+Três mudanças, compiladas e vistas no aparelho nas imagens locais `fix1`/`fix2`/`fix3`:
+
+1. **Contagem de referências no transporte IOKit** (`core/tools/mesa/hakios-drm/hakios.drm.c`): `hakios_drm_map` guarda
+   `{address, handle, length, references}`; mapear o mesmo BO outra vez incrementa a contagem e devolve o mesmo endereço;
+   `hakios_drm_unmap` e o novo `hakios_drm_unmap_address` só chamam `IOConnectUnmapMemory64` quando a última referência
+   cai. `core/tools/mesa/panvk/hakios-native-posix.c` manda o `munmap` dos endereços do driver por
+   `hakios_drm_unmap_address` (um endereço dentro do mapeamento conta como o mapeamento); o `munmap` comum fica para o resto.
+2. **Mapeamento por faixa** (`pan_kmod.h`, em `core/tools/mesa/panfrost-darwin.patch`): deixou de exigir `size == bo->size`;
+   mapeia o BO inteiro e devolve `base + bo_offset`. Sem isso os buffers de índice (tamanho não múltiplo de página)
+   recebiam `MAP_FAILED` e `host_ptr` inválido (`MESA: error: mmap`).
+3. **Funções de `newLibraryWithSource:` no frontend** (`metal-wip/frontend/NativeBridgeMetalFrontend.mm` e a cópia
+   `core/userland/src/metalvk/`): quando um `_MTLFunction` da Apple não é nosso, o frontend lê o `bitcodeData` (AIR do
+   módulo), abre uma `NmbLibrary` com `air=true`, cria o `NBFunction` correspondente e mantém a biblioteca em
+   `ownedLibrary` até a função ser libertada. Foi o que tirou as falhas `foreign function` de muitos testes. No mesmo
+   arquivo, `newFunctionWithName:` sem constantes usa `nmb_function_new_zero_constants` (para o `BlitKernel_Unorm` dos
+   shaders do AV1), e as views de textura ganharam `parentRelativeLevel`/`parentRelativeSlice`; `useHeap:`/`useHeaps:`
+   são aceites sem efeito e `globalTraceObjectID` devolve o ponteiro do encoder. **Estas últimas mudanças de frontend
+   foram feitas offline e ainda não foram testadas no aparelho.**
+
+## `metal=2` e System Check (2026-12-29, noite)
+
+Resumo das linhas lidas no console: [2026-12-29-metal-check-resumo.log](logs/2026-12-29-metal-check-resumo.log) (o log
+bruto ficou em `/tmp` e foi apagado pela limpeza do `/tmp` antes de ser copiado; o resumo não é uma transcrição).
+
+**`fix2`** (imagem `31e594b9…`; driver `86ebd738dbc8cded5106faa8ecc22a5ad6fc546f2b86b81d99be533f4b187e43`, frontend ainda
+sem `newLibraryWithSource`):
+
+- **Visto no aparelho:** 0 `hakios-guard` e 0 `MESA: error: mmap`; SpringBoard, mediaserverd, backboardd e chronod
+  estáveis; a tela inicial aparece e é desenhada; o dispositivo "Mali-G72" é criado nos processos.
+- **Aba GPU (`gpucheck`):** `done 59 pass, 10 fail, 5 crashed, 0 hung, 10 skipped (84 tests, 108.0 s)`.
+  `metal.device PASS` (Mali-G72); `metal.compute FAIL` (`the kernel does not build: foreign function`);
+  `coreimage.software` e `coreimage.default` FAIL (preto); `scenekit.gles2`, `scenekit.gles2.snapshot`, `spritekit.view`,
+  `spritekit.texture` e `scenekit.default` CRASHED (marcados de execuções anteriores).
+- **Aba Metal (`metalcheck`):** `run: 137 tests`. A primeira execução caiu em `metal.mps` com SIGABRT emergindo de
+  `MPSMatrix`; a execução seguinte marcou `metal.mps` e chegou a `metal.mem.room PASS` (3,18 s; footprint 413 MB antes).
+  Muitas falhas eram `foreign function` (shaders compilados a partir de fonte).
+
+**`fix3`** (imagem `8f6f11fa…`; driver `86ebd738…`; `HakiosMetal` `3b12f8ddbad196d5f28e739f4033c570c5459952c3ebcda64ebebd388dc0af04` com o
+frontend que aceita funções da Apple):
+
+- **Visto no aparelho:** 0 `hakios-guard` e 0 `MESA: error: mmap`; tela inicial desenhada; o app abriu e rodou a aba
+  Metal.
+- **Aba Metal:** `run: 137 tests` (`metal.gputime` marcado de execução anterior). 129 resultados reportados: **65 PASS,
+  59 FAIL, 4 SKIP, 1 CRASHED** (`metal.mps`, marcado de execução anterior); 8 não reportaram porque o processo foi
+  encerrado por jetsam em `metal.mem.room`.
+- **O que passou a andar:** `metal.triangle` deixou de falhar por `foreign function` (agora falha por função de vértice
+  nula; ver abaixo); `metal.engine` chegou ao draw indireto; `metal.features` só falhou em framebuffer fetch;
+  `metal.view.range` chegou às views; `metal.compute`/`metal.compute.unorm8` deixaram de dar `foreign function` e
+  passaram a falhar só por `Compile(NeedsInput(FunctionConstant { index: 0 }))` (a correção offline de constantes zero
+  ainda não foi testada).
+- **Falhas restantes, por classe:** seletores ausentes no frontend (draw indireto, `useHeap:`, `parentRelativeLevel`,
+  `newTextureViewWithPixelFormat:…swizzle:`, `setSamplerState:lodMinClamp:lodMaxClamp:atIndex:`, `setDepthClipMode:`,
+  `globalTraceObjectID`, `parallelRenderCommandEncoderWithDescriptor:` e outros); MSAA (`metal.msaa`, `msaa.*`,
+  `metal.stencil.*`, `metal.perf.*`) com pixels a zero/NaN; `metal.spritekit` e `metal.scenekit` com pixels errados;
+  `metal.event` (`MTLSharedEventListener -initWithDispatchQueue:` dá nil); `metal.compressed` (PVRTC não suportado pelo
+  PanVk); `metal.clip` (`ClipDistance`); `metal.simd2`/`metal.samplepos` (`UnknownIntrinsic`); `metal.maps.satellite`
+  (`FramebufferFetch`); `metal.mps` (SIGABRT).
+- **`metal.mem.room`:** não completou. Antes da alocação o app tinha **910 MB** de footprint (413 MB no `fix2`); logo
+  depois do `before`, o app e vários daemons foram encerrados por `OS_REASON_JETSAM`. Reduzir a memória acumulada antes
+  de 1,5 GB é pré-requisito para esse teste passar.
+- **K40-específico:** o System Check 1.11 (xiongnemo, MIT) foi escrito para o port do Redmi K40. `metal.triangle` usa
+  `vertexFunction = nil` e espera que o driver forneça um quad de ecrã inteiro (o comentário do `metal.m` diz que um
+  iPhone recusa); `metal.mem.room`, `metal.maps.satellite`, `metal.binary.archive*` e os gates de `metal.perf.*`
+  também citam correções/limites daquele port. É preciso separar esses casos dos recursos gerais de Metal.
+- **Ainda não rodaram:** abas Pixels, Scene, Effects e Flutter; Motion/GPS/sensores não são deste tópico. O CoreImage
+  por Metal (preto) continua em aberto.
+
+## Referências e créditos
+
+Trabalho reaproveitado, adaptado ou consultado para este tópico:
+
+- **[metal2vulkan](https://github.com/steelbrain/metal2vulkan)** (steelbrain; `720ef1ce9ae2a2068999a8675717418b9416283e`, licença
+  GPL-2.0-or-later OR LGPL-3.0-or-later): runtime Metal→Vulkan e tradutor AIR→SPIR-V; pin e patches em `metal-wip/` e
+  `core/tools/metal/`. É o caminho que faz a API Metal chegar ao Vulkan.
+- **[AdrenoMetal](https://github.com/UniXNU/AdrenoMetal)** (UniXNU, MIT; `ce5e19e33e05e1873d38d818e23cabfe0ac708c3`):
+  bridge C-ABI e frontend `NativeBridgeMetalFrontend.mm` originais; os notices estão em
+  `metal-wip/frontend/LICENSE.AdrenoMetal` e `core/tools/metal/bridge/LICENSE.AdrenoMetal`. Os patches de tradução de
+  `metal2vulkan` que vieram do trabalho com Adreno estão listados na seção anterior.
+- **`metal-wip/`** deste repositório (publicado por danstronics no commit `3a5b49c`): `metal2vulkan-wip.patch`, o
+  transporte nativo (`hakios-native-posix.c`, `hakios-native-sync.c`, `hakios-native-map.inc`), o frontend usado nos
+  testes e o rascunho de manutenção de cache no kernel; README e licenças em `metal-wip/README.md` e `metal-wip/licenses/`.
+- **HakiOS / Scion-Project** (oosexgang e contribuidores): `core/userland/src/metal_drv_test.m` e
+  `hakiosmetal_air.m` documentam o uso de `-[_MTLFunction bitcodeData]` e do AIR; `core/docs/air.md` e
+  `core/docs/metal-plan.md` descrevem o caminho. O helper de funções da Apple desta noite foi escrito aqui a partir
+  dessa API, não copiado.
+- **[System Check](https://github.com/xiongnemo/ios-system-check)** 1.11 (xiongnemo, MIT): app usado para medir (está no
+  volume de sistema local, não no repositório). O fonte `metal.m`/`README.md` foi baixado e consultado offline para
+  separar recursos gerais de Metal das peculiaridades do port do Redmi K40; nenhum código do app foi copiado para este
+  repositório. O [hakios-alioth](https://github.com/xiongnemo/hakios-alioth) e o `ios-alioth-devtools` são a origem dos
+  shaders/testes do app.
+- **Mesa/PanVk 25.0.7** (Mesa contributors, MIT): driver Vulkan; o libdrm de substituição do HakiosMali em
+  `core/tools/mesa/hakios-drm` e os patches em `core/tools/mesa/` são do fork HakiOS/Scion.
+- **Consultados sem reaproveitamento direto neste tópico:** [OneiOS](https://github.com/akshaynexus/OneiOS) (MIT; patches
+  de shader/funções em `userland/metal/` e referências a `metal2vulkan`), `asoft-hosted/metal` (MIT; série Turnip/Adreno),
+  `asoft-ios-android` (licenças em `licenses/`) e [Droid-VM/NativeMetal](https://github.com/Droid-VM/NativeMetal) /
+  [NativeAdreno](https://github.com/Droid-VM/NativeAdreno) (MIT/BSD-2-Clause-Patent). Eles foram levantados nos
+  repositórios irmãos como referência de arquitetura e de créditos; o caminho deste troika é Mali/PanVk, não Adreno.
+
+**Como montar as imagens de teste** (parte local, fora do git): `tools/mk-panvk.sh`; `tools/metal/test-ramdisk.sh`
