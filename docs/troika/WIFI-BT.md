@@ -876,8 +876,12 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   (`0x2005`/`0x2006`/`0x2008`/`0x200a`), não extended. Para o LE do AirDrop, o caminho é escutar com `bt_airdrop=2`
   (`0xfe29` → `0x200c`) e traduzir `0x2037`/`0x2039` para advertising legado (`0x2006`/`0x2008`/`0x200a`) em vez de
   sintetizar `0x2036`/`0x2035`.
-- **`bt11` (só compila):** imagem `xnu-troika-wifi-bt11.img` (SHA-256 `101b8a00…`), cmdline da bt7 +
-  `scsc=8 wifi=1 bt_airdrop=2`, para testar a escuta legada quando o AirDrop for ligado na UI.
+- **`bt11` (só compila):** imagem `xnu-troika-wifi-bt11.img` (SHA-256 `c6dd5ac4…`), cmdline da bt7 +
+  `scsc=8 wifi=1 bt_airdrop=2`. Em `bt_airdrop=2`, além do scan legado (`0xfe29` → `0x200c`), o bridge agora traduz
+  `0x2037`/`0x2039` para a cadeia legada `0x2006` (params, `ADV_NONCONN_IND`, 20–40 ms, 3 canais, endereço público) +
+  `0x2008` (dados até 31 bytes) + `0x200a` (enable/disable), com `0x2035`/`0x2036`/`0x2038`/`0x203c`/`0x203d`
+  respondidos localmente com status 0 e a resposta do `0x2037`/`0x2039` entregue só ao fim da cadeia. Ainda não testada
+  na UI; `bt_airdrop=1` continua no caminho extended do hyper.
 
 ## Teste da bt7 no aparelho (2026-12-30)
 
