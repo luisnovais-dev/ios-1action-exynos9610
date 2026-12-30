@@ -8,9 +8,13 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-30)
 
-Estudo de viabilidade feito por leitura (ver abaixo); nada implementado nem testado no aparelho. Depende de Wi-Fi e
-Bluetooth no iOS plenamente validados e de AWDL no SCSC S620: o firmware MX140 tem NAN, não há evidência de AWDL, e o
-driver SCSC oferece peças de baixo nível (action frames/monitor) que ainda precisam ser testadas.
+**Estado em 2026-12-30 02:46:** Wi-Fi (v29) e Bluetooth (bt7) validados no boot; o bridge SCSC ganhou os ganchos LE
+do AirDrop (bt8–bt11). A UI do AirDrop já foi aberta no aparelho (Ajustes → General → AirDrop), mas o modo "Todos"
+ainda não foi ativado: o teste de UI esbarrou no auto-lock de 30 s. A bt11 testou os hooks (`bt_airdrop=2`) no boot,
+porém sem AirDrop ligado; a bt12 (diagnóstico, ainda não testada) registra os comandos HCI de advertising/scan do host
+para saber se o iOS 16.5 usa o caminho legado (`0x2005`–`0x200a`) ou o estendido (`0x2035`–`0x2039`) quando
+"Everyone for 10 Minutes" for realmente selecionado. O estudo de viabilidade do AWDL está abaixo; nada de AWDL foi
+implementado nem testado.
 
 ## Ganchos encontrados (2026-12-29, leitura; nada testado)
 
@@ -101,9 +105,21 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   Parameters), `0x2008` (Set Advertising Data) e `0x200a` on/off deram **status 0** no MX140; extended continuou `0x0c`.
   Log em [../logs/2026-12-30-bluetooth-bt10-ios.log](../logs/2026-12-30-bluetooth-bt10-ios.log). **Caminho legado:**
   `bt_airdrop=2` para escuta (`0xfe29` → `0x200c`) e traduzir `0x2037`/`0x2039` para `0x2006`/`0x2008`/`0x200a` em vez
-  de sintetizar `0x2036`/`0x2035`. A imagem `xnu-troika-wifi-bt11.img` (SHA-256 `c6dd5ac4…`, só compila) já leva
-  `bt_airdrop=2` com essa tradução implementada (cadeia `0x2006`/`0x2008`/`0x200a` para `0x2037`/`0x2039`, até 31 bytes
-  de dados) para o primeiro teste de UI; falta ligar o AirDrop e conferir os comandos/dados reais do `bluetoothd`.
+  de sintetizar `0x2036`/`0x2035`. A imagem `xnu-troika-wifi-bt11.img` (SHA-256 `c6dd5ac4…`) foi compilada com
+  `bt_airdrop=2` e essa tradução (cadeia `0x2006`/`0x2008`/`0x200a` para `0x2037`/`0x2039`, até 31 bytes de dados) e
+  testada no boot em 2026-12-30 02:34–02:37 (hooks ativos, `return` sem panic), mas sem o AirDrop realmente ativado;
+  falta ligar o "Everyone" e conferir os comandos/dados reais do `bluetoothd`.
+- **UI e bt11 (2026-12-30 02:34–02:37):** o caminho de UI foi aberto por toques no console (Ajustes → General → AirDrop).
+  No iOS 16.5 as opções são `Receiving Off`, `Contacts Only` e `Everyone for 10 Minutes` (não há "Todos" permanente).
+  A tela foi capturada em Receiving Off; o toque seguinte em Everyone caiu na tela de bloqueio porque o aparelho bloqueia
+  após 30 s sem toque, então **"Todos" não foi ativado**. O log da bt11 (`bt_airdrop=2`) mostrou apenas o `sharingd`
+  abrindo sessões de scan LE (`com.apple.sharingd-central-92-39/40`, UUID `9AA4730F-B25C-4CC3-B821-C931559FC196`) com os
+  comandos legados `0x200b`/`0x200c`, um `0x2005` e tráfego vendor; **não houve `0x2035`–`0x2039`, `0x2041`/`0x2042` nem
+  `0xfe29`**. Logo, a tradução de advertising estendida ainda não foi exercitada por um AirDrop ativo. A bt12
+  (`xnu-troika-wifi-bt12.img`, SHA-256 `2c92d9a0…`, `bt_airdrop=2`) acrescenta `scsc-bt: HCI air <op> len …` para os
+  primeiros 400 comandos do host nas faixas `0x2005`–`0x200a`, `0x2035`–`0x2042` e `0xfe29`, com dump dos dados em
+  `0x2008`/`0x2037` (o trace genérico `iOS TX` para em 700 comandos). O roteiro automático agora toca "Everyone" logo
+  após abrir a tela, antes do auto-lock. A imagem é local e ainda não foi testada no aparelho.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
@@ -156,11 +172,13 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
 3. **`wifid`/`wifip2pd`:** entender o que falta para o `wifip2pd` abrir o user client da `awdl0` (interface com
    `IO80211InterfaceRole = "AirLink"`, `CARD_CAPABILITIES` bit 32); testar `sharingd` e o bloqueio do Wallet
    (`inject_wifid.c`) num volume sem rede salva.
-4. **Bluetooth LE / AirDrop:** em `hakios.scsc.c`, interceptar os vendor commands Apple **antes** da resposta local
-   genérica da bt7: `0xfe29` → LE Set Extended Scan Enable (`0x2042`) e o tratamento do advertising set/endereço
-   (`BT_Q_ADV_ADDR` do hyper, `0x2035`/`0x2036`); testar via HCI se o MX140/firmware aceita extended advertising e
-   scan estendido; revisar o descarte atual de eventos `0xff` se eventos Apple forem necessários. Anotar o resultado
-   (funciona/não funciona) na sessão.
+4. **Bluetooth LE / AirDrop:** selecionar **Everyone for 10 Minutes** na UI sem deixar o aparelho bloquear e, com a
+   bt12, ver no log `HCI air` se o `bluetoothd`/`sharingd` usa advertising legado (`0x2005`–`0x200a`) ou estendido
+   (`0x2035`–`0x2039`), qual endereço (público/aleatório) e quais dados (31 bytes) são anunciados. Se usar estendido,
+   validar a tradução legada e o encadeamento `0x2006`/`0x2008`/`0x200a` no MX140; se usar legado, confirmar que o
+   advertising do AirDrop aparece sem tradução e testar a descoberta com outro aparelho Apple. O scan do `sharingd` já
+   usa `0x200b`/`0x200c` (legado); revisar o descarte de eventos `0xff` e o `0xfe29` só se aparecerem no log. Anotar
+   o resultado (funciona/não funciona) na sessão.
 5. Só depois integrar os ganchos de AWDL/LE ao kernel e testar com dois iPhones/Mac; o objetivo é o modo "Todos",
    sem conta, certificado ou identidade Apple.
 
