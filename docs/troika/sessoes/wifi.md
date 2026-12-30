@@ -110,24 +110,30 @@ mais diagnóstico no serial — o loop do `wifi()` diz quando o `configd` tem o 
 (em vez de só “não tem serviço”), e o fallback informa se publicou no serviço do Setup ou no UUID semeado. Host:
 6 + 3 + 5 cenários PASS. Só compila; falta testar no aparelho.
 
-## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
+## Roteiro para o teste da v29 (imagem atual)
 
-1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
-2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar
-   `fastboot boot imagens-troika/xnu-troika-wifi-v20.img` (RAM; nunca `flash`).
-3. Depois do iOS subir: acordar/desbloquear; abrir Ajustes pela pasta **Utilities** da página 2 (o segundo ícone do
-   dock abriu o System Check neste teste) e entrar em Wi-Fi; tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
-   Para aparecer a rede de 5 GHz, desligar/religar o Wi-Fi na própria página (força varredura completa).
-4. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as saídas.
-5. Mandar `msgbuf` (despeja o buffer de `printf`/`IOLog` do kernel, com as linhas de `apple80211`, sem encerrar) e
-   repetir depois de tentar navegar; guardar o trecho. `wifi stat` mostra os contadores `SCSC c… q… ns… cfm… sl…`.
-6. Encerrar com `return` e guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para
-   `docs/troika/logs/`. Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
-7. Se o TX falhar na v20, repetir o mesmo com `imagens-troika/xnu-troika-wifi-v20-noht.img` (mesmo root, sem HT) e
-   comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`. Na v21, usar uma rede com **DNS diferente do gateway** e
-   conferir que o DNS publicado em `State`/`Setup` é o do DHCP (fallback pelo `PrimaryService`), não o gateway.
-8. Antes do `return`, capturar `msgbuf`; no encerramento, guardar o resumo `apple80211: in this run: ...` (mostra
-   quais pedidos foram recusados; a partir da v25 ele sai no stop normal, sem o panic do v24).
+1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`; um
+   único leitor da serial. Se outra sessão estiver usando a serial, não iniciar o teste.
+2. Abrir o leitor para `troika/wifi/v29-<data>/serial-raw.log` e dar
+   `fastboot boot imagens-troika/xnu-troika-wifi-v29.img` (RAM; nunca `flash`).
+3. Antes de tocar na tela, conferir no serial:
+   - `net_test: wifi-service: ...` — se o volume mantido tinha `Model N104AP`, deve mostrar `Model N104AP -> D22AP`;
+     se já estava atual, `unchanged`;
+   - `net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address` (o `configd` aceitou a
+     semente) ou, se não, `configd has no network service for en0`; no fallback,
+     `fallback publishes on the Setup service for en0` (esperado) ou `... seeded UUID ...`;
+   - `net_test: wifi: published AirPort <UUID> inet ... router ...: ok`, de preferência no UUID `5C10…`.
+4. Depois do iOS subir: acordar/desbloquear; abrir Ajustes pela pasta **Utilities** da página 2 (no teste da v24, toque
+   `148 464`; o segundo ícone do dock era o System Check) e entrar em Wi-Fi → info (i) da rede; conferir
+   IP/máscara/roteador preenchidos, `Configure Proxy` (não deve ficar “Manual”) e DNS. Conferir na lista as redes de
+   5 GHz sem desligar/religar o Wi‑Fi (a v26 preserva as redes de canais não varridos); se só aparecerem 2,4 GHz,
+   anotar e guardar o log `sta scan`.
+5. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as
+   saídas (em 2,4 GHz e, se possível, em 5 GHz).
+6. Antes do `return`, mandar `msgbuf`; encerrar com `return` e confirmar que o aparelho volta ao fastboot sem panic e
+   que o resumo `apple80211: in this run: ...` aparece no serial.
+7. Guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para `docs/troika/logs/`.
+   Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
 
 ## Atenção
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.
