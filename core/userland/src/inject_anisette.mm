@@ -78,11 +78,18 @@ say(const char *format, ...)
  * real one (it is not the pattern Apple's serials use) -- never a real device's identity.
  */
 namespace {
-constexpr const char *kModel = "Mac14,2";
-constexpr const char *kOSVersion = "14.6";
-constexpr const char *kOSBuild = "23G80";
-constexpr const char *kSerialNumber = "SYNTH0000001"; // synthetic, 12 alnum: plausible serial shape
-constexpr const char *kClientInfo = "<Mac14,2> <macOS;14.6;23G80> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+/* Apple GSA policy (Dec 2026) wants an up-to-date Mac OS X identity; this is the same one the
+ * reference anisetted (OneiOS/AppleAuthStore) provisions with: "<MacBookPro13,3> <Mac OS X;26.6;25F84>
+ * <com.apple.AuthKit/1 (com.apple.akd/1.0)>", User-Agent "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0",
+ * X-Apple-Client-App-Name "Setup", and X-Apple-I-SRL-NO "0" when there is no real serial.
+ * (fairplay-40; see docs/troika/FAIRPLAY-APPSTORE.md.) */
+constexpr const char *kModel = "MacBookPro13,3";
+constexpr const char *kOSVersion = "26.6";
+constexpr const char *kOSBuild = "25F84";
+constexpr const char *kSerialNumber = "0";
+constexpr const char *kClientInfo = "<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+constexpr const char *kUserAgent = "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0";
+constexpr const char *kAppName = "Setup";
 constexpr const char *kStateDirectory = "/private/var/hakios-anisette";
 
 NSString *
@@ -228,9 +235,9 @@ device_headers(void)
 	formatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";
 	formatter.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
 	return @{
-		@"User-Agent" : @"akd/1.0",
+		@"User-Agent" : @(kUserAgent),
 		@"Content-Type" : @"application/x-www-form-urlencoded",
-		@"X-Apple-Client-App-Name" : @"akd",
+		@"X-Apple-Client-App-Name" : @(kAppName),
 		@"X-Mme-Device-Id" : persistent_device_id(),
 		@"X-Apple-I-MD-LU" : local_user_hash(),
 		@"X-MMe-Client-Info" : clientInfo,
@@ -690,8 +697,8 @@ align_auth_request(id request, const char *hook)
 	set_request_header(mrequest, local_user_hash(), @"X-Apple-I-MD-LU");
 	set_request_header(mrequest, @(kClientInfo), @"X-MMe-Client-Info");
 	set_request_header(mrequest, @(kSerialNumber), @"X-Apple-I-SRL-NO");
-	set_request_header(mrequest, @"akd/1.0", @"User-Agent");
-	set_request_header(mrequest, @"akd", @"X-Apple-Client-App-Name");
+	/* User-Agent and X-Apple-Client-App-Name are left as AuthKit set them (the reference hooks do not
+	 * touch them either). */
 	set_request_header(mrequest, persistent_device_id(), @"X-Apple-I-Provisioning-Device-Id");
 	static int logged = 0;
 	if (logged++ < 40) {

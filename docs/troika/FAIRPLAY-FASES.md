@@ -125,7 +125,12 @@ inventado e a rejeição esperada). O login real **não foi implementado**; os h
 seguem como trabalho de aparelho/porta.
 
 **Status honesto:** **provado no host** só que o módulo ADI e a criptografia ligam e executam a validação;
-**relato de terceiros** para login nas outras gerações; **não provado no troika**. P3 **não está concluído**.
+**relato de terceiros** para login nas outras gerações; **não provado no troika**. P3 **não está concluído**. Atualização 2026-12-30 (fairplay-18..40): o login chegou ao SRP `o=init` do `akd` (provisionamento Anisette
+próprio aceito, identidade/MD/`cpd` alinhados ao provisionamento — regra do GSA confirmada nas referências), e o GSA
+sempre responde `Status ec=-80044` ("This action cannot be completed at this time.", `AKAuthenticationError -7018`) no
+`o=init`, com conta real (`fairplay-22`) e fictícia (`fairplay-34..40`), App Store ou Settings; sem anisette o edge devolve
+503. A provisão nativa do `akd` retorna `AKAnisetteError -8008`. Resta uma tentativa com a conta real na configuração
+atual; a hipótese de atestação (BAA) não é testável no AuthKit 16.5, que não tem essas classes.
 
 ## P4 — Autorização importada do M1
 

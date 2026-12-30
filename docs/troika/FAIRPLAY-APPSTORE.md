@@ -1401,3 +1401,37 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   `cpd`, serial sintético de 21 ou 12 chars, conta real (22) ou fictícia, App Store ou Settings. A provisão nativa do `akd`
   falha (`AKAnisetteError -8008`). Sem anisette no SRP o edge responde 503. O bloqueio restante é a recusa do GSA —
   provavelmente ligada a atestação/máquina real (não ao nosso request).
+
+
+### fairplay-40 (2026-12-30 05:16–05:20): identidade "Mac OS X 26.6" das referências — mesmo `-80044`
+
+- **Regra achada nas referências** (`AppleAuthStore/compat/AppleAuthStoreCompat.mm`, comentário do gancho do
+  `AIASSession`): *"Apple GSA enforces that both HTTP headers (X-MMe-Client-Info, X-Mme-Device-Id) and
+  Request.cpd match the ADI provisioning identity from redwood_anisetted (otherwise returning ec=-22410 or
+  ec=-80044)"*. No nosso código os headers, o `cpd` e o provisionamento (`device_headers()`/`persistent_device_id()`/
+  `local_user_hash()`) já usam a mesma identidade desde a `fairplay-34`.
+- **Identidade de política (Dez/2026)**: o anisetted de referência (OneiOS `oneios_anisetted.mm` /
+  AppleAuthStore `unixnu_anisetted.mm`, ambos com login funcionando em iOS 27.3 em 2026-12-26) provisiona com
+  `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`,
+  `User-Agent: akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0`, `X-Apple-Client-App-Name: Setup`, `X-Apple-I-SRL-NO: 0`
+  ("Provisions with Mac OS X 26.6 identity (required by Apple GSA policy)"), e os ganchos deles **não**
+  sobrescrevem `User-Agent`/`X-Apple-Client-App-Name` nos requests de sign-in (só identidade/MD).
+- **fairplay-40** (`d31153aa…`): `kModel/kOSVersion/kOSBuild/kSerialNumber/kClientInfo` trocados para esses valores,
+  `device_headers()` com o UA/app novos, e `align_auth_request` deixou de reescrever `User-Agent` e
+  `X-Apple-Client-App-Name`. Boot 05:16; provisionamento novo aceito (`provisioning: done, routing info 67437824`
+  em `akd`/`AppStore`/`amsaccountsd`); login `test@example.com`/`testpass` pelo Settings → SRP `o=init` com `cpd`
+  do AuthKit (MD/MD-M/RINFO) + identidade alinhada, `HTTP 200`, `Response=[Status,ptxid]`,
+  `Status ec=-80044 hsc=500 em="This action cannot be completed at this time."` — idêntico. Hipótese da
+  identidade desatualizada refutada.
+- **Contexto público (Dez/2026)**: o `-80045` (mesma mensagem) da SideStore (`SideStore#1709`, `#1675`, discussão
+  `#1666`) é tratado como "Authentication/client flow or Apple-side restriction"; os relatos que funcionam trocam
+  o anisette (servidor remoto / "reset adi.pb"), o que não temos como replicar sem anisette alheia. O OneiOS
+  (iOS 27.3) passa porque tem também a **exceção de BAA/atestacão** (`AKBAAAttestationData` montado do MID/OTP,
+  `_shouldExcludeBAAForProcessName:requestHostName:completion:` → YES, `_isProcessExemptedFromVMBAA` → YES,
+  `AKDevice isStrongDeviceIdentitySupported` → NO) — classes que o AuthKit 16.5 **não tem**
+  (`ak_addAttestationDataHeaders` not found nos 7 alvos); no 16.5 o caminho SRP não envia BAA algum.
+- **Leitura**: com identidade/MD/`cpd` coerentes (e batendo com o provisionamento), o GSA recusa o `o=init` antes
+  de devolver `i/s/B`; o `-80044` é recusa de política do lado do servidor para este cliente/ambiente (não é
+  mais `-80009`, não é o `cpd`, não é o serial, não é o LU, não é a identidade). O que falta testar é a **conta
+  real** na configuração atual (a última tentativa real foi na `fairplay-22`, antes dos fixes da 34+); o pedido
+  fica registrado para quando o mantenedor puder digitar no aparelho.
