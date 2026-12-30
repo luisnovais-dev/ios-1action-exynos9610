@@ -47,7 +47,20 @@ Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que
 
 ## Próximos passos
 
-Começar por um estudo de viabilidade por leitura (firmware, driver do fabricante, o que o `sharingd` exige), antes de qualquer código. Registrar o "não dá" com o motivo também serve.
+1. **Estudo de viabilidade AWDL no MX140:** ler `mlme_nan.c`/firmware sobre NAN, action frames e agendamento de
+   janelas; comparar com `drivers/board/awdl*.c`/`awdl_core.c` do hyper; medir se um rádio só comporta Wi-Fi + AWDL
+   por divisão de tempo (no hyper, o AWDL funciona com o Wi-Fi em 2,4 GHz, `nw_pk_5ghz=0`). Se não der, registrar o
+   "não dá" com o motivo.
+2. **`wifid`/`wifip2pd`:** entender o que falta para o `wifip2pd` abrir o user client da `awdl0` (interface com
+   `IO80211InterfaceRole = "AirLink"`, `CARD_CAPABILITIES` bit 32); testar `sharingd` e o bloqueio do Wallet
+   (`inject_wifid.c`) num volume sem rede salva.
+3. **Bluetooth LE / AirDrop:** em `hakios.scsc.c`, interceptar os vendor commands Apple **antes** da resposta local
+   genérica da bt7: `0xfe29` → LE Set Extended Scan Enable (`0x2042`) e o tratamento do advertising set/endereço
+   (`BT_Q_ADV_ADDR` do hyper, `0x2035`/`0x2036`); testar via HCI se o MX140/firmware aceita extended advertising e
+   scan estendido; revisar o descarte atual de eventos `0xff` se eventos Apple forem necessários. Anotar o resultado
+   (funciona/não funciona) na sessão.
+4. Só depois integrar os ganchos de AWDL/LE ao kernel e testar com dois iPhones/Mac; o objetivo é o modo "Todos",
+   sem conta, certificado ou identidade Apple.
 
 ## Atenção
 
