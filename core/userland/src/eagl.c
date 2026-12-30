@@ -269,6 +269,16 @@ struct drawable {
 };
 
 struct eagl {
+	/*
+	 * The 0x20 bytes Apple's EAGLContext keeps in front of the function table it hands out
+	 * (-getMacroContextPrivate returns table, i.e. _private + 0x20). OpenGLES.framework's own
+	 * gl* entry points, which GLKit and SceneKit call directly rather than through our
+	 * interposed table, read them from the thread's slot set by +[EAGLContext setCurrentContext:]
+	 * from ctx->_private. [0] is the object +currentContext returns, and bit 0 of byte [0x18]
+	 * keeps Apple's setCurrentContext: from retaining or releasing the context. The table must
+	 * directly follow: [0x20] is table[0].
+	 */
+	void *head[4];
 	void *table[SLOTS];             /* [0] is the context itself: what every entry gets as its first argument */
 	id object;                      /* the EAGLContext */
 	struct hakios_gl *gl;
@@ -4405,6 +4415,26 @@ my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
 	current = e;
 	e->object = self;
 	e->api = api;
+	/*
+	 * OpenGLES.framework's gl* stubs (what GLKit and SceneKit call; an application's calls are
+	 * interposed by glapp and go through hakios_gl_current_table() instead) dispatch through
+	 * the current context's _private: the first argument is [private + 0x20] and the function
+	 * is [private + 0x20 + offset]. That is table[0] and table[offset / 8] once _private points
+	 * at the head of this structure. Apple's +[EAGLContext setCurrentContext:] stores
+	 * ctx->_private in the thread's slot; without it every stub is a no-op (GLKit's
+	 * glGenRenderbuffers leaves 0, SceneKit dereferences what it did not get).
+	 */
+	e->head[0] = (void *)self;
+	e->head[3] = (void *)1;
+	{
+		Ivar ivar = class_getInstanceVariable(objc_getClass("EAGLContext"), "_private");
+
+		if (ivar != NULL) {
+			*(void **)((char *)self + ivar_getOffset(ivar)) = (void *)e;
+		} else {
+			say("hakios-gl: EAGLContext has no _private ivar: GLKit/SceneKit will not dispatch\n");
+		}
+	}
 	e->table[0] = e;
 	eagl_fill_table(e->table);
 	pthread_mutex_lock(&contexts_lock);
@@ -5081,6 +5111,14 @@ my_dealloc(id self, SEL selector)
 		}
 		pthread_mutex_unlock(&contexts_lock);
 		if (current == e) {
+			/*
+			 * Clear the slot +[EAGLContext setCurrentContext:] wrote before the memory of e
+			 * (which its _private pointed at) is freed: Apple's gl stubs read it on every call.
+			 */
+			if (library_setCurrentContext != NULL) {
+				library_setCurrentContext((id)objc_getClass("EAGLContext"), sel_registerName("setCurrentContext:"),
+				    nil);
+			}
 			current = NULL;              /* (the Mesa context is left as it is; see above) */
 		}
 		hakios_gl_destroy(e->gl);
