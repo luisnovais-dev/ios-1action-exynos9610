@@ -1562,3 +1562,33 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - **Settings** (`fairplay-43`): mesmo `Status ec=-1` com `icloud`/`capp=Preferences`/`at=2`. Ou seja, o
   `-80044` não volta em nenhum dos dois contextos; o que separa a resposta IDMS de um login que segue é a
   conta real.
+
+
+## Estado em 2026-12-30 06:05 e como retomar
+
+- **P0 (catálogo anônimo)**: provado no aparelho (~~fairplay-16~~ em diante; 22–37 assinaturas Mescal por boot,
+  ~~Today~~ com cards). **P1** (não travar): provado no aparelho na ~~fairplay-41~~ (reverse push desligado,
+  remote signing NO, catálogo carrega). **P2** (identidade/GUID): ok no host e no aparelho.
+- **P3 (login)**: o request SRP do ~~akd~~ agora sai **coerente** (identidade única
+  ~~52454457-4F4F-4400-8000-000000000001~~, MD/MD-M/RINFO do nosso provedor, headers = ~~cpd~~ = provisionamento) e
+  o GSA aceita, indo ao IDMS: para conta fictícia responde ~~ec=-1 "Error while SRP initial authentication :
+  Unexpected response from IDMS Server"~~ (igual ao cliente de referência ~~apple-auth~~ no host). **Falta a
+  tentativa com conta Apple real** (o último teste real foi na ~~fairplay-22~~, antes da correção).
+- **Roteiro do teste real**: bootar a imagem mais recente com o ~~rc.jobs~~ atual (a App Store abre sozinha ~60 s
+  após o boot e o auto-tap tenta carregar o catálogo; se der 429 da Apple, usar Settings: ~~button home~~ →
+  engrenagem ≈(593,921) → "Sign in to your iPhone" ≈(500,211)); digitar o Apple ID/senha; o log em
+  ~~troika/fp-*/serial-raw.log~~ mostra ~~SRP op=init~~/~~o=complete~~/~~Status~~ (o ~~u~~ sai mascarado:
+  ~~<redacted N chars>~~). Depois do ~~init~~ esperar ~~i/s/B~~, ~~o=complete~~ com ~~M1~~, ~~M2~~/~~spd~~ e então o
+  2FA do AuthKit (o código vai para os dispositivos confiáveis da conta).
+- **P4**: motor FairPlay offline + ~~fpdec~~ provados no host e no aparelho com vetores sintéticos (~~fairplay-2/5~~);
+  desenho do encaixe no 16.5 documentado (acima) e hooks de diagnóstico pass-through instalados no ~~appstored~~ na
+  ~~fairplay-46~~ (~~AppInstallDownloadTask main~~/~~AppInstallInstallTask main~~; não exercitados sem download).
+  Falta o rewrite para o IPA decriptado (~~fpdec~~) e a decisão sobre o ~~installd~~; o primeiro download real depende
+  do P3.
+- **P5/P6**: não iniciados (push precisa de identidade APNs — P12 do dono/"emprestado"; iCloud depende de login e
+  de NAC/AAAbsinthe; estado honesto: "iCloud loga, não sincroniza" em terceiros).
+- **Imagens**: as mais recentes são ~~xnu-troika-fairplay-45~~ (~~b8222944…~~) e ~~46~~ (~~4c6d0f02…~~, base atual,
+  com os hooks P4); imagens antigas foram removidas para economizar disco (os hashes ficam nos logs/docs).
+- **Ferramentas voláteis** em ~~/private/tmp~~: ~~fpcap.py~~ (captura robusta), ~~mkfpimg_al.py~~ (imagem com
+  ~~autolock=600~~), ~~fairplay-root/~~ (árvore do rootfs), ~~fp-build/~~ (dylibs), ~~gsa-probe/~~ não (o probe agora
+  é ~~core/tools/gsa-srp-probe.sh~~).
