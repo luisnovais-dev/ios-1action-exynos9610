@@ -840,3 +840,28 @@ sem o caminho de dados do Wi-Fi funcionando (hoje parado no TX 802.11) a App Sto
 nem chega ao `amp-api`; e o `fairplayd.H2` continua saindo com `exit(0)` (os ganchos de loja cobrem
 o tipo de dispositivo e a conta local, não os XPC do `fairplayd`). A barreira de P1 (não bloquear
 esperando signer) segue exigindo o signer/fail-fast definido na investigação.
+
+## P2: identidade persistente servida nos seletores de dispositivo (2026-12-29, noite)
+
+Os três seletores abaixo, conferidos no cache 16.5 (20F66) por string (`deviceGUID`,
+`uniqueDeviceId`, `uniqueDeviceIdentifier` aparecem nos shards 01/05/09/21/31/33/37/39), são agora
+substituídos por `inject_store.c` em `appstored` e `AppStore`, lendo **o mesmo** `store_guid` de 12
+hex que `core/tools/store-identity.py` grava em `identity.json` (`<state>/identity.json`; no aparelho,
+o arquivo fica em `/private/var/hakios-store/identity.json`; para o teste de host a variável
+`HAKIOS_STORE_IDENTITY` aponta outro caminho). Todos os três devolvem o mesmo valor em todos os
+processos; se o arquivo não existe, o comportamento original da Apple é preservado (não é inventada
+identidade). O GUID nunca é impresso inteiro nos logs (só a mensagem de que foi respondido).
+
+**Racional (leitura de terceiros):** a lição do PR #13 do AppleAuthStore (JeremyGeeker, 2026-12-29,
+iPadOS 27) foi que alinhar `AMSDevice.deviceGUID`/`uniqueDeviceId`/`SSDevice.uniqueDeviceIdentifier`
+ao `store_guid` de 12 hex destravou `buyProduct` (HTTP 500 → 200). Para o troika, isto é pré-requisito
+de P3 (login) e fecha a costura de P2; **não foi provado em aparelho** (o arquivo não está criado no
+`/var` do troika ainda; a criação no boot/`store-identity.py` é passo de aparelho).
+
+**Teste de host:** `sh core/tools/inject-store-test.sh` cobre os três seletores e os oito anteriores:
+| cenário | resultado |
+|---|---|
+| sem `HAKIOS_STORE_IDENTITY` (arquivo ausente) | `appstored: ok`, `AppStore: ok`, `other: ok` (comportamento original preservado) |
+| com `HAKIOS_STORE_IDENTITY` apontando um `identity.json` sintético (12 hex) | `appstored: ok`, `AppStore: ok`, `other: ok` (GUID consistente nos três seletores) |
+
+**Só compilação:** `inject_store.c` compila para `arm64-apple-ios16.5` (`store.dylib` de ~69 KB).

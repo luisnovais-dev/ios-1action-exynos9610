@@ -43,6 +43,17 @@
 - (id)cachedStorefront { return nil; }
 @end
 
+@interface AMSDevice : NSObject @end
+@implementation AMSDevice
++ (id)deviceGUID { return @"their-guid"; }
++ (id)uniqueDeviceId { return @"their-unique-id"; }
+@end
+
+@interface SSDevice : NSObject @end
+@implementation SSDevice
+- (id)uniqueDeviceIdentifier { return @"their-ss-guid"; }
+@end
+
 int main(void) {
 	@autoreleasepool {
 		BOOL in = [@[@"appstored", @"AppStore"] containsObject:NSProcessInfo.processInfo.processName];
@@ -60,11 +71,23 @@ int main(void) {
 		id accountMedia = [[ACAccountStore new] _ams_localiTunesAccountForAccountMediaType:@"apps3"
 		                                                            updateStorefront:YES];
 		id updated = [[ACAccountStore new] _updateStorefrontInLocalAccount:a];
+		id devGuid = [AMSDevice deviceGUID];
+		id uniqId = [AMSDevice uniqueDeviceId];
+		id ssGuid = [[SSDevice new] uniqueDeviceIdentifier];
+		const char *env = getenv("HAKIOS_STORE_IDENTITY");
+		BOOL identityOk;
+		if (in && env != NULL && env[0] != 0) {
+			identityOk = [devGuid isEqual:@"1435032a8b1c"] && [uniqId isEqual:@"1435032a8b1c"] &&
+			    [ssGuid isEqual:@"1435032a8b1c"];
+		} else {
+			identityOk = [devGuid isEqual:@"their-guid"] && [uniqId isEqual:@"their-unique-id"] &&
+			    [ssGuid isEqual:@"their-ss-guid"];
+		}
 		BOOL ok = in ? [type isEqual:@"REDWOOD-INJECTED-NOT-A-FAIRPLAY-DEVICE"] && [none isEqual:@"143503-2,8"] &&
 		    [has isEqual:@"143441-1,29"] && [mediaNone isEqual:@"143503-2,8"] && [mediaHas isEqual:@"143441-1,29"] &&
 		    [bagActive isEqual:@"143503-2,8"] && [bagFixed isEqual:@"143503-2,8"] && [cached isEqual:@"143503-2,8"] &&
-		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]]
-		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] &&
+		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk
+		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk &&
 		      bagActive == nil && [account isEqual:@"updated"];
 		printf("%s: %s\n", NSProcessInfo.processInfo.processName.UTF8String, ok ? "ok" : "FAILED");
 		return !ok;

@@ -15,6 +15,9 @@
  *                                                        the local account, forcing updateStorefront=NO
  *   -[ACAccountStore _updateStorefrontInLocalAccount:]    the AMSBinaryPromise the wait is on, answered
  *                                                        immediately when AMSBinaryPromise is there
+ *   +[AMSDevice deviceGUID] / +[AMSDevice uniqueDeviceId] / -[SSDevice uniqueDeviceIdentifier]
+ *                                                        the persistent 12-hex store GUID from the
+ *                                                        identity file (same value in every process)
  *
  * The extra selectors above (2026-12-29) were confirmed present in this fork's own iOS 16.5
  * (20F66) dyld shared cache strings; the facts of where AMS waits came from reading
@@ -40,10 +43,58 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <ctype.h>
 
 #define DEVICE_TYPE CFSTR("REDWOOD-INJECTED-NOT-A-FAIRPLAY-DEVICE")
 #define STOREFRONT  CFSTR("143503-2,8")          /* Brazil: the country of the Apple ID used */
 #define SAID_CALLS  3
+/* The persistent synthetic identity written by store-identity.py (their choice of STATE_DIR; env
+ * override exists for the host test only). Never a real device's identifier; only the 12-hex GUID
+ * is read here, and it is never printed whole. */
+#define IDENTITY_FILE "/private/var/hakios-store/identity.json"
+
+static char identity_guid[13];
+static int identity_loaded;
+
+static const char *
+store_guid(void)
+{
+	char path[256];
+	const char *env = getenv("HAKIOS_STORE_IDENTITY");
+	FILE *f;
+	char buf[2048];
+	size_t n;
+
+	if (identity_loaded) {
+		return identity_guid[0] != 0 ? identity_guid : NULL;
+	}
+	identity_loaded = 1;
+	snprintf(path, sizeof(path), "%s", env != NULL && env[0] != 0 ? env : IDENTITY_FILE);
+	f = fopen(path, "r");
+	if (f == NULL) {
+		return NULL;
+	}
+	n = fread(buf, 1, sizeof(buf) - 1, f);
+	fclose(f);
+	buf[n] = 0;
+	const char *key = strstr(buf, "\"store_guid\"");
+	if (key == NULL) {
+		return NULL;
+	}
+	key = strchr(key + 12, '"');
+	if (key == NULL) {
+		return NULL;
+	}
+	key++;
+	for (int i = 0; i < 12; i++) {
+		if (!isxdigit((unsigned char)key[i])) {
+			return NULL;
+		}
+		identity_guid[i] = key[i];
+	}
+	identity_guid[12] = 0;
+	return identity_guid;
+}
 
 static int console = -1;
 static const char *who = "?";
@@ -72,6 +123,48 @@ static id (*their_cached_storefront)(id, SEL);
 static id (*their_local_account)(id, SEL, uintptr_t);
 static id (*their_local_account_media)(id, SEL, id, uintptr_t);
 static id (*their_update_storefront)(id, SEL, id);
+static id (*their_device_guid)(id, SEL);
+static id (*their_unique_device_id)(id, SEL);
+static id (*their_unique_device_identifier)(id, SEL);
+
+static id
+our_device_guid(id self, SEL cmd)
+{
+	static atomic_int calls;
+	const char *guid = store_guid();
+	id theirs = guid == NULL && their_device_guid != NULL ? their_device_guid(self, cmd) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("device GUID asked: %s", guid != NULL ? "answered with the persistent store GUID" : "no identity file, left to the system");
+	}
+	return guid != NULL ? ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), guid) : theirs;
+}
+
+static id
+our_unique_device_id(id self, SEL cmd)
+{
+	static atomic_int calls;
+	const char *guid = store_guid();
+	id theirs = guid == NULL && their_unique_device_id != NULL ? their_unique_device_id(self, cmd) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("unique device id asked: %s", guid != NULL ? "answered with the persistent store GUID" : "no identity file, left to the system");
+	}
+	return guid != NULL ? ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), guid) : theirs;
+}
+
+static id
+our_unique_device_identifier(id self, SEL cmd)
+{
+	static atomic_int calls;
+	const char *guid = store_guid();
+	id theirs = guid == NULL && their_unique_device_identifier != NULL ? their_unique_device_identifier(self, cmd) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("unique device identifier asked: %s", guid != NULL ? "answered with the persistent store GUID" : "no identity file, left to the system");
+	}
+	return guid != NULL ? ((id (*)(id, SEL, const char *))objc_msgSend)((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), guid) : theirs;
+}
 
 static id
 our_device_type(__unused id self, __unused SEL cmd)
@@ -218,6 +311,9 @@ static struct replacement {
 	{ "ACAccountStore", "_ams_localiTunesAccountForAccountMediaType:updateStorefront:", (IMP)our_local_account_media,
 	    &their_local_account_media, false },
 	{ "ACAccountStore", "_updateStorefrontInLocalAccount:", (IMP)our_update_storefront, &their_update_storefront, false },
+	{ "AMSDevice", "deviceGUID", (IMP)our_device_guid, &their_device_guid, false },
+	{ "AMSDevice", "uniqueDeviceId", (IMP)our_unique_device_id, &their_unique_device_id, false },
+	{ "SSDevice", "uniqueDeviceIdentifier", (IMP)our_unique_device_identifier, &their_unique_device_identifier, false },
 };
 
 /* Called again for every image: the classes and their categories arrive with their frameworks. */
