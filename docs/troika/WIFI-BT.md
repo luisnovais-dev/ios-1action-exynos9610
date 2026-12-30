@@ -469,6 +469,19 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Imagem local `xnu-troika-wifi-v28.img` (SHA-256 `8f3125ce…`), root `root-wifi-v13.apfs` (`net_test` novo + semente
   `Model D22AP` + `__VERSION__`), kernel da v26, boot-args da v24. Só compila; falta testar no aparelho.
 
+### v29 (depois da v28; só compila)
+
+- **Diagnóstico no `net_test`:** no loop do `wifi()`, distinguir “o `configd` tem o serviço Setup de en0, mas ainda
+  sem IPv4” (`net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address`) de “não tem
+  serviço nenhum”; no fallback, `wifi_setup_en0_service()` informa se publicou no serviço do Setup (`fallback
+  publishes on the Setup service for en0`) ou no UUID semeado (`no Setup service for en0 in configd`). Assim o
+  próximo teste confirma no serial se a v28 (Model `D22AP` + `__VERSION__`) fez o `configd` aceitar a semente, sem
+  depender só da captura dos Ajustes.
+- Host: após os logs extras, `wifi_setup_test` (6), `wifi_publish_test` (3) e `wifi_service_test` (5) seguem PASS.
+- Imagem local `xnu-troika-wifi-v29.img` (SHA-256 `d5c41001…`), root `root-wifi-v14.apfs` (`net_test` com os
+  diagnósticos), kernel da v26 (bt4/bt5 não usados com `scsc=6`), boot-args da v24. Só compila; falta testar no
+  aparelho.
+
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.

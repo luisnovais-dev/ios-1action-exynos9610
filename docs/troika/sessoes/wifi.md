@@ -105,6 +105,11 @@ configuração padrão — daí o serviço semeado `5C10…` não aparecer no dy
 serviço) e o root local já tem `Model D22AP` + `__VERSION__`; `wifi_service_test` PASS em 5 cenários. Só compila; falta
 testar no aparelho.
 
+Preparada a **v29** (`xnu-troika-wifi-v29.img`, SHA-256 `d5c41001…`, `root-wifi-v14.apfs`): mesmas correções da v28
+mais diagnóstico no serial — o loop do `wifi()` diz quando o `configd` tem o serviço Setup de en0 mas ainda sem IPv4
+(em vez de só “não tem serviço”), e o fallback informa se publicou no serviço do Setup ou no UUID semeado. Host:
+6 + 3 + 5 cenários PASS. Só compila; falta testar no aparelho.
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
