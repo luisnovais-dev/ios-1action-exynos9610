@@ -91,6 +91,14 @@ stack LE; `0x2024`/`0x2031`/`0x2074`/`0x207d` respondidos localmente).
   (SHA-256 `5c46e0b2…`, normal), `bt7-noscan.img` (`fdab066a…`), `bt7-btonly.img` (`6e417d37…`) e
   `bt7-scan60-btonly.img` (`35c5fa78…`), com `root-wifi-v8-bt3.apfs`. bt6 fica como controle sem a lista QCA.
 
+### Tentativa de teste da bt7 (2026-12-30 00:10:09; sem conclusão)
+
+- O kernel da bt7 subiu (`hakios_kver ... g678c51a0-dirty`), o `bt_ble_probe` passou (`HCI 0x200b`/`0x200c` status 0), o
+  `scsc-bt: START_CFM` e o `iOS H4 command/event/ACL transport published` apareceram; `bluetoothd` (pid 172) e
+  `BlueTool` (pid 174, com `libhakios.bluetool`) iniciaram e o `bluetoothd` leu `local-mac-address`.
+- A serial foi disputada com outra sessão (dois leitores ao mesmo tempo), então a conexão H4 e as linhas
+  `local HCI`/`0x204a` não foram capturadas de forma confiável; **nada concluído** sobre `0x204a`/`0x200b`.
+
 ### Roteiro quando o aparelho estiver livre
 
 1. Conferir `fastboot devices`/slot e que nenhum processo lê `/dev/cu.usbmodem*`; um único leitor de serial.
