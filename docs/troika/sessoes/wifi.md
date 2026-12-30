@@ -137,6 +137,11 @@ mais diagnóstico no serial — o loop do `wifi()` diz quando o `configd` tem o 
 
 ## Atenção
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.
+Um só leitor da serial: em 2026-12-30, dois leitores (duas sessões) dividiram os bytes de `serial-raw.log` e nenhum
+recebeu o log completo. Antes de iniciar, conferir `lsof /dev/cu.usbmodem*` vazio e nenhum outro script de teste ativo
+(`ps aux | grep -E "fastboot|usbmodem|serial|usb-shot|reader"`). O `fastboot boot` também pode ser disputado: subir a
+imagem apenas quando o aparelho estiver em fastboot sem leitor, iniciar o leitor só depois do `fastboot boot` retornar
+OKAY e encerrá-lo assim que o `return` terminar.
 
 ## Prompt para abrir a sessão
 

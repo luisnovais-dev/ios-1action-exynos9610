@@ -163,6 +163,10 @@ OnePlus Nord 2 (`frxncyyy/ios-denniz`), iOS 16.5 no popsicle e `superboyyy/hakio
 ## Atenção
 
 Divide o branch com o Wi-Fi: rodar depois dele, não em paralelo.
+Um só leitor da serial: em 2026-12-30, dois leitores (duas sessões) dividiram os bytes de `serial-raw.log` e nenhum
+recebeu o log completo — inclusive a tentativa da bt7 das 00:10:09 ficou sem o H4. Antes de iniciar, conferir
+`lsof /dev/cu.usbmodem*` vazio e nenhum outro script de teste ativo; subir a imagem só com o aparelho em fastboot sem
+leitor, iniciar o leitor só depois do `fastboot boot` retornar OKAY e encerrá-lo quando o `return` terminar.
 Após o teste de 2026-12-29 o aparelho passou para outra sessão; não rodar nada no dispositivo sem liberação.
 
 ## Prompt para abrir a sessão
