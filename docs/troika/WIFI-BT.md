@@ -302,6 +302,12 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   antigo de `IEEE80211` para `Ethernet`. O harness de host passou (novo, migração e reexecução).
 - Imagem local `xnu-troika-wifi-v16.img` (SHA-256 `e0ad3bb5…`), com `root-wifi-v5.apfs` (novo `net_test` e template).
 
+### v17 (depois da v16; só compila)
+
+- **Nome do driver/hardware (`get` 43/44)**: ainda dizia `hakios: ath11k for the WCN6750` (do port Qualcomm); agora
+  responde `hakios: SCSC S620 (troika)`.
+- Imagem local `xnu-troika-wifi-v17.img` (SHA-256 `1d341ba4…`), mesmo `root-wifi-v5.apfs`.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
