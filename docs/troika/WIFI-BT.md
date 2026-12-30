@@ -626,7 +626,9 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   status. O hyper credita, no próprio `bt_hci.h` e no `NOTICE.md`, o port MediaTek do HakiOS e o port do
   OnePlus Nord 2 (`frxncyyy/ios-denniz`, APSL 2.0), além do observado no port do iOS 16.5 no popsicle e no
   `superboyyy/hakios-arm64e-dada`; agradecimentos e links em
-  [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+  [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29). O upstream do A50
+  (`nespaces/ios-a50-exynos9610`) e o port do XCover5 (`shin5968/ios-xcover5`) foram conferidos: os dois têm o
+  mesmo bridge antigo (sem as respostas locais); não há correção mais nova lá.
 - **No nosso bridge (`core/drivers/wifi/hakios.scsc.c`, `bt_host_command`):**
   - `0x2007`: Command Complete status 0 com um byte de dado `0x00` (0 dBm), sem ir ao firmware;
   - todos os vendor commands OGF `0x3f` (`0xfc00`–`0xffff`): status 0 e dados como no hyper — `0xfd1b` 64
