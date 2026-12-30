@@ -773,6 +773,23 @@ Imagens `xnu-troika-modem10-r9.img` = `b1c96d5cefa434cefafc2a55cf150b294f6208368
   `xnu-troika-modem11.img` = `3c0eaf82fa9a1816241fe1cd4c68a7a74b38604b24adea1729c76fabf42ad9d9`
   (`troika_modem=1`): compilada, **sem teste** (o aparelho ficou com outra sessão das 01:52 às 01:56+).
 
+**Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
+72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
+(`GET_NTW_MODE=0`), tipo preferido 9 aplicado, PS permitido (`GET_PS_SERVICE=1`), assinatura ativa só com
+`SET_UICC_SUBSCRIPTION(0)` — e ainda assim responde CS 3 (`REG_DENIED`) / PS 0. Hipóteses a testar, em ordem:
+1. `modem11`: esperar `appState==5` READY e só então mandar `SET_UICC_SUBSCRIPTION(0)` (teste já pronto).
+2. Mapeamento lógico→físico do slot (`SIT_SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING` `0x250`, payload `u8 count`
+   + bytes dos slots; o fallback da sonda usava `{2,0,1}`), já que o chip está no slot físico 1.
+3. `SET_RADIO_CAPABILITY` (`0x0719`, payload de 4+? bytes com sessão/fase/RAF): o `GET_RADIO_CAPABILITY` devolve
+   `88 a2 02 00` (protocol RAF `0x0002a288`); talvez o CP use uma capability default restrita.
+4. Seleção manual `72411` (`0x0705`) **depois** do ciclo de rádio e do SIM READY, com `RAT` 9 e variações, e
+   esperar mais tempo (>60 s) antes de concluir.
+5. Causa real do rejeito: o byte `data[1]` de `GET_CS_REG_STATE`/`GET_PS_REG_STATE` veio 0; procurar o reject
+   cause em `0x70e`/outras indicações ou no log do CP (`MiscService::GetLog`/`LogDumpCase`).
+6. Conferir em outro aparelho se este SIM Vivo registra (para separar SIM/HLR de configuração do CP); testar
+   também um segundo chip ativo, se houver.
+Nada disso está resolvido: o modem ainda **não registra** e, sem registro, não há dados/SMS/chamadas.
+
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número
 (a leitura dos dois NV do EFS é somente leitura, para a RAM do CP, e só tamanho/CRC vão para o log).
