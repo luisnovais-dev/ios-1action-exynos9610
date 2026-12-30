@@ -289,16 +289,32 @@ wifi_publish(NSString *service)
 	{
 		/* keep the router and DNS DHCP/configd already gave us; x.y.z.1 and DNS = router are only the fallbacks */
 		NSDictionary *known = CFBridgingRelease(SCDynamicStoreCopyValue(store, CFSTR("State:/Network/Global/IPv4")));
+		NSString *primary = nil;
 
-		if ([known isKindOfClass:NSDictionary.class] && [known[@"Router"] isKindOfClass:NSString.class]) {
-			router_text = known[@"Router"];
-			strlcpy(router, router_text.UTF8String, sizeof(router));
+		if ([known isKindOfClass:NSDictionary.class]) {
+			if ([known[@"Router"] isKindOfClass:NSString.class]) {
+				router_text = known[@"Router"];
+				strlcpy(router, router_text.UTF8String, sizeof(router));
+			}
+			if ([known[@"PrimaryService"] isKindOfClass:NSString.class]) {
+				primary = known[@"PrimaryService"];
+			}
 		}
-		known = CFBridgingRelease(SCDynamicStoreCopyValue(store, (__bridge CFStringRef)[NSString
-		    stringWithFormat:@"State:/Network/Service/%@/DNS", sid]));
-		if ([known isKindOfClass:NSDictionary.class] && [known[@"ServerAddresses"] isKindOfClass:NSArray.class] &&
-		    [known[@"ServerAddresses"] count] != 0) {
-			servers = known[@"ServerAddresses"];
+		/*
+		 * The service we publish may be the seeded Setup one, whose UUID is not the dynamic service configd
+		 * uses for the DHCP lease; the lease's DNS servers then live under PrimaryService instead. Try our
+		 * own service first, then configd's primary, before falling back to the router.
+		 */
+		NSArray *candidates = primary.length != 0 && ![primary isEqual:sid] ? @[ sid, primary ] : @[ sid ];
+
+		for (NSString *candidate in candidates) {
+			known = CFBridgingRelease(SCDynamicStoreCopyValue(store, (__bridge CFStringRef)[NSString
+			    stringWithFormat:@"State:/Network/Service/%@/DNS", candidate]));
+			if ([known isKindOfClass:NSDictionary.class] && [known[@"ServerAddresses"] isKindOfClass:NSArray.class] &&
+			    [known[@"ServerAddresses"] count] != 0) {
+				servers = known[@"ServerAddresses"];
+				break;
+			}
 		}
 	}
 	if (servers == nil) {
