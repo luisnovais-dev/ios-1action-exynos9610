@@ -244,6 +244,43 @@ frontend que aceita funções da Apple):
 - **Ainda não rodaram:** abas Pixels, Scene, Effects e Flutter; Motion/GPS/sensores não são deste tópico. O CoreImage
   por Metal (preto) continua em aberto.
 
+**`fix4`** (imagem `xnu-troika-metal-fix4.img`, SHA-256 `7034cc500babe56c818b9d712c8bef3fc05a9158c018b0df3e5b329d68a8fcb3`;
+`libmetal2vulkan.dylib` `0848902946b2eaf2a4980744dcf206fedc18f4d4677a0ac5cd0353560f3d247f`; `HakiosMetal`
+`484e35cec40793bd35e806180243aa8c078375a77c20b11c3362af907a9c3238`; driver `86ebd738…`):
+
+- **Mudanças:** o bridge (`core/tools/metal/bridge/NativeMetalObjects.{h,rs}`) ganhou os campos de resolve em
+  `NmbPassAttachment` (MSAA/MultisampleResolve), `nmb_texture_new_view_swizzle`, draw indireto e draw indexado
+  indireto, dispatch indireto, LOD clamp de sampler e `setDepthClipMode:`. O frontend implementou os seletores
+  correspondentes, `setDepthClipMode:`, `newTextureViewWithPixelFormat:…swizzle:`, `useHeap:`/`globalTraceObjectID`,
+  `parentRelativeLevel`/`parentRelativeSlice`, e `newFunctionWithName:` com fallback para constantes zero. O log
+  filtrado da execução está em [2026-12-29-metalcheck-fix4-usb.log](logs/2026-12-29-metalcheck-fix4-usb.log).
+- **Visto no aparelho:** 0 `hakios-guard`, 0 `MESA: error: mmap`; tela inicial desenhada; **137 testes em 110,2 s:**
+  `done 91 pass, 35 fail, 3 crashed, 8 skipped`.
+- **Passaram a funcionar (além dos 65 PASS do `fix3`):** MSAA e resolve (`metal.msaa`, `msaa.memoryless`,
+  `msaa.drawable`, `msaa.screen`, `msaa.many`, `msaa.depth`, `msaa.chain`, `msaa.stencil`, etc.), `metal.view.range`,
+  `metal.heap`, `metal.compute` e `metal.compute.unorm8`, `metal.lod.clamp`, `metal.depth.clamp`, `metal.engine` e
+  `metal.engine.screen`, `metal.indirect` e `metal.indirect.dispatch` (já executam), `metal.consts.many`,
+  `metal.compute.skinning` e `metal.perf` deixou de falhar por seletor.
+- **Falhas restantes (35), por classe:**
+  - **Recursos não suportados pelo PanVk/metal2vulkan:** `metal.compressed` (PVRTC), `metal.clip` (`ClipDistance`),
+    `metal.features` e `metal.maps.satellite` (`FramebufferFetch`), `metal.prog.overlap`/`metal.stencil.levels`
+    (`StageStoresAndAtomics`), `metal.simd2` e `metal.samplepos` (`UnknownIntrinsic`).
+  - **Seletores ainda ausentes:** `metal.parallel` e `metal.api` (`parallelRenderCommandEncoderWithDescriptor:`),
+    `metal.swizzle` (`-[NBTexture swizzle]`), `metal.apple.ds.copy` (`copyFromBuffer:…options:`), `mps.*`
+    (`-[NBCommandBuffer userDictionary]`).
+  - **Comportamento errado:** `metal.indirect` (4096 píxeis pretos), `metal.indirect.dispatch` (nada escrito),
+    `metal.spritekit`, `metal.scenekit`, `metal.restart` (`OutOfMemory(Device)` em 32-bit), `metal.enqueue`,
+    `metal.status`, `metal.refused.skip`, `metal.occlusion` (`r[1]=2016` em vez de 0), `metal.msaa.memory`,
+    `metal.msaa.reload`, `metal.apple.packed.read` (`B5G6R5Unorm`).
+  - **K40-específico / não aplicável em geral:** `metal.triangle.offscreen`/`.layer` (função de vértice nula),
+    `metal.event` (`MTLSharedEventListener`), os gates de `metal.perf.control` (6,29 ms contra gate de 3 ms) e
+    `metal.perf.toon` (173,88 ms contra 25 ms), e `metal.perf.arrays` (além de NaN).
+  - **Crash marcados de execuções anteriores:** `metal.mps`, `metal.mem.room`, `metal.gputime`; não foram reexecutados
+    nesta rodada. `metal.mem.room` continua sem teste válido (o footprint alto/jetsam do `fix3` não foi investigado
+    nesta rodada).
+  - **8 SKIP:** `app.no_opengles`, `gpu.service`, `gpu.params`, `gpu.supply`, `gpu.hangs`, `gpu.dropped` (K40),
+    e `metal.stress` / `metal.compute.skinning.frame` (opt-in).
+- **Ainda não rodaram:** Pixels, Scene, Effects e Flutter. O CoreImage por Metal (preto) continua em aberto.
 ## Referências e créditos
 
 Trabalho reaproveitado, adaptado ou consultado para este tópico:

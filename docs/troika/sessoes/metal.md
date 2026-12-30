@@ -23,33 +23,39 @@ Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais
   (3) o frontend transforma `_MTLFunction` da Apple (de `newLibraryWithSource:`) em `NBFunction` pelo `bitcodeData`/AIR.
   Detalhes em [METAL.md](../METAL.md#correção-do-guard-e-do-panvk-2026-12-29-noite).
 - **System Check, visto no aparelho:** aba GPU: `59 pass, 10 fail, 5 crashed, 0 hung, 10 skipped` (84 testes, 108 s);
-  `metal.device PASS`. Aba Metal (`fix3`): 129 resultados de 137 testes: **65 PASS, 59 FAIL, 4 SKIP, 1 CRASHED**
-  (`metal.mps`, marcado de execução anterior); **8 não reportaram** porque o app foi morto por jetsam em
-  `metal.mem.room` (footprint de 910 MB antes de tentar 1,5 GB). Resumo:
-  [2026-12-29-metal-check-resumo.log](../logs/2026-12-29-metal-check-resumo.log).
-- **Não funciona / em aberto:** `metal.mps` (SIGABRT no MPSMatrix); `metal.mem.room` (jetsam; no `fix2`, com 413 MB de
-  footprint, passava); MSAA e variantes; vários seletores ainda ausentes no frontend/bridge (draw indireto, heap,
-  swizzle, LOD clamp, depth clip, parallel encoder, globalTrace); SpriteKit/SceneKit com pixels errados; CoreImage
-  por Metal preto; Pixels, Scene, Effects e Flutter ainda não rodaram.
+  `metal.device PASS`. Aba Metal: `fix3` teve 129 resultados de 137 (65 PASS, 59 FAIL, 4 SKIP, 1 CRASHED) e foi
+  interrompida por jetsam em `metal.mem.room` (footprint 910 MB); **`fix4` rodou os 137 testes em 110,2 s: 91 PASS,
+  35 FAIL, 3 CRASHED (marcados de execuções anteriores) e 8 SKIP** ([log](../logs/2026-12-29-metalcheck-fix4-usb.log)).
+  Resumo antigo: [2026-12-29-metal-check-resumo.log](../logs/2026-12-29-metal-check-resumo.log).
+- **Não funciona / em aberto:** `metal.mem.room` (jetsam; não reexecutado no `fix4`), `metal.mps`/`metal.gputime`
+  (crash marcados de execuções anteriores), `metal.indirect`/`metal.indirect.dispatch` com resultado errado,
+  SpriteKit/SceneKit com pixels errados, `metal.restart` (OOM em 32-bit), `metal.enqueue`/`metal.status`,
+  `metal.occlusion`, `metal.refused.skip`, `metal.msaa.memory`/`reload`, `metal.apple.packed.read`; ainda faltam
+  `parallelRenderCommandEncoderWithDescriptor:`, `NBTexture.swizzle`, `copyFromBuffer:…options:`, `NBCommandBuffer
+  userDictionary` e os recursos não suportados pelo PanVk/metal2vulkan (PVRTC, ClipDistance, FramebufferFetch,
+  StageStoresAndAtomics, UnknownIntrinsic). CoreImage por Metal preto; Pixels, Scene, Effects e Flutter não rodaram.
 - **K40-específico:** o System Check 1.11 foi escrito para o port do Redmi K40. `metal.triangle` espera que o driver
   forneça um quad de ecrã inteiro quando `vertexFunction` é nil; `metal.mem.room`, `metal.maps.satellite` e os gates
   de `metal.perf.*` também são do K40. Não contar esses como regressão de Metal genérico.
-- **Feito offline, ainda não testado no aparelho:** `newFunctionWithName:` com fallback para constantes zero (para
-  `BlitKernel_Unorm`), `parentRelativeLevel`/`parentRelativeSlice` das views, `useHeap:`/`useHeaps:` (sem efeito) e
-  `globalTraceObjectID` (stub). O frontend de `metal-wip/frontend` e o de `core/userland/src/metalvk` compilam.
+- **Testado no `fix4`:** bridge com resolve de MSAA, draw/dispatch indiretos, LOD clamp, depth clip e view com
+  swizzle; frontend com `newFunctionWithName:`/constantes zero, `parentRelativeLevel`/`parentRelativeSlice`,
+  `useHeap:`/`useHeaps:` e `globalTraceObjectID`. `metal.compute`, `metal.view.range`, `metal.heap`, MSAA e
+  `metal.engine` passaram; `metal.lod.clamp` e `metal.depth.clamp` também.
 - **Kernel, visto no aparelho:** o patch `1527-vm-guard-stack-dump.patch` escreve `hakios-guard:` com intervalo,
   pid, gap, `pc`, `lr`, `sp`, `fp` e até 24 quadros com o trecho mapeado de cada um. Logs:
   [guard8](../logs/2026-12-29-metal-guard-usb.log), [diagnóstico](../logs/2026-12-29-metal-guard-diag-usb.log).
 
 ## Próximos passos
 
-1. Gerar imagem `fix4` com o frontend novo e testar no aparelho (quando o aparelho for liberado): confirmar
-   `metal.compute`/`.unorm8`, `metal.view.range`, `metal.heap`, MPS com `globalTraceObjectID`.
-2. Investigar o footprint de 910 MB antes do `metal.mem.room` (liberar caches/funções entre testes) para o teste não
-   ser morto por jetsam; investigar o SIGABRT de `metal.mps`.
-3. Expor no bridge do metal2vulkan (e no frontend) o que o runtime já tem: draw indireto, dispatch indireto, `useHeap`,
-   views com swizzle, LOD clamp, `setDepthClipMode:`; recompilar `libmetal2vulkan.dylib`.
-4. Atacar MSAA/resolve, SpriteKit/SceneKit, `metal.enqueue`/`metal.status`/`metal.restart`; depois CoreImage preto.
+1. Próximo lote offline: `NBCommandBuffer userDictionary` (MPS), `NBTexture swizzle`/swizzle no descritor,
+   `copyFromBuffer:…options:` (BlitOption), `parallelRenderCommandEncoderWithDescriptor:`; depois investigar
+   `metal.indirect`/`metal.indirect.dispatch`, `metal.occlusion`, `metal.restart`, `metal.msaa.memory`/`reload` e
+   `metal.apple.packed.read`.
+2. Investigar o footprint antes do `metal.mem.room` (jetsam) e o crash de `metal.mps`/`metal.gputime`; limpar os
+   marcadores de crash e reexecutar esses testes.
+3. Atacar SpriteKit/SceneKit e o que resta de MSAA/store actions; depois CoreImage preto.
+4. Rodar as abas GPU (com `metal=2`), Pixels, Scene, Effects e Flutter; manter `METAL.md`, `SYSTEMCHECK.md` e
+   `ESTADO.md` em dia.
 5. Rodar Pixels, Scene, Effects e Flutter do System Check; manter `METAL.md`, `SYSTEMCHECK.md` e `ESTADO.md` em dia.
 6. Só juntar na `main` quando o mantenedor pedir.
 

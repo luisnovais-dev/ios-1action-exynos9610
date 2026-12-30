@@ -50,6 +50,26 @@ frontend que aceita funções de `newLibraryWithSource:`):
   [2026-12-29-metal-check-resumo.log](logs/2026-12-29-metal-check-resumo.log) (log bruto perdido na limpeza do `/tmp`);
   detalhes, limites e créditos em [METAL.md](METAL.md).
 
+### 2026-12-29 (madrugada): `fix4`
+
+Com o bridge estendido (resolve de MSAA, draw/dispatch indiretos, LOD clamp, depth clip, view com swizzle) e o
+frontend com constantes zero/`parentRelative`/`useHeap`/`globalTraceObjectID`:
+
+- **Visto no aparelho:** 0 `hakios-guard`, 0 `MESA: error: mmap`; tela inicial desenhada; a suíte Metal rodou os 137
+  testes em 110,2 s: **91 PASS, 35 FAIL, 3 CRASHED, 8 SKIPPED**.
+- **Passaram a funcionar:** MSAA e resolve (`metal.msaa`, `msaa.memoryless`, `msaa.drawable`, `msaa.screen`, `msaa.many`,
+  `msaa.depth`, `msaa.chain`, `msaa.stencil`, etc.), `metal.view.range`, `metal.heap`, `metal.compute` e
+  `metal.compute.unorm8`, `metal.lod.clamp`, `metal.depth.clamp`, `metal.engine`, `metal.engine.screen`,
+  `metal.consts.many`, `metal.compute.skinning`.
+- **Ainda falham:** os recursos não suportados pelo PanVk/metal2vulkan (PVRTC, `ClipDistance`, `FramebufferFetch`,
+  `StageStoresAndAtomics`, `UnknownIntrinsic`), seletores ainda ausentes (`parallelRenderCommandEncoder`, `NBTexture swizzle`,
+  `copyFromBuffer:…options:`, `NBCommandBuffer userDictionary`), e comportamento errado em `metal.indirect`,
+  `metal.indirect.dispatch`, `metal.spritekit`, `metal.scenekit`, `metal.restart`, `metal.enqueue`, `metal.status`,
+  `metal.refused.skip`, `metal.occlusion`, `metal.msaa.memory`, `metal.msaa.reload`, `metal.apple.packed.read`.
+- **Crash marcados de execuções anteriores:** `metal.mps`, `metal.mem.room`, `metal.gputime` (não reexecutados).
+  `metal.mem.room` continua sem teste válido; Pixels, Scene, Effects e Flutter ainda não rodaram.
+- Log filtrado: [2026-12-29-metalcheck-fix4-usb.log](logs/2026-12-29-metalcheck-fix4-usb.log).
+
 ## Vídeo
 
 `AVPlayer` tocou o vídeo de teste de 640×360 em repetição, com o tempo avançando e `readyForDisplay 1`. **Passou.**
