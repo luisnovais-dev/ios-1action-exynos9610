@@ -1592,3 +1592,90 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - **Ferramentas voláteis** em ~~/private/tmp~~: ~~fpcap.py~~ (captura robusta), ~~mkfpimg_al.py~~ (imagem com
   ~~autolock=600~~), ~~fairplay-root/~~ (árvore do rootfs), ~~fp-build/~~ (dylibs), ~~gsa-probe/~~ não (o probe agora
   é ~~core/tools/gsa-srp-probe.sh~~).
+
+
+## P3: do `ec=-80044` ao `ec=-22421` — a cadeia de resync (fairplay-47 a 52, 2026-12-30 07:13–12:44)
+
+- **fairplay-47** (`3c3b0678…`): identidade nova (`52454457-…-0002`) + serial sintético de Mac
+  (`C02SYNTH0000` — o `"0"` era tratado como serial ausente). Com conta real o GSA passou de
+  `ec=-29004 hsc=433` ("environment mismatch", três tentativas na `fairplay-46` com serial `"0"`) para
+  **`ec=-22421 hsc=434 "This action could not be completed. Try again."`** — o desafio de ressincronização.
+  Conferido com `apple-auth#4` (mantenedor: `hsc 433` = falta de `X-Apple-I-SRL-NO` no `srp-init`).
+- **O desafio**: a resposta do `init` traz `Status = [X-Apple-I-MD-Cmd-Target=native, X-Apple-I-MD-DATA (32
+  bytes, versão 00000004), ec, ed, em, hsc, ptxid, rsh]`; `ed=[]` e `rsh=[0]` (nada explica o motivo).
+  O cliente deve computar um SRM com o SIM e POSTar em `MidService/syncMachine`; o `akd` nativo tem a
+  cadeia `-[AKSRPService _resyncAnisetteWithServerResponse:context:completion:]` →
+  `-[AKNativeAnisetteService syncAnisetteWithSIMData:completion:]` (ambos ganchados: o primeiro em
+  diagnóstico pass-through, o segundo com o nosso resync).
+- **fairplay-48** (`f3fa4704…`): port de `Profile::synchronize` do apple-auth 0.1.7 (o pin 0.1.3 não tinha;
+  "SRM framing adapted from hyperion-cs/Appleseum"), `AnisetteProvider::resync()` (`synchronize` → POST
+  `midSyncMachine` com `{srm, X-Apple-I-MD-M, X-Apple-I-MD-RINFO}` → `ec==0` → atualiza routing info) e os
+  ganchos acima. Cadeia provada no aparelho: `AKSRPService _resyncAnisette… called` → `syncAnisetteWithSIMData:
+  sim=32 bytes` → `midSyncMachine accepted (ec=0)` → `answered fresh anisette data` → o `akd` re-emite `init`.
+- **Teste decisivo no host**: POST de um `srm` **lixo** (28 bytes) no `syncMachine` → **`HTTP 200 / ec=0`**
+  com `ed/em` vazios (uma segunda tentativa de lixo deu `HTTP 433`). Ou seja, **`ec=0` é acuso de recibo
+  incondicional** — não valida nada; uma rejeição do SRM seria silenciosa no POST e apareceria só como `init`
+  insistindo em `hsc 434`. Isso mudou a leitura de todos os "accepted" anteriores.
+- **Comparação byte a byte com o Appleseum** (referência de produção, Apache-2.0, fonte do "adapted from"):
+  - checksum: a nossa `end().authentication_key` **é** o `sync-checksum.aes128.key` deles
+    (`32fd8fd54681b8b0af03436181dafc13`) e o digest é idêntico (SHA1 + AES-ECB nos primeiros 16, últimos 4
+    claros) ✓; layout (121 bytes, versão 5, timestamp no offset 80, SIM em [48..80)) ✓;
+  - **divergência achada**: o campo `[84..88)` — Appleseum escreve `idmsFlags = 0x80000001` (flag de quatro
+    bytes da IdMS; comentário deles sobre o wrapper de 28 bytes), o apple-auth (que portamos) escrevia
+    `platform() = 1` — **diferem no bit alto**. Corrigido para `0x80000001` na `fairplay-52` (comentário no
+    código creditando o Appleseum).
+- **fairplay-49/50/51** (diagnósticos): `Cmd-Target=native` confirmado (o caminho do Appleseum); URL do sync =
+  `https://gsa.apple.com/grandslam/MidService/syncMachine` (igual à referência); `ed=[] rsh=[0] ptxid=<uuid>`;
+  **cookie refutado**: `resync: syncMachine set no Set-Cookie` em todas (o `sync-stage=complete` do fixture do
+  teste deles era artefato do teste) — o header `Cookie` injetado no `init` nunca teve o que enviar.
+- **Resultado da fairplay-52** (após o flag): o `fetchAuthMode` também dispara a cadeia de resync (vários
+  `syncAnisetteWithSIMData` antes do `init`, vindas das respostas do `fetchAuthMode`), o SRM com
+  `0x80000001` foi aceito, mas o `init` de 12:40 **ainda** respondeu `ec=-22421` — e o `akd` não repetiu o
+  `init` (uma tentativa só, erro rápido na tela: "Signing in to iCloud…" → "user name or password is
+  incorrect"). **Nenhum `o=complete` em nenhum boot**: a senha nunca chegou ao GSA — o texto de "senha
+  incorreta" é o mapeamento local do `akd` após desistir, não uma resposta da Apple.
+- **Padrão consistente com o `apple-auth#3`** (issue aberta, lida por completo): conta afetada sempre
+  `hsc 434`, **outras contas do mesmo build entram normalmente**, e **ninguém confirmou publicamente** que o
+  recovery de `hsc 434` funciona ao vivo (o fix deles, commit `a707587d` de 2026-12-30, diz "Refs #3", não
+  "Fixes"; o reportador ainda não testou). A onda de `hsc 434` começou por volta de 21–22/12 em várias tools.
+- **Leitura**: o cliente deste fork agora faz exatamente o que as referências públicas descrevem (SRM com
+  estrutura/flag/chave corretos, endpoint, headers, cadeia nativa) e o servidor **não levanta a exigência para
+  esta conta** — nem com sync aceito, nem trocando rede (o Wi-Fi mudou de "S23 Ultra de Luis Filipe" para
+  "Gerencia EL" durante a fairplay-52 e o `hsc 434` continuou). As hipóteses restantes são do lado do servidor
+  (estado de risco da conta após as dezenas de tentativas de hoje, ou exigência que só o ADI nativo satisfaz);
+  o teste barato é **descanso (30–60+ min sem tentativas) e uma única tentativa limpa** — e, se persistir,
+  pausar o P3 e registrar o bloqueio como server-side para esta conta.
+
+
+### fairplay-53/54 (2026-12-30 13:05-13:12): a hipotese do User-Agent (AltSign #61) e a pesquisa off-line
+
+- **Pesquisa (sem aparelho)** — quatro fontes novas:
+  - **rileytestut/AltSign PR #61** (a referencia Swift por tras de AltStore/SideStore/iloader): desde
+    2026-10-12 **a Apple so aceita um login GrandSlam quando User-Agent e X-MMe-Client-Info batem com o
+    cliente que gerou os dados de anisette** (a anisette mintada por um client deve ser usada por aquele
+    mesmo client). O PR conserta exatamente um UA hardcoded divergente.
+  - **atelierstore/Atelier PR #81** (monitor de login de producao): linha do tempo das mudancas — 20/11
+    (503 para client-info "macOS"), 22/12 (**-29004 para a maioria das maquinas novas**), 25/12 (-20970 para
+    request sem nome de app); o srp-init responde **antes** de olhar a conta (por isso da para checar com
+    endereco inventado — igual ao nosso teste); e no loop deles uma maquina recusada (-29004, -22410) e
+    **recriada ate 3 vezes** e -22421 **ganha uma tentativa nova** — ou seja, eles tratam hsc 434 como
+    "maquina recusada, refazer a maquina".
+  - **Dadoum/Sideloader PR #133**: a Apple confere **plano de fundo** — finishMachineProvisioning responde
+    -29003 "environment mismatch" quando o request alega Mac mas a anisette veio de ADI Android (e ha recusa
+    de ADI Android local para login de Apple ID em geral).
+  - **apple-auth #3** segue **sem resposta do mantenedor** (so as duas mensagens do reportador; a pergunta
+    "o que esperar se -22421 persistir apos a unica recuperacao?" esta em aberto).
+- **Por que encaixa em nos**: a nossa anisette e mintada com device_headers() (User-Agent = kUserAgent =
+  akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0) em midStart/finishMachineProvisioning e midSyncMachine; mas o
+  srp-init sai pelo AIASSession do proprio akd, cuja NSURLSession usa o UA da sessao (CFNetwork do iOS 16.5)
+  — **UA da mint != UA do request**.
+- **fairplay-53** (520d8638): alinhei o UA so em align_auth_request (caminho dos ak_add*/web) — o teste do
+  usuario (4 init, todos ec=-22421) provou que os headers finais do SRP **nao continham User-Agent algum**:
+  our_aias_request (o caminho do AIASSession) nunca o setava. Hipotese confirmada no ponto de falha,
+  correcao parcial refutada.
+- **fairplay-54** (176efe48): dict_set_ci(mh, "User-Agent", kUserAgent) dentro de our_aias_request — o
+  srp-init passa a claimar exatamente o UA da mint (e align_auth_request continua alinhando tambem os
+  ak_add*). Boot as 13:12, teste **pendente** (proxima sessao de aparelho).
+- **Fallback documentado** (Atelier): se hsc 434 persistir com UA correto, a proxima alavanca e a que eles
+  usam — **recriar a maquina** (novo provisionamento com identidade nova) e tentar de novo uma unica vez, e
+  depois tratar o P3 como bloqueio server-side desta conta.

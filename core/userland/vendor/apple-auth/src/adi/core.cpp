@@ -1,5 +1,6 @@
 // Vendored from apple-auth/apple-auth@98c862f7bebc8283a9b87f1578e703f0765dc81d (MIT); unmodified except this banner.
 #include "adi/internal.hpp"
+#include <algorithm>
 #include "crypto/backend.hpp"
 
 #include <climits>
@@ -265,6 +266,68 @@ std::string Profile::otp_header(std::uint32_t counter) const {
 
 std::string Profile::machine_id_header() const {
     return base64(machine_id());
+}
+
+// ADISynchronize SRM framing and checksum are adapted from hyperion-cs/Appleseum
+// (ported from apple-auth 0.1.7; our pin 0.1.3 predates Profile::synchronize).
+Bytes Profile::synchronize(ByteView sim, std::uint32_t unix_seconds) const {
+    const auto random = random_bytes(13, true);
+    std::array<std::uint8_t, 13> padding{};
+    std::copy(random.begin(), random.end(), padding.begin());
+    return synchronize(sim, unix_seconds, padding);
+}
+
+Bytes Profile::synchronize(ByteView sim,
+                           std::uint32_t unix_seconds,
+                           const std::array<std::uint8_t, 13>& padding) const {
+    if (sim.size() != 32) {
+        throw Error(ErrorCode::invalid_argument, "Synchronization SIM challenge must be 32 bytes");
+    }
+    const auto read_be32 = [](ByteView data, std::size_t offset) noexcept -> std::uint32_t {
+        return (static_cast<std::uint32_t>(data[offset]) << 24) |
+               (static_cast<std::uint32_t>(data[offset + 1]) << 16) |
+               (static_cast<std::uint32_t>(data[offset + 2]) << 8) |
+               static_cast<std::uint32_t>(data[offset + 3]);
+    };
+    if (read_be32(sim, 0) != 4U) {
+        throw Error(ErrorCode::invalid_data, "Unsupported synchronization SIM version");
+    }
+    for (const auto byte : padding) {
+        if (byte == 0) {
+            throw Error(ErrorCode::invalid_argument,
+                        "Synchronization padding bytes must be nonzero");
+        }
+    }
+    const auto append_be32 = [](Bytes& out, std::uint32_t value) {
+        out.push_back(static_cast<std::uint8_t>((value >> 24) & 0xffU));
+        out.push_back(static_cast<std::uint8_t>((value >> 16) & 0xffU));
+        out.push_back(static_cast<std::uint8_t>((value >> 8) & 0xffU));
+        out.push_back(static_cast<std::uint8_t>(value & 0xffU));
+    };
+    const auto current_otp = otp(unix_seconds / 30U);
+    const auto challenge_otp = otp(read_be32(sim, 8));
+    Bytes result;
+    result.reserve(kind() == ProfileKind::grandslam ? 121 : 117);
+    append_be32(result, kind() == ProfileKind::grandslam ? 5U : 4U);
+    append_be32(result, 16U);
+    result.insert(result.end(), current_otp.begin(), current_otp.end());
+    append_be32(result, 16U);
+    result.insert(result.end(), challenge_otp.begin(), challenge_otp.end());
+    append_be32(result, 32U);
+    result.insert(result.end(), sim.begin(), sim.end());
+    append_be32(result, unix_seconds);
+    if (kind() == ProfileKind::grandslam) {
+        // IdMS appends this four-byte flag (0x80000001), not the bare platform: appleseum's
+        // otp.go synchronize writes idmsFlags = 0x80000001 here (their RE of the native SRM;
+        // apple-auth upstream wrote platform() here, which differs in the top bit and made the
+        // server silently ignore our sync -- fairplay-52).
+        append_be32(result, 0x80000001u);
+    }
+    const auto checksum = detail::transform_provisioning_end_digest(
+        detail::sha1(ByteView(result).subspan(4)), detail::parameters::end().authentication_key);
+    result.insert(result.end(), checksum.begin(), checksum.end());
+    result.insert(result.end(), padding.begin(), padding.end());
+    return result;
 }
 
 std::string_view Profile::filename() const noexcept {
