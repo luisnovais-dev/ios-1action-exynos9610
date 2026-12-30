@@ -101,6 +101,7 @@ modem    bsd/dev/hakios.qmi.c
 modem    bsd/dev/hakios.nas.c
 modem    bsd/dev/hakios.ipa.c
 modem    bsd/dev/hakios.troika_modem.c
+modem    bsd/dev/hakios.troika_cell.c
 
 net      bsd/dev/hakios.net.c
 net      bsd/dev/hakios.virtio_net.c

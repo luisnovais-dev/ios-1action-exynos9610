@@ -522,6 +522,7 @@ touch_poll_us	k
 touch_rate	k
 touch_spi_hz	k
 touchscreen	k
+troika_cell_trace	k
 troika_cpu	k
 troika_cpu_big	k
 troika_cpu_cores	k

@@ -866,6 +866,16 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   (`18b95efee53b81d1c698bf90457c15be81360115a66c69b418316b690971a1cb`) acrescentam o **reject cause de CS e
   de PS** (`data[1]` de `0x700`/`0x701`, conforme `ProtocolNetVoiceRegStateAdapter::GetRejectCause` e
   `ProtocolNetDataRegStateAdapter::GetRejectCause`) no log do poll; são as imagens na fila do aparelho.
+- **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
+  (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
+  `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
+  cabeçalho EXYNOS, como no `rx_multi_pdp` do GPL) a `hakios_troika_cell_receive`; e
+  `hakios_troika_data_transmit` monta o quadro EXYNOS (sync `0xABCD`, seq, `frag 0xC000`, `ch 1`, `ch_seq`) no
+  `raw_tx` (`ipc_map[6]`/`[7]`, 2 MB) e acorda o CP como o `fmt_send`. A sessão só é ativada quando o parse do
+  `GET_DATA_CALL_LIST` chamar `hakios_troika_cell_session(...)` com IP/máscara/gateway/DNS/MTU; esse parse
+  ainda não está feito (o `sit_data_probe` só loga). Até lá `en1` **não** é criado (o caminho fica inerte e não
+  afeta o registro) e o RAW TX do PDP ainda não foi testado. O kernel compila e linka
+  `hakios.troika_cell.o`; `drivers-check`/`boot-args --check` passam (novo `troika_cell_trace`, 653 args).
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
@@ -885,6 +895,9 @@ testar, em ordem:
 4. Se o CPLOG mostrar `IMEI Certi OK` e SIM válido: investigar `StartFullService`, `SET_RADIO_CAPABILITY`
    (`0x0719`), seleção manual/`SET_UICC` e o *start type*; comparar com o comportamento do Android.
 5. Conferir em outro aparelho/chip se este SIM Vivo registra (para separar SIM/HLR de configuração do CP).
+6. **Dados (`pdp_ip0`/en1):** com o registro de pé, decodificar o `GET_DATA_CALL_LIST` (`0x602`, itens
+   `sit_pdp_data_call_item`; ver `DataCallUtil::FillDataCallListFromModemPayload` no `libsitril`), chamar
+   `hakios_troika_cell_session()` com IP/máscara/gateway/DNS/MTU e testar o en1/ARP/DHCP e o RAW TX do PDP.
 Nada disso está resolvido: o modem ainda **não registra** e, sem registro, não há dados/SMS/chamadas.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da

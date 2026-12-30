@@ -50,6 +50,13 @@ extern void gic_v3_spi_unmask(uint32_t intid);
 extern void gic_v3_spi_detach(uint32_t intid);
 extern uint64_t gic_v3_spi_count(uint32_t intid);
 
+/* The data path's network interface (hakios.troika_cell.c): en1, ARP/DHCP, and the bare IP packets that
+ * travel as the payload of the RAW PDP channels 1..10. */
+extern void hakios_troika_cell_attach(void);
+extern void hakios_troika_cell_receive(const uint8_t *packet, size_t length);
+extern void hakios_troika_cell_session(bool up, uint32_t address, uint32_t mask, uint32_t gateway, uint32_t dns1,
+    uint32_t dns2, uint32_t mtu);
+
 static int sit_say(const char *format, ...) __printflike(1, 2);
 
 /* ---- the link and the mailbox ---------------------------------------------------------------------------------- */
@@ -101,6 +108,10 @@ static volatile uint32_t irq_pending;
 static volatile uint64_t irq_count;
 static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
 static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown, raw_cplog_printed;
+static uint32_t raw_pdp_frames, raw_pdp_bytes, raw_tx_frames;
+static uint16_t raw_frame_seq;
+static uint8_t raw_ch_seq[16];
+static int troika_pdp_ch = 1;    /* RAW channel of the first PDP context (EXYNOS_CH_ID_PDP_0) */
 static bool verbose;
 static bool irq_attached;
 static int troika_uicc = 1;      /* troika_modem_uicc: ActivationStatus of SET_UICC_SUBSCRIPTION: 1 = ACTIVATE
@@ -336,6 +347,65 @@ fmt_send(uint8_t channel, const uint8_t *rcm, uint32_t rlen, int timeout_ms)
 	return 0;
 }
 
+/* Send one bare IP packet on a RAW PDP channel: EXYNOS header (12 bytes: sync 0xABCD, frame seq, frag single
+ * 0xC000, total length, channel id, channel seq) + the IP packet, padded to 8, on the raw_tx ring
+ * (ipc_map[6]/[7], +0x200000 bytes).  hakios.troika_cell.c calls this from the interface's transmit with
+ * the Ethernet header already removed. */
+bool
+hakios_troika_data_transmit(const uint8_t *packet, size_t length)
+{
+	uint8_t frame[12 + 1520];
+	uint32_t flen, wire, head, tail, space;
+	int waited = 0, ch = troika_pdp_ch;
+
+	if (packet == NULL || length < 20 || length > 1500 || ch < 1 || ch > 10)
+		return false;
+	flen = 12 + (uint32_t)length;
+	wire = (flen + 7) & ~7u;
+	frame[0] = 0xcd;
+	frame[1] = 0xab;
+	put16(frame + 2, ++raw_frame_seq);
+	put16(frame + 4, FRAG_SINGLE);
+	put16(frame + 6, (uint16_t)flen);
+	frame[8] = (uint8_t)ch;
+	frame[9] = ++raw_ch_seq[ch & 15];
+	frame[10] = frame[11] = 0;
+	memcpy(frame + 12, packet, length);
+	for (uint32_t i = flen; i < wire; i++)
+		frame[i] = 0;
+
+	for (;;) {
+		head = ipc_map[6];
+		tail = ipc_map[7];
+		if (head >= RAW_TX_SIZE || tail >= RAW_TX_SIZE) {
+			sit_say("modem: RAW TX pointers invalid (head %u tail %u); resetting both to 0\n", head, tail);
+			ipc_map[6] = ipc_map[7] = 0;
+			head = tail = 0;
+		}
+		space = ring_space(RAW_TX_SIZE, head, tail);
+		if (space >= wire)
+			break;
+		if (waited >= 500) {
+			sit_say("modem: RAW TX ring full (head %u tail %u, need %u); PDP packet dropped\n", head, tail, wire);
+			return false;
+		}
+		IOSleep(1);
+		waited++;
+		modem_pump_rx();
+	}
+	ring_write(raw_tx, RAW_TX_SIZE, head, frame, wire);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	ipc_map[6] = ring_next(RAW_TX_SIZE, head, wire);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	mbox_wr(MB_ISSR0, 0x82);
+	mbox_wr(MB_INTGR1, 1u << 0);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	raw_tx_frames++;
+	if (verbose)
+		sit_say("modem: TX RAW PDP ch %d len %zu wire %u\n", ch, length, wire);
+	return true;
+}
+
 /* Handle an RCM message received on FMT. plen is the EXYNOS payload length (= the RCM message length). */
 static void
 rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
@@ -462,7 +532,7 @@ cplog_key(const char *s)
 static void
 raw_pump_rx(void)
 {
-	uint8_t hdr[12], sample[1024];
+	uint8_t hdr[12], sample[1536];
 
 	for (uint32_t budget = 0; budget < 64; budget++) {
 		uint32_t head = ipc_map[8], tail = ipc_map[9], used, len, wire, plen, take;
@@ -494,13 +564,22 @@ raw_pump_rx(void)
 		ch = hdr[8];
 		ch_seq = hdr[9];
 		plen = len - 12;
-		take = plen < sizeof(sample) ? plen : sizeof(sample);
-		if (ch == 0x51 && take != 0)
-			ring_read(sample, raw_rx, RAW_RX_SIZE, ring_next(RAW_RX_SIZE, tail, 12), take);
+		if (ch == 0x51 || (ch >= 1 && ch <= 10)) {
+			take = plen < sizeof(sample) ? plen : sizeof(sample);
+			if (take != 0)
+				ring_read(sample, raw_rx, RAW_RX_SIZE, ring_next(RAW_RX_SIZE, tail, 12), take);
+		} else {
+			take = 0;
+		}
 		wire = (len + 7) & ~7u;
 		ipc_map[9] = ring_next(RAW_RX_SIZE, tail, wire);
 		__asm__ volatile ("dsb sy" ::: "memory");
 		raw_frames++;
+		if (ch >= 1 && ch <= 10 && take >= 20 && plen <= 1514) {
+			raw_pdp_frames++;
+			raw_pdp_bytes += plen;
+			hakios_troika_cell_receive(sample, plen);
+		}
 		if (ch == 0x51) {
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
@@ -1261,9 +1340,11 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 				sit_data_probe();
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
-				    "%u bad, CPLOG %u frames/%u bytes (raw rx head %u tail %u)\n", rx_frames, rx_bad,
+				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, RAW TX %u (raw rx head %u tail %u)\n",
+				    rx_frames, rx_bad,
 				    rx_indications, (unsigned long long)irq_count, irq_attached ? "IRQ attached" : "polling only",
-				    raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, ipc_map[8], ipc_map[9]);
+				    raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_pdp_frames, raw_pdp_bytes,
+				    raw_tx_frames, ipc_map[8], ipc_map[9]);
 		}
 		waited_ms += 10;
 	}

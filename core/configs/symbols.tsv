@@ -494,6 +494,7 @@ TOUCH_LAT	arg	touch_lat	GPU and display	ku	MiniIOMobileFramebuffer.cpp,eagl.c,ha
 TOUCH_POLL_US	arg	touch_poll_us	Touch and buttons	k	hakios.goodix.c	
 TOUCH_RATE	arg	touch_rate	Touch and buttons	k	hakios.goodix.c	the chip reports twice as often (Xiaomi's game mode; 240 otherwise)
 TOUCH_SPI_HZ	arg	touch_spi_hz	Touch and buttons	k	hakios.goodix.c	the bus at N Hz (Android's device tree gives the chip 5 MHz)
+TROIKA_CELL_TRACE	arg	troika_cell_trace	User space	k	hakios.troika_cell.c	
 TROIKA_CPU	arg	troika_cpu	User space	k	hakios.a50_tmu.c,hakios.troika_cpu.c	meter only, nothing written: every troika_cpu_ms (5000) one line with each core's clock as measured on
 TROIKA_CPU_BIG	arg	troika_cpu_big	User space	k	hakios.troika_cpu.c	
 TROIKA_CPU_CORES	arg	troika_cpu_cores	User space	k	hakios.troika_cpu.c	only those kernel processors compute (0x11: cpu0, an A73, and cpu4, an A53)

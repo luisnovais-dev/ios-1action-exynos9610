@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **652 arguments**: 574 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **653 arguments**: 575 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -581,7 +581,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (164)
+## User space (165)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -721,6 +721,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `tfa9872` | K | `hakios.tfa9872.c` | `CONFIG_TFA9872` |  |
 | `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |
+| `troika_cell_trace` | K | `hakios.troika_cell.c` | `CONFIG_TROIKA_CELL_TRACE` |  |
 | `troika_cpu` | K | `hakios.a50_tmu.c`, `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU` |  |
 | `troika_cpu_big` | K | `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU_BIG` |  |
 | `troika_cpu_cores` | K | `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU_CORES` |  |
