@@ -5,8 +5,10 @@ Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610
 iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
 O Bluetooth respondeu e ouviu anúncios BLE ([sexto teste](#sexto-teste-scsc7-e-scsc8-bluetooth)).
 No iOS, conectou em WPA2 a 2,4 e 5 GHz e navegou (ping, DNS, HTTP; [décimo primeiro teste](#décimo-primeiro-teste-v24-no-aparelho-2026-12-29)).
-O Bluetooth dentro do iOS foi testado nas bt1/bt2 (H4, `BlueTool` e `bluetoothd` como `mobile`); a bt4, que responde
-localmente o `0x2007` e os vendor commands OGF `0x3f` (pista do `ios-hyper`), só compila e aguarda o aparelho.
+O Bluetooth dentro do iOS foi testado nas bt1/bt2 (H4, `BlueTool` e `bluetoothd` como `mobile`); a bt7 (quirks do
+`ios-hyper`: `0x2007`/`0x204a`/lista QCA locais, bits LE do `0x1002`, eventos `0xff` descartados) completou o init
+HCI, habilitou o scan LE e estabeleceu uma conexão ACL no aparelho em 2026-12-30 (ver
+[o teste](#teste-da-bt7-no-aparelho-2026-12-30)); falta pareamento/UI, áudio e coexistência longa.
 
 ## O que difere do A50
 
@@ -551,7 +553,7 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
 | Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, v27 põe `__VERSION__` e v28 corrige o `Model` (`D22AP`, não `N104AP`) que fazia o `configd` remover `NetworkServices`/`Sets` — faltam testar |
-| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` e `0x2007` também falhava. A bt7 reúne os quirks padrão do `ios-hyper` (0x2007, 0x204a, 0x2024/0x2031/0x2074/0x207d, vendors OGF 0x3f, bits LE do 0x1002, eventos 0xff), mas só compila: falta testar |
+| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` (2026-12-29): `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` saía com `exit(1)` em `0x200b` status `0xc` e `0x2007` falhava. **`bt7` (2026-12-30):** init HCI completo, `0x200b`/`0x200c` status 0, scan LE iniciado/completado e conexão ACL status 0; `return` ao fastboot sem panic. Falta pareamento pela UI, áudio e coexistência longa |
 
 ## Pendências
 
@@ -566,19 +568,17 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 - **Lista de 5 GHz nos Ajustes:** no v24 só apareceu após desligar/religar o Wi‑Fi; as varreduras parciais do
   `wifid` (3 e 1 canal) zeravam a lista. A v26 mantém as redes dos canais não varridos (modelo de host PASS); falta
   testar no aparelho se os Ajustes passam a listar 5 GHz sem o toggle.
-- **Bluetooth:** o `bt2` mostrou que `bluetoothd` como `mobile` encontra o `bluetooth`/`local-mac-address`, o
-  `BlueTool` injetado roda os scripts `D22AP.*` e o H4 conecta (BlueTool pid 171, `bluetoothd` pid 169); o
-  `bluetoothd` recebe `status 0xc` em `LE Set Scan Parameters` (`0x200b`) e em `0x2007` e sai com `exit(1)`,
-  reiniciando em ciclo. O `ios-hyper` (`drivers/board/bt_hci.h`) explica que o `0x2007` faz o `bluetoothd`
-  reiniciar quando falha, que os vendor commands OGF `0x3f` precisam de respostas locais, que o `0x204a` deve ser
-  respondido com 16 para o controlador não recusar o scan LE legado (`0x200b`), que o `0x1002` deve anunciar os
-  comandos LE 4.0–4.2 e que `0x2024`/`0x2031`/`0x2074`/`0x207d` devem ser respondidos localmente. A **bt7** reúne
-  todos esses quirks padrão do hyper (bt6 fica como controle sem a lista QCA). Falta testar no aparelho: ver se o
-  `bluetoothd` fica vivo, se `0x200b` passa a status 0 e então abrir Ajustes → Bluetooth (busca/pareamento). Se o
-  `0x200b` persistir, há `bt7-noscan`/`bt7-btonly` para isolar e `bt7-scan60-btonly` com o 60/30 do probe (risco de
-  `0x2a81`, como no A50). O `bt1` (root) mostrou que `bluetoothd` como root também dispara o `ASSERT` do Skywalk em
-  `nexus.c:1453` (`nxctl_cred` compartilhada com `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
-  Créditos em [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
+- **Bluetooth:** a **bt7** foi testada no aparelho em 2026-12-30 (ver [o teste](#teste-da-bt7-no-aparelho-2026-12-30)):
+  o `bluetoothd` completou o init HCI, `0x200b`/`0x200c` responderam status 0, o scan LE iniciou/completou e uma
+  conexão ACL foi estabelecida (status 0); `return` ao fastboot sem panic. Antes, o `bt2` mostrou que `bluetoothd`
+  como `mobile` encontra o `bluetooth`/`local-mac-address`, o `BlueTool` roda os scripts `D22AP.*` e o H4 conecta; o
+  `ios-hyper` (`drivers/board/bt_hci.h`) explicou os quirks que destravaram o init (`0x2007`, vendor OGF `0x3f`,
+  `0x204a`, bits LE do `0x1002`, `0x2024`/`0x2031`/`0x2074`/`0x207d` e eventos `0xff`). Falta testar: pareamento e
+  discoverabilidade pela UI dos Ajustes, áudio, ciclos de reconexão/reinício e coexistência de longa duração com
+  Wi-Fi. Se o `0x200b` regredir, `bt7-noscan`/`bt7-btonly`/`bt7-scan60-btonly` isolam probe/coexistência/parâmetros
+  (risco de `0x2a81` com 60/30, como no A50). O `bt1` (root) mostrou que `bluetoothd` como root também dispara o
+  `ASSERT` do Skywalk em `nexus.c:1453` (`nxctl_cred` compartilhada com `kernproc`); o plist stock do iOS 16.5 usa
+  `UserName = mobile`. Créditos em [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 - Pedidos `apple80211` ainda recusados no `bt2` (antes da v22): `386` (4000 bytes, repetido a cada ~5 s), `5`
   POWERSAVE, `6` PROTMODE, `8` RATE, `18` INT_MIT, `57` MCS, `346`, `387`, `423` e `sets 422`; `51` antes de o
   país ser definido é normal. Nenhum impediu ping/DNS/TCP na v20; `386` não está nos headers públicos consultados.
@@ -782,7 +782,7 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   passa do `0x200b` (status 0 esperado) e permanece vivo. Se ainda falhar, usar `bt6-noscan`/`bt6-btonly` e depois
   `bt6-scan60-btonly`; se persistir, responder localmente `0x2024`/`0x2031`/`0x2074`/`0x207d`.
 
-### Bluetooth: `bt7` (conjunto completo de quirks do hyper; 2026-12-30, só compila)
+### Bluetooth: `bt7` (conjunto completo de quirks do hyper; testada no aparelho em 2026-12-30)
 
 - **Lista LE do quirk `BT_Q_QCA_LE` (`0x20`) respondida localmente:** além de `0x2007`, `0x204a` e dos vendor
   commands OGF `0x3f`, `bt_host_command()` agora responde `0x2024` (LE Write Suggested Default Data Length), `0x2031`
@@ -792,8 +792,8 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   `0x2024`/`0x2031`/`0x2074`/`0x207d`, vendor OGF `0x3f`, bits LE do `0x1002`, descarte de eventos `0xff` e
   `0x0c5a`/`0x0c5b` locais. A bt6 fica como controle sem a lista QCA; bt5/bt4 como controles parciais.
 - Imagens locais (root `root-wifi-v8-bt3.apfs`): `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`, normal),
-  `bt7-noscan.img` (`fdab066a…`), `bt7-btonly.img` (`6e417d37…`) e `bt7-scan60-btonly.img` (`35c5fa78…`). Só
-  compila; nada testado no aparelho.
+  `bt7-noscan.img` (`fdab066a…`), `bt7-btonly.img` (`6e417d37…`) e `bt7-scan60-btonly.img` (`35c5fa78…`).
+  **Testada no aparelho em 2026-12-30** (ver o teste abaixo).
 - **Como interpretar:** o log deve mostrar `Read Local Supported Commands: LE bits set` e `local HCI` para `0x2007`,
   `0x204a` e `0x2024`/`0x2031`/`0x2074`/`0x207d`; ver se o `bluetoothd` passa do `0x200b` (status 0) e fica vivo. Se
   ainda falhar, `bt7-noscan`/`bt7-btonly`/`bt7-scan60-btonly` isolam probe/coexistência/parâmetros; se nada, ler o
@@ -802,3 +802,28 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   obsoleto, 1 parâmetro) retornou `status 0x11` (Unsupported Feature) 7 vezes; o `bluetoothd` continuou depois dele e
   o hyper não o trata, então não foi alterado nem precisa de resposta local — é só um comando obsoleto que o
   firmware não suporta.
+
+## Teste da bt7 no aparelho (2026-12-30)
+
+Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os
+demais argumentos da v24; `fastboot boot` pela RAM, em janela de fastboot com leitor único. Log bruto privado em
+`troika/bt/bt7-20261230-002933/`; trecho anonimizado em
+[logs/2026-12-30-bluetooth-bt7-ios.log](logs/2026-12-30-bluetooth-bt7-ios.log).
+
+**Resultado: o `bluetoothd` completou o init HCI, o scan LE funcionou e uma conexão ACL foi estabelecida.**
+
+- **H4:** `iOS H4 command/event/ACL transport published` a 37,8 s de kernel; `BlueTool` (unit 1, pid 176) conectou a
+  52,6 s e de novo a 67,7 s (`HCI 0x1001`/`0x1009`); `bluetoothd` (unit 2, pid 174) conectou a 72,7 s.
+- **Init HCI:** `Read Local Supported Commands: LE bits set`; respostas locais `local HCI 0x2031`, `0x2024`, `0x204a`
+  (`data 1 first 0x10`), `0x2007` (`data 1 first 0`), `0xc33`, `0xc31` e `0xc5b`, todas status 0. O `0x0c2c`
+  continuou `status 0x11` (Write Hold Mode Activity obsoleto) e foi tolerado.
+- **Scan LE:** `0x200b` (LE Set Scan Parameters) respondeu **status 0** duas vezes — `07 01 40 00 30 00 00 00` (ativa)
+  e `07 00 09 06 30 00 00 00` (passiva) — e `0x200c` (enable/disable) status 0. O `bluetoothd` registrou
+  `Discovery scans enabled active ...`, `Scanning started successfully`, `Bluetooth scan completed` e uma segunda
+  varredura passiva (`Scanning started successfully`).
+- **Conexão:** `Device connected connectCfmCb status 0` e `ACL connected aclConnectCfm ... status 0 incoming 0`
+  (nome do outro aparelho omitido).
+- **Encerramento:** nenhum `exited due to exit(1)` do pid 174 nessa janela; `usb> return` levou a `usb: ending the run`
+  e o aparelho voltou ao fastboot sem panic.
+- **Ainda não testado:** pareamento/discoverabilidade pela UI dos Ajustes, áudio, ciclos de reconexão/reinício e
+  coexistência de longa duração com Wi-Fi. O `0x200b` funcionou **com** a estação Wi-Fi ativa (`scsc=8 wifi=1`).

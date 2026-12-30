@@ -27,7 +27,9 @@ Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que
   liga os bits LE do `0x1002` e descarta eventos `0xff` — pré-requisito para os comandos Apple chegarem ao `bluetoothd` —,
   mas `0xfe29` → `0x2042` e a criação do advertising set
   (`bt_quirks=0x40`/`0x80`) **não** foram implementados no bridge SCSC; ficam como gancho para a sessão de
-  AirDrop, que precisa confirmar antes se o firmware MX140/controlador oferece extended advertising.
+  AirDrop, que precisa confirmar antes se o firmware MX140/controlador oferece extended advertising. No teste de
+  2026-12-30 a bt7 completou o init HCI, habilitou o scan LE legado e estabeleceu uma conexão ACL; a base Bluetooth
+  para a sessão de AirDrop está funcionando, mas os ganchos Apple acima continuam por implementar.
 - **Atenção para a sessão de AirDrop — interceptação dos vendor commands Apple:** o bridge atual (bt7) responde
   genericamente **qualquer** vendor command OGF `0x3f` localmente com sucesso (`bt_host_command()`), sem enviá-lo ao
   controlador. Para o AirDrop, os comandos Apple de anúncio/escuta (ex.: `0xfe29`) precisam ser reconhecidos e
