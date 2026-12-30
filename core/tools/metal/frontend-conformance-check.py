@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Static Gate 1 checks for the Metal frontend, runnable without the iOS SDK.
+
+The frontend only compiles with Xcode's SDK (Foundation/Metal), which a Linux
+host has not got, so this checks the properties the glmetal8 run proved are
+load-bearing, in both copies of the frontend:
+
+- every object class declares the Metal protocol it answers (frameworks check
+  conformsToProtocol:, not just selectors: Core Image's stitched-library path
+  rejected NBFunction with "descriptor.functions[0] does not conform to
+  MTLFunction" on 2026-12-30);
+- NBFunction answers the reflection accessors a conforming MTLFunction is
+  expected to have, so reading them cannot die on an unrecognised selector;
+- the nil/foreign render pipeline diagnostic logs its callers once;
+- devices/troika/mkimage.sh forces restart_to=fastboot into every test image
+  (AGENTS.md) and refuses another restart_to=.
+
+Exit 0 with one line per check, or exit 1 naming the first failure.
+"""
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+FRONTENDS = [
+    ROOT / "metal-wip/frontend/NativeBridgeMetalFrontend.mm",
+    ROOT / "core/userland/src/metalvk/NativeBridgeMetalFrontend.mm",
+]
+PROTOCOLS = {
+    "NBBuffer": "MTLBuffer",
+    "NBTexture": "MTLTexture",
+    "NBLibrary": "MTLLibrary",
+    "NBFunction": "MTLFunction",
+    "NBComputePipeline": "MTLComputePipelineState",
+    "NBRenderPipeline": "MTLRenderPipelineState",
+    "NBSampler": "MTLSamplerState",
+    "NBDepthStencil": "MTLDepthStencilState",
+    "NBEvent": "MTLEvent",
+    "NBSharedEvent": "MTLSharedEvent",
+    "NBFence": "MTLFence",
+    "NBQueue": "MTLCommandQueue",
+    "NBCommandBuffer": "MTLCommandBuffer",
+    "NBComputeEncoder": "MTLComputeCommandEncoder",
+    "NBRenderEncoder": "MTLRenderCommandEncoder",
+    "NBBlitEncoder": "MTLBlitCommandEncoder",
+    "NBHeap": "MTLHeap",
+    "NBBinaryArchive": "MTLBinaryArchive",
+    "NBParallelCommandRecorder": "MTLRenderCommandEncoder",
+    "NBParallelEncoder": "MTLParallelRenderCommandEncoder",
+}
+FUNCTION_ACCESSORS = ["vertexAttributes", "stageInputAttributes",
+                      "functionConstantsDictionary"]
+
+
+def fail(message):
+    print(f"frontend-conformance-check: FAIL {message}", file=sys.stderr)
+    return 1
+
+
+def main():
+    for frontend in FRONTENDS:
+        text = frontend.read_text()
+        rel = frontend.relative_to(ROOT)
+        for cls, proto in PROTOCOLS.items():
+            pattern = rf"@interface {cls} : \w+ <{proto}>"
+            if not re.search(pattern, text):
+                return fail(f"{rel}: {cls} does not declare <{proto}>")
+        print(f"ok {rel}: {len(PROTOCOLS)} protocol conformances declared")
+        for accessor in FUNCTION_ACCESSORS:
+            if accessor not in text:
+                return fail(f"{rel}: NBFunction lacks {accessor}")
+        print(f"ok {rel}: NBFunction reflection accessors present")
+        if "logForeignPipelineCallers" not in text:
+            return fail(f"{rel}: foreign pipeline caller diagnostic missing")
+        print(f"ok {rel}: foreign pipeline caller diagnostic present")
+
+    mkimage = (ROOT / "core/devices/troika/mkimage.sh").read_text()
+    if 'ARGS="restart_to=fastboot $ARGS"' not in mkimage:
+        return fail("mkimage.sh does not add restart_to=fastboot")
+    if "restart_to= must be fastboot" not in mkimage:
+        return fail("mkimage.sh does not refuse another restart_to=")
+    print("ok core/devices/troika/mkimage.sh: restart_to=fastboot forced")
+    print("frontend-conformance-check: all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

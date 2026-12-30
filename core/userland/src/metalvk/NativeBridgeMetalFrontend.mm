@@ -328,6 +328,10 @@ static void journal(const std::string &line) {
 }
 @end
 
+// Every object class declares the Metal protocol it answers. Frameworks check conformance, not just
+// selectors: Core Image's stitched-library path rejected NBFunction with "descriptor.functions[0]
+// does not conform to MTLFunction" (glmetal8, 2026-12-30) although the selectors it needed were
+// implemented, and SceneKit/MPS may likewise drop objects they do not recognise as Metal's.
 // ---- resources ----
 // The wait takes a strong snapshot of already-committed buffers; new commits require the
 // caller's usual resource synchronization. Storage dependency checks are in the runtime.
@@ -341,14 +345,14 @@ static void waitForResource(id resource);
 - (BOOL)isAliasable {return NO;} \
 - (int)setOwnerWithIdentity:(unsigned)identity {(void)identity;return 46; /* KERN_NOT_SUPPORTED */} \
 - (void)waitUntilComplete {waitForResource(self);}
-@interface NBBuffer : NBObject
+@interface NBBuffer : NBObject <MTLBuffer>
 @property(nonatomic) NmbBuffer *handle;
 @property(nonatomic) MTLResourceOptions options;
 @property(nonatomic) void *wrapped;
 @property(nonatomic,strong) id<MTLHeap> parentHeap;   // the heap that made the buffer, nil otherwise
 @property(nonatomic) NSUInteger heapOffset;
 @end
-@interface NBTexture : NBObject
+@interface NBTexture : NBObject <MTLTexture>
 @property(nonatomic) NmbTexture *handle;
 @property(nonatomic) NmbTextureDescriptor descriptor;
 @property(nonatomic,strong) NBBuffer *buffer;
@@ -546,10 +550,10 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 @end
 
 // ---- libraries, functions, states ----
-@interface NBLibrary : NBObject
+@interface NBLibrary : NBObject <MTLLibrary>
 @property(nonatomic) NmbLibrary *handle;
 @end
-@interface NBFunction : NBObject
+@interface NBFunction : NBObject <MTLFunction>
 @property(nonatomic) NmbFunction *handle;
 @property(nonatomic) NmbLibrary *ownedLibrary;
 @property(nonatomic,copy) NSString *name;
@@ -559,6 +563,12 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 @implementation NBFunction
 - (void)dealloc {if(_handle)nmb_function_release(_handle);if(_ownedLibrary)nmb_library_release(_ownedLibrary);}
 - (MTLFunctionOptions)options {return MTLFunctionOptionNone;}
+// Reflection the bridge does not expose yet. Empty, not absent: a framework that reads these on a
+// conforming MTLFunction (Core Image, SceneKit, MPS) must not die on an unrecognised selector, and an
+// empty answer is the honest one until the runtime reports attributes/constants through the bridge.
+- (NSArray<MTLVertexAttribute *> *)vertexAttributes {return @[];}
+- (NSArray<MTLAttribute *> *)stageInputAttributes {return @[];}
+- (NSDictionary<NSString *,MTLFunctionConstant *> *)functionConstantsDictionary {return @{};}
 @end
 // A function that came from Apple's compiler (newLibraryWithSource: or a library Metal made
 // from it) is an _MTLFunction, not ours. Its AIR is in -bitcodeData; make an NBFunction over
@@ -699,7 +709,7 @@ static std::string quartzCoreCallers();
  return (id<MTLFunction>)function;
 }
 @end
-@interface NBComputePipeline : NBObject
+@interface NBComputePipeline : NBObject <MTLComputePipelineState>
 @property(nonatomic) NmbComputePipeline *handle;
 @end
 @implementation NBComputePipeline
@@ -707,7 +717,7 @@ static std::string quartzCoreCallers();
 - (NSUInteger)maxTotalThreadsPerThreadgroup {return nmb_compute_pipeline_max_threads(_handle);}
 - (NSUInteger)threadExecutionWidth {return nmb_compute_pipeline_execution_width(_handle);}
 @end
-@interface NBRenderPipeline : NBObject
+@interface NBRenderPipeline : NBObject <MTLRenderPipelineState>
 @property(nonatomic) NmbRenderPipeline *handle;
 @end
 @implementation NBRenderPipeline
@@ -718,14 +728,14 @@ static std::string quartzCoreCallers();
  return s[0];
 }
 @end
-@interface NBSampler : NBObject
+@interface NBSampler : NBObject <MTLSamplerState>
 @property(nonatomic) NmbSampler *handle;
 @end
 @implementation NBSampler
 - (void)dealloc {nmb_sampler_release(_handle);}
 - (NSUInteger)pixelFormat {return MTLPixelFormatInvalid;}   // SPI: a sampler built from a plain descriptor names no format
 @end
-@interface NBDepthStencil : NBObject
+@interface NBDepthStencil : NBObject <MTLDepthStencilState>
 @property(nonatomic) NmbDepthStencil *handle;
 @end
 @implementation NBDepthStencil
@@ -733,7 +743,7 @@ static std::string quartzCoreCallers();
 @end
 
 // ---- events and fences ----
-@interface NBEvent : NBObject
+@interface NBEvent : NBObject <MTLEvent>
 @property(nonatomic) NmbEvent *handle;
 @end
 @implementation NBEvent
@@ -767,7 +777,7 @@ static id __attribute__((ns_returns_retained)) hakios_listener_allocWithZone(id 
  class_replaceMethod(object_getClass(cls),@selector(allocWithZone:),(IMP)hakios_listener_allocWithZone,method_getTypeEncoding(alloc));
  }
 @end
-@interface NBSharedEvent : NBEvent
+@interface NBSharedEvent : NBEvent <MTLSharedEvent>
 @end
 static void notified(void *context,uint64_t value);
 @implementation NBSharedEvent
@@ -795,7 +805,7 @@ static void notified(void *context,uint64_t value) {
  id<MTLSharedEvent> event=job[0];MTLSharedEventNotificationBlock block=job[2];
  dispatch_async(job[1],^{block(event,value);});
 }
-@interface NBFence : NBObject
+@interface NBFence : NBObject <MTLFence>
 @property(nonatomic) NmbFence *handle;
 @end
 @implementation NBFence
@@ -804,7 +814,7 @@ static void notified(void *context,uint64_t value) {
 
 // ---- command buffers and encoders ----
 @class NBCommandBuffer;
-@interface NBQueue : NBObject
+@interface NBQueue : NBObject <MTLCommandQueue>
 @property(nonatomic) NmbQueue *handle;
 @property(nonatomic,strong) NSMutableArray *orderedBuffers;
 @property(nonatomic,strong) NSCondition *orderCondition;
@@ -814,7 +824,7 @@ static void notified(void *context,uint64_t value) {
 - (void)bufferDidScheduleOrFinish:(NBCommandBuffer *)buffer;
 - (void)waitForSubmission:(NBCommandBuffer *)buffer;
 @end
-@interface NBCommandBuffer : NBObject {
+@interface NBCommandBuffer : NBObject <MTLCommandBuffer> {
 @public
  EncodedWork encodedWork;   // the command buffer's single encoder thread, not global counter deltas
  uint64_t createdUs;
@@ -906,7 +916,7 @@ static void waitForResource(id resource) {
 - (void)useHeaps:(const id<MTLHeap> __unsafe_unretained [])heaps count:(NSUInteger)count {(void)heaps;(void)count;}
 @end
 
-@interface NBComputeEncoder : NBEncoder
+@interface NBComputeEncoder : NBEncoder <MTLComputeCommandEncoder>
 @end
 @implementation NBComputeEncoder
 - (MTLDispatchType)dispatchType {return MTLDispatchTypeSerial;}
@@ -948,11 +958,31 @@ static void waitForResource(id resource) {
 - (void)memoryBarrierWithScope:(MTLBarrierScope)s {(void)s;}
 @end
 
-@interface NBRenderEncoder : NBEncoder
+@interface NBRenderEncoder : NBEncoder <MTLRenderCommandEncoder>
 @end
+
+// Who handed the encoder a pipeline that is not ours (SceneKit's nil on glmetal8): the first such
+// call per process logs its callers as image+offset, so a device run names the framework path that
+// lost the pipeline instead of only counting refusals. Later calls stay with the refusal line alone.
+static void logForeignPipelineCallers() {
+ static std::atomic<bool> logged;
+ if(logged.exchange(true))return;
+ void *frames[16];const int n=backtrace(frames,16);
+ std::string out="native-metal: foreign render pipeline callers:";
+ char item[160];
+ for(int i=2;i<n;i++) {
+  Dl_info info{};
+  if(!dladdr(frames[i],&info) || !info.dli_fname)continue;
+  const char *base=strrchr(info.dli_fname,'/');
+  snprintf(item,sizeof item," %s+%lx",base?base+1:info.dli_fname,
+      (unsigned long)((uintptr_t)frames[i]-(uintptr_t)info.dli_fbase));
+  out+=item;
+ }
+ NBLOG(@"%s",out.c_str());
+}
 @implementation NBRenderEncoder
 - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state {
- if(![(id)state isKindOfClass:[NBRenderPipeline class]]){[self.commandBuffer refuse:[NSString stringWithFormat:@"foreign render pipeline: %s %p",state?object_getClassName(state):"nil",state]];return;}
+ if(![(id)state isKindOfClass:[NBRenderPipeline class]]){logForeignPipelineCallers();[self.commandBuffer refuse:[NSString stringWithFormat:@"foreign render pipeline: %s %p",state?object_getClassName(state):"nil",state]];return;}
  [self check:nmb_render_set_pipeline(self.handle,[(NBRenderPipeline *)state handle]) what:"setRenderPipelineState"];
 }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {[self buffer:b offset:o index:i stage:1];}
@@ -1062,7 +1092,7 @@ static void waitForResource(id resource) {
 - (void)waitForFence:(id<MTLFence>)fence beforeStages:(MTLRenderStages)stages {[self fence:fence stages:stages update:false];}
 @end
 
-@interface NBBlitEncoder : NBEncoder
+@interface NBBlitEncoder : NBEncoder <MTLBlitCommandEncoder>
 @end
 @implementation NBBlitEncoder
 // The arguments are passed as a plain array: an NSArray literal raises on a nil element, and a nil resource (a refused allocation) must fail the
@@ -1152,11 +1182,16 @@ static bool onRenderServerThread() {
 extern "C" void NBWaitInFlight(uint64_t beforeUs);
 // A parallel encoder whose sub-encoders record calls for replay in creation order when the parent ends. Metal orders
 // sub-encoders by creation, not by how their threads encode; one real render encoder receives the calls in that order.
-@interface NBParallelCommandRecorder : NSObject
+@interface NBParallelCommandRecorder : NSObject <MTLRenderCommandEncoder>
+@property(nonatomic,copy) NSString *label;
 @property(nonatomic,strong) NSMutableArray *calls;
 @end
 @implementation NBParallelCommandRecorder
 - (instancetype)init {if((self=[super init]))_calls=[NSMutableArray array];return self;}
+- (id<MTLDevice>)device {return gDeviceObject;}
+- (void)insertDebugSignpost:(NSString *)s {(void)s;}
+- (void)pushDebugGroup:(NSString *)s {(void)s;}
+- (void)popDebugGroup {}
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)sel {
  Class cls=objc_getClass("NBRenderEncoder");
  NSMethodSignature *sig=cls?[cls instanceMethodSignatureForSelector:sel]:nil;
@@ -1182,6 +1217,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 }
 @end
 @interface NBParallelEncoder : NSObject <MTLParallelRenderCommandEncoder>
+@property(nonatomic,copy) NSString *label;
 @property(nonatomic,strong) NBCommandBuffer *commandBuffer;
 @property(nonatomic,strong) MTLRenderPassDescriptor *passDescriptor;
 @property(nonatomic,strong) NSMutableArray *recorders;
@@ -1189,6 +1225,10 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 @end
 @implementation NBParallelEncoder
 - (instancetype)init {if((self=[super init]))_recorders=[NSMutableArray array];return self;}
+- (id<MTLDevice>)device {return gDeviceObject;}
+- (void)insertDebugSignpost:(NSString *)s {(void)s;}
+- (void)pushDebugGroup:(NSString *)s {(void)s;}
+- (void)popDebugGroup {}
 - (id<MTLRenderCommandEncoder>)renderCommandEncoder {
  if(self.ended)return nil;
  NBParallelCommandRecorder *r=[NBParallelCommandRecorder new];[self.recorders addObject:r];return (id<MTLRenderCommandEncoder>)r;
@@ -1694,7 +1734,7 @@ static bool renderDescriptor(MTLRenderPipelineDescriptor *d,NmbRenderPipelineDes
 // ---- heaps ----
 // Metal heaps over the runtime's: an automatic heap places each resource, a placement heap takes an offset. Resources made from one keep it
 // alive (their `heap`); a heap's resources share its storage mode, CPU cache mode and (here) hazard tracking mode.
-@interface NBHeap : NBObject
+@interface NBHeap : NBObject <MTLHeap>
 @property(nonatomic) NmbHeap *handle;
 @property(nonatomic) MTLResourceOptions options;
 @property(nonatomic) MTLHeapType heapType;
@@ -1782,7 +1822,7 @@ static bool computeDescriptor(MTLComputePipelineDescriptor *d,NmbComputePipeline
 }
 
 // ---- binary archives ----
-@interface NBBinaryArchive : NBObject
+@interface NBBinaryArchive : NBObject <MTLBinaryArchive>
 @property(nonatomic) NmbBinaryArchive *handle;
 @end
 @implementation NBBinaryArchive
