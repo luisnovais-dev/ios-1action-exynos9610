@@ -1545,3 +1545,20 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
      ~~AssetRequest~~; ou um cliente próprio do daemon com os cookies da sessão). O ~~DownloadDispatch
      ent/download~~ exige sessão autenticada — é o mesmo muro do P3; nada disso pode ser testado no aparelho
      enquanto não houver login real.
+
+
+### fairplay-44/45 (2026-12-30 05:53–05:59): e-mail mascarado no log; App Store e Settings confirmam o IDMS
+
+- O dump do SRP passou a mascarar o Apple ID (`u`) como `<redacted N chars>` — o e-mail do usuário não fica no
+  log (privacidade). Na `fairplay-45` (`b8222944…`), com `test@example.com`: **0 ocorrências** do e-mail no
+  log (`u=<redacted 16 chars>` no `SRP-REQ body` e `u=[<redacted 16 chars>]` no `final body`).
+- **App Store** (folha de conta, ícone azul ≈(900,130); feito na `fairplay-44` e `fairplay-45`): SRP `o=init`
+  com `X-Apple-AK-Context-Type=itunesstore`, `X-Apple-Client-App-Name=AppStore`,
+  `X-Apple-I-Client-Bundle-Id=com.apple.AppStore`, `X-Apple-I-Auth-Type=0/2`, `cpd` com `capp=AppStore`,
+  `cbid=com.apple.AppStore`, `svct=itunesstore`, `at=0` — identidade única (`52454457-…`/`NTI0…`) — GSA
+  `HTTP 200`, `Status ec=-1 hsc=500 em="Error while SRP initial authentication : Unexpected response from
+  IDMS Server"`. O `AKAuthenticationError -7018` traz `NSUnderlyingError … "selected protocol key missing"`
+  (o SRP completo nem começa porque o `init` falhou na conta fictícia).
+- **Settings** (`fairplay-43`): mesmo `Status ec=-1` com `icloud`/`capp=Preferences`/`at=2`. Ou seja, o
+  `-80044` não volta em nenhum dos dois contextos; o que separa a resposta IDMS de um login que segue é a
+  conta real.

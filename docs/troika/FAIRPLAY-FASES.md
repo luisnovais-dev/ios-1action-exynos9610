@@ -149,8 +149,9 @@ devolvia um UUID novo a cada chamada (o diretório de estado não era criável p
 mesmo request SRP misturava várias identidades (headers, `cpd`, provisionamento ADI); com um UUID sintético fixo
 (`52454457-4F4F-4400-8000-000000000001`, ver FAIRPLAY-APPSTORE.md) o request ficou coerente e o GSA passou a responder `ec=-1
 "Error while SRP initial authentication : Unexpected response from IDMS Server"` para `test@example.com` — o
-mesmo resultado do cliente de referência `apple-auth` no host para uma conta inexistente. Falta a tentativa com
-conta real na configuração atual.
+mesmo resultado do cliente de referência `apple-auth` no host para uma conta inexistente (confirmado nos dois
+contextos: Settings `icloud` e App Store `itunesstore`; o e-mail do `u` agora é mascarado no log). Falta a
+tentativa com conta real na configuração atual.
 
 ## P4 — Autorização importada do M1
 

@@ -993,7 +993,10 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 					id psObj = [(NSDictionary *)data objectForKey:@"ps"];
 					id uObj = [(NSDictionary *)data objectForKey:@"u"];
 					NSString *psStr = psObj != nil ? [NSString stringWithFormat:@"%@", psObj] : @"(none)";
-					NSString *uStr = uObj != nil ? [NSString stringWithFormat:@"%@", uObj] : @"(none)";
+					/* the Apple ID is the user's: only its length is logged (fairplay-44) */
+					NSString *uStr = uObj != nil ? [NSString stringWithFormat:@"<redacted %lu chars>",
+					                                                   (unsigned long)[[uObj description] length]]
+					                             : @"(none)";
 					say("SRP-REQ body: o=%s ps=%s u=%s cpd:%s", op.UTF8String, psStr.UTF8String, uStr.UTF8String,
 					    dv.UTF8String);
 				}
@@ -1058,6 +1061,10 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 									if ([k isEqualToString:@"A2k"]) {
 										v = [NSString stringWithFormat:@"<data %lu bytes>",
 										                              (unsigned long)[(NSData *)v length]];
+									} else if ([k isEqualToString:@"u"]) {
+										/* the Apple ID is the user's: only its length is logged (fairplay-45) */
+										v = [NSString stringWithFormat:@"<redacted %lu chars>",
+										                              (unsigned long)[[v description] length]];
 									} else if ([k isEqualToString:@"cpd"] && [v isKindOfClass:[NSDictionary class]]) {
 										NSMutableString *cv = [NSMutableString string];
 										for (NSString *ck in [[(NSDictionary *)v allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
