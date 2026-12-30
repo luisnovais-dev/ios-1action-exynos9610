@@ -3424,6 +3424,7 @@ static unsigned bt_reply_len;
 static bool bt_reply_pending;
 static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx_said, bt_acl_rx_said;
 static unsigned bt_local_said;
+static unsigned bt_air_trace, bt_air_data;
 static bool bt_scan_60;                   /* diagnostic: probe's 60/30 ms for LE Set Scan Parameters */
 /* AirDrop LE (opt-in, bt_airdrop=1): hyper's BT_Q_LE_SCAN, 0xfe29 -> 0x2042 (bt_airdrop=2: 0x200c). */
 static bool bt_airdrop, bt_airdrop_legacy, bt_adv_legacy;
@@ -4158,6 +4159,20 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 					say("scsc-bt: bt_scan_60=1: LE scan interval 0x60 window 0x30\n");
 				}
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
+			}
+			/* AirDrop diagnostics: log the LE advertising/scanning commands the host sends,
+			 * since the generic iOS TX trace stops after its first 700 commands. */
+			if (((opcode >= 0x2005 && opcode <= 0x200a && opcode != 0x2007) ||
+			    (opcode >= 0x2035 && opcode <= 0x2042) || opcode == 0xfe29) && bt_air_trace++ < 400) {
+				unsigned plen = bt_fragment[3];
+				say("scsc-bt: HCI air %#x len %u:", opcode, plen);
+				for (unsigned k = 0; k < plen && k < 8; k++) { say(" %02x", bt_fragment[4 + k]); }
+				say("\n");
+				if ((opcode == 0x2008 || opcode == 0x2037) && bt_air_data++ < 12) {
+					say("scsc-bt: HCI air %#x data:", opcode);
+					for (unsigned k = 0; k < plen && k < 36; k++) { say(" %02x", bt_fragment[4 + k]); }
+					say("\n");
+				}
 			}
 			int adv = bt_airdrop ? bt_adv_command(bt_fragment, bt_used) : 0;
 			if (adv < 0) {
