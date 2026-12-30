@@ -48,6 +48,12 @@ v20): o `wifi_publish` agora, se o `sid` semeado do `Setup` não tiver DNS, usa 
 `Proxies`). Falta testar no aparelho, idealmente numa rede com DNS diferente do gateway. Detalhes em
 [WIFI-BT.md](../WIFI-BT.md#v21-depois-da-v20-só-compila).
 
+Preparada também a **v22** (`xnu-troika-wifi-v22.img`, SHA-256 `c2a03b47…`, mesmo `root-wifi-v9.apfs`, kernel
+novo): responde `PHY_MODE` (14) e `NSS` (353) ao `wifid`, que faltavam e causavam os erros `-3903` de
+`maxInterfacePHYRate`/`maxInterfaceNumberOfSpatialStreams`; só compila, falta testar no aparelho. Se a v22
+apresentar algo estranho nos Ajustes/estatísticas, a v21 continua como imagem de controle (só o fallback de DNS).
+Detalhes em [WIFI-BT.md](../WIFI-BT.md#v22-depois-da-v21-só-compila).
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.

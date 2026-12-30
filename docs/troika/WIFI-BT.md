@@ -355,6 +355,19 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   kernel da v20. Só compila; falta testar no aparelho, de preferência numa rede com DNS diferente do gateway. A
   `v20-noht` continua como variante sem HT.
 
+### v22 (depois da v21; só compila)
+
+- **`PHY_MODE` (14) e `NSS` (353) no `apple80211`**: nos logs da v20 o `wifid` pedia 14 (12 bytes) e 353 e
+  recebia `-3903` em `maxInterfacePHYRate`/`maxInterfaceNumberOfSpatialStreams`. O driver agora responde 14 com
+  `{ version = 1, phy_mode = 11A|11B|11G|11N, active_phy_mode = 11N (ou 11A/11G sem HT) }` e 353 com `nss = 1`
+  pelo `req_val` (e pela estrutura de 8 bytes quando `req_len >= 8`; no iOS o pedido veio com 0 bytes). Os
+  formatos foram conferidos no header público do OpenIntelWireless/itlwm e no ForbiddenItlwm (créditos em
+  [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29)); nada do código deles foi copiado.
+- Build: `make-kernel` compilou (`sync-drivers` copiou o driver para a árvore; o aviso de symbol-set é o esperado).
+  Imagem local `xnu-troika-wifi-v22.img` (SHA-256 `c2a03b47…`), com o mesmo `root-wifi-v9.apfs` da v21 (fallback
+  de DNS) e o restante igual à v20. Só compila; falta testar no aparelho. Se os Ajustes/estatísticas mostrarem algo
+  estranho, o `msgbuf` deve mostrar `apple80211: wifid gets 14/353 ... answered`.
+
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
