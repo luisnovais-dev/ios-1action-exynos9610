@@ -5050,9 +5050,22 @@ my_dealloc(id self, SEL selector)
 	struct eagl *e = context_of(self);
 
 	if (e != NULL) {
+		bool own_drawables = false;
 		say("hakios-gl: the context goes\n");
 		summary(e);
-		if (hakios_gl_make_current(e->gl)) {
+		for (unsigned i = 0; i < DRAWABLES; i++) {
+			if (e->drawables[i].renderbuffer != 0) {
+				own_drawables = true;
+			}
+		}
+		/*
+		 * Only a context that drew into a layer has resources to give back. CoreImage releases its
+		 * own EAGLContext on a libdispatch thread after rendering; making that context current there
+		 * crashed inside OSMesaMakeCurrent (SystemCheck: libOSMesa+0x7cc8a0 from my_dealloc). The
+		 * context is left to the end of the process (hakios_gl_destroy), so there is nothing of its
+		 * to release and no reason to switch it in.
+		 */
+		if (own_drawables && hakios_gl_make_current(e->gl)) {
 			current = e;
 			for (unsigned i = 0; i < DRAWABLES; i++) {
 				if (e->drawables[i].renderbuffer != 0) {
@@ -5068,8 +5081,7 @@ my_dealloc(id self, SEL selector)
 		}
 		pthread_mutex_unlock(&contexts_lock);
 		if (current == e) {
-			hakios_gl_make_current(NULL);
-			current = NULL;
+			current = NULL;              /* (the Mesa context is left as it is; see above) */
 		}
 		hakios_gl_destroy(e->gl);
 		for (unsigned i = 0; i < e->image_count; i++) {
