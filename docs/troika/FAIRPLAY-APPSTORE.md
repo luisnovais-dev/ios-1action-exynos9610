@@ -1481,7 +1481,9 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   provisionado de verdade no host: lookup → midStart → midFinish; e SRP `o=init` no formato do `apple-auth`:
   `cpd` {bootstrap, icscrec, loc, pbe, prkgen, svct=iCloud, …}, `Content-Type: text/x-xml-plist`) com identidade
   coerente → GSA respondeu `HTTP 200`, `Status ec=-1 hsc=500 em="Error while SRP initial authentication :
-  Unexpected response from IDMS Server"` para `test@example.com` (conta desconhecida) — **sem `-80044`**.
+  Unexpected response from IDMS Server"` para `test@example.com` (conta desconhecida) — **sem `-80044`**. O probe ficou no repo: `sh core/tools/gsa-srp-probe.sh` (compila
+  `gsa-probe-adi.cpp` contra o ADI vendorizado + `libcurl` e roda `gsa-srp-probe.py`; só conta fictícia,
+  nenhuma credencial real).
 
 ### fairplay-43 (2026-12-30 05:42): identidade única — o `-80044` acabou
 

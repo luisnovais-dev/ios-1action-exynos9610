@@ -147,7 +147,7 @@ atual; a hipótese de atestação (BAA) não é testável no AuthKit 16.5, que n
 2026-12-30 05:44 (fairplay-42/43): a causa do `-80044` foi achada e corrigida** — `persistent_device_id()`
 devolvia um UUID novo a cada chamada (o diretório de estado não era criável pelos processos `mobile`), então um
 mesmo request SRP misturava várias identidades (headers, `cpd`, provisionamento ADI); com um UUID sintético fixo
-(`52454457-4F4F-4000-…`, ver FAIRPLAY-APPSTORE.md) o request ficou coerente e o GSA passou a responder `ec=-1
+(`52454457-4F4F-4400-8000-000000000001`, ver FAIRPLAY-APPSTORE.md) o request ficou coerente e o GSA passou a responder `ec=-1
 "Error while SRP initial authentication : Unexpected response from IDMS Server"` para `test@example.com` — o
 mesmo resultado do cliente de referência `apple-auth` no host para uma conta inexistente. Falta a tentativa com
 conta real na configuração atual.
