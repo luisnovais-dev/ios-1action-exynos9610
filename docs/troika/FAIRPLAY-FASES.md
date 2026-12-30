@@ -182,12 +182,16 @@ deriva chave por página (`SUPF`, 4096 B) e descriptografa imagens `cryptid=1` c
   (`verified.json`, limpo no `erase`), gravado só quando `plaintext_verified=true`; o teste de host cobre o
   registro e o endpoint (`3 passed, 0 failed`).
 
-**Status honesto:** **provado no host** que o motor e o daemon funcionam com vetores sintéticos e que o IPA de
-entrada fica intacto; **não provado no aparelho**: nada com credencial real, nenhum `.fpauth` do M1 manipulado
-(ele continua fora do git/tela/conversa), nenhum app real da App Store; os hooks de instalação que redirecionam
-`appstored`/`installd` ao `fpdec` ainda não existem, então o caminho de instalação não foi ligado ponta a ponta;
-o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app cifrado decripta e abre" não foi satisfeito
-em aparelho e **não é afirmado**; P4 **parcial** (peça offline pronta e testada no host).
+**Status honesto (atualizado 2026-12-30):** **provado no host** que o motor e o daemon funcionam com vetores
+sintéticos e que o IPA de entrada fica intacto; **provado no aparelho** (`fairplay-2` e `fairplay-5`, logs em
+FAIRPLAY-APPSTORE.md) que o `fpdec` compilado para `arm64-apple-ios16.5` roda, importa um `.fpauth` sintético
+(`IPATFPA1`), descriptografa um IPA sintético com `plaintext_verified=true` (`output_sha256 8b2a7615…`) e que o
+loopback responde (`/v1/fairplay/verified`, `/import`, `/erase`, status). **Não provado**: nada com credencial
+real, nenhum `.fpauth` do M1 manipulado (ele continua fora do git/tela/conversa), nenhum app real da App Store; os
+hooks de instalação que redirecionam `appstored`/`installd` ao `fpdec` ainda não existem, então o caminho de
+instalação não foi ligado ponta a ponta; o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app
+cifrado decripta e abre" não foi satisfeito em aparelho e **não é afirmado**; P4 **parcial** (motor e daemon
+provados em host e em aparelho com vetores sintéticos; falta o encaixe de instalação e uma credencial real).
 
 ## P5 — Push (somente se `apsd` sem token virar o muro)
 
