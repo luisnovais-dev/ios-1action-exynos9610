@@ -53,6 +53,10 @@ extern int hakios_partition_file(const char *partition, const char *mount, const
     const uint8_t **data, uint64_t *size);
 extern void IOSleep(unsigned int milliseconds);
 static int say(const char *format, ...) __printflike(1, 2);
+static void cp_link_watch(vm_offset_t mem, vm_offset_t mbox);
+static int cp_stage2_load(vm_offset_t *mem_out);
+static void cp_start(vm_offset_t mem, uint32_t level);
+static int cp_start_up(vm_offset_t mem, uint32_t level, vm_offset_t *mbox_out);
 #define FVP_ATTACH      (1u << 25 | 2u << 26)   /* the firmware's "attach plugin 2" */
 #define CP_RD(base, off)	(*(volatile uint32_t *)((base) + (off)))
 
@@ -758,8 +762,8 @@ cp_send_boot_frame(vm_offset_t mem)
 	    off + 16);
 }
 
-static void
-cp_start(vm_offset_t mem, uint32_t level)
+static int
+cp_start_up(vm_offset_t mem, uint32_t level, vm_offset_t *mbox_out)
 {
 	vm_offset_t mbox = ml_io_map(0x11920000ULL, 0x1000);
 	vm_offset_t cfg = ml_io_map(0x14000000ULL, 0x1000);
@@ -768,7 +772,7 @@ cp_start(vm_offset_t mem, uint32_t level)
 
 	if (mbox == 0 || cfg == 0) {
 		say("cp: stage 3: mailbox or AP2CP_CFG not mapped\n");
-		return;
+		return -1;
 	}
 	/* as sh333ap_on does before AP2CP_CFG: clear the mailbox, then the AP's state word:
 	 * status 1 (bits 4:1), PDA active (5), sys_rev 0 (13:6), dual SIM 1 (15:14), LCD on (27). */
@@ -803,7 +807,7 @@ cp_start(vm_offset_t mem, uint32_t level)
 	    state >> 5 & 1, state >> 6 & 1);
 	if ((state >> 1 & 0xf) == 0) {
 		say("cp: stage 3: the CP did not report a state in 3 s; not started\n");
-		return;
+		return -1;
 	}
 	if (level >= 11) {
 		IOSleep(200);
@@ -821,7 +825,7 @@ cp_start(vm_offset_t mem, uint32_t level)
 			say("cp: stage 3: CP message %#x (command %#x)\n", msg, cmd);
 			if (cmd == 0x07 || cmd == 0x09) {
 				say("cp: stage 3: CP says it crashed; stopping\n");
-				return;
+				return -1;
 			}
 			if (cmd == 0x08) {
 				uint32_t *ipc = (uint32_t *)(mem + 0x8000000);
@@ -838,8 +842,8 @@ cp_start(vm_offset_t mem, uint32_t level)
 				CP_RD(mbox, 0x1c) = 1u << 0;
 				__asm__ volatile ("dsb sy" ::: "memory");
 				say("cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised\n");
-				cp_link_watch(mem, mbox);
-				return;
+				*mbox_out = mbox;
+				return 0;
 			}
 		}
 		if (pending != 0)
@@ -851,26 +855,52 @@ cp_start(vm_offset_t mem, uint32_t level)
 	    CP_RD(mbox, 0x8c));
 	cp_boot_log(mem);
 	say("cp: stage 3: no PHONE_START (0xC8) in 15 s; CP not on the link\n");
+	return -1;
+}
+
+/* Probe levels 10/11: bring the CP up and then watch the link (docs/troika/MODEM.md). */
+static void
+cp_start(vm_offset_t mem, uint32_t level)
+{
+	vm_offset_t mbox = 0;
+
+	if (cp_start_up(mem, level, &mbox) == 0 && mbox != 0)
+		cp_link_watch(mem, mbox);
+}
+
+/* The modem driver (drivers/modem/hakios.troika_modem.c) brings the CP up through this: stage 2 (image, NV,
+ * secure check) and the stage 3 handshake up to INIT_END, leaving the link and the mailbox mapped. Returns 0 on
+ * success with *mem_out and *mbox_out set. The caller sleeps before calling it (the UFS has to be up). */
+int
+hakios_troika_cp_bringup(vm_offset_t *mem_out, vm_offset_t *mbox_out)
+{
+	vm_offset_t mem, mbox = 0;
+
+	if (cp_stage2_load(&mem) != 0)
+		return -1;
+	if (cp_start_up(mem, 11, &mbox) != 0 || mbox == 0)
+		return -1;
+	*mem_out = mem;
+	*mbox_out = mbox;
+	return 0;
 }
 
 /* docs/troika/MODEM.md, stage 2: load MAIN/VSS, zero NV, power the CP domain and ask the secure world to check. */
-static void
-cp_stage2_thread(void *arg, __unused wait_result_t wr)
+static int
+cp_stage2_load(vm_offset_t *mem_out)
 {
 	static uint8_t head[0x1000];
 	vm_offset_t mem;
 	uint32_t ans;
 	int ib, im, iv, inorm, iprot;
-	uint32_t level = (uint32_t)(uintptr_t)arg;
 
-	IOSleep(2500);
 	if (cp_read_part(0, head, sizeof(head)) != 0) {
 		say("cp: stage 2: modem partition not read; needs ufs_native=4 ufs_native_soc=exynos9610 and ref_fnv\n");
-		return;
+		return -1;
 	}
 	if (head[0] != 'T' || head[1] != 'O' || head[2] != 'C' || head[3] != 0) {
 		say("cp: stage 2: no TOC magic in the partition\n");
-		return;
+		return -1;
 	}
 	cp_toc_n = 0;
 	for (uint32_t i = 0; i < 6 && cp_toc_n < 8; i++) {
@@ -898,25 +928,25 @@ cp_stage2_thread(void *arg, __unused wait_result_t wr)
 	iprot = cp_find_toc("NV_PROT");
 	if (ib < 0 || im < 0 || iv < 0) {
 		say("cp: stage 2: TOC lacks BOOT/MAIN/VSS\n");
-		return;
+		return -1;
 	}
 	mem = hakios_physmap_wc(CP_MEM_PA, CP_MEM_BYTES);
 	if (mem == 0) {
 		say("cp: stage 2: CP memory not mapped\n");
-		return;
+		return -1;
 	}
 	if (cp_toc_addr[ib] != CP_BASE || cp_toc_addr[im] < CP_BASE || cp_toc_addr[im] + cp_toc_size[im] > CP_BASE + CP_MEM_BYTES ||
 	    cp_toc_addr[iv] < CP_BASE || cp_toc_addr[iv] + cp_toc_size[iv] > CP_BASE + CP_MEM_BYTES ||
 	    cp_toc_size[ib] <= 284 || cp_toc_size[im] <= 276) {
 		say("cp: stage 2: TOC addresses outside CP memory\n");
-		return;
+		return -1;
 	}
 	say("cp: stage 2: preloaded head at 0xF0000000: TOC %#x at +0, BOOT begins at +0x200; "
 	    "will place BOOT at +0, MAIN at +%#x, VSS at +%#x\n", CP_RD(mem, 0), cp_toc_addr[im] - CP_BASE,
 	    cp_toc_addr[iv] - CP_BASE);
 	if (cp_power_first() != 0) {
 		say("cp: stage 2: power init failed; abort before copying\n");
-		return;
+		return -1;
 	}
 	cp_smc(CP_SSS_CLK, 0, 0, 0);
 	ans = (uint32_t)cp_smc(CP_SMC, 2, 0, 0);
@@ -924,13 +954,13 @@ cp_stage2_thread(void *arg, __unused wait_result_t wr)
 	say("cp: stage 2: SMC open memory (mode 2): %#x (%s)\n", ans, cp_smc_error(ans));
 	if (cp_copy_entry("BOOT", cp_toc_off[ib], mem, cp_toc_addr[ib] - CP_BASE, cp_toc_size[ib],
 	    cp_toc_size[ib] - 284, cp_toc_crc[ib]) != 0)
-		return;
+		return -1;
 	if (cp_copy_entry("MAIN", cp_toc_off[im], mem, cp_toc_addr[im] - CP_BASE, cp_toc_size[im],
 	    cp_toc_size[im] - 276, cp_toc_crc[im]) != 0)
-		return;
+		return -1;
 	if (cp_copy_entry("VSS", cp_toc_off[iv], mem, cp_toc_addr[iv] - CP_BASE, cp_toc_size[iv],
 	    cp_toc_size[iv], cp_toc_crc[iv]) != 0)
-		return;
+		return -1;
 	if (inorm >= 0)
 		cp_load_nv(mem, cp_toc_addr[inorm] - CP_BASE, cp_toc_size[inorm], "/nv_normal.bin");
 	if (iprot >= 0)
@@ -941,14 +971,27 @@ cp_stage2_thread(void *arg, __unused wait_result_t wr)
 	cp_smc(CP_SSS_CLK, 1, 0, 0);
 	say("cp: stage 2: SECURE CHECK mode 0, memory %#llx, BOOT %u, MAIN %u: %#x (%s)\n", (unsigned long long)CP_MEM_PA,
 	    cp_toc_size[ib], cp_toc_size[im], ans, cp_smc_error(ans));
-	if (ans == 0) {
-		say("cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)\n");
-		if (level >= 10)
-			cp_start(mem, level);
-	} else {
+	if (ans != 0) {
 		say("cp: stage 2 FAILED: secure world refused; CP not started\n");
+		return -1;
 	}
+	say("cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)\n");
+	*mem_out = mem;
+	return 0;
 }
+
+/* Probe levels 9/10/11: stage 2, then (10/11) start the CP and watch the link. */
+static void
+cp_stage2_thread(void *arg, __unused wait_result_t wr)
+{
+	uint32_t level = (uint32_t)(uintptr_t)arg;
+	vm_offset_t mem;
+
+	IOSleep(2500);
+	if (cp_stage2_load(&mem) == 0 && level >= 10)
+		cp_start(mem, level);
+}
+
 
 #define LEVELS_MOST     32
 #define BUCK_BASE_UV    300000          /* S2MPU09 buck output: assumed 300 mV + 6.25 mV a step (the A50's); */

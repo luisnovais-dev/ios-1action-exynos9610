@@ -73,6 +73,7 @@ apfs_write_len	k
 apfs_write_path	k
 applog	k
 applog_name	k
+apps_token	u
 autolock	k
 autounlock	u
 avf_exit	k
@@ -203,6 +204,7 @@ glblit	u
 glcensus	u
 glcompile	u
 glcopy	u
+gldrawflip	u
 glenv	u
 glerrors	u
 glfetch	u
@@ -275,6 +277,8 @@ hv_wdt_pet	k
 hx83112a	k
 immediate_NMI	k
 ioaes	k
+ipa_push	u
+ipa_sign	u
 isa_floor	k
 ksample	k
 ksample_us	k
@@ -478,11 +482,13 @@ sound_guard_as	k
 sound_pause	k
 sound_secs	k
 speaker_probe	k
+state_shaders	u
 surf_clear	k
 surf_wrap	k
 surftrace	k
 surftrace_of	k
 switcher_wallpaper	u
+sysapps_rescan	u
 syssleep	k
 system_apfs	u
 systrace	k
@@ -525,6 +531,7 @@ troika_cpu_sleep	k
 troika_cpu_step	k
 troika_cpu_step_s	k
 troika_cpu_temp	k
+troika_modem	k
 troika_pm	k
 troika_pm_write	k
 troika_snd	k

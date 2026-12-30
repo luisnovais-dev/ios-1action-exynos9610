@@ -1,0 +1,844 @@
+/*
+ * The modem of the Motorola One Action (troika, Exynos 9610, Samsung SS360AP "Shannon" S337AP): a real driver for the
+ * CP, its legacy 4 MB IPC link and the SIT/RCM protocol above it. docs/troika/MODEM.md has what was learned about
+ * the hardware and the protocol; the probe that got there is in drivers/core/hakios.troika_pm.c (troika_pm=5..11).
+ *
+ * troika_modem=1   bring the CP up (stage 2 and 3: image, NV read only from the EFS, secure check, PHONE_START /
+ *                  INIT_END through hakios_troika_cp_bringup()), attach the mailbox interrupt (GIC SPI 40, INTID 72;
+ *                  mcu_ipc@11920000 in the device tree), then drive the FMT link: EXYNOS frames on FMT0 (channel
+ *                  0xF5) with the circular queues of the 4 MB map (fmt tx/rx + raw tx/rx, head/tail and wrap), the
+ *                  RCM request/response engine (tokens, one outstanding request, timeout and retry count) and the SIT
+ *                  client: radio power, SIM card power and subscription, SIM status / ATR / slot status, IMSI and IMEI
+ *                  (only their shape goes to the log), network mode, and periodical CS / PS registration, operator and
+ *                  signal strength. What it learns is published in sysctl kern.hakios.cellular_* for the rest of the
+ *                  system (the SpringBoard injection in userland/src/inject_sb.c reads _up, _registered, _bars, _dbm,
+ *                  _radio and _operator for the status bar's cellular items).
+ * troika_modem=2   the same, with every FMT RX frame logged (the bring-up view).
+ *
+ * Nothing happens without the boot-argument. Nothing here writes the flash: NV is read into the CP's memory by the
+ * bring-up (read only), and every message goes to the CP over the IPC map.
+ *
+ * The link layout (drivers_misc_modem_if_modem_link_device_shmem.h of the GPL kernel, seen in the probe):
+ *   +0x000000 magic (0xAA), access (1), fmt_tx_head/tail, fmt_rx_head/tail, raw_tx_head/tail, raw_rx_head/tail
+ *   +0x001000 fmt_tx_buff[4096]   +0x002000 fmt_rx_buff[4096]
+ *   +0x003000 raw_tx_buff[0x1FD000]   +0x200000 raw_rx_buff[0x200000]
+ * The queues are circular with one byte always kept free (space = qsize + tail - head - 1 for the AP's TX queue and
+ * usage = head - tail for its RX queue) and frame bytes may wrap around the end of the buffer.
+ */
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <kern/clock.h>
+#include <kern/sched_prim.h>
+#include <kern/thread.h>
+#include <libkern/libkern.h>
+#include <mach/kern_return.h>
+#include <mach/mach_types.h>
+#include <pexpert/pexpert.h>
+#include <sys/errno.h>
+#include <sys/systm.h>
+#include <sys/sysctl.h>
+#include <sys/types.h>
+
+extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+extern void IOSleep(unsigned int milliseconds);
+extern int hakios_troika_cp_bringup(vm_offset_t *mem_out, vm_offset_t *mbox_out);
+extern kern_return_t gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context);
+extern void gic_v3_spi_mask(uint32_t intid);
+extern void gic_v3_spi_unmask(uint32_t intid);
+extern void gic_v3_spi_detach(uint32_t intid);
+extern uint64_t gic_v3_spi_count(uint32_t intid);
+
+static int sit_say(const char *format, ...) __printflike(1, 2);
+
+/* ---- the link and the mailbox ---------------------------------------------------------------------------------- */
+#define IPC_OFFSET      0x8000000ULL    /* inside the CP's memory (0xF0000000), as the shmem node says: ipc_offset */
+#define IPC_MAP_BYTES   0x400000u
+
+#define FMT_TX_OFF      0x1000u
+#define FMT_RX_OFF      0x2000u
+#define RAW_TX_OFF      0x3000u
+#define RAW_RX_OFF      0x200000u
+#define FMT_TX_SIZE     4096u
+#define FMT_RX_SIZE     4096u
+#define RAW_TX_SIZE     2084864u        /* 0x1FD000 */
+#define RAW_RX_SIZE     2097152u        /* 0x200000 */
+
+#define CH_BOOT         0xF1u
+#define CH_FMT0         0xF5u           /* umts_ipc0: the SIT RIL channel of SIM 1 */
+#define CH_FMT1         0xF6u           /* umts_ipc1: SIM 2 */
+#define FRAG_SINGLE     0xC000u
+
+#define MBOX_BASE       0x11920000ULL
+#define MB_INTGR0       0x08u
+#define MB_INTCR0       0x0cu
+#define MB_INTMR0       0x10u
+#define MB_INTSR0       0x14u
+#define MB_INTGR1       0x1cu
+#define MB_ISSR0        0x80u
+#define MB_ISSR1        0x84u           /* CP-to-AP message word */
+#define MB_ISSR2        0x88u           /* AP-to-CP state word */
+#define MB_ISSR3        0x8cu           /* CP state word */
+#define MBOX_IRQ_SPI    40u             /* mcu_ipc@11920000: interrupts = <0 0x28 0> (SPI 40) */
+#define MBOX_IRQ_INTID  (32u + MBOX_IRQ_SPI)
+
+#define RCM_REQ         0u
+#define RCM_RESP        1u
+#define RCM_IND         2u
+#define RCM_HDR_REQ     12u
+#define RCM_HDR_RESP    12u
+#define RCM_HDR_IND     6u
+#define RCM_MAX_DATA    320u
+
+static vm_offset_t g_mem, g_mbox;
+static volatile uint32_t *ipc_map;
+static volatile uint8_t *fmt_tx, *fmt_rx, *raw_tx, *raw_rx;
+
+static uint16_t fmt_frame_seq;
+static uint16_t fmt_ch_seq[2];          /* [0] FMT0, [1] FMT1 */
+static volatile uint32_t irq_pending;
+static volatile uint64_t irq_count;
+static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
+static bool verbose;
+static bool irq_attached;
+
+static inline uint16_t
+get16(const uint8_t *p)
+{
+	return (uint16_t)(p[0] | p[1] << 8);
+}
+
+static inline uint32_t
+get32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static inline void
+put16(uint8_t *p, uint16_t v)
+{
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
+}
+
+static inline void
+put32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
+	p[2] = (uint8_t)(v >> 16);
+	p[3] = (uint8_t)(v >> 24);
+}
+
+static inline uint32_t
+mbox_rd(uint32_t off)
+{
+	return *(volatile uint32_t *)(g_mbox + off);
+}
+
+static inline void
+mbox_wr(uint32_t off, uint32_t v)
+{
+	*(volatile uint32_t *)(g_mbox + off) = v;
+}
+
+static void
+hexdump(const char *what, const uint8_t *p, uint32_t n)
+{
+	char line[161];
+
+	for (uint32_t off = 0; off < n; off += 48) {
+		uint32_t len = (n - off) > 48 ? 48 : n - off;
+		static const char h[] = "0123456789abcdef";
+
+		for (uint32_t i = 0; i < len; i++) {
+			line[2 * i] = h[p[off + i] >> 4];
+			line[2 * i + 1] = h[p[off + i] & 15];
+		}
+		line[2 * len] = 0;
+		sit_say("modem: %s[%u..%u]: %s\n", what, off, off + len - 1, line);
+	}
+}
+
+/* ---- circular queues, as the GPL link device has them ---------------------------------------------------------- */
+static uint32_t
+ring_usage(uint32_t qsize, uint32_t in, uint32_t out)
+{
+	return in >= out ? in - out : qsize - out + in;
+}
+
+static uint32_t
+ring_space(uint32_t qsize, uint32_t in, uint32_t out)
+{
+	return in < out ? out - in - 1 : qsize + out - in - 1;
+}
+
+static uint32_t
+ring_next(uint32_t qsize, uint32_t p, uint32_t len)
+{
+	p += len;
+	return p < qsize ? p : p - qsize;
+}
+
+static void
+ring_write(volatile uint8_t *buf, uint32_t qsize, uint32_t in, const uint8_t *src, uint32_t len)
+{
+	if (in + len <= qsize) {
+		for (uint32_t i = 0; i < len; i++)
+			buf[in + i] = src[i];
+	} else {
+		uint32_t first = qsize - in;
+
+		for (uint32_t i = 0; i < first; i++)
+			buf[in + i] = src[i];
+		for (uint32_t i = first; i < len; i++)
+			buf[i - first] = src[i];
+	}
+}
+
+static void
+ring_read(uint8_t *dst, const volatile uint8_t *buf, uint32_t qsize, uint32_t out, uint32_t len)
+{
+	if (out + len <= qsize) {
+		for (uint32_t i = 0; i < len; i++)
+			dst[i] = buf[out + i];
+	} else {
+		uint32_t first = qsize - out;
+
+		for (uint32_t i = 0; i < first; i++)
+			dst[i] = buf[out + i];
+		for (uint32_t i = first; i < len; i++)
+			dst[i] = buf[i - first];
+	}
+}
+
+/* ---- the RCM/SIT client ---------------------------------------------------------------------------------------- */
+struct sit_reply {
+	bool done;
+	uint16_t msg_id;
+	uint16_t cause;
+	uint32_t len;
+	uint8_t data[RCM_MAX_DATA];
+};
+static struct sit_reply sit_reply;
+static uint32_t sit_token_next = 0x6001;
+static uint8_t sit_channel = CH_FMT0;
+
+/* What the last poll learned, and what goes to the sysctls. */
+static int sit_voice_state = -1, sit_ps_state = -1, sit_rat = 0;
+static uint32_t sit_lac, sit_cell;
+static char sit_operator_raw[24];
+static bool sit_sim_ok, sit_imei_ok, sit_imsi_ok;
+static uint32_t sit_sim_apps;
+static uint32_t sit_signal_len;
+
+static int cellular_up, cellular_registered, cellular_bars, cellular_dbm, cellular_radio, cellular_data, cellular_mtu;
+static char cellular_operator[40];
+static char cellular_ip[20], cellular_gateway[20], cellular_dns[44];
+
+SYSCTL_DECL(_kern_hakios);
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_up, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_up, 0,
+    "the modem runs and its network access service answers");
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_registered, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_registered, 0,
+    "registered with a network");
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_bars, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_bars, 0, "signal, 0 to 4 bars");
+SYSCTL_STRING(_kern_hakios, OID_AUTO, cellular_operator, CTLFLAG_RD | CTLFLAG_LOCKED, cellular_operator, 0,
+    "the serving network: its name; empty when none");
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_data, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_data, 0, "1: the data session is up");
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_mtu, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_mtu, 0, "the data session's MTU");
+SYSCTL_STRING(_kern_hakios, OID_AUTO, cellular_ip, CTLFLAG_RD | CTLFLAG_LOCKED, cellular_ip, 0, "the data session's IPv4 address");
+SYSCTL_STRING(_kern_hakios, OID_AUTO, cellular_gateway, CTLFLAG_RD | CTLFLAG_LOCKED, cellular_gateway, 0, "its gateway");
+SYSCTL_STRING(_kern_hakios, OID_AUTO, cellular_dns, CTLFLAG_RD | CTLFLAG_LOCKED, cellular_dns, 0, "its DNS servers, space-separated");
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_dbm, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_dbm, 0, "signal, dBm; 0: none read");
+SYSCTL_INT(_kern_hakios, OID_AUTO, cellular_radio, CTLFLAG_RD | CTLFLAG_LOCKED, &cellular_radio, 0,
+    "the radio: 4 GSM, 5 UMTS, 8 LTE, 12 NR");
+
+static const char *
+plmn_name(const char *plmn)
+{
+	if (!strcmp(plmn, "72411")) return "Vivo";
+	if (!strcmp(plmn, "72402")) return "TIM";
+	if (!strcmp(plmn, "72405")) return "Claro";
+	if (!strcmp(plmn, "72410")) return "Vivo";
+	if (!strcmp(plmn, "72403") || !strcmp(plmn, "72404")) return "TIM";
+	if (!strcmp(plmn, "72431")) return "Oi";
+	return plmn;
+}
+
+static void
+modem_pump_rx(void);
+
+/* Send one RCM request on the FMT ring. Layout: EXYNOS header (12 bytes: sync 0xABCD, frame_seq, frag 0xC000 single,
+ * len, channel, channel_seq) + RCM request (12 bytes: type 0, msg_id, total_len, token, reserved) + data. The ring
+ * advances by the rounded-up length; the CP is told by ISSR0=0x82 and INTGR1 bit 0. */
+static int
+fmt_send(uint8_t channel, const uint8_t *rcm, uint32_t rlen, int timeout_ms)
+{
+	uint8_t frame[12 + RCM_HDR_REQ + RCM_MAX_DATA];
+	uint32_t flen, wire, seqidx = channel == CH_FMT1 ? 1 : 0;
+	int waited = 0;
+
+	if (rlen == 0 || rlen > RCM_HDR_REQ + RCM_MAX_DATA)
+		return -1;
+	flen = 12 + rlen;
+	wire = (flen + 7) & ~7u;
+	frame[0] = 0xcd;
+	frame[1] = 0xab;
+	put16(frame + 2, ++fmt_frame_seq);
+	put16(frame + 4, FRAG_SINGLE);
+	put16(frame + 6, (uint16_t)flen);
+	frame[8] = channel;
+	frame[9] = (uint8_t)++fmt_ch_seq[seqidx];
+	frame[10] = frame[11] = 0;
+	memcpy(frame + 12, rcm, rlen);
+	for (uint32_t i = flen; i < wire; i++)
+		frame[i] = 0;
+
+	for (;;) {
+		uint32_t head = ipc_map[2], tail = ipc_map[3], space;
+
+		if (head >= FMT_TX_SIZE || tail >= FMT_TX_SIZE) {
+			sit_say("modem: FMT TX pointers invalid (head %u tail %u); resetting both to 0\n", head, tail);
+			ipc_map[2] = ipc_map[3] = 0;
+			head = tail = 0;
+		}
+		space = ring_space(FMT_TX_SIZE, head, tail);
+		if (space >= wire)
+			break;
+		if (waited >= timeout_ms) {
+			sit_say("modem: FMT TX ring full (head %u tail %u, need %u); request dropped\n", head, tail, wire);
+			return -1;
+		}
+		IOSleep(1);
+		waited++;
+		modem_pump_rx();
+	}
+	{
+		uint32_t head = ipc_map[2];
+
+		ring_write(fmt_tx, FMT_TX_SIZE, head, frame, wire);
+		__asm__ volatile ("dsb sy" ::: "memory");
+		ipc_map[2] = ring_next(FMT_TX_SIZE, head, wire);
+		__asm__ volatile ("dsb sy" ::: "memory");
+	}
+	mbox_wr(MB_ISSR0, 0x82);
+	mbox_wr(MB_INTGR1, 1u << 0);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	tx_frames++;
+	if (verbose)
+		sit_say("modem: TX FMT ch %#x id %#x rlen %u wire %u\n", channel, get16(rcm + 2), rlen, wire);
+	return 0;
+}
+
+/* Handle an RCM message received on FMT. plen is the EXYNOS payload length (= the RCM message length). */
+static void
+rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
+{
+	uint8_t type;
+	uint16_t msg_id, total;
+
+	if (plen < RCM_HDR_IND) {
+		sit_say("modem: RCM message too short (%u bytes)\n", plen);
+		return;
+	}
+	type = rcm[0];
+	msg_id = get16(rcm + 2);
+	total = get16(rcm + 4);
+	if (total > plen)
+		total = (uint16_t)plen;
+	if (type == RCM_RESP) {
+		uint32_t token;
+		uint16_t cause;
+		uint32_t dlen;
+
+		if (plen < RCM_HDR_RESP) {
+			sit_say("modem: RCM response too short (id %#x, %u bytes)\n", msg_id, plen);
+			return;
+		}
+		token = get32(rcm + 6);
+		cause = get16(rcm + 10);
+		dlen = total > RCM_HDR_RESP ? total - RCM_HDR_RESP : 0;
+		if (dlen > plen - RCM_HDR_RESP)
+			dlen = plen - RCM_HDR_RESP;
+		if (token != sit_token_next - 1 || sit_reply.done) {
+			sit_say("modem: unexpected response id %#x token %#x (waiting %#x); dropped\n", msg_id, token,
+			    sit_token_next - 1);
+			return;
+		}
+		if (dlen > sizeof(sit_reply.data))
+			dlen = sizeof(sit_reply.data);
+		sit_reply.msg_id = msg_id;
+		sit_reply.cause = cause;
+		sit_reply.len = dlen;
+		if (dlen != 0)
+			memcpy(sit_reply.data, rcm + RCM_HDR_RESP, dlen);
+		sit_reply.done = true;
+		if (verbose)
+			sit_say("modem: RX response ch %#x id %#x cause %#x len %u token %#x\n", channel, msg_id, cause, dlen, token);
+		return;
+	}
+	if (type == RCM_IND) {
+		uint32_t dlen = total > RCM_HDR_IND ? total - RCM_HDR_IND : 0;
+		const uint8_t *data = rcm + RCM_HDR_IND;
+
+		if (dlen > plen - RCM_HDR_IND)
+			dlen = plen - RCM_HDR_IND;
+		rx_indications++;
+		switch (msg_id) {
+		case 0x0906: {          /* IND_SIGNAL_STRENGTH: logged with the shape of the probe's; the sysctl takes it from GET */
+			if (verbose && sit_signal_len == 0)
+				hexdump("IND 0x906 data", data, dlen > 64 ? 64 : dlen);
+			sit_signal_len = dlen;
+			break;
+		}
+		case 0x0248:            /* IND_ICCID_INFO: an identity, never logged */
+			if (verbose)
+				sit_say("modem: indication 0x248 ICCID info (%u bytes, not logged)\n", dlen);
+			break;
+		case 0x0303:            /* IND_STK_PROACTIVE_COMMAND: SIM menu text, not ours */
+			if (verbose)
+				sit_say("modem: indication 0x303 STK (%u bytes, not logged)\n", dlen);
+			break;
+		case 0x000d:            /* IND_EMERGENCY_CALL_LIST */
+			if (verbose)
+				sit_say("modem: indication 0x00d emergency call list (%u bytes)\n", dlen);
+			break;
+		default:
+			if (verbose) {
+				sit_say("modem: indication id %#x len %u\n", msg_id, dlen);
+				if (dlen != 0)
+					hexdump("IND data", data, dlen > 64 ? 64 : dlen);
+			}
+			break;
+		}
+		return;
+	}
+	sit_say("modem: RCM message with unknown type %u (id %#x, %u bytes)\n", type, msg_id, plen);
+}
+
+/* Read and dispatch every complete FMT RX frame; the AP moves the RX tail past what it read. */
+static void
+modem_pump_rx(void)
+{
+	static uint8_t payload[FMT_RX_SIZE];
+	uint8_t hdr[12];
+
+	for (uint32_t budget = 0; budget < 32; budget++) {
+		uint32_t head = ipc_map[4], tail = ipc_map[5], used, len, wire;
+		uint16_t sync;
+
+		if (head == tail)
+			break;
+		if (head >= FMT_RX_SIZE || tail >= FMT_RX_SIZE) {
+			sit_say("modem: FMT RX pointers invalid (head %u tail %u); resetting the tail\n", head, tail);
+			ipc_map[5] = head < FMT_RX_SIZE ? head : 0;
+			rx_bad++;
+			break;
+		}
+		used = ring_usage(FMT_RX_SIZE, head, tail);
+		if (used < 12)
+			break;
+		ring_read(hdr, fmt_rx, FMT_RX_SIZE, tail, 12);
+		sync = get16(hdr);
+		len = get16(hdr + 6);
+		if (sync != 0xabcd || len < 12 || len > used || len > FMT_RX_SIZE || get16(hdr + 4) != FRAG_SINGLE) {
+			sit_say("modem: FMT RX bad frame at %u: head %u used %u sync %#x frag %#x len %u\n", tail, head, used,
+			    sync, get16(hdr + 4), len);
+			rx_bad++;
+			ipc_map[5] = head;      /* give up on the queue up to the CP's head, as the vendor does on reset */
+			__asm__ volatile ("dsb sy" ::: "memory");
+			break;
+		}
+		ring_read(payload, fmt_rx, FMT_RX_SIZE, tail, len);
+		wire = (len + 7) & ~7u;
+		ipc_map[5] = ring_next(FMT_RX_SIZE, tail, wire);
+		__asm__ volatile ("dsb sy" ::: "memory");
+		rx_frames++;
+		if (verbose)
+			sit_say("modem: RX FMT frame %u ch %#x ch_seq %u len %u\n", rx_frames, hdr[8], hdr[9], len);
+		rcm_dispatch(payload + 12, len - 12, hdr[8]);
+	}
+}
+
+/* One SIT request, blocking the engine thread until the response with our token arrives or the timeout passes.
+ * Pumps RX while waiting so indications are handled in time. Cause 0 is success. */
+static int
+sit_call(uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_out, uint8_t *out, uint32_t out_max,
+    uint32_t *out_len, int timeout_ms)
+{
+	uint8_t rcm[RCM_HDR_REQ + RCM_MAX_DATA];
+	uint32_t rlen = RCM_HDR_REQ + dlen, token;
+	int waited = 0;
+
+	if (dlen > RCM_MAX_DATA)
+		return -1;
+	token = sit_token_next++;
+	if (sit_token_next == 0)
+		sit_token_next = 1;
+	rcm[0] = RCM_REQ;
+	rcm[1] = 0;
+	put16(rcm + 2, msg_id);
+	put16(rcm + 4, (uint16_t)rlen);
+	put32(rcm + 6, token);
+	rcm[10] = rcm[11] = 0;
+	if (dlen != 0 && data != NULL)
+		memcpy(rcm + 12, data, dlen);
+	sit_reply.done = false;
+	sit_reply.len = 0;
+	sit_reply.cause = 0;
+	sit_reply.msg_id = msg_id;
+	if (fmt_send(sit_channel, rcm, rlen, 200) != 0) {
+		sit_say("modem: could not send id %#x (TX ring)\n", msg_id);
+		return -1;
+	}
+	while (!sit_reply.done) {
+		modem_pump_rx();
+		if (sit_reply.done)
+			break;
+		if (waited >= timeout_ms) {
+			sit_say("modem: timeout waiting for id %#x (token %#x) after %d ms\n", msg_id, token, timeout_ms);
+			return -2;      /* the token stays spent: a late answer must not match the next request */
+		}
+		IOSleep(1);
+		waited++;
+	}
+	if (cause_out != NULL)
+		*cause_out = sit_reply.cause;
+	if (out != NULL && out_max != 0) {
+		uint32_t n = sit_reply.len > out_max ? out_max : sit_reply.len;
+
+		memcpy(out, sit_reply.data, n);
+		if (out_len != NULL)
+			*out_len = n;
+	} else if (out_len != NULL) {
+		*out_len = sit_reply.len;
+	}
+	if (verbose)
+		sit_say("modem: SIT id %#x cause %#x len %u (%d ms)\n", msg_id, sit_reply.cause, sit_reply.len, waited);
+	return 0;
+}
+
+/* ---- indications and the state they publish -------------------------------------------------------------------- */
+
+/* From ProtocolMiscSigStrengthAdapter: the response of GET_SIGNAL_STRENGTH starts with a 16-bit set of present
+ * groups, then int32 fields. The ones the RIL uses for the radio's strength are negative dBm values; the rest are
+ * 0 or 99/255 sentinels. Pick the plausible negative value for the bars (the exact profile is refined in MODEM.md). */
+static void
+signal_take(const uint8_t *d, uint32_t len, const char *when)
+{
+	int best = 0;
+
+	if (len < 6)
+		return;
+	if (verbose)
+		sit_say("modem: signal %s: flags %#x len %u\n", when, get16(d), len);
+	for (uint32_t off = 2; off + 4 <= len && off <= 110; off += 4) {
+		int32_t v = (int32_t)get32(d + off);
+
+		if (v >= -120 && v <= -40 && (best == 0 || v > best))
+			best = v;
+	}
+	if (best != 0) {
+		int bars;
+
+		cellular_dbm = -best;
+		if (best >= -85) bars = 4;
+		else if (best >= -95) bars = 3;
+		else if (best >= -105) bars = 2;
+		else bars = 1;
+		cellular_bars = bars;
+		sit_say("modem: signal %s: %d dBm, %d bars\n", when, best, bars);
+	} else if (verbose) {
+		sit_say("modem: signal %s: no negative dBm field in %u bytes\n", when, len);
+	}
+}
+
+static uint8_t
+radio_to_sysctl(uint8_t rat)
+{
+	switch (rat) {
+	case 1: case 2: return 4;       /* GPRS/EDGE: GSM */
+	case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12: case 14: case 15: return 5; /* UMTS family */
+	case 13: return 8;              /* LTE */
+	default: return 0;
+	}
+}
+
+static void
+update_operator(const uint8_t *d, uint32_t len)
+{
+	char raw[24];
+	uint32_t n = 0;
+
+	for (uint32_t i = 0; i < len && i < sizeof(raw) - 1; i++) {
+		if (d[i] == 0 || d[i] == '#')
+			break;
+		raw[n++] = (char)d[i];
+	}
+	raw[n] = 0;
+	if (!strcmp(raw, sit_operator_raw))
+		return;
+	strlcpy(sit_operator_raw, raw, sizeof(sit_operator_raw));
+	if (raw[0] != 0)
+		snprintf(cellular_operator, sizeof(cellular_operator), "%s", plmn_name(raw));
+	else
+		cellular_operator[0] = 0;
+	sit_say("modem: operator now \"%s\" (PLMN %s)\n", cellular_operator, raw[0] ? raw : "-");
+}
+
+/* The periodical poll: CS and PS registration, operator and signal strength. */
+static void
+sit_poll(void)
+{
+	uint8_t d[RCM_MAX_DATA];
+	uint32_t len = 0;
+	uint16_t cause = 0;
+	int cs_state = -1, ps_state = -1, rat = sit_rat;
+
+	if (sit_call(0x0700, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0 && len >= 4) {
+		cs_state = d[0];
+		rat = d[2];
+		sit_rat = rat;
+		sit_lac = d[3] | d[4] << 8;
+		if (len >= 11)
+			sit_cell = d[7] | d[8] << 8 | d[9] << 16 | (uint32_t)d[10] << 24;
+	}
+	if (sit_call(0x0701, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0 && len >= 1)
+		ps_state = d[0];
+	if (sit_call(0x0702, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0)
+		update_operator(d, len);
+	if (sit_call(0x0900, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0) {
+		signal_take(d, len, "GET");
+	} else if (cellular_dbm == 0 && len == 0) {
+		/* nothing */
+	}
+	sit_voice_state = cs_state;
+	sit_ps_state = ps_state;
+	cellular_registered = (cs_state == 1 || cs_state == 5) ? 1 : 0;
+	cellular_radio = radio_to_sysctl((uint8_t)rat);
+	sit_say("modem: poll: CS %d PS %d RAT %u (radio %d) LAC %#x cell %#x operator %s signal %d dBm %d bars\n",
+	    cs_state, ps_state, rat, cellular_radio, sit_lac, sit_cell, sit_operator_raw[0] ? sit_operator_raw : "-",
+	    -cellular_dbm, cellular_bars);
+}
+
+/* Bring the SIM and the network up, one step at a time, as the probe did; the waits are the probe's (the SIM power
+ * and the subscription need their time before the CP answers). */
+static void
+sit_start(void)
+{
+	uint8_t sim_status[RCM_MAX_DATA], imsi[RCM_MAX_DATA];
+	uint8_t atr[RCM_MAX_DATA], slot[RCM_MAX_DATA], d[16];
+	uint32_t len = 0, slen = 0;
+	uint16_t cause = 0;
+	uint8_t one = 1, zero = 0;
+
+	/* 1. radio: ask, then turn it on (state 2) */
+	if (sit_call(0x0801, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0)
+		sit_say("modem: radio power before: cause %#x state %s\n", cause,
+		    len >= 1 ? (d[0] == 2 ? "ON" : d[0] == 3 ? "OFF" : "?") : "-");
+	memset(d, 0, 6);
+	d[0] = 2;
+	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
+		sit_say("modem: radio power ON: cause %#x\n", cause);
+	else
+		sit_say("modem: radio power ON failed\n");
+	IOSleep(3000);
+
+	/* 2. SIM: power, subscription (ActivationStatus 0 keeps the network), then its files */
+	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 1500) == 0)
+		sit_say("modem: SIM card power ON: cause %#x\n", cause);
+	IOSleep(200);
+	if (sit_call(0x0249, &zero, 1, &cause, NULL, 0, NULL, 1500) == 0)
+		sit_say("modem: UICC subscription: cause %#x\n", cause);
+	IOSleep(200);
+	if (sit_call(0x0200, NULL, 0, &cause, sim_status, sizeof(sim_status), &slen, 2000) == 0 && cause == 0) {
+		/* The response data (after the 12-byte RCM header) has the application count at [2] and, per ProtocolSimStatusAdapter,
+		 * PIN1/PIN2 state at [60]/[61] (full RCM offsets 14, 72, 73). Only the shape is logged. */
+		sit_sim_ok = slen >= 66 && sim_status[2] != 0;
+		sit_sim_apps = slen >= 3 ? sim_status[2] : 0;
+		sit_say("modem: SIM status: %u bytes, %u application(s), PIN1 %s, PIN2 %s\n", slen, sit_sim_apps,
+		    slen >= 66 ? (sim_status[60] == 3 ? "disabled" : sim_status[60] == 1 ? "not verified" : sim_status[60] == 2 ? "verified" : "?") : "-",
+		    slen >= 66 ? (sim_status[61] == 3 ? "disabled" : sim_status[61] == 1 ? "not verified" : sim_status[61] == 2 ? "verified" : "?") : "-");
+	} else {
+		sit_say("modem: SIM status failed (cause %#x)\n", cause);
+	}
+	IOSleep(200);
+	if (sit_call(0x0212, NULL, 0, &cause, atr, sizeof(atr), &len, 1500) == 0 && cause == 0) {
+		/* data[0] = 1, data[1] = ATR length, data[2..] = the ATR (0x3B ...) */
+		if (len >= 3 && atr[2] == 0x3b)
+			sit_say("modem: ATR %u bytes (USIM %s)\n", len - 2, len >= 4 && atr[3] == 0x9f ? "yes" : "?");
+		else
+			sit_say("modem: ATR empty\n");
+	}
+	IOSleep(200);
+	if (sit_call(0x024d, NULL, 0, &cause, slot, sizeof(slot), &slen, 1500) == 0 && cause == 0)
+		sit_say("modem: slot status %u bytes (payload not logged)\n", slen);
+	IOSleep(200);
+	{
+		uint8_t zero_arg = 0;
+
+		if (sit_call(0x0400, &zero_arg, 1, &cause, imsi, sizeof(imsi), &len, 1500) == 0 && cause == 0) {
+			uint32_t digits = 0;
+
+			for (uint32_t i = 0; i < len; i++)
+				if (imsi[i] >= '0' && imsi[i] <= '9')
+					digits++;
+			sit_imsi_ok = digits >= 6;
+			sit_say("modem: IMSI read: %u bytes, %u digits (value not logged)\n", len, digits);
+		} else {
+			sit_say("modem: IMSI failed (cause %#x)\n", cause);
+		}
+		if (sit_call(0x0401, NULL, 0, &cause, imsi, sizeof(imsi), &len, 1500) == 0 && cause == 0) {
+			uint32_t digits = 0, nz = 0;
+
+			for (uint32_t i = 0; i < len; i++) {
+				if (imsi[i] >= '0' && imsi[i] <= '9') {
+					digits++;
+					if (imsi[i] != '0')
+						nz++;
+				}
+			}
+			sit_imei_ok = digits == 15 && nz > 0;
+			sit_say("modem: IMEI read: %u digits, %u nonzero (value not logged, %s)\n", digits, nz,
+			    sit_imei_ok ? "15 digits: plausible" : "NOT a 15-digit IMEI");
+		} else {
+			sit_say("modem: IMEI failed (cause %#x)\n", cause);
+		}
+	}
+
+	/* 3. radio access and packet service: LTE/GSM/WCDMA auto (RIL type 9), auto selection, PS on, dual mode */
+	IOSleep(1200);
+	{
+		uint8_t nettype[4] = { 9, 0, 0, 0 }, ps = 1;
+		uint8_t dual[16] = { 9, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+
+		if (sit_call(0x070a, nettype, sizeof(nettype), &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_PREFERRED_NTW_TYPE (auto 9): cause %#x\n", cause);
+		if (sit_call(0x0704, NULL, 0, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_NTW_MODE_AUTO: cause %#x\n", cause);
+		if (sit_call(0x0710, &ps, 1, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_PS_SERVICE on: cause %#x\n", cause);
+		if (sit_call(0x072b, dual, sizeof(dual), &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
+	}
+	IOSleep(1000);
+}
+
+/* ---- the interrupt and the engine ------------------------------------------------------------------------------ */
+
+/* mcu_ipc's handler: INTSR0 bits 16..31 are the CP-to-AP requests; interrupt 0 (bit 16) is "hai mensagem" on
+ * word 1. Clear with INTCR0 (write the bits), flag the engine thread and wake it. */
+static void
+modem_irq(__unused void *context, __unused uint32_t intid)
+{
+	uint32_t st = mbox_rd(MB_INTSR0) & 0xffff0000u;
+
+	if (st != 0)
+		mbox_wr(MB_INTCR0, st);
+	irq_count++;
+	irq_pending = 1;
+	thread_wakeup((event_t)&irq_pending);
+}
+
+static void
+engine_wait_ms(uint32_t ms)
+{
+	for (uint32_t waited = 0; waited < ms; waited += 10) {
+		assert_wait_timeout((event_t)&irq_pending, THREAD_UNINT, 10, NSEC_PER_MSEC);
+		thread_block(THREAD_CONTINUE_NULL);
+		modem_pump_rx();
+		irq_pending = 0;
+	}
+}
+
+static void
+troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
+{
+	kern_return_t kr;
+	uint32_t waited_ms = 0;
+
+	IOSleep(2500);          /* the UFS and the EFS have to be up before stage 2 reads the modem partition */
+	if (hakios_troika_cp_bringup(&g_mem, &g_mbox) != 0) {
+		sit_say("modem: the CP did not come up; nothing else to do\n");
+		return;
+	}
+	ipc_map = (volatile uint32_t *)(g_mem + IPC_OFFSET);
+	fmt_tx = (volatile uint8_t *)(g_mem + IPC_OFFSET + FMT_TX_OFF);
+	fmt_rx = (volatile uint8_t *)(g_mem + IPC_OFFSET + FMT_RX_OFF);
+	raw_tx = (volatile uint8_t *)(g_mem + IPC_OFFSET + RAW_TX_OFF);
+	raw_rx = (volatile uint8_t *)(g_mem + IPC_OFFSET + RAW_RX_OFF);
+	sit_say("modem: CP up; link magic %#x access %#x; fmt h/t tx %#x/%#x rx %#x/%#x raw tx %#x/%#x rx %#x/%#x\n",
+	    ipc_map[0], ipc_map[1], ipc_map[2], ipc_map[3], ipc_map[4], ipc_map[5], ipc_map[6], ipc_map[7], ipc_map[8],
+	    ipc_map[9]);
+	if (ipc_map[0] != 0xaa || ipc_map[1] != 1) {
+		sit_say("modem: the link map is not initialised (magic %#x access %#x); stopping\n", ipc_map[0], ipc_map[1]);
+		return;
+	}
+
+	/* mailbox interrupt 0 (CP to AP message) and the GIC line of mcu_ipc (SPI 40, level) */
+	mbox_wr(MB_INTCR0, 0xffff0000u);
+	mbox_wr(MB_INTMR0, mbox_rd(MB_INTMR0) & ~(1u << 16));
+	__asm__ volatile ("dsb sy" ::: "memory");
+	kr = gic_v3_spi_attach(MBOX_IRQ_INTID, false, modem_irq, NULL);
+	if (kr == KERN_SUCCESS) {
+		gic_v3_spi_unmask(MBOX_IRQ_INTID);
+		irq_attached = true;
+		sit_say("modem: mailbox interrupt attached: SPI %u (GIC INTID %u), INTSR0 bit 16, unmasked\n", MBOX_IRQ_SPI,
+		    MBOX_IRQ_INTID);
+	} else {
+		sit_say("modem: GIC refused SPI %u (INTID %u): %d; polling only\n", MBOX_IRQ_SPI, MBOX_IRQ_INTID, kr);
+	}
+	cellular_up = 1;
+
+	/* drain the initial indications the CP sends on its own (radio state, SIM status changed, ...) */
+	while (waited_ms < 1000) {
+		engine_wait_ms(20);
+		waited_ms += 20;
+		if (rx_frames >= 4 || rx_indications >= 3)
+			break;
+	}
+	sit_say("modem: initial frames drained: %u FMT frame(s), %u indication(s)\n", rx_frames, rx_indications);
+
+	sit_start();
+
+	for (;;) {
+		engine_wait_ms(10);
+		if (waited_ms >= 5000) {
+			waited_ms = 0;
+			sit_poll();
+			if (!irq_attached && (rx_frames % 16) == 0 && rx_frames != 0)
+				sit_say("modem: link: %u frames, %u bad, IRQ pending %u\n", rx_frames, rx_bad, irq_pending);
+		}
+		waited_ms += 10;
+	}
+}
+
+/* Called while the system starts (drivers/input/hakios.input.c). */
+void
+hakios_troika_modem_init(void)
+{
+	uint32_t level = 0;
+	thread_t thread;
+
+	if (!PE_parse_boot_argn("troika_modem", &level, sizeof(level)) || level == 0)
+		return;
+	verbose = level >= 2;
+	sit_say("modem: troika_modem=%u: %s\n", level, verbose ? "FMT frames logged" : "quiet");
+	if (kernel_thread_start(troika_modem_thread, NULL, &thread) != KERN_SUCCESS) {
+		sit_say("modem: no thread: the modem is not brought up\n");
+		return;
+	}
+	thread_deallocate(thread);
+}
+
+static int
+sit_say(const char *format, ...)
+{
+	va_list ap;
+	int n;
+
+	va_start(ap, format);
+	n = vprintf(format, ap);
+	va_end(ap);
+	return n;
+}

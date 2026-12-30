@@ -630,12 +630,36 @@ protocolo IP), `SETUP_DATA_CALL` (`0x0600`, cid 1, radioTech 13=LTE, APN type de
 **Para o driver de verdade:** o driver `MODEM` já existente em `drivers/modem` é do POCO X5 Pro (redwood,
 Qualcomm/QMI/GLINK/SMP2P) e não serve para o troika; mas expõe
 `sysctl kern.hakios.cellular_{up,registered,bars,operator,data,mtu,ip,gateway,dns,dbm,radio}`
-(`drivers/modem/hakios.mpss.c:5136-5156`), que é o contrato que o userland/daemon lê. O driver do troika deve
-nascer em `drivers/modem` (ou em `drivers/core`, junto do `TROIKA_PM`) e implementar: anéis FMT0/FMT1 (TX/RX,
-wrap, padding 8) e RAW (TX/RX, 2 MiB), interrupções do mailbox (ISSR0=0x82/INTGR1 bit0 para enviar; INTSR0
-bit16 ao receber) e IRQ SPI 75, RCM request/response com tokens (timeout/reuso), cliente SIT (SIM, rede,
-dados, SMS, chamadas) e a publicação desses sysctls; a sonda atual em `hakios.troika_pm.c` é a referência do
-protocolo.
+(`drivers/modem/hakios.mpss.c:5136-5156`), que é o contrato que o userland lê (`userland/src/inject_sb.c` já
+lê `_up`, `_registered`, `_bars`, `_dbm`, `_radio` e `_operator` para os itens celulares da barra de status).
+
+**Driver `TROIKA_MODEM` (`drivers/modem/hakios.troika_modem.c`, boot-arg `troika_modem=1`, compilado, AINDA
+SEM TESTE no aparelho):** o CP sobe pela etapa 2+3 que o `troika_pm.c` passou a exportar em
+`hakios_troika_cp_bringup()` (mesmo caminho da sonda: BOOT/MAIN/VSS de `modem_b`, NV do EFS somente leitura,
+SECURE CHECK, magic `0xBDBD` + quadro `0xA400`, `PHONE_START` → `INIT_END`), e então o driver:
+- mapeia o mapa de 4 MB (`+0` magic/access e os 8 ponteiros head/tail; FMT TX/RX de 4096 B, RAW TX de 0x1FD000,
+  RAW RX de 0x200000 em `+0x1000`/`+0x2000`/`+0x3000`/`+0x200000`) e usa as filas circulares como o link GPL:
+  `space = qsize + tail - head - 1` no TX, `usage = head - tail` no RX, `ring_next` com wrap e padding de 8 B;
+- liga a interrupção do mailbox: `mcu_ipc@11920000` tem `interrupts = <0 0x28 0>` = **SPI 40 (GIC INTID 72)**,
+  não a SPI 75 (essa é a de `mif_pdata`); desmascara o bit 16 de `INTMR0` (mensagem CP→AP, `irq_cp2ap_msg=0`),
+  limpa por `INTCR0` e acorda a thread do motor; para enviar usa `ISSR0=0x82` + `INTGR1` bit 0;
+- tem um motor RCM com um pedido em voo (token incremental, resposta casada pelo token, timeout de 1,5–2 s,
+  indicações `tipo 2` tratadas com o cabeçalho de 6 B; respostas `tipo 1` com cabeçalho de 12 B, causa em
+  `+10`, dados em `+12`);
+- faz a sequência SIT: `GET/SET_RADIO_POWER` (ON=2), `SET_SIM_CARD_POWER` (1), `SET_UICC_SUBSCRIPTION` (0),
+  `GET_SIM_STATUS` (contagem em `data[2]`; PIN1/PIN2 em `data[60]`/`[61]`, i.e. offsets 72/73 do RCM completo),
+  `GET_ATR` (`data[0]=1`, `data[1]=tamanho`, `data[2..]=ATR`), `GET_SLOT_STATUS`, `GET_IMSI` (só nº de dígitos),
+  `GET_IMEI` (só estatísticas), modo de rede 9 (LTE/GSM/WCDMA auto), `SET_NTW_MODE_AUTO`, `SET_PS_SERVICE` e
+  `SET_DUAL_NTW_AND_PS_TYPE` (9,9,1,1), e depois polls de 5 s: CS (`0x0700`), PS (`0x0701`), operador (`0x0702`,
+  `"72411#"` → nome por PLMN) e `GET_SIGNAL_STRENGTH` (`0x0900`); publica `kern.hakios.cellular_{up,registered,
+  bars,operator,data,mtu,ip,gateway,dns,dbm,radio}` (os de dados ainda zerados);
+- `troika_modem=2` registra cada quadro FMT RX (vista de bring-up). Ainda faltam: RAW/data, SMS, chamadas, o
+  segundo SIM (FMT1 `0xF6`), o `pdp_ip0`, o daemon/configd e o teste no aparelho. A sonda em
+  `hakios.troika_pm.c` (`troika_pm=5..11`) continua a referência do protocolo.
+
+Imagem do driver (compilada, **sem teste**):
+`xnu-troika-modem1.img` = `ce894497068957b70c4130e1ee7388787b1100bba489aecbb3feaed1854f4bed` (`troika_modem=1`,
+`restart_to=fastboot`, `-s 120`).
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número

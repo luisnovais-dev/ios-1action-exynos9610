@@ -2,13 +2,13 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **642 arguments**: 570 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **649 arguments**: 571 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
 Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl kern.bootargs`).
 
-## GPU and display (123)
+## GPU and display (124)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -54,6 +54,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `glblit` | U | `eagl.c` | `CONFIG_GLBLIT` |  |
 | `glcensus` | U | `eagl.c` | `CONFIG_GLCENSUS` |  |
 | `glcopy` | U | `eagl.c` | `CONFIG_GLCOPY` |  |
+| `gldrawflip` | U | `eagl.c` | `CONFIG_GLDRAWFLIP` |  |
 | `glenv` | U | `eagl.c` | `CONFIG_GLENV` |  |
 | `glerrors` | U | `eagl.c` | `CONFIG_GLERRORS` |  |
 | `glfetch` | U | `eagl.c` | `CONFIG_GLFETCH` |  |
@@ -580,7 +581,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (155)
+## User space (161)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -588,6 +589,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `acpm_cl0` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL0` |  |
 | `acpm_cl1` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL1` |  |
 | `acpm_g3d` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_G3D` |  |
+| `apps_token` | U | `ipainstall.m` | `CONFIG_APPS_TOKEN` |  |
 | `autounlock` | U | `inject_sb.c` | `CONFIG_AUTOUNLOCK` |  |
 | `avf_exit` | K | `1001-avf-psci-system-off.patch` | `CONFIG_AVF_EXIT` |  |
 | `aw8695` | K | `hakios.aw8695.c` | `CONFIG_AW8695` |  |
@@ -657,6 +659,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `hx83112a` | K | `hakios.hx83112a.c` | `CONFIG_HX83112A` |  |
 | `immediate_NMI` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_IMMEDIATE_NMI` |  |
 | `ioaes` | K | `MiniIOAESAccelerator.cpp` | `CONFIG_IOAES` |  |
+| `ipa_push` | U | `ipainstall.m` | `CONFIG_IPA_PUSH` |  |
+| `ipa_sign` | U | `ipainstall.m` | `CONFIG_IPA_SIGN` |  |
 | `isa_floor` | K | `1510-isa-floor.patch` | `CONFIG_ISA_FLOOR` |  |
 | `lcd_bl` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL` |  |
 | `lcd_bl_level` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL_LEVEL` |  |
@@ -708,7 +712,9 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `sm5713` | K | `hakios.sm5713.c` | `CONFIG_SM5713` |  |
 | `sm5713_scale` | K | `hakios.sm5713.c` | `CONFIG_SM5713_SCALE` |  |
 | `sm5713_steps` | K | `hakios.sm5713.c` | `CONFIG_SM5713_STEPS` |  |
+| `state_shaders` | U | `ipainstall.m` | `CONFIG_STATE_SHADERS` |  |
 | `switcher_wallpaper` | U | `inject_sb.c` | `CONFIG_SWITCHER_WALLPAPER` |  |
+| `sysapps_rescan` | U | `ipainstall.m` | `CONFIG_SYSAPPS_RESCAN` |  |
 | `system_apfs` | U | `init.c` | `CONFIG_SYSTEM_APFS` |  |
 | `tcam` | K | `hakios.troika_cam.c` | `CONFIG_TCAM` |  |
 | `tcam_mask` | K | `hakios.troika_cam.c` | `CONFIG_TCAM_MASK` |  |
@@ -724,6 +730,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `troika_cpu_step` | K | `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU_STEP` |  |
 | `troika_cpu_step_s` | K | `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU_STEP_S` |  |
 | `troika_cpu_temp` | K | `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU_TEMP` |  |
+| `troika_modem` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM` |  |
 | `troika_pm` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM` |  |
 | `troika_snd` | K | `hakios.troika_snd.c` | `CONFIG_TROIKA_SND` |  |
 | `tsens` | K | `hakios.troika_sensors.c` | `CONFIG_TSENS` |  |

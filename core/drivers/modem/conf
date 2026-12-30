@@ -14,3 +14,11 @@ driver MODEM
 	requires QMI UFS
 	help    the modem (modem=1): started, its file systems served from the flash, the IPA's data path as en1,
 	help    the SIM and the network registration. Research; needs fw-modem/ from the phone
+
+driver TROIKA_MODEM
+	file    bsd/dev/hakios.troika_modem.c
+	requires TROIKA_PM UFS
+	default n
+	help    the Motorola One Action's modem (troika_modem=1): CP stage 2/3 through TROIKA_PM, the legacy 4 MB
+	help    FMT/RAW link with the mailbox IRQ, the RCM/SIT client (SIM, network, registration, signal, data) and
+	help    the cellular sysctls for the userland; docs/troika/MODEM.md

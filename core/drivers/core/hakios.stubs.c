@@ -369,6 +369,10 @@ void hakios_mpss_quiesce(void) {}
 void hakios_virtio_net_init(void) {}
 #endif
 
+#ifndef HAKIOS_TROIKA_MODEM
+void hakios_troika_modem_init(void) {}
+#endif
+
 #ifndef HAKIOS_VIRTIO_SOUND
 void hakios_virtio_sound_init(void) {}
 #endif

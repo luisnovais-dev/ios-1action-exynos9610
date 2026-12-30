@@ -297,6 +297,7 @@ static const struct cdevsw touch_cdevsw = {
 
 extern void hakios_esslog_start(void);
 extern void hakios_exynos_dvfs_start(void);   /* drivers/core/hakios.exynos_acpm.c */
+extern void hakios_troika_modem_init(void);    /* drivers/modem/hakios.troika_modem.c */
 void
 hakios_input_init(void)
 {
@@ -342,6 +343,7 @@ hakios_input_init(void)
 	hakios_wifi_init();
 	hakios_adsp_init();
 	hakios_mpss_init();
+	hakios_troika_modem_init();
 }
 
 /*
