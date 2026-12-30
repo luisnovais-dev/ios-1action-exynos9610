@@ -116,6 +116,9 @@ stack LE; `0x2024`/`0x2031`/`0x2074`/`0x207d` respondidos localmente).
 
 ## Ganchos encontrados e o que falta
 
+- **Driver de fábrica do BT:** `drivers/misc/samsung/scsc_bt/scsc_bluez.c`/`scsc_bt_module.c` (kernel GPL da Motorola, só
+  consulta) é um passthrough H4/virtual tty para o BlueZ (`scsc_recv_pkts`, `bt_fs->read/write`), sem init LE ou
+  quirks HCI próprios; não há sequência adicional a portar de lá.
 - **O que já existe no kernel do troika**: `scsc=8` inicia o BLE e publica o transporte H4: `scsc_bt_publish()` em
   `drivers/wifi/hakios.scsc.c` registra o kernel control `com.apple.uart.bluetooth` e chama
   `HakiosBTNodeStart(address, 4000000)`; `drivers/bluetooth/hakios.bt_node.cpp` publica o serviço `bluetooth` com
