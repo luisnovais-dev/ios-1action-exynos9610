@@ -527,6 +527,22 @@ reach(const char *name)
  * the same service into a new data volume's template.
  */
 static NSString *wifi_service_path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+static NSString *wifi_service_model;              /* (tests: the hw.model to use; nil reads it from the kernel) */
+
+static NSString *
+wifi_hw_model(void)
+{
+	char model[64] = "";
+	size_t size = sizeof(model) - 1;
+
+	if (wifi_service_model.length != 0) {
+		return wifi_service_model;
+	}
+	if (sysctlbyname("hw.model", model, &size, NULL, 0) != 0 || model[0] == 0) {
+		return nil;
+	}
+	return [NSString stringWithUTF8String:model];
+}
 
 static void
 wifi_service(void)
@@ -561,6 +577,17 @@ wifi_service(void)
 	bool added_version = root[@"__VERSION__"] == nil;
 	if (added_version) {
 		root[@"__VERSION__"] = @20191120;
+		updated = true;
+	}
+	/*
+	 * configd's PreferencesMonitor compares Model with hw.model and, if they differ, backs up and removes
+	 * NetworkServices/Sets to start a default configuration: the seeded service vanished after the first run.
+	 */
+	NSString *hw_model = wifi_hw_model();
+	NSString *old_model = [root[@"Model"] isKindOfClass:NSString.class] ? root[@"Model"] : @"(none)";
+	bool model_changed = hw_model.length != 0 && ![hw_model isEqual:root[@"Model"]];
+	if (model_changed) {
+		root[@"Model"] = hw_model;
 		updated = true;
 	}
 	services = [[root objectForKey:@"NetworkServices"] isKindOfClass:NSDictionary.class] ?
@@ -604,11 +631,16 @@ wifi_service(void)
 				changed = true;
 			}
 			if (!changed) {
-				if (!added_version) {
+				if (!added_version && !model_changed) {
 					printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
 					return;
 				}
-				printf("net_test: wifi-service: added __VERSION__ to %s\n", path.UTF8String);
+				if (added_version) {
+					printf("net_test: wifi-service: added __VERSION__ to %s\n", path.UTF8String);
+				}
+				if (model_changed) {
+					printf("net_test: wifi-service: Model %s -> %s\n", old_model.UTF8String, hw_model.UTF8String);
+				}
 			}
 			services[sid] = fixed;
 			root[@"NetworkServices"] = services;
