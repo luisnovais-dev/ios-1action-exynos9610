@@ -6,7 +6,18 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** WIFI-BT.md; no branch `investigacao/wifi`: WIFI-MELHORIAS.md.
 
-## Onde está (2026-12-29, depois do teste da v10)
+## Onde está (2026-12-29, depois do teste da v20)
+
+Na **v20** (décimo teste), o Wi-Fi **navegou**: regra BR, varredura de 35 canais (15 passivos), 14 redes, auto-join
+WPA2, DHCP, `wifi ip` com IP/máscara `255.255.255.0`/gateway, ping 4/4 ao gateway, DNS de `google.com` (12 ms) e
+`wifi tcp example.com 80 /` devolvendo **`HTTP/1.1 200 OK`** (928 bytes em 59 ms, 2 leituras), com 0 erros de saída
+e 0 retransmissões; `SCSC c173 q173 u148 m19 qf0 cp0 qx16 now0 ns18 nf0 pf0 cfm0/0/0/0 sl1100`. O `net_test`
+publicou o AirPort com o UUID ativo, `inet <IP omitido> router <IP omitido>: ok`, e o `Setup` tem **7 chaves**
+(`Global/IPv4` com `ServiceOrder`, objeto do serviço, `DNS`, `IPv4` DHCP, `IPv6` automático, `Interface` com
+`Type=Ethernet` e `Interface/en0/AirPort` com `JoinMode=Automatic`); o `configd` configura o serviço sozinho aos
+19,4 s. A tela inicial mostrou o ícone de Wi-Fi cheio; **a página Ajustes → Wi-Fi não foi capturada** porque o
+aparelho passou para outra sessão logo depois do teste. Log bruto em `troika/wifi/v20-20261229-222526/` (privado);
+trecho anonimizado em [logs/2026-12-29-wifi-v20-ios.log](../logs/2026-12-29-wifi-v20-ios.log).
 
 Na **v9** e na **v10**, vistos no aparelho: WPA2 reconhecido (`AUTH_TYPE = { AUTH_LOWER = 1; AUTH_UPPER = 8 }`),
 auto-join sem toque, DHCP/IPv4 e endereço de fábrica do `fw/mac.info`; a varredura achou 14/12 redes em 2,4 e 5 GHz
@@ -24,17 +35,14 @@ Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.i
 
 ## Próximos passos
 
-As **v11–v16** (locais, só compilam): a v11 publica o `Setup` completo no `wifi_publish` e tem o `scsc_counts`
-compacto; a v12 aumenta `HIP_SLOTS` de 4 para 16; a v13/v14 ligam HT só se o AP o anuncia e têm `scsc_noht=1`; a v15
-tem o comando `msgbuf`; a v16 usa `Type=Ethernet` no `Setup` (como o macOS) e `IEEE80211` no `State`. Na
-próxima janela: testar a v16 nos
-Ajustes (IP/proxy), testar o TX/internet (idealmente em rede conhecida; o AP de 28/12 funcionava) e verificar a
-relação do `Private Wi-Fi Address` da UI com o MAC do `en0`. Capturar o msgbuf com `return` para as linhas `printf` de
-`apple80211`. Depois, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz e economia de energia. **Antes, ler** o
+O que falta: conferir na tela dos Ajustes da v20 o IP/máscara/roteador e o `Configure Proxy` (a página não foi
+capturada; o `Setup` completo e o `wifi tcp` já funcionaram), testar associação em 5 GHz, WPA3/PMF, 802.1X,
+VHT/40/80 MHz, economia de energia e um teste de longa duração. Capturar o `msgbuf` da v20 para as linhas `printf` de
+`apple80211` (não foi rodado nesta execução). **Antes, ler** o
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.
 
-## Roteiro para o teste da v20 (só quando o aparelho estiver livre)
+## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
 2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar

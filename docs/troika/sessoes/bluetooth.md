@@ -8,9 +8,10 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-29)
 
-Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No iOS: "unsupported".
+Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No iOS, o `bt2` já entrega o H4 ao
+`bluetoothd` e ao `BlueTool`, mas o `bluetoothd` ainda sai com `exit(1)` após `0x200b` status `0xc`.
 
-### Preparado offline (2026-12-29, ainda não testado no aparelho)
+### Preparado offline e testado no aparelho (2026-12-29)
 
 - **Endereço BT de fábrica:** `tools/troika-scsc-fw.py --dtb` agora também extrai `androidboot.btmacaddr` do
   `live-fdt.dtb` para `core/fw-bt/btmac.info` (local, ignorado pelo git; não vai para o repositório nem é impresso).
@@ -20,20 +21,36 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
   controlador divergir, mantém o de fábrica e registra só um aviso. Sem o arquivo, cai no endereço de diagnóstico
   `02:50:...` e no `Read BD_ADDR` como antes.
 - **Ramdisk de Bluetooth local:** montado sobre o `root-wifi-v8.apfs` (que só tinha o `com.apple.BlueTool.plist`):
-  `com.apple.bluetoothd.plist` com `BT_HCI_TRANSPORT=H4:POSIX:com.apple.uart.bluetooth,4000000` e stdio em
-  `/dev/console` (plist gerado localmente a partir do template do macOS, com os `MachServices`; não há plist stock
-  do iOS 16.5 extraído nesta máquina), `libhakios.bluetool.dylib` compilada de `src/inject_bluetool.c`, os scripts
-  `D22AP.boot.script` e `D22AP.init.script`, a linha do bluetool em `/etc/inject.conf` e `/fw/btmac.info`.
-  Resultado local: `imagens-troika/root-wifi-v8-bt.apfs`.
-- **Imagem:** `imagens-troika/xnu-troika-wifi-bt1.img` (SHA-256 `86cf8227…`), kernel com o MAC de fábrica, mesmo
-  root acima e os boot-args da v20 trocando `scsc=6 wifi=1` por `scsc=8 wifi=1` (o `scsc=8` também roda a estação
-  Wi-Fi, então a imagem serve para os dois). Ainda **nem foi ligada no aparelho**; o dispositivo seguiu reservado
-  para a outra sessão.
+  no primeiro ramdisk o `com.apple.bluetoothd.plist` foi gerado do template do macOS, com `BT_HCI_TRANSPORT` e stdio,
+  mas **sem `UserName`** (rodava como root); no segundo foi usado o `com.apple.bluetoothd.plist` stock extraído do
+  IPSW local (`UserName = mobile`, `LaunchEvents`, `MachServices` etc.; não vai para o repositório), acrescido de
+  `BT_HCI_TRANSPORT=H4:POSIX:com.apple.uart.bluetooth,4000000` e stdio em `/dev/console`. Também entram
+  `libhakios.bluetool.dylib` compilada de `src/inject_bluetool.c`, os scripts `D22AP.boot.script` e
+  `D22AP.init.script`, a linha do bluetool em `/etc/inject.conf` e `/fw/btmac.info`. Resultados locais:
+  `root-wifi-v8-bt.apfs` e `root-wifi-v8-bt2.apfs`.
+- **Imagens:** `xnu-troika-wifi-bt1.img` (SHA-256 `86cf8227…`, root `root-wifi-v8-bt.apfs`) e
+  `xnu-troika-wifi-bt2.img` (SHA-256 `55f486d1…`, root `root-wifi-v8-bt2.apfs`), com o mesmo kernel do MAC de
+  fábrica e os boot-args da v20 trocando `scsc=6 wifi=1` por `scsc=8 wifi=1` (o `scsc=8` também roda a estação
+  Wi-Fi). Testadas no aparelho por `fastboot boot` pela RAM, slot `b`; nada gravado.
+- **Teste `bt1` (bluetoothd como root):** `scsc-bt: START_CFM` e H4 publicado; o `bluetoothd` (pid 164) disparou
+  panic no Skywalk: `assertion failed: nxctl->nxctl_cred != proc_ucred(kernproc)` em
+  `bsd/skywalk/nexus/nexus.c:1453`, com backtrace `unix_syscall -> __nexus_register -> nxprov_create`. Causa: o
+  processo root herda a credencial de `kernproc`. O plist stock usa `UserName = mobile`.
+- **Teste `bt2` (bluetoothd como mobile):** sem panic. O `BlueTool` (pid 171) carrega a
+  `libhakios.bluetool.dylib` (`ReleaseType Vendor`, `/etc/bluetool/ -> /redwood/etc/bluetool/`), abre o H4 (unit 1)
+  e lê `HCI 0x1001`/`0x1009` (imprime `LMP 0x09` e o endereço). Depois o `bluetoothd` (pid 169) conecta no H4
+  (unit 2) e envia Reset, Read Local Version/Commands/Features, Read BD_ADDR, LE e vendor commands; a maioria
+  responde status 0. `0x2007` e `LE Set Scan Parameters` (`0x200b`, parâmetros `07 00 e0 01 30 00 00 00`, endereço
+  público, intervalo 300 ms/janela 30 ms) retornam `status 0xc` (Command Disallowed); logo após o `0x200b` o
+  `bluetoothd` sai com `exit(1)` e o launchd o reinicia (pids 207, 210, 211), em ciclo, sem panic. Os vendor
+  commands `0xfce9`, `0xfd48`, `0xfd47` e `0xfdd1` recebem status `0x1`; `0xc2c` recebeu Command Status `0x11`.
+  Trecho anonimizado em
+  [../logs/2026-12-29-bluetooth-bt1-bt2-ios.log](../logs/2026-12-29-bluetooth-bt1-bt2-ios.log).
 
 ### Roteiro quando o aparelho estiver livre
 
 1. Conferir `fastboot devices`/slot e que nenhum processo lê `/dev/cu.usbmodem*`; um único leitor de serial.
-2. `fastboot boot imagens-troika/xnu-troika-wifi-bt1.img` (RAM; nunca `flash`) e guardar o log bruto em pasta
+2. `fastboot boot imagens-troika/xnu-troika-wifi-bt2.img` (RAM; nunca `flash`) e guardar o log bruto em pasta
    privada (`troika/wifi/` ou equivalente).
 3. Conferir no serial: `scsc-bt: START_CFM`, `scsc-bt: the phone's Bluetooth address, from fw/btmac.info`,
    `HakiosBluetooth: ... local-mac-address` (sem publicar o MAC), `scsc-bt: iOS H4 ... published`,
@@ -43,7 +60,7 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
    associando com `scsc=8` (o A50 avisa que o firmware pode falhar com BT ligado).
 5. Guardar o log bruto e o `msgbuf`; anonimizar MAC/nomes/UUIDs antes de commitar trecho em `docs/troika/logs/`.
 
-## Ganchos encontrados (2026-12-29, leitura; nada testado no iOS)
+## Ganchos encontrados e o que falta
 
 - **O que já existe no kernel do troika**: `scsc=8` inicia o BLE e publica o transporte H4: `scsc_bt_publish()` em
   `drivers/wifi/hakios.scsc.c` registra o kernel control `com.apple.uart.bluetooth` e chama
@@ -52,11 +69,9 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
   `scsc_bt_*` já trata comandos do host (`0x0c31`, `0x0c33`, `0x0c35`, `0x0c5a`/`0x0c5b`), forja completions de
   vendor commands (`0xfce2`/`0xfd1b`), ajusta `LE Set Scan Enable` para o endereço público e faz ACL TX/RX com flow
   control.
-- **O que falta**: `scsc=8` passou na `hello`, mas nenhum `bluetoothd` usou o transporte no iOS. A imagem precisa de
-  `BT=1` no `build.sh` (`com.apple.bluetoothd` e `com.apple.BlueTool` no ramdisk; `BT_HCI_TRANSPORT` padrão
-  `H4:POSIX:com.apple.uart.bluetooth,4000000`) e de um teste de busca/pareamento; ver
-  [WIFI-BT.md](../WIFI-BT.md). O endereço BT ainda é o de diagnóstico `02:50:...`; o de fábrica está em
-  `androidboot.btmacaddr` e ainda não é usado.
+- **O que falta**: o caminho já funciona até `bluetoothd`/H4 (veja o teste `bt2` acima); o bloqueio atual é o `status 0xc` em
+  `0x2007`/`LE Set Scan Parameters` (`0x200b`) e a saída `exit(1)` do `bluetoothd`. Ver
+  [WIFI-BT.md](../WIFI-BT.md).
 - **Ganchos de AirDrop/LE no `ios-hyper`**: `Documentation/bluetooth.md` (Qualcomm WCN) descreve `bt_quirks=0x40`
   (anúncios do AirDrop) e `0x80` (escuta), o mapeamento de `0xfe29` para LE Set Extended Scan Enable (`0x2042`) e a
   criação do advertising set antes do comando do `bluetoothd`. Não há prova de que o firmware/controlador SCSC S620
@@ -66,11 +81,20 @@ Fora do iOS, `scsc=7` (HCI reset) e `scsc=8` (BLE, 250 anúncios) passaram. No i
 
 ## Próximos passos
 
-Ligar `bluetoothd` e `BlueTool` no ramdisk (`BT=1`), entregar o HCI ao iOS, testar busca, pareamento e áudio.
+1. Investigar por que `LE Set Scan Parameters` (`0x200b`) retorna `0xc` no `bluetoothd` apesar de o probe do kernel
+   (`bt_ble_probe`) ter usado `0x200b`/`0x200c` com status 0. Hipóteses: scan LE deixado ativo; conflito com a
+   varredura Wi-Fi do `scsc=8`; estado do controlador depois do Reset/vendor commands. Testar pular o
+   `bt_ble_probe` no boot, desabilitar o scan explicitamente antes do `bluetoothd` e comparar com o caminho do A50
+   (`a4aa077`/`45fe7a5`).
+2. Verificar os vendor commands `0xfce9`, `0xfd48`, `0xfd47`, `0xfdd1` que recebem `status 0x1` e se o
+   `bluetoothd` precisa de completions forjadas ou de tratamento específico.
+3. Com o `bluetoothd` estável, abrir Ajustes → Bluetooth, testar busca e pareamento; depois avaliar áudio e
+   coexistência com Wi-Fi.
 
 ## Atenção
 
 Divide o branch com o Wi-Fi: rodar depois dele, não em paralelo.
+Após o teste de 2026-12-29 o aparelho passou para outra sessão; não rodar nada no dispositivo sem liberação.
 
 ## Prompt para abrir a sessão
 

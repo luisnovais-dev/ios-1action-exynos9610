@@ -341,6 +341,35 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Variante sem HT da v20: `xnu-troika-wifi-v20-noht.img` (SHA-256 `7e8f3272…`), mesmo `root-wifi-v8.apfs` com
   `scsc_noht=1` nos boot-args.
 
+## Décimo teste: v20 no aparelho (2026-12-29)
+
+Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
+Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anonimizado em
+[logs/2026-12-29-wifi-v20-ios.log](logs/2026-12-29-wifi-v20-ios.log).
+
+**Resultado: o Wi-Fi navegou.** O que foi visto no aparelho:
+
+- Regra BR (`MLME_SET_COUNTRY_REQ BR, DFS region 1, 5 rules: 0`), varredura de 35 canais (15 passivos), 14 redes na
+  primeira varredura; auto-join WPA2 sem toque, `joined (WPA2), link up`.
+- **IP/máscara/roteador:** `wifi ip` respondeu link up, endereço IPv4, máscara `255.255.255.0` e gateway do DHCP em
+  `en0`. O `net_test` publicou o AirPort com o UUID do serviço ativo, `inet <IP omitido> router <IP omitido>: ok`;
+  `Setup:/Network/.*` tem **7 chaves**: `Global/IPv4` com `ServiceOrder`, objeto do serviço, `DNS`, `IPv4` (DHCP),
+  `IPv6` (Automático), `Interface` (en0/AirPort/`Type=Ethernet`) e `Interface/en0/AirPort` (`JoinMode=Automatic`).
+  O `configd` já tinha o serviço para `en0` aos 19,4 s ("it configures it itself").
+- **TX/internet funcionando:** `wifi stat` sem erros de saída (173 enviados, 151 recebidos, 0 drops, 0 erros na
+  interface); **0 retransmissões**; `SCSC c173 q173 u148 m19 qf0 cp0 qx16 now0 ns18 nf0 pf0 cfm0/0/0/0 sl1100`
+  (cfm 0/0/0/0, qf 0, cp 0). Na v10 eram 290 erros de saída em 149 quadros e 83 timeouts de retransmissão.
+- **Ping:** 4 de 4 respostas do gateway (64 bytes; 5,2–12,6 ms).
+- **DNS:** `google.com` respondido pelo DNS do DHCP em 12 ms, código 0, 1 resposta IPv4.
+- **TCP/HTTP:** `example.com:80` resolvido por DNS em 8 ms, conectado em 26 ms, `GET /` devolveu
+  **`HTTP/1.1 200 OK`**, 928 bytes em 59 ms (2 leituras), servidor fechou; 3 pacotes TCP em ordem, 0
+  retransmissões.
+- **Ajustes:** a captura da tela inicial (`tela-02.png`, privada) mostra o ícone de Wi-Fi cheio na barra de
+  status; a página Ajustes → Wi-Fi da v20 **não foi capturada** porque o aparelho passou para outra sessão logo
+  depois do teste. A conferência visual de IP/máscara/roteador/proxy na tela (que na v10 estavam em branco/"Manual")
+  fica pendente, embora o `Setup` completo e o `net_test` indiquem que agora há serviço com IPv4 para a tela mostrar.
+- Não foi rodado `msgbuf` nesta execução; `wifi tcp`/`wifi dns` já provam o caminho de dados.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -348,22 +377,24 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | passou |
-| `scsc=7`, `8` (Bluetooth) | passaram na `hello`; imagem com `bluetoothd`/`BlueTool` e endereço de fábrica pronta offline, sem teste no aparelho |
+| `scsc=6` (en0, redes, WPA2) | passou; v20 navegou (ping, DNS, HTTP) e publicou o `Setup` completo |
+| Ajustes do iOS | v9/v10 mostraram IP/proxy errados; o `Setup` da v20 está completo, falta conferir a tela da v20 |
+| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` |
 
 ## Pendências
 
-- Na v10, o serviço já tem o mesmo UUID em `Setup`/`State` e `Type=IEEE80211`, mas ainda faltam
-  `Setup:/Network/Global/IPv4` e `Setup:/Network/Service/<uuid>/IPv4`; os Ajustes continuam com IP/proxy em branco/"Manual".
-  O TX unicast ainda não recebe ACK no AP atual; testar em outra rede (a de 28/12 funcionava) e verificar o MAC
-  privado da UI (`4A:3D:…`) contra o endereço real do `en0`. Encurtar `scsc_counts`.
-- Capturar o despejo final do msgbuf (com `return`) para ver as linhas `printf` de `apple80211` (`AUTH_TYPE`,
-  `CURRENT_NETWORK`, `COUNTRY_CODE`, `RSSI_BOUNDS`, `NOISE`, evento 39); na v9 o `log` do loader não as trouxe.
-- Associação em 5 GHz: a varredura já achou redes em 5220/5520 MHz na v9; falta associar e navegar.
-- **Usar o Bluetooth pelo `bluetoothd`**: a imagem `xnu-troika-wifi-bt1.img` leva `bluetoothd`, `BlueTool`, os
-  scripts `D22AP.*`, `libhakios.bluetool.dylib` e `fw/btmac.info`; falta testar no aparelho (`scsc=8 wifi=1`).
-- Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS só quando não há `bt_mac`/`fw/btmac.info`; o de
-  fábrica (`androidboot.btmacaddr`) já é extraído e gravado no BHCS, mas o resultado no firmware ainda não foi testado.
+- **Conferir visualmente os Ajustes da v20** (IP/máscara/roteador e `Configure Proxy`) quando o aparelho estiver livre:
+  o `Setup` está completo e o `wifi tcp` funcionou, mas a página não foi capturada nesta execução.
+- **Bluetooth:** o `bt2` mostrou que `bluetoothd` como `mobile` encontra o `bluetooth`/`local-mac-address`, o
+  `BlueTool` injetado roda os scripts `D22AP.*` e o H4 conecta (BlueTool pid 171, `bluetoothd` pid 169); o
+  `bluetoothd` recebe `status 0xc` em `LE Set Scan Parameters` (`0x200b`) e em `0x2007` e sai com `exit(1)`,
+  reiniciando em ciclo. Investigar: o `bt_ble_probe` deixa o scan LE ativo? há conflito com a varredura Wi-Fi do
+  `scsc=8`? encaminhar/forjar os vendor commands `0xfce9`/`0xfd48`/`0xfd47`/`0xfdd1`? O `bt1` (root) mostrou
+  que `bluetoothd` como root também dispara o `ASSERT` do Skywalk em `nexus.c:1453` (`nxctl_cred` compartilhada com
+  `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
+- Associação em 5 GHz (a varredura já achou redes em 5220/5520 MHz; falta associar e navegar), WPA3/PMF, 802.1X,
+  VHT/40/80 MHz, economia de energia, roaming e teste de longa duração.
+- Capturar o `msgbuf` da v20 (e as linhas `apple80211`) numa próxima janela; na v20 não foi rodado.
 - Auto-join: visto funcionar sozinho na v9 com a rede salva do ramdisk; o gancho do `ios-hyper`
   (`components/wifi/inject_wifid.c`) para Wallet/`passd` e `AlreadyAssoc` fica como referência para um volume sem
   rede salva ou se o auto-join parar (ver [REFERENCIAS.md](REFERENCIAS.md)).
@@ -421,12 +452,13 @@ parte delas; o que segue dito como "sem teste" continua sem confirmação direta
   "Manual"; o comando também corrige um serviço antigo nosso já no `/var`. A lógica foi exercitada em harness de host
   (vazio, template antigo, serviço existente, outro `en0` e reexecução idempotente).
 
-Ainda não feito ou não verificado: internet/DNS/TCP e IP/proxy dos Ajustes na v10, as linhas de `apple80211` no
-msgbuf, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia, varredura em segundo plano/roaming
-e coexistência com Bluetooth. O endereço de fábrica no Wi-Fi foi visto na v9 (`fw/mac.info`). Ganchos de AirDrop e
-Bluetooth: [airdrop.md](sessoes/airdrop.md) e [bluetooth.md](sessoes/bluetooth.md).
+Na v20 (décimo teste) internet/DNS/TCP funcionaram e o `Setup` ficou completo; ainda não verificado: a tela de
+Ajustes da v20, as linhas de `apple80211` no msgbuf, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz, economia
+de energia, varredura em segundo plano/roaming e coexistência com Bluetooth. O endereço de fábrica no Wi-Fi foi visto
+na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/airdrop.md) e
+[bluetooth.md](sessoes/bluetooth.md).
 
-### Bluetooth no iOS, preparado offline (2026-12-29; nada testado no aparelho)
+### Bluetooth no iOS: preparado offline e testado no aparelho (2026-12-29)
 
 - `tools/troika-scsc-fw.py --dtb` extrai `androidboot.btmacaddr` para `core/fw-bt/btmac.info` (local, ignorado
   pelo git); `build.sh` copia para `fw/btmac.info`. `scsc_bt_mac_load()` lê `bt_mac` ou `fw/btmac.info`;
@@ -434,8 +466,23 @@ Bluetooth: [airdrop.md](sessoes/airdrop.md) e [bluetooth.md](sessoes/bluetooth.m
   publica esse endereço em `local-mac-address` e mantém o de fábrica se o `Read BD_ADDR` divergir.
 - Ramdisk local `root-wifi-v8-bt.apfs` (sobre `root-wifi-v8`): `com.apple.bluetoothd.plist` com
   `BT_HCI_TRANSPORT=H4:POSIX:com.apple.uart.bluetooth,4000000` e stdio em `/dev/console` (plist gerado localmente
-  a partir do template do macOS, com os `MachServices`), `libhakios.bluetool.dylib`, scripts
+  a partir do template do macOS, **sem** `UserName`), `libhakios.bluetool.dylib`, scripts
   `/etc/bluetool/D22AP.boot.script` e `D22AP.init.script`, linha em `/etc/inject.conf` e `/fw/btmac.info`.
 - Imagem local `xnu-troika-wifi-bt1.img` (SHA-256 `86cf8227…`), com esse root, o kernel novo e os boot-args da v20
   trocando `scsc=6 wifi=1` por `scsc=8 wifi=1` (`scsc=8` também roda a estação Wi-Fi). Roteiro em
   [sessoes/bluetooth.md](sessoes/bluetooth.md).
+- **Teste `bt1` no aparelho:** o `bluetoothd` subiu como root e disparou um panic do Skywalk,
+  `assertion failed: nxctl->nxctl_cred != proc_ucred(kernproc)` em `bsd/skywalk/nexus/nexus.c:1453`
+  (`unix_syscall -> __nexus_register -> nxprov_create`), tarefa `pid 164: bluetoothd`. Causa: o processo root
+  herda a credencial de `kernproc`.
+- **Correção e `bt2`:** o `com.apple.bluetoothd.plist` stock do IPSW local (não vai para o repositório) tem
+  `UserName = mobile` e `LaunchEvents`; o `root-wifi-v8-bt2.apfs` usa esse plist com
+  `BT_HCI_TRANSPORT` e stdio em `/dev/console`. No aparelho: `BlueTool` (pid 171) carrega
+  `libhakios.bluetool.dylib` (`ReleaseType Vendor`, `/etc/bluetool/ -> /redwood/etc/bluetool/`), abre o H4 e lê
+  `HCI 0x1001`/`0x1009` (imprime `LMP 0x09` e o endereço); depois o `bluetoothd` (pid 169) conecta no H4 (unit 2),
+  envia Reset, Read Local Version/Commands/Features, Read BD_ADDR, LE e vendor commands. Em `0x2007` e
+  `LE Set Scan Parameters` (`0x200b`) o firmware responde `status 0xc`; logo após o `0x200b` o `bluetoothd` sai com
+  `exit(1)` e o launchd o reinicia (pids 207, 210, 211), sem panic; os vendor commands `0xfce9`/`0xfd48`/`0xfd47`/`0xfdd1`
+  recebem `status 0x1`. Imagem local `xnu-troika-wifi-bt2.img` (SHA-256 `55f486d1…`), root
+  `root-wifi-v8-bt2.apfs`. Trecho anonimizado em
+  [logs/2026-12-29-bluetooth-bt1-bt2-ios.log](logs/2026-12-29-bluetooth-bt1-bt2-ios.log).
