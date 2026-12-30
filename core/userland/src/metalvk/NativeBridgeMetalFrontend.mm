@@ -2034,8 +2034,12 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
 // "descriptor.functions[0] does not conform to MTLFunction", ci_filters_stitchable never loaded).
 // The log is the Gate 2 evidence for the stitcher design: functions, graphs, nodes, options.
 - (id<MTLLibrary>)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error {
+ // options/binaryArchives are newer than the 16.5 SDK headers this also builds against: read them by KVC
+ // when the running descriptor has them, so the log keeps the values without a compile-time dependency.
+ unsigned long stitchOptions=[d respondsToSelector:@selector(options)]?[[d valueForKey:@"options"] unsignedLongValue]:0;
+ unsigned long stitchArchives=[d respondsToSelector:@selector(binaryArchives)]?[[d valueForKey:@"binaryArchives"] count]:0;
  NSMutableString *text=[NSMutableString stringWithFormat:@"native-metal: stitched library refused: %lu functions, %lu graphs, options %lu, %lu binary archives",
-     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,(unsigned long)d.options,(unsigned long)d.binaryArchives.count];
+     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,stitchOptions,stitchArchives];
  for(id<MTLFunction> f in d.functions)
   [text appendFormat:@" | fn %@ %@ type %lu",NSStringFromClass([(id)f class]),f.name?:@"?",(unsigned long)f.functionType];
  for(MTLFunctionStitchingGraph *g in d.functionGraphs) {
