@@ -286,6 +286,12 @@ TEST(fpdec_host_loopback_http) {
     std::string r5;
     CHECK_EQ(http_once(port, "GET", "/v1/fairplay/status", "", r5), 0);
     CHECK(r5.find("\"can_decrypt\":false") != std::string::npos);
+    // Verified endpoint: unknown sha is false; erase also leaves no verified record.
+    std::string rv;
+    CHECK_EQ(http_once(port, "GET", "/v1/fairplay/verified?sha256=0000000000000000000000000000000000000000000000000000000000000000", "",
+                       rv), 0);
+    CHECK(rv.find("200 OK") != std::string::npos);
+    CHECK(rv.find("\"verified\":false") != std::string::npos);
 
     // Unknown path is 404.
     std::string r6;
