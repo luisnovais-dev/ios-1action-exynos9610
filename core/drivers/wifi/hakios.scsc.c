@@ -3324,6 +3324,7 @@ static unsigned bt_reply_len;
 static bool bt_reply_pending;
 static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx_said, bt_acl_rx_said;
 static unsigned bt_local_said;
+static bool bt_scan_60;                   /* diagnostic: probe's 60/30 ms for LE Set Scan Parameters */
 
 
 /* The kernel control terminates HCI host flow control. The firmware's ACL
@@ -3621,13 +3622,19 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 		} else if (type == 1 && bt_used >= 4 && bt_used == 4u + bt_fragment[3]) {
 			uint16_t opcode = hip_u16(bt_fragment + 1);
 			if (opcode == 0x200b && bt_used >= 11) {
-				/* The controller refuses LE Set Scan Enable (0x200c) with 0x12 for
-				 * iOS's 300 ms interval; its own probe scans at 60 ms / 30 ms and the
-				 * controller accepts that. Ask for those, from the public address (iOS
-				 * never sends LE Set Random Address for its own type 1). */
-				/* keep iOS's own interval and window (a 30 ms window every 300 ms leaves the antenna to Wi-Fi
-				 * ninety percent of the time; 60/30 took half of it and the firmware faulted 0x2a81) */
+				/* The controller refused LE Set Scan Enable (0x200c) with 0x12 for iOS's 300 ms interval on the
+				 * A50, whose probe scanned at 60 ms / 30 ms; the A50 later kept iOS's own 300/30 because 60/30
+				 * took half the antenna and its firmware faulted 0x2a81. Keep iOS's interval/window by default,
+				 * from the public address (iOS never sends LE Set Random Address for its own type 1). */
 				bt_fragment[9] = 0;
+				if (bt_scan_60) {
+					/* Diagnostic only: the probe's 60/30 ms, in case this controller refuses 300/30 too. */
+					bt_fragment[5] = 0x60;
+					bt_fragment[6] = 0x00;
+					bt_fragment[7] = 0x30;
+					bt_fragment[8] = 0x00;
+					say("scsc-bt: bt_scan_60=1: LE scan interval 0x60 window 0x30\n");
+				}
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
 			}
 			if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b ||
@@ -3772,6 +3779,8 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 {
 	struct kern_ctl_reg reg = {0};
 	thread_t worker;
+	uint32_t scan60 = 0;
+	bt_scan_60 = PE_parse_boot_argn("bt_scan_60", &scan60, sizeof(scan60)) && scan60 != 0;
 	if (r32(protocol, 0x50) & 2u) {
 		say("scsc-bt: ACL transport requires R4 foreground interrupts\n");
 		return false;
