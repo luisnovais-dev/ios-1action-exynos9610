@@ -71,7 +71,7 @@ CPLOG espontaneamente: o CP só manda quando o AP inicia sessão SDM (como o `dm
    (`BuildDial`, 91 B), `SIT_ANSWER` (`0x4`), `SIT_HANGUP` (`0x8`, 8 B), indicações `0x9`/`0xa`.
 6. **2º SIM** (FMT1 `0xF6`/SIT_1), **driver final** (watchdog, flow control, wrap, erros, teste em boot iOS
    completo com `inject_sb.c`) e isolamento do SIM/HLR noutro aparelho.
-7. CommCenter/shim continua fora até decisão do mantenedor (regra: o `inject_sb.c` lê `cellular_*`).
+7. CommCenter/shim continua fora até decisão do mantenedor (regra: o `inject_sb.c` lê `cellular_*`). **Do Scion (S9, 25/12) vale portar para a parte de dados/iOS:** `drivers/modem/sipc/hakios.cell_pdp.c` (`pdp_ip0` ponto-a-ponto real, em vez do `en1` fake/DHCP), `tools/ios27/modem/scion-celld.c` (publica `State:/Network/Service/<id>/{IPv4,DNS}` no configd), `userland/src/telephonyd.m` (+ `telephonyd_sim.h`/`telephonyd_data.h`; substituto do CommCenter; exige `cellular_sim`/`cellular_roaming`/`cellular_plmn` e `cellular_operator` no formato "MCC MNC nome", e `baseband=1` no loader), `cellular_data_on` e `scion-fetch`. Não resolve o registro do troika (o S9 usa SIPC5/canais/pre-stage próprios).
 8. O runner automático `/tmp/modem_seq.py` ficou com o `modem26` e terminou; a fila do aparelho é
    compartilhada com fairplay e wifi-bt (esperar 60 s sem leitor/fairplay). **Imagens atuais:** `modem27-raw-u0`
    (`5ecb78bb…`, uicc 0, sem time), `modem27-raw-u1` (`b7ea64ed…`), `modem28-raw` (`91d2c524…`, uicc 0 + time),

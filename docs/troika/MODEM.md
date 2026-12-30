@@ -919,6 +919,35 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   PDU) e loga só tamanho/causa; as indicações `0x0009`, `0x000a`, `0x010c` e `0x010d` agora aparecem no log
   (SMS só com o tamanho, sem conteúdo). Ainda não testado no aparelho.
 
+**O que o Scion (S9, 25/12) ajuda e o que não ajuda (avaliado em 2026-12-30 08:10):**
+o anúncio de 25/12 é o [starlte-cellular.md](https://github.com/Scion-Project/hackios-xnu-kernel/blob/main/docs/devices/starlte-cellular.md)
++ [MODEM-IOS.md](https://github.com/Scion-Project/hackios-xnu-kernel/blob/main/docs/ios27/MODEM-IOS.md), já citados
+em [REFERENCIAS.md](REFERENCIAS.md). **Não resolve o bloqueio do troika:** o S9 registra porque o driver `shannon`
+fala o SIPC5/canais dele e faz o pre-stage no S-Boot; o troika usa o link legado de 4 MB/quadros EXYNOS, PMU/SMC
+e canais próprios (e o `cp_iaa`/attach `0x0D14` de 194 B do S9 não é o nosso `SET_INITIAL_ATTACH_APN` `0x0603`,
+que já vai com cause 0). **Ajuda muito na parte de dados/iOS, que ainda não temos:**
+- `drivers/modem/sipc/hakios.cell_pdp.c/.h` (MIT-0): interface **`pdp_ip0` de verdade**, ponto-a-ponto, IPv4,
+  MTU 1400, fila de 64 pacotes, orçamento de bytes, endereço + rota padrão via `SIOCAIFADDR`/`RTM_ADD`; é a mesma
+  para todo modem. Substitui o nosso `en1` fake/ARP/DHCP (`hakios.troika_cell.c`), que só existe porque o
+  `pdp_ip0` ainda não estava portado.
+- `tools/ios27/modem/scion-celld.c` + `66-celld.sh` + `userland/com.hakios.celld.plist`: daemon root que publica
+  `State:/Network/Service/<id>/{IPv4,DNS}` no `configd` (Addresses, InterfaceName `pdp_ip0`, Router = endereço,
+  DNS); o IPMonitor cria rota/resolver e os apps usam os dados. No S9 ele lê `kern.hakios.cp.info`/`.addr`
+  (`hakios.cell_info.c`); no troika basta adaptá-lo aos `cellular_*` (ou publicar `cp.info`/`cp.addr`).
+- `userland/src/telephonyd.m` + `telephonyd_sim.h` + `telephonyd_data.h` + `com.hakios.telephonyd.plist`:
+  substituto do CommCenter (serviços `com.apple.commcenter.xpc` e `com.apple.commcenter.coretelephony.xpc`) que dá
+  SIM/operadora/sinal/“Dados Móveis” aos clientes CoreTelephony e mata o loop de `IdleTimerReset` do SpringBoard.
+  Ele já lê os mesmos `kern.hakios.cellular_{up,registered,bars,dbm,radio,operator}` que o troika publica, mas
+  para descrever a assinatura precisa também de `cellular_sim`, `cellular_roaming`, `cellular_plmn` (o S9 publica;
+  o troika ainda não) e do formato `cellular_operator` = `"MCC MNC nome"` (hoje é só o nome). O `baseband=1` no
+  loader (`telephonyd` + Settings > Mobile Data) também é do S9 e ainda não existe no nosso `xnuloader`.
+- `kern.hakios.cellular_data_on` (switch de Dados Móveis) e `scion-fetch` (GET https de teste pelo stack do iOS)
+  são portáveis.
+**Não se aplica:** driver `shannon`/SIPC5/SBD, pre-stage/UEFI (`cppre.c`), `hakios.ext4ro.h` (o troika já lê
+`nv_normal.bin`/`nv_protected.bin` do EFS por ext4 ro). Plano: prioridade continua o registro (CPLOG/SDM);
+em paralelo, portar `cell_pdp` + `scion-celld` + `telephonyd` e os `cellular_sim/roaming/plmn` para o dia em que
+o registro subir.
+
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou) — estado em 2026-12-30 08:10:**
 o CP acampa em células reais (72411/Vivo, 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI
 (Luhn OK), está em seleção automática (`GET_NTW_MODE=0`), tipo preferido 9 aplicado, PS permitido
