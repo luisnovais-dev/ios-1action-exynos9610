@@ -437,15 +437,46 @@ cada quadro, põe `IOSleep` entre as linhas e faz dump hex dos 0x100 primeiros b
 RX. Imagem pronta (compilada, **sem teste**): `xnu-troika-pm11.img` (SHA-256
 `7f74af66385e5e7b479aac96289ae458b967b0521387850771b2dac78bf2abfe`).
 
-**Hipótese sobre o payload FMT:** no `libsamsung-ipc` o header SIPC4 é `u16 length; u8 mseq; u8 aseq; u8
-group; u8 index; u8 type` (7 bytes) e os grupos são `NET=0x08`, `SND=0x09`, `CALL=0x02`, `SS=0x0C`,
-`GPRS=0x0D` (ver [REFERENCIAS.md](REFERENCIAS.md)). Os payloads acima não o satisfazem: `length=2` seria
-menor que o header. Mas, se lidos como `u16 tipo=0x0002; u16 comando; u16/u32 len; dados`, os bytes 2–3 dão
-`0x0802` (`NET/PLMN_SEL`), `0x0803` (`NET/SERVING_NETWORK`), `0x0210` (`CALL/0x10`) e `0x0018`; e o u32
-em +4 (12, 9, 8, 8, 9) é exatamente o tamanho do payload. O dump completo do `cp3g` deve dizer qual leitura
-está certa. No firmware do CP (`modem_b.img`, strings de `hw_Shm_SIT.c`) aparecem `[Shm] Sent
-CMD_PHONE_START`, `[Shm] Received CMD_INIT_END: 0x%X`, `SHM_CMD_PHONE_START:0x%X`, `SHM_CMD_STATUS:0x%08X`
-e `IPC_RX > CH_ID ... RCM_TYPE ... RCM_ID ... RCM_LEN`.
+**Protocolo do FMT: RCM sobre EXYNOS (confirmado no `cp3g` e no `libsitril.so`):** o payload do FMT não é o
+`ipc_fmt_header` do `libsamsung-ipc`, e sim uma mensagem **RCM**: o `libsitril.so` do aparelho (extraído de
+`vendor.img`, o RIL SIT do Exynos 9610) tem `struct RCM_HEADER`, `InitRequestHeader`, `InitIndRequestHeader` e
+`RCM_IND_HEADER`. Há dois cabeçalhos:
+
+- **indicação (CP→AP)**: 8 bytes: `u8 type=2` em +0, `u16 msg_id` em +2, `u16 total_len` em +4, 2 bytes
+  zerados em +6; os dados vêm em +8. `total_len` inclui o cabeçalho (8, 9, 12, …).
+- **pedido/resposta**: 12 bytes: `u8 type` em +0 (0 = pedido AP→CP, 1 = resposta CP→AP), `u16 msg_id` em +2,
+  `u16 total_len` em +4, `u32 token` em +6 (o pedido escolhe; a resposta repete), `u16 cause/erro` em +10;
+  os dados vêm em +12. `total_len` = 12 + dados.
+
+O `msg_id` é o `SIT_*` do `libsitril.so` (`rcmMsgToString`): `0x0800 SIT_SET_RADIO_POWER`,
+`0x0801 SIT_GET_RADIO_POWER`, `0x0802 SIT_IND_RADIO_STATE_CHANGED`, `0x0803 SIT_IND_RADIO_READY`,
+`0x0200 SIT_GET_SIM_STATUS`, `0x0210 SIT_IND_SIM_STATUS_CHANGED`, `0x0018
+SIT_IND_EMERGENCY_SUPPORT_RAT_MODE`, `0x0c28 SIT_IND_GPS_LOCK_MODE`, `0x000d SIT_IND_EMERGENCY_CALL_LIST`,
+`0x070e SIT_IND_NTW_STATE_CHANGED`, `0x072d SIT_IND_MCC`, `0x0906 SIT_IND_SIGNAL_STRENGTH`. O quadro EXYNOS
+que envolve o RCM tem o `len` **sem** o padding (o total no anel é `round8(len)`; ex.: len 20 → 24 bytes);
+`ch_id` 0xF5 (FMT0/SIM1) ou 0xF6 (FMT1/SIM2); `frag_cfg` 0xC000 (quadro único). Para enviar, escreve-se no
+`fmt_tx_buff` (`+0x1000`) e avança-se `fmt_tx_head` (`+0x08`); depois avisa-se o CP com `ISSR0 = 0x82`
+(`INT_NON_CMD(INT_MASK_SEND_F)`) e `INTGR1` bit 0 (escrita 1 em `mbox+0x1c`), como o `shmem_send_ipc` do vendor.
+
+**Resultado do `cp3g` (visto no aparelho, 2026-12-29):** log
+[2026-12-29-cp3g-console.log](logs/2026-12-29-cp3g-console.log). Depois de `PHONE_START`/`INIT_END`, o CP
+mandou 5 indicações em cada FMT (10 quadros): `0x0803 RADIO_READY`, `0x0802 RADIO_STATE_CHANGED`,
+`0x0210 SIM_STATUS_CHANGED`, `0x0018 EMERGENCY_SUPPORT_RAT_MODE`, nos canais `0xf5` e `0xf6`. O AP enviou
+`SIT_GET_RADIO_POWER` (`0x0801`, token 0x4101) e `SIT_SET_RADIO_POWER` (`0x0800`, token 0x4102, payload
+`02 00 00 00 00 00` = estado 2/ON). O CP respondeu:
+
+- `0x0801` resposta (type 1, token 0x4101, rlen 16): dados `03 00 00 00` (estado 3);
+- `0x0800` resposta (type 1, token 0x4102, rlen 12): `cause=0`, aceito;
+- novas indicações: `0x0802 RADIO_STATE_CHANGED` com dados `02 00 00 00` (estado 2), `0x070e
+  NTW_STATE_CHANGED`, `0x072d MCC` (dados `09 37 32 34`), `0x0906 SIGNAL_STRENGTH` (62 bytes), `0x0c28
+  GPS_LOCK_MODE`, `0x000d EMERGENCY_CALL_LIST` (715 bytes).
+
+O estado do CP no mailbox passou de `0x22` para `0x20` depois do SET_RADIO_POWER. A sonda seguinte (`cp3h`,
+imagem `d3acc4300b77bccb3ff859ba7dea43c49e73c99d1f4c5bed749b322e13502fdc`, compilada) envia também
+`SIT_GET_SIM_STATUS` (`0x0200`, token 0x4103) 2,5 s depois de ligar o rádio e imprime até 64 bytes de cada
+payload. O `libsitril.so` também mostra os builders dos próximos pedidos (ex.: `SIT_SET_UICC` = `0x0249`,
+payload 1 byte; `SIT_SET_SIM_CARD_POWER` = `0x024c`, payload 1 byte; `ProtocolNetworkBuilder::BuildRadioPower`
+→ `0x0800`, payload `u32 estado`, `u8`, `u8`).
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.

@@ -27,18 +27,21 @@ Unknown`): com o mapa zerado o bootloader não salta ao MAIN porque `*(0x8200100
 o protocolo de download: com magic `0xBDBD` o `BOOT` lê quadros `0xABCD` da fila crua e o estágio 4 (`0xA400`)
 faz o salto para `0x40010000`. **O `troika_pm=11` (magic `0xBDBD` + quadro `0xA400`) foi testado e funcionou
 (`cp3e`):** o CP mandou `PHONE_START` (`0xC8`), o driver respondeu `INIT_END` (`0xC2`) e o FMT RX já recebeu um
-quadro `0xABCD` (`len=20, ch=0xF5`). Falta decodificar os quadros e responder ao handshake do link.
+quadro `0xABCD` (`len=20, ch=0xF5`). O `cp3f`/`cp3g` decodificaram o FMT: o payload é uma mensagem **RCM**
+(`RCM_IND_HEADER` de 8 bytes com `type=2`, `msg_id`, `len`; pedido/resposta de 12 bytes com `type`, `msg_id`,
+`len`, `token`, `cause`), e o `libsitril.so` do aparelho deu o mapa `SIT_*` (ex.: `0x0800 SET_RADIO_POWER`,
+`0x0801 GET_RADIO_POWER`, `0x0200 GET_SIM_STATUS`, `0x0210 SIM_STATUS_CHANGED`). **O AP já liga o rádio:**
+`SIT_GET_RADIO_POWER` respondeu estado 3, `SIT_SET_RADIO_POWER` (ON) foi aceito (`cause=0`) e o CP passou a
+indicar `RADIO_STATE_CHANGED` (2), `NTW_STATE_CHANGED`, `MCC` e `SIGNAL_STRENGTH`.
 
 ## Próximos passos
 
 1. **Teste 2a**: o caminho de leitura do TOC pelo UFS foi exercitado na etapa 2 (TOC lido de `modem_b`, UFS
    read-only, `ufs_native_ref_fnv` com `0x`); o `troika_pm=7` isolado não rodou.
-2. **Link**: imagem pendente `xnu-troika-pm11.img` (SHA-256 `746370db…`, ainda sem teste) com dump hex dos
-   quadros FMT/RAW e registro periódico de mailbox/interrupções. Decodificar o payload do primeiro quadro
-   (`ch=0xF5`, `len=20`, candidato a `sipc_fmt_hdr`) e responder ao handshake SIPC4/FMT. Depois implementar o
-   link legado do GPL do troika em XNU (mapa de 4 MB, filas FMT/RAW, quadros EXYNOS de 12 bytes, canais do
-   DTS), adaptando do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610, `modem_a`/`modem_b`, TOC com
-   `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI. Ver [MODEM.md](../MODEM.md).
+2. **Link/RIL**: imagem `d3acc430…` (compilada, sem teste) envia `SIT_GET_SIM_STATUS` (`0x0200`) após ligar o
+   rádio e imprime até 64 bytes de payload. Próximo: ler o estado/IMSI do SIM, configurar domínio
+   (`SIT_SET_SERVICE_DOMAIN` etc.), registro e PDP (`pdp_ip0`). O catalog de mensagens está no `libsitril.so`
+   (firmware, fora do git) e nos headers do `libsamsung-ipc` LTE. Ver [MODEM.md](../MODEM.md).
 3. Depois: registrar no `configd` e dados (`pdp_ip0`); SMS, chamadas e CommCenter só com decisão do mantenedor.
 
 ## Atenção

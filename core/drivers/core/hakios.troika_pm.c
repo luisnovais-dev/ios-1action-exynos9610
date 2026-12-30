@@ -333,6 +333,60 @@ cp_hex(char *dst, const volatile uint8_t *src, uint32_t n)
 	dst[2 * n] = 0;
 }
 
+/* Send one RCM request on FMT0 (ch 0xF5) through the AP->CP ring. Layout: EXYNOS link header (12 bytes) +
+ * RCM_HEADER (12 bytes: type=0, u16 msg_id@2, u16 total_len@4, u32 token@6, cause@10) + data. The EXYNOS len
+ * excludes padding; the ring advances by the padded total. After writing, tell the CP with ISSR0=0x82 (the
+ * vendor's mask for INT_MASK_SEND_F on IPC_FMT) and INTGR1 bit 0. */
+static void
+cp_fmt_request(vm_offset_t mem, vm_offset_t mbox, uint16_t msg_id, uint32_t token, const uint8_t *data,
+    uint32_t dlen)
+{
+	static uint32_t frame_seq, ch_seq;
+	volatile uint32_t *map = (volatile uint32_t *)(mem + 0x8000000);
+	volatile uint8_t *buf = (volatile uint8_t *)(mem + 0x8000000 + 0x1000);
+	uint32_t rlen = 12 + dlen;
+	uint32_t flen = 12 + rlen;
+	uint32_t wire = (flen + 7) & ~7u;
+	uint32_t head = map[2] % 4096;
+	uint32_t i;
+
+	if (head + wire > 4096)
+		head = 0;
+	for (i = 0; i < wire; i++)
+		buf[head + i] = 0;
+	buf[head + 0] = 0xcd;
+	buf[head + 1] = 0xab; /* sync */
+	frame_seq++;
+	buf[head + 2] = frame_seq & 0xff;
+	buf[head + 3] = frame_seq >> 8;
+	buf[head + 4] = 0x00;
+	buf[head + 5] = 0xc0; /* frag: single frame */
+	buf[head + 6] = flen & 0xff;
+	buf[head + 7] = flen >> 8;
+	buf[head + 8] = 0xf5; /* FMT0 */
+	ch_seq++;
+	buf[head + 9] = ch_seq;
+	/* RCM header at +12: type 0 (request), msg_id, total len, token; bytes 10-11 stay 0 */
+	buf[head + 14] = msg_id & 0xff;
+	buf[head + 15] = msg_id >> 8;
+	buf[head + 16] = rlen & 0xff;
+	buf[head + 17] = rlen >> 8;
+	buf[head + 18] = token & 0xff;
+	buf[head + 19] = (token >> 8) & 0xff;
+	buf[head + 20] = (token >> 16) & 0xff;
+	buf[head + 21] = (token >> 24) & 0xff;
+	for (i = 0; i < dlen; i++)
+		buf[head + 24 + i] = data[i];
+	__asm__ volatile ("dsb sy" ::: "memory");
+	map[2] = (head + wire) % 4096;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	CP_RD(mbox, 0x80) = 0x82;
+	CP_RD(mbox, 0x1c) = 1u << 0;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("cp: link: sent FMT req id %#x token %#x rlen %u exynos_len %u wire %u; tx head %#x\n", msg_id, token,
+	    rlen, flen, wire, map[2]);
+}
+
 /* After INIT_END: watch FMT RX and RAW RX for 12 s, log each frame's EXYNOS header and the first bytes of its
  * payload (hex), and the mailbox/interrupt words once a second. Advances the rx tails past what was read, as the
  * vendor driver does on receive; no other writes. */
@@ -343,20 +397,20 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 	volatile uint8_t *fmt_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x2000);
 	volatile uint8_t *raw_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x200000);
 	const uint32_t fmt_sz = 4096, raw_sz = 0x200000;
-	uint32_t nfmt = 0, nraw = 0, bad = 0;
+	uint32_t nfmt = 0, nraw = 0, bad = 0, sent = 0, sent_sim = 0, t_sent = 0;
 
 	say("cp: link: map h/t: fmt tx %#x/%#x rx %#x/%#x; raw tx %#x/%#x rx %#x/%#x; magic %#x access %#x\n",
 	    map[2], map[3], map[4], map[5], map[6], map[7], map[8], map[9], map[0], map[1]);
 	for (uint32_t t = 0; t < 1200 && bad == 0; t++) {
 		uint32_t h = map[4], tl = map[5];
 
-		while (h != tl && nfmt < 24 && tl < fmt_sz && h < fmt_sz) {
+		while (h != tl && nfmt < 40 && tl < fmt_sz && h < fmt_sz) {
 			uint32_t n = (h + fmt_sz - tl) % fmt_sz;
 			volatile uint8_t *p = fmt_rx + tl;
 			uint16_t sync = p[0] | p[1] << 8;
 			uint16_t len = p[6] | p[7] << 8;
 			uint32_t plen, show, step;
-			char hex[33];
+			char hex[129];
 
 			if (sync != 0xabcd || len < 12 || len > n) {
 				say("cp: link: FMT RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
@@ -364,10 +418,12 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				break;
 			}
 			plen = len - 12;
-			show = plen > 16 ? 16 : plen;
+			show = plen > 64 ? 64 : plen;
 			cp_hex(hex, p + 12, show);
-			say("cp: link: FMT RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x payload[%u] %s\n",
-			    nfmt, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen, hex);
+			say("cp: link: FMT RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x | rcm t%u id %#x rlen %u tok %#x | %s\n",
+			    nfmt, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen >= 1 ? p[12] : 0,
+			    plen >= 4 ? (p[14] | p[15] << 8) : 0, plen >= 6 ? (p[16] | p[17] << 8) : 0,
+			    plen >= 10 ? (p[18] | p[19] << 8 | p[20] << 16 | (uint32_t)p[21] << 24) : 0, hex);
 			IOSleep(20);
 			nfmt++;
 			step = (len + 7) & ~7u;
@@ -384,7 +440,7 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			uint16_t sync = p[0] | p[1] << 8;
 			uint16_t len = p[6] | p[7] << 8;
 			uint32_t plen, show, step;
-			char hex[33];
+			char hex[129];
 
 			if (sync != 0xabcd || len < 12 || len > n) {
 				say("cp: link: RAW RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
@@ -392,7 +448,7 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				break;
 			}
 			plen = len - 12;
-			show = plen > 16 ? 16 : plen;
+			show = plen > 64 ? 64 : plen;
 			cp_hex(hex, p + 12, show);
 			say("cp: link: RAW RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x payload[%u] %s\n",
 			    nraw, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen, hex);
@@ -403,6 +459,19 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			map[9] = tl;
 			__asm__ volatile ("dsb sy" ::: "memory");
 			h = map[8];
+		}
+		if (!sent && (nfmt >= 4 || t >= 400)) {
+			uint8_t on[6] = { 2, 0, 0, 0, 0, 0 }; /* u32 state=2 (ON), u8 0, u8 0 */
+
+			cp_fmt_request(mem, mbox, 0x0801, 0x4101, 0, 0); /* SIT_GET_RADIO_POWER */
+			IOSleep(50);
+			cp_fmt_request(mem, mbox, 0x0800, 0x4102, on, sizeof(on)); /* SIT_SET_RADIO_POWER ON */
+			sent = 1;
+			t_sent = t;
+		}
+		if (sent && !sent_sim && t >= t_sent + 250) {
+			cp_fmt_request(mem, mbox, 0x0200, 0x4103, 0, 0); /* SIT_GET_SIM_STATUS */
+			sent_sim = 1;
 		}
 		if ((t % 100) == 0)
 			say("cp: link: t=%u.%u s msg %#x state %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x fmt %#x/%#x raw %#x/%#x\n",

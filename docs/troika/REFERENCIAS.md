@@ -50,3 +50,9 @@ aproveita-se o método, não endereços nem drivers. Ao copiar código, dar o cr
   PS") e `IPC_GPRS_LTE_ATTACH_APN_INFO` (`0x0D14`). É o catálogo de comandos/estruturas para o RIL do AP.
 - [rebehzat/samsung-s310-cbd-replacement](https://github.com/rebehzat/samsung-s310-cbd-replacement): `cbd`
   open-source para Shannon S310 (Galaxy J7); referência para o daemon de boot/`cbd` (ainda não analisado).
+- `libsitril.so` (SIT RIL do troika; origem `vendor/samsung_slsi/telephony/exynos-ril/sitril`, extraído de
+  `vendor.img` do firmware stock — firmware **não** vai para o git): define o protocolo **RCM** sobre o FMT
+  (`struct RCM_HEADER` de 12 bytes para pedido/resposta, `RCM_IND_HEADER` de 8 bytes para indicação), o mapa
+  `rcmMsgToString` com os IDs `SIT_*` e os builders de cada pedido (ex.: `BuildRadioPower` → `0x0800`,
+  `BuildSimGetStatus` → `0x0200`). É a fonte das mensagens usadas em [MODEM.md](MODEM.md); o protocolo foi
+  confirmado no aparelho em `cp3g`.
