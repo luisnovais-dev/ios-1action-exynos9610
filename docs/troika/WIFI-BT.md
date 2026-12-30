@@ -336,6 +336,8 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   `ServiceOrder` existente e coloca o UUID do Wi-Fi em primeiro, mantendo os demais (antes sobrescrevia com só ele).
   Verificado no harness de host: com um `OTHER-UUID` existente, a lista saiu `[uuid do Wi-Fi, OTHER-UUID]`.
 - Imagem local `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), com `root-wifi-v8.apfs`.
+- Variante sem HT da v20: `xnu-troika-wifi-v20-noht.img` (SHA-256 `7e8f3272…`), mesmo `root-wifi-v8.apfs` com
+  `scsc_noht=1` nos boot-args.
 
 ## O que ainda falta para cada passo
 
