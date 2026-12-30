@@ -81,7 +81,7 @@ namespace {
 constexpr const char *kModel = "Mac14,2";
 constexpr const char *kOSVersion = "14.6";
 constexpr const char *kOSBuild = "23G80";
-constexpr const char *kSerialNumber = "REDWOOD-SYNTHETIC-0001"; // marked, never a real serial's shape
+constexpr const char *kSerialNumber = "SYNTH0000001"; // synthetic, 12 alnum: plausible serial shape
 constexpr const char *kClientInfo = "<Mac14,2> <macOS;14.6;23G80> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
 constexpr const char *kStateDirectory = "/private/var/hakios-anisette";
 

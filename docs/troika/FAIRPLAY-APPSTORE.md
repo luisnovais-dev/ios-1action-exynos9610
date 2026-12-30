@@ -1375,3 +1375,13 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - Resultado: mesmo request coerente (cpd com MD/MD-M/RINFO originais do AuthKit, `MD-LU`/`ClientInfo`/`Device-Id`/`SRL-NO`
   alinhados) → `SRP HTTP 200`, `Response=[Status,ptxid]`, `Status ec=-80044 hsc=500` — igual à `fairplay-34`. A hipótese de
   o GSA rejeitar o `MD-RINFO` como string foi refutada (o AuthKit já o manda assim).
+
+### fairplay-38 (2026-12-30 05:02): serial sintético de formato plausível — mesmo `-80044`
+
+- Troquei `kSerialNumber` de `REDWOOD-SYNTHETIC-0001` (21 chars) para `SYNTH0000001` (12 alfanuméricos) e repeti o login
+  fictício: o SRP init seguiu idêntico (cpd com MD/MD-M/RINFO do AuthKit + `MD-LU`/`ClientInfo`/`Device-Id`/`SRL-NO`
+  alinhados) e o GSA respondeu `HTTP 200` / `Status ec=-80044 hsc=500` — a hipótese do formato do serial foi refutada.
+- Até aqui, com o request SRP coerente (identidade + anisette do nosso provedor) o GSA sempre responde `ec=-80044` no
+  `o=init` (conta real na 22, fictícia na 34/36/37/38); sem anisette, o edge responde 503. O caminho nativo do `akd` falha
+  (`AKAnisetteError -8008`). O que resta para investigar: atestação/BAA no request SRP, ou a recusa ser de política/conta
+  do lado da Apple.
