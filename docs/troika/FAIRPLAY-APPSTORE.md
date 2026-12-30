@@ -1149,7 +1149,10 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   resultados vão para `/private/var/hakios-store/`.
 - A **fairplay-9** rodou (ver acima): `sapd` assinou no aparelho via `inject_mescal`/`AMSMescal` (GETs e POSTs), `Mescal Failed`
   não aparece mais, e o bloqueio visível passou a ser o `401 {status = verificationFailure}` do token service da App Store.
+- A **fairplay-10** (`e9333b90…`) já leva o `dt:1` no `User-Agent` (via `inject_store.c`), o `sapd` com KBSYNC e o probe
+  `/kbsync` sem aspas; resultados em `/private/var/hakios-store/fp10.txt` e `sapd.log`. É o próximo boot, quando o aparelho
+  sair da linha `wifi-bt`.
 - **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
-  (fairplay-5); falta (i) descobrir se o 401 é de conta/DSID ou de bytes assinados no GET e destravar o catálogo, (ii) o login
-  em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC/compra no fluxo real (o `/kbsync` de host passa; o do aparelho
-  falhou só pela aspas do `rc.jobs`). P0/P1/P4/P5/P6 sem mudança de estado.
+  (fairplay-5); falta (i) confirmar se o `dt:1` no UA destrava o token service (401 → 200) e o catálogo, (ii) o login em si
+  (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC/compra no fluxo real (o `/kbsync` de host passa; o do aparelho
+  falhou só pela aspas do `rc.jobs`, corrigida na fairplay-10). P0/P1/P4/P5/P6 sem mudança de estado.
