@@ -201,7 +201,7 @@ O que ficou errado ou sem explicação:
 
 Imagem `xnu-troika-wifi-v9.img` (SHA-256 `38985e8e…`), `fastboot boot` pela RAM, slot `b`; nenhuma partição
 gravada. O aparelho ficou ligado na v9 quando o acesso foi interrompido; os logs brutos e as capturas de tela estão
-na pasta local privada `troika/wifi/v9-20261229/`, fora do git. Trecho anonimizado em
+na pasta local privada `troika/wifi/v9-20261229/` (removido em 2026-12-30 depois do trecho publicado), fora do git. Trecho anonimizado em
 [logs/2026-12-29-wifi-v9-ios.log](logs/2026-12-29-wifi-v9-ios.log).
 
 **Visto no aparelho:**
@@ -230,7 +230,7 @@ na pasta local privada `troika/wifi/v9-20261229/`, fora do git. Trecho anonimiza
 ## Nono teste: v10 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v10.img` (SHA-256 `81f2ddba…`), `fastboot boot` pela RAM, slot `b`; nada gravado. Logs
-brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
+brutos e telas em `troika/wifi/v10-20261229/` (removido em 2026-12-30 depois do trecho publicado) (privado); trecho anonimizado em
 [logs/2026-12-29-wifi-v10-ios.log](logs/2026-12-29-wifi-v10-ios.log).
 
 - Regra BR, 35 canais/15 passivos, 12 redes; auto-join WPA2; DHCP; `AUTH_TYPE` 1/8; endereço de fábrica do
@@ -487,7 +487,7 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 ## Décimo segundo teste: v29 no aparelho (2026-12-30)
 
 Imagem `xnu-troika-wifi-v29.img` (SHA-256 `d5c41001…`), root `root-wifi-v14.apfs`, `fastboot boot` pela RAM, janela
-de fastboot com leitor único, `scsc=6 wifi=1`. Log bruto privado em `troika/wifi/v29-20261230-010317/`; trecho
+de fastboot com leitor único, `scsc=6 wifi=1`. Log bruto privado em `troika/wifi/v29-20261230-010317/` (removido em 2026-12-30 depois do trecho publicado); trecho
 anonimizado em [logs/2026-12-30-wifi-v29-ios.log](logs/2026-12-30-wifi-v29-ios.log).
 
 - **Serviço e configd:** `wifi-service: preferences already have a service for en0 (en0): unchanged` (o volume já
@@ -510,7 +510,7 @@ anonimizado em [logs/2026-12-30-wifi-v29-ios.log](logs/2026-12-30-wifi-v29-ios.l
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
-Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anonimizado em
+Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (removido em 2026-12-30 depois do trecho publicado) (privado); trecho anonimizado em
 [logs/2026-12-29-wifi-v20-ios.log](logs/2026-12-29-wifi-v20-ios.log).
 
 **Resultado: o Wi-Fi navegou.** O que foi visto no aparelho:
@@ -539,7 +539,7 @@ Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anon
 ## Décimo primeiro teste: v24 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v24.img` (SHA-256 `f4d48eca…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
-Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anonimizado em
+Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (removido em 2026-12-30 depois do trecho publicado) (privado); trecho anonimizado em
 [logs/2026-12-29-wifi-v24-ios.log](logs/2026-12-29-wifi-v24-ios.log).
 
 **Visto no aparelho:**
@@ -887,7 +887,7 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
 
 Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os
 demais argumentos da v24; `fastboot boot` pela RAM, em janela de fastboot com leitor único. Log bruto privado em
-`troika/bt/bt7-20261230-002933/`; trecho anonimizado em
+`troika/bt/bt7-20261230-002933/` (removido em 2026-12-30 depois do trecho publicado); trecho anonimizado em
 [logs/2026-12-30-bluetooth-bt7-ios.log](logs/2026-12-30-bluetooth-bt7-ios.log).
 
 **Resultado: o `bluetoothd` completou o init HCI, o scan LE funcionou e uma conexão ACL foi estabelecida.**

@@ -1,5 +1,5 @@
 # 2026-12-29: xnu-troika-wifi-v9.img (SHA-256 38985e8eb7098bdcea3a5b63243c10722ee13b051adfc425f27cfa5dd8f7597a)
-# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto está na pasta local privada troika/wifi/v9-20261229/.
+# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto (removido em 2026-12-30 depois deste trecho) esteve em troika/wifi/v9-20261229/.
 scsc: the SCSC S620 (Wi-Fi, Bluetooth), 6 step(s)
 scsc: 3: configured (DBUS -> 0xea400000, 58 words of keep-alive patch), CFG_ACK given, the power given back
 scsc: 4: from the chip: channel 1: 01 01 00 00 00 00 ff ff -- SM_MSG_START_CFM: the service started

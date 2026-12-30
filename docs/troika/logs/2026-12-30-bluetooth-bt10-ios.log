@@ -1,6 +1,6 @@
 # 2026-12-30 01:51:51: xnu-troika-wifi-bt10.img (SHA-256 6aea5d13... completo em imagens-troika/xnu-troika-wifi-bt10.sha256)
 # Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs e nomes removidos).
-# Log bruto na pasta local privada troika/bt/bt10-20261230-015151/serial-raw.log.
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/bt/bt10-20261230-015151/serial-raw.log.
 # bt_adv_probe=1: extended scan/adv continuam 0x0c; legacy 0x2005/0x2006/0x2008/0x200a = status 0; return sem panic.
 
 scsc-bt: HCI 0x2001 Command Complete status 0

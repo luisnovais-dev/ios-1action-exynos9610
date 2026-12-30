@@ -1,6 +1,6 @@
 # 2026-12-30 00:29:33: xnu-troika-wifi-bt7.img (SHA-256 5c46e0b2c6... full hash in imagem-troika/xnu-troika-wifi-bt7.img.sha256)
 # Teste no aparelho em janela de fastboot; trecho anonimizado (MACs, UUIDs e nome de aparelho removidos).
-# Log bruto na pasta local privada troika/bt/bt7-20261230-002933/serial-raw.log.
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/bt/bt7-20261230-002933/serial-raw.log.
 # Resumo: boot da bt7; BlueTool (unit 1, pid 176) e bluetoothd (unit 2, pid 174) no H4; 0x1002 com bits LE;
 # 0x2031/0x2024/0x204a/0x2007 respondidos localmente; 0x200b e 0x200c com status 0; scan LE
 # iniciado/completado; conexao ACL status 0; return ao fastboot sem panic.

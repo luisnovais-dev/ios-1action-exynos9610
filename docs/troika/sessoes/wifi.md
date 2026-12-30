@@ -24,7 +24,7 @@ responderam (`nSS:1`, linkMaxRate 72200 em 2,4 GHz). A página de detalhes dos A
 (`9164…`) não era o serviço semeado das preferências (`5C10…`). A v25 publica no UUID do `Setup`/semeado —
 falta testar. O `return` da v24 panicou (`Console I/O from interrupt-disabled context`) porque o resumo
 `apple80211` estava no `loader_return`; a v25 o move para o stop normal. Log bruto em
-`troika/wifi/v24-20261229-225940/` (privado); trecho anonimizado em
+`troika/wifi/v24-20261229-225940/` (removido em 2026-12-30 depois do trecho publicado) (privado); trecho anonimizado em
 [logs/2026-12-29-wifi-v24-ios.log](../logs/2026-12-29-wifi-v24-ios.log).
 
 Na **v20** (décimo teste), o Wi-Fi **navegou**: regra BR, varredura de 35 canais (15 passivos), 14 redes, auto-join
@@ -35,13 +35,13 @@ publicou o AirPort com o UUID ativo, `inet <IP omitido> router <IP omitido>: ok`
 (`Global/IPv4` com `ServiceOrder`, objeto do serviço, `DNS`, `IPv4` DHCP, `IPv6` automático, `Interface` com
 `Type=Ethernet` e `Interface/en0/AirPort` com `JoinMode=Automatic`); o `configd` configura o serviço sozinho aos
 19,4 s. A tela inicial mostrou o ícone de Wi-Fi cheio; **a página Ajustes → Wi-Fi não foi capturada** porque o
-aparelho passou para outra sessão logo depois do teste. Log bruto em `troika/wifi/v20-20261229-222526/` (privado);
+aparelho passou para outra sessão logo depois do teste. Log bruto em `troika/wifi/v20-20261229-222526/` (removido em 2026-12-30 depois do trecho publicado) (privado);
 trecho anonimizado em [logs/2026-12-29-wifi-v20-ios.log](../logs/2026-12-29-wifi-v20-ios.log).
 
 Na **v9** e na **v10**, vistos no aparelho: WPA2 reconhecido (`AUTH_TYPE = { AUTH_LOWER = 1; AUTH_UPPER = 8 }`),
 auto-join sem toque, DHCP/IPv4 e endereço de fábrica do `fw/mac.info`; a varredura achou 14/12 redes em 2,4 e 5 GHz
 (35 canais, 15 passivos, `MLME_SET_COUNTRY_REQ BR` com 5 regras aceita). Logs brutos em `troika/wifi/v9-20261229/` e
-`troika/wifi/v10-20261229/` (privados); trechos anonimizados em
+`troika/wifi/v10-20261229/` (removidos em 2026-12-30 depois dos trechos publicados); trechos anonimizados em
 [logs/2026-12-29-wifi-v9-ios.log](../logs/2026-12-29-wifi-v9-ios.log) e
 [logs/2026-12-29-wifi-v10-ios.log](../logs/2026-12-29-wifi-v10-ios.log).
 
