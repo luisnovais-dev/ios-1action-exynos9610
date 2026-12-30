@@ -870,6 +870,11 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   (`394e6f3c56883510e70b84154ed1a8809cab986c870a1669fbcb738947dc9cf9`): imagens finais na fila, geradas do
   kernel atual com ActivationStatus=1, CPLOG filtrado, `SET_AP_SYSTEM_TIME`, poll pós-assinatura, reject cause
   de CS/PS e o caminho de dados en1/PDP inerte.
+- **`modem24`** (`f1889ccb24888c0d235256e7bf2869149ba87e06bee472de8383da6478904890`) e **`-u2`**
+  (`8e75c8d416276e405c93a85a8427fc0fcd04f26c6d35f2f6ef5f294289392576`): o `sit_data_probe` agora só roda
+  quando o CS/PS registra (`cellular_registered` ou `sit_ps_state` 1/5) e loga o response inteiro de
+  `SETUP_DATA_CALL` (até 256 B) e de `GET_DATA_CALL_LIST` (até 320 B), para decodificar IP/máscara/gateway/DNS
+  na primeira sessão ativa. São as imagens na fila.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o

@@ -1233,7 +1233,7 @@ sit_data_probe(void)
 	if (sit_call(0x0600, setup, sizeof(setup), &cause, d, sizeof(d), &len, 3000) == 0) {
 		sit_say("modem: SETUP_DATA_CALL (cid 1, radioTech %u, internet, IP): cause %#x len %u\n", rt, cause, len);
 		if (len != 0)
-			hexdump("setup response", d, len > 64 ? 64 : len);
+			hexdump("setup response", d, len > 256 ? 256 : len);
 	} else {
 		sit_say("modem: SETUP_DATA_CALL: no answer\n");
 	}
@@ -1241,7 +1241,7 @@ sit_data_probe(void)
 	if (sit_call(0x0602, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0) {
 		sit_say("modem: GET_DATA_CALL_LIST: cause %#x len %u\n", cause, len);
 		if (len != 0)
-			hexdump("data call list", d, len > 64 ? 64 : len);
+			hexdump("data call list", d, len > 320 ? 320 : len);
 	} else {
 		sit_say("modem: GET_DATA_CALL_LIST: no answer\n");
 	}
@@ -1336,7 +1336,8 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 				sit_manual();
 				sit_diag();
 			}
-			if (polls == 1 && !data_tried)
+			/* Wait for PS service before asking for a PDP context: the first polls can be before registration. */
+			if (!data_tried && (cellular_registered || sit_ps_state == 1 || sit_ps_state == 5))
 				sit_data_probe();
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
