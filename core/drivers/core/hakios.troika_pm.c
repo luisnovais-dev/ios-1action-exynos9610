@@ -397,7 +397,8 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 	volatile uint8_t *fmt_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x2000);
 	volatile uint8_t *raw_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x200000);
 	const uint32_t fmt_sz = 4096, raw_sz = 0x200000;
-	uint32_t nfmt = 0, nraw = 0, bad = 0, sent = 0, sent_sim = 0, t_sent = 0;
+	uint32_t nfmt = 0, nraw = 0, bad = 0, sent = 0, t_sent = 0, seen_ntw = 0, stage = 0, t_stage = 0;
+	uint32_t sim_absent = 0, t_absent = 0;
 
 	say("cp: link: map h/t: fmt tx %#x/%#x rx %#x/%#x; raw tx %#x/%#x rx %#x/%#x; magic %#x access %#x\n",
 	    map[2], map[3], map[4], map[5], map[6], map[7], map[8], map[9], map[0], map[1]);
@@ -410,7 +411,7 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			uint16_t sync = p[0] | p[1] << 8;
 			uint16_t len = p[6] | p[7] << 8;
 			uint32_t plen, show, step;
-			char hex[129];
+			char hex[321];
 
 			if (sync != 0xabcd || len < 12 || len > n) {
 				say("cp: link: FMT RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
@@ -418,12 +419,16 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				break;
 			}
 			plen = len - 12;
-			show = plen > 64 ? 64 : plen;
+			show = plen > 160 ? 160 : plen;
 			cp_hex(hex, p + 12, show);
 			say("cp: link: FMT RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x | rcm t%u id %#x rlen %u tok %#x | %s\n",
 			    nfmt, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen >= 1 ? p[12] : 0,
 			    plen >= 4 ? (p[14] | p[15] << 8) : 0, plen >= 6 ? (p[16] | p[17] << 8) : 0,
 			    plen >= 10 ? (p[18] | p[19] << 8 | p[20] << 16 | (uint32_t)p[21] << 24) : 0, hex);
+			if (plen >= 4 && (p[14] | p[15] << 8) == 0x070e)
+				seen_ntw = 1;
+			if (plen >= 12 && p[12] == 1 && (p[22] | p[23] << 8) == 0x0b)
+				sim_absent = 1;
 			IOSleep(20);
 			nfmt++;
 			step = (len + 7) & ~7u;
@@ -440,7 +445,7 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			uint16_t sync = p[0] | p[1] << 8;
 			uint16_t len = p[6] | p[7] << 8;
 			uint32_t plen, show, step;
-			char hex[129];
+			char hex[321];
 
 			if (sync != 0xabcd || len < 12 || len > n) {
 				say("cp: link: RAW RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
@@ -448,7 +453,7 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				break;
 			}
 			plen = len - 12;
-			show = plen > 64 ? 64 : plen;
+			show = plen > 160 ? 160 : plen;
 			cp_hex(hex, p + 12, show);
 			say("cp: link: RAW RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x payload[%u] %s\n",
 			    nraw, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen, hex);
@@ -469,9 +474,59 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			sent = 1;
 			t_sent = t;
 		}
-		if (sent && !sent_sim && t >= t_sent + 250) {
-			cp_fmt_request(mem, mbox, 0x0200, 0x4103, 0, 0); /* SIT_GET_SIM_STATUS */
-			sent_sim = 1;
+		if (sent && stage == 0 && (seen_ntw || t >= t_sent + 650)) {
+			uint8_t one = 1, zero = 0;
+
+			cp_fmt_request(mem, mbox, 0x024c, 0x4104, &one, 1); /* SIT_SET_SIM_CARD_POWER on */
+			stage = 1;
+			t_stage = t;
+		}
+		if (stage == 1 && t >= t_stage + 40) {
+			uint8_t zero = 0;
+
+			cp_fmt_request(mem, mbox, 0x0249, 0x4105, &zero, 1); /* SIT_SET_SET_UICC_SUBSCRIPTION */
+			stage = 2;
+			t_stage = t;
+		}
+		if (stage == 2 && t >= t_stage + 30) {
+			cp_fmt_request(mem, mbox, 0x0200, 0x4106, 0, 0); /* SIT_GET_SIM_STATUS */
+			stage = 3;
+			t_stage = t;
+		}
+		if (stage == 3 && t >= t_stage + 30) {
+			cp_fmt_request(mem, mbox, 0x0212, 0x4107, 0, 0); /* SIT_GET_ATR */
+			stage = 4;
+			t_stage = t;
+		}
+		if (stage == 4 && t >= t_stage + 30) {
+			cp_fmt_request(mem, mbox, 0x024d, 0x4108, 0, 0); /* SIT_GET_SLOT_STATUS */
+			stage = 5;
+			t_stage = t;
+		}
+		if (stage == 5 && t >= t_stage + 30) {
+			uint8_t zero = 0;
+
+			cp_fmt_request(mem, mbox, 0x0400, 0x4109, &zero, 1); /* SIT_GET_IMSI */
+			stage = 6;
+			t_stage = t;
+		}
+		/* if the CP says SIM_ABSENT, try the logical->physical slot map (0x250: u8 count + physical map)
+		 * and ask again after the card had time to power up */
+		if (stage >= 4 && sim_absent && t >= t_absent + 200) {
+			uint8_t map[3] = { 2, 0, 1 };
+			uint8_t one = 1;
+
+			cp_fmt_request(mem, mbox, 0x0250, 0x4110, map, sizeof(map));
+			IOSleep(60);
+			cp_fmt_request(mem, mbox, 0x024c, 0x4111, &one, 1);
+			stage = 7;
+			sim_absent = 0;
+			t_absent = t;
+		}
+		if (stage == 7 && t >= t_absent + 120) {
+			cp_fmt_request(mem, mbox, 0x0200, 0x4112, 0, 0); /* SIT_GET_SIM_STATUS again */
+			stage = 8;
+			t_stage = t;
 		}
 		if ((t % 100) == 0)
 			say("cp: link: t=%u.%u s msg %#x state %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x fmt %#x/%#x raw %#x/%#x\n",

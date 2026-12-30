@@ -1,0 +1,268 @@
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+usb: 1: reading what the boot left
+usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 as the boot left it: DCFG 00020808 DCTL 00f00000 (RUN_STOP 0) DSTS 00d29819 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+usb: 2: the PHY (exynos9610)
+usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=47.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.0
+usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+usb: exynos9610: 2g: HSP 10003200 -> 10003300
+usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+usb: exynos9610: 2i: HSP 10003300 -> 10003300
+usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+usb: 3: memory for the controller (32 KB, uncached)
+usb: 3: at 0x884d18000; resetting the core and setting it up as a device (high speed), pull-up off
+usb: 3: device soft reset (DCTL CSFTRST)
+usb: 3: reset done in 10 us
+usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer 0000000884d18000 size 00001000 count 00000000
+usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00020001
+cpu 4 (phys id 0x3) is a slower core: the scheduler uses it after cpu 3 (phys id 0x103)
+cpu 5 (phys id 0x2) is a slower core: the scheduler uses it after cpu 2 (phys id 0x102)
+cpu 6 (phys id 0x1) is a slower core: the scheduler uses it after cpu 1 (phys id 0x101)
+psci: cpu 1 (MPIDR 0x101): the kernel's segments cleaned in 3241 us; CPU_ON with entry 0x883430000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 85 us
+psci: cpu 1: stage 1 after 91 us
+psci: cpu 1: stage 3 after 1252 us
+psci: cpu 2 (MPIDR 0x102): the kernel's segments cleaned in 3240 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 2: the firmware answered 0 (success) in 67 us
+psci: cpu 2: stage 1 after 74 us
+psci: cpu 2: stage 3 after 1234 us
+psci: cpu 3 (MPIDR 0x103): the kernel's segments cleaned in 3239 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 3: the firmware answered 0 (success) in 67 us
+psci: cpu 3: stage 1 after 73 us
+psci: cpu 3: stage 3 after 1233 us
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+usb: bus reset 1
+usb: connected at high speed (DSTS 00033440)
+usb: setup 1: 00 05 0001 0000 0000 -> status 0
+usb: address 1
+usb: setup 2: 80 06 0100 0000 0012 -> in 18
+usb: setup 3: 80 06 0302 0409 0002 -> in 2
+usb: setup 4: 80 06 0302 0409 003c -> in 60
+usb: setup 5: 80 06 0301 0409 0002 -> in 2
+usb: setup 6: 80 06 0301 0409 000e -> in 14
+usb: setup 7: 80 06 0303 0409 0002 -> in 2
+usb: setup 8: 80 06 0303 0409 0004 -> in 4
+usb: setup 9: 80 06 0200 0000 0009 -> in 9
+usb: setup 10: 80 06 0200 0000 0043 -> in 67
+usb: setup 11: 00 09 0001 0000 0000 -> status 0
+cp: stage 3 (load, power, secure check, start the CP) starts after UFS init
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to
+s2mu106: I2C_0 IICCON 3 IICSTAT 0 IICLC 0; gpp0 CON 1111 DAT f PUD 11110000
+s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)
+s2mu106: gpp0 CON now 1122
+s2mu106: step 3: the bus: master, ACK, PERI / 512 / 4, filter on
+s2mu106: step 4: ask the gauge (0x3b)
+s2mu106: selector 0x0C 0x18, 0x1E 0x3, 0x1F 0
+s2mu106: now: 64.59%, 4197 mV, 617 mA, charging; raw VBAT 0x8655 CURRENT 0xf61d SOC 0x2957
+s2mu106: now: the chip at 44.71 C (raw 0x2cb7)
+s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x8, MUIC 0x4E 0x3
+s2mu106: charger 0xe = 0x5
+s2mu106: charger 0xf = 0x8
+s2mu106: charger 0x10 = 0x3
+s2mu106: charger 0x11 = 0x1d
+s2mu106: charger 0x12 = 0x80
+s2mu106: charger 0x13 = 0
+s2mu106: charger 0x14 = 0
+s2mu106: charger 0x15 = 0
+s2mu106: charger 0x16 = 0
+s2mu106: charger 0x17 = 0
+s2mu106: charger 0x18 = 0x3
+s2mu106: charger 0x19 = 0x2e
+s2mu106: charger 0x1a = 0x12
+s2mu106: charger 0x1b = 0x10
+s2mu106: charger 0x1c = 0xd
+s2mu106: charger 0x1d = 0x3c
+s2mu106: charger 0x1e = 0x97
+s2mu106: charger 0x1f = 0x17
+s2mu106: charger 0x20 = 0x57
+s2mu106: charger 0x21 = 0xba
+s2mu106: charger 0x22 = 0x60
+s2mu106: charger 0x23 = 0x16
+s2mu106: charger 0x24 = 0xa
+s2mu106: charger 0x25 = 0x9b
+s2mu106: s2mcs02: no answer at 0x7 (bus step 2)
+s2mu106: step 5: reporting every 5 s
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g2c1523a8-dirty
+kern.hakios.thermal_sensors=0=47.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+s2mu106: changed: 64.60%, 4197 mV, 627 mA, charging; raw VBAT 0x8655 CURRENT 0xf5f6 SOC 0x2959
+s2mu106: changed: the chip at 44.71 C (raw 0x2cb7)
+s2mu106: cable: in; charger 0x0E 0x3 0x0F 0x8, MUIC 0x4E 0x3
+usb: bulk IN transfer limit 16384 bytes
+usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+usb: setup 12: 80 06 0304 0409 0002 -> in 2
+usb: setup 13: 80 06 0304 0409 0008 -> in 8
+cp: stage 2: reading partition modem_b (read only)
+cp: TOC[0] BOOT         off 0x200 addr 0x40000000 size 0x1bb0 crc 0x48e05d2f
+cp: TOC[1] MAIN         off 0x1db0 addr 0x40010000 size 0x2a2f790 crc 0x28a338a1
+cp: TOC[2] VSS          off 0x2a31540 addr 0x47900000 size 0x50f978 crc 0x91c74fb8
+cp: TOC[3] NV_NORM      off 0 addr 0x47300000 size 0x80000 crc 0
+cp: TOC[4] NV_PROT      off 0 addr 0x47380000 size 0x80000 crc 0
+cp: stage 2: preloaded head at 0xF0000000: TOC 0x434f54 at +0, BOOT begins at +0x200; will place BOOT at +0, MAIN at +0x10000, VSS at +0x7900000
+cp: stage 2: CP_CTRL before: NS 0x381480 S 0
+cp: stage 2: RESET_SEQUENCER_STATUS after start 5
+cp: stage 2: CP shared power status 0x20001
+cp: stage 2: CP_CTRL after: NS 0x281480 S 0x1
+cp: stage 2: SMC open memory (mode 2): 0xb (CP not working)
+cp: stage 2: BOOT 7088 bytes -> CP +0; CRC 0x48e05d2f, TOC 0x48e05d2f: SAME
+kern.hakios.thermal_max_mc=49000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=48.6 1=46.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 50.0
+usb: setup 14: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+usb: setup 15: 21 20 0000 0000 0007 -> out 7
+usb: setup 16: 21 20 0000 0000 0007 -> out 7
+usb: setup 17: 21 20 0000 0000 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+cp: stage 2: MAIN 44234640 bytes -> CP +0x10000; CRC 0x28a338a1, TOC 0x28a338a1: SAME
+a50_tmu: 0=48.6 1=47.6 2=50.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 50.0
+kern.hakios.thermal_max_mc=50000
+kern.hakios.thermal_hottest=2
+cp: stage 2: VSS 5306744 bytes -> CP +0x7900000; CRC 0x91c74fb8, TOC 0x91c74fb8: SAME
+cp: stage 2: NV_NORM (524288 bytes) zeroed
+cp: stage 2: NV_PROT (524288 bytes) zeroed
+cp: stage 2: SECURE CHECK mode 0, memory 0xf0000000, BOOT 7088, MAIN 44234640: 0 (no error)
+cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)
+cp: stage 3: mailbox cleared; AP state word 0x8004022
+cp: stage 3: IPC map cleared, magic 0xbdbd (download mode + stage-4 frame)
+cp: stage 3: AP2CP_CFG before 0; writing 1
+cp: stage 3: AP2CP_CFG now 0x1
+cp: stage 3: CP state word 0x2 (status 1, LTE active 0, wake lock 0)
+cp: stage 3: dl: raw TX frame at 0 (head 0 tail 0 -> head 0x10): cmd 0xA400
+cp: stage 3: waiting: word1 0x83 word3 0x2 INTSR0 0x10000
+cp: stage 3: CP message 0xc8 (command 0x8)
+cp: stage 3: PHONE_START (0xC8) received; initialising IPC map and replying INIT_END
+cp: stage 3: IPC magic 0xaa access 0x1
+cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised
+cp: link: map h/t: fmt tx 0/0 rx 0/0; raw tx 0/0 rx 0/0; magic 0xaa access 0x1
+cp: link: t=0.0 s msg 0xc8 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0xc8 0x8004022 0x22 fmt 0/0 raw 0/0
+cp: link: t=1.0 s msg 0xc8 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0xc8 0x8004022 0x22 fmt 0/0 raw 0/0
+cp: link: RAW RX #0 at 0: seq 0 frag 0xc000 len 48 ch 0x29 ch_seq 0 payload[36] 040000001cREDACTED_DIGITSf415544494f5f534c53492e62696e000000
+cp: link: t=2.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0x83 0x8004022 0x22 fmt 0/0 raw 0x30/0x30
+cp: link: t=3.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0xc2 0x83 0x8004022 0x22 fmt 0/0 raw 0x30/0x30
+cp: link: FMT RX #0 at 0: seq 1 frag 0xc000 len 20 ch 0xf5 ch_seq 0 | rcm t2 id 0x803 rlen 8 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #1 at 24: seq 2 frag 0xc000 len 24 ch 0xf5 ch_seq 0x1 | rcm t2 id 0x802 rlen 12 tok 0 | 020002080cREDACTED_DIGITS
+cp: link: FMT RX #2 at 48: seq 3 frag 0xc000 len 20 ch 0xf5 ch_seq 0x2 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #3 at 72: seq 4 frag 0xc000 len 21 ch 0xf5 ch_seq 0x3 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #4 at 96: seq 5 frag 0xc000 len 21 ch 0xf6 ch_seq 0 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #5 at 120: seq 6 frag 0xc000 len 20 ch 0xf6 ch_seq 0x1 | rcm t2 id 0x803 rlen 8 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #6 at 144: seq 7 frag 0xc000 len 24 ch 0xf6 ch_seq 0x2 | rcm t2 id 0x802 rlen 12 tok 0 | 020002080cREDACTED_DIGITS
+cp: link: FMT RX #7 at 168: seq 8 frag 0xc000 len 20 ch 0xf6 ch_seq 0x3 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #8 at 192: seq 9 frag 0xc000 len 21 ch 0xf6 ch_seq 0x4 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
+kern.hakios.thermal_max_mc=48606
+cp: link: FMT RX #9 at 216: seq 10 frag 0xc000 len 21 ch 0xf5 ch_seq 0x4 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
+kern.hakios.thermal_hottest=0
+cp: link: sent FMT req id 0x801 token 0x4101 rlen 12 exynos_len 24 wire 24; tx head 0x18
+cp: link: sent FMT req id 0x800 token 0x4102 rlen 18 exynos_len 30 wire 32; tx head 0x38
+cp: link: FMT RX #10 at 240: seq 11 frag 0xc000 len 28 ch 0xf5 ch_seq 0x5 | rcm t1 id 0x801 rlen 16 tok 0x4101 | REDACTED_DIGITS
+cp: link: FMT RX #11 at 272: seq 12 frag 0xc000 len 20 ch 0xf5 ch_seq 0x6 | rcm t2 id 0x210 rlen 8 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #12 at 296: seq 13 frag 0xc000 len 21 ch 0xf5 ch_seq 0x7 | rcm t2 id 0x18 rlen 9 tok 0 | REDACTED_DIGITS
+cp: link: FMT RX #13 at 320: seq 14 frag 0xc000 len 24 ch 0xf5 ch_seq 0x8 | rcm t1 id 0x800 rlen 12 tok 0x4102 | 010000080cREDACTED_DIGITS
+cp: link: FMT RX #14 at 344: seq 15 frag 0xc000 len 24 ch 0xf5 ch_seq 0x9 | rcm t2 id 0x802 rlen 12 tok 0x20000 | 020002080cREDACTED_DIGITS
+cp: link: FMT RX #15 at 368: seq 16 frag 0xc000 len 21 ch 0xf5 ch_seq 0xa | rcm t2 id 0xc28 rlen 9 tok 0 | 0200280c0900000000
+cp: link: FMT RX #16 at 392: seq 17 frag 0xc000 len 727 ch 0xf5 ch_seq 0xb | rcm t2 id 0xd rlen 715 tok 0 | 02000d00cbREDACTED_DIGITS
+a50_tmu: 0=48.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.6
+cp: link: t=4.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x460/0x460 raw 0x30/0x30
+cp: link: t=5.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x460/0x460 raw 0x30/0x30
+cp: link: sent FMT req id 0x200 token 0x4103 rlen 12 exynos_len 24 wire 24; tx head 0x50
+cp: link: FMT RX #17 at 1120: seq 18 frag 0xc000 len 91 ch 0xf5 ch_seq 0xc | rcm t1 id 0x200 rlen 79 tok 0x4103 | 010000024fREDACTED_DIGITS
+cp: link: t=6.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x4c0/0x4c0 raw 0x30/0x30
+cp: link: RAW RX #1 at 48: seq 19 frag 0xc000 len 36 ch 0x29 ch_seq 0 payload[24] REDACTED_DIGITSe000002000000
+cp: link: t=7.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x4c0/0x4c0 raw 0x58/0x58
+a50_tmu: 0=48.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.6
+kern.hakios.thermal_max_mc=48606
+kern.hakios.thermal_hottest=0
+cp: link: t=8.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x4c0/0x4c0 raw 0x58/0x58
+cp: link: t=9.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x4c0/0x4c0 raw 0x58/0x58
+cp: link: t=10.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x4c0/0x4c0 raw 0x58/0x58
+cp: link: t=11.0 s msg 0x83 state 0x22 INTSR0 0x10000 ISSR0-3 0x82 0x83 0x8004022 0x22 fmt 0x4c0/0x4c0 raw 0x58/0x58
+cp: link: FMT raw +0: cdab010000c01400fREDACTED_DIGITScdab020000c01800
+cp: link: FMT raw +0x20: fREDACTED_DIGITScREDACTED_DIGITScdab030000c01400fREDACTED_DIGITS
+cp: link: FMT raw +0x40: REDACTED_DIGITScdab040000c01500fREDACTED_DIGITS
+cp: link: FMT raw +0x60: cdab050000c01500fREDACTED_DIGITScdab060000c01400
+cp: link: FMT raw +0x80: fREDACTED_DIGITScdab070000c01800fREDACTED_DIGITS
+cp: link: FMT raw +0xa0: 0cREDACTED_DIGITScdab080000c01400fREDACTED_DIGITS
+cp: link: FMT raw +0xc0: cdab090000c01500fREDACTED_DIGITScdab0a0000c01500
+cp: link: FMT raw +0xe0: fREDACTED_DIGITScdab0b0000c01c00fREDACTED_DIGITS
+cp: link: RAW raw +0: cdab000000cREDACTED_DIGITScREDACTED_DIGITS
+cp: link: RAW raw +0x20: 5544494f5f534c53492e62696e000000cdab130000cREDACTED_DIGITS
+cp: link: RAW raw +0x40: REDACTED_DIGITSeREDACTED_DIGITS
+cp: link: watched 12 s; saw 18 FMT frames, 2 RAW frames; CP msg 0x83 state 0x22 INTSR0 0x10000; final h/t fmt 0x4c0/0x4c0 raw 0x58/0x58
+kern.hakios.thermal_max_mc=48606
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=48.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.6
+psci: cpu 4 (MPIDR 0x3): the kernel's segments cleaned in 3253 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 4: the firmware answered 0 (success) in 78 us
+psci: cpu 4: stage 1 after 83 us
+psci: cpu 4: stage 3 after 1118 us
+psci: cpu 5 (MPIDR 0x2): the kernel's segments cleaned in 3245 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 5: the firmware answered 0 (success) in 64 us
+psci: cpu 5: stage 1 after 70 us
+psci: cpu 5: stage 3 after 1109 us
+psci: cpu 6 (MPIDR 0x1): the kernel's segments cleaned in 3244 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 6: the firmware answered 0 (success) in 62 us
+psci: cpu 6: stage 1 after 68 us
+psci: cpu 6: stage 3 after 1108 us
+a50_tmu: 0=48.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.6
+kern.hakios.thermal_max_mc=48606
+kern.hakios.thermal_hottest=0
+s2mu106: every 30 s: 64.75%, 4197 mV, 603 mA, charging; raw VBAT 0x8653 CURRENT 0xf659 SOC 0x2971
+s2mu106: every 30 s: the chip at 44.71 C (raw 0x2cb6)
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x8, MUIC 0x4E 0x3
+kern.hakios.thermal_max_mc=48606
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=48.6 1=46.6 2=48.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 48.6
+usb: setup 23: 21 20 0000 0000 0007 -> out 7
+usb: setup 24: 21 20 0000 0000 0007 -> out 7
+usb: setup 25: 21 20 0000 0000 0007 -> out 7
+usb: setup 26: 21 20 0000 0000 0007 -> out 7
+usb: setup 27: 21 20 0000 0000 0007 -> out 7
+usb: setup 28: 21 20 0000 0000 0007 -> out 7
+usb: setup 29: 21 20 0000 0000 0007 -> out 7
+usb: setup 30: 21 20 0000 0000 0007 -> out 7

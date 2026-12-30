@@ -33,15 +33,22 @@ quadro `0xABCD` (`len=20, ch=0xF5`). O `cp3f`/`cp3g` decodificaram o FMT: o payl
 `0x0801 GET_RADIO_POWER`, `0x0200 GET_SIM_STATUS`, `0x0210 SIM_STATUS_CHANGED`). **O AP já liga o rádio:**
 `SIT_GET_RADIO_POWER` respondeu estado 3, `SIT_SET_RADIO_POWER` (ON) foi aceito (`cause=0`) e o CP passou a
 indicar `RADIO_STATE_CHANGED` (2), `NTW_STATE_CHANGED`, `MCC` e `SIGNAL_STRENGTH`.
+**Estado do SIM:** os testes `cp3g`–`cp3j` rodaram **sem chip** (slot 1 vazio) e o CP devolvia `0x0b`
+(`RCM_E_SIM_ABSENT`) em `SET_UICC`/`GET_SLOT_STATUS`/`GET_IMSI`. O mantenedor colocou **um chip no slot 1**
+(slot 2 vazio); no `cp3k` o `SET_UICC_SUBSCRIPTION` foi aceito, `GET_SIM_STATUS` veio com 142 B úteis,
+`GET_ATR` trouxe o ATR USIM (`3b 9f 96 80 1f c7 80 31 e0 73 fe 21 15 57 4a 33 0e 3f 33 35`), `GET_SLOT_STATUS`
+veio com 143 B e `GET_IMSI` respondeu (IMSI redigido no log, não registrar). Falta decodificar o status do
+SIM, rede/registro, dados etc.
 
 ## Próximos passos
 
 1. **Teste 2a**: o caminho de leitura do TOC pelo UFS foi exercitado na etapa 2 (TOC lido de `modem_b`, UFS
    read-only, `ufs_native_ref_fnv` com `0x`); o `troika_pm=7` isolado não rodou.
-2. **Link/RIL**: imagem `d3acc430…` (compilada, sem teste) envia `SIT_GET_SIM_STATUS` (`0x0200`) após ligar o
-   rádio e imprime até 64 bytes de payload. Próximo: ler o estado/IMSI do SIM, configurar domínio
-   (`SIT_SET_SERVICE_DOMAIN` etc.), registro e PDP (`pdp_ip0`). O catalog de mensagens está no `libsitril.so`
-   (firmware, fora do git) e nos headers do `libsamsung-ipc` LTE. Ver [MODEM.md](../MODEM.md).
+2. **Link/RIL**: `cp3k` (imagem `df0984d2…`, com chip no slot 1) já inicializa o SIM e lê status/ATR/slot/IMSI.
+   Próximo: interpretar o status do SIM (PIN/aplicações), configurar domínio (`SIT_SET_SERVICE_DOMAIN` etc.),
+   registro e PDP (`pdp_ip0`); depois driver de verdade (FMT0/FMT1+RAW, interrupções/flow control). O catálogo
+   de mensagens está no `libsitril.so` (firmware, fora do git) e nos headers do `libsamsung-ipc` LTE. Ver
+   [MODEM.md](../MODEM.md).
 3. Depois: registrar no `configd` e dados (`pdp_ip0`); SMS, chamadas e CommCenter só com decisão do mantenedor.
 
 ## Atenção

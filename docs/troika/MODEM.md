@@ -471,12 +471,46 @@ mandou 5 indicações em cada FMT (10 quadros): `0x0803 RADIO_READY`, `0x0802 RA
   NTW_STATE_CHANGED`, `0x072d MCC` (dados `09 37 32 34`), `0x0906 SIGNAL_STRENGTH` (62 bytes), `0x0c28
   GPS_LOCK_MODE`, `0x000d EMERGENCY_CALL_LIST` (715 bytes).
 
-O estado do CP no mailbox passou de `0x22` para `0x20` depois do SET_RADIO_POWER. A sonda seguinte (`cp3h`,
-imagem `d3acc4300b77bccb3ff859ba7dea43c49e73c99d1f4c5bed749b322e13502fdc`, compilada) envia também
-`SIT_GET_SIM_STATUS` (`0x0200`, token 0x4103) 2,5 s depois de ligar o rádio e imprime até 64 bytes de cada
-payload. O `libsitril.so` também mostra os builders dos próximos pedidos (ex.: `SIT_SET_UICC` = `0x0249`,
-payload 1 byte; `SIT_SET_SIM_CARD_POWER` = `0x024c`, payload 1 byte; `ProtocolNetworkBuilder::BuildRadioPower`
-→ `0x0800`, payload `u32 estado`, `u8`, `u8`).
+O estado do CP no mailbox passou de `0x22` para `0x20` depois do `SET_RADIO_POWER`.
+
+**Estado do SIM (hardware) — 2026-12-29/30:** os testes `cp3g` a `cp3j` rodaram **sem chip no aparelho**
+(slot 1 vazio). No `cp3j` o CP respondeu `RCM_E_SIM_ABSENT` (`0x0b`) a `SET_UICC` (`0x249`),
+`GET_SLOT_STATUS` (`0x24d`) e `GET_IMSI` (`0x400`). **O mantenedor colocou um chip no slot 1** (slot 2
+vazio); por isso o `cp3k` já viu o SIM. **Não registrar IMSI/ICCID/IMEI**: no log do `cp3k` os dígitos longos
+foram redigidos (`REDACTED_DIGITS`).
+
+**Sondas `cp3h`/`cp3i`/`cp3j` (sem SIM):** logs em `docs/troika/logs/2026-12-29-cp3{h,i,j}-console.log`.
+- `cp3h`: mandou `SIT_GET_SIM_STATUS` 2,5 s após ligar o rádio; resposta de 79 bytes toda zerada (e o
+  `NTW_STATE_CHANGED`/MCC/sinal do `cp3g` não apareceu);
+- `cp3i`: atrasou `GET_SIM_STATUS` para depois de `NTW_STATE_CHANGED` (~6,5 s): a resposta continuou 79 bytes
+  de zeros;
+- `cp3j`: mandou `SET_SIM_CARD_POWER` (`0x24c`, byte 1) → resposta `01 00 4c 02 0c 00 04 41 00 00 02 00`
+  (bytes 10–11 = `02 00` com chip; em `cp3j`, sem chip, `00 00`); `SET_UICC_SUBSCRIPTION` (`0x249`, byte 0) →
+  `0x0b`; `GET_SLOT_STATUS` (`0x24d`) → `0x0b`; `GET_IMSI` (`0x400`, byte 0) → `0x0b`; `GET_SIM_STATUS`
+  (79 B) e `GET_ATR` (47 B) zerados. O `0x0b` foi decodificado pela tabela `rcmErrorToString` do
+  `libsitril.so` como **`RCM_E_SIM_ABSENT`**. O CP mandou `NTW_STATE_CHANGED`, `MCC` e `SIGNAL_STRENGTH`.
+
+**Resultado do `cp3k` (com chip no slot 1):** log
+[2026-12-29-cp3k-console.log](logs/2026-12-29-cp3k-console.log), imagem
+`df0984d2fca6e24fe60efeb045593eac013177b239a662fa05eb157ee638bb4f`. Com o rádio ligado, o driver mandou
+`SET_SIM_CARD_POWER` (on), `SET_UICC_SUBSCRIPTION` (slot 0), `GET_SIM_STATUS`, `GET_ATR`, `GET_SLOT_STATUS` e
+`GET_IMSI` (~30 ms entre cada). Respostas:
+- `SET_UICC_SUBSCRIPTION` (`0x249`): **cause 0** (aceito; antes era `0x0b`) e indicação `0x0210
+  SIM_STATUS_CHANGED`;
+- `GET_SIM_STATUS` (`0x200`): rlen 142, dados úteis (começa `01 03 01 02 01 02 10 a0 ...`; estado/aplicações
+  do SIM — não é mais zeros);
+- `GET_ATR` (`0x212`): rlen 47, ATR `3b 9f 96 80 1f c7 80 31 e0 73 fe 21 15 57 4a 33 0e 3f 33 35` (USIM);
+- `GET_SLOT_STATUS` (`0x24d`): rlen 143, com ATR e status de presença;
+- `GET_IMSI` (`0x400`): rlen 29, IMSI de 15 dígitos lido (redigido no log; **não** registrar em lugar
+  nenhum);
+- o watch de 12 s terminou com `fmt_rx` ainda com `0xc8` bytes não lidos (`head 0x1d0`/`tail 0x108`): o CP
+  continuava mandando quadros. O estado do CP no fim era `0x22`.
+
+O `libsitril.so` também mostra os builders dos próximos pedidos: `SIT_SET_UICC_SUBSCRIPTION` = `0x0249`
+(payload 1 byte), `SIT_SET_SIM_CARD_POWER` = `0x024c` (payload 1 byte), `SIT_GET_SIM_STATUS` = `0x0200`,
+`SIT_GET_ATR` = `0x0212`, `SIT_GET_IMSI` = `0x0400` (payload 1 byte), `SIT_SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING`
+= `0x0250` (payload `u8 count` + bytes; o CP não lista esse nome, mas aceitou), e
+`ProtocolNetworkBuilder::BuildRadioPower` → `0x0800`, payload `u32 estado`, `u8`, `u8`.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.
