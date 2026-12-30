@@ -11,7 +11,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 xcrun clang++ -std=c++20 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
 	-I "$vendor/include" -I "$vendor/src" -I "$root/userland/src" \
-	$(find "$vendor/src" -name '*.cpp' | sort) \
+	$(find "$vendor/src/adi" -name '*.cpp' | sort) \
 	"$root/userland/src/inject_anisette_crypto.cpp" "$here/anisette-adi-host-test.cpp" \
 	-framework Security -o "$dir/anisette-adi-host-test"
 "$dir/anisette-adi-host-test"
