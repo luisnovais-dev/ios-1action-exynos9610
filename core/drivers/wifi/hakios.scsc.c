@@ -2192,7 +2192,7 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	{
 		uint8_t rates[12], info[128];
 		unsigned nr, infon = 0;
-		const uint8_t *ie;
+		const uint8_t *ie, *ht;
 
 		{
 			uint8_t heard[12];
@@ -2225,7 +2225,8 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 			}
 		}
 		(void)hip_set_rates(mem, mbox, h, rates, nr);
-		(void)hip_set_bool(mem, mbox, h, 0x07fe, 1, "UnifiHtActivated");
+		ht = hip_ie(hip_target.elements, hip_target.elements_length, 45);  /* WLAN_EID_HT_CAPABILITY */
+		(void)hip_set_bool(mem, mbox, h, 0x07fe, ht != NULL, "UnifiHtActivated");
 		ie = hip_ie(hip_target.elements, hip_target.elements_length, 1);
 		if (ie != NULL && infon + 2u + ie[1] <= sizeof(info)) {
 			memcpy(info + infon, ie, 2u + ie[1]);
@@ -2236,10 +2237,9 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 			memcpy(info + infon, ie, 2u + ie[1]);
 			infon += 2u + ie[1];
 		}
-		ie = hip_ie(hip_target.elements, hip_target.elements_length, 45);
-		if (ie != NULL && infon + 2u + ie[1] <= sizeof(info)) {
-			memcpy(info + infon, ie, 2u + ie[1]);
-			infon += 2u + ie[1];
+		if (ht != NULL && infon + 2u + ht[1] <= sizeof(info)) {
+			memcpy(info + infon, ht, 2u + ht[1]);
+			infon += 2u + ht[1];
 		}
 		if (hip_target.wpa && infon + 22u <= sizeof(info)) {
 			memcpy(info + infon, hip_target.rsn, 22);
