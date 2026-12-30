@@ -91,13 +91,22 @@ stack LE; `0x2024`/`0x2031`/`0x2074`/`0x207d` respondidos localmente).
   (SHA-256 `5c46e0b2…`, normal), `bt7-noscan.img` (`fdab066a…`), `bt7-btonly.img` (`6e417d37…`) e
   `bt7-scan60-btonly.img` (`35c5fa78…`), com `root-wifi-v8-bt3.apfs`. bt6 fica como controle sem a lista QCA.
 
-### Tentativa de teste da bt7 (2026-12-30 00:10:09; sem conclusão)
+### Testes parciais da bt7 (2026-12-30; sem conclusão do init HCI)
 
-- O kernel da bt7 subiu (`hakios_kver ... g678c51a0-dirty`), o `bt_ble_probe` passou (`HCI 0x200b`/`0x200c` status 0), o
-  `scsc-bt: START_CFM` e o `iOS H4 command/event/ACL transport published` apareceram; `bluetoothd` (pid 172) e
-  `BlueTool` (pid 174, com `libhakios.bluetool`) iniciaram e o `bluetoothd` leu `local-mac-address`.
-- A serial foi disputada com outra sessão (dois leitores ao mesmo tempo), então a conexão H4 e as linhas
-  `local HCI`/`0x204a` não foram capturadas de forma confiável; **nada concluído** sobre `0x204a`/`0x200b`.
+- **00:10:09:** o kernel da bt7 subiu (`hakios_kver ... g678c51a0-dirty`), o `bt_ble_probe` passou (`HCI 0x200b`/`0x200c`
+  status 0), o `scsc-bt: START_CFM` e o `iOS H4 command/event/ACL transport published` apareceram; `bluetoothd`
+  (pid 172) e `BlueTool` (pid 174, com `libhakios.bluetool`) iniciaram e o `bluetoothd` leu `local-mac-address`. A
+  serial foi disputada com outra sessão (dois leitores ao mesmo tempo), então o H4 não foi capturado de forma
+  confiável.
+- **00:26:38 (leitor único, janela estável):** a bt7 subiu, o transporte H4 foi publicado (~37,8 s de kernel), o
+  `BlueTool` (unit 1, pid 171) conectou no H4 a ~51,9 s e leu `HCI 0x1001`/`0x1009`; `bluetoothd[168]` rodava em log
+  verboso e o boot script do BlueTool terminou às 00:27:31. O script de teste enviou `return` 8 s depois da primeira
+  unit 1 — **antes** da segunda conexão do BlueTool e da unit 2 do `bluetoothd` (no bt2, unit 1 conecta duas vezes com
+  ~15 s entre elas, a unit 2 conecta ~20 s após a primeira, e o init HCI inteiro leva ~1 s). O `return` funcionou e
+  o aparelho voltou ao fastboot sem panic. Por isso não houve `local HCI`/`0x204a`/`0x200b` do `bluetoothd` neste
+  teste.
+- O script rápido foi corrigido para esperar a **unit 2** (`iOS H4 client connected, unit 2`/`iOS TX unit 2`) antes de
+  capturar 6 s de init, `msgbuf` e `return`; o próximo teste deve capturar a sequência do `bluetoothd`.
 
 ### Roteiro quando o aparelho estiver livre
 
