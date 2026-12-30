@@ -901,7 +901,7 @@ hip_probe(vm_offset_t mem, vm_offset_t mbox, bool scan)
 static void log_dump(vm_offset_t mem, uint32_t panic_off);
 static uint32_t hip_panic_off;          /* for the firmware's log at a failed join */
 
-#define HIP_SLOTS               4
+#define HIP_SLOTS               16      /* 16 x 2 KB in the 64 KB TX control area (8 KB used before; 32 KB now) */
 #define HIP_SLOT_BYTES          2048u
 #define HIP_BSS_MOST            64
 #define HIP_SCAN_ID             0x0100u
@@ -2479,7 +2479,7 @@ hip_tx_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	slot = hip_slot_get();
 	if (slot < 0) {
 		hip_tx_stat.hip_no_slot++;
-		if (hip_tx_stat.hip_no_slot <= 8 || (hip_tx_stat.hip_no_slot % 1024) == 0) {
+		if (hip_tx_stat.hip_no_slot <= 8 || (hip_tx_stat.hip_no_slot % 4096) == 0) {
 			say("scsc: data TX waits for a HIP slot (queue %u)\n", hip_txq_tail - hip_txq_head);
 		}
 		err = EAGAIN;
