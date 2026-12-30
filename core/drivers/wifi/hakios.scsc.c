@@ -3365,6 +3365,35 @@ static bool bt_reply_pending;
 static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx_said, bt_acl_rx_said;
 static unsigned bt_local_said;
 static bool bt_scan_60;                   /* diagnostic: probe's 60/30 ms for LE Set Scan Parameters */
+/* AirDrop LE (opt-in, bt_airdrop=1): hyper's BT_Q_LE_SCAN, 0xfe29 -> 0x2042 (bt_airdrop=2: 0x200c). */
+static bool bt_airdrop, bt_airdrop_legacy;
+static uint8_t bt_scan_held[32];
+static unsigned bt_scan_held_len;
+static uint16_t bt_scan_expect;
+static bool bt_scan_on;
+static unsigned bt_scan_ons, bt_scan_offs, bt_scan_refused;
+
+/* Controller answered our equivalent of Apple's 0xfe29: hand bluetoothd the synthetic reply. */
+static void
+bt_scan_event(uint8_t *h4, int *n)
+{
+	uint16_t op;
+	unsigned status;
+
+	lck_mtx_lock(&scsc_bt_lock);
+	if (bt_scan_held_len == 0 || *n < 7 || h4[1] != 0x0e || (op = hip_u16(h4 + 4)) != bt_scan_expect) {
+		lck_mtx_unlock(&scsc_bt_lock);
+		return;
+	}
+	status = h4[6];
+	if (status != 0) { bt_scan_refused++; }
+	memcpy(h4, bt_scan_held, bt_scan_held_len);
+	*n = (int)bt_scan_held_len - 1;
+	bt_scan_held_len = 0;
+	bt_scan_expect = 0;
+	lck_mtx_unlock(&scsc_bt_lock);
+	say("scsc-bt: AirDrop scan %#x status %#x -> 0xfe29\n", op, status);
+}
 
 
 /* The kernel control terminates HCI host flow control. The firmware's ACL
@@ -3393,6 +3422,39 @@ bt_host_command(const uint8_t *cmd, unsigned length)
 		return 0;                         /* no completion event on success */
 	}
 	if (bt_reply_pending) { return ENOBUFS; }
+	/* AirDrop (bt_airdrop=1): Apple's scan switch 0xfe29 becomes the standard enable; the host's synthetic
+	 * Command Complete is held until the controller answers ours (hyper's BT_Q_LE_SCAN). */
+	if (bt_airdrop && opcode == 0xfe29 && length >= 4) {
+		uint8_t scan[9] = {0x42, 0x20, 0x06, 0, 0, 0, 0, 0, 0};
+		bool on = cmd[3] != 0;
+		unsigned slen = 9;
+
+		if (bt_scan_held_len != 0) { return ENOBUFS; }
+		if (bt_airdrop_legacy) {
+			scan[0] = 0x0c; scan[1] = 0x20; scan[2] = 2; scan[3] = on ? 1 : 0; scan[4] = 0;
+			slen = 5;
+		} else {
+			scan[3] = on ? 1 : 0;             /* scan enable */
+			scan[4] = 0;                      /* filter duplicates off */
+		}
+		bt_scan_held[0] = 4; bt_scan_held[1] = 0x0e; bt_scan_held[2] = 13; bt_scan_held[3] = 1;
+		bt_scan_held[4] = (uint8_t)opcode; bt_scan_held[5] = (uint8_t)(opcode >> 8); bt_scan_held[6] = 0;
+		memset(bt_scan_held + 7, 0, 9);
+		bt_scan_held[7] = (uint8_t)cmd[3];       /* first parameter, as the generic vendor reply */
+		bt_scan_held_len = 16;
+		bt_scan_expect = (uint16_t)hip_u16(scan);
+		bt_scan_on = on;
+		if (on) { bt_scan_ons++; } else { bt_scan_offs++; }
+		if (!bt_hci_send(bt_protocol, bt_mbox, scan, slen)) {
+			bt_scan_held_len = 0;
+			bt_scan_expect = 0;
+			return ENOBUFS;
+		}
+		if (bt_local_said++ < 120) {
+			say("scsc-bt: AirDrop scan 0xfe29 %s -> HCI %#x\n", on ? "on" : "off", bt_scan_expect);
+		}
+		return 0;
+	}
 	/*
 	 * Broadcom/Apple vendor commands (OGF 0x3f), the LE transmit-power read
 	 * (0x2007, 0 dBm), the LE periodic-advertiser list size (0x204a, 16) and the
@@ -3631,6 +3693,9 @@ scsc_bt_connect(__unused kern_ctl_ref ref, struct sockaddr_ctl *sa, void **info)
 	bt_host_mtu = bt_host_count = bt_host_used = 0;
 	bt_host_flow = false;
 	bt_reporting = 0;
+	bt_scan_held_len = 0;
+	bt_scan_expect = 0;
+	bt_scan_on = false;
 	memset(bt_links, 0, sizeof(bt_links));
 	lck_mtx_unlock(&scsc_bt_lock);
 	say("scsc-bt: iOS H4 client connected, unit %u pid %d\n", sa->sc_unit, proc_pid(current_proc()));
@@ -3641,7 +3706,13 @@ static errno_t
 scsc_bt_disconnect(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info)
 {
 	lck_mtx_lock(&scsc_bt_lock);
-	if (bt_unit == unit) { bt_unit = 0; bt_used = 0; }
+	if (bt_unit == unit) {
+		bt_unit = 0;
+		bt_used = 0;
+		bt_scan_held_len = 0;
+		bt_scan_expect = 0;
+		bt_scan_on = false;
+	}
 	lck_mtx_unlock(&scsc_bt_lock);
 	return 0;
 }
@@ -3777,6 +3848,7 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 			unit = bt_unit;
 			lck_mtx_unlock(&scsc_bt_lock);
 			if (n > 0 && unit != 0) {
+				bt_scan_event(h4, &n);
 				if (n >= 2 && h4[1] == 0xff) {
 					/* hyper's BT_Q_VENDOR_EVENTS: bluetoothd would take a controller's own vendor event for
 					 * Broadcom's. */
@@ -3808,6 +3880,9 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 					bt_reporting = 0;
 					bt_host_flow = false;
 					bt_host_used = bt_host_mtu = bt_host_count = 0;
+					bt_scan_held_len = 0;
+					bt_scan_expect = 0;
+					bt_scan_on = false;
 					memset(bt_links, 0, sizeof(bt_links));
 					lck_mtx_unlock(&scsc_bt_lock);
 				}
@@ -3854,8 +3929,12 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 {
 	struct kern_ctl_reg reg = {0};
 	thread_t worker;
-	uint32_t scan60 = 0;
+	uint32_t scan60 = 0, airdrop = 0;
 	bt_scan_60 = PE_parse_boot_argn("bt_scan_60", &scan60, sizeof(scan60)) && scan60 != 0;
+	if (PE_parse_boot_argn("bt_airdrop", &airdrop, sizeof(airdrop)) && airdrop != 0) {
+		bt_airdrop = true;
+		bt_airdrop_legacy = airdrop == 2;
+	}
 	if (r32(protocol, 0x50) & 2u) {
 		say("scsc-bt: ACL transport requires R4 foreground interrupts\n");
 		return false;
@@ -3878,6 +3957,9 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 	}
 	thread_deallocate(worker);
 	HakiosBTNodeStart(address, 4000000);
+	if (bt_airdrop) {
+		say("scsc-bt: AirDrop LE hooks enabled (bt_airdrop=%u, 0xfe29 -> %#x)\n", airdrop, bt_airdrop_legacy ? 0x200c : 0x2042);
+	}
 	say("scsc-bt: iOS H4 command/event/ACL transport published\n");
 	return true;
 }

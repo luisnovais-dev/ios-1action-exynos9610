@@ -72,6 +72,18 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   do envio ao firmware; hoje `0x2035`–`0x2039` seguem para o firmware e não sabemos se o MX140 os aceita. Primeiro
   passo prático: ver no log o que o firmware responde a `LE Read Maximum Advertising Data Length`/`0x2036`/`0x2042`
   (ou testar os comandos crus na serial), antes de portar a máquina de estados.
+- **Observado na bt7 (sem AirDrop ligado):** o `sharingd` já tinha sessões de scan LE (`com.apple.sharingd-central-...`),
+  mas o `bluetoothd` usou os comandos padrão `0x200b`/`0x200c`; não houve `0xfe29`, `0x2035`–`0x2039`, `0x2041`/`0x2042`,
+  `0x200a`/`0x2009` nem `0xfe2c` no log bruto. Os comandos Apple de anúncio/escuta do AirDrop só devem aparecer depois
+  de ligar o AirDrop (Ajustes/Control Center), então o teste de LE precisa desse passo na UI.
+- **Implementado offline (2026-12-30, só compila):** `hakios.scsc.c` ganhou o opt-in `bt_airdrop=1` (ou `=2` para usar
+  o scan legado `0x200c`): em `bt_host_command()`, `0xfe29` é interceptado antes da resposta genérica; o scan é ligado/
+  desligado pelo comando equivalente e a resposta sintética do `0xfe29` fica retida em `bt_scan_held` até
+  `bt_scan_event()` ver o `Command Complete` do controlador (`0x2042` ou `0x200c`), quando entrega o evento ao
+  `bluetoothd`. Reset e desconexão limpam o estado; sem `bt_airdrop`, a bt7 fica igual. Imagem local
+  `xnu-troika-wifi-bt8.img` (SHA-256 `e87979c6…`, root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1 bt_airdrop=1`,
+  `-s 300`, compilada; **não testada**). Ainda faltam os advertising sets (`0x2035`/`0x2036`/`0x2037`/`0x2039`) e o
+  cercamento de `0x2041` com o scan ligado; testar primeiro o boot da bt8 e se o `0x2042` responde status 0 no MX140.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 

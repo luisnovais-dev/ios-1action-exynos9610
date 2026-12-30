@@ -826,6 +826,20 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   o hyper não o trata, então não foi alterado nem precisa de resposta local — é só um comando obsoleto que o
   firmware não suporta.
 
+### Bluetooth: `bt8` (gancho LE do AirDrop; só compila)
+
+- **`bt_airdrop=1` (opt-in):** em `hakios.scsc.c`, `bt_host_command()` intercepta o vendor command Apple `0xfe29`
+  antes da resposta genérica e o traduz para `0x2042` (LE Set Extended Scan Enable; on/off, sem filtro de duplicados);
+  a resposta sintética do `0xfe29` fica retida até `bt_scan_event()` ver o `Command Complete` do controlador, quando é
+  entregue ao `bluetoothd`. `bt_airdrop=2` usa o `0x200c` legado como alternativa de diagnóstico. Reset e desconexão
+  limpam o estado; sem o boot-arg, a bt7 não muda.
+- Imagem local `xnu-troika-wifi-bt8.img` (SHA-256 `e87979c6…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1
+  bt_airdrop=1` (com os padrões do defconfig), `-s 300`. `make-kernel` compilou (só os erros esperados de symbol-set);
+  **não testada** no aparelho.
+- **Ainda falta:** sintetizar os advertising sets (`0x2035`/`0x2036`/`0x2037`/`0x2039`, `BT_Q_ADV_ADDR`), cercar
+  `0x2041` com o scan ligado (`BT_Q_LE_SCAN`) e confirmar no MX140 se `0x2042` responde status 0. Próximo teste: subir
+  a bt8 e, com o AirDrop ligado na UI, ver no log se `0xfe29` aparece e qual status o `0x2042` devolve.
+
 ## Teste da bt7 no aparelho (2026-12-30)
 
 Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os
