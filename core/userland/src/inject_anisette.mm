@@ -40,6 +40,8 @@
 
 #include "apple_auth/core.hpp"
 
+#include <cstdio>
+#include <cstring>
 #include <fcntl.h>
 #include <mutex>
 #include <optional>
@@ -48,6 +50,12 @@
 
 static int console = -1;
 static const char *who = "?";
+/* Store AMD (X-Apple-AMD*) is a different machine from the GrandSlam Anisette (X-Apple-I-MD*): type 2,
+ * provisioned through GSA with ProfileKind::store and the bag's amd-finish-provisioning endpoint
+ * (docs/troika/FAIRPLAY-APPSTORE.md; same sequence as apple-auth's StoreClient::provision). */
+static const char *const kStoreAgent =
+    "MacAppStore/3.0 TestFlight/4.4.0 (Macintosh; OS X 13.1; 22C65) AppleWebKit/8614.3.7.1.5 AMS/1 (dt:1)";
+static const char *const kIdentityFile = "/private/var/hakios-store/identity.json";
 
 __attribute__((format(printf, 1, 2))) static void
 say(const char *format, ...)
@@ -234,6 +242,32 @@ device_headers(void)
 	};
 }
 
+/* The synthetic store GUID (12 hex) written by store_identity in identity.json; used as the "guid"
+ * of the Store AMD finish call (the same value AMSDevice.deviceGUID and kbsync use). */
+static NSString *
+store_guid(void)
+{
+	FILE *file = std::fopen(kIdentityFile, "rb");
+	if (file == nullptr) return nil;
+	char buffer[4096];
+	const std::size_t length = std::fread(buffer, 1, sizeof(buffer) - 1, file);
+	std::fclose(file);
+	buffer[length] = 0;
+	const char *key = "\"store_guid\"";
+	const char *at = std::strstr(buffer, key);
+	if (at == nullptr) return nil;
+	at += std::strlen(key);
+	while (*at == ' ' || *at == '\t' || *at == '\n' || *at == '\r' || *at == ':') at++;
+	if (*at != '"') return nil;
+	at++;
+	const char *end = std::strchr(at, '"');
+	if (end == nullptr || end - at != 12) return nil;
+	for (const char *p = at; p < end; p++) {
+		if (!((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f') || (*p >= 'A' && *p <= 'F'))) return nil;
+	}
+	return [[NSString alloc] initWithBytes:at length:12 encoding:NSUTF8StringEncoding];
+}
+
 /*
  * Caches the provisioned Profile, in memory for this process's lifetime (a cold restart provisions
  * again; file-backed caching, the way apple-auth's own Client does it, is not done here yet -- see
@@ -262,9 +296,24 @@ class AnisetteProvider {
 		return {profile_->otp_header(counter), profile_->machine_id_header(), routing_info_};
 	}
 
+	struct StoreHeaders {
+		std::string one_time_password;
+		std::string machine_id;
+	};
+
+	StoreHeaders store_headers()
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		ensure_store_provisioned();
+		const auto seconds = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970]);
+		const auto counter = apple_auth::time_counter(seconds);
+		return {store_profile_->otp_header(counter), store_profile_->machine_id_header()};
+	}
+
   private:
 	std::mutex mutex_;
 	std::optional<apple_auth::Profile> profile_;
+	std::optional<apple_auth::Profile> store_profile_;
 	std::uint64_t routing_info_ = 0;
 	apple_auth::HardwareId hardware_{};
 
@@ -331,6 +380,65 @@ class AnisetteProvider {
 		profile_ = session.finish(bytes_of(ptm), trustKey);
 		routing_info_ = static_cast<std::uint64_t>(routing.longLongValue);
 		say("provisioning: done, routing info %llu", (unsigned long long)routing_info_);
+	}
+
+	void ensure_store_provisioned()
+	{
+		if (store_profile_.has_value()) {
+			return;
+		}
+		say("store AMD provisioning: starting (no cached profile)");
+		/* The bag names amd-finish-provisioning; its base is init.itunes.apple.com/bag.xml?ix=6. */
+		NSDictionary *bag = request_plist(@"https://init.itunes.apple.com/bag.xml?ix=6", nil,
+		                                   @{@"User-Agent" : @(kStoreAgent), @"Accept-Language" : @"en-US"});
+		if ([bag[@"urlBag"] isKindOfClass:[NSDictionary class]]) {
+			bag = bag[@"urlBag"];
+		}
+		NSString *amdFinish = bag[@"amd-finish-provisioning"];
+		if (![amdFinish isKindOfClass:[NSString class]] || amdFinish.length == 0) {
+			throw HttpError("bag has no amd-finish-provisioning (keys: " + std_string(keys_of(bag)) + ")");
+		}
+		const auto headers = device_headers();
+		const auto lookup = request_plist(@"https://gsa.apple.com/grandslam/GsService2/lookup", nil, headers);
+		NSString *start = lookup[@"urls"][@"midStartProvisioning"];
+		if (![start isKindOfClass:[NSString class]] || start.length == 0) {
+			throw HttpError("store lookup had no midStartProvisioning");
+		}
+		NSDictionary *startReply = request_plist(start, @{@"Header" : @{}, @"Request" : @{}}, headers);
+		NSDictionary *started = startReply[@"Response"];
+		NSData *spim = [started isKindOfClass:[NSDictionary class]] ? binary_field(started, @"spim") : nil;
+		if (spim == nil) {
+			throw HttpError("store midStartProvisioning returned no spim");
+		}
+		apple_auth::ProvisioningSession session(bytes_of(spim), hardware_,
+		                                        static_cast<std::uint32_t>([[NSDate date] timeIntervalSince1970]),
+		                                        apple_auth::ProfileKind::store);
+		NSString *guid = store_guid();
+		if (guid == nil) {
+			throw HttpError("store provisioning: no store_guid in identity.json");
+		}
+		const std::string request64 = apple_auth::base64(session.request());
+		NSString *clientData = [[NSString alloc] initWithBytes:request64.data()
+		                                               length:request64.size()
+		                                             encoding:NSUTF8StringEncoding];
+		NSDictionary *finish = request_plist(
+		    amdFinish, @{@"clientData" : clientData, @"guid" : guid},
+		    @{@"User-Agent" : @(kStoreAgent), @"Content-Type" : @"application/x-apple-plist",
+		      @"Accept-Language" : @"en-US"})[@"Response"];
+		if (![finish isKindOfClass:[NSDictionary class]]) {
+			throw HttpError("amd-finish-provisioning had no Response dictionary");
+		}
+		NSData *trust = binary_field(finish, @"transportKey");
+		NSData *ptm = binary_field(finish, @"settingInfo");
+		if (trust.length != 16 || ptm == nil) {
+			throw HttpError("amd-finish-provisioning answered without transportKey/settingInfo (Response keys: " +
+			                std_string(keys_of(finish)) + "; Status: " +
+			                std_string([[finish objectForKey:@"Status"] description] ?: @"(none)") + ")");
+		}
+		apple_auth::Block trustKey{};
+		[trust getBytes:trustKey.data() length:16];
+		store_profile_ = session.finish(bytes_of(ptm), trustKey);
+		say("store AMD provisioning: done");
 	}
 };
 
@@ -508,7 +616,22 @@ our_ams_add_anisette(id self, SEL cmd, id account, long type, id bag)
 		((void (*)(id, SEL, id, id))objc_msgSend)(
 		    self, sel_registerName("setValue:forHTTPHeaderField:"),
 		    [NSString stringWithFormat:@"%llu", (unsigned long long)headers.routing_info], @"X-Apple-I-MD-RINFO");
-		say("ams_addAnisetteHeadersForAccount:type:bag: (type %ld) answered in-process", type);
+		/*
+		 * Stock AMS merges both machines here: type 1 (X-Apple-MD*) and type 2 (X-Apple-AMD*, the store
+		 * machine). Add the Store AMD pair too; if its provisioning fails (e.g. offline) keep the MD
+		 * headers and say so, never drop the request.
+		 */
+		try {
+			const auto amd = AnisetteProvider::shared().store_headers();
+			((void (*)(id, SEL, id, id))objc_msgSend)(self, sel_registerName("setValue:forHTTPHeaderField:"),
+			                                          ns(amd.one_time_password), @"X-Apple-AMD");
+			((void (*)(id, SEL, id, id))objc_msgSend)(self, sel_registerName("setValue:forHTTPHeaderField:"),
+			                                          ns(amd.machine_id), @"X-Apple-AMD-M");
+			say("ams_addAnisetteHeadersForAccount:type:bag: (type %ld) answered in-process (MD+AMD)", type);
+		} catch (const std::exception &error) {
+			say("ams_addAnisetteHeadersForAccount:type:bag: (type %ld) answered in-process (MD only; store AMD: %s)",
+			    type, error.what());
+		}
 	} catch (const std::exception &error) {
 		say("ams_addAnisetteHeadersForAccount:type:bag: (type %ld) failed: %s", type, error.what());
 	}
