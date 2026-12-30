@@ -11,7 +11,10 @@ license (`LICENSE`, kept as upstream):
   (`ProvisioningSession`, `Profile`);
 - the SAP-200 engine (`src/sap/**` except `src/sap/certificate.cpp`), which
   `SapSession` uses to sign store requests: "SAP 200. The caller supplies the
-  certificate and setup reply over HTTPS." Same pin, same MIT license.
+  certificate and setup reply over HTTPS.";
+- the store KBSYNC/transport code (`src/store/**` and
+  `include/apple_auth/store_core.hpp`), whose `generate_kbsync()` produces the
+  212-byte KBSYNC packet for `buyProduct`. Same pin, same MIT license.
 
 It is a clean-room, from-scratch reimplementation of Apple's ADI/CoreADI and
 SAP-200 algorithms — "recovered protocol formulas and fixed algorithm
@@ -28,12 +31,15 @@ Vendored from the pin above, with the upstream banner line added to each file:
 - `src/adi/**`, `src/data_mask.hpp`, `include/apple_auth/core.hpp`: ADI core;
 - `src/sap/session.cpp`, the `src/sap/*.hpp` headers and the `src/sap/data/**`
   tables: SAP-200 session, setup request/reply decoding, session blob and
-  signing.
+  signing;
+- `src/store/**` and `include/apple_auth/store_core.hpp`: KBSYNC packet generation
+  and the store download-transport code (web links are in the upstream README).
 
 **Not vendored**: apple-auth's own HTTP client, GrandSlam login (password/SRP),
-Store/TestFlight/download modules, its MbedTLS-based `src/crypto/*`, and
-upstream `src/sap/certificate.cpp` (which parses and verifies the SAP
-certificate chain and does the RSA public operation through MbedTLS). The two
+the Store/TestFlight download *client* code, its MbedTLS-based
+`src/crypto/*` (including `src/crypto/protocol.hpp`, replaced by a small fork
+version), and upstream `src/sap/certificate.cpp` (which parses and verifies the
+SAP certificate chain and does the RSA public operation through MbedTLS). The
 pieces that need cryptography are this fork's own:
 
 - `core/userland/src/inject_anisette_crypto.cpp`: AES-128, SHA-1/256, MD5 and a
@@ -45,7 +51,11 @@ pieces that need cryptography are this fork's own:
   RSA public operation (`e = 65537`) and certificate-chain verification for the
   two functions upstream's `certificate.cpp` exports. No MbedTLS, no X.509
   library, no Apple code. It accepts the Apple marker extension both
-  non-critical and critical.
+  non-critical and critical;
+- `src/crypto/protocol.hpp` (here) and `core/userland/src/sap_store_crypto.cpp`:
+  the fork's own minimal replacement for upstream's MbedTLS-backed
+  `protocol.hpp` that `src/store/**` includes (`require`, `random_bytes`,
+  `aes_cbc` over CommonCrypto).
 
 `include/apple_auth/export.h`, which apple-auth generates from CMake, is
 replaced here by this fork's own trivial empty-macro header.

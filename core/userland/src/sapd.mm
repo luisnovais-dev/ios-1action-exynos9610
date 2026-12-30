@@ -18,6 +18,8 @@
  *                            503 JSON on failure/timeout (never hangs the caller)
  *   POST /v1/mescal-sign  -> alias of /sign
  *   POST /sap-reset       -> drop the cached SAP session; {"ok":true}
+ *   GET|POST /kbsync      -> ?dsid=<u64>[&guid=<12 or 40 hex>] -> {"ok":true,"bytes":212,...,"kbsync":"<base64>"}
+ *   GET|POST /kbsync.bin  -> same query, the raw 212-byte KBSYNC packet
  *   GET  /identity        -> {"ok":true,"store_guid":"<12 hex>"} read from /private/var/hakios-store/identity.json,
  *                            404 {"ok":false,"error":"not provisioned"} when absent
  *   404 JSON for anything else; 405 JSON for a wrong method; 413 for a body over 1 MiB.
@@ -30,6 +32,7 @@
 #import <Foundation/Foundation.h>
 
 #include "apple_auth/core.hpp"
+#include "apple_auth/store_core.hpp"
 #include "adi/internal.hpp"
 
 #include <arpa/inet.h>
@@ -307,6 +310,69 @@ void send_all(int fd, const std::string& data)
 	}
 }
 
+std::string query_param(const std::string& path, const std::string& name)
+{
+	const std::size_t question = path.find('?');
+	if (question == std::string::npos) return {};
+	const std::string query = path.substr(question + 1);
+	std::size_t position = 0;
+	while (position < query.size()) {
+		const std::size_t next = query.find('&', position);
+		const std::string pair = query.substr(position, next == std::string::npos ? std::string::npos : next - position);
+		const std::size_t equal = pair.find('=');
+		if (equal != std::string::npos && pair.substr(0, equal) == name) return pair.substr(equal + 1);
+		if (next == std::string::npos) break;
+		position = next + 1;
+	}
+	return {};
+}
+
+bool hex_decode(const std::string& hex, std::vector<std::uint8_t>& out)
+{
+	out.clear();
+	if (hex.empty() || hex.size() % 2 != 0) return false;
+	for (std::size_t i = 0; i < hex.size(); i += 2) {
+		auto value = [](char c) -> int {
+			if (c >= '0' && c <= '9') return c - '0';
+			if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+			if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+			return -1;
+		};
+		const int high = value(hex[i]), low = value(hex[i + 1]);
+		if (high < 0 || low < 0) return false;
+		out.push_back(static_cast<std::uint8_t>((high << 4) | low));
+	}
+	return true;
+}
+
+std::string base64_encode(apple_auth::ByteView bytes)
+{
+	static const char table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	std::string out;
+	std::size_t i = 0;
+	while (i + 3 <= bytes.size()) {
+		const std::uint32_t n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+		out += table[(n >> 18) & 63];
+		out += table[(n >> 12) & 63];
+		out += table[(n >> 6) & 63];
+		out += table[n & 63];
+		i += 3;
+	}
+	if (i + 1 == bytes.size()) {
+		const std::uint32_t n = bytes[i] << 16;
+		out += table[(n >> 18) & 63];
+		out += table[(n >> 12) & 63];
+		out += "==";
+	} else if (i + 2 == bytes.size()) {
+		const std::uint32_t n = (bytes[i] << 16) | (bytes[i + 1] << 8);
+		out += table[(n >> 18) & 63];
+		out += table[(n >> 12) & 63];
+		out += table[(n >> 6) & 63];
+		out += '=';
+	}
+	return out;
+}
+
 std::string read_identity_guid()
 {
 	FILE* file = std::fopen(kIdentityPath, "rb");
@@ -356,6 +422,7 @@ void handle_client(int fd, Engine& engine)
 	}
 	const std::string method = first.substr(0, sp1);
 	const std::string path = first.substr(sp1 + 1, sp2 - sp1 - 1);
+	const std::string route = path.substr(0, path.find('?'));
 	std::size_t content_length = 0;
 	{
 		std::size_t position = first_end == std::string::npos ? head.size() : first_end + 2;
@@ -383,7 +450,7 @@ void handle_client(int fd, Engine& engine)
 	}
 	if (body.size() > content_length) body.resize(content_length);
 
-	if (path == "/health") {
+	if (route == "/health") {
 		if (method != "GET") {
 			send_all(fd, json_error(405, "method not allowed"));
 			return;
@@ -394,7 +461,7 @@ void handle_client(int fd, Engine& engine)
 		send_all(fd, http_reply(200, "application/json", json));
 		return;
 	}
-	if (path == "/readyz") {
+	if (route == "/readyz") {
 		if (method != "GET") {
 			send_all(fd, json_error(405, "method not allowed"));
 			return;
@@ -406,7 +473,7 @@ void handle_client(int fd, Engine& engine)
 		}
 		return;
 	}
-	if (path == "/sap-reset") {
+	if (route == "/sap-reset") {
 		if (method != "POST") {
 			send_all(fd, json_error(405, "method not allowed"));
 			return;
@@ -415,7 +482,7 @@ void handle_client(int fd, Engine& engine)
 		send_all(fd, http_reply(200, "application/json", "{\"ok\":true}\n"));
 		return;
 	}
-	if (path == "/identity") {
+	if (route == "/identity") {
 		if (method != "GET") {
 			send_all(fd, json_error(405, "method not allowed"));
 			return;
@@ -428,7 +495,43 @@ void handle_client(int fd, Engine& engine)
 		}
 		return;
 	}
-	if (path == "/sign" || path == "/v1/mescal-sign") {
+	if (route == "/kbsync" || route == "/kbsync.bin") {
+		if (method != "GET" && method != "POST") {
+			send_all(fd, json_error(405, "method not allowed"));
+			return;
+		}
+		const std::string dsidText = query_param(path, "dsid");
+		const std::string guidText = query_param(path, "guid");
+		char* end = nullptr;
+		const unsigned long long dsid = dsidText.empty() ? 0 : std::strtoull(dsidText.c_str(), &end, 10);
+		if (dsid == 0 || (end != nullptr && *end != 0)) {
+			send_all(fd, json_error(400, "missing or invalid dsid"));
+			return;
+		}
+		std::vector<std::uint8_t> hardware;
+		const std::string guid = guidText.empty() ? read_identity_guid() : guidText;
+		if (!hex_decode(guid, hardware) || (hardware.size() != 6 && hardware.size() != 20)) {
+			send_all(fd, json_error(400, "guid must be 12 or 40 hex characters"));
+			return;
+		}
+		try {
+			const std::string hexHardware = guid;
+			const auto kbsync = apple_auth::generate_kbsync(dsid, apple_auth::ByteView(hardware));
+			if (route == "/kbsync.bin") {
+				send_all(fd, http_reply(200, "application/octet-stream",
+				                        std::string(reinterpret_cast<const char*>(kbsync.data()), kbsync.size())));
+			} else {
+				send_all(fd, http_reply(200, "application/json",
+				                        "{\"ok\":true,\"bytes\":" + std::to_string(kbsync.size()) +
+				                            ",\"dsid\":\"" + dsidText + "\",\"guid\":\"" + hexHardware +
+				                            "\",\"kbsync\":\"" + base64_encode(apple_auth::ByteView(kbsync)) + "\"}\n"));
+			}
+		} catch (const std::exception& error) {
+			send_all(fd, json_error(500, error.what()));
+		}
+		return;
+	}
+	if (route == "/sign" || route == "/v1/mescal-sign") {
 		if (method != "POST") {
 			send_all(fd, json_error(405, "method not allowed"));
 			return;

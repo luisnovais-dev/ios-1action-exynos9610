@@ -14,7 +14,7 @@ vendor="$root/userland/vendor/apple-auth"
 userland="$root/userland"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-srcs=$(find "$vendor/src" -name '*.cpp' | sort)
+srcs=$(find "$vendor/src/adi" -name '*.cpp' | sort)   # only ADI: src/sap and src/store are not part of this test
 build() {
 	# $1 = -fno-objc-arc | -fobjc-arc, $2 = output
 	xcrun clang++ "$1" -std=c++20 -g -fsanitize=address -Wno-deprecated-declarations \

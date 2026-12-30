@@ -225,17 +225,23 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
 - **Anisette**: a causa do SIGSEGV em `amsaccountsd`/`appstored` era o `inject_anisette.mm` compilado sem `-fobjc-arc`
   (use-after-free do `NSError` no completion handler do `NSURLSession`); corrigido e confirmado no host
   (`core/tools/anisette-http-host-test.sh`) e no aparelho (fairplay-3: 0 SIGSEGV/SIGABRT). O GSA passou a responder o
-  `lookup` e o `midStartProvisioning` (com `spim` em Base64, agora decodificado); o perfil (`midFinishProvisioning`) ainda
-  não foi visto. Cabeçalhos alinhados ao cliente do apple-auth (`User-Agent`, `X-Apple-Client-App-Name`, `X-Apple-I-MD-LU`).
+  `lookup` e o `midStartProvisioning` (com `spim` em Base64, agora decodificado); na **fairplay-5** (com a rede) o
+  provisionamento **completou**: `provisioning: done, routing info 50660608` e headers `answered in-process` em
+  `amsaccountsd` e `AppStore`. Cabeçalhos alinhados ao cliente do apple-auth (`User-Agent`, `X-Apple-Client-App-Name`,
+  `X-Apple-I-MD-LU`).
 - **P3 signer**: o iOS 16.5 não tem `sapd`; o Mescal/SAP vive no `AppleMediaServices` (`AMSMescal*`, `SSVFairPlaySAP*`).
-  Foram vendorizados os `src/sap/**` do `apple-auth` (MIT, pin `98c862f`) com `sap_certificate.cpp` próprio (sem MbedTLS),
-  escrito o daemon `core/userland/src/sapd.mm` (`SAPD=1`, `127.0.0.1:8099`, `POST /sign` → SAP-200 cru, `/health`, `/readyz`,
-  `/identity`, `/sap-reset`) e os hooks `core/userland/src/inject_mescal.mm` (`MESCAL=1`, 11 métodos do 20F66 → `sapd`).
+  Foram vendorizados os `src/sap/**` e `src/store/**` do `apple-auth` (MIT, pin `98c862f`) com `sap_certificate.cpp` e
+  `sap_store_crypto.cpp` próprios (sem MbedTLS; `aes_cbc` via CommonCrypto), escrito o daemon `core/userland/src/sapd.mm`
+  (`SAPD=1`, `127.0.0.1:8099`, `/health`, `/readyz`, `POST /sign` e `/v1/mescal-sign`, `/kbsync` e `/kbsync.bin` 212 B,
+  `/sap-reset`, `/identity`) e os hooks `core/userland/src/inject_mescal.mm` (`MESCAL=1`, 11 métodos do 20F66 → `sapd`).
 - **Provas de host**: `sap-engine-host-test.sh` (cadeia sintética + RSA + request 354 B), `sap-online-host-test.sh`
-  (certificado real 2385 B, setup 1428 B, assinatura 501 B/blob 464), `sapd-host-test.sh` (rotas + sign online),
-  `inject-mescal-test.sh` (11 hooks + fail-closed). Nada disso é teste no aparelho.
-- **No aparelho**: fairplay-3/4 provaram Anisette alcançando a Apple sem crash, App Store aberta pelo toque, identidade
-  persistida e `fpdec`/loopback rodando; a fairplay-6 executou `sapd` e os probes mas foi interrompida antes de imprimir o
-  resultado; a fairplay-7 relê os arquivos persistidos. **P3 segue parcial** (falta o boot que prove `sapd` assinando no
-  aparelho, o perfil Anisette, e o login SRP/2FA/KBSYNC). P4: `fpdec` e `/v1/fairplay/verified` ainda sem os JSON de
-  `verified` capturados de forma limpa no console; o mecanismo está implementado e testado no host.
+  (certificado real 2385 B, setup 1428 B, assinatura 501 B/blob 464), `sapd-host-test.sh` (rotas + sign online + KBSYNC
+  212 B), `inject-mescal-test.sh` (11 hooks + fail-closed). Nada disso é teste no aparelho.
+- **No aparelho**: fairplay-5 provou Anisette completo, App Store aberta pelo toque, `appstored` lendo o GUID persistente e
+  o loopback do `fpdec` inteiro (`verified:true` com `expires_in:897` para o hash do IPA sintético, `false` para hash
+  errado, `erase` limpa, `import` recarrega). A **fairplay-8** (`sapd` + `inject_mescal`) subiu com `sap_ready:true`,
+  `SAP setup: done`, `POST /sign` manual 200/501 B e a App Store chamando `hakios-mescal: AppStore: sign(0 bytes) -> 501
+  bytes` (13 assinaturas); o erro `Mescal Failed` sumiu e a App Store passou a receber `401 {status = verificationFailure}`
+  do `sf-api-token-service.itunes.apple.com/apiToken`. **P3 segue parcial**: falta o login SRP/2FA e a aceitação da Apple
+  (a fairplay-9 rotula os hooks e materializa `HTTPBodyStream` para saber que bytes o AMS espera). P4: loopback/`verified`
+  provados no aparelho; falta app real da loja e hooks de instalação.

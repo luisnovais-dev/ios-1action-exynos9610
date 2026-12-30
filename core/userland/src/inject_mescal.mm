@@ -165,7 +165,7 @@ sapd_sign(NSData *body, NSString **reason)
 }
 
 static id
-sign_data(NSData *data, NSError **error)
+sign_data(NSData *data, NSError **error, const char *hook)
 {
 	if (![data isKindOfClass:[NSData class]]) {
 		if (error != NULL) {
@@ -178,26 +178,80 @@ sign_data(NSData *data, NSError **error)
 	NSString *reason = nil;
 	NSData *signature = sapd_sign(data, &reason);
 	if (signature == nil) {
-		say("sign(%lu bytes) failed: %s", (unsigned long)data.length, reason.UTF8String);
+		say("%s sign(%lu bytes) failed: %s", hook, (unsigned long)data.length, reason.UTF8String);
 		if (error != NULL) {
 			*error = [NSError errorWithDomain:@"com.hakios.mescal" code:2
 			                         userInfo:@{NSLocalizedDescriptionKey : reason ?: @"sapd: failed"}];
 		}
 		return nil;
 	}
-	say("sign(%lu bytes) -> %lu bytes", (unsigned long)data.length, (unsigned long)signature.length);
+	say("%s sign(%lu bytes) -> %lu bytes", hook, (unsigned long)data.length, (unsigned long)signature.length);
 	return signature;
 }
 
+/* The bytes the request will send. If AMS built the body as a stream (HTTPBody nil, HTTPBodyStream
+ * set), read it once and move it to HTTPBody: the same bytes go out and the signature covers them.
+ * Only the host and path of the URL are logged; queries can carry tokens. */
 static NSData *
-request_body(id request)
+request_body(id request, const char **description)
 {
-	if (request == nil) return [NSData data];
-	if ([request respondsToSelector:@selector(HTTPBody)]) {
-		id body = [request performSelector:@selector(HTTPBody)];
-		if ([body isKindOfClass:[NSData class]]) return body;
+	static char label[256];
+	label[0] = 0;
+	if (request == nil) {
+		*description = "nil";
+		return [NSData data];
 	}
-	return [NSData data];
+	NSString *method = @"?";
+	NSString *host = @"?";
+	NSString *path = @"";
+	if ([request respondsToSelector:@selector(HTTPMethod)]) {
+		id value = [request performSelector:@selector(HTTPMethod)];
+		if ([value isKindOfClass:[NSString class]] && ((NSString *)value).length > 0) method = value;
+	}
+	if ([request respondsToSelector:@selector(URL)]) {
+		id value = [request performSelector:@selector(URL)];
+		if ([value isKindOfClass:[NSURL class]]) {
+			NSURL *url = value;
+			host = url.host.length ? url.host : @"?";
+			path = url.path.length ? url.path : @"";
+		}
+	}
+	NSData *body = nil;
+	if ([request respondsToSelector:@selector(HTTPBody)]) {
+		id value = [request performSelector:@selector(HTTPBody)];
+		if ([value isKindOfClass:[NSData class]]) body = value;
+	}
+	if (body == nil && [request respondsToSelector:@selector(HTTPBodyStream)]) {
+		id stream = [request performSelector:@selector(HTTPBodyStream)];
+		if ([stream isKindOfClass:[NSInputStream class]]) {
+			NSInputStream *input = stream;
+			NSMutableData *collected = [NSMutableData data];
+			unsigned char buffer[4096];
+			[input open];
+			for (;;) {
+				NSInteger got = [input read:buffer maxLength:sizeof(buffer)];
+				if (got <= 0) break;
+				[collected appendBytes:buffer length:(NSUInteger)got];
+			}
+			[input close];
+			body = collected;
+			if ([request respondsToSelector:@selector(setHTTPBodyStream:)]) {
+				[request performSelector:@selector(setHTTPBodyStream:) withObject:nil];
+			}
+			if ([request respondsToSelector:@selector(setHTTPBody:)]) {
+				[request performSelector:@selector(setHTTPBody:) withObject:body];
+			}
+			snprintf(label, sizeof(label), "%s %s%s body-from-stream=%lu", method.UTF8String, host.UTF8String,
+			         path.UTF8String, (unsigned long)body.length);
+			*description = label;
+			return body;
+		}
+	}
+	if (body == nil) body = [NSData data];
+	snprintf(label, sizeof(label), "%s %s%s body=%lu", method.UTF8String, host.UTF8String, path.UTF8String,
+	         (unsigned long)body.length);
+	*description = label;
+	return body;
 }
 
 // ---- hook entry points (exact 20F66 argument shapes) ----
@@ -209,7 +263,7 @@ our_signature_from_data_bag(id self, SEL cmd, id data, long type, id bag, id *er
 	(void)cmd;
 	(void)type;
 	(void)bag;
-	return sign_data((NSData *)data, (NSError **)error);
+	return sign_data((NSData *)data, (NSError **)error, "signatureFromData:type:bag:");
 }
 
 static id
@@ -219,7 +273,7 @@ our_signature_from_data_contract(id self, SEL cmd, id data, long type, id contra
 	(void)cmd;
 	(void)type;
 	(void)contract;
-	return sign_data((NSData *)data, (NSError **)error);
+	return sign_data((NSData *)data, (NSError **)error, "signatureFromData:type:bagContract:");
 }
 
 static id
@@ -230,7 +284,7 @@ our_signature_from_data_logkey(id self, SEL cmd, id data, long type, id contract
 	(void)type;
 	(void)contract;
 	(void)logKey;
-	return sign_data((NSData *)data, (NSError **)error);
+	return sign_data((NSData *)data, (NSError **)error, "signatureFromData:type:bagContract:logKey:");
 }
 
 static id
@@ -240,7 +294,8 @@ our_signature_using_request_bag(id self, SEL cmd, id request, long type, id bag,
 	(void)cmd;
 	(void)type;
 	(void)bag;
-	return sign_data(request_body(request), (NSError **)error);
+	const char *where = "?";
+	return sign_data(request_body(request, &where), (NSError **)error, where);
 }
 
 static id
@@ -250,7 +305,8 @@ our_signature_using_request_contract(id self, SEL cmd, id request, long type, id
 	(void)cmd;
 	(void)type;
 	(void)contract;
-	return sign_data(request_body(request), (NSError **)error);
+	const char *where = "?";
+	return sign_data(request_body(request, &where), (NSError **)error, where);
 }
 
 static id
@@ -261,7 +317,8 @@ our_signature_using_request_logkey(id self, SEL cmd, id request, long type, id c
 	(void)type;
 	(void)contract;
 	(void)logKey;
-	return sign_data(request_body(request), (NSError **)error);
+	const char *where = "?";
+	return sign_data(request_body(request, &where), (NSError **)error, where);
 }
 
 static id
@@ -270,7 +327,7 @@ our_session_sign_data(id self, SEL cmd, id data, id bag, id *error)
 	(void)self;
 	(void)cmd;
 	(void)bag;
-	return sign_data((NSData *)data, (NSError **)error);
+	return sign_data((NSData *)data, (NSError **)error, "session signData:bag:");
 }
 
 static id
@@ -278,7 +335,7 @@ our_fairplay_sign_data(id self, SEL cmd, id data, id *error)
 {
 	(void)self;
 	(void)cmd;
-	return sign_data((NSData *)data, (NSError **)error);
+	return sign_data((NSData *)data, (NSError **)error, "fairplay/SSV signData:error:");
 }
 
 static IMP

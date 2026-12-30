@@ -1033,10 +1033,25 @@ a falha era `did not return spim` (o Base64 acima). `midFinishProvisioning`/perf
 (guid `...1a73`, sem `identity created`) e `fpdec status` respondeu `authorization:true, can_decrypt:true`; os probes de
 loopback rodaram (o `POST /v1/fairplay/erase` respondeu `200` com `{"ok":true,"credentials_removed":0,
 "authorization_removed":true,"verified_cleared":true}`), mas a maioria dos JSON se perdeu na intercalação do console.
-Lição adotada: os comandos do `rc.jobs` escrevem em `/private/var/tmp/<arquivo>` com `>>` (redirecionamento do
-`init`) e o resultado é impresso depois com `fpdec-probe --show`; `fpdec-probe` ganhou `--show`, `--truncate` e `--out`.
-A leitura do `identity.json` pelo `appstored` (linha `device GUID asked: answered with the persistent store GUID`)
-ainda não apareceu em log capturado — fica para o próximo boot.
+Lição adotada: os comandos do `rc.jobs` escrevem num arquivo com `>>` (redirecionamento do `init`) e o resultado é
+impresso no fim com `fpdec-probe --show`; `fpdec-probe` ganhou `--show`, `--truncate` e `--out`. O arquivo precisa ficar
+em `/private/var/hakios-store/` se tiver de sobreviver a um reboot: mesmo com `/private/var` no volume persistente,
+`/private/var/tmp`, `/run` e `/vm` são de cada boot (o `init` os recria; ver `init.c`) — foi por isso que os resultados
+da fairplay-6 em `/private/var/tmp` sumiram quando a fairplay-7 tentou lê-los.
+
+**fairplay-5** (2026-12-30 00:49, `xnu-troika-fairplay-5.img`; log privado): com a rede no ar, o Anisette **completou**:
+`amsaccountsd` e `AppStore` fizeram `provisioning: starting` → `midStartProvisioning reply keys: Header,Response` →
+`provisioning: done, routing info 50660608` → `ams_addAnisetteHeadersForAccount:type:bag: (type 0) answered in-process`
+(0 SIGSEGV/SIGABRT; `appstored`, `amsaccountsd`, `akd`, `accountsd` e `AppStore` com o dylib). O `appstored` **leu** a
+identidade: `device GUID asked: answered with the persistent store GUID` (o `chown(501,501)` do `store_identity` resolveu).
+O `fp5.txt` coletado e impresso no fim trouxe o loopback completo: `status` `authorization:true, can_decrypt:true`;
+`verified?sha256=<hash do decrypt>` → `{"ok":true,"verified":true,"expires_in":897}`; hash errado → `verified:false`;
+`GET /nope` → `404`; `POST /erase` → `authorization_removed:true, verified_cleared:true`; depois do erase `status`
+`authorization:false, can_decrypt:false` e `verified:false`; `POST /import` → `{"ok":true,"saved":true,"imported":"private"}`;
+`status` volta a `authorization:true, can_decrypt:true` e `verified` continua `false` (import novo não é verificado).
+`fpdec decrypt` do IPA sintético: `plaintext_verified:true`, `output_sha256` `8b2a7615…`. A App Store abriu pelo toque,
+recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: AMSErrorDomain Code=12 "Mescal Failed"` /
+`AMSMescalFairPlay Init failed (-42184)` — porque a fairplay-5 não leva o `sapd`/`inject_mescal`; é o que a fairplay-8 testa.
 
 ### `sapd`/Mescal no 20F66: não existe `sapd`; o signer é nosso
 
@@ -1056,11 +1071,15 @@ ainda não apareceu em log capturado — fica para o próximo boot.
   `X-Apple-ActionSignature: base64(assinatura)`. O `sapd` assina e não descriptografa conteúdo.
 - **Vendor**: `core/userland/vendor/apple-auth` agora tem também `src/sap/**` do mesmo pin `98c862f` (MIT), exceto
   `src/sap/certificate.cpp`; `core/userland/src/sap_certificate.cpp` é nosso (leitor DER, RSA público e=65537, verificação
-  da cadeia; aceita o marcador Apple `1.2.840.113635.100.6.12.2` crítico ou não; sem MbedTLS). `README.md` do vendor e
-  `SOURCES.md` atualizados.
+  da cadeia; aceita o marcador Apple `1.2.840.113635.100.6.12.2` crítico ou não; sem MbedTLS). Também foram vendorizados
+  `src/store/**` e `include/apple_auth/store_core.hpp` (KBSYNC/transporte, MIT; `generate_kbsync` = 212 B para
+  `buyProduct`), com um `src/crypto/protocol.hpp` próprio mínimo (`require`/`random_bytes`/`aes_cbc` em
+  `core/userland/src/sap_store_crypto.cpp`). `README.md` do vendor e `SOURCES.md` atualizados.
 - **`core/userland/src/sapd.mm`** (`build.sh SAPD=1`): daemon loopback `127.0.0.1:8099`; `GET /health`, `GET /readyz`,
   `GET /identity` (lê só `store_guid` do `identity.json`), `POST /sign` e `/v1/mescal-sign` (corpo cru → assinatura crua;
-  falha → 503 JSON), `POST /sap-reset`; 404/405/413; HTTP próprio + `NSURLSession` efêmera; TTL de 40 min; sem chave FairPlay.
+  falha → 503 JSON), `POST /sap-reset`, `GET|POST /kbsync` (JSON com `kbsync` base64, 212 B) e `/kbsync.bin` (212 B crus;
+  `dsid` > 0 e `guid` de 6 ou 20 B, entropia nova a cada chamada); 404/405/413; HTTP próprio + `NSURLSession` efêmera; TTL de
+  40 min; sem chave FairPlay.
 - **`core/userland/src/inject_mescal.mm`** (`build.sh MESCAL=1`): hooks nos 11 métodos 16.5 de `AMSMescal`, `AMSMescalSession`,
   `AMSMescalFairPlay`, `SSVFairPlaySAPSession`, `SSVFairPlaySAPContext` que assinam via `sapd /sign` (cliente POSIX, sem
   reentrar no AMS), com timeout curto e fail-closed (`nil` + `NSError`). Ainda não injetado no aparelho.
@@ -1072,15 +1091,57 @@ ainda não apareceu em log capturado — fica para o próximo boot.
 | `sh core/tools/anisette-http-host-test.sh` | ok: MRC morre em `objc_msgSend` (ASAN), ARC devolve `HttpError`; `build.sh` tem `-fobjc-arc`; arm64 compila |
 | `sh core/tools/sap-engine-host-test.sh` | ok: cadeia e marcador sintéticos, `rsa_public == pow(x,65537,n)`, `request` 354 B; cadeia adulterada e sem marcador rejeitadas |
 | `sh core/tools/sap-online-host-test.sh` | ok: certificado real 2385 B, `setup_request` 354 B, `setup_reply` 1428 B, `session_ready=1`, `signature` 501 B / blob 464 |
-| `sh core/tools/sapd-host-test.sh` | ok: `/health`, `/readyz` (503→200), `POST /sign` 501 B, `/sap-reset`, `/identity` 404, 404/405; setup SAP online |
+| `sh core/tools/sapd-host-test.sh` | ok: `/health`, `/readyz` (503→200), `POST /sign` 501 B, `/kbsync` JSON e `/kbsync.bin` 212 B (dsid>0, guid 6 B; dsid=0 → 400), `/sap-reset`, `/identity` 404, 404/405; setup SAP online |
 | `sh core/tools/inject-mescal-test.sh` | ok: 11 métodos respondem do sapd falso; fail-closed com o sapd parado |
 
-### Estado no aparelho do `sapd` (fairplay-5/6) e o que falta
+### fairplay-8 (2026-12-30 00:53): `sapd` + `inject_mescal` no aparelho — "Mescal Failed" some, 401 no token service
 
-- fairplay-5 e fairplay-6 foram interrompidos por `return` de outra sessão antes do `--show`: a fairplay-6 chegou a
-  executar `sapd --port 8099 &`, `POST /sign /redwood/share/sap/hello.bin`, `/health`, `/readyz` e `/nope`; os resultados
-  ficaram em `/private/var/tmp/fp6.txt` e `/private/var/tmp/sapd.log` (persistem em `/private/var`). A fairplay-7 é uma
-  lista só de leitura (`--show`) desses dois arquivos; o resultado entra aqui quando o boot rodar.
-- **P3 continua parcial**: o signer SAP-200 existe, assina de verdade no host e está compilado para arm64; falta (i) o boot
-  que mostre `sapd` assinando no aparelho, (ii) o provisionamento Anisette completar (`midFinishProvisioning` → perfil) e
-  (iii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in, KBSYNC/compra). P0/P1/P4/P5/P6 sem mudança de estado.
+- `sapd --port 8099` subiu; `GET /health` → `{"ok":true,"engine":"apple-auth-sap-200","sap_ready":true,"hits":6,"errors":0}`
+  (e `hits:7` depois do sign manual); `POST /sign` manual devolveu `200` com 501 bytes; o `sapd.log` mostra
+  `SAP setup: starting` → `SAP setup: done, session ready` e as assinaturas (`sign(0 bytes) -> 501 bytes`, `sign(16 bytes) ->
+  501 bytes`).
+- `inject_mescal` substituiu os 11 métodos em `appstored` e `AppStore` (e em `amsaccountsd` os 8 de AMS; os `SSV*` ficam
+  "not found" onde StoreServices não está carregado). A App Store chamou e o hook respondeu: `hakios-mescal: AppStore:
+  sign(0 bytes) -> 501 bytes` — 13 assinaturas na execução.
+- O erro `Failed to add mescal header. Error: AMSErrorDomain Code=12 "Mescal Failed"` / `AMSMescalFairPlay Init failed
+  (-42184)` **sumiu**. No lugar, a App Store chegou ao `sf-api-token-service.itunes.apple.com/apiToken` e recebeu
+  `AMSStatusCode=401` com payload `{ status = verificationFailure; }` (10 vezes), virando `AMSErrorDomain 301 "Invalid
+  Status Code"` e página de erro.
+- Duas hipóteses abertas (não distinguidas ainda): (a) assinatura sobre os bytes errados — o hook `signatureUsingRequest:`
+  assina só o `HTTPBody` e recebeu 0 bytes (o corpo pode estar em `HTTPBodyStream`, ou o AMS assina outra coisa para GET);
+  (b) o token service exigir conta/DSID (o aparelho não tem Apple ID). A **fairplay-9** (`f88e54c1…`) rotula cada hook no
+  log (`signatureFromData:...` vs `signatureUsingRequest:...` com método/host/body) e materializa `HTTPBodyStream` em
+  `HTTPBody` antes de assinar; os resultados vão para `/private/var/hakios-store/fp9.txt` e `sapd.log` (persistentes).
+
+### fairplay-9 (2026-12-30 00:58): hooks rotulados, KBSYNC e o 401 do token service
+
+- `sapd`: `GET /health` → `sap_ready:true, hits:10, errors:0`; setup feito (`SAP setup: starting` → `done`); `POST /sign` manual
+  `200` com 501 B; 11 assinaturas (`sign(0)`, `sign(20)`, `sign(16)`).
+- `inject_mescal` agora registra qual hook chama o `sapd` e o método/host da requisição: a App Store usou
+  **`signatureUsingRequest:`** para os GETs (`apps.mzstatic.com/content/…/ios-appstore.jetpack` e
+  `sf-api-token-service.itunes.apple.com/apiToken`, ambos `body=0`), **`signatureFromData:type:bag:`** para 20 bytes
+  (métricas) e `signatureUsingRequest:` para POSTs `xp.apple.com/report/2/...` (`body=0` — o corpo não estava em
+  `HTTPBody` nem em `HTTPBodyStream` no momento do hook; materializar o stream ficou implementado mas não foi exercitado).
+- O 401 do token service continuou: 5× `AMSStatusCode=401` com `{ status = verificationFailure; }` em
+  `GET sf-api-token-service.itunes.apple.com/apiToken` (`AMSErrorDomain 301 "Invalid Status Code"` → página de erro).
+  `apps.mzstatic.com` (GET assinado com corpo vazio) não gerou erro no log. Hipóteses: (a) o token service exige
+  conta/DSID (não há Apple ID no aparelho); (b) o AMS assina algo diferente do corpo vazio para GET
+  (`_signedActionDataFromRequest:policy:` existe no 20F66) e a Apple rejeita. Um probe no macOS (AMS 26, bag nil) não chegou
+  a chamar `_signedActionDataFromRequest:` — não distinguiu.
+- `/kbsync` no aparelho deu 404 porque o runner do `rc.jobs` não entende aspas: `'/kbsync?...'` chegou com as aspas no
+  path; o teste de host (`sapd-host-test.sh`) cobre `/kbsync` e `/kbsync.bin` (212 B, dsid>0, guid 6 B; dsid=0 → 400).
+  Corrigir a linha do `rc.jobs` (sem aspas) no próximo boot se for testar no aparelho.
+- O aparelho foi devolvido ao fastboot para a linha `wifi-bt` no fim da captura.
+
+### Estado no aparelho do `sapd`/`inject_mescal` (fairplay-9) e o que falta
+
+- A fairplay-6 chegou a executar `sapd --port 8099 &`, `POST /sign`, `/health`, `/readyz` e `/nope`, mas foi interrompida
+  por `return` de outra sessão antes do `--show`; os arquivos estavam em `/private/var/tmp`, que **não** sobrevive ao reboot
+  (ver acima), então a fairplay-7 (`--show` deles) achou `No such file or directory`. Para sobreviver a um reboot, os
+  resultados vão para `/private/var/hakios-store/`.
+- A **fairplay-9** rodou (ver acima): `sapd` assinou no aparelho via `inject_mescal`/`AMSMescal` (GETs e POSTs), `Mescal Failed`
+  não aparece mais, e o bloqueio visível passou a ser o `401 {status = verificationFailure}` do token service da App Store.
+- **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
+  (fairplay-5); falta (i) descobrir se o 401 é de conta/DSID ou de bytes assinados no GET e destravar o catálogo, (ii) o login
+  em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC/compra no fluxo real (o `/kbsync` de host passa; o do aparelho
+  falhou só pela aspas do `rc.jobs`). P0/P1/P4/P5/P6 sem mudança de estado.

@@ -15,8 +15,8 @@ cleanup() { if [ -n "$SP" ]; then kill "$SP" 2>/dev/null || true; fi; rm -rf "$T
 trap cleanup EXIT
 xcrun clang++ -std=c++20 -O1 -fobjc-arc -Wno-deprecated-declarations \
 	-I "$vendor/include" -I "$vendor/src" -I "$userland/src" \
-	"$vendor/src/sap/session.cpp" "$userland/src/sap_certificate.cpp" \
-	"$userland/src/inject_anisette_crypto.cpp" "$userland/src/sapd.mm" \
+	"$vendor/src/sap/session.cpp" "$vendor/src/store/core.cpp" "$userland/src/sap_certificate.cpp" \
+	"$userland/src/sap_store_crypto.cpp" "$userland/src/inject_anisette_crypto.cpp" "$userland/src/sapd.mm" \
 	$(find "$vendor/src/adi" -name '*.cpp' | sort) \
 	-framework Foundation -framework Security -o "$T/sapd"
 xcrun clang -O1 -Wall -Wextra -o "$T/fpdec-probe" "$here/fpdec-probe.c"
@@ -51,8 +51,34 @@ get /health > "$T/health2.txt"
 grep -q '"sap_ready":true,"hits":1' "$T/health2.txt" || { echo 'FAIL: health after sign'; cat "$T/health2.txt"; exit 1; }
 get /readyz > "$T/readyz2.txt"
 grep -q '^ok$' "$T/readyz2.txt" || { echo 'FAIL: readyz after sign'; cat "$T/readyz2.txt"; exit 1; }
+# KBSYNC: 212 bytes, deterministic JSON + raw form; synthetic dsid/hardware only
+"$P" GET '/kbsync?dsid=12345&guid=001122334455' --port 18099 > "$T/kbsync.txt"
+grep -q '"ok":true,"bytes":212' "$T/kbsync.txt" || { echo 'FAIL: /kbsync JSON'; cat "$T/kbsync.txt"; exit 1; }
+python3 - "$T/kbsync.txt" "$T/kbsync2.txt" "$T/kbsync.bin" <<'PY'
+import base64, json, sys
+def load(path):
+    return json.loads([l for l in open(path) if l.startswith('{')][0])
+d = load(sys.argv[1])
+k = base64.b64decode(d['kbsync'])
+assert d['bytes'] == 212 and len(k) == 212 and d['dsid'] == '12345' and d['guid'] == '001122334455', d
+PY
+"$P" GET '/kbsync.bin?dsid=12345&guid=001122334455' --port 18099 --out "$T/kbsync.bin" > "$T/kbsync-bin.txt"
+[ "$(wc -c < "$T/kbsync.bin" | tr -d ' ')" = 212 ] || { echo 'FAIL: /kbsync.bin is not 212 bytes'; exit 1; }
+"$P" GET '/kbsync?dsid=12345&guid=001122334455' --port 18099 > "$T/kbsync2.txt"
+python3 - "$T/kbsync.txt" "$T/kbsync2.txt" "$T/kbsync.bin" <<'PY'
+import base64, json, sys
+def load(path):
+    return json.loads([l for l in open(path) if l.startswith('{')][0])
+j1 = load(sys.argv[1]); j2 = load(sys.argv[2]); b = open(sys.argv[3], 'rb').read()
+# Every call has fresh CSPRNG entropy (apple-auth's entropy default), so two calls differ;
+# each response must still be a well-formed 212-byte packet.
+assert len(base64.b64decode(j1['kbsync'])) == 212 and len(base64.b64decode(j2['kbsync'])) == 212
+assert len(b) == 212 and j1['kbsync'] != j2['kbsync']
+PY
+"$P" GET '/kbsync?dsid=0&guid=001122334455' --port 18099 > "$T/kbsync-bad.txt"
+grep -q '400 Bad Request' "$T/kbsync-bad.txt" || { echo 'FAIL: dsid=0 status'; cat "$T/kbsync-bad.txt"; exit 1; }
 "$P" POST /sap-reset --port 18099 > "$T/reset.txt"
 grep -q '{"ok":true}' "$T/reset.txt" || { echo 'FAIL: sap-reset'; cat "$T/reset.txt"; exit 1; }
 if get /readyz > "$T/readyz3.txt"; then echo 'FAIL: readyz after reset should be 503'; exit 1; fi
 cat "$T/sapd.log"
-echo "sapd-host-test: ok (health/readyz/sign 501 B with blob framing/reset/404/405; online SAP setup)"
+echo "sapd-host-test: ok (health/readyz/sign 501 B/kbsync 212 B/reset/404/405; online SAP setup)"

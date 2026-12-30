@@ -444,8 +444,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 -fobjc-arc \
 				-I$VENDOR_AA/include -I$VENDOR_AA/src -Isrc \
 				-framework Foundation -framework Security \
-				-o obj/sapd src/sapd.mm $VENDOR_AA/src/sap/session.cpp src/sap_certificate.cpp \
-				src/inject_anisette_crypto.cpp $(find $VENDOR_AA/src/adi -name '*.cpp' | sort)
+				-o obj/sapd src/sapd.mm $VENDOR_AA/src/sap/session.cpp $VENDOR_AA/src/store/core.cpp \
+				src/sap_certificate.cpp src/sap_store_crypto.cpp src/inject_anisette_crypto.cpp \
+				$(find $VENDOR_AA/src/adi -name '*.cpp' | sort)
 		fi
 		# the Mescal hooks (MESCAL=1, src/inject_mescal.mm): AMSMescal/SSVFairPlay -> sapd /sign
 		if [ -n "$MESCAL" ]; then
