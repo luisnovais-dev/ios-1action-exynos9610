@@ -652,17 +652,25 @@ wifi(void)
 		SCDynamicStoreRef session = SCDynamicStoreCreate(NULL, CFSTR("net_test"), NULL, NULL);
 		NSArray *keys = session ? CFBridgingRelease(SCDynamicStoreCopyKeyList(session, CFSTR("Setup:/Network/Service/[^/]+/Interface"))) : nil;
 		bool configd_has_it = false;
+		NSString *service_id = nil;
 
 		for (NSString *key in keys) {
 			NSDictionary *interface = CFBridgingRelease(SCDynamicStoreCopyValue(session, (__bridge CFStringRef)key));
 
-			configd_has_it |= [interface isKindOfClass:NSDictionary.class] && [interface[@"DeviceName"] isEqual:@"en0"];
+			if ([interface isKindOfClass:NSDictionary.class] && [interface[@"DeviceName"] isEqual:@"en0"]) {
+				configd_has_it = true;
+				service_id = [[key stringByDeletingLastPathComponent] lastPathComponent];
+			}
 		}
 		if (session != NULL) {
 			CFRelease(session);
 		}
 		if (configd_has_it && show("en0", true)) {
 			printf("net_test: wifi: configd has a network service for en0 after %.1f s: it configures it itself\n", seconds() - start);
+			if (service_id.length != 0) {
+				wifi_publish(service_id);
+				store("Setup:/Network/.*");
+			}
 			return;
 		}
 		if (seconds() - start > 45) {
