@@ -24,7 +24,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | `/var` persistente em `userdata` | dado de um boot presente no seguinte; corte no meio de escrita não testado ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)) |
 | Controle de brilho do iOS | `lcd_bl=3`; o usuário viu a tela escurecer e clarear ([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) |
 | Power apaga o painel e bloqueio automático | `hx83112a=2 autolock=30` ([SONO.md](SONO.md)) |
-| Wi-Fi no iOS (`scsc=6 wifi=1`) | v24 (2026-12-29): 2,4 e 5 GHz conectam em WPA2; ping 4/4, DNS e HTTP 200 funcionam (`wifi tcp example.com`), com 0 erros de interface; `PHY_MODE`/`NSS` responderam e `-3903` foi a zero (`nSS:1`, linkMaxRate 72200 em 2,4 GHz). Ajustes ainda mostram IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; a v25 alinha o UUID ao serviço semeado (falta testar). Ver [WIFI-BT.md](WIFI-BT.md#décimo-primeiro-teste-v24-no-aparelho-2026-12-29) |
+| Wi-Fi no iOS (`scsc=6 wifi=1`) | v24 (2026-12-29): 2,4 e 5 GHz conectam em WPA2; ping 4/4, DNS e HTTP 200 funcionam (`wifi tcp example.com`), com 0 erros de interface; `PHY_MODE`/`NSS` responderam e `-3903` foi a zero (`nSS:1`, linkMaxRate 72200 em 2,4 GHz). Ajustes ainda mostram IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; a v25 alinha o UUID ao serviço semeado e a v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (as duas só compilam; falta testar). Ver [WIFI-BT.md](WIFI-BT.md#décimo-primeiro-teste-v24-no-aparelho-2026-12-29) |
 
 ## Pendente
 

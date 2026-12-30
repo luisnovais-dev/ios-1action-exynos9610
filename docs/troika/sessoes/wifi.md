@@ -83,6 +83,12 @@ serviço certo; a escolha do serviço (`wifi_setup_en0_service`) passou em 6 cen
 segue PASS nos 3 de DNS. Só compila; falta testar no aparelho. Detalhes em
 [WIFI-BT.md](../WIFI-BT.md#v25-depois-da-v24-só-compila).
 
+Preparada a **v26** (`xnu-troika-wifi-v26.img`, SHA-256 `eb4e0595…`, `root-wifi-v11.apfs`): o `hip_scan_cmd()`
+preserva as redes de canais não varridos quando o `wifid` pede varredura parcial (3/1 canal) — antes cada uma zerava
+a lista e as redes de 5 GHz sumiam; varredura completa (35 canais) ou direcionada por nome continuam zerando, e
+falha mantém a lista anterior. Modelo local PASS em 3 cenários; o kernel inclui também bt4/`bt_scan_60` (não usados
+com `scsc=6`). Só compila; falta testar no aparelho.
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.

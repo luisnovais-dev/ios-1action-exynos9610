@@ -412,6 +412,23 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v25.img` (SHA-256 `9161f17f…`), com
   `root-wifi-v11.apfs` (novo `net_test`) e os mesmos boot-args da v24. Só compila; falta testar no aparelho.
 
+### v26 (depois da v25; só compila)
+
+- **Varreduras parciais preservam as redes dos canais não varridos:** no v24, depois da varredura completa de 35
+  canais (14 redes, 5 GHz incluídas), o `wifid` pediu uma varredura de 3 canais (10 redes) e depois de 1 canal
+  (4 redes); `hip_scan_cmd()` zerava `hip_bss_n` em toda varredura, então a lista de `SCAN_RESULT`/Ajustes encolhia
+  e as redes de 5 GHz sumiam até desligar/religar o Wi-Fi (que força os 35 canais). Agora, quando a varredura é
+  ampla (`hip_scan_ssid_length == 0`) e cobre só parte dos canais (`hip_scan_n < HIP_CHANNELS`), `hip_scan_cmd()`
+  mantém as redes anteriores e marca em `hip_bss_seen[]` as ouvidas nesta varredura; ao terminar com sucesso, remove
+  só as redes dos canais efetivamente varridos que não foram ouvidas e mantém as dos canais não visitados. Varredura
+  completa (35 canais) e direcionada por nome continuam zerando a lista como antes; falha de varredura mantém a
+  lista anterior. Modelo local do algoritmo PASS em 3 cenários (1 canal mantém 5 GHz e os demais canais não
+  varridos; 2 canais removem a rede não ouvida do canal varrido; 3 canais adicionam a rede nova e removem a antiga
+  do canal varrido).
+- Imagem local `xnu-troika-wifi-v26.img` (SHA-256 `eb4e0595…`), com `root-wifi-v11.apfs` e o kernel que também
+  inclui as respostas locais de Bluetooth da bt4 e o `bt_scan_60` (não usados com `scsc=6`), boot-args da v24. Só
+  compila; falta testar no aparelho.
+
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
@@ -478,7 +495,7 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo |
+| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
 | Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, falta testar |
 | `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` e `0x2007` também falhava. A bt4 responde localmente `0x2007` e os vendor commands OGF `0x3f` (referência do `ios-hyper`), mas só compila: falta testar |
 
@@ -489,8 +506,9 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
   publica no UUID do `Setup`/`5C10…`; falta testar no aparelho.
 - **Resumo `apple80211`/`return`:** na v24 o resumo no `loader_return` causou panic; a v25 o move para
   `hakios_wifi_stop` (parada normal). Capturar o resumo no próximo teste.
-- **Lista de 5 GHz nos Ajustes:** só apareceu após desligar/religar o Wi‑Fi; o último scan do `wifid` foi de 1 canal
-  e substituiu a lista. Investigar se vale forçar varredura completa ao abrir os Ajustes.
+- **Lista de 5 GHz nos Ajustes:** no v24 só apareceu após desligar/religar o Wi‑Fi; as varreduras parciais do
+  `wifid` (3 e 1 canal) zeravam a lista. A v26 mantém as redes dos canais não varridos (modelo de host PASS); falta
+  testar no aparelho se os Ajustes passam a listar 5 GHz sem o toggle.
 - **Bluetooth:** o `bt2` mostrou que `bluetoothd` como `mobile` encontra o `bluetooth`/`local-mac-address`, o
   `BlueTool` injetado roda os scripts `D22AP.*` e o H4 conecta (BlueTool pid 171, `bluetoothd` pid 169); o
   `bluetoothd` recebe `status 0xc` em `LE Set Scan Parameters` (`0x200b`) e em `0x2007` e sai com `exit(1)`,
