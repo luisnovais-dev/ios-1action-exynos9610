@@ -195,7 +195,7 @@ p = {'System': {'System': {'ComputerName': n, 'ComputerNameEncoding': 0, 'HostNa
                                 'Interface': {'en0': {'AirPort': {'JoinMode': 'Automatic'}}},
                                 'Service': {SVC: {'__LINK__': '/NetworkServices/' + SVC}}},
                     'UserDefinedName': 'Automatic'}},
-     'CurrentSet': '/Sets/' + SET, 'Model': 'N104AP'}
+     'CurrentSet': '/Sets/' + SET, 'Model': 'N104AP', '__VERSION__': 20191120}
 plistlib.dump(p, open('var/preferences/SystemConfiguration/preferences.plist', 'wb'))
 PY
 # The programs (file names) started with a library of ours inside them: "LIBRARY NAME..." per line

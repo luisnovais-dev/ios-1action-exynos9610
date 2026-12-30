@@ -526,10 +526,12 @@ reach(const char *name)
  * replaced. Running in init's /etc/rc before launchd seeds a kept /private/var; build.sh writes
  * the same service into a new data volume's template.
  */
+static NSString *wifi_service_path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+
 static void
 wifi_service(void)
 {
-	static NSString *const path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
+	NSString *path = wifi_service_path;
 	NSString *const sid = wifi_service_id;
 	static NSString *const setid = @"5C10D000-5E70-4A7A-9000-5C1000005E70";
 	NSFileManager *files = [NSFileManager defaultManager];
@@ -555,6 +557,12 @@ wifi_service(void)
 		}
 	}
 	root = object != nil ? [object mutableCopy] : [NSMutableDictionary dictionaryWithDictionary:@{ @"__VERSION__": @20191120 }];
+	/* Real preferences carry SCPreferences' version; a synthetic file without it may be ignored by configd. */
+	bool added_version = root[@"__VERSION__"] == nil;
+	if (added_version) {
+		root[@"__VERSION__"] = @20191120;
+		updated = true;
+	}
 	services = [[root objectForKey:@"NetworkServices"] isKindOfClass:NSDictionary.class] ?
 	    [[root objectForKey:@"NetworkServices"] mutableCopy] : [NSMutableDictionary dictionary];
 	{
@@ -596,13 +604,18 @@ wifi_service(void)
 				changed = true;
 			}
 			if (!changed) {
-				printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
-				return;
+				if (!added_version) {
+					printf("net_test: wifi-service: preferences already have a service for en0 (en0): unchanged\n");
+					return;
+				}
+				printf("net_test: wifi-service: added __VERSION__ to %s\n", path.UTF8String);
 			}
 			services[sid] = fixed;
 			root[@"NetworkServices"] = services;
 			updated = true;
-			printf("net_test: wifi-service: updated our en0 service (Type Ethernet, proxy off)\n");
+			if (changed) {
+				printf("net_test: wifi-service: updated our en0 service (Type Ethernet, proxy off)\n");
+			}
 		} else {
 			services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
 			    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
