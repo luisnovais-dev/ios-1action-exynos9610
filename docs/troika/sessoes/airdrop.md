@@ -148,6 +148,14 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   `5f07e5b9…`) é a bt14 com `OS_ACTIVITY_DT_MODE`/`OS_ACTIVITY_ENABLE_DYNAMIC` também no `sharingd`; local, ainda
   não testada.
 
+- **Advertising legado no controller (bt13):** no boot o `bluetoothd` registra `BT chip support for BT Spec
+  advertisingsets : disabled`, `support for BT 5.0 advertising sets is disabled` e `Extended Advertising is disabled`;
+  a pilha diz `Stack supports 4 advertising instances` e sobe duas instâncias legadas (`ADV Instance:0`
+  connectable, `ADV Instance:1` non-connectable) com `background advertising sessions:AppleMFG:0 Extended:0`.
+  Depois de ativar "Everyone" (04:00:57), não houve novas linhas `Server.LE.Advertise` nem `AppleMFG` > 0; os únicos
+  `StopAdvertising` foram de `bluetoothd-peripheral-177-13/14` antes do toque. Ou seja, o AirDrop LE, quando vier, deve
+  sair pelo caminho legado (`0x2006`/`0x2008`/`0x200a`) e não pelo estendido (`0x2037`/`0x2039`); o `bt_airdrop=2`
+  continua como seguro.
 - **Prontidão do AirDrop em `sharingd`:** strings do binário mostram `AirDrop not ready: wifi=%d, bluetooth=%d,
   hotspot=%d, carplay=%d, receivingEnabled=%d`, e os estados `AirDrop Advertising`, `AirDrop Available`,
   `AirDrop Receiving`, `AirDrop discoverable mode changed` (além de recusas por entitlement, como `%@ is not entitled
