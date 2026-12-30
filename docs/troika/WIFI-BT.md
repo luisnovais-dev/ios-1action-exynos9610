@@ -332,7 +332,7 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Variante pronta para o teste A/B de HT: `xnu-troika-wifi-v19-noht.img` (SHA-256 `cea012d7…`), a mesma v19 com
   `scsc_noht=1` nos boot-args (associa sem HT). Se o TX falhar na v19 normal, testar esta sem remontar imagem.
 
-### v20 (depois da v19; só compila)
+### v20 (depois da v19; testada no aparelho — ver o décimo teste)
 
 - **Preserva a ordem dos outros serviços** em `Setup:/Network/Global/IPv4`: `wifi_publish` agora lê o
   `ServiceOrder` existente e coloca o UUID do Wi-Fi em primeiro, mantendo os demais (antes sobrescrevia com só ele).
@@ -340,6 +340,20 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Imagem local `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), com `root-wifi-v8.apfs`.
 - Variante sem HT da v20: `xnu-troika-wifi-v20-noht.img` (SHA-256 `7e8f3272…`), mesmo `root-wifi-v8.apfs` com
   `scsc_noht=1` nos boot-args.
+
+### v21 (depois da v20; só compila)
+
+- **DNS do DHCP quando o serviço é o semeado do `Setup`**: o `wifi_publish` lia
+  `State:/Network/Service/<sid>/DNS`; como `sid` pode ser o UUID semeado do `Setup` e o DNS do DHCP viver no
+  serviço dinâmico do `configd` (outro UUID), o DNS caía no gateway. Agora, se não houver `ServerAddresses` no
+  `sid`, tenta o `PrimaryService` de `State:/Network/Global/IPv4` antes de cair no gateway.
+- Verificado em harness de host com `SCDynamicStore` mockado: (1) `sid` sem DNS e `PrimaryService=DYN` com DNS
+  `<DNS1>/<DNS2>` → o DNS publicado é o do `DYN`; (2) sem DNS nenhum → gateway; 12 chaves,
+  `PrimaryService`/`ServiceOrder` corretos, `Setup` Ethernet/`State` IEEE80211, sem `Proxies`. Os endereços do
+  harness são fictícios; o harness é local e não fica no repositório.
+- Imagem local `xnu-troika-wifi-v21.img` (SHA-256 `3c458458…`), com `root-wifi-v9.apfs` (novo `net_test`); mesmo
+  kernel da v20. Só compila; falta testar no aparelho, de preferência numa rede com DNS diferente do gateway. A
+  `v20-noht` continua como variante sem HT.
 
 ## Décimo teste: v20 no aparelho (2026-12-29)
 

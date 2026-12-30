@@ -42,6 +42,12 @@ VHT/40/80 MHz, economia de energia e um teste de longa duração. Capturar o `ms
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.
 
+Preparada offline a **v21** (`xnu-troika-wifi-v21.img`, SHA-256 `3c458458…`, `root-wifi-v9.apfs`, mesmo kernel da
+v20): o `wifi_publish` agora, se o `sid` semeado do `Setup` não tiver DNS, usa o DNS do `PrimaryService` do
+`State` antes de cair no gateway (validado em harness de host com `SCDynamicStore` mockado; 12 chaves, sem
+`Proxies`). Falta testar no aparelho, idealmente numa rede com DNS diferente do gateway. Detalhes em
+[WIFI-BT.md](../WIFI-BT.md#v21-depois-da-v20-só-compila).
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
