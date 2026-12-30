@@ -121,6 +121,8 @@ static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once registered (test path) */
 static bool troika_time;         /* troika_modem_time=1: send SET_AP_SYSTEM_TIME before radio ON (test switch) */
+static int troika_simflow;       /* troika_modem_sim: 0 = the power-cycle flow; 1 = keep the SIM the CP brought up
+                                  * (skip SET_SIM_CARD_POWER OFF/ON and the slot mapping; test switch) */
 static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
 static bool sdm_started;
 static bool sdm_dump;            /* dump DBT frames once radio is on (set at poll 1) */
@@ -1163,23 +1165,26 @@ sit_start(void)
 	 * last one); IRadio's UiccSubActStatus is DEACTIVATE = 0, ACTIVATE = 1.  With 0 (what this driver used by
 	 * mistake) the CP dropped appState to 1 (detected), camped on any PLMN and denied the registration; 1 is
 	 * the default now. troika_modem_uicc=2 skips the message (to compare). */
-	{
+	if (troika_simflow == 0) {
 		uint8_t zero = 0;
 
 		if (sit_call(0x024c, &zero, 1, &cause, NULL, 0, NULL, 1500) == 0)
 			sit_say("modem: SIM card power OFF: cause %#x\n", cause);
 		IOSleep(300);
-	}
-	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 4000) == 0)
-		sit_say("modem: SIM card power ON: cause %#x\n", cause);
-	IOSleep(300);
-	{
-		uint8_t smap[3] = { 2, 0, 1 };   /* count 2, logical 0 -> physical 0, logical 1 -> physical 1 */
+		if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 4000) == 0)
+			sit_say("modem: SIM card power ON: cause %#x\n", cause);
+		IOSleep(300);
+		{
+			uint8_t smap[3] = { 2, 0, 1 };   /* count 2, logical 0 -> physical 0, logical 1 -> physical 1 */
 
-		if (sit_call(0x0250, smap, sizeof(smap), &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: slot mapping {0,1}: cause %#x\n", cause);
+			if (sit_call(0x0250, smap, sizeof(smap), &cause, NULL, 0, NULL, 1500) == 0)
+				sit_say("modem: slot mapping {0,1}: cause %#x\n", cause);
+		}
+		IOSleep(200);
+	} else {
+		sit_say("modem: SIM power cycle and slot mapping skipped (troika_modem_sim=%d): the SIM the CP brought up is kept\n",
+		    troika_simflow);
 	}
-	IOSleep(200);
 	/* The SIM is polled until its USIM application says READY (appState 5; see BuildSimStatus in libsitril.so:
 	 * data[3] = appType, data[4] = appState, data[5] = persoState, data[60]/[61] = PIN1/PIN2). The first read
 	 * right after powering usually reports DETECTED (1): the radio must not go on before the application is ready. */
@@ -1436,8 +1441,8 @@ sit_data_probe(void)
 	memset(setup, 0, sizeof(setup));
 	setup[0] = 1;                            /* cid */
 	setup[1] = rt;                           /* radio technology */
-	setup[2] = 0;
-	setup[3] = 1;                            /* APN type: default */
+	setup[2] = 0;                            /* isEsmFlagZero: 0 for this operator */
+	setup[3] = 0;                            /* GetProtocolApnType(default APN, profile -1) = 0 (was 1) */
 	memcpy(setup + 4, "internet", 8);
 	setup[205] = 0;                          /* auth: none */
 	setup[206] = 1;                          /* protocol IP */
@@ -1631,6 +1636,8 @@ hakios_troika_modem_init(void)
 				troika_time = t != 0;
 			if (PE_parse_boot_argn("troika_modem_sdm", &t, sizeof(t)))
 				troika_sdm = t != 0;
+			if (PE_parse_boot_argn("troika_modem_sim", &t, sizeof(t)))
+				troika_simflow = t > 2 ? 2 : (int)t;
 		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
