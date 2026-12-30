@@ -28,6 +28,13 @@ Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que
   mas `0xfe29` → `0x2042` e a criação do advertising set
   (`bt_quirks=0x40`/`0x80`) **não** foram implementados no bridge SCSC; ficam como gancho para a sessão de
   AirDrop, que precisa confirmar antes se o firmware MX140/controlador oferece extended advertising.
+- **Atenção para a sessão de AirDrop — interceptação dos vendor commands Apple:** o bridge atual (bt7) responde
+  genericamente **qualquer** vendor command OGF `0x3f` localmente com sucesso (`bt_host_command()`), sem enviá-lo ao
+  controlador. Para o AirDrop, os comandos Apple de anúncio/escuta (ex.: `0xfe29`) precisam ser reconhecidos e
+  tratados **antes** dessa resposta genérica e traduzidos para o controlador (ex.: `0xfe29` → `0x2042`); caso contrário
+  o `bluetoothd` acredita que anunciou/escutou enquanto nada foi configurado no firmware. Também será preciso tratar o
+  `BT_Q_ADV_ADDR` do hyper (guardar o endereço do advertising set antes do `0x2036`) e confirmar se o MX140 oferece
+  extended advertising; o descarte de eventos vendor `0xff` também pode precisar de exceção para eventos Apple.
 - **Pré-requisito do `wifid`**: `components/wifi/inject_wifid.c` do `ios-hyper` mostra o auto-join parado no Wallet
   (`PKPassLibrary passesOfType:` espera o `passd`), e depois em `AlreadyAssoc` por uma rede associada vazia. É um
   gancho separado para o Wi-Fi; pode ser necessário para `sharingd`/`wifip2pd` verem redes conhecidas.
