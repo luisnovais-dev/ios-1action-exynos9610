@@ -738,13 +738,13 @@ raw_pump_rx(void)
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
 			if (troika_sdm && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10 &&
-			    raw_dbt_shown < 400) {
+			    raw_dbt_shown < 450) {
 				/* A DBT trace record (group 5 = TRACE_DATA, 0x10): after the 15 byte SDM header come
 				 * trace_item_id/level and DBT entries whose dbt_addr points into the CP's MAIN image
 				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame. */
 				raw_dbt_shown++;
 				sit_say("modem: DBT frame %u payload %u\n", raw_frames, plen);
-				hexdump("dbt", sample, take);
+				hexdump("dbt", sample, take > 720 ? 720 : take);
 			} else if (troika_sdm) {
 				/* Non-DBT SDM frames are binary trace; skip. */
 			} else if (raw_cplog_shown < 120) {

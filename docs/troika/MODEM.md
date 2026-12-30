@@ -917,6 +917,29 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   `sdmcommonparser.py`) e/ou selecionar itens específicos (LTE NAS/EMM `0x5A`, RRC OTA `0x52`, COMMON
   SIGNALING `0x03`, COMMON BASIC `0x00`) em vez de `0xff`; o `modem30` mostrou que o texto ASCII puro dos
   primeiros 256 B é majoritariamente binário. `troika_modem_sdm` está nos catálogos (656 args).
+- **DBT decodificado — CAUSA DO `REG_DENIED` ACHADA (2026-12-30 16:33–16:35, `modem38-sdm`,
+  `998150b4cb3bb170…`, `troika_modem_uicc=0 troika_modem_sdm=1 troika_modem_time=1`, 534 frames DBT, log
+  [modem38sdm](logs/2026-12-30-modem38sdm-console.log)):** o decoder offline (ponteiros DBT contra o MAIN de
+  `modem_b.img`, `0x40010000`) lê o log PSS. O CP acampou (Claro 72405, LAC `0x75e1`, cell `0xabc9fa`, −91/−93
+  dBm, CS 3/PS 0, 2056 quadros CPLOG/2,6 MB) e o log diz o porquê:
+  - `[256] Plmn State = MM_ON_ANY_PLMN`; `[256] mm_State -> MM_IDLE MM Service State -> MM_PLMN_SEARCH
+    **MM Update Status -> MM_NO_IMSI** in mm_CheckRecoveryFromLossOfCoverage`; `[267] [I]PlmnState :
+    **PLMN_TRY_ANY_PLMN**`; `[256] Plmn State = MM_ON_ANY_PLMN`;
+  - `[257] mm_GmmRegistrationStatusCause -> MM_LIMITED_SERVICE_STAT_CAUSE`; `[261] GmmServiceState =
+    GMM_LIMITED_SERVICE`, `GmmState = GMM_NULL`, `PMM_DETACHED`; `[268] mm_ServiceState =
+    MM_LIMITED_SERVICE_AVAILABLE`; `[268] CELL DB FLAG: MM_CAMPED_FOR_EMERGENCY_SERVICES_FLAG -> TRUE`;
+  - `[263] Avoid sending status update to USAT as Stack is in Limited Service. **NsStartupFullService = 0**`;
+    `[354/410/412/495] NS STATE: StackState(1), StackModuleState(7), **SimState(3)**`;
+  - `[407] [SIT_0_INFO] [SIM] InitCompleted(1), SimPresent(1), ApplCoverage(4), SimType(2:USIM), CardType(1)`;
+    `[408] [SIT_0_NET] Rx Network Registration RSP(Act=0x4:UMTS, ServiceDomain=2:CIRCUIT, RegStatus=4:DENIED,
+    RejectCause=0x0)`; `Lac=75E1, Tac=FFFE`; `PLMN : HEX=27-F4-50`; `[407] CSReg(3:DENIED)`.
+  - **Leitura:** o SIM é inicializado e lido pelo SIT, mas o **MM não tem o IMSI** (`MM_NO_IMSI`) — o USIM não
+    passou o IMSI ao MM/NS, então o CP entra em **Limited Service/Emergency** e `PLMN_TRY_ANY_PLMN` (por isso
+    acampa em qualquer PLMN e responde `REG_DENIED` com reject cause 0). Antes (`modem37`, início do log) já
+    havia `[SIT_1_INFO] [ETC] ... **IMEI Certi(2)**` (fail) e `[SIT_0_NET] PLMN : HEX=FF-FF-FF is invalid`.
+    Falta descobrir **por que** o MM/NS não recebe o IMSI do USIM (mensagem `NS_SIM_INFO`/SIM read do SIT ao
+    NS, `SimState(3)` é qual estado?, `InitCompleted(1)` × `SimState(3)`), e por que `IMEI Certi(2)`; a captura
+    `modem38` alcançou os frames 41–515 (o pós-rádio ON já está no log decodificado).
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
