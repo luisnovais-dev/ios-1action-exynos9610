@@ -1,0 +1,102 @@
+# 2026-12-30 00:29:33: xnu-troika-wifi-bt7.img (SHA-256 5c46e0b2c6... full hash in imagem-troika/xnu-troika-wifi-bt7.img.sha256)
+# Teste no aparelho em janela de fastboot; trecho anonimizado (MACs, UUIDs e nome de aparelho removidos).
+# Log bruto na pasta local privada troika/bt/bt7-20261230-002933/serial-raw.log.
+# Resumo: boot da bt7; BlueTool (unit 1, pid 176) e bluetoothd (unit 2, pid 174) no H4; 0x1002 com bits LE;
+# 0x2031/0x2024/0x204a/0x2007 respondidos localmente; 0x200b e 0x200c com status 0; scan LE
+# iniciado/completado; conexao ACL status 0; return ao fastboot sem panic.
+
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200b status 0
+scsc-bt: LE cmd 0x200c: 02 01 01
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
+2026-12-30 00:30:43.108215-0300 bluetoothd[174:2339] [Server.LE.Scan] Scanning started successfully
+usb> msgbuf
+[   52.649148]: scsc-bt: iOS H4 client connected, unit 1 pid 176
+[   67.675122]: scsc-bt: iOS H4 client connected, unit 1 pid 176
+[   72.696248]: scsc-bt: iOS H4 client connected, unit 2 pid 174
+[   73.328574]: scsc-bt: Read Local Supported Commands: LE bits set
+[   73.349064]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x2003 status 0
+[   73.359163]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x2001 status 0
+[   73.374322]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x2002 status 0
+[   73.379826]: scsc-bt: local HCI 0x2031 status 0 data 0 first 0
+[   73.384978]: scsc-bt: local HCI 0x2024 status 0 data 0 first 0
+[   73.399718]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x200f status 0
+[   73.404782]: scsc-bt: local HCI 0x204a status 0 data 1 first 0x10
+[   73.409946]: scsc-bt: local HCI 0xc33 status 0
+[   73.414871]: scsc-bt: local HCI 0xc31 status 0
+[   73.419911]: scsc-bt: local HCI 0xc5b status 0
+[   73.475823]: scsc-bt: iOS RX unit 2 event 0xf HCI 0xc2c status 0x11
+[   73.590039]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1
+[   73.595054]: scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+[   73.597462]: scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+[   73.602686]: scsc-bt: local HCI 0xfd48 status 0 data 9 first 0x1
+[   73.607315]: scsc-bt: local HCI 0x2007 status 0 data 1 first 0
+[   73.612323]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1
+[   73.617436]: scsc-bt: local HCI 0xfd48 status 0 data 9 first 0x1
+[   73.622556]: scsc-bt: local HCI 0xfd47 status 0 data 9 first 0
+[   73.627664]: scsc-bt: local HCI 0xfd48 status 0 data 9 first 0x1
+[   73.632661]: scsc-bt: local HCI 0xfd48 status 0 data 9 first 0x1
+[   73.638430]: scsc-bt: local HCI 0xfce2 status 0 data 16 first 0
+[   73.642849]: scsc-bt: local HCI 0xfd4e status 0 data 9 first 0x1
+[   73.648403]: scsc-bt: local HCI 0xfd4e status 0 data 9 first 0x1
+[   73.657774]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x2005 status 0
+[   73.658145]: scsc-bt: local HCI 0xfce2 status 0 data 16 first 0
+[   73.663720]: scsc-bt: local HCI 0xfd1b status 0 data 64 first 0x51
+[   73.668268]: scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+[   73.704088]: scsc-bt: local HCI 0xfdd1 status 0 data 9 first 0x4
+[   73.760336]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+[   73.764150]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1
+[   73.771792]: scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+[   73.775421]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+[   73.779601]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+[   73.787647]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+[   73.789592]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+[   73.794644]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1e
+[   73.799641]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x35
+[   73.805568]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+[   73.809691]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1
+[   73.814751]: scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+[   73.819803]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+[   73.824898]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+[   73.832903]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+[   73.835099]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+[   73.840290]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1e
+[   73.845330]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x35
+[   73.851096]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+[   73.855147]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1
+[   73.870391]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+[   73.881602]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+[   73.885922]: scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+[   73.890934]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+[   73.895955]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+[   73.903534]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+[   73.906455]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+[   73.911494]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1e
+[   73.916280]: scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x35
+[   73.922290]: scsc-bt: local HCI 0xfce2 status 0 data 16 first 0
+[   73.926842]: scsc-bt: LE cmd 0x200b: 07 01 40 00 30 00 00 00
+[   73.931196]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x200b status 0
+[   73.931450]: scsc-bt: LE cmd 0x200c: 02 01 01
+[   73.936346]: scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
+2026-12-30 00:30:48.416038-0300 bluetoothd[174:2332] [Server.Discovery] Bluetooth scan completed
+scsc-bt: LE cmd 0x200c: 02 00 01
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
+scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x1
+scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x32
+scsc-bt: local HCI 0xfce2 status 0 data 9 first 0
+scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x5
+scsc-bt: local HCI 0xfce9 status 0 data 9 first 0x7
+scsc-bt: local HCI 0xfce2 status 0 data 16 first 0
+scsc-bt: LE cmd 0x200b: 07 00 09 06 30 00 00 00
+2026-12-30 00:30:49.629695-0300 bluetoothd[174:1658] [Server.BTDaemon] Discovery scans enabled passive with No duplicates 30/0/0/0//965.625 usecases:FindMyNotOptedIn,
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200b status 0
+scsc-bt: LE cmd 0x200c: 02 01 01
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200c status 0
+2026-12-30 00:30:49.641067-0300 bluetoothd[174:1658] [Server.LE.Scan] Scanning started successfully
+2026-12-30 00:30:49.818997-0300 bluetoothd[174:1658] [Server.Discovery] Bluetooth scan completed
+2026-12-30 00:30:50.180709-0300 bluetoothd[174:2339] [Server.Core] Device connected connectCfmCb status 0
+2026-12-30 00:30:50.180803-0300 bluetoothd[174:2339] [Server.Core] ACL connected aclConnectCfm for device <aparelho> status 0
+2026-12-30 00:30:50.180853-0300 bluetoothd[174:2339] [Server.Core] ACL connected aclConnectCfm for device <aparelho> status 0 incoming 0
+usb> return
+usb: ending the run: the loader will restart the phone
+--- loader_return() from 0xfffffff00744461c, unslid 0xfffffff00744461c ---
