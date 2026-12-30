@@ -1,0 +1,41 @@
+# 2026-12-30 01:48:06: xnu-troika-wifi-bt9.img (SHA-256 a665d197... completo em imagens-troika/xnu-troika-wifi-bt9.sha256)
+# Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs e nomes removidos).
+# Log bruto na pasta local privada troika/bt/bt9-20261230-014806/serial-raw.log.
+# bt_adv_probe=1: Extended advertising/scan no MX140. HCI 0x2035 = status 0; 0x203d/0x2041/0x2042/0x2036/0x2037/
+# 0x2039 = status 0x0c (Command Disallowed); return ao fastboot sem panic (o teste retornou antes do H4).
+
+scsc-bt: HCI 0x2001 Command Complete status 0
+scsc-bt: HCI 0x200b Command Complete status 0
+scsc-bt: HCI 0x200c Command Complete status 0
+scsc-bt: adv probe: extended scan/adv HCI
+scsc-bt: HCI 0x203d Command Complete status 0xc
+scsc-bt: HCI 0x2041 Command Complete status 0xc
+scsc-bt: HCI 0x2042 Command Complete status 0xc
+scsc-bt: HCI 0x2035 Command Complete status 0
+scsc-bt: HCI 0x2036 Command Complete status 0xc
+scsc-bt: HCI 0x2037 Command Complete status 0xc
+scsc-bt: HCI 0x2039 Command Complete status 0xc
+scsc-bt: adv probe: done
+scsc-bt: AirDrop LE hooks enabled (bt_airdrop=1, 0xfe29 -> 0x2042)
+scsc-bt: iOS H4 command/event/ACL transport published
+[   31.391411]: scsc-bt: HCI 0x2001 Command Complete status 0
+[   31.401525]: scsc-bt: HCI 0x200b Command Complete status 0
+[   31.411652]: scsc-bt: HCI 0x200c Command Complete status 0
+[   34.440366]: scsc-bt: HCI 0x200c Command Complete status 0
+[   34.440394]: scsc-bt: adv probe: extended scan/adv HCI
+[   34.450460]: scsc-bt: HCI 0x203d Command Complete status 0xc
+[   34.460541]: scsc-bt: HCI 0x2041 Command Complete status 0xc
+[   34.470611]: scsc-bt: HCI 0x2042 Command Complete status 0xc
+[   34.480661]: scsc-bt: HCI 0x2042 Command Complete status 0xc
+[   34.490722]: scsc-bt: HCI 0x2035 Command Complete status 0
+[   34.500863]: scsc-bt: HCI 0x2036 Command Complete status 0xc
+[   34.511442]: scsc-bt: HCI 0x2035 Command Complete status 0
+[   34.521494]: scsc-bt: HCI 0x2037 Command Complete status 0xc
+[   34.531569]: scsc-bt: HCI 0x2039 Command Complete status 0xc
+[   34.541665]: scsc-bt: HCI 0x2039 Command Complete status 0xc
+[   34.551726]: scsc-bt: HCI 0x203d Command Complete status 0xc
+[   34.551743]: scsc-bt: adv probe: done
+[   34.682769]: scsc-bt: AirDrop LE hooks enabled (bt_airdrop=1, 0xfe29 -> 0x2042)
+[   34.682778]: scsc-bt: iOS H4 command/event/ACL transport published
+usb> return
+usb: ending the run: the loader will restart the phone
