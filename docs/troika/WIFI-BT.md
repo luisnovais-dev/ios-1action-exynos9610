@@ -437,7 +437,9 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   do IPConfiguration apareceu), o que deixava os Ajustes sem o IPv4/State desse serviço. Agora o `build.sh` inclui
   `'__VERSION__': 20191120` e `wifi_service()` corrige um `preferences.plist` mantido que não tenha a chave (mesmo
   quando o serviço de en0 já existe), regravando o arquivo. A escolha do serviço no fallback DHCP continua em
-  `wifi_setup_en0_service()`.
+  `wifi_setup_en0_service()`. Conferido no fonte aberto do `configd`/`SystemConfiguration` da Apple:
+  `needsUpdate()` (`SCNetworkConfigurationPrivate.c`) lê `__VERSION__` como número e trata ausência/valor não numérico
+  como versão 0, disparando um upgrade; a semente não tinha a chave.
 - Host: `wifi_service()` recebeu caminho injetável (`wifi_service_path`) para teste; `wifi_service_test` PASS em 4
   cenários — arquivo antigo sem versão (adiciona `20191120`, mantém serviço/Sets), arquivo atualizado (não regrava),
   serviço `IEEE80211` + `Proxies` vazio (volta a Ethernet, remove `Proxies`, adiciona versão) e volume novo (cria com
