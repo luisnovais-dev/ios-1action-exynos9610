@@ -276,6 +276,15 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   `fetchAuthMode` **passou** e o fluxo seguiu `fetchAuthMode` → `MidService/startMachineProvisioning` →
   `finishMachineProvisioning` → SRP (`AIASSession: aligned GSA SRP request gsa.apple.com/grandslam/GsService2 (cpd=1)`). O
   GSA então respondeu `ec=-80044`, `em="This action cannot be completed at this time."`, `hsc=500` (tela: "verification
-  failed") 0,9 s depois do SRP — o `MID is invalid` (-80009) acabou. A `fairplay-23` (`3021fb47…`) instrumenta o
-  `AIASSession` (operação `o`, chaves de `data`/`cpd`/headers, `URLRequest` final, `Status` da resposta) para diagnosticar
-  o `-80044`.
+  failed") 0,9 s depois do SRP — o `MID is invalid` (-80009) acabou.
+- **P3 — causa do `-80044` (fairplay-28..31, 04:05–04:20)**: o `akd` está em
+  `/System/Library/PrivateFrameworks/AuthKit.framework/akd` e tem o **próprio** caminho de provisão de Anisette
+  (`AKSRPService`, `_createProvisioningStartURLRequestWithCompletion`/`_createProvisioningEndURLRequestWithCPIM:`,
+  `_validateMachineID:`, `_unsafe_provisionAnisetteWithCompletion:`). No log da 22, só
+  `anisetteDataForURLRequest:completion:` (3×) veio dos nossos hooks; `MidService` e SRP usam a provisão do `akd` (M_akd).
+  Nosso hook do `AIASSession` reescrevia `MD`/`MD-M`/`MD-RINFO` (headers e `cpd`) com o nosso perfil (M_our) por cima do
+  M_akd → duas máquinas no SRP. **Correção (`e8cec76`)**: o `AIASSession` alinha só a identidade e mantém o anisette do
+  `akd`; o hook loga o MD-M original (`anisette in request: header-mdm=... cpd-mdm=... (ours mdm=...)`). Também: `net_test
+  wifi` antes de abrir a App Store (o `sapd` precisa de rede para o certificado; senão 503/"You must connect…"),
+  `autolock=600`, e `findfile`/`strdump` (fora do repo) para ler strings do rootfs. A **fairplay-31** (`8dbac089…`) está
+  no aparelho com a correção, App Store carregada e captura até ~04:33; a tentativa de login ainda não ocorreu.
