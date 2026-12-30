@@ -446,7 +446,25 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   versão e serviço). `wifi_setup_test` (6 cenários) e `wifi_publish_test` (3) seguem PASS.
 - Imagem local `xnu-troika-wifi-v27.img` (SHA-256 `74a00aa8…`), root `root-wifi-v12.apfs` (`net_test` novo + semente
   com `__VERSION__`), kernel da v26 (merge de varreduras parciais + bt4/`bt_scan_60`, não usados com `scsc=6`),
-  boot-args da v24. Só compila; falta testar no aparelho.
+  boot-args da v24. Só compila; falta testar no aparelho. A semente ainda saiu com `Model = N104AP`; a v28 corrige.
+
+### v28 (depois da v27; só compila)
+
+- **`Model` divergente fazia o `configd` remover o serviço semeado:** o template gravava `Model = N104AP` (o padrão do
+  script do scion, aparelho iPhone XR), mas o troika reporta `hw.model` `D22AP` (`HWModelStr = D22AP` no log). No
+  fonte aberto do `configd` (`Plugins/PreferencesMonitor/prefsmon.c` e `SCNetworkConfigurationPrivate.c`), o
+  `PreferencesMonitor` compara `Model` com `_SC_hw_model()` (sysctl `hw.model`); se diferente, chama
+  `savePastConfiguration()`/`__SCNetworkConfigurationSaveModel()`, que copia `NetworkServices`, `Sets`, `System` etc.
+  para `preferences-<model antigo>.plist` e os **remove** das preferências, e depois cria uma configuração padrão. Era
+  isso que fazia o `5C10…` nunca aparecer no dynamic store da v24 e deixava os Ajustes sem o IPv4/State do serviço
+  semeado. Agora o `build.sh` usa `DEVICE_MODEL` (padrão `D22AP`) e o `wifi_service()` lê `sysctl hw.model` e corrige
+  um `Model` divergente em volumes mantidos, mesmo quando só ele está errado, preservando o serviço.
+- Host: `wifi_service_test` PASS em 5 cenários — template antigo (`N104AP`, sem `__VERSION__`) → `Model D22AP`, versão
+  `20191120` e serviço mantido; arquivo atual → não regrava; serviço `IEEE80211`/`Proxies` vazio → corrigido; `Model`
+  errado com versão certa → só o `Model` muda e o serviço fica; volume novo → criado com `D22AP`, versão e serviço.
+  `wifi_setup_test` (6) e `wifi_publish_test` (3) seguem PASS.
+- Imagem local `xnu-troika-wifi-v28.img` (SHA-256 `8f3125ce…`), root `root-wifi-v13.apfs` (`net_test` novo + semente
+  `Model D22AP` + `__VERSION__`), kernel da v26, boot-args da v24. Só compila; falta testar no aparelho.
 
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
@@ -502,7 +520,7 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
   `Configure DNS = Automatic`. O `net_test` publicou `State` (20 chaves) e `Setup` (7 chaves) completos e com o
   mesmo UUID (`9164…`), mas esse UUID veio do `dhcp("en0")`/IPConfiguration; as preferências têm o serviço semeado
   (`5C10…`). A v25 publica no serviço do `Setup`/semeado para alinhar com os Ajustes; a v27 acrescenta o `__VERSION__`
-  que o template não tinha e faz o `configd` aceitar as preferências semeadas.
+  que o template não tinha e a v28 corrige o `Model` (`D22AP`), evitando que o `configd` remova o serviço semeado.
 - **Panic no `return`:** encerrar com `return` disparou
   `panic(cpu 0 caller ...): Console I/O from interrupt-disabled context @serial_console.c:168` — o resumo
   `apple80211` chamado no `loader_return` faz `printf` com as interrupções desligadas. O aparelho voltou sozinho
@@ -516,15 +534,16 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
-| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado e v27 põe `__VERSION__` no `preferences.plist` (o `configd` não publicava o serviço semeado), faltam testar |
+| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, v27 põe `__VERSION__` e v28 corrige o `Model` (`D22AP`, não `N104AP`) que fazia o `configd` remover `NetworkServices`/`Sets` — faltam testar |
 | `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` e `0x2007` também falhava. A bt4 responde localmente `0x2007` e os vendor commands OGF `0x3f` (referência do `ios-hyper`), mas só compila: falta testar |
 
 ## Pendências
 
 - **Ajustes do Wi‑Fi:** na v24 a página de detalhes ainda mostrou IP/máscara/roteador em branco e `Configure Proxy`
   "Manual" no caminho de fallback DHCP (UUID do IPConfiguration ≠ UUID semeado do `Setup`/preferências). A v25
-  publica no UUID do `Setup`/`5C10…`; a v27 acrescenta o `__VERSION__` que faltava no `preferences.plist` (o
-  `configd` não publicava o serviço `5C10…` no dynamic store). Falta testar no aparelho.
+  publica no UUID do `Setup`/`5C10…`; a v27 acrescenta o `__VERSION__` que faltava no `preferences.plist`; a v28
+  corrige o `Model` (`D22AP`, não `N104AP`), que fazia o `PreferencesMonitor` do `configd` remover o
+  `NetworkServices`/`Sets` semeados. Falta testar no aparelho.
 - **Resumo `apple80211`/`return`:** na v24 o resumo no `loader_return` causou panic; a v25 o move para
   `hakios_wifi_stop` (parada normal). Capturar o resumo no próximo teste.
 - **Lista de 5 GHz nos Ajustes:** no v24 só apareceu após desligar/religar o Wi‑Fi; as varreduras parciais do

@@ -97,6 +97,14 @@ presente) e o root local `root-wifi-v12.apfs` já tem a semente com versão; o `
 cenários (`wifi_service_test`) e os testes de `wifi_setup_en0_service`/DNS seguem PASS. Só compila; falta testar no
 aparelho.
 
+Preparada a **v28** (`xnu-troika-wifi-v28.img`, SHA-256 `8f3125ce…`, `root-wifi-v13.apfs`): o template tinha
+`Model = N104AP` (iPhone XR do scion), mas o aparelho é `D22AP`; no `configd`, `Model` diferente de `hw.model` faz o
+`PreferencesMonitor` copiar `NetworkServices`/`Sets` para `preferences-<model>.plist` e removê-los, criando uma
+configuração padrão — daí o serviço semeado `5C10…` não aparecer no dynamic store. Agora o `build.sh` usa
+`DEVICE_MODEL` (padrão `D22AP`), o `wifi_service()` corrige `Model` divergente pelo `sysctl hw.model` (preservando o
+serviço) e o root local já tem `Model D22AP` + `__VERSION__`; `wifi_service_test` PASS em 5 cenários. Só compila; falta
+testar no aparelho.
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
