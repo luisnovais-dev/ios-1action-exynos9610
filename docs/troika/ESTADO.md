@@ -30,6 +30,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 
 | O quê | Situação |
 |---|---|
+| App Store | com Wi-Fi, "Cannot Connect"; `fairplayd` sem processo; peça (`STORE=1`) só compilada ([FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md)) |
 | Ícone de carregando | cabo lido no aparelho; tirar e recolocar funcionou na segunda tentativa; ícone com o cabo fora não visto ([CARGA.md](CARGA.md)) |
 | Instalar um IPA e abrir o app | não testado; envio de IPA pelo computador desligado |
 | OpenGL ES nos aplicativos | **funciona em parte** (2026-12-30): contextos ES1/ES2/ES3, texturas, shaders de app e desenho na tela (visto pelo mantenedor em 2026-12-29). Com a imagem local `glmetal8` (`metal=2`, kernel fix7) o GPU Check fez **69 PASS, 5 FAIL, 10 SKIP e 0 CRASHED** em 84 testes; os crashes do SceneKit (`gles2`, `.snapshot`, `.default`) e as falhas de GLKit/sharegroup acabaram (os 5 `glkit.*`, `ctx.sharegroup`, `scenekit.gles2`/`.snapshot`/`.default` passam). Faltam `es1.fbo.d24s8`, `coreimage.software`/`default` (Metal/CoreImage: precisa de `MTLFunctionStitching` no frontend) e `spritekit.view`/`.texture` (Metal/CoreImage); `es2.screen.msaa`, PVRTC/DXT e os FBOs ES1 são pulados por extensões ausentes no Mesa/Panfrost ([SYSTEMCHECK.md](SYSTEMCHECK.md), [GPU-RESULTADOS.md](GPU-RESULTADOS.md)) |

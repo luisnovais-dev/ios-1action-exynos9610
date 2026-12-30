@@ -68,6 +68,7 @@ __pycache__/
 !/userland/libmini/
 !/userland/var/
 !/userland/bluetool/
+!/userland/vendor/
 
 /sysimage/*
 !/sysimage/unpack.sh

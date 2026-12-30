@@ -87,8 +87,10 @@ Fora do driver de tela, mas sem isto o troika não chega a desenhar:
 
 ## Proporção da imagem
 A50: 1080x2340, a mesma proporção do iPhone X (1125x2436). Troika: 1080x2520, **7,8% mais alto**. A imagem deve
-sair esticada na vertical. Para corrigir: desenhar 1080x2338 centrado, com faixas pretas de 91 linhas (o
-`fb_aspect` que existe é só do caminho `fb_dpp` do S9). Pode ficar para depois.
+sair esticada na vertical. Proposta inicial, superada: desenhar 1080x2338 centrado, com faixas de 91 linhas. A decisão atual do
+mantenedor (2026-12-28) é alinhar à base inferior, com as 182 linhas restantes como faixa preta no topo,
+na linha do furo da câmera ([ROTEIRO.md](ROTEIRO.md)). O `fb_aspect` que existe é só do caminho `fb_dpp`
+do S9. Pode ficar para depois.
 
 ## Opções
 | Opção | Mudança | A favor | Contra |
