@@ -862,6 +862,10 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   pós-assinatura + `SET_AP_SYSTEM_TIME`) e `xnu-troika-modem21-raw-u2.img` =
   `23f776d434015c0b9c92f1b7ad14a83c8e56dc8d3d2d8565820d2c95dbf3c7b9` (`troika_modem_uicc=2`, skip). O runner
   automático espera 60 s sem fairplay/wifi-bt/leitores e roda as duas em sequência.
+- **`modem22`** (`43426075bd761bb539d6c0f87e32c9c9eff21fc1acc6e85f3e988fa3c22a10fe`) e **`-u2`**
+  (`18b95efee53b81d1c698bf90457c15be81360115a66c69b418316b690971a1cb`) acrescentam o **reject cause de CS e
+  de PS** (`data[1]` de `0x700`/`0x701`, conforme `ProtocolNetVoiceRegStateAdapter::GetRejectCause` e
+  `ProtocolNetDataRegStateAdapter::GetRejectCause`) no log do poll; são as imagens na fila do aparelho.
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática

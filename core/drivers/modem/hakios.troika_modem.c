@@ -767,18 +767,22 @@ sit_poll(void)
 	uint8_t d[RCM_MAX_DATA];
 	uint32_t len = 0;
 	uint16_t cause = 0;
-	int cs_state = -1, ps_state = -1, rat = sit_rat;
+	int cs_state = -1, ps_state = -1, cs_cause = -1, ps_cause = -1, rat = sit_rat;
 
 	if (sit_call(0x0700, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0 && len >= 4) {
 		cs_state = d[0];
+		cs_cause = d[1];
 		rat = d[2];
 		sit_rat = rat;
 		sit_lac = d[3] | d[4] << 8;
 		if (len >= 11)
 			sit_cell = d[7] | d[8] << 8 | d[9] << 16 | (uint32_t)d[10] << 24;
 	}
-	if (sit_call(0x0701, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0 && len >= 1)
+	if (sit_call(0x0701, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0 && len >= 1) {
 		ps_state = d[0];
+		if (len >= 2)
+			ps_cause = d[1];
+	}
 	if (sit_call(0x0702, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0)
 		update_operator(d, len);
 	if (sit_call(0x0900, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0 && cause == 0) {
@@ -790,9 +794,9 @@ sit_poll(void)
 	sit_ps_state = ps_state;
 	cellular_registered = (cs_state == 1 || cs_state == 5) ? 1 : 0;
 	cellular_radio = radio_to_sysctl((uint8_t)rat);
-	sit_say("modem: poll: CS %d PS %d RAT %u (radio %d) LAC %#x cell %#x operator %s signal %d dBm %d bars\n",
-	    cs_state, ps_state, rat, cellular_radio, sit_lac, sit_cell, sit_operator_raw[0] ? sit_operator_raw : "-",
-	    -cellular_dbm, cellular_bars);
+	sit_say("modem: poll: CS %d (cause %d) PS %d (cause %d) RAT %u (radio %d) LAC %#x cell %#x operator %s signal %d dBm "
+	    "%d bars\n", cs_state, cs_cause, ps_state, ps_cause, rat, cellular_radio, sit_lac, sit_cell,
+	    sit_operator_raw[0] ? sit_operator_raw : "-", -cellular_dbm, cellular_bars);
 }
 
 /* Bring the SIM and the network up, one step at a time, as the probe did; the waits are the probe's (the SIM power
