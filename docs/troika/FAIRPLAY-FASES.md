@@ -262,6 +262,13 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   `routing info 50660608`, respondeu `anisetteDataForURLRequest:completion:` 3×); a App Store mostrou `AKAuthenticationError
   -7018 "MID is invalid."` e o GSA respondeu `ec=-80009, em="MID is invalid.", hsc=200`. Causa provável: o request do
   PET/GSA do `akd` levava a identidade do iPhone (Client-Info/Device-Id/MD-LU) enquanto o perfil ADI foi provisionado com a
-  identidade sintética Mac de `device_headers()`. **Correção (`inject_anisette.mm`)**: `align_auth_request()` reescreve esses
-  headers para a identidade do provisionamento nos hooks `anisetteDataForURLRequest:*`; a **fairplay-19** (`fa2972fc…`) está
-  no aparelho com captura de 5 min para a terceira tentativa.
+  identidade sintética Mac de `device_headers()`.
+- **P3 — terceira tentativa (fairplay-19, 02:01)**: o `fetchAuthMode` **foi alinhado** (`aligned device identity (was ...dd9e)`,
+  `routing info 67437824`) e mesmo assim voltou `ec=-80009 "MID is invalid."` 34 s depois. O AuthKit reescreve os headers de
+  identidade **depois** do hook de anisette (`NSMutableURLRequest (AuthKit)` `ak_addAnisetteHeaders`/`ak_addClientInfoHeader`/
+  `ak_addDeviceUDIDHeader`/`ak_addProvisioningUDIDHeader`/`ak_addLocalUserUUIDHashHeader`). **Correção**: `inject_anisette.mm`
+  ganhou hooks nesses `ak_add*` (e em `setValue:forHTTPHeaderField:`/`setAllHTTPHeaderFields:`) que reaplicam a identidade do
+  provisionamento só em `gsa.apple.com`/`gsas.apple.com`/`idmsa.apple.com`, incluindo `X-Apple-I-Provisioning-Device-Id` — o
+  mesmo desenho de OneiOS (`OneiOSGsaIdentity.mm`) e AppleAuthStore (`rw_apply_gsa_identity_to_mreq`). A **fairplay-20**
+  (`b991bbea…`) está montada e bootou às 02:13, mas o tap automático abriu Preferences e outra sessão reiniciou o aparelho
+  antes de qualquer login; próxima rodada (`fairplay-21`) abre a App Store por URL (`battery_test open itms-apps://...`).

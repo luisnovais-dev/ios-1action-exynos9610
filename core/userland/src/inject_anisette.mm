@@ -637,53 +637,139 @@ our_anisette_data_sync(id self, SEL cmd, id *error)
 /*
  * The ADI profile is bound to the identity that provisioned it (device_headers(): the synthetic device
  * id from /private/var/hakios-anisette/device-id.txt, the Mac client info, the MD-LU). AuthKit's own
- * GSA PET request carries the iPhone's device identity; without aligning these headers Apple answers
- * ec=-80009 "MID is invalid" (fairplay-18: AKAuthenticationError -7018). AppleAuthStore's
- * rw_align_aa_token_exchange_req does the same for its token-exchange requests.
+ * GSA requests describe the iPhone instead; without aligning the identity headers Apple answers
+ * ec=-80009 "MID is invalid" (fairplay-18/19: AKAuthenticationError -7018). This is the same problem
+ * OneiOS documents ("akd adds the password but describes this iPhone, so the server gets two machines
+ * in one request") and the fix follows OneiOSGsaIdentity.mm and AppleAuthStore's
+ * rw_apply_gsa_identity_to_mreq: align the device-description fields on the sign-in hosts only
+ * (gsa.apple.com, gsas.apple.com, idmsa.apple.com), wherever AuthKit writes them. The MD/MD-M/RINFO
+ * values are not set here: they come from the anisette hooks below (AKAnisetteData), and this code
+ * must not call AnisetteProvider::shared().headers() because AuthKit invokes it while our own
+ * provisioning HTTP requests are being built.
  */
-static void
-align_auth_request(id request)
+static bool
+signin_host(NSString *host)
 {
-	if (request == nil || ![request respondsToSelector:@selector(URL)] ||
-	    ![request respondsToSelector:@selector(setValue:forHTTPHeaderField:)]) {
+	NSString *h = host.lowercaseString;
+	return [h isEqualToString:@"gsa.apple.com"] || [h isEqualToString:@"gsas.apple.com"] ||
+	       [h isEqualToString:@"idmsa.apple.com"];
+}
+
+static void (*original_set_value)(id, SEL, id, id);
+
+static void
+set_request_header(id request, id value, NSString *field)
+{
+	SEL sel = sel_registerName("setValue:forHTTPHeaderField:");
+	if (original_set_value != NULL) {
+		original_set_value(request, sel, value, field);
+	} else {
+		((void (*)(id, SEL, id, id))objc_msgSend)(request, sel, value, field);
+	}
+}
+
+static void
+align_auth_request(id request, const char *hook)
+{
+	if (request == nil || ![request isKindOfClass:[NSMutableURLRequest class]]) {
 		return;
 	}
-	id urlObj = [request performSelector:@selector(URL)];
-	if (![urlObj isKindOfClass:[NSURL class]]) {
+	NSMutableURLRequest *mrequest = (NSMutableURLRequest *)request;
+	NSURL *url = mrequest.URL;
+	if (url == nil || !signin_host(url.host ?: @"")) {
 		return;
 	}
-	NSURL *url = urlObj;
 	NSString *host = url.host ?: @"";
 	NSString *path = url.path ?: @"";
-	if (![host hasSuffix:@"apple.com"]) {
-		return;
-	}
-	id oldDevice = nil;
-	if ([request respondsToSelector:@selector(valueForHTTPHeaderField:)]) {
-		oldDevice = [request performSelector:@selector(valueForHTTPHeaderField:) withObject:@"X-Mme-Device-Id"];
-	}
+	id oldDevice = [mrequest valueForHTTPHeaderField:@"X-Mme-Device-Id"];
 	NSString *oldSuffix = @"(none)";
 	if ([oldDevice isKindOfClass:[NSString class]] && [(NSString *)oldDevice length] >= 4) {
 		oldSuffix = [(NSString *)oldDevice substringFromIndex:[(NSString *)oldDevice length] - 4];
 	}
-	void (*setHeader)(id, SEL, id, id) = (void (*)(id, SEL, id, id))objc_msgSend;
-	SEL setSel = sel_registerName("setValue:forHTTPHeaderField:");
-	setHeader(request, setSel, persistent_device_id(), @"X-Mme-Device-Id");
-	setHeader(request, setSel, local_user_hash(), @"X-Apple-I-MD-LU");
-	setHeader(request, setSel, @(kClientInfo), @"X-MMe-Client-Info");
-	setHeader(request, setSel, @(kSerialNumber), @"X-Apple-I-SRL-NO");
-	setHeader(request, setSel, @"akd/1.0", @"User-Agent");
-	setHeader(request, setSel, @"akd", @"X-Apple-Client-App-Name");
-	say("auth request %s%s: aligned device identity (was ...%s) to the provisioning identity",
-	    host.UTF8String, path.UTF8String, oldSuffix.UTF8String);
+	set_request_header(mrequest, persistent_device_id(), @"X-Mme-Device-Id");
+	set_request_header(mrequest, local_user_hash(), @"X-Apple-I-MD-LU");
+	set_request_header(mrequest, @(kClientInfo), @"X-MMe-Client-Info");
+	set_request_header(mrequest, @(kSerialNumber), @"X-Apple-I-SRL-NO");
+	set_request_header(mrequest, @"akd/1.0", @"User-Agent");
+	set_request_header(mrequest, @"akd", @"X-Apple-Client-App-Name");
+	set_request_header(mrequest, persistent_device_id(), @"X-Apple-I-Provisioning-Device-Id");
+	static int logged = 0;
+	if (logged++ < 40) {
+		say("%s: auth request %s%s: aligned (was ...%s) to the provisioning identity", hook, host.UTF8String,
+		    path.UTF8String, oldSuffix.UTF8String);
+	}
 }
+
+/* AuthKit writes the device-description headers through NSMutableURLRequest (AuthKit) category methods
+ * (ak_addClientInfoHeader, ak_addDeviceUDIDHeader, ak_addLocalUserUUIDHashHeader, ...), some of them
+ * after anisetteDataForURLRequest: has already been answered. Wrapping the raw setter makes the last
+ * write win on sign-in hosts whatever order those methods run in; the category wrappers below log once
+ * per add method. Everything else (App Store/AMS catalog, store fronts, setup) is left untouched. */
+static void
+our_set_value(id self, SEL cmd, id value, NSString *field)
+{
+	if (original_set_value != NULL) {
+		original_set_value(self, cmd, value, field);
+	}
+	if (self == nil || ![self isKindOfClass:[NSMutableURLRequest class]] || ![field isKindOfClass:[NSString class]]) {
+		return;
+	}
+	id ours = nil;
+	if ([field isEqualToString:@"X-Mme-Device-Id"] || [field isEqualToString:@"X-Apple-I-Provisioning-Device-Id"]) {
+		ours = persistent_device_id();
+	} else if ([field isEqualToString:@"X-Apple-I-MD-LU"]) {
+		ours = local_user_hash();
+	} else if ([field isEqualToString:@"X-MMe-Client-Info"]) {
+		ours = @(kClientInfo);
+	} else if ([field isEqualToString:@"X-Apple-I-SRL-NO"]) {
+		ours = @(kSerialNumber);
+	} else {
+		return;
+	}
+	NSURL *url = [(NSMutableURLRequest *)self URL];
+	if (url == nil || !signin_host(url.host ?: @"")) {
+		return;
+	}
+	if (value == nil || ![value isEqual:ours]) {
+		original_set_value(self, cmd, ours, field);
+	}
+}
+
+static void (*original_set_all_headers)(id, SEL, id);
+static void
+our_set_all_headers(id self, SEL cmd, id fields)
+{
+	if (original_set_all_headers != NULL) {
+		original_set_all_headers(self, cmd, fields);
+	}
+	align_auth_request(self, "setAllHTTPHeaderFields");
+}
+
+#define HAKIOS_AK_HEADER_ADDER(name)                                                           \
+	static void (*original_##name)(id, SEL);                                               \
+	static void our_##name(id self, SEL cmd)                                               \
+	{                                                                                      \
+		if (original_##name != NULL) {                                                 \
+			original_##name(self, cmd);                                            \
+		}                                                                              \
+		align_auth_request(self, #name);                                               \
+	}
+HAKIOS_AK_HEADER_ADDER(ak_addAnisetteHeaders)
+HAKIOS_AK_HEADER_ADDER(ak_addAttestationDataHeaders)
+HAKIOS_AK_HEADER_ADDER(ak_addClientInfoHeader)
+HAKIOS_AK_HEADER_ADDER(ak_addDeviceUDIDHeader)
+HAKIOS_AK_HEADER_ADDER(ak_addProvisioningUDIDHeader)
+HAKIOS_AK_HEADER_ADDER(ak_addDeviceSerialNumberHeader)
+HAKIOS_AK_HEADER_ADDER(ak_addLocalUserUUIDHashHeader)
+#undef HAKIOS_AK_HEADER_ADDER
+
 
 void
 our_anisette_url_async(id self, SEL cmd, id request, id completion)
 {
 	(void)self;
 	(void)cmd;
-	align_auth_request(request);
+	align_auth_request(request, "anisetteDataForURLRequest");
 	void (^block)(id, NSError *) = completion;
 
 	try {
@@ -702,7 +788,7 @@ our_anisette_url_sync(id self, SEL cmd, id request, id *error)
 {
 	(void)self;
 	(void)cmd;
-	align_auth_request(request);
+	align_auth_request(request, "anisetteDataForURLRequest");
 	try {
 		const auto headers = AnisetteProvider::shared().headers();
 		say("anisetteDataForURLRequest:error: answered in-process");
@@ -854,4 +940,29 @@ hakios_anisette_init(void)
 	           (IMP)our_ams_add_anisette) != NULL) {
 		say("[NSMutableURLRequest ams_addAnisetteHeadersForAccount:type:bag:] replaced");
 	}
+	/* The sign-in path: NSMutableURLRequest (AuthKit) adders and the raw setter, aligned to the
+	 * provisioning identity on gsa.apple.com/gsas.apple.com/idmsa.apple.com only. */
+	original_set_value =
+	    (void (*)(id, SEL, id, id))swizzle("NSMutableURLRequest", "setValue:forHTTPHeaderField:", (IMP)our_set_value);
+	if (original_set_value != NULL) {
+		say("[NSMutableURLRequest setValue:forHTTPHeaderField:] replaced (sign-in identity alignment)");
+	}
+	original_set_all_headers =
+	    (void (*)(id, SEL, id))swizzle("NSMutableURLRequest", "setAllHTTPHeaderFields:", (IMP)our_set_all_headers);
+	if (original_set_all_headers != NULL) {
+		say("[NSMutableURLRequest setAllHTTPHeaderFields:] replaced (sign-in identity alignment)");
+	}
+#define HAKIOS_INSTALL_ADDER(name)                                                         \
+	original_##name = (void (*)(id, SEL))swizzle("NSMutableURLRequest", #name, (IMP)our_##name); \
+	if (original_##name != NULL) {                                                     \
+		say("[NSMutableURLRequest " #name "] replaced (sign-in identity alignment)"); \
+	}
+	HAKIOS_INSTALL_ADDER(ak_addAnisetteHeaders)
+	HAKIOS_INSTALL_ADDER(ak_addAttestationDataHeaders)
+	HAKIOS_INSTALL_ADDER(ak_addClientInfoHeader)
+	HAKIOS_INSTALL_ADDER(ak_addDeviceUDIDHeader)
+	HAKIOS_INSTALL_ADDER(ak_addProvisioningUDIDHeader)
+	HAKIOS_INSTALL_ADDER(ak_addDeviceSerialNumberHeader)
+	HAKIOS_INSTALL_ADDER(ak_addLocalUserUUIDHashHeader)
+#undef HAKIOS_INSTALL_ADDER
 }
