@@ -165,6 +165,23 @@ demais da v24; `fastboot boot` pela RAM em janela de fastboot, leitor único per
   público e testar por HCI antes de prometer. AirDrop também depende de AWDL; ver [airdrop.md](airdrop.md).
   Créditos em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 
+## Diagnóstico de 2026-12-30: nome `(null)`, página vazia e o que a bt18 ataca
+
+Três observações do mantenedor na mesma sessão (bt13/bt17full):
+
+- **Nome `(null)` em “discoverable as”**: no boot o `mg_test` responde `DeviceName = iPhone` e
+  `UserAssignedDeviceName = iPhone`, e o `preferences.plist` semeado já tem `System/ComputerName = iPhone`; mas o
+  `bluetoothd` subiu com `Init Core Stack - {localname: iOS, ...}` (nome default do controlador) e nenhum `0x0c13`
+  (Write Local Name) apareceu no TX. Hipóteses: o daemon leu o MobileGestalt antes de o `configd` carregar as
+  preferências e guardou a resposta nula, ou o nome vem de outra chave. A **bt18** traça `0x0c13`/`0x0c14` e roda com
+  `bluetoothd` verboso (root `bt6`) — o log deve dizer de onde vem o nome.
+- **Página Bluetooth sem nenhum aparelho próximo** (ontem via): o rádio está bom — probe do boot com **53 e 93
+  relatórios BLE** nas execuções de hoje e ~1039 eventos LE Meta (0x3e) entregues ao bridge. A página usa `0x200c`
+  com **filtro de duplicados ligado** (`02 01 01`); se o controlador guarda os endereços que o probe do boot já ouviu,
+  tudo é suprimido como duplicado e a lista vem vazia. A **bt18** passa a **limpar esse filtro** (log
+  `duplicate filter cleared`) e a logar o **subevent LE** (`LE subevent %#x`) — A/B na próxima rodada.
+- O **teste manual do Mac** não viu o troika no AirDrop — coerente com a sessão de AirDrop: nenhum comando de
+  advertising foi emitido (ver [airdrop.md](airdrop.md)).
 ## Próximos passos
 
 **bt7 testada no aparelho em 2026-12-30:** o init HCI completou (`Read Local Supported Commands: LE bits set`;

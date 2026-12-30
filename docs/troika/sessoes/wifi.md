@@ -118,6 +118,16 @@ diagnóstico no serial; host: 6 + 3 + 5 cenários PASS. **Testada no aparelho em
 serviço semeado e o IP foi publicado nele, com DNS/HTTP 200 e `return` sem panic (ver
 [o teste](../WIFI-BT.md#décimo-segundo-teste-v29-no-aparelho-2026-12-30)); falta a captura dos Ajustes.
 
+## Bloqueio: abrir a página de Wi-Fi congela a navegação (2026-12-30)
+
+Nas duas execuções que tocaram na linha **Wi-Fi** dos Ajustes (bt17full, imagens bt17, 14:48 e 15:05), a página abriu
+e a UI parou de navegar: `button home` e os toques seguintes eram aceitos pelo console (`usb: touch: the tap done`)
+mas nada mudava na tela (capturas idênticas, só o relógio do status bar avançava); na segunda execução os toques
+caíram na lista congelada e um deles (250,794) abriu o **diálogo de senha de uma rede**. Efeito colateral: sem
+navegação não houve captura dos **detalhes de Wi-Fi** (IP/máscara/roteador/`Configure Proxy`) nem da **página de
+Bluetooth** — ambos seguem **pendentes**. O rádio não está travado (probe do boot com 53–93 relatórios BLE;
+`apple80211: get 11 (SCAN_RESULT) 131 vezes` respondidas), então a causa provável é o `Preferences`/`wifid` esperando
+algo ao abrir a página (caminho de scan). Pendente de investigação na próxima rodada.
 ## Roteiro para o teste da v29 (imagem atual)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`; um
