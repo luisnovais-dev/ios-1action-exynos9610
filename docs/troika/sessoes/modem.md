@@ -22,15 +22,18 @@ zerados: o ABL não liga o CP nem escreve `AP2CP_CFG`. A etapa 1b (`troika_pm=6`
 A etapa 2 (`troika_pm=9`) copiou BOOT/MAIN/VSS de `modem_b` (CRC conferindo), zerou NV, ligou o domínio do CP
 (`RESET_SEQUENCER_STATUS=5`) e o check seguro modo 0 devolveu **0 (aceito)**; o CP não foi iniciado.
 A etapa 3 (`troika_pm=10`) repetiu a carga, escreveu `AP2CP_CFG=1` e viu o CP em `status=1`, mas sem
-`PHONE_START` em 15 s. O estado do AP foi ajustado; o `BOOT` desmontado mostrou que `0xBDBD` no mapa IPC é o
-modo download (o certo é magic 0 para saltar ao MAIN); o código já está corrigido, falta retestar.
+`PHONE_START` em 15 s. O estado do AP foi ajustado; o `cp3d` leu o log do `BOOT` (`S337AP_EVT0 ... Mode=0 ...
+Unknown`): com o mapa zerado o bootloader não salta ao MAIN porque `*(0x82001004) != 0`. A desmontagem mostrou
+o protocolo de download: com magic `0xBDBD` o `BOOT` lê quadros `0xABCD` da fila crua e o estágio 4 (`0xA400`)
+faz o salto para `0x40010000`. O nível `troika_pm=11` (magic `0xBDBD` + quadro `0xA400`) está compilado e a
+imagem `xnu-troika-pm11.img` montada, **ainda sem teste no aparelho**.
 
 ## Próximos passos
 
 1. **Teste 2a**: o caminho de leitura do TOC pelo UFS foi exercitado na etapa 2 (TOC lido de `modem_b`, UFS
    read-only, `ufs_native_ref_fnv` com `0x`); o `troika_pm=7` isolado não rodou.
-2. **Etapa 3**: retestar `troika_pm=10` com o mailbox/estado do AP inicializado; se o `PHONE_START` (`0xC8`)
-   vier, o driver já responde `INIT_END` (`0xC2`). Depois o link legado. Ver [MODEM.md](../MODEM.md).
+2. **Etapa 3**: testar `troika_pm=11` (magic `0xBDBD` + quadro `0xA400` na fila crua); se o `PHONE_START`
+   (`0xC8`) vier, o driver já responde `INIT_END` (`0xC2`). Depois o link legado. Ver [MODEM.md](../MODEM.md).
 3. **Link**: depois da carga, implementar em XNU o link legado do GPL do troika (mapa de 4 MB, filas FMT/RAW, quadros
    EXYNOS de 12 bytes, canais do DTS) e adaptar do `shannon` do S9 só o molde de estágios/SMC/PMU do 9610,
    `modem_a`/`modem_b`, TOC com `NV_NORM`/`NV_PROT` e CRC com cauda, e boot sem UEFI.

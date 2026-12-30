@@ -22,6 +22,8 @@
  *              world (SMC 0x82000700, mode 0) to check BOOT+MAIN; the CP is NOT started (no AP2CP_CFG).
  * troika_pm=10 stage 2, then starts the CP: writes 1 to AP2CP_CFG, waits for the CP's PHONE_START (0xC8 in the
  *              mailbox's word 1), initialises the 4 MB IPC map (magic 0xAA/access 1) and replies INIT_END (0xC2).
+ * troika_pm=11 stage 2, then starts the CP with magic 0xBDBD in the IPC map (the BOOT's download mode) and sends
+ *              one raw-queue frame with command 0xA400 (stage 4), which makes the BOOT jump to MAIN.
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
@@ -375,11 +377,49 @@ cp_boot_log(vm_offset_t mem)
 	say("cp: stage 3: BOOT log count %#x\n", n);
 }
 
+/* 16-byte single frame in the AP->CP raw TX ring, then advance its head. The BOOT in download mode (magic
+ * 0xBDBD) polls this ring: EXYNOS header (sync 0xABCD, seq, frag 0xC000 single, len 16, ch 241 boot) and a 4-byte
+ * payload: command 0xA400 (stage 4) and arg 0. Its stage 4 case calls 0x30c(0x40010000), the jump into MAIN. */
 static void
-cp_start(vm_offset_t mem)
+cp_send_boot_frame(vm_offset_t mem)
+{
+	volatile uint32_t *map = (volatile uint32_t *)(mem + 0x8000000);
+	volatile uint8_t *tx = (volatile uint8_t *)(mem + 0x8000000 + 0x3000);
+	uint32_t head = map[6];	/* raw_tx_head at map+0x18 */
+	uint32_t tail = map[7];	/* raw_tx_tail at map+0x1c */
+	uint32_t off = head;
+
+	if (head + 16 > 0x1fd000)
+		off = 0;
+	tx[off + 0] = 0xcd;
+	tx[off + 1] = 0xab;	/* sync */
+	tx[off + 2] = 0x01;
+	tx[off + 3] = 0x00;	/* frame_seq */
+	tx[off + 4] = 0x00;
+	tx[off + 5] = 0xc0;	/* frag config: single */
+	tx[off + 6] = 0x10;
+	tx[off + 7] = 0x00;	/* len: 16 */
+	tx[off + 8] = 0xf1;	/* ch 241 (boot) */
+	tx[off + 9] = 0x01;	/* ch_seq */
+	tx[off + 10] = 0;
+	tx[off + 11] = 0;
+	tx[off + 12] = 0x00;
+	tx[off + 13] = 0xa4;	/* payload cmd 0xA400 */
+	tx[off + 14] = 0;
+	tx[off + 15] = 0;	/* arg */
+	__asm__ volatile ("dsb sy" ::: "memory");
+	map[6] = off + 16;
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("cp: stage 3: dl: raw TX frame at %#x (head %#x tail %#x -> head %#x): cmd 0xA400\n", off, head, tail,
+	    off + 16);
+}
+
+static void
+cp_start(vm_offset_t mem, uint32_t level)
 {
 	vm_offset_t mbox = ml_io_map(0x11920000ULL, 0x1000);
 	vm_offset_t cfg = ml_io_map(0x14000000ULL, 0x1000);
+	uint32_t magic = level >= 11 ? 0xbdbd : 0;
 	uint32_t state, msg, pending;
 
 	if (mbox == 0 || cfg == 0) {
@@ -394,14 +434,17 @@ cp_start(vm_offset_t mem)
 	CP_RD(mbox, 0x88) = 1u << 1 | 1u << 5 | 1u << 14 | 1u << 27;
 	__asm__ volatile ("dsb sy" ::: "memory");
 	say("cp: stage 3: mailbox cleared; AP state word %#x\n", CP_RD(mbox, 0x88));
-	/* Zero the 4 MB IPC map before starting the CP, but leave magic 0: the BOOT disassembly checks
-	 * *(u32 *)0x48000000 (CP view; 0xF8000000 here) against 0xBDBD; with 0xBDBD it stays in download mode, with
-	 * anything else it jumps to MAIN at 0x40010000. PHONE_START then makes us set 0xAA/access 1. */
+	/* Zero the 4 MB IPC map before starting the CP. The BOOT disassembly checks *(u32 *)0x48000000 (CP view;
+	 * 0xF8000000 here) against 0xBDBD: with 0xBDBD it stays in download mode waiting for our raw-queue frames;
+	 * with 0 it jumps to MAIN only if *(0x82001004)==0 (on this phone it is not, and the BOOT prints "Unknown"
+	 * and stops). Level 11 sets 0xBDBD and sends the stage-4 frame. PHONE_START then makes us set 0xAA/access 1. */
 	for (uint32_t k = 0; k < (0x400000 / 4); k++)
 		*(volatile uint32_t *)(mem + 0x8000000 + 4 * k) = 0;
+	if (magic != 0)
+		*(volatile uint32_t *)(mem + 0x8000000) = magic;
 	__asm__ volatile ("dsb sy" ::: "memory");
-	say("cp: stage 3: IPC map cleared, magic %#x (not 0xBDBD: boot MAIN)\n",
-	    *(volatile uint32_t *)(mem + 0x8000000));
+	say("cp: stage 3: IPC map cleared, magic %#x (%s)\n", *(volatile uint32_t *)(mem + 0x8000000),
+	    magic == 0xbdbd ? "download mode + stage-4 frame" : "magic 0: boot MAIN only if r4==0");
 	say("cp: stage 3: AP2CP_CFG before %#x; writing 1\n", CP_RD(cfg, 0));
 	CP_RD(cfg, 0) = 1;
 	__asm__ volatile ("dsb sy" ::: "memory");
@@ -417,6 +460,10 @@ cp_start(vm_offset_t mem)
 	if ((state >> 1 & 0xf) == 0) {
 		say("cp: stage 3: the CP did not report a state in 3 s; not started\n");
 		return;
+	}
+	if (level >= 11) {
+		IOSleep(200);
+		cp_send_boot_frame(mem);
 	}
 	for (uint32_t i = 0; i < 15000; i++) {
 		msg = CP_RD(mbox, 0x84);
@@ -559,7 +606,7 @@ cp_stage2_thread(void *arg, __unused wait_result_t wr)
 	if (ans == 0) {
 		say("cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)\n");
 		if (level >= 10)
-			cp_start(mem);
+			cp_start(mem, level);
 	} else {
 		say("cp: stage 2 FAILED: secure world refused; CP not started\n");
 	}
@@ -816,15 +863,15 @@ hakios_troika_pm_start(void)
 		say("cp: stage 1c done: read only; no writes, no SMC, no AP2CP_CFG\n");
 		return;
 	}
-	if (level == 9 || level == 10) {
+	if (level == 9 || level == 10 || level == 11) {
 		thread_t thread;
 
 		say("cp: stage %s (load, power, secure check%s) starts after UFS init\n",
-		    level == 10 ? "3" : "2", level == 10 ? ", start the CP" : "; CP not started");
+		    level >= 10 ? "3" : "2", level >= 10 ? ", start the CP" : "; CP not started");
 		if (kernel_thread_start(cp_stage2_thread, (void *)(uintptr_t)level, &thread) == KERN_SUCCESS)
 			thread_deallocate(thread);
 		else
-			say("cp: stage %s: could not start the thread\n", level == 10 ? "3" : "2");
+			say("cp: stage %s: could not start the thread\n", level >= 10 ? "3" : "2");
 		return;
 	}
 	say("troika_pm: level %u (%s)\n", level, level == 4 ? "fvp attach; no rate or voltage set" : "reads only");
