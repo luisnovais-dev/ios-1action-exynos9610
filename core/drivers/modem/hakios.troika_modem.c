@@ -119,6 +119,7 @@ static int troika_uicc = 1;      /* troika_modem_uicc: ActivationStatus of SET_U
 static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type (9 = LTE/GSM/WCDMA auto, 4 = LTE only) */
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once registered (test path) */
+static bool troika_time;         /* troika_modem_time=1: send SET_AP_SYSTEM_TIME before radio ON (test switch) */
 static bool sms_sent;
 
 static inline uint16_t
@@ -1183,8 +1184,12 @@ sit_start(void)
 			sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x\n", cause);
 	}
 
-	/* 4. radio ON again, now that the SIM, the clock and the settings are ready */
-	sit_send_time();
+	/* 4. radio ON again, now that the SIM and the settings are ready.  SET_AP_SYSTEM_TIME is a test switch:
+	 * with it the CP answered RCM_E_UNDEFINED_CMD (0x16) and, in the modem26 runs (UICC 1 and skip), the
+	 * radio never camped (CS 0, RAT 0); the modem16 run without it camped normally.  Default off until a run
+	 * with and without it decides. */
+	if (troika_time)
+		sit_send_time();
 	memset(d, 0, 6);
 	d[0] = 2;               /* ON */
 	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
@@ -1451,6 +1456,12 @@ hakios_troika_modem_init(void)
 			troika_rat = uicc > 53 ? 53 : (int)uicc;
 		(void)PE_parse_boot_argn("troika_modem_plmn", troika_plmn, sizeof(troika_plmn));
 		(void)PE_parse_boot_arg_str("troika_modem_sms", troika_sms_pdu, sizeof(troika_sms_pdu));
+		{
+			uint32_t t = 0;
+
+			if (PE_parse_boot_argn("troika_modem_time", &t, sizeof(t)))
+				troika_time = t != 0;
+		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
 	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat);

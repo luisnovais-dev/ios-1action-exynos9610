@@ -882,6 +882,22 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   (`d29da5a8f8e0269809e38c845657aaa8832589ee012fcb28eb001f03742fdc73`): depois do primeiro probe de dados, um
   `sit_data_poll` relê `GET_DATA_CALL_LIST` (`0x602`) a cada 4 polls, logando o payload inteiro quando o
   tamanho muda (a sessão pode ativar alguns segundos depois do `SETUP_DATA_CALL`); são as imagens na fila.
+- **Teste de isolamento (2026-12-30 07:33–07:38, feito com autorização do usuário):**
+  `modem26-raw` (UICC 1) e `modem26-raw-u2` (skip) **não acamparam**: CS 0, PS 0, RAT 0, operador `-`, sinal 0,
+  23 indicações; `SET_AP_SYSTEM_TIME` respondeu **cause 0x16 (`RCM_E_UNDEFINED_CMD`)** e `appState` ficou 5
+  (READY) depois do `SET_UICC(1)`/skip. `modem27-raw-u1` (`b7ea64ed…`, UICC 1 **sem** `SET_AP_SYSTEM_TIME`)
+  também não acampou (CS 0/RAT 0): o tempo não é o culpado. `modem27-raw-u0` (`5ecb78bb…`, UICC 0 sem tempo)
+  **acampou**: CS 3 (cause 0), PS 0, RAT 3 (radio 5), LAC `0x75e1`, cell `0xab76ac`, Claro 72405, −85 dBm
+  4 barras, `appState` 1 (detected) em 8 leituras pós-assinatura, 87 frames/0 ruins, 30 indicações, 78 IRQ.
+  `modem28-raw` (`91d2c524…`, UICC 0 **com** `SET_AP_SYSTEM_TIME`): `SET_AP_SYSTEM_TIME ... cause 0x16`,
+  acampou igual (CS 3, RAT 3, Claro 72405, −85 dBm 4 barras, 88 frames/0 ruins/30 indicações/79 IRQ) — o
+  `SET_AP_SYSTEM_TIME` não muda o camp. **Conclusão:** `ActivationStatus=1` (ACTIVATE) **desliga o camp**
+  (CS 0/RAT 0), `ActivationStatus=0` (DEACTIVATE) é o único que mantém o rádio acampando (CS 3/PS 0,
+  `REG_DENIED` causa 0); o CP não está tratando o SIM como inválido por causa do valor 0 — o `appState` 1 é
+  consequência, não causa. Logs: [modem26raw](logs/2026-12-30-modem26raw-console.log),
+  [u2](logs/2026-12-30-modem26rawu2-console.log), [u1](logs/2026-12-30-modem27rawu1-console.log),
+  [u0](logs/2026-12-30-modem27rawu0-console.log), [m28](logs/2026-12-30-modem28raw-console.log). O
+  `SET_AP_SYSTEM_TIME` virou o switch `troika_modem_time=1` (padrão **off**).
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
@@ -909,8 +925,13 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
 `SET_UICC_SUBSCRIPTION`, mas o byte enviado era **0 (DEACTIVATE)** em vez de **1 (ACTIVATE)** — e por isso
 responde CS 3 (`REG_DENIED`, reject cause 0) / PS 0. Hipóteses a
 testar, em ordem:
-0. **`modem21-raw` com `ActivationStatus=1` (ACTIVATE)** no fluxo novo (READY → activate → config → rádio ON):
-   deve manter `appState 5` e, se o diagnóstico estiver certo, acampar na operadora certa e registrar.
+0. **`ActivationStatus` (testado em 07:33–07:38):** 1 (ACTIVATE) **não acampa** (CS 0/RAT 0); 0 (DEACTIVATE)
+   acampa (CS 3/PS 0, `REG_DENIED` causa 0). O valor 0 não é a causa do “SIM inválido”. O default do driver
+   voltou a **0** (`troika_modem_uicc=0`); 1 e 2 ficam como diagnóstico. **O caminho agora é o RAW/CPLOG**
+   (canal 0x51): nos testes `modem26`–`modem28` o RAW RX recebeu só 3 quadros (fora do canais PDP/CPLOG) e
+   **nenhum CPLOG** — o CP só manda CPLOG quando algo o pede (o `dmd` do Android abre `/dev/umts_dm0` e escreve
+   os comandos de sessão SDM; ver `docs/troika/MODEM.md` e `/tmp/dmd`). Próximo passo: replicar o `start` do SDM
+   no canal RAW 0x51 (ou achar outro caminho de log do CP) para ler `IMEI Certi OK/fail` e `start type`.
 1. **CPLOG (canal 81)**: ler no log do CP `[SIT_0_NET] IMEI Certi OK/fail, start type %d`, `StartFullService`,
    `SIM Invalid`, `SIM READY` etc. — é o que deve dizer se o CP considera o certificado de IMEI inválido, o SIM
    inválido, ou se o *start type* virou emergência/limitado.
