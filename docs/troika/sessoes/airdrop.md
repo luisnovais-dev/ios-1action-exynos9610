@@ -144,7 +144,9 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   `CBMsgIdStartAdvertising`, `0x2037`/`0x2039`, `legacy adv` nem outro advertising no log**; os únicos
   `StopAdvertising` foram de `bluetoothd-peripheral-177-13/14` antes do toque. Como o kernel da bt13 era o antigo, o
   rastreio `HCI air` não estava ativo; a bt14 (kernel recompilado + `wifip2pd` verboso) é o próximo teste. O
-  `wifianalyticsd` apareceu como `failed lookup` 3 vezes (não deve impedir o LE, mas fica anotado).
+  `wifianalyticsd` apareceu como `failed lookup` 3 vezes (não deve impedir o LE, mas fica anotado). Como reserva, a bt15 (`xnu-troika-wifi-bt15.img`, SHA-256
+  `5f07e5b9…`) é a bt14 com `OS_ACTIVITY_DT_MODE`/`OS_ACTIVITY_ENABLE_DYNAMIC` também no `sharingd`; local, ainda
+  não testada.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
