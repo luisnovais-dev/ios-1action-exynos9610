@@ -789,6 +789,20 @@ keys_or_dash(id dictionary)
 }
 
 static id
+dict_get_ci(id dictionary, NSString *key)
+{
+	if (![dictionary isKindOfClass:[NSDictionary class]] || key == nil) {
+		return nil;
+	}
+	for (id k in (NSDictionary *)dictionary) {
+		if ([k isKindOfClass:[NSString class]] && [(NSString *)k caseInsensitiveCompare:key] == NSOrderedSame) {
+			return [(NSDictionary *)dictionary objectForKey:k];
+		}
+	}
+	return nil;
+}
+
+static id
 our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, id companion, id team, id client, id headers)
 {
 	id effective_data = data;
@@ -809,22 +823,27 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			id cpd_in = [data isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)data objectForKey:@"cpd"] : nil;
 			say("AIASSession: SRP op=%s data-keys=[%s] cpd-keys=[%s] header-keys=[%s]", op.UTF8String,
 			    keys_or_dash(data).UTF8String, keys_or_dash(cpd_in).UTF8String, keys_or_dash(headers).UTF8String);
+			/* The SRP request's anisette data belongs to the machine akd's own daemon-side provisioning
+			 * just created (MidService start/finish); do not replace its MD/MD-M/RINFO with the anisette
+			 * data our controller hooks serve (a different ADI profile) or GSA sees two machines in one
+			 * request and answers ec=-80044. Align only the device description fields. */
 			const auto anisette = AnisetteProvider::shared().headers();
+			id h_mdm = dict_get_ci(headers, @"X-Apple-I-MD-M");
+			id c_mdm = dict_get_ci(cpd_in, @"X-Apple-I-MD-M");
+			say("AIASSession: anisette in request: header-mdm=...%s cpd-mdm=...%s header-md=%s cpd-md=%s (ours mdm=...%s)",
+			    suffix4_or_none(h_mdm).UTF8String, suffix4_or_none(c_mdm).UTF8String,
+			    dict_get_ci(headers, @"X-Apple-I-MD") != nil ? "yes" : "no",
+			    dict_get_ci(cpd_in, @"X-Apple-I-MD") != nil ? "yes" : "no",
+			    suffix4_or_none(ns(anisette.machine_id)).UTF8String);
 			NSString *ci = @(kClientInfo);
 			NSString *dev = persistent_device_id();
 			NSString *lu = local_user_hash();
-			NSString *md = ns(anisette.one_time_password);
-			NSString *mdm = ns(anisette.machine_id);
-			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)anisette.routing_info];
 			effective_client_info = ci;
 			NSMutableDictionary *mh = [headers isKindOfClass:[NSDictionary class]]
 			                              ? [headers mutableCopy]
 			                              : [NSMutableDictionary dictionary];
 			dict_set_ci(mh, @"X-MMe-Client-Info", ci);
 			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
-			dict_set_ci(mh, @"X-Apple-I-MD", md);
-			dict_set_ci(mh, @"X-Apple-I-MD-M", mdm);
-			dict_set_ci(mh, @"X-Apple-I-MD-RINFO", rinfo);
 			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
 			if (mh[@"X-Apple-I-Provisioning-Device-Id"] != nil) {
 				dict_set_ci(mh, @"X-Apple-I-Provisioning-Device-Id", dev);
@@ -839,13 +858,7 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				has_cpd = true;
 				NSMutableDictionary *mc = [(NSDictionary *)cpd mutableCopy];
 				dict_set_ci(mc, @"X-Mme-Device-Id", dev);
-				dict_set_ci(mc, @"X-Apple-I-MD", md);
-				dict_set_ci(mc, @"X-Apple-I-MD-M", mdm);
 				dict_set_ci(mc, @"X-Apple-I-MD-LU", lu);
-				dict_set_ci(mc, @"X-Apple-I-MD-RINFO",
-				            [mc[@"X-Apple-I-MD-RINFO"] isKindOfClass:[NSNumber class]]
-				                ? (id)@(anisette.routing_info)
-				                : (id)rinfo);
 				if (mc[@"X-MMe-Client-Info"] != nil) {
 					dict_set_ci(mc, @"X-MMe-Client-Info", ci);
 				}
