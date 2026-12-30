@@ -8,6 +8,17 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-29, depois do teste da v20)
 
+Na **v24** (décimo primeiro teste), o Wi-Fi conectou em **2,4 GHz e 5 GHz** e navegou nas duas: em 5 GHz o
+`msgbuf` mostrou `MLME_CONNECT_REQ ... freq 5220` e `joined (WPA2), link up`; ping 4/4, DNS e HTTP 200
+funcionaram. Os `-3903` de `maxInterfacePHYRate`/`SpatialStreams` foram a **zero**; `PHY_MODE`/`NSS` da v22
+responderam (`nSS:1`, linkMaxRate 72200 em 2,4 GHz). A página de detalhes dos Ajustes, porém, **continua** com
+`IP Address`/`Subnet Mask`/`Router` em branco e `Configure Proxy = Manual`; no fallback DHCP o UUID publicado
+(`9164…`) não era o serviço semeado das preferências (`5C10…`). A v25 publica no UUID do `Setup`/semeado —
+falta testar. O `return` da v24 panicou (`Console I/O from interrupt-disabled context`) porque o resumo
+`apple80211` estava no `loader_return`; a v25 o move para o stop normal. Log bruto em
+`troika/wifi/v24-20261229-225940/` (privado); trecho anonimizado em
+[logs/2026-12-29-wifi-v24-ios.log](../logs/2026-12-29-wifi-v24-ios.log).
+
 Na **v20** (décimo teste), o Wi-Fi **navegou**: regra BR, varredura de 35 canais (15 passivos), 14 redes, auto-join
 WPA2, DHCP, `wifi ip` com IP/máscara `255.255.255.0`/gateway, ping 4/4 ao gateway, DNS de `google.com` (12 ms) e
 `wifi tcp example.com 80 /` devolvendo **`HTTP/1.1 200 OK`** (928 bytes em 59 ms, 2 leituras), com 0 erros de saída
@@ -35,10 +46,10 @@ Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.i
 
 ## Próximos passos
 
-O que falta: conferir na tela dos Ajustes da v20 o IP/máscara/roteador e o `Configure Proxy` (a página não foi
-capturada; o `Setup` completo e o `wifi tcp` já funcionaram), testar associação em 5 GHz, WPA3/PMF, 802.1X,
-VHT/40/80 MHz, economia de energia e um teste de longa duração. Capturar o `msgbuf` da v20 para as linhas `printf` de
-`apple80211` (não foi rodado nesta execução). **Antes, ler** o
+O que falta: testar a v25 nos Ajustes (IP/máscara/roteador/proxy) e no `return` (resumo `apple80211` seguro);
+WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia e teste de longa duração. A lista de redes de 5 GHz só
+apareceu depois de desligar/religar o Wi-Fi (o último scan do `wifid` foi de 1 canal); investigar se vale forçar
+varredura completa ao abrir os Ajustes. **Antes, ler** o
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.
 
@@ -65,13 +76,20 @@ passa a preferir o DNS do `PrimaryService` do configd ao nosso `sid` quando são
 DNS antigo nosso depois de renew); harness de host com três cenários PASS. Kernel da v23. Só compila; falta testar
 no aparelho. Detalhes em [WIFI-BT.md](../WIFI-BT.md#v24-depois-da-v23-só-compila).
 
+Preparada a **v25** (`xnu-troika-wifi-v25.img`, SHA-256 `fffa9d7a…`, `root-wifi-v11.apfs`): tira o resumo
+`apple80211` do `loader_return` (causava panic no `return`) e o põe no stop normal (`hakios_wifi_stop`); no
+fallback DHCP publica no UUID do `Setup:`/`5C10…` em vez do UUID do IPConfiguration, para os Ajustes lerem o
+serviço certo. Só compila; falta testar no aparelho. Detalhes em
+[WIFI-BT.md](../WIFI-BT.md#v25-depois-da-v24-só-compila).
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
 2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar
    `fastboot boot imagens-troika/xnu-troika-wifi-v20.img` (RAM; nunca `flash`).
-3. Depois do iOS subir: acordar/desbloquear, abrir Ajustes pelo **segundo ícone ao lado do discador** (dica do
-   usuário) e entrar em Wi-Fi; tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
+3. Depois do iOS subir: acordar/desbloquear; abrir Ajustes pela pasta **Utilities** da página 2 (o segundo ícone do
+   dock abriu o System Check neste teste) e entrar em Wi-Fi; tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
+   Para aparecer a rede de 5 GHz, desligar/religar o Wi-Fi na própria página (força varredura completa).
 4. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as saídas.
 5. Mandar `msgbuf` (despeja o buffer de `printf`/`IOLog` do kernel, com as linhas de `apple80211`, sem encerrar) e
    repetir depois de tentar navegar; guardar o trecho. `wifi stat` mostra os contadores `SCSC c… q… ns… cfm… sl…`.
@@ -81,7 +99,7 @@ no aparelho. Detalhes em [WIFI-BT.md](../WIFI-BT.md#v24-depois-da-v23-só-compil
    comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`. Na v21, usar uma rede com **DNS diferente do gateway** e
    conferir que o DNS publicado em `State`/`Setup` é o do DHCP (fallback pelo `PrimaryService`), não o gateway.
 8. Antes do `return`, capturar `msgbuf`; no encerramento, guardar o resumo `apple80211: in this run: ...` (mostra
-   quais pedidos foram recusados, inclusive os `-3903` de `maxInterfacePHYRate`/`SpatialStreams`).
+   quais pedidos foram recusados; a partir da v25 ele sai no stop normal, sem o panic do v24).
 
 ## Atenção
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.

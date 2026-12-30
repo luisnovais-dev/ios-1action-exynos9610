@@ -383,7 +383,7 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v23.img` (SHA-256 `be6993bf…`), com o mesmo
   `root-wifi-v9.apfs` e o restante igual à v22. Só compila; falta testar no aparelho.
 
-### v24 (depois da v23; só compila)
+### v24 (depois da v23; testada no aparelho — ver o décimo primeiro teste)
 
 - **DNS do `PrimaryService` tem prioridade**: no `wifi_publish`, quando o `PrimaryService` do configd é outro
   serviço, o DNS dele é tentado antes do nosso `sid` (que pode guardar um valor antigo depois de um renew do
@@ -391,7 +391,22 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   `PrimaryService`; sem DNS nenhum → gateway; ambos com DNS → vence o do `PrimaryService`. Continua com 12 chaves,
   `ServiceOrder` preservado, sem `Proxies`.
 - Imagem local `xnu-troika-wifi-v24.img` (SHA-256 `f4d48eca…`), com `root-wifi-v10.apfs` (novo `net_test`) e o
-  kernel da v23 (resumo no retorno + `PHY_MODE`/`NSS`). Só compila; falta testar no aparelho.
+  kernel da v23 (resumo no retorno + `PHY_MODE`/`NSS`). Testada no aparelho (décimo primeiro teste).
+
+### v25 (depois da v24; só compila)
+
+- **Resumo `apple80211` fora do `loader_return`:** na v24 o `return` panicou em
+  `Console I/O from interrupt-disabled context @serial_console.c:168`, porque o resumo chamado no
+  `loader_return()` usa `printf` com as interrupções já desligadas. Agora a chamada saiu do `loader_return` e foi
+  para o stub de `hakios_wifi_stop()` — o stop normal (`return`/timer, em thread, antes do loader_return) —, e o
+  caminho de panic (`hakios_wifi_quiesce`) fica sem o resumo. O stub para builds sem `WIFI_STA` continua.
+- **Fallback DHCP publica no serviço semeado:** na v24, sem serviço do `configd`, o `dhcp("en0")` devolveu um UUID
+  do IPConfiguration (`9164…`) e o `wifi_publish` publicou nele; as preferências/Ajustes apontam para o serviço
+  semeado (`5C10…`), que ficou sem IPv4/State — daí IP/máscara/roteador em branco e proxy "Manual". Na v25 o
+  fallback publica no UUID do `Setup:/Network/Service/*/Interface` de `en0` se existir, senão no UUID semeado
+  (`5C10…`), compartilhado com `wifi_service()`.
+- Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v25.img` (SHA-256 `fffa9d7a…`), com
+  `root-wifi-v11.apfs` (novo `net_test`) e os mesmos boot-args da v24. Só compila; falta testar no aparelho.
 
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
@@ -422,6 +437,36 @@ Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anon
   fica pendente, embora o `Setup` completo e o `net_test` indiquem que agora há serviço com IPv4 para a tela mostrar.
 - Não foi rodado `msgbuf` nesta execução; `wifi tcp`/`wifi dns` já provam o caminho de dados.
 
+## Décimo primeiro teste: v24 no aparelho (2026-12-29)
+
+Imagem `xnu-troika-wifi-v24.img` (SHA-256 `f4d48eca…`), `fastboot boot` pela RAM, slot `b`; nada gravado.
+Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anonimizado em
+[logs/2026-12-29-wifi-v24-ios.log](logs/2026-12-29-wifi-v24-ios.log).
+
+**Visto no aparelho:**
+
+- **2,4 GHz e internet:** `joined (WPA2), link up`, DHCP, `wifi ip` com IP/máscara/gateway; ping 4/4 (4,6–16,8 ms),
+  DNS de `google.com` em 9 ms, `wifi tcp example.com 80 /` com `HTTP/1.1 200 OK` (928 bytes em 67 ms), TCP do
+  teste sem retransmissões; interface com 0 erros.
+- **`-3903` zerado:** o log tem **0 ocorrências** de `-3903`; `State:/Network/Interface/en0/AirPort` passou a ter
+  `PHY_MODE = { PHYMODE_ACTIVE = 16; PHYMODE_SUPPORTED = 30; }` e o `wifid` registrou
+  `linkMaxRate for nSS:1 bw:20 phy:11n : 72200` (antes `nSS:0`, 0). As respostas `PHY_MODE`/`NSS` da v22
+  funcionaram.
+- **5 GHz:** depois de desligar/religar o Wi‑Fi nos Ajustes (varredura completa), a lista mostrou as redes de 5 GHz e
+  o aparelho conectou numa rede em **5 GHz**; o `msgbuf` mostrou `MLME_CONNECT_REQ ... freq 5220` e
+  `joined (WPA2), link up`; o `wifid` registrou a rede de 5 GHz como atual e `linkMaxRate ... phy:11ac : 86700`.
+  Ping 4/4, DNS e HTTP 200 funcionaram nessa conexão. **Ressalva:** a lista de Ajustes só mostrou as redes de 5 GHz
+  após religar o Wi‑Fi; antes, o último scan do `wifid` foi de 1 canal e substituiu a lista por 4 redes de 2,4 GHz.
+- **Ajustes ainda em branco:** na página de detalhes da rede, `IP Address`, `Subnet Mask` e `Router` continuaram
+  em branco, `Configure IP` sem valor e `Configure Proxy = Manual`; `Private Wi‑Fi Address` ligado,
+  `Configure DNS = Automatic`. O `net_test` publicou `State` (20 chaves) e `Setup` (7 chaves) completos e com o
+  mesmo UUID (`9164…`), mas esse UUID veio do `dhcp("en0")`/IPConfiguration; as preferências têm o serviço semeado
+  (`5C10…`). A v25 publica no serviço do `Setup`/semeado para alinhar com os Ajustes.
+- **Panic no `return`:** encerrar com `return` disparou
+  `panic(cpu 0 caller ...): Console I/O from interrupt-disabled context @serial_console.c:168` — o resumo
+  `apple80211` chamado no `loader_return` faz `printf` com as interrupções desligadas. O aparelho voltou sozinho
+  ao fastboot; o resumo não chegou a ser capturado. A v25 move o resumo para o stop normal.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -429,14 +474,19 @@ Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anon
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2) | passou; v20 navegou (ping, DNS, HTTP) e publicou o `Setup` completo |
-| Ajustes do iOS | v9/v10 mostraram IP/proxy errados; o `Setup` da v20 está completo, falta conferir a tela da v20 |
+| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo |
+| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, falta testar |
 | `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` |
 
 ## Pendências
 
-- **Conferir visualmente os Ajustes da v20** (IP/máscara/roteador e `Configure Proxy`) quando o aparelho estiver livre:
-  o `Setup` está completo e o `wifi tcp` funcionou, mas a página não foi capturada nesta execução.
+- **Ajustes do Wi‑Fi:** na v24 a página de detalhes ainda mostrou IP/máscara/roteador em branco e `Configure Proxy`
+  "Manual" no caminho de fallback DHCP (UUID do IPConfiguration ≠ UUID semeado do `Setup`/preferências). A v25
+  publica no UUID do `Setup`/`5C10…`; falta testar no aparelho.
+- **Resumo `apple80211`/`return`:** na v24 o resumo no `loader_return` causou panic; a v25 o move para
+  `hakios_wifi_stop` (parada normal). Capturar o resumo no próximo teste.
+- **Lista de 5 GHz nos Ajustes:** só apareceu após desligar/religar o Wi‑Fi; o último scan do `wifid` foi de 1 canal
+  e substituiu a lista. Investigar se vale forçar varredura completa ao abrir os Ajustes.
 - **Bluetooth:** o `bt2` mostrou que `bluetoothd` como `mobile` encontra o `bluetooth`/`local-mac-address`, o
   `BlueTool` injetado roda os scripts `D22AP.*` e o H4 conecta (BlueTool pid 171, `bluetoothd` pid 169); o
   `bluetoothd` recebe `status 0xc` em `LE Set Scan Parameters` (`0x200b`) e em `0x2007` e sai com `exit(1)`,
@@ -448,9 +498,8 @@ Logs brutos e telas em `troika/wifi/v20-20261229-222526/` (privado); trecho anon
   POWERSAVE, `6` PROTMODE, `8` RATE, `18` INT_MIT, `57` MCS, `346`, `387`, `423` e `sets 422`; `51` antes de o
   país ser definido é normal. Nenhum impediu ping/DNS/TCP na v20; `386` não está nos headers públicos consultados.
   O resumo da v23 mostra o que sobrou depois de 14/353.
-- Associação em 5 GHz (a varredura já achou redes em 5220/5520 MHz; falta associar e navegar), WPA3/PMF, 802.1X,
-  VHT/40/80 MHz, economia de energia, roaming e teste de longa duração.
-- Capturar o `msgbuf` da v20 (e as linhas `apple80211`) numa próxima janela; na v20 não foi rodado.
+- WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia, roaming e teste de longa duração.
+- Capturar o resumo `apple80211` no `return` da v25 (e o `msgbuf`); na v24 o resumo não saiu por causa do panic.
 - Auto-join: visto funcionar sozinho na v9 com a rede salva do ramdisk; o gancho do `ios-hyper`
   (`components/wifi/inject_wifid.c`) para Wallet/`passd` e `AlreadyAssoc` fica como referência para um volume sem
   rede salva ou se o auto-join parar (ver [REFERENCIAS.md](REFERENCIAS.md)).
