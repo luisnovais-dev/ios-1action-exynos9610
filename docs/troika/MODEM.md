@@ -801,8 +801,17 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   rádio ON; o `SET_SIM_CARD_POWER ON` tem agora timeout de 4 s. Imagens `xnu-troika-modem15.img` =
   `6af29af3674f53280f231eed20cb38342d066abf5fc1ddf42f13adbf7a0befcc` (sem manual),
   `modem15-vivo` = `6c91465a5fd56d418340a78a2e9c030cc468c8a8a8a188d5d9ffc9ee8dce6593` (`troika_modem_plmn=vivo`)
-  e `modem15-tim` = `75d59d9441442f12862d3be27cbe5f25945ccb8d61b28c127c91afbfbb5bc172`: compiladas; o teste do
-  `modem15-vivo` foi barrado pela corrida com o wifi-bt em 02:17 (o `fastboot boot` não achou o aparelho).
+  e `modem15-tim` = `75d59d9441442f12862d3be27cbe5f25945ccb8d61b28c127c91afbfbb5bc172`. **`modem15-vivo` testado**
+  (log [modem15vivo](logs/2026-12-30-modem15vivo-console.log)): SIM power OFF/ON cause 0; SIM READY(5) →
+  `SET_UICC(0)` → appState 1; IMEI Luhn OK; IMEISV 17 dígitos/16 não-zero; `SET_NTW_MODE_MANUAL (72411, RAT 0)`
+  foi enviado com o PLMN certo, mas o CP respondeu **cause 0x2 (`GENERIC_FAILURE`)** — provavelmente porque
+  ainda estava buscando/acampando 3 s após o rádio ON. Polls: acampou em **72405 (Claro)**, LAC `0x75e1`, cell
+  `0x00abc9fa`, −87 dBm/3 barras, **CS 3/PS 0**; 76 frames/0 ruins/31 indicações/87 IRQ.
+- **`modem16` (manual depois do camp):** a seleção manual saiu do `sit_start` e passa a ser mandada **depois do
+  primeiro poll** (já acampado), com `troika_modem_plmn=vivo|tim|claro`. Imagens `modem16-vivo` =
+  `8ef37f25f22cd7291af97e3d19bf5461155c620359734c990a28a32e9a3ed5fd` e `modem16-tim` =
+  `e80cc429006973e77b6cfcebcd018bf5769625b4d2eaaae30be4313b5b31a8d3`: compiladas, **sem teste** (o wifi-bt
+  pegou o aparelho às 02:24).
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática

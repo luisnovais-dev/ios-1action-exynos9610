@@ -661,6 +661,7 @@ sit_poll(void)
 /* Bring the SIM and the network up, one step at a time, as the probe did; the waits are the probe's (the SIM power
  * and the subscription need their time before the CP answers). */
 static void sit_diag(void);
+static void sit_manual(void);
 
 static void
 sit_start(void)
@@ -859,27 +860,34 @@ sit_start(void)
 	else
 		sit_say("modem: radio power ON failed\n");
 	IOSleep(3000);
-	if (troika_plmn[0] != 0) {
-		uint8_t manual[10];
-		uint32_t n = 0;
-		const char *plmn = troika_plmn;
-
-		if (!strcmp(plmn, "vivo")) plmn = "72411";
-		else if (!strcmp(plmn, "tim")) plmn = "72402";
-		else if (!strcmp(plmn, "claro")) plmn = "72405";
-		memset(manual, 0, sizeof(manual));
-		manual[0] = 0;          /* RAT 0: as the RIL's manual selection does when no access network is given */
-		while (plmn[n] != 0 && plmn[n] != '#' && n < 5)
-			n++;
-		memcpy(manual + 4, plmn, n);
-		manual[4 + n] = '#';
-		if (sit_call(0x0705, manual, sizeof(manual), &cause, NULL, 0, NULL, 2000) == 0)
-			sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, RAT 0): cause %#x\n", plmn, cause);
-		else
-			sit_say("modem: SET_NTW_MODE_MANUAL (%.5s): no answer\n", plmn);
-		IOSleep(500);
-	}
 	sit_diag();
+}
+
+/* Manual PLMN selection, sent once the modem has camped (after the first poll): the CP answers GENERIC_FAILURE
+ * while it is still searching, as seen in modem15-vivo. RAT 0 is what the RIL passes when no access network is named. */
+static void
+sit_manual(void)
+{
+	uint8_t manual[10];
+	uint32_t n = 0;
+	const char *plmn = troika_plmn;
+	uint16_t cause = 0;
+
+	if (plmn[0] == 0)
+		return;
+	if (!strcmp(plmn, "vivo")) plmn = "72411";
+	else if (!strcmp(plmn, "tim")) plmn = "72402";
+	else if (!strcmp(plmn, "claro")) plmn = "72405";
+	memset(manual, 0, sizeof(manual));
+	manual[0] = 0;
+	while (plmn[n] != 0 && plmn[n] != '#' && n < 5)
+		n++;
+	memcpy(manual + 4, plmn, n);
+	manual[4 + n] = '#';
+	if (sit_call(0x0705, manual, sizeof(manual), &cause, NULL, 0, NULL, 2000) == 0)
+		sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, RAT 0, after camp): cause %#x\n", plmn, cause);
+	else
+		sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, after camp): no answer\n", plmn);
 }
 
 /* Read back what the CP thinks its network configuration is, so a wrong or rejected setting shows in the log. */
@@ -1045,6 +1053,10 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 			waited_ms = 0;
 			sit_poll();
 			polls++;
+			if (polls == 1) {
+				sit_manual();
+				sit_diag();
+			}
 			if (polls == 1 && !data_tried)
 				sit_data_probe();
 			if ((polls % 4) == 0)
