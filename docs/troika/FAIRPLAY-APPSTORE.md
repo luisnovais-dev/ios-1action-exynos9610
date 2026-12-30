@@ -1366,3 +1366,12 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - **fairplay-35/36**: o wrapper de captura no `AKNativeAnisetteService` mostrou que o caminho nativo falha: **depois** do `MidService/start`+`finishMachineProvisioning`, o fetch retorna **nil com `Error Domain=AKAnisetteError Code=-8008`**. É por isso que o `cpd` saía sem MD (31/33) e que os nossos hooks são necessários. Com o nosso MD injetado no SRP (`md-source=ours`), o GSA responde `-80044`.
 - **Instrumentação** (em `inject_anisette.mm`): hooks em `AIASSession requestWithURL:data:clientInfo:…`, `URLSession:dataTask:didReceiveResponse:completionHandler:`/`didReceiveData:`/`task:didCompleteWithError:` logam: operação `o`, chaves de `data`/`cpd`/headers, presença e sufixo do MD-M original vs o nosso, `URLRequest` final (headers), HTTP status + `Location`, `Status ec/em/hsc` e trecho do corpo; acumulam os chunks da resposta (o `AIASSession` não é KVC em `data`). Também: `AKNativeAnisetteService` wrapper com captura do `AKAnisetteData` e descrição do erro.
 - **Estado**: o bloqueio atual é o GSA recusar o SRP init com `ec=-80044` (conta fictícia e, na 22, a conta real). Hipóteses para a próxima rodada: atestação/BAA (`X-Apple-Baa*`, `AKAttestationSigner` — a provisão nativa `-8008` pode ser o mesmo problema), ou algum campo do `cpd`/headers que o GSA 16.5 exija (ex.: `X-MMe-Client-Info`/timezone no `cpd`).
+
+### fairplay-37 (2026-12-30 04:55): preservar o MD do AuthKit não muda o `-80044`
+
+- Com os hooks do `AKNativeAnisetteService` respondendo do nosso provedor, o AuthKit já preenche o `cpd` do SRP com
+  `X-Apple-I-MD`/`MD-M`/`RINFO` (o `RINFO` vem como `NSTaggedPointerString`, ou seja string; `MD-LU` e `X-MMe-Client-Info`
+  ficam só nos headers). O `AIASSession` passou a só acrescentar MD/MD-M/RINFO se ausentes (`dict_set_ci_if_absent`).
+- Resultado: mesmo request coerente (cpd com MD/MD-M/RINFO originais do AuthKit, `MD-LU`/`ClientInfo`/`Device-Id`/`SRL-NO`
+  alinhados) → `SRP HTTP 200`, `Response=[Status,ptxid]`, `Status ec=-80044 hsc=500` — igual à `fairplay-34`. A hipótese de
+  o GSA rejeitar o `MD-RINFO` como string foi refutada (o AuthKit já o manda assim).

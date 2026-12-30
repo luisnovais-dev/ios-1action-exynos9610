@@ -770,6 +770,21 @@ dict_set_ci(NSMutableDictionary *dict, NSString *key, id value)
 	}
 }
 
+static void
+dict_set_ci_if_absent(NSMutableDictionary *dict, NSString *key, id value)
+{
+	if (dict == nil || key == nil || value == nil) {
+		return;
+	}
+	for (id existing in [dict allKeys]) {
+		if ([existing isKindOfClass:[NSString class]] &&
+		    [(NSString *)existing caseInsensitiveCompare:key] == NSOrderedSame) {
+			return;
+		}
+	}
+	dict[key] = value;
+}
+
 /* What akd's own AKNativeAnisetteService returned (its provisioning = MidService): captured in the
  * wrapper below so the SRP request can carry the anisette data of the machine akd provisioned. */
 static NSString *captured_native_mid;
@@ -884,10 +899,12 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			const auto anisette = AnisetteProvider::shared().headers();
 			id h_mdm = dict_get_ci(headers, @"X-Apple-I-MD-M");
 			id c_mdm = dict_get_ci(cpd_in, @"X-Apple-I-MD-M");
-			say("AIASSession: anisette in request: header-mdm=...%s cpd-mdm=...%s header-md=%s cpd-md=%s (ours mdm=...%s)",
+			id c_ri = dict_get_ci(cpd_in, @"X-Apple-I-MD-RINFO");
+			say("AIASSession: anisette in request: header-mdm=...%s cpd-mdm=...%s header-md=%s cpd-md=%s cpd-rinfo-class=%s (ours mdm=...%s)",
 			    suffix4_or_none(h_mdm).UTF8String, suffix4_or_none(c_mdm).UTF8String,
 			    dict_get_ci(headers, @"X-Apple-I-MD") != nil ? "yes" : "no",
 			    dict_get_ci(cpd_in, @"X-Apple-I-MD") != nil ? "yes" : "no",
+			    c_ri != nil ? [NSStringFromClass([c_ri class]) UTF8String] : "none",
 			    suffix4_or_none(ns(anisette.machine_id)).UTF8String);
 			NSString *ci = @(kClientInfo);
 			NSString *dev = persistent_device_id();
@@ -909,9 +926,9 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			dict_set_ci(mh, @"X-MMe-Client-Info", ci);
 			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
 			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
-			dict_set_ci(mh, @"X-Apple-I-MD", md);
-			dict_set_ci(mh, @"X-Apple-I-MD-M", mdm);
-			dict_set_ci(mh, @"X-Apple-I-MD-RINFO", rinfo);
+			dict_set_ci_if_absent(mh, @"X-Apple-I-MD", md);
+			dict_set_ci_if_absent(mh, @"X-Apple-I-MD-M", mdm);
+			dict_set_ci_if_absent(mh, @"X-Apple-I-MD-RINFO", rinfo);
 			if (mh[@"X-Apple-I-Provisioning-Device-Id"] != nil) {
 				dict_set_ci(mh, @"X-Apple-I-Provisioning-Device-Id", dev);
 			}
@@ -926,9 +943,9 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				NSMutableDictionary *mc = [(NSDictionary *)cpd mutableCopy];
 				dict_set_ci(mc, @"X-Mme-Device-Id", dev);
 				dict_set_ci(mc, @"X-Apple-I-MD-LU", lu);
-				dict_set_ci(mc, @"X-Apple-I-MD", md);
-				dict_set_ci(mc, @"X-Apple-I-MD-M", mdm);
-				dict_set_ci(mc, @"X-Apple-I-MD-RINFO", rinfo);
+				dict_set_ci_if_absent(mc, @"X-Apple-I-MD", md);
+				dict_set_ci_if_absent(mc, @"X-Apple-I-MD-M", mdm);
+				dict_set_ci_if_absent(mc, @"X-Apple-I-MD-RINFO", rinfo);
 				if (mc[@"X-MMe-Client-Info"] != nil) {
 					dict_set_ci(mc, @"X-MMe-Client-Info", ci);
 				}
@@ -1253,12 +1270,17 @@ hakios_anisette_init(void)
 	           (IMP)our_provision_async) != NULL) {
 		say("[AKAnisetteProvisioningController provisionWithCompletion:] replaced");
 	}
-	original_native_fetch =
-	    (void (*)(id, SEL, BOOL, id))swizzle("AKNativeAnisetteService",
-	                                        "fetchAnisetteDataAndProvisionIfNecessary:withCompletion:",
-	                                        (IMP)our_native_fetch_async);
-	if (original_native_fetch != NULL) {
-		say("[AKNativeAnisetteService fetchAnisetteDataAndProvisionIfNecessary:withCompletion:] wrapped (capture)");
+	if (swizzle("AKNativeAnisetteService", "fetchAnisetteDataAndProvisionIfNecessary:withCompletion:",
+	           (IMP)our_fetch_async) != NULL) {
+		say("[AKNativeAnisetteService fetchAnisetteDataAndProvisionIfNecessary:withCompletion:] replaced");
+	}
+	if (swizzle("AKNativeAnisetteService", "legacyAnisetteDataForDSID:withCompletion:",
+	           (IMP)our_legacy_controller) != NULL) {
+		say("[AKNativeAnisetteService legacyAnisetteDataForDSID:withCompletion:] replaced");
+	}
+	if (swizzle("AKNativeAnisetteService", "provisionAnisetteWithCompletion:",
+	           (IMP)our_provision_async) != NULL) {
+		say("[AKNativeAnisetteService provisionAnisetteWithCompletion:] replaced");
 	}
 	if (swizzle("AKAnisetteProvisioningController", "anisetteDataWithCompletion:",
 	           (IMP)our_anisette_data_async) != NULL) {
