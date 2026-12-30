@@ -368,6 +368,19 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   de DNS) e o restante igual à v20. Só compila; falta testar no aparelho. Se os Ajustes/estatísticas mostrarem algo
   estranho, o `msgbuf` deve mostrar `apple80211: wifid gets 14/353 ... answered`.
 
+### v23 (depois da v22; só compila)
+
+- **Resumo `apple80211` no retorno**: `hakios_apple80211_summary()` só era chamado no stop do driver Qualcomm
+  (`hakios.wifi.c`); no troika o `hakios_wifi_stop` é stub e o resumo nunca saía. Agora `loader_return()` chama o
+  resumo (idempotente) e `hakios.stubs.c` tem o stub para builds sem `WIFI_STA`. O `return`/`msgbuf` do próximo
+  teste inclui `apple80211: in this run: ...` com contagens e a última recusa de cada pedido (inclusive 14/353).
+- **Patch 1001 aplicável de novo**: o `e0e5665` adicionou `loader_log_dump_msgbuf` ao `xnu/files` sem atualizar o
+  patch `1001-avf-psci-system-off.patch`, que deixava de aplicar numa árvore nova. O hunk do `loader_return.c` foi
+  regenerado contra o arquivo atual; teste em árvore temporária: os patches 1001, 1502, 1503, 1504, 1506, 1507,
+  1509, 1520 e 1525 aplicam em ordem sobre o `loader_return.c` rastreado com o resumo.
+- Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v23.img` (SHA-256 `be6993bf…`), com o mesmo
+  `root-wifi-v9.apfs` e o restante igual à v22. Só compila; falta testar no aparelho.
+
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
 Imagem `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), `fastboot boot` pela RAM, slot `b`; nada gravado.

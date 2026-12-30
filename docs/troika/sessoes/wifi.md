@@ -54,6 +54,12 @@ novo): responde `PHY_MODE` (14) e `NSS` (353) ao `wifid`, que faltavam e causava
 apresentar algo estranho nos Ajustes/estatísticas, a v21 continua como imagem de controle (só o fallback de DNS).
 Detalhes em [WIFI-BT.md](../WIFI-BT.md#v22-depois-da-v21-só-compila).
 
+Preparada a **v23** (`xnu-troika-wifi-v23.img`, SHA-256 `be6993bf…`): v22 + resumo `apple80211: in this run...`
+no `loader_return()` (antes só o driver Qualcomm o chamava; no SCSC nunca saía) + correção do patch 1001 para o
+`loader_return` voltar a aplicar numa árvore nova. Só compila; com ela o `return`/`msgbuf` do próximo teste lista os
+pedidos e a última recusa, inclusive se 14/353 foram respondidos. Detalhes em
+[WIFI-BT.md](../WIFI-BT.md#v23-depois-da-v22-só-compila).
+
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)
 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
