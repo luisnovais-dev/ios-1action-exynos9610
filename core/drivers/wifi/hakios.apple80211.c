@@ -76,6 +76,7 @@ type_name(int32_t type)
 		{ 79, "STA_STATS" }, { 80, "ROAM_THRESH" }, { 85, "IE" }, { 86, "SCAN_REQ_MULTIPLE" }, { 87, "BTCOEX_MODE" },
 		{ 90, "SCANCACHE_CLEAR" }, { 94, "VIRTUAL_IF_CREATE" }, { 95, "VIRTUAL_IF_DELETE" }, { 103, "CURRENT_NETWORK" },
 		{ 106, "RSSI_BOUNDS" }, { 107, "ROAM" }, { 207, "CHANNELS_INFO" }, { 254, "HW_SUPPORTED_CHANNELS" },
+		{ 353, "NSS" },
 	};
 
 	for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
@@ -371,6 +372,32 @@ get(struct apple80211req *request)
 			bits[has[i] / 8] |= (uint8_t)(1u << (has[i] % 8));
 		}
 		return give(request, bits, sizeof(bits));
+	}
+	case 14: {                              /* PHY modes: APPLE80211_MODE_11A 2, 11B 4, 11G 8, 11N 16 */
+		struct {
+			uint32_t version, phy_mode, active_phy_mode;
+		} answer = { .version = 1, .phy_mode = 2 | 4 | 8 | 16, .active_phy_mode = 16 };
+		struct hakios_sta_state *s = kalloc_data(sizeof(*s), Z_WAITOK | Z_ZERO);
+
+		if (s == NULL) {
+			return ENOMEM;
+		}
+		hakios_sta_state(s);
+		if (s->phase == HAKIOS_STA_JOINED) {
+			answer.active_phy_mode = elements_have(s->bss.elements, s->bss.elements_length, 45) ? 16 :
+			    s->bss.frequency >= 5000 ? 2 : 8;
+		}
+		kfree_data(s, sizeof(*s));
+		return give(request, &answer, sizeof(answer));
+	}
+	case 353: {                             /* spatial streams: SCSC S620 is 1x1; iOS asks this as req_val */
+		struct {
+			uint32_t version;
+			uint8_t nss, unused[3];
+		} answer = { .version = 1, .nss = 1 };
+
+		request->req_val = answer.nss;
+		return request->req_len >= sizeof(answer) ? give(request, &answer, sizeof(answer)) : 0;
 	}
 	case 19: {                              /* the radio's power: one radio. Until the driver is up it counts as on: it */
 		struct {                        /* is being brought up, and Darwin asks this once, early */
