@@ -48,6 +48,14 @@ for a in tmu9610=3 tmu_stop=85; do
 	case " $ARGS " in *" ${a%%=*}="*) ;; *) ARGS="$a $ARGS" ;; esac
 done
 case " $ARGS " in *" hello_wait="*) ;; *) ARGS="hello_wait=90 $ARGS" ;; esac
+# Every test image returns to fastboot (AGENTS.md): without restart_to=fastboot a restart (a panic included)
+# tries slot b, which does not start Android, and the phone bootloops into slot a. An explicit other
+# restart_to= is refused rather than silently kept, so the rule cannot be lost by copying an old command line.
+case " $ARGS " in
+*" restart_to=fastboot "*) ;;
+*" restart_to="*) echo "mkimage.sh: restart_to= must be fastboot in a test image (AGENTS.md)" >&2; exit 1 ;;
+*) ARGS="restart_to=fastboot $ARGS" ;;
+esac
 ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 $ARGS"
 # XNU keeps 1024 characters of command line (BOOT_LINE_LENGTH), after the loader's own (debug, rd, hakios_kver: about 90):
 # what does not fit is cut off without a word, and the last arguments are the ones given here
