@@ -15,6 +15,11 @@ panic. Falta testar pareamento/discoverabilidade pela UI dos Ajustes, áudio, re
 Wi-Fi. Log anonimizado em
 [../logs/2026-12-30-bluetooth-bt7-ios.log](../logs/2026-12-30-bluetooth-bt7-ios.log).
 
+A **bt8** (gancho LE do AirDrop, opt-in `bt_airdrop=1`) subiu em 2026-12-30 com o cmdline completo e o mesmo init
+HCI/scan LE, com `AirDrop LE hooks enabled`; `return` sem panic. Como o AirDrop ainda não foi ligado na UI, nenhum
+`0xfe29`/`0x2035`–`0x2039` apareceu. Log em
+[../logs/2026-12-30-bluetooth-bt8-ios.log](../logs/2026-12-30-bluetooth-bt8-ios.log).
+
 Histórico: no `bt2` (2026-12-29), `bluetoothd` e `BlueTool` conectavam no H4, mas `0x2007` e `0x200b` davam
 `status 0xc` e o `bluetoothd` saía com `exit(1)`. As bt4–bt6 foram os passos intermediários (respostas locais de
 `0x2007`/vendor OGF `0x3f`, `0x204a`, bits LE do `0x1002` e descarte de eventos `0xff`) até a bt7.

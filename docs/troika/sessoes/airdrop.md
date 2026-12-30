@@ -76,7 +76,7 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   mas o `bluetoothd` usou os comandos padrão `0x200b`/`0x200c`; não houve `0xfe29`, `0x2035`–`0x2039`, `0x2041`/`0x2042`,
   `0x200a`/`0x2009` nem `0xfe2c` no log bruto. Os comandos Apple de anúncio/escuta do AirDrop só devem aparecer depois
   de ligar o AirDrop (Ajustes/Control Center), então o teste de LE precisa desse passo na UI.
-- **Implementado offline (2026-12-30, só compila):** `hakios.scsc.c` ganhou o opt-in `bt_airdrop=1` (ou `=2` para usar
+- **Implementado e testado no boot (2026-12-30):** `hakios.scsc.c` ganhou o opt-in `bt_airdrop=1` (ou `=2` para usar
   o scan legado `0x200c`): em `bt_host_command()`, `0xfe29` é interceptado antes da resposta genérica; o scan é ligado/
   desligado pelo comando equivalente e a resposta sintética do `0xfe29` fica retida em `bt_scan_held` até
   `bt_scan_event()` ver o `Command Complete` do controlador (`0x2042` ou `0x200c`), quando entrega o evento ao
@@ -86,9 +86,11 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   aceitar o endereço. Reset, `0x0c03`, `0x203c` e `0x203d` limpam os 16 sets; sem `bt_airdrop`, a bt7 fica igual.
   Imagem local `xnu-troika-wifi-bt8.img` (SHA-256 `ab21a379…`), root `root-wifi-v8-bt3.apfs`, boot-args completos da
   bt7 (incluindo `usb_gadget=5`, `himax=1`, `restart_to=fastboot`, etc.) + `scsc=8 wifi=1 bt_airdrop=1`, `-s 36000`,
-  compilada com `make-kernel`; **não testada**. A primeira bt8 foi gerada sem os args de UI e não expôs console USB;
-  refeita com o cmdline completo da bt7. Ainda falta o cercamento de `0x2041` com o scan ligado e confirmar no MX140 se
-  `0x2042`/`0x2036`/`0x2035` respondem status 0; testar primeiro o boot da bt8 com o AirDrop desligado e depois ligado.
+  compilada com `make-kernel`. **Testada no boot em 2026-12-30 01:38:31:** hooks ativos, init HCI e scan LE com status
+  0, `return` ao fastboot sem panic; nenhum `0xfe29`/`0x2035`–`0x2039` ainda (AirDrop não ligado na UI). Log em
+  [../logs/2026-12-30-bluetooth-bt8-ios.log](../logs/2026-12-30-bluetooth-bt8-ios.log). A primeira bt8 foi gerada sem os
+  args de UI e não expôs console USB; refeita com o cmdline completo da bt7. Ainda falta o cercamento de `0x2041` com o
+  scan ligado e confirmar no MX140 se `0x2042`/`0x2036`/`0x2035` respondem status 0 depois de ligar o AirDrop na UI.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
