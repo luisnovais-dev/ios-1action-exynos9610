@@ -251,7 +251,8 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
    `CARD_CAPABILITIES` bit 32) e se ele precisa de outros jobs (`wifianalyticsd`/`wifivelocityd`); testar `sharingd` e o
    bloqueio do Wallet (`inject_wifid.c`) num volume sem rede salva.
 4. **Bluetooth LE / AirDrop:** com **Everyone for 10 Minutes** já ativado (bt13) e sem advertising observado, rodar a
-   bt16 (que acrescenta `awdl_cap=1`) e, se preciso, a bt14 de referência; ler o `HCI air` e o log do `wifip2pd`: confirmar se o `sharingd` só pede advertising
+   bt17 (`awdl_cap=1 awdl_stub=1`, com os handlers `awdl0`) e, se preciso, a bt16 (só o bit 32) e a bt14 de
+   referência; ler o `HCI air`, o log do `wifip2pd` e os `HakiosAWDL:`: confirmar se o `sharingd` só pede advertising
    depois de o `wifip2pd`/AWDL subir. Se aparecer advertising legado (`0x2005`–`0x200a`) ou estendido
    (`0x2035`–`0x2039`), analisar endereço (público/aleatório) e dados (31 bytes); validar a tradução legada e o
    encadeamento `0x2006`/`0x2008`/`0x200a` no MX140, ou confirmar que o caminho legado já anuncia sem tradução, e
