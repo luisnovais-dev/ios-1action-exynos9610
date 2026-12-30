@@ -3710,6 +3710,7 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 }
 
 static unsigned bt_card_said;
+static bool bt_cmds_said, bt_vendor_event_said;
 
 static errno_t
 scsc_bt_getopt(__unused kern_ctl_ref ref, __unused uint32_t unit, __unused void *info, int opt, void *data, size_t *len)
@@ -3770,10 +3771,31 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 			unit = bt_unit;
 			lck_mtx_unlock(&scsc_bt_lock);
 			if (n > 0 && unit != 0) {
-				/* Vendor commands and 0x2007 are answered locally in bt_host_command(). */
+				if (n >= 2 && h4[1] == 0xff) {
+					/* hyper's BT_Q_VENDOR_EVENTS: bluetoothd would take a controller's own vendor event for
+					 * Broadcom's. */
+					if (!bt_vendor_event_said) {
+						bt_vendor_event_said = true;
+						say("scsc-bt: controller vendor event 0xff not delivered\n");
+					}
+					bt_hci_pop(bt_protocol, bt_mbox, index);
+					continue;
+				}
+				/* Vendor commands, 0x2007 and 0x204a are answered locally in bt_host_command(). */
 				if (n == 70 && h4[1] == 0x0e && hip_u16(h4 + 4) == 0x1002 && h4[6] == 0) {
-					/* The local H4 layer implements these two configuration commands. */
+					/* hyper's BT_Q_LE_COMMANDS: the LE 4.0-4.2 commands bluetoothd counts on, plus the two local
+					 * erroneous-data-reporting commands answered in bt_host_command(). */
+					static const uint8_t le[4] = { 0xf7, 0xff, 0xff, 0x7f };
+
+					for (unsigned i = 0; i < 4; i++) {
+						h4[7 + 25 + i] |= le[i];
+					}
+					h4[7 + 24] |= 0x60;              /* LE Read Buffer Size, LE Read Local Supported Features */
 					h4[7 + 18] |= 0x0c;
+					if (!bt_cmds_said) {
+						bt_cmds_said = true;
+						say("scsc-bt: Read Local Supported Commands: LE bits set\n");
+					}
 				}
 				if (n == 6 && h4[1] == 0x0e && hip_u16(h4 + 4) == 0x0c03 && h4[6] == 0) {
 					lck_mtx_lock(&scsc_bt_lock);
