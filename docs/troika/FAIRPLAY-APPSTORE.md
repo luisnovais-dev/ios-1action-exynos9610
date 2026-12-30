@@ -597,18 +597,161 @@ Visto no aparelho (SHA-256 `0afe4835a58d0236bf4a226a43f90102b28dd8b0b07701cb84cd
 gancho certo (`ams_addAnisetteHeadersForAccount:type:bag:`, [acima](#o-gancho-certo-ams_addanisetteheadersforaccounttypebag-2026-12-29))
 foi chamado de verdade, em `AppStore` e `appstored`, e tentou provisionar.
 
-**Novo ponto de parada: DNS.** `nw_resolver_start_query_timer_block_invoke: did not receive all
-answers in time for gsa.apple.com:443`, 13 vezes. O Wi-Fi está conectado (IP, DHCP concluído), e ARP
-e DHCP tiveram resposta no log. O que não teve resposta foram os pacotes pequenos (54–109 bytes,
-tamanho de consulta DNS) mandados por `data TX`: nenhum `data RX` do tamanho de uma resposta aparece
-depois deles. **Hipótese, não confirmada:** algo na camada IP/UDP abaixo do DNS, não
-necessariamente o rádio — ARP e DHCP usam mecanismos mais simples que UDP comum, então eles
-funcionarem não descarta um checksum ou porta errados especificamente no caminho do UDP comum.
-Confirmar exigiria captura de pacote de verdade (`tcpdump` no roteador, ou instrumentar o driver), não
-feito nesta sessão.
+**Correção da contagem (revista no log em 2026-12-29, noite):** as linhas
+`nw_resolver_start_query_timer_block_invoke: Query fired: did not receive all answers in time for
+gsa.apple.com:443` são **4**, não 13 (linhas 13043, 13044, 13091 e 14000 do log
+`20261229-083022.log`; duas são o mesmo pedido visto em `AppStore` e `appstored`).
+
+**O que o log mostra, na ordem:** Wi-Fi conectado, DHCP concluído (IP, máscara, rota e DNS do
+roteador), ARP e DHCP com resposta. O gancho do Anisette foi instalado nos cinco processos e chamado de
+verdade: 9 `provisioning: starting (no cached profile)`, **0 `provisioning: done`**, e 4 falhas
+`failed: timed out` no `ams_addAnisetteHeadersForAccount:type:bag:` (as 5 outras falhas são
+`-1009 offline`, antes de o Wi-Fi conectar). Nenhum `X-Apple-I-MD` chegou a ser produzido.
+
+**Hipótese de IP/UDP abaixo do DNS: enfraquecida.** O dado que muda a leitura está no próprio
+`hakios.scsc.c`: os frames de dados (DNS, TCP) vão por `MA_UNITDATA` (`0x1000`) e os seis primeiros
+`data TX` do log recebem `TX confirm id 0x1100` com status **1, 1, 1, 2, 1, 1** (linhas 11289, 11478,
+11945, 12020, 12031, 12124; o anel de console 15260–15360 repete os mesmos). Pelo `fapi.h` do driver
+Samsung de fabrica (vizPilot/kernel_motorola_exynos9610, `fapi.h:1170-1176`, `sap_ma.c:593-606`), o
+campo em `+12` de `MA_UNITDATA_CFM` é `transmission_status`: **0 = SUCCESSFUL, 1 = RETRY_LIMIT,
+2 = TX_LIFETIME, 3 = NO_BSS, 4 = EXCESSIVE_DATA_LENGTH, 5 = UNAVAILABLE_KEY_MAPPING, 6 =
+UNSPECIFIED_FAILURE**. O fork lê o campo certo e só loga os 6 primeiros status não-zero (não trata o
+erro). O mesmo log mostra ARP/DHCP/EAPOL, que vão por `MLME_SEND_FRAME` (`0x2010`), com resultado 0; a
+associação WPA2 completa (M1–M4, `SETKEYS pairwise/group ok`, M4 status 0) e o RX de DHCP/ARP funciona.
+Ou seja: **os frames de dados saem e o firmware tenta transmiti-los, mas não recebe ACK dentro do
+limite de tentativas** — é falha de TX 802.11 (taxa/HT/canal/AP), não checksum, porta ou rota IP/UDP.
+
+**O que dizem as rodadas de 2026-12-29, até o fechamento desta seção (21:30):** no log de 08:30,
+nenhum TCP estabelece (41 linhas `SYN_SENT`, 0 `ESTABLISHED`; 23 SYN para 443, 14 para 80); o resumo do
+anel diz `net: en0 so far 152 frames sent (12205 bytes), 31 received (4725 bytes); dropped: 61 out, 0
+in`; `wifid` registra 4 `Fault Detected` e 30 `PoorLinkSession`, contra 0 e 5 nos quatro logs anteriores.
+Os cinco logs de 29/12 usam o mesmo kernel (`g6ae4be0c`) e o mesmo AP (mesmo BSSID, SSID de 5 bytes,
+mesmo IP/DHCP/DNS): em 07:07, 07:14, 07:23 e 08:02 o AP estava no **canal 1** e os dados funcionavam
+(em 08:02: 340 TX/994 RX, 166 KB, 0 dropped); em 08:30 o mesmo AP está no **canal 2** (join freq 2417;
+`AirPort CHANNEL=2`) e nada de dados passa. Não houve mudança em `core/drivers/wifi` nem
+`core/drivers/net` entre a execução boa (28/12, outro AP, canal 11) e a ruim; o código do driver é o
+mesmo. A hipótese de checksum/porta/rota/IP/UDP fica, portanto, **descartada como causa primária** pelo
+que já se pode medir sem aparelho: IP 0 bad checksum, UDP 0 bad checksum e servidores DNS respondendo
+em rodada posterior (ver abaixo).
+
+**O que não muda na fila:** o próximo passo de diagnóstico (quando o mantenedor liberar o aparelho) é
+A/B sem rebuild — mesma imagem em outro AP/canal 1, com `wifi stat`, `wifi ping <gateway>`, `wifi dns
+gsa.apple.com`; se preciso, um único build sem HT (não copiar IE 45 do beacon, `UnifiHtActivated=0`).
+Distinguir com isso: peculiaridade do AP/canal 2, taxa/HT, cifra/PTK no TX, e firmware/board RF do
+troika. A captura de beacons dos dois APs num PC (monitor mode) também discrimina sem o aparelho.
 
 A temperatura chegou a 81°C nesta rodada, perto da parada de 85°C.
 
 **Resumo da fila do Anisette até aqui:** peça de loja → `fairplayd` no volume → ADI vendorizado →
 gancho certo encontrado e chamando de verdade → **parado no DNS para `gsa.apple.com`**, fora do
 Anisette em si.
+
+## Rodada de investigação em repositórios públicos (2026-12-29, noite)
+
+Pesquisa antes de implementar, a pedido do mantenedor. Quatro frentes, feitas por subagentes em
+repositórios públicos (clones rasos em `/tmp`, nada copiado para o repositório), mais a perícia dos
+logs locais e do driver de fábrica. Relatórios completos (fora do git, efêmeros): `/tmp/research-dns.md`,
+`/tmp/research-fairplay.md`, `/tmp/research-store.md`, `/tmp/research-log.md`. Não houve teste no aparelho
+nesta rodada. Fontes, créditos e o que cada coisa é (provado / relato / desenho) abaixo.
+
+### (a) Provado com log/artefato
+
+- **A falha de 08:30 é no caminho de dados 802.11, não em IP/UDP.** `MA_UNITDATA_CFM` (`0x1100`) status
+  1/2 = `RETRY_LIMIT`/`TX_LIFETIME` (driver Samsung `fapi.h`, commit `87c931b` do
+  [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610), GPL-2.0,
+  usado só como leitura). Os cinco logs de 29/12 são do mesmo kernel `g6ae4be0c`; os que funcionavam
+  (07:07–08:02) estavam no canal 1, o de 08:30 no canal 2. A sessão privada de 21:06–21:14 no mesmo AP
+  (canal 2, `xnu-troika-wifi-v9.img`, SHA-256 `38985e8e…`) mostra `wifi stat`: IP 421 in / 0 bad checksum /
+  417 entregues; UDP 320 in / 0 bad checksum; 183 respostas de servidores DNS; TCP 76 tentativas, 0 bytes
+  em ordem, 539 timeouts de retransmissão; 1.276 erros para 789 quadros `out`. Leitura: RX e checksum
+  estão sãos, o servidor DNS responde; o que mata a resolução é TX/latência (respostas chegam depois do
+  timer de ~2 s do resolvedor). Isso enfraquece a hipótese de IP/UDP/checksum registrada na rodada de 08:30
+  e a mantém apenas como hipótese descartada até novo teste.
+- **Campo a campo o `MA_UNITDATA_REQ`/`MLME_SETKEYS_REQ` do fork bate com o driver de fábrica**
+  (`drivers/net/wireless/scsc/{tx.c,mlme.c,fapi.h}`): vif, peer_index, priority `0x8000`, descriptor 1,
+  bulk 0, SETKEYS 128 bits/key_type/BSSID/RSC/cipher `0x000fac04`. Diferenças reais e pequenas: `host_tag`
+  incrementa +1 em vez de +4; prioridade sempre contenção (sem TID/QoS); e o fork copia o IE 45 (HT
+  Capabilities) do beacon do AP para o association request e liga `UnifiHtActivated=1`, enquanto o Samsung
+  envia as capacidades HT da própria STA (`cfg80211_ops.c:3542, 3888-3900`).
+- **Nenhum relato público dá causa raiz + correção** para `MA_UNITDATA_CFM`/`RETRY_LIMIT`/`TX_LIFETIME` em
+  SCSC/S620: buscas no GitHub por esses termos e pela frase exata do resolver deram 0 resultados
+  relevantes (limite: Reddit r/hackios não acessível por JSON). Não há commit público para cherry-pick.
+- **O mesmo driver funciona em outro aparelho/AP:** o README público do A50
+  ([nespaces/ios-a50-exynos9610](https://github.com/nespaces/ios-a50-exynos9610) / fork
+  `luisnovais-dev/ios-1action-exynos9610`) afirma SCSC S620 com DHCP, TCP e tráfego de vídeo; e a
+  execução de 28/12 no troika (canal 11, outro AP) teve 0 `TX confirm` (status 0 não é impresso) e DNS
+  respondendo. Não é regressão de código.
+
+### (b) Relato de terceiros (fontes, limitações)
+
+- **Motor FairPlay offline da iOSStore (MIT).** [WindySha/iOSStore](https://github.com/WindySha/iOSStore),
+  pin `9883225cbacb7af257477d009eaa2ef1dda2abba` (2026-12-21; usado pelo iAuth e pelo OneiOS). O camada
+  `app/src/main/cpp/fairplay/**` + `fairplay/current/**` + `core/**` deriva work key de `.fpauth`
+  (`IPATFPA1`) ou credencial de 16 B, deriva chave por página (`SUPF`, 4096 B) e descriptografa todas as
+  imagens `cryptid=1`, verificando `LC_CODE_SIGNATURE` antes/depois; IPA de entrada inalterado; sem
+  binário Apple. Vetores públicos em `app/src/main/cpp/tests/data/fairplay/*.json`. **Testado no host
+  aqui:** compilado direto com clang++ (sem Unicorn/CURL) e **65/65 testes** (`fairplay_*`) passaram;
+  os testes de amostra E2E (IPA real) ficaram em `skipped: FairPlay sample not present` porque não há
+  credencial/IPA real nesta máquina. Nada disto é teste no aparelho.
+- **Formato `IPATFPA1`** (`fairplay_authorization.*`, `fpauth-cli/src`): magic `IPATFPA1` (8 B) + hardware
+  binding de 6 B + contagem de bancos (1–2) + por banco `u32 LE` tamanho + `SC Info.sidb`
+  (`00 07 00 0b`, ≤ 2 MiB). Exportador de Mac (`fpauth-cli` Rust) lê
+  `/private/var/db/fpsd/SC Info/SC Info.sidb`; hardware é `IOMACAddress` de 6 B.
+- **Credencial de iPhone:** 16 B brutos (ou 32 hex); `AES-128-CBC` sobre `schi.priv` com chave
+  `credential XOR 0x30` e IV `MD5(name || iviv[0:16])`; valida `itun`/`key `/`iviv`; work key em `+0x18`
+  (`fairplay_credential.cpp`; port de `londek/ipadecrypt` `deriveWork16`).
+- **Daemon de loopback `:6968` (iAuth/OneiOS)** e hooks em `appstored`/`installd` existem, mas são
+  GPL-3.0 e de iOS 27; servem de especificação de contrato (status/import/erase/asset/verified), não de
+  código a copiar. [tiann/iauth](https://github.com/tiann/iauth) `9e2a1e3` (2026-12-28), GPL-3.0;
+  [akshaynexus/OneiOS](https://github.com/akshaynexus/OneiOS) `eeb3bfe` (2026-12-30), host-tested only.
+- **`sapd` (SAP/Absinthe/NAC)**: iAuth `idroid_nacd.mm` (GPL, Unicorn + AppleAccount arm64), OneiOS
+  `tools/sapd` (Rust MIT + `absinthe_nac.c` MPL + NAC arm64 GPL), AppleAuthStore `sapd/unixnu_sapd.mm`
+  (MPL), NamiOS `namisapd.mm` (SAP-200/KBSYNC nativos com `apple-auth`; observado `auth/v1/native` 200
+  st=0 em 2026-12-26). `sapd` assina, não descriptografa. [UniXNU/AppleAuthStore](https://github.com/UniXNU/AppleAuthStore)
+  `6721554` (MPL-2.0), [DenialOfGravity/NamiOS](https://github.com/DenialOfGravity/NamiOS) `1728c52` (MIT).
+- **Anisette `-45052`/`-45061`:** `-45052` (4294922244) = `adid` sem `Library/adi.pb`; é o estado normal
+  antes do primeiro provisionamento (NamiOS L56; OneiOS docs). `-45061` = falha de obtenção de Anisette
+  devolvida ao chamador; no NamiOS vem do `AADeviceProvisioningSession.deviceProvisioningInfo` sem SEP e é
+  contornado servindo `mid_data`/otp_data; no troika foi eliminado pelo gancho certo. `-43004` = falha do
+  lado do aparelho no `ADIProvisioningEnd`; iAuth/AppleAuthStore contornam com apple-auth em software.
+- **P0–P3 (catálogo/login/identidade):** ios-hyper (`49d6b60`, sem licença única; `components/apple-id/src/inject_store.c`)
+  é o desenho mais concreto: storefront em `sapd`/AMS, conta local sintética, interceptar FairPlay cedo,
+  Mescal via `sapd`, HTTP/3 off, cookies locais; iAuth e NamiOS chegam a login/loja com `sapd` local e
+  apresentação Mac (`Mac14,2`) ou Configurator (`Configurator/2.21`), mas o catálogo anônimo verificado é
+  o do ios-hyper; NamiOS/USR-20 tem `auth/v1/native` 200; iAuth issues #16/#30/#31/#37 registram hang de
+  callback sem timeout, 2FA indo para "MacBook" e ausência de device token APNs. **Lições acionáveis:**
+  alinhar `deviceGUID`/`uniqueDeviceId`/`uniqueDeviceIdentifier` ao `store_guid` de 12 hex (AppleAuthStore
+  PR #13, JeremyGeeker, 2026-12-29, iPadOS 27.0.1: `buyProduct` 500→200); desligar reverse push
+  (`AMSDefaults reversePushEnabled=2`); signer fail-closed com timeout curto; short-circuit de
+  `com.apple.fairplayd*`/`fpsd*` para não travar.
+- **P5 APNs:** só AppleAuthStore tem implementação (`apsd` standalone via `SecPKCS12Import` de
+  `apns_identity.p12`); ios-hyper usa P12 do Mac; iAuth não gera token (issue #37) e só evita o stall;
+  OneiOS/NamiOS não têm. Nenhum repo mostra push de app de terceiro funcionando.
+- **P6 iCloud:** login iCloud funciona em iAuth/NamiOS/ios-hyper/AppleAuthStore; sync só NamiOS alega
+  (Fotos, sem log no repo); iAuth diz "iCloud Drive not working yet"; ios-hyper "Notes/Photos sync not
+  there yet". Estado honesto: "iCloud loga, iCloud não sincroniza".
+
+### (c) Desenho no papel — o que fazer com isso
+
+- **P4 (decrypt offline):** vendorizar o subconjunto MIT do iOSStore pin `9883225` + vetores de teste no
+  userland, implementar o daemon loopback próprio `:6968` (import `.fpauth`/16 B, status, erase, asset com
+  injeção de SINF, verified com TTL) e hooks mínimos reescritos (`appstored`/`installd`) — nada de copiar
+  GPL. O pager MIT (`FairPlayPager`) e a bridge `FairPlayIOKit` (BSD-2-Clause-Patent) ficam para depois,
+  e a bridge só se o `fairplayd.H2` de 16.5 precisar (no ios-hyper ele sai em ~10 ms sem IOKit).
+- **P1 (não travar esperando signer):** short-circuit de XPC `fairplayd`/`fpsd` + responders imediatos
+  para `AMSFairPlayContext`/`AMSKeybag`/`SSVFairPlay*` + timeouts curtos, como iAuth/OneiOS.
+- **P0/P2/P3:** estender `inject_store.c` com storefront/conta/cookies/HTTP3 e interceptação FairPlay
+  cedo; alinhar GUIDs ao `store_guid`; validar seletores no cache 20F66 antes de usar os de 27.
+- **P5/P6:** adiar; push exige identidade importada/emprestada do Mac ("push emprestado, não próprio") e
+  sync não tem prova pública robusta.
+
+### Créditos e licenças desta rodada
+
+Fontes usadas como referência de mecanismo e fato, sem código GPL copiado: tiann/iauth (GPL-3.0),
+tiann/iDroid (GPL-3.0), WindySha/iOSStore (MIT, pin `9883225`), akshaynexus/OneiOS (MIT na raiz; partes
+GPL/MPL/BSD), UniXNU/AppleAuthStore (MPL-2.0; PR #12/#13), DenialOfGravity/NamiOS (MIT; partes GPL),
+melvincarroz/ios-hyper (sem licença única), DrWhax/unfairplay (MIT), everettjf/ipatool-rs (MIT),
+londek/ipadecrypt (MIT; helpers GPL), EthanArbuckle/fairplay-decrypt (GPL-3.0, não copiar), vizPilot/
+kernel_motorola_exynos9610 (GPL-2.0, leitura), apple-auth/apple-auth (MIT, já vendorizado). O motor MIT da
+iOSStore entra com `LICENSE` e aviso de créditos preservados em `core/userland/vendor/iosstore-fairplay/` e
+`SOURCES.md`.
