@@ -942,7 +942,8 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 				has_cpd = true;
 				NSMutableDictionary *mc = [(NSDictionary *)cpd mutableCopy];
 				dict_set_ci(mc, @"X-Mme-Device-Id", dev);
-				dict_set_ci(mc, @"X-Apple-I-MD-LU", lu);
+				/* No X-Apple-I-MD-LU in cpd: AuthKit's own client-provided data does not carry it in 16.5
+				 * (only the HTTP header does); fairplay-39 tests whether adding it made GSA refuse. */
 				dict_set_ci_if_absent(mc, @"X-Apple-I-MD", md);
 				dict_set_ci_if_absent(mc, @"X-Apple-I-MD-M", mdm);
 				dict_set_ci_if_absent(mc, @"X-Apple-I-MD-RINFO", rinfo);

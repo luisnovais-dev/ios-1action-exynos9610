@@ -1385,3 +1385,19 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   `o=init` (conta real na 22, fictícia na 34/36/37/38); sem anisette, o edge responde 503. O caminho nativo do `akd` falha
   (`AKAnisetteError -8008`). O que resta para investigar: atestação/BAA no request SRP, ou a recusa ser de política/conta
   do lado da Apple.
+
+### fairplay-39 (2026-12-30 05:05–05:14): login pelo Settings e `cpd` sem `MD-LU` — mesmo `-80044`
+
+- O `cpd` do SRP, quando servido pelo AuthKit com o nosso `AKAnisetteData`, **não** leva `X-Apple-I-MD-LU` (só o header
+  `X-Apple-I-MD-LU`); removi a adição de LU ao `cpd` no alinhamento (`fairplay-39`, `6123f299…`) e o GSA respondeu o mesmo
+  `HTTP 200` / `Status ec=-80044 hsc=500` — hipótese refutada.
+- O 429 de `amp-api-edge…/editorial` voltou a impedir o catálogo da App Store de carregar, então fiz o login pelo
+  **Settings** (Preferences): `button home` → engrenagem no dock (≈593,921) → "Sign in to your iPhone" (≈500,211) →
+  campo Apple ID (≈500,452) → `test@example.com` → Next (≈907,95) → Password (≈500,525) → `testpass` → Next. O caminho do
+  Settings usa o mesmo `akd`/`SRP`; o `cpd` ganhou `X-Apple-I-App-Provided-Context` (e o resto igual), e o GSA respondeu
+  `ec=-80044 hsc=500` de novo.
+- **Conclusão acumulada (fairplay-34..39)**: o `-80044` do GSA no SRP `o=init` ocorre com anisette coerente (nosso
+  provedor no `AKAnisetteProvisioningController` e no `AKNativeAnisetteService`), identidade alinhada, com/sem `MD-LU` no
+  `cpd`, serial sintético de 21 ou 12 chars, conta real (22) ou fictícia, App Store ou Settings. A provisão nativa do `akd`
+  falha (`AKAnisetteError -8008`). Sem anisette no SRP o edge responde 503. O bloqueio restante é a recusa do GSA —
+  provavelmente ligada a atestação/máquina real (não ao nosso request).
