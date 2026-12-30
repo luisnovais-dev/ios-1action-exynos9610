@@ -133,6 +133,12 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   foi visto para management/action; `slsi_mlme_send_frame_data()` usa descritor 802.3); (2) **TSF/RSSI** para alinhar
   janelas (o ind só traz frequência; o caminho monitor teria de ser medido); (3) **troca de canal/janelas** precisas
   sem derrubar a estação — o hyper usa um segundo rádio justamente para manter o Wi-Fi em 2,4 GHz.
+- **Já no driver troika:** `hip_register_action()` em `hakios.scsc.c` (chamado no join) envia
+  `MLME_REGISTER_ACTION_FRAME_REQ` (0x200f) com bitmaps `0x00020632`/`0x00020612`, que incluem Public Action
+  (categoria 4, bit 4) mas **não** Vendor-Specific (bit 31/categoria 127); `MLME_SEND_FRAME_REQ` (0x2010) já é usado por
+  `hip_send_eapol()` para frames 802.3/EAPOL, e `hip_fill()` aceita payload 802.11. Para o AWDL seria preciso acrescentar o
+  bit 31 ao registro e enviar action/data frames por 0x2010 com descritor 0 / message_type 0x10 e canal 44; RX de data
+  frames/monitor e TSF continuam em aberto.
 - **Experimentos mínimos (quando Wi-Fi/Bluetooth estiverem validados):** (a) emitir `MLME_REGISTER_ACTION_FRAME_REQ`
   (vendor-specific) e `MLME_SEND_FRAME_REQ` de um action AWDL no canal 44 e ver `CFM`, `FRAME_TRANSMISSION_IND` e se um
   monitor/segundo aparelho recebe; (b) testar VIF monitor em 5220 MHz e se entrega action/data frames, RSSI e algum
