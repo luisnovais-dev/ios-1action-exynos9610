@@ -293,6 +293,15 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Imagem local `xnu-troika-wifi-v15.img` (SHA-256 `868e4ce2…`), com o mesmo `root-wifi-v4.apfs`; inclui HT
   condicional, `scsc_noht=1`, 16 slots HIP, contadores compactos e o comando `msgbuf`.
 
+### v16 (depois da v15; só compila)
+
+- **`Setup` com `Type=Ethernet`, `State` com `Type=IEEE80211`**: referências reais do SystemConfiguration (o
+  `preferences.plist` do próprio macOS e o script do scion) guardam o AirPort em `Setup` como `Ethernet`; o estado
+  dinâmico é que reporta `IEEE80211`. O `wifi_publish` passou a publicar `Setup` com `Ethernet` (o `State` continua
+  `IEEE80211`), o template/`wifi_service` voltou a `Ethernet` (sem `Proxies`) e a migração converte um serviço nosso
+  antigo de `IEEE80211` para `Ethernet`. O harness de host passou (novo, migração e reexecução).
+- Imagem local `xnu-troika-wifi-v16.img` (SHA-256 `e0ad3bb5…`), com `root-wifi-v5.apfs` (novo `net_test` e template).
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
