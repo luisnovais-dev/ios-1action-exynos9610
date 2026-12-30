@@ -210,6 +210,13 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   `HakiosWLAN::newUserClient` devolve `kIOReturnUnsupported`; não há serviço `AirLink` nem user client do anel de
   eventos. Em `hakios.apple80211.c`, `VIRTUAL_IF_CREATE`/`VIRTUAL_IF_DELETE` (94/95) só aparecem na tabela de nomes e
   caem em `EOPNOTSUPP`. O hyper resolve isso com `drivers/iokit/BoardAWDL.cpp` (serviço `AirLink`, selectors 0–7 e
+  No `apple80211.c` do hyper, `set_vif()` atende 94/95/503: `VIRTUAL_IF_CREATE` lê 32 bytes
+  (`struct a80211_virt_if_create`: `unit` u32 em 0, `mac[6]` em 4, reservado u16 em 10, `role` u32 em 12 — 6 = AWDL —,
+  `bsd_name[16]` em 16), chama `board_awdl_vif_create()` e devolve o payload com o nome; `CARD_CAPABILITIES` liga o
+  bit 32 quando `board_awdl_capable()`. O nosso `awdl_cap=1` reproduz só a parte do bit; `set_vif` e o serviço
+  `AirLink`/user client ainda não existem no troika. Fonte: `drivers/board/apple80211.c`, `drivers/board/awdl_apple80211.h`
+  e `drivers/board/awdl0.c` do `melvincarroz/ios-hyper` (BSD-2-Clause-Patent, via OneiOS/brunostjohn; créditos em
+  [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29)).
   anel de 64 KiB) e `drivers/board/awdl_apple80211.c`; é o próximo grande bloco para o AWDL. Para diagnosticar, o boot arg `awdl_cap=1` (opt-in, padrão desligado)
   liga o bit 32 no `CARD_CAPABILITIES`; a bt16 (`xnu-troika-wifi-bt16.img`, SHA-256 `a192ab93…`, root
   `root-wifi-bt5.apfs`, mesmos args da bt14 + `awdl_cap=1`) é local e ainda não testada.
