@@ -220,6 +220,14 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   anel de 64 KiB) e `drivers/board/awdl_apple80211.c`; é o próximo grande bloco para o AWDL. Para diagnosticar, o boot arg `awdl_cap=1` (opt-in, padrão desligado)
   liga o bit 32 no `CARD_CAPABILITIES`; a bt16 (`xnu-troika-wifi-bt16.img`, SHA-256 `a192ab93…`, root
   `root-wifi-bt5.apfs`, mesmos args da bt14 + `awdl_cap=1`) é local e ainda não testada.
+- **Stub `AirLink` (2026-12-30):** `hakios.wlan.cpp` ganhou o serviço `HakiosAWDLInterface` com
+  `IO80211InterfaceRole`/`IO80211VirtualInterfaceRole = "AirLink"` e o user client `HakiosAWDLUserClient` (anel de 64 KiB,
+  estado de 4 KiB, selectors 1/2/3/4/5/7 básicos; selector 0 ainda retorna `kIOReturnUnsupported`), e
+  `hakios.apple80211.c` ganhou `set_vif` para 94/95/503 (payload de 32/20 bytes, `role` 6 = AWDL, devolve
+  `bsd_name = "awdl0"`). Tudo atrás do boot arg `awdl_stub=1` (padrão desligado; `awdl_cap=1` segue só ligando o bit 32).
+  A imagem local `xnu-troika-wifi-bt17.img` (SHA-256 `180bf0cb…`, root `root-wifi-bt5.apfs`, args `bt_airdrop=2
+  awdl_cap=1 awdl_stub=1`) foi compilada e ainda não testada; o log deve mostrar `HakiosAWDL:` ao publicar/abrir o
+  serviço.
 - **Experimentos mínimos (quando Wi-Fi/Bluetooth estiverem validados):** (a) emitir `MLME_REGISTER_ACTION_FRAME_REQ`
   (vendor-specific) e `MLME_SEND_FRAME_REQ` de um action AWDL no canal 44 e ver `CFM`, `FRAME_TRANSMISSION_IND` e se um
   monitor/segundo aparelho recebe; (b) testar VIF monitor em 5220 MHz e se entrega action/data frames, RSSI e algum
