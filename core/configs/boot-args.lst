@@ -538,6 +538,7 @@ troika_modem	k
 troika_modem_plmn	k
 troika_modem_rat	k
 troika_modem_sdm	k
+troika_modem_sim	k
 troika_modem_sms	k
 troika_modem_time	k
 troika_modem_uicc	k

@@ -510,6 +510,7 @@ TROIKA_MODEM	arg	troika_modem	User space	k	hakios.troika_modem.c	the same, with 
 TROIKA_MODEM_PLMN	arg	troika_modem_plmn	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_RAT	arg	troika_modem_rat	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_SDM	arg	troika_modem_sdm	User space	k	hakios.troika_modem.c	
+TROIKA_MODEM_SIM	arg	troika_modem_sim	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_SMS	arg	troika_modem_sms	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_TIME	arg	troika_modem_time	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_UICC	arg	troika_modem_uicc	User space	k	hakios.troika_modem.c	
