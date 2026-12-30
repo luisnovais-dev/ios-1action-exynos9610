@@ -1180,10 +1180,24 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   chaves) → GSA `midStartProvisioning` (`spim` 347 B) → `amd-finish-provisioning` **HTTP 200** com `transportKey` (16 B) e
   `settingInfo` **no topo do plist** (não sob `Response`; o código e o teste foram corrigidos para aceitar os dois) → perfil
   `ProfileKind::store` (`kind=-1`), `otp` 32 e `machine` 80. A **fairplay-16** (`f66d604b…`) leva o dylib corrigido + hook
-  híbrido + `dt:1` + swipe de desbloqueio. O aparelho sumiu do USB às 01:30 e voltou às 01:33 com outra sessão; os boots
-  14/15/16 ficam para quando liberar.
-- **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
-  (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); Store AMD provisiona e gera headers no host (store-amd);
-  falta (i) descobrir por que o token service responde `verificationFailure` (fairplay-16: híbrido + Store AMD + `dt:1`),
-  (ii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC no fluxo real de compra. P0/P1/P4/P5/P6 sem
-  mudança de estado.
+  híbrido + `dt:1` + swipe de desbloqueio.
+
+### fairplay-16 (2026-12-30 01:34): o catálogo anônimo da App Store ABRIU (P0)
+
+- `store AMD provisioning: starting` → **`done`** em `AppStore` e `amsaccountsd`; todas as chamadas
+  `ams_addAnisetteHeaders…` passaram a responder `(MD+AMD)`.
+- A App Store assinou **37+ requisições** com o `sapd` (75 no `sapd.log` no total: `sign(0)` 68×, `sign(20)` 4×,
+  `sign(127)` 2×, `sign(16)` 1×), incluindo **`amp-api-edge.apps.apple.com/v1/catalog/br/apps` (20×)**, `app-events` (2×),
+  `editorial/br/today` (2×), `groupings` (5×), `recommendations` (1×), `auth.itunes.apple.com/auth/v1/otp/1.5/verify` e o
+  jetpack.
+- **`verificationFailure` 0, `AMSStatusCode=401` 0, `Token result error` 0** (antes: 401 em toda tentativa). O usuário viu na
+  tela: **"abriu o catálogo!"**.
+- Pendências visíveis: 6× `Bad Status code 429` do `amp-api-edge` em algumas seções (rate limit depois de ~25 chamadas em
+  segundos; `Error page shown` só nessas seções) e a App Store sem conta (login/P3 segue não implementado).
+- `/health` `hits:36`→37; KBSYNC 200/212 de novo; 0 SIGSEGV/SIGABRT; a captura terminou com a imagem ainda rodando.
+- Qual das duas mudanças destravou o 401 (Store AMD ou o `signatureUsingRequest:` híbrido, ou as duas) não foi isolado: a
+  fairplay-13 (só `dt:1`) dava 401; a 14 (só híbrido) e a 15 (híbrido + Store AMD com o bug do `Response`) não chegaram a rodar
+  na App Store; a 16 tem tudo.
+- **P0 (catálogo anônimo) provado no aparelho**; **P1** (não travar esperando FairPlay/Mescal) segue respondendo; P3 falta o
+  login (SRP/GrandSlam, 2FA, hooks de sign-in); P4 com `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de
+  instalação; P5/P6 inalterados.

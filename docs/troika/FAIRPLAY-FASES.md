@@ -237,14 +237,13 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
 - **Provas de host**: `sap-engine-host-test.sh` (cadeia sintética + RSA + request 354 B), `sap-online-host-test.sh`
   (certificado real 2385 B, setup 1428 B, assinatura 501 B/blob 464), `sapd-host-test.sh` (rotas + sign online + KBSYNC
   212 B), `inject-mescal-test.sh` (11 hooks + fail-closed). Nada disso é teste no aparelho.
-- **Causa provável do 401 do token service (host)**: o `_sharedComponentFairPlayDeviceType` devolvia um marcador
-  (`REDWOOD-...`) que entra no `User-Agent`; iAuth devolve `dt:1` e AppleAuthStore `nil` para não poluir o UA. O hook passou
-  a devolver `dt:1` (coerente com `SapPlatform::macos` do `sapd`); falta o boot que confirme se o 401 vira 200.
-- **No aparelho**: fairplay-5 provou Anisette completo, App Store aberta pelo toque, `appstored` lendo o GUID persistente e
-  o loopback do `fpdec` inteiro (`verified:true` com `expires_in:897` para o hash do IPA sintético, `false` para hash
-  errado, `erase` limpa, `import` recarrega). A **fairplay-8** (`sapd` + `inject_mescal`) subiu com `sap_ready:true`,
-  `SAP setup: done`, `POST /sign` manual 200/501 B e a App Store chamando `hakios-mescal: AppStore: sign(0 bytes) -> 501
-  bytes` (13 assinaturas); o erro `Mescal Failed` sumiu e a App Store passou a receber `401 {status = verificationFailure}`
-  do `sf-api-token-service.itunes.apple.com/apiToken`. **P3 segue parcial**: falta o login SRP/2FA e a aceitação da Apple
-  (a fairplay-9 rotula os hooks e materializa `HTTPBodyStream` para saber que bytes o AMS espera). P4: loopback/`verified`
-  provados no aparelho; falta app real da loja e hooks de instalação.
+- **`dt:1` no UA** (`inject_store.c`) e **Store AMD** (`X-Apple-AMD`/`-AMD-M`: `ProvisioningSession(ProfileKind::store)` +
+  `amd-finish-provisioning`, validado online no host por `core/tools/store-amd-host-test.sh`, que achou o `transportKey`/
+  `settingInfo` no topo do plist) e **`signatureUsingRequest:` híbrido** (original do AMS primeiro, fallback do corpo).
+- **No aparelho (2026-12-30 01:34, fairplay-16): o catálogo anônimo da App Store ABRIU.** `store AMD provisioning: done` em
+  `AppStore`/`amsaccountsd`; headers `(MD+AMD)`; 37+ assinaturas Mescal da App Store (20× `amp-api-edge.apps.apple.com/v1/
+  catalog/br/apps`, editorial, recomendações, `auth/v1/otp`, jetpack); **0 `verificationFailure`/401/Token error** (antes
+  401 em toda tentativa); `/health` hits 36; KBSYNC 200/212; 0 SIGSEGV. Restam 6× `429` de rate limit em seções de
+  editorial e a conta (login). **P0 provado no aparelho**; **P1** ok; **P2** ok (GUID lido no appstored); **P4** com
+  `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de instalação; **P3** (login SRP/GrandSlam, 2FA, sign-in) e
+  **P5/P6** inalterados. Qual mudança destravou o 401 (Store AMD vs híbrido) não foi isolada — a 16 tem as duas.
