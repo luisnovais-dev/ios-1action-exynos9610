@@ -43,6 +43,9 @@
 static int console = -1;
 static const char *who = "?";
 static int sapd_port = 8099;
+static IMP original_using_request_bag;
+static IMP original_using_request_contract;
+static IMP original_using_request_logkey;
 
 __attribute__((format(printf, 1, 2))) static void
 say(const char *format, ...)
@@ -288,36 +291,60 @@ our_signature_from_data_logkey(id self, SEL cmd, id data, long type, id contract
 }
 
 static id
+call_original_using_request(IMP original, id self, SEL cmd, id request, long type, id bag, id *error)
+{
+	if (original == NULL) return nil;
+	return ((id (*)(id, SEL, id, long, id, id *))original)(self, cmd, request, type, bag, error);
+}
+
+/*
+ * The original AMSMescal signatureUsingRequest: computes what the request needs signed (for GETs
+ * that is not necessarily the empty HTTP body the hook first assumed; fairplay-9 showed the App
+ * Store calling this for sf-api-token-service and apps.mzstatic.com). Let it run first: it may
+ * call signatureFromData:type:bag:error: or AMSMescalFairPlay signData:error:, both hooked here and
+ * answered by sapd. If it fails (the troika has no FairPlay context), fall back to signing the
+ * request body, which is the path fairplay-8/9 exercised.
+ */
+static id
 our_signature_using_request_bag(id self, SEL cmd, id request, long type, id bag, id *error)
 {
-	(void)self;
-	(void)cmd;
-	(void)type;
-	(void)bag;
-	const char *where = "?";
+	id signature = call_original_using_request(original_using_request_bag, self, cmd, request, type, bag, error);
+	if (signature != nil) {
+		say("signatureUsingRequest:type:bag: original answered (%lu bytes)",
+		    (unsigned long)[(NSData *)signature length]);
+		return signature;
+	}
+	if (error != NULL) *error = nil;
+	const char *where = "fallback";
 	return sign_data(request_body(request, &where), (NSError **)error, where);
 }
 
 static id
 our_signature_using_request_contract(id self, SEL cmd, id request, long type, id contract, id *error)
 {
-	(void)self;
-	(void)cmd;
-	(void)type;
-	(void)contract;
-	const char *where = "?";
+	id signature = call_original_using_request(original_using_request_contract, self, cmd, request, type, contract, error);
+	if (signature != nil) {
+		say("signatureUsingRequest:type:bagContract: original answered (%lu bytes)",
+		    (unsigned long)[(NSData *)signature length]);
+		return signature;
+	}
+	if (error != NULL) *error = nil;
+	const char *where = "fallback-contract";
 	return sign_data(request_body(request, &where), (NSError **)error, where);
 }
 
 static id
 our_signature_using_request_logkey(id self, SEL cmd, id request, long type, id contract, id logKey, id *error)
 {
-	(void)self;
-	(void)cmd;
-	(void)type;
-	(void)contract;
+	id signature = call_original_using_request(original_using_request_logkey, self, cmd, request, type, contract, error);
+	if (signature != nil) {
+		say("signatureUsingRequest:type:bagContract:logKey: original answered (%lu bytes)",
+		    (unsigned long)[(NSData *)signature length]);
+		return signature;
+	}
+	if (error != NULL) *error = nil;
 	(void)logKey;
-	const char *where = "?";
+	const char *where = "fallback-logkey";
 	return sign_data(request_body(request, &where), (NSError **)error, where);
 }
 
@@ -358,6 +385,9 @@ swizzle(const char *class_name, const char *selector, IMP ours)
 		say("[%s %s] returns \"%s\", not an object: left alone", class_name, selector, type);
 		return NULL;
 	}
+	if (method_getImplementation(method) == ours) {
+		return NULL;    /* already installed: keep whatever original was saved the first time */
+	}
 	return method_setImplementation(method, ours);
 }
 
@@ -391,15 +421,24 @@ hakios_mescal_install(void)
 	if (swizzle("AMSMescal", "signatureFromData:type:bagContract:logKey:error:",
 	            (IMP)our_signature_from_data_logkey) != NULL)
 		say("[AMSMescal signatureFromData:type:bagContract:logKey:error:] replaced");
-	if (swizzle("AMSMescal", "signatureUsingRequest:type:bag:error:",
-	            (IMP)our_signature_using_request_bag) != NULL)
-		say("[AMSMescal signatureUsingRequest:type:bag:error:] replaced");
-	if (swizzle("AMSMescal", "signatureUsingRequest:type:bagContract:error:",
-	            (IMP)our_signature_using_request_contract) != NULL)
-		say("[AMSMescal signatureUsingRequest:type:bagContract:error:] replaced");
-	if (swizzle("AMSMescal", "signatureUsingRequest:type:bagContract:logKey:error:",
-	            (IMP)our_signature_using_request_logkey) != NULL)
-		say("[AMSMescal signatureUsingRequest:type:bagContract:logKey:error:] replaced");
+	IMP captured = swizzle("AMSMescal", "signatureUsingRequest:type:bag:error:",
+	                       (IMP)our_signature_using_request_bag);
+	if (captured != NULL) {
+		original_using_request_bag = captured;
+		say("[AMSMescal signatureUsingRequest:type:bag:error:] replaced (original first, body fallback)");
+	}
+	captured = swizzle("AMSMescal", "signatureUsingRequest:type:bagContract:error:",
+	                   (IMP)our_signature_using_request_contract);
+	if (captured != NULL) {
+		original_using_request_contract = captured;
+		say("[AMSMescal signatureUsingRequest:type:bagContract:error:] replaced (original first, body fallback)");
+	}
+	captured = swizzle("AMSMescal", "signatureUsingRequest:type:bagContract:logKey:error:",
+	                   (IMP)our_signature_using_request_logkey);
+	if (captured != NULL) {
+		original_using_request_logkey = captured;
+		say("[AMSMescal signatureUsingRequest:type:bagContract:logKey:error:] replaced (original first, body fallback)");
+	}
 	if (swizzle("AMSMescalSession", "signData:bag:error:", (IMP)our_session_sign_data) != NULL)
 		say("[AMSMescalSession signData:bag:error:] replaced");
 	if (swizzle("AMSMescalFairPlay", "signData:error:", (IMP)our_fairplay_sign_data) != NULL)

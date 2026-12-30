@@ -1159,9 +1159,17 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   01:12:59 e 01:13:11; a App Store, já restaurada no boot em 01:11:56, não veio à frente e `hits` ficou 0). A **fairplay-12**
   (`071454a0…`) tentou `button home` + swipe na borda inferior (`0.5 0.985 → 0.5 0.3`), mas o log mostrou
   `system gesture stealing the touches` / `locked`: a tela estava trancada e o swipe virou o gesto de sistema (home), sem
-  desbloquear. A **fairplay-13** (`ebed1404…`) faz `button home` + **swipe no meio da tela** (`0.5 0.85 → 0.5 0.25 300`),
-  depois o tap; o aparelho está com outra sessão e o boot fica para quando liberar.
+  desbloquear.
+- A **fairplay-13** (`ebed1404…`, `button home` + swipe `0.5 0.85 → 0.5 0.25 300`) **desbloqueou e trouxe a App Store à frente**:
+  `hakios-mescal: AppStore` assinou `GET apps.mzstatic.com/content/…/ios-appstore.jetpack` (body 0), `GET
+  sf-api-token-service.itunes.apple.com/apiToken` (2×, body 0), `signatureFromData:type:bag:` 20 B (2×, métricas) e
+  `POST xp.apple.com/report/2/…` (2×, body 0); `/health` `hits:7`→8; KBSYNC 200/212 de novo. Mas o token service continuou
+  **`401 { status = verificationFailure; }`** (2×, `AMSErrorDomain 301` → página de erro) **mesmo com `dt:1` no UA** —
+  então o `dt:1` não era (ou não era só) a causa. O hook `signatureUsingRequest:` assinou 0 bytes para os GETs; a
+  **fairplay-14** (`45db4a00…`) torna esse hook **híbrido**: chama o original do AMS primeiro (que pode montar
+  `_signedActionDataFromRequest:policy:` e cair nos nossos hooks de dados) e só usa o fallback do corpo se o original
+  falhar; o teste de host cobre os dois caminhos (fake original a chamar `signatureFromData:` e fake original a falhar).
 - **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
-  (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); falta (i) confirmar se o `dt:1` no UA destrava o token
-  service (401 → 200) e o catálogo (fairplay-13), (ii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC
-  no fluxo real de compra. P0/P1/P4/P5/P6 sem mudança de estado.
+  (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); falta (i) descobrir por que o token service responde
+  `verificationFailure` (hipótese híbrida da fairplay-14; se persistir, headers Store AMD `X-Apple-AMD*`/conta), (ii) o login
+  em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC no fluxo real de compra. P0/P1/P4/P5/P6 sem mudança de estado.

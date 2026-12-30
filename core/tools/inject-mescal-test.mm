@@ -15,9 +15,14 @@ extern void hakios_mescal_install(void);
 + (id)signatureFromData:(id)d type:(long)t bag:(id)b error:(id *)e { (void)d; (void)t; (void)b; (void)e; return @"original"; }
 + (id)signatureFromData:(id)d type:(long)t bagContract:(id)b error:(id *)e { (void)d; (void)t; (void)b; (void)e; return @"original"; }
 + (id)signatureFromData:(id)d type:(long)t bagContract:(id)b logKey:(id)l error:(id *)e { (void)d; (void)t; (void)b; (void)l; (void)e; return @"original"; }
-+ (id)signatureUsingRequest:(id)r type:(long)t bag:(id)b error:(id *)e { (void)r; (void)t; (void)b; (void)e; return @"original"; }
-+ (id)signatureUsingRequest:(id)r type:(long)t bagContract:(id)b error:(id *)e { (void)r; (void)t; (void)b; (void)e; return @"original"; }
-+ (id)signatureUsingRequest:(id)r type:(long)t bagContract:(id)b logKey:(id)l error:(id *)e { (void)r; (void)t; (void)b; (void)l; (void)e; return @"original"; }
+/* bag: the original fails, so the hook must fall back to the request body. */
++ (id)signatureUsingRequest:(id)r type:(long)t bag:(id)b error:(id *)e { (void)r; (void)t; (void)b; (void)e; return nil; }
+/* contract: the original computes data itself and calls signatureFromData: (hooked -> fake sapd). */
++ (id)signatureUsingRequest:(id)r type:(long)t bagContract:(id)b error:(id *)e {
+	NSURLRequest *req = r;
+	return [AMSMescal signatureFromData:req.HTTPBody type:t bag:b error:e];
+}
++ (id)signatureUsingRequest:(id)r type:(long)t bagContract:(id)b logKey:(id)l error:(id *)e { (void)r; (void)t; (void)b; (void)l; (void)e; return nil; }
 @end
 @interface AMSMescalSession : NSObject
 @end
