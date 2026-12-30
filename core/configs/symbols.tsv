@@ -508,6 +508,7 @@ TROIKA_CPU_STEP_S	arg	troika_cpu_step_s	User space	k	hakios.troika_cpu.c
 TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c	
 TROIKA_MODEM	arg	troika_modem	User space	k	hakios.troika_modem.c	the same, with every FMT RX frame logged (the bring-up view)
 TROIKA_MODEM_PLMN	arg	troika_modem_plmn	User space	k	hakios.troika_modem.c	
+TROIKA_MODEM_PROFILE	arg	troika_modem_profile	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_RAT	arg	troika_modem_rat	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_SDM	arg	troika_modem_sdm	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_SIM	arg	troika_modem_sim	User space	k	hakios.troika_modem.c	

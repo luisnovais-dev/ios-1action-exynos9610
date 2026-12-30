@@ -121,6 +121,8 @@ static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once registered (test path) */
 static bool troika_time;         /* troika_modem_time=1: send SET_AP_SYSTEM_TIME before radio ON (test switch) */
+static bool troika_profile;      /* troika_modem_profile=1: send SET_DATA_PROFILE (0x0613) with a default 3GPP profile
+                                  * before the attach APN (test switch for the operator data profiles) */
 static int troika_simflow;       /* troika_modem_sim: 0 = the power-cycle flow; 1 = keep the SIM the CP brought up
                                   * (skip SET_SIM_CARD_POWER OFF/ON and the slot mapping; test switch) */
 static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
@@ -1130,6 +1132,45 @@ sit_send_sms_pdu(const char *pdu)
 		sit_say("modem: SEND_SMS (%u hex chars): no answer\n", n);
 }
 
+/* SET_DATA_PROFILE (0x0613), as ProtocolPsBuilder::BuildSetDataProfile / prepareSetDataProfileRequest (RIL
+ * DataProfileInfo v15) lay it out: 234 data bytes (0xf6 with the 12 byte RCM header), zero padded.
+ *   0..3     profileId (int)
+ *   4..103   APN (100)
+ *   105      protocol (1 = IP, 2 = IPV6, 3 = IPV4V6)
+ *   106      roaming protocol
+ *   107      auth type (0 = none)
+ *   108..156 user (49)
+ *   158..206 password (49)
+ *   209      u32 300  (builder constants)
+ *   213      u32 1023
+ *   221      enabled (byte)
+ *   222      u32 supported APN types bitmap (default = 1)
+ *   226      u32 bearer bitmap (0 = any)
+ * Android sends one of these per carrier APN profile (RIL_REQUEST_SET_DATA_PROFILE); the echo probe never
+ * did, and the attach APN alone may not give the CP a complete profile. Test path for troika_modem_profile. */
+static void
+sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uint8_t roaming)
+{
+	uint8_t p[234];
+	uint16_t cause = 0;
+
+	memset(p, 0, sizeof(p));
+	put32(p + 0, profile_id);
+	strlcpy((char *)p + 4, apn, 100);
+	p[105] = protocol;
+	p[106] = roaming;
+	p[107] = 0;
+	p[209] = 0x2c; p[210] = 0x01;    /* 300 */
+	p[213] = 0xff; p[214] = 0x03;    /* 1023 */
+	p[221] = 1;                      /* enabled */
+	p[222] = 1;                      /* supported types: default */
+	p[226] = 0;                      /* bearer: unset */
+	if (sit_call(0x0613, p, sizeof(p), &cause, NULL, 0, NULL, 3000) == 0)
+		sit_say("modem: SET_DATA_PROFILE (profile %u, APN %s, IP): cause %#x\n", profile_id, apn, cause);
+	else
+		sit_say("modem: SET_DATA_PROFILE: no answer\n");
+}
+
 static void
 sit_start(void)
 {
@@ -1329,6 +1370,11 @@ sit_start(void)
 			sit_say("modem: SET_PS_SERVICE on: cause %#x\n", cause);
 		if (sit_call(0x072b, dual, sizeof(dual), &cause, NULL, 0, NULL, 1500) == 0)
 			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
+		if (troika_profile) {
+			/* The Android data profiles go before the attach APN, as TelephonyProvider's SET_DATA_PROFILE list. */
+			sit_send_data_profile(1, "internet", 1, 1);
+			IOSleep(200);
+		}
 		memset(attach, 0, sizeof(attach));
 		attach[0] = 1;
 		attach[1] = 14;
@@ -1638,6 +1684,8 @@ hakios_troika_modem_init(void)
 				troika_sdm = t != 0;
 			if (PE_parse_boot_argn("troika_modem_sim", &t, sizeof(t)))
 				troika_simflow = t > 2 ? 2 : (int)t;
+			if (PE_parse_boot_argn("troika_modem_profile", &t, sizeof(t)))
+				troika_profile = t != 0;
 		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
