@@ -192,6 +192,36 @@ O que ficou errado ou sem explicação:
 | Bluetooth aparece como indisponível | esperado nesta imagem: sem `scsc=8` e sem os serviços `bluetoothd` e `BlueTool` no ramdisk (`BT=1`) |
 | Endereço Wi-Fi | o de diagnóstico: o driver não recebeu o de fábrica (`mac.info` só existe em `fw/`) |
 
+## Oitavo teste: v9 no aparelho (2026-12-29)
+
+Imagem `xnu-troika-wifi-v9.img` (SHA-256 `38985e8e…`), `fastboot boot` pela RAM, slot `b`; nenhuma partição
+gravada. O aparelho ficou ligado na v9 quando o acesso foi interrompido; os logs brutos e as capturas de tela estão
+na pasta local privada `troika/wifi/v9-20261229/`, fora do git. Trecho anonimizado em
+[logs/2026-12-29-wifi-v9-ios.log](logs/2026-12-29-wifi-v9-ios.log).
+
+**Visto no aparelho:**
+
+- Regra brasileira e 5 GHz: `MLME_SET_COUNTRY_REQ BR, DFS region 1, 5 rules: 0`; varredura inicial
+  `MLME_ADD_SCAN_REQ active, 35 channel(s), 15 passive`, `scan done, 14 network(s)`, achando redes de 2,4 e de
+  5 GHz (5220 e 5520 MHz).
+- WPA2 e endereço de fábrica: `scsc: the phone's address, from fw/mac.info: 8c:f1:12:..:..:..`, `joined (WPA2),
+  link up`, DHCP recebido; `State:/Network/Interface/en0/AirPort` com `AUTH_TYPE = { AUTH_LOWER = 1; AUTH_UPPER
+  = 8; }`. A página de Wi-Fi dos Ajustes mostrou a rede conectada com cadeado e sem "Weak Security".
+- Auto-join: a rede salva do ramdisk associou **sem toque meu**; a rede apareceu conectada nos Ajustes. O
+  `ios-hyper` documenta um gancho para Wallet/`passd` e `AlreadyAssoc`; aqui não foi necessário.
+- DHCP: `net_test: waitaddr en0: an address after 42.3 s`; `net_test` viu `ConfigMethod=DHCP` com endereço,
+  roteador e DNS do DHCP no `State`, e IPv6 automático.
+- **Nos Ajustes, IP/máscara/roteador apareceram em branco e o proxy como "Manual".** O serviço dinâmico criado pelo
+  configd (`Type=IEEE80211`, só em `State`) foi o que recebeu o DHCP; o serviço semeado pelo `net_test` (em
+  `Setup`) tinha `Type=Ethernet` e `Proxies = { ExceptionsList, FTPPassive }`, e era o que a tela mostrava.
+- **A internet não funcionou nesta execução:** `wifi ping` ao gateway 0/4, `wifi dns` sem resposta (servidor do
+  DHCP e 8.8.8.8), `wifi tcp 1.1.1.1:80` sem conexão. `wifi stat`: 789 quadros enviados, 1276 erros de saída; TCP
+  com 539 timeouts de retransmissão. No SCSC, `MA_UNITDATA_CFM` (0x1100) trouxe status 1 e 2 (retry limit / tx
+  lifetime) nos primeiros quadros, todos IPv6 multicast (`type 86dd`). ARP e DHCP, que vão por `MLME_SEND_FRAME`,
+  foram respondidos.
+- As linhas `printf` de `apple80211` não apareceram no `log` do loader; elas ficam no msgbuf, despejado no
+  `return`/fim da execução, que não foi enviado.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
@@ -204,19 +234,23 @@ O que ficou errado ou sem explicação:
 
 ## Pendências
 
-- Corrigir o que o sétimo teste deixou errado nos Ajustes.
+- Testar a v10 no aparelho: internet/DNS/TCP (correção do `peer_index` de multicast) e os Ajustes (IP e proxy com o
+  serviço `Type=IEEE80211`). Na v9, WPA2 e auto-join funcionaram, mas a internet não funcionou e os Ajustes
+  mostraram IP em branco e proxy "Manual".
+- Capturar o despejo final do msgbuf (com `return`) para ver as linhas `printf` de `apple80211` (`AUTH_TYPE`,
+  `CURRENT_NETWORK`, `COUNTRY_CODE`, `RSSI_BOUNDS`, `NOISE`, evento 39); na v9 o `log` do loader não as trouxe.
+- Associação em 5 GHz: a varredura já achou redes em 5220/5520 MHz na v9; falta associar e navegar.
 - **Usar o Bluetooth pelo `bluetoothd`** precisa do iOS com os serviços de Bluetooth (`BT=1` no `build.sh`): não testado.
 - Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
   ainda não é usado.
-- 2,4 GHz visto no aparelho; 5 GHz preparado (tabela brasileira, DFS passivo, taxas OFDM), falta testar.
-- Auto-join de redes conhecidas: ainda não testado. Nos logs de 2026-12-28/29 não se viu reconexão antes de abrir os
-  Ajustes; o `ios-hyper` tem um gancho (`components/wifi/inject_wifid.c`) para o Wallet/`passd` e para o `AlreadyAssoc`
-  que pode ser referência (ver [REFERENCIAS.md](REFERENCIAS.md)).
+- Auto-join: visto funcionar sozinho na v9 com a rede salva do ramdisk; o gancho do `ios-hyper`
+  (`components/wifi/inject_wifid.c`) para Wallet/`passd` e `AlreadyAssoc` fica como referência para um volume sem
+  rede salva ou se o auto-join parar (ver [REFERENCIAS.md](REFERENCIAS.md)).
 
-## Preparado em 2026-12-29 (só compila; falta testar no aparelho)
+## Preparado em 2026-12-29 (antes do teste da v9; o que a v9 mostrou está no oitavo teste)
 
-O aparelho não estava livre nesta sessão. Nada nesta seção foi visto no aparelho; o que está abaixo só compila e
-teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
+Estas mudanças foram escritas quando o aparelho não estava livre. A v9 levou quase todas e o oitavo teste confirma
+parte delas; o que segue dito como "sem teste" continua sem confirmação direta.
 
 - **Elementos do beacon no estado da estação** (`1a5b058`): `scsc_state()` copia `elements` e `elements_length` do
   `hip_target`. Antes, a rede atual chegava ao `apple80211` com o bit de privacidade e sem o RSN, o que explica a
@@ -254,6 +288,19 @@ teve a lógica de preferências de um dos pontos exercitada fora do aparelho.
   barra de status. Fica ligado por padrão (`wifi_rssi_event=0` desliga), é enviado no link-up e repetido a cada 5 s
   enquanto a estação está conectada. Sem teste no aparelho.
 
-Ainda não feito ou não verificado: teste no aparelho das correções acima, WPA3/PMF, 802.1X, VHT/40/80 MHz, endereço
-de fábrica no Wi-Fi, economia de energia, varredura em segundo plano/roaming e coexistência com Bluetooth. Ganchos de
-AirDrop e Bluetooth: [airdrop.md](sessoes/airdrop.md) e [bluetooth.md](sessoes/bluetooth.md).
+### v10 (depois do teste da v9; só compila)
+
+- **Multicast/broadcast com `peer_index` 0** no `hip_tx_cmd`, e contadores de TX no `wifi stat`. Na v9 os primeiros
+  quadros de dados eram IPv6 multicast (`type 86dd`) enviados com `peer_index` 1 (o do AP); o firmware devolveu
+  `MA_UNITDATA_CFM` status 1/2 e a fila de 4 slots ficou presa, com 1276 erros de saída em 789 quadros enviados.
+  O `slsi_tx_data()`/`sap_ma_txdone()` do kernel Samsung usam `peer_index` 0 para multicast/broadcast. O
+  `wifi stat` agora mostra `SCSC tx: calls … qmax … cfm ok/retry/lifetime … slots …`.
+- **Serviço Wi-Fi com `Type=IEEE80211` e sem `Proxies`**: o template de `build.sh`, o `net_test wifi-service` e o
+  `root-wifi-v3.apfs` agora usam o tipo do serviço dinâmico do 16.5 e não têm o dicionário que a tela lia como
+  "Manual"; o comando também corrige um serviço antigo nosso já no `/var`. A lógica foi exercitada em harness de host
+  (vazio, template antigo, serviço existente, outro `en0` e reexecução idempotente).
+
+Ainda não feito ou não verificado: internet/DNS/TCP e IP/proxy dos Ajustes na v10, as linhas de `apple80211` no
+msgbuf, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia, varredura em segundo plano/roaming
+e coexistência com Bluetooth. O endereço de fábrica no Wi-Fi foi visto na v9 (`fw/mac.info`). Ganchos de AirDrop e
+Bluetooth: [airdrop.md](sessoes/airdrop.md) e [bluetooth.md](sessoes/bluetooth.md).

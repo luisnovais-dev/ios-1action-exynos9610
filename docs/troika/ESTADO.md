@@ -24,7 +24,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | `/var` persistente em `userdata` | dado de um boot presente no seguinte; corte no meio de escrita não testado ([INSTALACAO.md](INSTALACAO.md#privatevar-persistente)) |
 | Controle de brilho do iOS | `lcd_bl=3`; o usuário viu a tela escurecer e clarear ([BRILHO-RESULTADOS.md](BRILHO-RESULTADOS.md)) |
 | Power apaga o painel e bloqueio automático | `hx83112a=2 autolock=30` ([SONO.md](SONO.md)) |
-| Wi-Fi 2,4 GHz no iOS (`scsc=6 wifi=1`) | conectou pelos Ajustes a uma rede WPA2 e o Safari abriu uma página ([WIFI-BT.md](WIFI-BT.md#sétimo-teste-scsc6-no-ios)) |
+| Wi-Fi no iOS (`scsc=6 wifi=1`) | 2,4 GHz conecta, WPA2 reconhecido e auto-join na v9; 5 GHz na varredura; internet e IP/proxy dos Ajustes em correção/teste na v10 ([WIFI-BT.md](WIFI-BT.md#oitavo-teste-v9-no-aparelho-2026-12-29)) |
 
 ## Pendente
 
@@ -37,7 +37,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Ícone do IPA Installer | aparece em branco (o app não traz ícone) |
 | Metal | **no branch `claude/metal`, fora da `main`** (2026-12-29): o dispositivo, cálculos e desenho fora da tela funcionam em programa de teste; nos aplicativos derruba a tela inicial ([sessoes/metal.md](sessoes/metal.md)) |
 | GPU: uso longo e fluidez | o clock variável funciona até 1053 MHz (`mali_gov=1`, [resultados](GPU-RESULTADOS.md)); o gargalo visto é a CPU |
-| Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Os Ajustes mostram WPA2 como WEP e sem IP ([WIFI-BT.md](WIFI-BT.md)) |
+| Bluetooth no iOS; acertos do Wi-Fi nos Ajustes | a busca BLE funciona fora do iOS; no iOS não testado. Na v9, WPA2 correto e auto-join; IP/proxy dos Ajustes e internet em correção/teste na v10 ([WIFI-BT.md](WIFI-BT.md#oitavo-teste-v9-no-aparelho-2026-12-29)) |
 | Áudio, vibração, lanterna | drivers com imagens prontas, não testadas; impressão digital sem driver |
 | Sensores e câmeras | drivers novos, **só compilados**: [SENSORES.md](SENSORES.md) (`tsens=`), [CAMERAS.md](CAMERAS.md) (`tcam=`) |
 | Carga e USB-PD | o kernel não controla a carga |
