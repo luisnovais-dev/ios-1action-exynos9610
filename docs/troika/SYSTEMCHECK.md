@@ -70,6 +70,16 @@ frontend com constantes zero/`parentRelative`/`useHeap`/`globalTraceObjectID`:
   `metal.mem.room` continua sem teste válido; Pixels, Scene, Effects e Flutter ainda não rodaram.
 - Log filtrado: [2026-12-29-metalcheck-fix4-usb.log](logs/2026-12-29-metalcheck-fix4-usb.log).
 
+### 2026-12-29 (offline): `fix5` — preparado, não visto no aparelho
+
+O aparelho foi liberado para outra sessão; esta imagem foi apenas compilada e empacotada. Mudanças: swizzle no
+descritor de textura e `NBTexture -swizzle` (`metal.swizzle`, `metal.apple.packed.read`); `NBCommandBuffer
+`-userDictionary` (MPS); blits com `options:`/`BlitOption` (`metal.apple.ds.copy`); `kernelStartTime`/`kernelEndTime` e
+`gpu_times_from_host` (`metal.status`); ordem de fila por `enqueue`/`commit` (`metal.enqueue`); `MTLSharedEventListener`
+com init funcional (`metal.event`); e um encoder paralelo mínimo que destrava o censo de `metal.api` (o `metal.parallel`
+real segue pendente). Hashes e detalhes em [METAL.md](METAL.md). Nenhum destes
+testes foi reexecutado no aparelho.
+
 ## Vídeo
 
 `AVPlayer` tocou o vídeo de teste de 640×360 em repetição, com o tempo avançando e `readyForDisplay 1`. **Passou.**

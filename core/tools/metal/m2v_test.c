@@ -212,7 +212,7 @@ triangle(NmbDevice *device, NmbLibrary *library, NmbQueue *queue, const char *pp
 	const float corners[3][2] = { { -0.8f, -0.8f }, { 0.8f, -0.6f }, { 0.0f, 0.8f } };
 	NmbFunction *vertex = nmb_function_new(library, "triangle_vertex"), *fragment = nmb_function_new(library, "triangle_fragment");
 	struct NmbRenderPipelineDescriptor p;
-	struct NmbTextureDescriptor t = { 2, 70, W, H, 1, 1, 1, 1, 4 | 1, PRIVATE };   /* 2D, RGBA8Unorm, render target and read */
+	struct NmbTextureDescriptor t = { 2, 70, W, H, 1, 1, 1, 1, 4 | 1, PRIVATE, { 2, 3, 4, 5 } };   /* 2D, RGBA8Unorm, render target and read */
 	struct NmbRenderPassDescriptor pass;
 	unsigned inside = 0, outside = 0, wrong = 0, edges = 0;
 
@@ -254,7 +254,7 @@ triangle(NmbDevice *device, NmbLibrary *library, NmbQueue *queue, const char *pp
 	check(nmb_encoder_end(render), "end render");
 	NmbEncoder *blit = nmb_blit_encoder_new(commands);
 	const uint64_t origin[3] = { 0, 0, 0 }, size[3] = { W, H, 1 };
-	check(blit != NULL && nmb_blit_texture_to_buffer(blit, target, 0, 0, origin, size, readback, 0, ROW, ROW * H), "blit");
+	check(blit != NULL && nmb_blit_texture_to_buffer(blit, target, 0, 0, origin, size, readback, 0, ROW, ROW * H, 0), "blit");
 	check(blit != NULL && nmb_encoder_end(blit), "end blit");
 	if (!run(commands, "triangle")) {
 		return;

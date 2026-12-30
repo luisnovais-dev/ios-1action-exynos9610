@@ -41,6 +41,10 @@ Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais
   swizzle; frontend com `newFunctionWithName:`/constantes zero, `parentRelativeLevel`/`parentRelativeSlice`,
   `useHeap:`/`useHeaps:` e `globalTraceObjectID`. `metal.compute`, `metal.view.range`, `metal.heap`, MSAA e
   `metal.engine` passaram; `metal.lod.clamp` e `metal.depth.clamp` também.
+- **Preparado offline no `fix5` (ainda não visto no aparelho):** swizzle no descritor de textura + `NBTexture
+  -swizzle`; `NBCommandBuffer -userDictionary`; blits com `options:`/`BlitOption`; `kernelStartTime`/`kernelEndTime` e
+  `gpu_times_from_host`; ordem de fila por `enqueue`/`commit`; `MTLSharedEventListener` com init via swizzle; e
+  encoder paralelo mínimo para o censo de `metal.api`. Detalhes e hashes em [METAL.md](../METAL.md).
 - **Kernel, visto no aparelho:** o patch `1527-vm-guard-stack-dump.patch` escreve `hakios-guard:` com intervalo,
   pid, gap, `pc`, `lr`, `sp`, `fp` e até 24 quadros com o trecho mapeado de cada um. Logs:
   [guard8](../logs/2026-12-29-metal-guard-usb.log), [diagnóstico](../logs/2026-12-29-metal-guard-diag-usb.log).
@@ -48,16 +52,18 @@ Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais
 ## Próximos passos
 
 1. Próximo lote offline: `NBCommandBuffer userDictionary` (MPS), `NBTexture swizzle`/swizzle no descritor,
-   `copyFromBuffer:…options:` (BlitOption), `parallelRenderCommandEncoderWithDescriptor:`; depois investigar
-   `metal.indirect`/`metal.indirect.dispatch`, `metal.occlusion`, `metal.restart`, `metal.msaa.memory`/`reload` e
-   `metal.apple.packed.read`.
-2. Investigar o footprint antes do `metal.mem.room` (jetsam) e o crash de `metal.mps`/`metal.gputime`; limpar os
-   marcadores de crash e reexecutar esses testes.
-3. Atacar SpriteKit/SceneKit e o que resta de MSAA/store actions; depois CoreImage preto.
+   (feito no `fix5`, offline): `NBCommandBuffer userDictionary` (MPS), `NBTexture swizzle`/swizzle no descritor,
+   `copyFromBuffer:…options:` (BlitOption), `kernelStartTime`/`kernelEndTime`/`gpu_times_from_host`, ordem de
+   `enqueue`, `MTLSharedEventListener` e stub de `parallelRenderCommandEncoderWithDescriptor:`.
+2. Quando o aparelho voltar: subir `xnu-troika-metal-fix5.img`, rodar a aba Metal, guardar log filtrado e comparar;
+   separar o que foi visto do que só compilou. Depois investigar `metal.occlusion`, `metal.restart` (OOM 32-bit),
+   `metal.indirect`/`metal.indirect.dispatch`, `metal.msaa.memory`/`reload`, `metal.spritekit`/`scenekit` e
+   `metal.parallel` (sub-encoders concorrentes).
+3. Investigar o footprint antes do `metal.mem.room` (jetsam), limpar os marcadores de crash e reexecutar `metal.mps`,
+   `metal.mem.room` e `metal.gputime`.
 4. Rodar as abas GPU (com `metal=2`), Pixels, Scene, Effects e Flutter; manter `METAL.md`, `SYSTEMCHECK.md` e
    `ESTADO.md` em dia.
-5. Rodar Pixels, Scene, Effects e Flutter do System Check; manter `METAL.md`, `SYSTEMCHECK.md` e `ESTADO.md` em dia.
-6. Só juntar na `main` quando o mantenedor pedir.
+5. Só juntar na `main` quando o mantenedor pedir.
 
 ## Prompt para abrir a sessão
 

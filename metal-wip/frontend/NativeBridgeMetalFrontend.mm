@@ -463,7 +463,7 @@ static NBBuffer *surfaceBuffer(IOSurfaceRef surface,void *base,size_t bytes) {
 }
 static bool textureDescriptor(MTLTextureDescriptor *d,NmbTextureDescriptor *out) {
  if(!d)return false;
- *out={(uint64_t)d.textureType,(uint64_t)d.pixelFormat,d.width,d.height,d.depth,d.mipmapLevelCount,d.sampleCount,d.arrayLength,(uint64_t)d.usage,(uint64_t)d.resourceOptions};
+ *out={(uint64_t)d.textureType,(uint64_t)d.pixelFormat,d.width,d.height,d.depth,d.mipmapLevelCount,d.sampleCount,d.arrayLength,(uint64_t)d.usage,(uint64_t)d.resourceOptions,{(uint32_t)d.swizzle.red,(uint32_t)d.swizzle.green,(uint32_t)d.swizzle.blue,(uint32_t)d.swizzle.alpha}};
  return true;
 }
 @implementation NBTexture
@@ -478,6 +478,7 @@ static bool textureDescriptor(MTLTextureDescriptor *d,NmbTextureDescriptor *out)
 - (NSUInteger)arrayLength {return _descriptor.array_length;}
 - (MTLTextureUsage)usage {return (MTLTextureUsage)_descriptor.usage;}
 - (MTLResourceOptions)resourceOptions {return (MTLResourceOptions)_descriptor.options;}
+- (MTLTextureSwizzleChannels)swizzle {MTLTextureSwizzleChannels s;s.red=(MTLTextureSwizzle)_descriptor.swizzle[0];s.green=(MTLTextureSwizzle)_descriptor.swizzle[1];s.blue=(MTLTextureSwizzle)_descriptor.swizzle[2];s.alpha=(MTLTextureSwizzle)_descriptor.swizzle[3];return s;}
 - (MTLStorageMode)storageMode {return (MTLStorageMode)((_descriptor.options&MTLResourceStorageModeMask)>>MTLResourceStorageModeShift);}
 - (MTLCPUCacheMode)cpuCacheMode {return (MTLCPUCacheMode)((_descriptor.options&MTLResourceCPUCacheModeMask)>>MTLResourceCPUCacheModeShift);}
 - (BOOL)isFramebufferOnly {return NO;}
@@ -776,6 +777,28 @@ static std::string quartzCoreCallers();
 @implementation NBEvent
 - (void)dealloc {nmb_event_release(_handle);}
 @end
+// Metal's MTLSharedEventListener -initWithDispatchQueue: registers with the GPU kernel service and returns nil on this port.
+// Keep the queue on the object itself; the bridge's shared event delivers notifications on it (the runtime supplies the listener thread).
+@interface MTLSharedEventListener (HakiosMetalListener)
+- (instancetype)initWithDispatchQueueHakios:(dispatch_queue_t)queue;
+- (dispatch_queue_t)hakios_dispatchQueue;
+@end
+@implementation MTLSharedEventListener (HakiosMetalListener)
+- (instancetype)initWithDispatchQueueHakios:(dispatch_queue_t)queue {
+ self=[super init];
+ if(self&&queue)objc_setAssociatedObject(self,@selector(hakios_dispatchQueue),queue,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ return self;
+}
+- (dispatch_queue_t)hakios_dispatchQueue {return objc_getAssociatedObject(self,@selector(hakios_dispatchQueue));}
++ (void)load {
+ Method initOriginal=class_getInstanceMethod(self,@selector(initWithDispatchQueue:));
+ Method initMine=class_getInstanceMethod(self,@selector(initWithDispatchQueueHakios:));
+ if(initOriginal&&initMine)method_exchangeImplementations(initOriginal,initMine);
+ Method queueOriginal=class_getInstanceMethod(self,@selector(dispatchQueue));
+ Method queueMine=class_getInstanceMethod(self,@selector(hakios_dispatchQueue));
+ if(queueOriginal&&queueMine)method_exchangeImplementations(queueOriginal,queueMine);
+ }
+@end
 @interface NBSharedEvent : NBEvent
 @end
 static void notified(void *context,uint64_t value);
@@ -812,9 +835,16 @@ static void notified(void *context,uint64_t value) {
 @end
 
 // ---- command buffers and encoders ----
+@class NBCommandBuffer;
 @interface NBQueue : NBObject
 @property(nonatomic) NmbQueue *handle;
+@property(nonatomic,strong) NSMutableArray *orderedBuffers;
+@property(nonatomic,strong) NSCondition *orderCondition;
 @property(atomic,strong) dispatch_queue_t completionQueue;   // SPI: where command buffers' handlers run (nil: the runtime's thread)
+- (void)enqueueBuffer:(NBCommandBuffer *)buffer;
+- (void)commitBuffer:(NBCommandBuffer *)buffer;
+- (void)bufferDidScheduleOrFinish:(NBCommandBuffer *)buffer;
+- (void)waitForSubmission:(NBCommandBuffer *)buffer;
 @end
 @interface NBCommandBuffer : NBObject {
 @public
@@ -826,11 +856,12 @@ static void notified(void *context,uint64_t value) {
 @property(nonatomic) NmbCommandBuffer *handle;
 @property(nonatomic,strong) NBQueue *queue;
 @property(atomic,copy) NSString *encodeFailure;
-@property(atomic) BOOL committed,failedLocally;
+@property(atomic) BOOL committed,failedLocally,enqueued,submitted;
 @property(nonatomic) uint64_t committedUs;
 @property(nonatomic) uint32_t commitIndex;
 @property(nonatomic,strong) NSMutableArray *scheduledHandlers,*completedHandlers;
 @property(nonatomic,strong) NSMutableSet *surfaces;
+@property(nonatomic,strong) NSMutableDictionary *userDictionary;
 // Runtime handles retain GPU storage, but only the Objective-C owner retains
 // a no-copy deallocator, its memory owner and texture/heap ancestry.
 @property(nonatomic,strong) NSMutableSet *resourceOwners;
@@ -838,6 +869,7 @@ static void notified(void *context,uint64_t value) {
 @property(nonatomic,strong) dispatch_group_t schedulingHandlers;
 @property(nonatomic) BOOL schedulingDelivered;
 - (void)refuse:(NSString *)what;
+- (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d;
 @end
 @interface NBEncoder : NBObject
 @property(nonatomic) NmbEncoder *handle;
@@ -1110,13 +1142,26 @@ static void waitForResource(id resource) {
      destinationOrigin:(MTLOrigin)dO {
  if(![self buffers:NB_OBJECTS(s) count:1] || ![self textures:NB_OBJECTS(d) count:1])return;
  const uint64_t size[3]={z.width,z.height,z.depth},b[3]={dO.x,dO.y,dO.z};
- [self check:nmb_blit_buffer_to_texture(self.handle,[(NBBuffer *)s handle],o,row,image,size,[(NBTexture *)d handle],slice,level,b) what:"copyFromBuffer:toTexture:"];
+ [self check:nmb_blit_buffer_to_texture(self.handle,[(NBBuffer *)s handle],o,row,image,size,[(NBTexture *)d handle],slice,level,b,0) what:"copyFromBuffer:toTexture:"];
 }
 - (void)copyFromTexture:(id<MTLTexture>)s sourceSlice:(NSUInteger)slice sourceLevel:(NSUInteger)level sourceOrigin:(MTLOrigin)so sourceSize:(MTLSize)z
                toBuffer:(id<MTLBuffer>)d destinationOffset:(NSUInteger)o destinationBytesPerRow:(NSUInteger)row destinationBytesPerImage:(NSUInteger)image {
  if(![self textures:NB_OBJECTS(s) count:1] || ![self buffers:NB_OBJECTS(d) count:1])return;
  const uint64_t a[3]={so.x,so.y,so.z},size[3]={z.width,z.height,z.depth};
- [self check:nmb_blit_texture_to_buffer(self.handle,[(NBTexture *)s handle],slice,level,a,size,[(NBBuffer *)d handle],o,row,image) what:"copyFromTexture:toBuffer:"];
+ [self check:nmb_blit_texture_to_buffer(self.handle,[(NBTexture *)s handle],slice,level,a,size,[(NBBuffer *)d handle],o,row,image,0) what:"copyFromTexture:toBuffer:"];
+}
+- (void)copyFromBuffer:(id<MTLBuffer>)s sourceOffset:(NSUInteger)o sourceBytesPerRow:(NSUInteger)row sourceBytesPerImage:(NSUInteger)image
+            sourceSize:(MTLSize)z toTexture:(id<MTLTexture>)d destinationSlice:(NSUInteger)slice destinationLevel:(NSUInteger)level
+     destinationOrigin:(MTLOrigin)dO options:(MTLBlitOption)options {
+ if(![self buffers:NB_OBJECTS(s) count:1] || ![self textures:NB_OBJECTS(d) count:1])return;
+ const uint64_t size[3]={z.width,z.height,z.depth},b[3]={dO.x,dO.y,dO.z};
+ [self check:nmb_blit_buffer_to_texture(self.handle,[(NBBuffer *)s handle],o,row,image,size,[(NBTexture *)d handle],slice,level,b,(uint64_t)options) what:"copyFromBuffer:toTexture:options:"];
+}
+- (void)copyFromTexture:(id<MTLTexture>)s sourceSlice:(NSUInteger)slice sourceLevel:(NSUInteger)level sourceOrigin:(MTLOrigin)so sourceSize:(MTLSize)z
+               toBuffer:(id<MTLBuffer>)d destinationOffset:(NSUInteger)o destinationBytesPerRow:(NSUInteger)row destinationBytesPerImage:(NSUInteger)image options:(MTLBlitOption)options {
+ if(![self textures:NB_OBJECTS(s) count:1] || ![self buffers:NB_OBJECTS(d) count:1])return;
+ const uint64_t a[3]={so.x,so.y,so.z},size[3]={z.width,z.height,z.depth};
+ [self check:nmb_blit_texture_to_buffer(self.handle,[(NBTexture *)s handle],slice,level,a,size,[(NBBuffer *)d handle],o,row,image,(uint64_t)options) what:"copyFromTexture:toBuffer:options:"];
 }
 - (void)generateMipmapsForTexture:(id<MTLTexture>)t {
  if(![self textures:NB_OBJECTS(t) count:1])return;
@@ -1137,9 +1182,25 @@ static bool onRenderServerThread() {
  return !strncmp(name,"com.apple.coreanimation",23);
 }
 extern "C" void NBWaitInFlight(uint64_t beforeUs);
+// A minimal parallel encoder: the encoder it returns is an ordinary render encoder. The census only asks for an object
+// and ends it; true parallel sub-encoders (created in order, encoded concurrently) are still unsupported.
+@interface NBParallelEncoder : NSObject <MTLParallelRenderCommandEncoder>
+@property(nonatomic,strong) NBCommandBuffer *commandBuffer;
+@property(nonatomic,strong) MTLRenderPassDescriptor *passDescriptor;
+@property(nonatomic,strong) id<MTLRenderCommandEncoder> subEncoder;
+@end
+@implementation NBParallelEncoder
+- (id<MTLRenderCommandEncoder>)renderCommandEncoder {
+ if(!self.subEncoder)self.subEncoder=[self.commandBuffer renderCommandEncoderWithDescriptor:self.passDescriptor];
+ return self.subEncoder;
+}
+- (void)endEncoding {
+ if(self.subEncoder){[self.subEncoder endEncoding];self.subEncoder=nil;}
+}
+@end
 @implementation NBCommandBuffer
 - (instancetype)init {
- if((self=[super init])){_scheduledHandlers=[NSMutableArray array];_completedHandlers=[NSMutableArray array];_surfaces=[NSMutableSet set];_resourceOwners=[NSMutableSet set];_handlers=dispatch_group_create();_schedulingHandlers=dispatch_group_create();}
+ if((self=[super init])){_scheduledHandlers=[NSMutableArray array];_completedHandlers=[NSMutableArray array];_surfaces=[NSMutableSet set];_resourceOwners=[NSMutableSet set];_userDictionary=[NSMutableDictionary dictionary];_handlers=dispatch_group_create();_schedulingHandlers=dispatch_group_create();}
  if(self){createdUs=nowUs();createCpu=threadCpuUs();createTid=threadIdLow();earlyEligible=onRenderServerThread();sampleWindowOpen();}
  return self;
 }
@@ -1169,8 +1230,8 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 - (void)encodeCacheHintTag:(uint64_t)tag resourceGroups:(const id __unsafe_unretained [])groups count:(NSUInteger)count {(void)tag;(void)groups;(void)count;}
 - (void)encodeCacheHintFinalize:(uint64_t)tag resourceGroups:(const id __unsafe_unretained [])groups count:(NSUInteger)count {(void)tag;(void)groups;(void)count;}
 // The kernel driver's own submission times are not recorded: 0 is Metal's answer where they are unavailable.
-- (CFTimeInterval)kernelStartTime {return 0;}
-- (CFTimeInterval)kernelEndTime {return 0;}
+- (CFTimeInterval)kernelStartTime {return nmb_command_buffer_kernel_time(_handle,false);}
+- (CFTimeInterval)kernelEndTime {return nmb_command_buffer_kernel_time(_handle,true);}
 - (BOOL)commitAndWaitUntilSubmitted {[(id<MTLCommandBuffer>)self commit];[self waitUntilScheduled];return !self.failedLocally;}
 - (CFTimeInterval)GPUStartTime {return nmb_command_buffer_gpu_time(_handle,false);}
 - (CFTimeInterval)GPUEndTime {return nmb_command_buffer_gpu_time(_handle,true);}
@@ -1192,6 +1253,10 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 - (id<MTLBlitCommandEncoder>)blitCommandEncoder {
  gBlits++;encodedWork.blits++;
  return [self encoder:[NBBlitEncoder new] handle:self.committed?nullptr:nmb_blit_encoder_new(_handle) what:@"blitCommandEncoder"];
+}
+- (id<MTLParallelRenderCommandEncoder>)parallelRenderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d {
+ if(self.committed)return nil;
+ NBParallelEncoder *par=[NBParallelEncoder new];par.commandBuffer=self;par.passDescriptor=d;return (id<MTLParallelRenderCommandEncoder>)par;
 }
 - (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d {
  NmbRenderPassDescriptor pass={};
@@ -1238,7 +1303,11 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 // A drawable (RenderBox's CAMetalLayer path) is presented once the GPU has written it: this runtime's scheduling comes before completion.
 - (void)presentDrawable:(id<MTLDrawable>)drawable {[self addCompletedHandler:^(id<MTLCommandBuffer>){[drawable present];}];}
 - (void)presentDrawable:(id<MTLDrawable>)drawable atTime:(CFTimeInterval)time {[self addCompletedHandler:^(id<MTLCommandBuffer>){[drawable presentAtTime:time];}];}
-- (void)enqueue {}
+- (void)enqueue {
+ if(self.committed)return;
+ self.enqueued=YES;
+ [self.queue enqueueBuffer:self];
+}
 - (void)event:(id<MTLEvent>)event value:(uint64_t)value signal:(bool)signal {
  if(![(id)event isKindOfClass:[NBEvent class]]){[self refuse:@"foreign event"];return;}
  if(self.committed){[self refuse:@"event encoded after commit"];return;}
@@ -1267,6 +1336,8 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  // Run on the runtime's scheduled-handler thread, preserving its ordering and own-wait
  // deadlock checks. The queue's completionQueue routes completed handlers only.
  run();
+ NBQueue *queue=self.queue;
+ dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),^{[queue bufferDidScheduleOrFinish:self];});
 }
 // After completion (or a refusal): invalidate the CPU's view of imported surfaces, then completed handlers, once.
 - (void)finish {
@@ -1287,6 +1358,8 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  };
  dispatch_queue_t queue=_queue.completionQueue;
  if(queue)dispatch_async(queue,run);else run();
+ NBQueue *orderQueue=self.queue;
+ dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),^{[orderQueue bufferDidScheduleOrFinish:self];});
 }
 - (void)commit {
  if(self.committed){NBLOG(@"native-metal: commit twice");return;}
@@ -1300,12 +1373,20 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
   CommitRecord &r=gCommitRing[index%32];
   r={};r.index=index;r.committedUs=self.committedUs;r.ageUs=self.committedUs-createdUs;r.work=encodedWork;
  }
+ // A queue keeps command buffers in enqueue/commit order: submission waits for every buffer ahead.
+ [self.queue commitBuffer:self];
+}
+// Submission to the runtime once the queue has reached this buffer. Completion owns the retained reference; the
+// runtime orders the non-owning scheduled callback before it.
+- (void)submitNow {
+ if(self.submitted)return;
+ NSCondition *cond=self.queue.orderCondition;
+ [cond lock];self.submitted=YES;[cond broadcast];[cond unlock];
  dispatch_group_enter(_handlers);
  dispatch_group_enter(_schedulingHandlers);
  @synchronized(gInFlight){[gInFlight addObject:self];}
  if(!self.encodeFailure) {
   flushSurfaces(_surfaces);
-  // Completion owns this reference; the runtime orders the non-owning scheduled callback before it.
   void *context=(__bridge_retained void *)self;
   if(nmb_command_buffer_on_completed(_handle,completed,context) &&
      nmb_command_buffer_on_scheduled(_handle,scheduled,context) && nmb_command_buffer_commit(_handle)) {[self fireEarly];return;}
@@ -1325,6 +1406,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 }
 - (void)waitUntilCompleted {
  if(!self.committed)return;
+ [self.queue waitForSubmission:self];
  const uint64_t began=nowUs();
  if(!self.failedLocally)nmb_command_buffer_wait(_handle,0);
  const uint32_t cpuStart=threadCpuUs();
@@ -1338,6 +1420,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
 }
 - (void)waitUntilScheduled {
  if(!self.committed)return;
+ [self.queue waitForSubmission:self];
  const uint64_t began=nowUs();
  if(!self.failedLocally && !nmb_command_buffer_wait_scheduled(_handle)){
   NBLOG(@"native-metal: waitUntilScheduled refused: %@",lastError());return;
@@ -1396,7 +1479,52 @@ static void completed(void *context) {
 }
 
 @implementation NBQueue
+- (instancetype)init {if((self=[super init])){_orderedBuffers=[NSMutableArray array];_orderCondition=[NSCondition new];}return self;}
 - (void)dealloc {nmb_queue_release(_handle);}
+- (void)enqueueBuffer:(NBCommandBuffer *)buffer {
+ NSCondition *cond=_orderCondition;
+ [cond lock];
+ if(![_orderedBuffers containsObject:buffer])[_orderedBuffers addObject:buffer];
+ [cond broadcast];
+ [cond unlock];
+}
+- (void)commitBuffer:(NBCommandBuffer *)buffer {
+ NSCondition *cond=_orderCondition;
+ NBCommandBuffer *ready=nil;
+ [cond lock];
+ if(![_orderedBuffers containsObject:buffer])[_orderedBuffers addObject:buffer];
+ // Submit now when nothing unsubmitted is ahead: the runtime preserves commit order on the queue. A buffer behind
+ // an enqueued buffer that has not been committed waits; it is submitted when that earlier one is scheduled.
+ if(_orderedBuffers[0]==buffer) {
+  [_orderedBuffers removeObjectAtIndex:0];
+  ready=buffer;
+ }
+ [cond broadcast];
+ [cond unlock];
+ if(ready)[ready submitNow];
+}
+- (void)bufferDidScheduleOrFinish:(NBCommandBuffer *)buffer {
+ NSCondition *cond=_orderCondition;
+ NBCommandBuffer *next=nil;
+ [cond lock];
+ [_orderedBuffers removeObject:buffer];
+ if(_orderedBuffers.count) {
+  NBCommandBuffer *head=_orderedBuffers[0];
+  if(head.committed && !head.submitted) {
+   [_orderedBuffers removeObjectAtIndex:0];
+   next=head;
+  }
+ }
+ [cond broadcast];
+ [cond unlock];
+ if(next)[next submitNow];
+}
+- (void)waitForSubmission:(NBCommandBuffer *)buffer {
+ NSCondition *cond=_orderCondition;
+ [cond lock];
+ while(!buffer.submitted && !buffer.failedLocally)[cond wait];
+ [cond unlock];
+}
 - (id<MTLCommandBuffer>)commandBuffer {
  NmbCommandBuffer *handle=nmb_command_buffer_new(_handle);
  if(!handle){NBLOG(@"native-metal: commandBuffer refused: %@",lastError());return nil;}

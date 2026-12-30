@@ -108,6 +108,16 @@ fn options(value: u64) -> Result<ResourceOptions, String> {
     ResourceOptions::from_raw(value).map_err(e("resource options"))
 }
 
+fn blit_option(value: u64) -> Result<BlitOption, String> {
+    match value {
+        0 => Ok(BlitOption::None),
+        1 => Ok(BlitOption::DepthFromDepthStencil),
+        2 => Ok(BlitOption::StencilFromDepthStencil),
+        4 => Ok(BlitOption::RowLinearPVRTC),
+        other => Err(format!("blit option {other} is not supported")),
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn nmb_last_error() -> *const c_char {
     LAST.with(|last| {
@@ -180,6 +190,9 @@ pub unsafe extern "C" fn nmb_device_open(loader: *const c_char, cache: *const c_
         // Scion: `loader` is a Vulkan driver (an ICD) by path; the runtime opens this library in its place (icd.rs).
         options.loader = Some(crate::icd::select(loader)?);
         options.metal_level = Some(MetalLevel::NEWEST);
+        // The Mali driver writes no GPU timestamps: answer GPUStartTime/GPUEndTime from the host clock and let the
+        // runtime's kernelStart/kernelEnd (host time the scheduler submitted the buffer) place the times in order.
+        options.gpu_times_from_host = true;
         options.shader_cache = metal2vulkan_runtime::ShaderCacheOptions::in_directory(cache.to_string_lossy().into_owned());
         options.messages = Some(MessageSink::new(observe_message));
         // A texture over a buffer whose rows lie apart is an image over the bytes, rendered or written too: the window server's padded
@@ -772,6 +785,7 @@ pub struct NmbTextureDescriptor {
     pub array_length: u64,
     pub usage: u64,
     pub options: u64,
+    pub swizzle: [u32; 4],
 }
 
 pub struct NmbTexture(Texture);
@@ -789,6 +803,12 @@ fn texture_descriptor(d: *const NmbTextureDescriptor) -> Result<TextureDescripto
     out.array_length = d.array_length;
     out.usage = raw::<TextureUsage>(d.usage, "texture usage")?;
     out.resource_options = options(d.options)?;
+    out.swizzle = TextureSwizzleChannels::new(
+        raw::<TextureSwizzle>(d.swizzle[0] as u64, "swizzle red")?,
+        raw::<TextureSwizzle>(d.swizzle[1] as u64, "swizzle green")?,
+        raw::<TextureSwizzle>(d.swizzle[2] as u64, "swizzle blue")?,
+        raw::<TextureSwizzle>(d.swizzle[3] as u64, "swizzle alpha")?,
+    );
     Ok(out)
 }
 
@@ -929,6 +949,10 @@ pub extern "C" fn nmb_texture_describe(texture: *const NmbTexture, out: *mut Nmb
             array_length: t.array_length(),
             usage: t.usage().as_raw() as u64,
             options: t.resource_options().raw(),
+            swizzle: {
+                let s = t.swizzle();
+                [s.red.as_raw(), s.green.as_raw(), s.blue.as_raw(), s.alpha.as_raw()]
+            },
         };
         Ok(())
     })
@@ -1663,6 +1687,14 @@ pub extern "C" fn nmb_command_buffer_gpu_time(command_buffer: *const NmbCommandB
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn nmb_command_buffer_kernel_time(command_buffer: *const NmbCommandBuffer, end: bool) -> f64 {
+    guard(0.0, || {
+        let command_buffer = &get(command_buffer)?.0;
+        Ok(if end { command_buffer.kernel_end_time() } else { command_buffer.kernel_start_time() })
+    })
+}
+
 // ---- events and fences ----
 
 pub enum NmbEvent {
@@ -2294,10 +2326,10 @@ pub extern "C" fn nmb_blit_copy_texture(encoder: *mut NmbEncoder, source: *mut N
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn nmb_blit_buffer_to_texture(encoder: *mut NmbEncoder, source: *mut NmbBuffer, offset: u64, bytes_per_row: u64,
                                              bytes_per_image: u64, extent: *const u64, destination: *mut NmbTexture, slice: u64,
-                                             level: u64, destination_origin: *const u64) -> bool {
+                                             level: u64, destination_origin: *const u64, blit_options: u64) -> bool {
     guard(false, || {
         blit(encoder)?.copy_from_buffer_to_texture(&get(source)?.0, offset, bytes_per_row, bytes_per_image, size(extent)?,
-                                                   &get(destination)?.0, slice, level, origin(destination_origin)?, BlitOption::None)
+                                                   &get(destination)?.0, slice, level, origin(destination_origin)?, blit_option(blit_options)?)
             .map_err(e("buffer to texture"))?;
         Ok(true)
     })
@@ -2307,10 +2339,10 @@ pub extern "C" fn nmb_blit_buffer_to_texture(encoder: *mut NmbEncoder, source: *
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn nmb_blit_texture_to_buffer(encoder: *mut NmbEncoder, source: *mut NmbTexture, slice: u64, level: u64,
                                              source_origin: *const u64, extent: *const u64, destination: *mut NmbBuffer, offset: u64,
-                                             bytes_per_row: u64, bytes_per_image: u64) -> bool {
+                                             bytes_per_row: u64, bytes_per_image: u64, blit_options: u64) -> bool {
     guard(false, || {
         blit(encoder)?.copy_from_texture_to_buffer(&get(source)?.0, slice, level, origin(source_origin)?, size(extent)?,
-                                                   &get(destination)?.0, offset, bytes_per_row, bytes_per_image, BlitOption::None)
+                                                   &get(destination)?.0, offset, bytes_per_row, bytes_per_image, blit_option(blit_options)?)
             .map_err(e("texture to buffer"))?;
         Ok(true)
     })

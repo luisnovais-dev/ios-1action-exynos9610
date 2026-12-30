@@ -281,6 +281,31 @@ frontend que aceita funções da Apple):
   - **8 SKIP:** `app.no_opengles`, `gpu.service`, `gpu.params`, `gpu.supply`, `gpu.hangs`, `gpu.dropped` (K40),
     e `metal.stress` / `metal.compute.skinning.frame` (opt-in).
 - **Ainda não rodaram:** Pixels, Scene, Effects e Flutter. O CoreImage por Metal (preto) continua em aberto.
+
+**`fix5`** (imagem `xnu-troika-metal-fix5.img`, SHA-256 `36a6c27e4c5d6564393976dfd77351d781f950a753bcc5190525017133f7edef`;
+`libmetal2vulkan.dylib` `3c31bb91ce7c75dbc1a55bed16c09867604ab51814004c550912451d1b561f35`; `HakiosMetal`
+`61dbf33ad683506a5b3ba80d22443870cd9ea1d394944ef4b646d2c7eb086e9a`) — **preparada offline, ainda não vista no
+aparelho**:
+
+- **Mudanças no bridge/frontend:**
+  - `NmbTextureDescriptor` ganhou `uint32_t swizzle[4]`; o frontend preenche de `MTLTextureDescriptor.swizzle`, o bridge
+    converte para `TextureSwizzleChannels`, `nmb_texture_describe` devolve o swizzle efetivo e `NBTexture -swizzle` o
+    expõe. Deve cobrir `metal.swizzle` e o swizzle por descritor de `metal.apple.packed.read`.
+  - `NBCommandBuffer -userDictionary` (dicionário mutável por comando), usado pelo MPS.
+  - `copyFromBuffer:…options:` e `copyFromTexture:toBuffer:…options:` nos blits, com `BlitOption` convertido no bridge
+    (`DepthFromDepthStencil`, `StencilFromDepthStencil`, `RowLinearPVRTC`); deve cobrir `metal.apple.ds.copy`.
+  - `nmb_command_buffer_kernel_time` expõe `kernelStartTime`/`kernelEndTime` do runtime e o dispositivo é criado com
+    `gpu_times_from_host = true` (o Mali não escreve timestamps); deve cobrir `metal.status`.
+  - Fila de comando ordenada por `enqueue`/`commit`: um comando commitado antes de outro já enfileirado só é submetido
+    quando o anterior é agendado, e `waitUntilScheduled`/`waitUntilCompleted` esperam a submissão; deve cobrir
+    `metal.enqueue`.
+  - `MTLSharedEventListener` passa a aceitar `initWithDispatchQueue:` via swizzle (guarda a fila em objeto associado);
+    deve cobrir `metal.event`.
+  - `parallelRenderCommandEncoderWithDescriptor:` devolve um invólucro que cria um render encoder comum (suficiente
+    para o censo de API do `metal.api`); `metal.parallel` com dois sub-encoders concorrentes continua não suportado.
+- **Estado:** só compila e foi empacotado; nenhum destes testes foi reexecutado no aparelho (o aparelho foi liberado
+  para outra sessão). A suíte continua com os resultados do `fix4`.
+
 ## Referências e créditos
 
 Trabalho reaproveitado, adaptado ou consultado para este tópico:
