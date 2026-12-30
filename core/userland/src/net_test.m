@@ -324,7 +324,17 @@ wifi_publish(NSString *service)
 		NSDictionary *setup_service = @{ @"UserDefinedName": @"Wi-Fi" };
 		NSDictionary *setup_ipv4 = @{ @"ConfigMethod": @"DHCP" };
 		NSDictionary *setup_ipv6 = @{ @"ConfigMethod": @"Automatic" };
-		NSDictionary *setup_global = @{ @"ServiceOrder": @[ sid ] };
+		NSMutableArray *order = [NSMutableArray arrayWithObject:sid];
+		NSDictionary *old_global = CFBridgingRelease(SCDynamicStoreCopyValue(store, CFSTR("Setup:/Network/Global/IPv4")));
+
+		if ([old_global isKindOfClass:NSDictionary.class] && [old_global[@"ServiceOrder"] isKindOfClass:NSArray.class]) {
+			for (id item in old_global[@"ServiceOrder"]) {
+				if ([item isKindOfClass:NSString.class] && ![item isEqual:sid] && ![order containsObject:item]) {
+					[order addObject:item];
+				}
+			}
+		}
+		NSDictionary *setup_global = @{ @"ServiceOrder": order };
 		NSDictionary *setup_airport = @{ @"JoinMode": @"Automatic" };
 		NSDictionary *setup_dns = @{};
 
