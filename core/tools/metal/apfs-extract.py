@@ -21,4 +21,6 @@ for line in subprocess.run([tool,'census',img,'--meta'],capture_output=True,text
     else: raise SystemExit('unknown '+line)
     if kind!=10: os.chmod(p,mode&0o7777)
 for p,t,m in links:
-    os.symlink(t,p); os.lchmod(p,m&0o7777); print('link',p.relative_to(out),'->',t)
+    os.symlink(t,p)
+    if hasattr(os,'lchmod'): os.lchmod(p,m&0o7777)  # Linux has no lchmod; mkapfs.py does not read link modes
+    print('link',p.relative_to(out),'->',t)
