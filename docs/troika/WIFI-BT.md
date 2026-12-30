@@ -284,6 +284,15 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   (HT só se o beacon o anuncia). Para testar, gerar uma imagem com `scsc_noht=1` nos argumentos do `mkimage.sh`.
 - Imagem local `xnu-troika-wifi-v14.img` (SHA-256 `a238a6fd…`), mesmo `root-wifi-v4.apfs`.
 
+### v15 (depois da v14; só compila)
+
+- **Comando `msgbuf` no console USB**: despeja o buffer de `printf`/`IOLog` do kernel (onde estão as linhas de
+  `apple80211`, inclusive `AUTH_TYPE`, `CURRENT_NETWORK`, `RSSI_BOUNDS`, `COUNTRY_CODE`, `NOISE` e as recusas) sem
+  precisar mandar `return`. O `loader_return.c` ganhou `loader_log_dump_msgbuf()` e o `hakios.dwc3.c` o comando
+  (documentado em [USB.md](USB.md)).
+- Imagem local `xnu-troika-wifi-v15.img` (SHA-256 `868e4ce2…`), com o mesmo `root-wifi-v4.apfs`; inclui HT
+  condicional, `scsc_noht=1`, 16 slots HIP, contadores compactos e o comando `msgbuf`.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
