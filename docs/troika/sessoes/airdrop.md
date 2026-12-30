@@ -167,6 +167,12 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   `hip_send_eapol()` para frames 802.3/EAPOL, e `hip_fill()` aceita payload 802.11. Para o AWDL seria preciso acrescentar o
   bit 31 ao registro e enviar action/data frames por 0x2010 com descritor 0 / message_type 0x10 e canal 44; RX de data
   frames/monitor e TSF continuam em aberto.
+- **`wifip2pd` no system image:** o binário stock (`/usr/libexec/wifip2pd`) referencia `apple80211_awdl_*` (estado,
+  estatísticas, `AWDLActionFrame`, `AWDLAttribute`), `IO80211Driver`/`IO80211CommandSender` e `CoreP2P`. O job no
+  ramdisk (bt13) só faz o `wifid` encontrá-lo; para AWDL/AirDrop de ponta a ponta o `apple80211` do kernel ainda precisa
+  responder a esses pedidos e sustentar a interface `awdl0` (AirLink). O plist stock fica em
+  `/System/Library/LaunchDaemons/com.apple.wifip2pd.plist` no system image; o `mkjobs.py` o deixava de fora porque
+  `wifi` está no `DENY` (opt-in `WIFIP2PD=1` no `build.sh`).
 - **Experimentos mínimos (quando Wi-Fi/Bluetooth estiverem validados):** (a) emitir `MLME_REGISTER_ACTION_FRAME_REQ`
   (vendor-specific) e `MLME_SEND_FRAME_REQ` de um action AWDL no canal 44 e ver `CFM`, `FRAME_TRANSMISSION_IND` e se um
   monitor/segundo aparelho recebe; (b) testar VIF monitor em 5220 MHz e se entrega action/data frames, RSSI e algum
