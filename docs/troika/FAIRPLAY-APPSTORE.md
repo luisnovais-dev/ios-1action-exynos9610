@@ -1645,3 +1645,37 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   (estado de risco da conta após as dezenas de tentativas de hoje, ou exigência que só o ADI nativo satisfaz);
   o teste barato é **descanso (30–60+ min sem tentativas) e uma única tentativa limpa** — e, se persistir,
   pausar o P3 e registrar o bloqueio como server-side para esta conta.
+
+
+### fairplay-53/54 (2026-12-30 13:05-13:12): a hipotese do User-Agent (AltSign #61) e a pesquisa off-line
+
+- **Pesquisa (sem aparelho)** — quatro fontes novas:
+  - **rileytestut/AltSign PR #61** (a referencia Swift por tras de AltStore/SideStore/iloader): desde
+    2026-10-12 **a Apple so aceita um login GrandSlam quando User-Agent e X-MMe-Client-Info batem com o
+    cliente que gerou os dados de anisette** (a anisette mintada por um client deve ser usada por aquele
+    mesmo client). O PR conserta exatamente um UA hardcoded divergente.
+  - **atelierstore/Atelier PR #81** (monitor de login de producao): linha do tempo das mudancas — 20/11
+    (503 para client-info "macOS"), 22/12 (**-29004 para a maioria das maquinas novas**), 25/12 (-20970 para
+    request sem nome de app); o srp-init responde **antes** de olhar a conta (por isso da para checar com
+    endereco inventado — igual ao nosso teste); e no loop deles uma maquina recusada (-29004, -22410) e
+    **recriada ate 3 vezes** e -22421 **ganha uma tentativa nova** — ou seja, eles tratam hsc 434 como
+    "maquina recusada, refazer a maquina".
+  - **Dadoum/Sideloader PR #133**: a Apple confere **plano de fundo** — finishMachineProvisioning responde
+    -29003 "environment mismatch" quando o request alega Mac mas a anisette veio de ADI Android (e ha recusa
+    de ADI Android local para login de Apple ID em geral).
+  - **apple-auth #3** segue **sem resposta do mantenedor** (so as duas mensagens do reportador; a pergunta
+    "o que esperar se -22421 persistir apos a unica recuperacao?" esta em aberto).
+- **Por que encaixa em nos**: a nossa anisette e mintada com device_headers() (User-Agent = kUserAgent =
+  akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0) em midStart/finishMachineProvisioning e midSyncMachine; mas o
+  srp-init sai pelo AIASSession do proprio akd, cuja NSURLSession usa o UA da sessao (CFNetwork do iOS 16.5)
+  — **UA da mint != UA do request**.
+- **fairplay-53** (520d8638): alinhei o UA so em align_auth_request (caminho dos ak_add*/web) — o teste do
+  usuario (4 init, todos ec=-22421) provou que os headers finais do SRP **nao continham User-Agent algum**:
+  our_aias_request (o caminho do AIASSession) nunca o setava. Hipotese confirmada no ponto de falha,
+  correcao parcial refutada.
+- **fairplay-54** (176efe48): dict_set_ci(mh, "User-Agent", kUserAgent) dentro de our_aias_request — o
+  srp-init passa a claimar exatamente o UA da mint (e align_auth_request continua alinhando tambem os
+  ak_add*). Boot as 13:12, teste **pendente** (proxima sessao de aparelho).
+- **Fallback documentado** (Atelier): se hsc 434 persistir com UA correto, a proxima alavanca e a que eles
+  usam — **recriar a maquina** (novo provisionamento com identidade nova) e tentar de novo uma unica vez, e
+  depois tratar o P3 como bloqueio server-side desta conta.

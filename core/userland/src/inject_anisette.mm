@@ -801,8 +801,14 @@ align_auth_request(id request, const char *hook)
 	set_request_header(mrequest, local_user_hash(), @"X-Apple-I-MD-LU");
 	set_request_header(mrequest, @(kClientInfo), @"X-MMe-Client-Info");
 	set_request_header(mrequest, @(kSerialNumber), @"X-Apple-I-SRL-NO");
-	/* User-Agent and X-Apple-Client-App-Name are left as AuthKit set them (the reference hooks do not
-	 * touch them either). */
+	/* User-Agent has to be the one the anisette was minted with (device_headers -> midStart/
+	 * finishMachineProvisioning and midSyncMachine all send kUserAgent). Since 2026-10-12 Apple
+	 * accepts a GrandSlam sign-in only when User-Agent and X-MMe-Client-Info match the client that
+	 * generated the anisette (rileytestut/AltSign PR #61, the reference behind AltStore/SideStore/
+	 * iloader); akd's own session UA is the iOS-16.5 CFNetwork one, so leaving it unaligned makes
+	 * the srp-init claim a different client than the MD -- the -22421/hsc 434 "environment" family.
+	 * X-Apple-Client-App-Name stays AuthKit's (the references mix it between mint and login). */
+	set_request_header(mrequest, @(kUserAgent), @"User-Agent");
 	set_request_header(mrequest, persistent_device_id(), @"X-Apple-I-Provisioning-Device-Id");
 	static int logged = 0;
 	if (logged++ < 40) {
@@ -1085,6 +1091,15 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			                              ? [headers mutableCopy]
 			                              : [NSMutableDictionary dictionary];
 			dict_set_ci(mh, @"X-MMe-Client-Info", ci);
+			/* fairplay-54: the srp-init has to claim the User-Agent the anisette was minted with
+			 * (device_headers/kUserAgent on midStart/finishMachineProvisioning and midSyncMachine).
+			 * Since 2026-10-12 Apple accepts GrandSlam only when User-Agent and X-MMe-Client-Info
+			 * match the client that generated the anisette (rileytestut/AltSign PR #61, the reference
+			 * behind AltStore/SideStore/iloader); without this the request went out on akd's session
+			 * UA (iOS-16.5 CFNetwork) -- the -22421/hsc 434 "environment" family. fairplay-53 proved
+			 * the UA was absent from the final headers (align_auth_request covers only the ak_add*
+			 * path, not AIASSession). */
+			dict_set_ci(mh, @"User-Agent", @(kUserAgent));
 			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
 			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
 			dict_set_ci_if_absent(mh, @"X-Apple-I-MD", md);
