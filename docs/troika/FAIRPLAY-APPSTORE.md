@@ -919,3 +919,20 @@ roda `--ensure` duas vezes, modos 0700/0600, GUID de 12 hex, `--show` só com su
 `--init` recusando existente) — **ok**; compila para `arm64-apple-ios16.5` (binário host e alvo).
 **Limite:** não rodou no aparelho; a criação do arquivo no `/var` do troika e a prova de
 persistência entre reboots continuam pendentes.
+
+## Prova cruzada de P2 no host (2026-12-29, noite)
+
+`core/tools/inject-store-test.m` passou a ler o GUID esperado do próprio `identity.json` apontado por
+`HAKIOS_STORE_IDENTITY` em vez de um hex fixo. Cenários rodados com o `store_identity` em C (o mesmo
+que irá ao aparelho) e com o `inject_store.c` compilado como dylib no host:
+
+| cenário | resultado |
+|---|---|
+| `store_identity --ensure` gerando `identity.json` (12 hex) | `appstored: ok`, `AppStore: ok`, `other: ok` — os três seletores devolvem o GUID do arquivo |
+| `identity.json` no formato antigo (só `store_guid`) | `appstored: ok`, `AppStore: ok`, `other: ok` |
+| arquivo ausente | `appstored: ok`, `AppStore: ok`, `other: ok` (comportamento original preservado) |
+
+Isso prova no host que o formato gerado por `store_identity` é lido corretamente por
+`AMSDevice.deviceGUID`/`uniqueDeviceId`/`SSDevice.uniqueDeviceIdentifier` no `appstored`/`AppStore`.
+Continua **sem** prova de aparelho: o arquivo ainda não é criado no boot do troika e o reboot não foi
+testado.

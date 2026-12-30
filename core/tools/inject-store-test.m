@@ -92,9 +92,30 @@ int main(void) {
 		BOOL fpOk = in ? (fpId == nil && fpCtx == nil && kbCtx == nil)
 		    : ([fpId isEqual:@"their-fp"] && [fpCtx isEqual:@"their-fp"] && [kbCtx isEqual:@"their-kb"]);
 		BOOL identityOk;
+		NSString *theirGuid = nil;
 		if (in && env != NULL && env[0] != 0) {
-			identityOk = [devGuid isEqual:@"1435032a8b1c"] && [uniqId isEqual:@"1435032a8b1c"] &&
-			    [ssGuid isEqual:@"1435032a8b1c"];
+			NSString *text = [NSString stringWithContentsOfFile:[NSString stringWithUTF8String:env]
+			                                              encoding:NSUTF8StringEncoding error:nil];
+			NSRange key = [text rangeOfString:@"\"store_guid\""];
+			if (key.location != NSNotFound) {
+				NSRange colon = [text rangeOfString:@":" options:0
+				                             range:NSMakeRange(key.location + key.length, 16)];
+				if (colon.location != NSNotFound) {
+					NSUInteger qStart = colon.location + 1;
+				NSUInteger qLen = qStart <= text.length ? text.length - qStart : 0;
+				NSRange quote = [text rangeOfString:@"\"" options:0 range:NSMakeRange(qStart, qLen)];
+				if (quote.location != NSNotFound) {
+						NSUInteger eStart = quote.location + 1;
+						NSUInteger eLen = eStart <= text.length ? text.length - eStart : 0;
+						NSRange end = [text rangeOfString:@"\"" options:0 range:NSMakeRange(eStart, eLen)];
+						if (end.location != NSNotFound)
+							theirGuid = [text substringWithRange:NSMakeRange(quote.location + 1,
+						                                                end.location - quote.location - 1)];
+					}
+				}
+			}
+			identityOk = theirGuid.length == 12 && [devGuid isEqual:theirGuid] && [uniqId isEqual:theirGuid] &&
+			    [ssGuid isEqual:theirGuid];
 		} else {
 			identityOk = [devGuid isEqual:@"their-guid"] && [uniqId isEqual:@"their-unique-id"] &&
 			    [ssGuid isEqual:@"their-ss-guid"];
