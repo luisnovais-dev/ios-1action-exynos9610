@@ -91,6 +91,9 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   [../logs/2026-12-30-bluetooth-bt8-ios.log](../logs/2026-12-30-bluetooth-bt8-ios.log). A primeira bt8 foi gerada sem os
   args de UI e não expôs console USB; refeita com o cmdline completo da bt7. Ainda falta o cercamento de `0x2041` com o
   scan ligado e confirmar no MX140 se `0x2042`/`0x2036`/`0x2035` respondem status 0 depois de ligar o AirDrop na UI.
+  Probe de boot `bt_adv_probe=1` (imagem `xnu-troika-wifi-bt9.img`, SHA-256 `a665d197…`, só compila) envia
+  `0x2041`/`0x2042`/`0x2035`/`0x2036`/`0x2037`/`0x2039` direto no firmware e loga os status, sem depender da UI; falta
+  rodar numa janela.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 

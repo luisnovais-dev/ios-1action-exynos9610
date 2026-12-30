@@ -847,6 +847,17 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
 - **Ainda falta:** cercar `0x2041` com o scan ligado e, com o AirDrop ligado na UI, ver se `0xfe29`/`0x2035`–`0x2039`
   aparecem e se o MX140 responde status 0 a `0x2042`/`0x2036`/`0x2035`.
 
+### Bluetooth: `bt9` (probe de extended advertising/scan; só compila)
+
+- **`bt_adv_probe=1`:** em `bt_ble_probe()`, depois da varredura passiva e antes de publicar o H4, envia ao
+  controlador `0x203d` (Clear Advertising Sets), `0x2041` (Set Extended Scan Parameters), `0x2042` on/off (Scan
+  Enable), `0x2035` antes e depois de `0x2036` (Set Extended Advertising Parameters do set 0), `0x2037` (data),
+  `0x2039` on/off (enable/disable do set 0) e `0x203d`; `bt_hci_command()` registra
+  `HCI <opcode> Command Complete status <x>` para cada um. Sem o boot-arg, nada muda.
+- Imagem local `xnu-troika-wifi-bt9.img` (SHA-256 `a665d197…`), cmdline da bt7 + `scsc=8 wifi=1 bt_airdrop=1
+  bt_adv_probe=1`, `-s 36000`. `make-kernel` compilou; **não testada** (aguardando janela). Serve para saber se o
+  MX140 aceita extended scan/adv antes de ligar o AirDrop na UI.
+
 ## Teste da bt7 no aparelho (2026-12-30)
 
 Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os

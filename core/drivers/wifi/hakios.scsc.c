@@ -3295,6 +3295,50 @@ bt_hci_command(vm_offset_t protocol, vm_offset_t mbox, const uint8_t *cmd, unsig
 	return false;
 }
 
+/* Boot probe (boot-arg bt_adv_probe=1): asks the controller which extended advertising/scanning
+ * commands it accepts, so AirDrop support does not depend on the UI. Each bt_hci_command logs its status. */
+static void
+bt_adv_probe(vm_offset_t protocol, vm_offset_t mbox)
+{
+	static const uint8_t clear[] = {0x3d, 0x20, 0};
+	static const uint8_t scan_params[] = {0x41, 0x20, 8, 0, 0, 1, 0, 0x40, 0, 0x30, 0};
+	static const uint8_t scan_on[] = {0x42, 0x20, 6, 1, 0, 0, 0, 0, 0};
+	static const uint8_t scan_off[] = {0x42, 0x20, 6, 0, 0, 0, 0, 0, 0};
+	static const uint8_t addr[] = {0x35, 0x20, 7, 0, 0xc0, 0, 0, 0, 0, 1};
+	static const uint8_t params[] = {
+		0x36, 0x20, 25,
+		0,
+		0x10, 0x00,
+		0x30, 0x00, 0x00,
+		0x40, 0x00, 0x00,
+		0x07,
+		0,
+		0, 0, 0, 0, 0, 0, 0,
+		0x00,
+		0x7f,
+		0x01, 0x00, 0x01,
+		0,
+		0x00
+	};
+	static const uint8_t data[] = {0x37, 0x20, 5, 0, 3, 0, 1, 0x41};
+	static const uint8_t adv_on[] = {0x39, 0x20, 6, 1, 1, 0, 0, 0, 0};
+	static const uint8_t adv_off[] = {0x39, 0x20, 2, 0, 0};
+
+	say("scsc-bt: adv probe: extended scan/adv HCI\n");
+	(void)bt_hci_command(protocol, mbox, clear, sizeof(clear), NULL);
+	(void)bt_hci_command(protocol, mbox, scan_params, sizeof(scan_params), NULL);
+	(void)bt_hci_command(protocol, mbox, scan_on, sizeof(scan_on), NULL);
+	(void)bt_hci_command(protocol, mbox, scan_off, sizeof(scan_off), NULL);
+	(void)bt_hci_command(protocol, mbox, addr, sizeof(addr), NULL);       /* before its set */
+	(void)bt_hci_command(protocol, mbox, params, sizeof(params), NULL);  /* creates set 0 */
+	(void)bt_hci_command(protocol, mbox, addr, sizeof(addr), NULL);       /* after its set */
+	(void)bt_hci_command(protocol, mbox, data, sizeof(data), NULL);
+	(void)bt_hci_command(protocol, mbox, adv_on, sizeof(adv_on), NULL);
+	(void)bt_hci_command(protocol, mbox, adv_off, sizeof(adv_off), NULL);
+	(void)bt_hci_command(protocol, mbox, clear, sizeof(clear), NULL);
+	say("scsc-bt: adv probe: done\n");
+}
+
 static bool
 bt_ble_probe(vm_offset_t protocol, vm_offset_t mbox)
 {
@@ -3336,7 +3380,13 @@ bt_ble_probe(vm_offset_t protocol, vm_offset_t mbox)
 		delay(10000);
 	}
 	say("scsc-bt: passive BLE scan received %u reports\n", reports);
-	return bt_hci_command(protocol, mbox, disable, sizeof(disable), NULL);
+	bool ok = bt_hci_command(protocol, mbox, disable, sizeof(disable), NULL);
+	uint32_t advprobe = 0;
+
+	if (PE_parse_boot_argn("bt_adv_probe", &advprobe, sizeof(advprobe)) && advprobe != 0) {
+		bt_adv_probe(protocol, mbox);
+	}
+	return ok;
 }
 
 #ifdef HAKIOS_BCM4361_BT
