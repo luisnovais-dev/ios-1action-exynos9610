@@ -282,29 +282,66 @@ frontend que aceita funções da Apple):
     e `metal.stress` / `metal.compute.skinning.frame` (opt-in).
 - **Ainda não rodaram:** Pixels, Scene, Effects e Flutter. O CoreImage por Metal (preto) continua em aberto.
 
-**`fix5`** (imagem `xnu-troika-metal-fix5.img`, SHA-256 `36a6c27e4c5d6564393976dfd77351d781f950a753bcc5190525017133f7edef`;
+**`fix5`/`fix6`/`fix7`** (imagens locais `xnu-troika-metal-fix5.img` `36a6c27e4c5d6564393976dfd77351d781f950a753bcc5190525017133f7edef`,
+`fix6` `ddb2c01786e196662d1a698b5a1e3c4c4838321462c96a3ff3f8dd8a49458139`, `fix7` `c874bd2182aad627b5c9033b17b75d4bf05663448641539184f9eb26c8c57f40`;
 `libmetal2vulkan.dylib` `3c31bb91ce7c75dbc1a55bed16c09867604ab51814004c550912451d1b561f35`; `HakiosMetal`
-`61dbf33ad683506a5b3ba80d22443870cd9ea1d394944ef4b646d2c7eb086e9a`) — **preparada offline, ainda não vista no
-aparelho**:
+`61dbf33ad683506a5b3ba80d22443870cd9ea1d394944ef4b646d2c7eb086e9a` / `bcfb4a9da1661ddfd981b960e3b22b9b4141483cd77a27a47a95e61b506ba1a8` /
+`667decfda26936f54ecb67261d85a143c042f7e0088b0228f6681b31fd141a63`; driver `86ebd738…`):
 
-- **Mudanças no bridge/frontend:**
-  - `NmbTextureDescriptor` ganhou `uint32_t swizzle[4]`; o frontend preenche de `MTLTextureDescriptor.swizzle`, o bridge
-    converte para `TextureSwizzleChannels`, `nmb_texture_describe` devolve o swizzle efetivo e `NBTexture -swizzle` o
-    expõe. Deve cobrir `metal.swizzle` e o swizzle por descritor de `metal.apple.packed.read`.
-  - `NBCommandBuffer -userDictionary` (dicionário mutável por comando), usado pelo MPS.
-  - `copyFromBuffer:…options:` e `copyFromTexture:toBuffer:…options:` nos blits, com `BlitOption` convertido no bridge
-    (`DepthFromDepthStencil`, `StencilFromDepthStencil`, `RowLinearPVRTC`); deve cobrir `metal.apple.ds.copy`.
-  - `nmb_command_buffer_kernel_time` expõe `kernelStartTime`/`kernelEndTime` do runtime e o dispositivo é criado com
-    `gpu_times_from_host = true` (o Mali não escreve timestamps); deve cobrir `metal.status`.
-  - Fila de comando ordenada por `enqueue`/`commit`: um comando commitado antes de outro já enfileirado só é submetido
-    quando o anterior é agendado, e `waitUntilScheduled`/`waitUntilCompleted` esperam a submissão; deve cobrir
-    `metal.enqueue`.
-  - `MTLSharedEventListener` passa a aceitar `initWithDispatchQueue:` via swizzle (guarda a fila em objeto associado);
-    deve cobrir `metal.event`.
-  - `parallelRenderCommandEncoderWithDescriptor:` devolve um invólucro que cria um render encoder comum (suficiente
-    para o censo de API do `metal.api`); `metal.parallel` com dois sub-encoders concorrentes continua não suportado.
-- **Estado:** só compila e foi empacotado; nenhum destes testes foi reexecutado no aparelho (o aparelho foi liberado
-  para outra sessão). A suíte continua com os resultados do `fix4`.
+- **Visto no aparelho:** as três imagens sobem com 0 `hakios-guard` e 0 `MESA: error: mmap` e a tela inicial desenha.
+  A `fix5` rodou os 137 testes em 80,4 s: **98 PASS, 25 FAIL, 6 CRASHED, 8 SKIP**; a `fix6`, em 79,7 s: **98 PASS,
+  24 FAIL, 7 CRASHED, 8 SKIP**; a `fix7`, em 66,8 s: **99 PASS, 23 FAIL, 7 CRASHED, 8 SKIP**.
+  Na `fix7`, `metal.event` estava marcado de uma execução anterior; em **Run again** (marcadores limpos) ele passou
+  (`heard as 1 in 10.1 ms`, 256 valores certos) e a execução parou depois em `metal.mps` (SIGABRT do MPSCore).
+  Contando o `metal.event`, **100 testes já passam**.
+- **Logs filtrados:** [fix5 completo](logs/2026-12-29-metalcheck-fix5-usb.log),
+  [fix5 MPS](logs/2026-12-29-metalcheck-fix5-mps-usb.log), [fix6 completo](logs/2026-12-29-metalcheck-fix6-usb.log),
+  [fix7 completo](logs/2026-12-29-metalcheck-fix7-usb.log) e
+  [fix7 Run again (evento)](logs/2026-12-29-metalcheck-fix7-event-usb.log).
+- **Passaram a funcionar em relação ao `fix4`:**
+  - `fix5`: `metal.swizzle`, `metal.status`, `metal.enqueue`, `metal.apple.ds.copy`, `metal.perf.control`
+    (2,82 ms contra gate de 3 ms nessa execução), `mps.histogram` e `mps.convolution`; `metal.apple.packed.read`
+    melhorou e só falha em `A1BGR5Unorm`.
+  - `fix6`: `metal.parallel` (dois sub-encoders codificados fora de ordem, reproduzidos em ordem de criação).
+  - `fix7`: `metal.api` (19 protocolos, 538 métodos; 185 ausentes, 353 respondidos por classes da Apple) e
+    `metal.event` no Run again.
+- **Mudanças de código:**
+  - swizzle no descritor (`NmbTextureDescriptor.swizzle[4]`, `TextureSwizzleChannels`, `nmb_texture_describe` e
+    `NBTexture -swizzle`);
+  - `NBCommandBuffer -userDictionary`; blits com `options:` / `BlitOption`; `kernelStartTime`/`kernelEndTime` e
+    `gpu_times_from_host=true`;
+  - fila por `enqueue`/`commit`: só adia comandos que ficaram atrás de outro ainda não submetido; o fluxo normal
+    commit-a-commit continua submetendo na hora;
+  - `MTLSharedEventListener`: o `+allocWithZone:` da classe pública devolve um `NBSharedEventListener` com a fila;
+    a função C leva `__attribute__((ns_returns_retained))` — sem isso o ARC autoreleaseava o objeto e o app morria
+    em `objc_autoreleasePoolPop` (visto no `fix6`, corrigido no `fix7`);
+  - `computeCommandEncoderWithDescriptor:` / `blitCommandEncoderWithDescriptor:`; `newArgumentEncoderWithArguments:` e
+    `newIndirectCommandBufferWithDescriptor:…` respondem nil em vez de chamar SPI privada do `_MTLDevice` base;
+  - `parallelRenderCommandEncoderWithDescriptor:` grava as chamadas de cada sub-encoder e as reproduz em ordem de criação
+    num único render encoder real ao fechar o pai (não há execução concorrente de fato).
+- **Falhas restantes (23 no `fix7`):**
+  - **Recursos/formatação não suportados pelo PanVk/metal2vulkan:** `metal.compressed` (PVRTC), `metal.clip`
+    (`ClipDistance`), `metal.features`/`metal.maps.satellite` (`FramebufferFetch`),
+    `metal.stencil.levels`/`metal.prog.overlap` (`StageStoresAndAtomics`), `metal.simd2`/`metal.samplepos`
+    (`UnknownIntrinsic`) e `metal.apple.packed.read` apenas em `A1BGR5Unorm` (mapeia para `R5G5B5A1`/`B5G5R5A1`,
+    que o PanVk não oferece; `A1R5G5B5` tem layout de bits diferente).
+  - **Comportamento errado / a investigar:** `metal.indirect` (4096 píxeis pretos; o primeiro draw indireto não desenha),
+    `metal.indirect.dispatch` (128 e 192 de 256 errados), `metal.restart` (índices de 32 bits terminam em
+    `OutOfMemory(Device)` no `endEncoding`; 16 bits passa), `metal.occlusion` (`r[1]=2016` em vez de 0),
+    `metal.spritekit`/`metal.scenekit` (píxeis errados) e `metal.perf.arrays` (NaN; 581106/85746 de 981234 píxeis errados).
+  - **K40-específico ou dependente do port:** `metal.triangle.offscreen`/`.layer` (função de vértice nil),
+    `metal.refused.skip` (buffer em offset 4), `metal.msaa.memory`/`metal.msaa.reload` (UBWC/tile resolve),
+    `metal.perf.toon` (gate de 25 ms; 172,9 ms) e `metal.perf.control` (gate de 3 ms: passou com 2,82 ms no `fix5` e
+    falhou com 5,45–7,99 ms no `fix6`/`fix7`; medir com o aparelho frio antes de tratar como regressão).
+  - **MPS:** `mps.histogram` e `mps.convolution` passam; `metal.mps` (SIGABRT), `mps.blur`, `mps.scale` e
+    `mps.probe` caem dentro do `MPSCore`/`MPSImage` (SIGSEGV/SIGABRT). Os crashes ficam marcados e são pulados até
+    **Run again**.
+  - **Crash marcados não reexecutados:** `metal.mem.room` (footprint/jetsam) e `metal.gputime`. `metal.engine.screen`
+    passou nas execuções completas, mas numa reexecução `Run again` falhou com `NSRangeException` interno do System Check
+    (`index 56 beyond bounds [0 .. 52]`), a confirmar.
+  - **8 SKIP:** `app.no_opengles`, `gpu.service`, `gpu.params`, `gpu.supply`, `gpu.hangs`, `gpu.dropped` (K40),
+    `metal.stress` e `metal.compute.skinning.frame` (opt-in).
+- **Ainda não rodaram:** Pixels, Scene, Effects e Flutter. O CoreImage por Metal (preto) continua em aberto.
 
 ## Referências e créditos
 

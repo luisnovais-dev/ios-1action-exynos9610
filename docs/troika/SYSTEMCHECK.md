@@ -70,15 +70,32 @@ frontend com constantes zero/`parentRelative`/`useHeap`/`globalTraceObjectID`:
   `metal.mem.room` continua sem teste válido; Pixels, Scene, Effects e Flutter ainda não rodaram.
 - Log filtrado: [2026-12-29-metalcheck-fix4-usb.log](logs/2026-12-29-metalcheck-fix4-usb.log).
 
-### 2026-12-29 (offline): `fix5` — preparado, não visto no aparelho
+### 2026-12-29 (noite): `fix5`, `fix6` e `fix7`
 
-O aparelho foi liberado para outra sessão; esta imagem foi apenas compilada e empacotada. Mudanças: swizzle no
-descritor de textura e `NBTexture -swizzle` (`metal.swizzle`, `metal.apple.packed.read`); `NBCommandBuffer
-`-userDictionary` (MPS); blits com `options:`/`BlitOption` (`metal.apple.ds.copy`); `kernelStartTime`/`kernelEndTime` e
-`gpu_times_from_host` (`metal.status`); ordem de fila por `enqueue`/`commit` (`metal.enqueue`); `MTLSharedEventListener`
-com init funcional (`metal.event`); e um encoder paralelo mínimo que destrava o censo de `metal.api` (o `metal.parallel`
-real segue pendente). Hashes e detalhes em [METAL.md](METAL.md). Nenhum destes
-testes foi reexecutado no aparelho.
+Com o bridge/frontend estendidos (swizzle no descritor, `userDictionary`, blits com `BlitOption`, tempos de
+kernel/GPU do host, fila por `enqueue`, `MTLSharedEventListener`, `parallelRenderCommandEncoder`, censo de API e os
+retornos nil para argument encoder/ICB):
+
+- **Visto no aparelho:** as três imagens sobem com 0 `hakios-guard` e 0 `MESA: error: mmap`; a tela inicial é
+  desenhada. Resultados completos: `fix5` `done 98 pass, 25 fail, 6 crashed, 8 skipped (137 tests, 80.4 s)`;
+  `fix6` `done 98 pass, 24 fail, 7 crashed, 8 skipped (137 tests, 79.7 s)`;
+  `fix7` `done 99 pass, 23 fail, 7 crashed, 8 skipped (137 tests, 66.8 s)`. Na `fix7`, `metal.event` estava marcado
+  de uma execução anterior e passou no **Run again** (`heard as 1 in 10.1 ms`, 256 valores certos); a mesma
+  reexecução parou em `metal.mps` (SIGABRT do MPSCore). Contando o evento, **100 testes já passam**.
+- **Novos PASS:** `metal.swizzle`, `metal.status`, `metal.enqueue`, `metal.apple.ds.copy`, `metal.perf.control`
+  (2,82 ms contra gate de 3 ms no `fix5`), `mps.histogram`, `mps.convolution`, `metal.parallel`, `metal.api` e
+  `metal.event`.
+- **Ainda falham (23):** recursos não suportados (PVRTC, `ClipDistance`, `FramebufferFetch`, `StageStoresAndAtomics`,
+  `UnknownIntrinsic`, `A1BGR5Unorm`), comportamento errado em `metal.indirect`, `metal.indirect.dispatch`,
+  `metal.restart`, `metal.occlusion`, `metal.spritekit`, `metal.scenekit` e `metal.perf.arrays`, além dos gates
+  K40 de `metal.perf.control`/`metal.perf.toon`, `metal.triangle.*`, `metal.refused.skip` e `metal.msaa.memory`/`reload`.
+- **MPS:** `mps.histogram` e `mps.convolution` passam; `metal.mps` (SIGABRT), `mps.blur`, `mps.scale` e
+  `mps.probe` caem no `MPSCore`/`MPSImage` e ficam marcados até **Run again**. `metal.mem.room` e `metal.gputime`
+  seguem marcados de execuções anteriores.
+- Logs filtrados: [fix5](logs/2026-12-29-metalcheck-fix5-usb.log),
+  [fix5 MPS](logs/2026-12-29-metalcheck-fix5-mps-usb.log), [fix6](logs/2026-12-29-metalcheck-fix6-usb.log),
+  [fix7](logs/2026-12-29-metalcheck-fix7-usb.log), [fix7 Run again](logs/2026-12-29-metalcheck-fix7-event-usb.log).
+  Detalhes e hashes em [METAL.md](METAL.md).
 
 ## Vídeo
 

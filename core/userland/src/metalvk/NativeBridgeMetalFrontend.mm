@@ -739,26 +739,32 @@ static std::string quartzCoreCallers();
 @implementation NBEvent
 - (void)dealloc {nmb_event_release(_handle);}
 @end
-// Metal's MTLSharedEventListener -initWithDispatchQueue: registers with the GPU kernel service and returns nil on this port.
-// Keep the queue on the object itself; the bridge's shared event delivers notifications on it (the runtime supplies the listener thread).
-@interface MTLSharedEventListener (HakiosMetalListener)
-- (instancetype)initWithDispatchQueueHakios:(dispatch_queue_t)queue;
-- (dispatch_queue_t)hakios_dispatchQueue;
+// Metal's MTLSharedEventListener is a class cluster: -alloc gives an internal subclass whose -initWithDispatchQueue:
+// asks the GPU kernel service and returns nil on this port. +allocWithZone: on the public class returns our object, which
+// keeps the queue; the bridge's shared event delivers notifications on it (the runtime supplies the listener thread).
+@interface NBSharedEventListener : NSObject
+@property(nonatomic,strong) dispatch_queue_t dispatchQueue;
+- (instancetype)initWithDispatchQueue:(dispatch_queue_t)queue;
 @end
-@implementation MTLSharedEventListener (HakiosMetalListener)
-- (instancetype)initWithDispatchQueueHakios:(dispatch_queue_t)queue {
- self=[super init];
- if(self&&queue)objc_setAssociatedObject(self,@selector(hakios_dispatchQueue),queue,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+@implementation NBSharedEventListener
+- (instancetype)initWithDispatchQueue:(dispatch_queue_t)queue {
+ if((self=[super init])&&queue)_dispatchQueue=queue;
  return self;
 }
-- (dispatch_queue_t)hakios_dispatchQueue {return objc_getAssociatedObject(self,@selector(hakios_dispatchQueue));}
+@end
+static id __attribute__((ns_returns_retained)) hakios_listener_allocWithZone(id self,SEL _cmd,NSZone *zone) {
+ (void)self;(void)_cmd;
+ return [NBSharedEventListener allocWithZone:zone];
+}
+@interface MTLSharedEventListener (HakiosMetalListener)
+@end
+@implementation MTLSharedEventListener (HakiosMetalListener)
 + (void)load {
- Method initOriginal=class_getInstanceMethod(self,@selector(initWithDispatchQueue:));
- Method initMine=class_getInstanceMethod(self,@selector(initWithDispatchQueueHakios:));
- if(initOriginal&&initMine)method_exchangeImplementations(initOriginal,initMine);
- Method queueOriginal=class_getInstanceMethod(self,@selector(dispatchQueue));
- Method queueMine=class_getInstanceMethod(self,@selector(hakios_dispatchQueue));
- if(queueOriginal&&queueMine)method_exchangeImplementations(queueOriginal,queueMine);
+ Class cls=NSClassFromString(@"MTLSharedEventListener");
+ if(!cls)return;
+ Method alloc=class_getClassMethod(cls,@selector(allocWithZone:));
+ if(!alloc)return;
+ class_replaceMethod(object_getClass(cls),@selector(allocWithZone:),(IMP)hakios_listener_allocWithZone,method_getTypeEncoding(alloc));
  }
 @end
 @interface NBSharedEvent : NBEvent
@@ -1144,20 +1150,59 @@ static bool onRenderServerThread() {
  return !strncmp(name,"com.apple.coreanimation",23);
 }
 extern "C" void NBWaitInFlight(uint64_t beforeUs);
-// A minimal parallel encoder: the encoder it returns is an ordinary render encoder. The census only asks for an object
-// and ends it; true parallel sub-encoders (created in order, encoded concurrently) are still unsupported.
+// A parallel encoder whose sub-encoders record calls for replay in creation order when the parent ends. Metal orders
+// sub-encoders by creation, not by how their threads encode; one real render encoder receives the calls in that order.
+@interface NBParallelCommandRecorder : NSObject
+@property(nonatomic,strong) NSMutableArray *calls;
+@end
+@implementation NBParallelCommandRecorder
+- (instancetype)init {if((self=[super init]))_calls=[NSMutableArray array];return self;}
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)sel {
+ Class cls=objc_getClass("NBRenderEncoder");
+ NSMethodSignature *sig=cls?[cls instanceMethodSignatureForSelector:sel]:nil;
+ if(!sig)sig=[NSObject instanceMethodSignatureForSelector:sel];
+ return sig;
+}
+- (void)endEncoding {}
+- (void)forwardInvocation:(NSInvocation *)invocation {
+ NSMethodSignature *sig=invocation.methodSignature;
+ NSInvocation *copy=[NSInvocation invocationWithMethodSignature:sig];
+ [copy setSelector:invocation.selector];
+ const NSUInteger n=sig.numberOfArguments;
+ for(NSUInteger i=2;i<n;i++) {
+  const char *type=[sig getArgumentTypeAtIndex:i];
+  NSUInteger size=0;NSGetSizeAndAlignment(type,&size,NULL);
+  void *buf=calloc(1,size?size:1);
+  [invocation getArgument:buf atIndex:i];
+  [copy setArgument:buf atIndex:i];
+  free(buf);
+ }
+ [copy retainArguments];
+ @synchronized(self.calls){[_calls addObject:copy];}
+}
+@end
 @interface NBParallelEncoder : NSObject <MTLParallelRenderCommandEncoder>
 @property(nonatomic,strong) NBCommandBuffer *commandBuffer;
 @property(nonatomic,strong) MTLRenderPassDescriptor *passDescriptor;
-@property(nonatomic,strong) id<MTLRenderCommandEncoder> subEncoder;
+@property(nonatomic,strong) NSMutableArray *recorders;
+@property(nonatomic) BOOL ended;
 @end
 @implementation NBParallelEncoder
+- (instancetype)init {if((self=[super init]))_recorders=[NSMutableArray array];return self;}
 - (id<MTLRenderCommandEncoder>)renderCommandEncoder {
- if(!self.subEncoder)self.subEncoder=[self.commandBuffer renderCommandEncoderWithDescriptor:self.passDescriptor];
- return self.subEncoder;
+ if(self.ended)return nil;
+ NBParallelCommandRecorder *r=[NBParallelCommandRecorder new];[self.recorders addObject:r];return (id<MTLRenderCommandEncoder>)r;
 }
 - (void)endEncoding {
- if(self.subEncoder){[self.subEncoder endEncoding];self.subEncoder=nil;}
+ if(self.ended)return;self.ended=YES;
+ if(!self.commandBuffer)return;
+ id<MTLRenderCommandEncoder> real=[self.commandBuffer renderCommandEncoderWithDescriptor:self.passDescriptor];
+ if(!real)return;
+ for(NBParallelCommandRecorder *r in self.recorders) {
+  NSArray *calls;@synchronized(r.calls){calls=[r.calls copy];}
+  for(NSInvocation *inv in calls)[inv invokeWithTarget:real];
+ }
+ [real endEncoding];
 }
 @end
 @implementation NBCommandBuffer
@@ -1205,6 +1250,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  if(!handle){[self refuse:[NSString stringWithFormat:@"%@: %@",what,lastError()]];encoder.commandBuffer=self;return encoder;}
  encoder.handle=handle;encoder.commandBuffer=self;return encoder;
 }
+- (id<MTLComputeCommandEncoder>)computeCommandEncoderWithDescriptor:(MTLComputePassDescriptor *)d {(void)d;return [self computeCommandEncoder];}
 - (id<MTLComputeCommandEncoder>)computeCommandEncoder {
  return [self encoder:[NBComputeEncoder new] handle:self.committed?nullptr:nmb_compute_encoder_new(_handle) what:@"computeCommandEncoder"];
 }
@@ -1212,6 +1258,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  if(type!=MTLDispatchTypeSerial){[self refuse:@"concurrent compute dispatch"];return nil;}
  return [self computeCommandEncoder];
 }
+- (id<MTLBlitCommandEncoder>)blitCommandEncoderWithDescriptor:(MTLBlitPassDescriptor *)d {(void)d;return [self blitCommandEncoder];}
 - (id<MTLBlitCommandEncoder>)blitCommandEncoder {
  gBlits++;encodedWork.blits++;
  return [self encoder:[NBBlitEncoder new] handle:self.committed?nullptr:nmb_blit_encoder_new(_handle) what:@"blitCommandEncoder"];
@@ -1841,6 +1888,9 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
  return nil;
 }
 - (id<MTLCommandQueue>)newCommandQueueWithMaxCommandBufferCount:(NSUInteger)count {(void)count;return [(id<MTLDevice>)self newCommandQueue];}
+// Apple's _MTLDevice base implements these by calling private layout SPI this port does not have; answer them honestly as unsupported.
+- (id<MTLArgumentEncoder>)newArgumentEncoderWithArguments:(NSArray<MTLArgumentDescriptor *> *)arguments {(void)arguments;return nil;}
+- (id<MTLIndirectCommandBuffer>)newIndirectCommandBufferWithDescriptor:(MTLIndirectCommandBufferDescriptor *)descriptor maxCommandCount:(NSUInteger)maxCount options:(MTLResourceOptions)options {(void)descriptor;(void)maxCount;(void)options;return nil;}
 - (id<MTLBuffer>)newBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options {
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,nullptr);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}

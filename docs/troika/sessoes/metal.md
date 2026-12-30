@@ -8,62 +8,91 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-29, noite)
 
-Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais estão lá
-(`git show origin/claude/metal:docs/troika/METAL.md`).
+Tudo em `main` (merge do branch `claude/metal` em 2026-12-29); o branch e a worktree continuam para o próximo lote.
 
 - **Funciona, visto no aparelho** (`metal=1`): o `m2v_test` passa inteiro na Mali-G72 (autoteste, três kernels, um
   triângulo); a API Metal cria o dispositivo `"Mali-G72"`, buffers, a biblioteca de shaders do sistema e cópias
-  pela GPU. Dois defeitos foram corrigidos para isso: o PanVk não enumerava a GPU e travava sozinho ao fechar uma
-  cerca (`hakios-native-sync.c`).
-- **Funciona, visto no aparelho** (`metal=2`, imagens locais `fix2`/`fix3`): **0 `hakios-guard` e 0 `MESA: error: mmap`**;
-  SpringBoard, mediaserverd, backboardd e chronod estáveis; a tela inicial é desenhada; o `HakiosMetalDevice`
-  ("Mali-G72") é criado nos processos. A queda em ciclo com `OS_REASON_GUARD` acabou.
-- **Correção:** (1) contagem de referências em `hakios_drm_map`/`hakios_drm_unmap` e `hakios_drm_unmap_address`, usado
-  pelo `hakios_native_munmap`; (2) mapeamento por faixa em `pan_kmod.h` (mapeia o BO inteiro e devolve `base+offset`);
-  (3) o frontend transforma `_MTLFunction` da Apple (de `newLibraryWithSource:`) em `NBFunction` pelo `bitcodeData`/AIR.
-  Detalhes em [METAL.md](../METAL.md#correção-do-guard-e-do-panvk-2026-12-29-noite).
-- **System Check, visto no aparelho:** aba GPU: `59 pass, 10 fail, 5 crashed, 0 hung, 10 skipped` (84 testes, 108 s);
-  `metal.device PASS`. Aba Metal: `fix3` teve 129 resultados de 137 (65 PASS, 59 FAIL, 4 SKIP, 1 CRASHED) e foi
-  interrompida por jetsam em `metal.mem.room` (footprint 910 MB); **`fix4` rodou os 137 testes em 110,2 s: 91 PASS,
-  35 FAIL, 3 CRASHED (marcados de execuções anteriores) e 8 SKIP** ([log](../logs/2026-12-29-metalcheck-fix4-usb.log)).
-  Resumo antigo: [2026-12-29-metal-check-resumo.log](../logs/2026-12-29-metal-check-resumo.log).
-- **Não funciona / em aberto:** `metal.mem.room` (jetsam; não reexecutado no `fix4`), `metal.mps`/`metal.gputime`
-  (crash marcados de execuções anteriores), `metal.indirect`/`metal.indirect.dispatch` com resultado errado,
-  SpriteKit/SceneKit com pixels errados, `metal.restart` (OOM em 32-bit), `metal.enqueue`/`metal.status`,
-  `metal.occlusion`, `metal.refused.skip`, `metal.msaa.memory`/`reload`, `metal.apple.packed.read`; ainda faltam
-  `parallelRenderCommandEncoderWithDescriptor:`, `NBTexture.swizzle`, `copyFromBuffer:…options:`, `NBCommandBuffer
-  userDictionary` e os recursos não suportados pelo PanVk/metal2vulkan (PVRTC, ClipDistance, FramebufferFetch,
-  StageStoresAndAtomics, UnknownIntrinsic). CoreImage por Metal preto; Pixels, Scene, Effects e Flutter não rodaram.
-- **K40-específico:** o System Check 1.11 foi escrito para o port do Redmi K40. `metal.triangle` espera que o driver
-  forneça um quad de ecrã inteiro quando `vertexFunction` é nil; `metal.mem.room`, `metal.maps.satellite` e os gates
-  de `metal.perf.*` também são do K40. Não contar esses como regressão de Metal genérico.
-- **Testado no `fix4`:** bridge com resolve de MSAA, draw/dispatch indiretos, LOD clamp, depth clip e view com
-  swizzle; frontend com `newFunctionWithName:`/constantes zero, `parentRelativeLevel`/`parentRelativeSlice`,
-  `useHeap:`/`useHeaps:` e `globalTraceObjectID`. `metal.compute`, `metal.view.range`, `metal.heap`, MSAA e
-  `metal.engine` passaram; `metal.lod.clamp` e `metal.depth.clamp` também.
-- **Preparado offline no `fix5` (ainda não visto no aparelho):** swizzle no descritor de textura + `NBTexture
-  -swizzle`; `NBCommandBuffer -userDictionary`; blits com `options:`/`BlitOption`; `kernelStartTime`/`kernelEndTime` e
-  `gpu_times_from_host`; ordem de fila por `enqueue`/`commit`; `MTLSharedEventListener` com init via swizzle; e
-  encoder paralelo mínimo para o censo de `metal.api`. Detalhes e hashes em [METAL.md](../METAL.md).
+  pela GPU. O PanVk enumerava a GPU e travava ao fechar uma cerca (`hakios-native-sync.c`), corrigido.
+- **Funciona, visto no aparelho** (`metal=2`): as imagens `fix2`…`fix7` sobem com **0 `hakios-guard` e 0
+  `MESA: error: mmap`**; SpringBoard, mediaserverd, backboardd e chronod estáveis; a tela inicial é desenhada; o
+  `HakiosMetalDevice` (`"Mali-G72"`) é criado nos processos. A queda em ciclo com `OS_REASON_GUARD` acabou.
+- **System Check, aba Metal:** `fix4` fez 91 PASS, 35 FAIL, 3 CRASHED, 8 SKIP (137 testes, 110,2 s); `fix5` fez
+  **98 PASS, 25 FAIL, 6 CRASHED, 8 SKIP** (80,4 s); `fix6`, **98 PASS, 24 FAIL, 7 CRASHED, 8 SKIP** (79,7 s); `fix7`,
+  **99 PASS, 23 FAIL, 7 CRASHED, 8 SKIP** (66,8 s). Na `fix7`, `metal.event` estava marcado de uma execução anterior;
+  em **Run again** ele passou (`heard as 1 in 10.1 ms`), e a reexecução parou em `metal.mps` (SIGABRT do MPSCore).
+  Contando o `metal.event`, **100 testes já passam**.
+- **Passaram a funcionar nas imagens `fix5`/`fix6`/`fix7`:** `metal.swizzle`, `metal.status`, `metal.enqueue`,
+  `metal.apple.ds.copy`, `metal.perf.control` (2,82 ms contra gate de 3 ms no `fix5`), `mps.histogram`,
+  `mps.convolution`, `metal.parallel`, `metal.api` e `metal.event`.
+- **O que ainda falha (23 na `fix7`):**
+  - **Recursos/formatação não suportados pelo PanVk/metal2vulkan:** `metal.compressed` (PVRTC), `metal.clip`
+    (`ClipDistance`), `metal.features`/`metal.maps.satellite` (`FramebufferFetch`),
+    `metal.stencil.levels`/`metal.prog.overlap` (`StageStoresAndAtomics`), `metal.simd2`/`metal.samplepos`
+    (`UnknownIntrinsic`) e `metal.apple.packed.read` só em `A1BGR5Unorm`.
+  - **Comportamento errado / a investigar:** `metal.indirect` (4096 píxeis pretos), `metal.indirect.dispatch`
+    (128 e 192 de 256 errados), `metal.restart` (`OutOfMemory(Device)` com índices de 32 bits; 16 bits passa),
+    `metal.occlusion` (`r[1]=2016` em vez de 0), `metal.spritekit`/`metal.scenekit` e `metal.perf.arrays` (NaN).
+  - **MPS:** `mps.histogram` e `mps.convolution` passam; `metal.mps` (SIGABRT), `mps.blur`, `mps.scale` e
+    `mps.probe` caem no `MPSCore`/`MPSImage` (SIGSEGV/SIGABRT) e ficam marcados até **Run again**.
+  - **Crash marcados não reexecutados:** `metal.mem.room` (footprint/jetsam) e `metal.gputime`. `metal.engine.screen`
+    passou nas execuções completas, mas falhou uma vez no Run again com `NSRangeException` interno do System Check
+    (`index 56 beyond bounds [0 .. 52]`), a confirmar.
+  - **K40-específico ou dependente do port:** `metal.triangle.offscreen`/`.layer`, `metal.refused.skip`,
+    `metal.msaa.memory`/`metal.msaa.reload`, `metal.perf.toon` (gate de 25 ms; 172,9 ms) e `metal.perf.control`
+    (gate de 3 ms: 2,82 ms no `fix5`, 5,45–7,99 ms no `fix6`/`fix7`; medir com o aparelho frio antes de tratar como
+    regressão).
+- **Logs filtrados:** [fix4 completo](../logs/2026-12-29-metalcheck-fix4-usb.log),
+  [fix5 completo](../logs/2026-12-29-metalcheck-fix5-usb.log),
+  [fix5 MPS](../logs/2026-12-29-metalcheck-fix5-mps-usb.log),
+  [fix6 completo](../logs/2026-12-29-metalcheck-fix6-usb.log),
+  [fix7 completo](../logs/2026-12-29-metalcheck-fix7-usb.log) e
+  [fix7 Run again (evento)](../logs/2026-12-29-metalcheck-fix7-event-usb.log).
+- **Código que sustenta isso:** `1527-vm-guard-stack-dump.patch` (pilha do guard pelo kernel); contagem de referências
+  no `hakios_drm_map`/`hakios_drm_unmap` e mapeamento por faixa (`pan_kmod.h`); `bitcodeData`/AIR para funções da
+  Apple; bridge com MSAA/resolve, indiretos, LOD clamp, depth clip, swizzle no descritor, `userDictionary`,
+  `BlitOption`, tempos de kernel/GPU; fila por `enqueue`; `MTLSharedEventListener`; encoder paralelo com replay em
+  ordem de criação. O kernel é `core/hakios-kernel` (SHA-256
+  `ccba01ada413f0abe8ed6d410da928bb4ea146bd1cbed6695ab0f9c45419374e`), o driver `libhakios.vk.dylib`
+  `86ebd738dbc8cded5106faa8ecc22a5ad6fc546f2b86b81d99be533f4b187e43` e o `libmetal2vulkan.dylib`
+  `3c31bb91ce7c75dbc1a55bed16c09867604ab51814004c550912451d1b561f35`.
+- **Imagens locais (fora do git, em `imagens-troika/`):** `xnu-troika-metal-fix7.img`
+  (`c874bd2182aad627b5c9033b17b75d4bf05663448641539184f9eb26c8c57f40`; `HakiosMetal` `667decfd…`) é a última;
+  `fix5` e `fix6` também ficaram. A `fix7` é a recomendada para o próximo teste.
 - **Kernel, visto no aparelho:** o patch `1527-vm-guard-stack-dump.patch` escreve `hakios-guard:` com intervalo,
   pid, gap, `pc`, `lr`, `sp`, `fp` e até 24 quadros com o trecho mapeado de cada um. Logs:
   [guard8](../logs/2026-12-29-metal-guard-usb.log), [diagnóstico](../logs/2026-12-29-metal-guard-diag-usb.log).
+- **Aparelho:** foi devolvido ao fastboot em 2026-12-29 22:10 (sem leitores seriais). O System Check agora está na
+  **dock, ao lado do telefone** (ícone escuro; toque `339 926` em coordenadas 0–1000). `touch` usa **milésimos da
+  tela (0–1000)**, não píxeis. O botão `Run` fica em `917 81` e vira **Run again** depois da primeira execução; o
+  segundo toque esquece os marcadores de crash e roda tudo de novo. O aparelho auto-bloqueia em `30 s; para acordar,
+  `button home`; o swipe de desbloqueio `touch 500 950 500 300 300` começa em cima da dock e, se a tela já estiver
+  desbloqueada, pode arrastar ícones dela — usar só quando a tela estiver bloqueada.
+- **Ainda não rodaram:** Pixels, Scene, Effects e Flutter; CoreImage por Metal continua preto.
+
+## Para a sessão de GPU usar daqui
+
+- O dispositivo Metal está funcional com `metal=2`; a `fix7` é a imagem de teste recomendada. O `GPU Check` pode rodar
+  com `metal=2` para ver `metal.device`, `metal.compute` e o caminho Metal de SceneKit/SpriteKit/CoreImage.
+- Antes de tratar falhas da aba GPU como regressão do GL, **classificar os testes que são só do fork K40** (comentários
+  e condições de `gpu.m`/`metal.m`, issues `hakios-alioth`): `gpu.service`, `gpu.params`, `gpu.supply`, `gpu.hangs` e
+  `gpu.dropped` dependem de sysctls do kernel do K40; `scenekit.*`, `spritekit.*`, `coreimage.*`, `metal.device`,
+  `metal.compute` e os testes de `coreimage` misturam caminhos GL/Metal e podem ter suposições do port K40 (por exemplo
+  extensões, UBWC, gates de tempo e famílias de GPU). Registrar a classificação em `SYSTEMCHECK.md`.
+- Testes de Metal que ainda falham e afetam apps (indiretos, `restart`, `occlusion`, SpriteKit/SceneKit, CoreImage)
+  estão em `METAL.md`; a sessão de GPU pode ajudar com os que são do caminho Metal/GL, mas não deve mexer no kernel nem
+  nos arquivos de Metal sem combinar com a sessão de Metal.
 
 ## Próximos passos
 
-1. Próximo lote offline: `NBCommandBuffer userDictionary` (MPS), `NBTexture swizzle`/swizzle no descritor,
-   (feito no `fix5`, offline): `NBCommandBuffer userDictionary` (MPS), `NBTexture swizzle`/swizzle no descritor,
-   `copyFromBuffer:…options:` (BlitOption), `kernelStartTime`/`kernelEndTime`/`gpu_times_from_host`, ordem de
-   `enqueue`, `MTLSharedEventListener` e stub de `parallelRenderCommandEncoderWithDescriptor:`.
-2. Quando o aparelho voltar: subir `xnu-troika-metal-fix5.img`, rodar a aba Metal, guardar log filtrado e comparar;
-   separar o que foi visto do que só compilou. Depois investigar `metal.occlusion`, `metal.restart` (OOM 32-bit),
-   `metal.indirect`/`metal.indirect.dispatch`, `metal.msaa.memory`/`reload`, `metal.spritekit`/`scenekit` e
-   `metal.parallel` (sub-encoders concorrentes).
-3. Investigar o footprint antes do `metal.mem.room` (jetsam), limpar os marcadores de crash e reexecutar `metal.mps`,
-   `metal.mem.room` e `metal.gputime`.
-4. Rodar as abas GPU (com `metal=2`), Pixels, Scene, Effects e Flutter; manter `METAL.md`, `SYSTEMCHECK.md` e
+1. Investigar os indiretos (`metal.indirect`, `metal.indirect.dispatch`) e `metal.restart` (OOM em 32 bits).
+2. Atacar `metal.occlusion`, `metal.spritekit`/`scenekit` e `metal.perf.arrays` (NaN); medir `metal.perf.control` com o
+   aparelho frio para separar gate/ruído de regressão.
+3. Decidir o que fazer com o MPS: `mps.histogram`/`convolution` passam; `metal.mps` (SIGABRT) e `mps.blur`/`scale`/`probe`
+   caem no `MPSCore`. Registrar como limitação do MPS da Apple neste dispositivo ou procurar um caminho seguro.
+4. Investigar o footprint antes do `metal.mem.room` (jetsam) e reexecutar `metal.mem.room`/`metal.gputime`.
+5. Rodar Pixels, Scene, Effects e Flutter (em conjunto com a sessão de GPU); manter `METAL.md`, `SYSTEMCHECK.md` e
    `ESTADO.md` em dia.
-5. Só juntar na `main` quando o mantenedor pedir.
+6. Só juntar na `main` quando o mantenedor pedir (a primeira junção foi autorizada em 2026-12-29).
 
 ## Prompt para abrir a sessão
 
@@ -71,7 +100,9 @@ Tudo no branch `claude/metal`, **fora da `main`**; o `METAL.md` e os logs atuais
 Tópico: Metal, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
 Atualize a main, leia docs/troika/sessoes/README.md e docs/troika/sessoes/metal.md e siga-os:
 branch claude/metal, commit e push conforme avança, logs anonimizados, documentação em dia.
-O estado atual está no branch claude/metal: faça git fetch, entre na worktree, traga a origin/main e leia o METAL.md de lá.
+O estado atual já está na main (merge do claude/metal em 2026-12-29): leia docs/troika/METAL.md e os logs de fix5/fix6/fix7
+em docs/troika/logs/.
 Aparelho: teste só pela RAM; não grave partição sem eu pedir; confira que nenhuma outra sessão usa o celular.
+O System Check está na dock ao lado do telefone (toque 339 926; coordenadas 0-1000); Run em 917 81; Run again limpa os marcadores.
 Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```
