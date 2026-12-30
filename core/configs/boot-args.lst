@@ -535,6 +535,7 @@ troika_cpu_temp	k
 troika_modem	k
 troika_modem_plmn	k
 troika_modem_rat	k
+troika_modem_sms	k
 troika_modem_uicc	k
 troika_pm	k
 troika_pm_write	k

@@ -118,6 +118,8 @@ static int troika_uicc = 1;      /* troika_modem_uicc: ActivationStatus of SET_U
 				  * (default, as UiccSubActStatus in IRadio 1.0), 0 = DEACTIVATE, 2 = do not send it */
 static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type (9 = LTE/GSM/WCDMA auto, 4 = LTE only) */
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
+static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once registered (test path) */
+static bool sms_sent;
 
 static inline uint16_t
 get16(const uint8_t *p)
@@ -478,6 +480,22 @@ rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
 		case 0x000d:            /* IND_EMERGENCY_CALL_LIST */
 			if (verbose)
 				sit_say("modem: indication 0x00d emergency call list (%u bytes)\n", dlen);
+			break;
+		case 0x0009:            /* IND_CALL_STATE_CHANGED */
+			sit_say("modem: indication 0x009 CALL_STATE_CHANGED len %u\n", dlen);
+			if (verbose && dlen != 0)
+				hexdump("IND 0x9 data", data, dlen > 32 ? 32 : dlen);
+			break;
+		case 0x000a:            /* IND_CALL_RING */
+			sit_say("modem: indication 0x00a CALL_RING len %u\n", dlen);
+			if (verbose && dlen != 0)
+				hexdump("IND 0xa data", data, dlen > 32 ? 32 : dlen);
+			break;
+		case 0x010c:            /* IND_NEW_SMS: carries the SMS PDU, never logged */
+			sit_say("modem: indication 0x10c NEW_SMS len %u (not logged)\n", dlen);
+			break;
+		case 0x010d:            /* IND_NEW_SMS_STATUS_REPORT */
+			sit_say("modem: indication 0x10d NEW_SMS_STATUS_REPORT len %u (not logged)\n", dlen);
 			break;
 		default:
 			if (verbose) {
@@ -927,6 +945,41 @@ sit_send_time(void)
 		sit_say("modem: SET_AP_SYSTEM_TIME: no answer\n");
 }
 
+/* One SMS through SIT_SEND_SMS (0x0100), as the RIL's ProtocolSmsBuilder::BuildSendSms lays it out: 259 data
+ * bytes, [format, SMSC length (0 = default), SMSC (12), PDU length, PDU hex ASCII up to 244].  The PDU is
+ * built by the userland/modem side; this helper is the test path (boot-arg troika_modem_sms) for after the
+ * network registers, and logs only the PDU length and the CP's cause. */
+static void
+sit_send_sms_pdu(const char *pdu)
+{
+	uint8_t d[259];
+	uint32_t n = 0;
+	uint16_t cause = 0;
+
+	while (pdu[n] != 0) {
+		char c = pdu[n];
+
+		if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) || n >= 244) {
+			sit_say("modem: SEND_SMS: bad PDU hex at %u (length %u); not sent\n", n, (unsigned)strlen(pdu));
+			return;
+		}
+		n++;
+	}
+	if (n == 0 || (n & 1)) {
+		sit_say("modem: SEND_SMS: PDU must be non-empty even hex (%u chars); not sent\n", n);
+		return;
+	}
+	memset(d, 0, sizeof(d));
+	d[0] = 0;               /* format / default SMSC path */
+	d[1] = 0;               /* SMSC length 0: use the SIM/CP default */
+	d[14] = (uint8_t)n;
+	memcpy(d + 15, pdu, n);
+	if (sit_call(0x0100, d, sizeof(d), &cause, NULL, 0, NULL, 5000) == 0)
+		sit_say("modem: SEND_SMS (%u hex chars): cause %#x\n", n, cause);
+	else
+		sit_say("modem: SEND_SMS (%u hex chars): no answer\n", n);
+}
+
 static void
 sit_start(void)
 {
@@ -1339,6 +1392,11 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 			/* Wait for PS service before asking for a PDP context: the first polls can be before registration. */
 			if (!data_tried && (cellular_registered || sit_ps_state == 1 || sit_ps_state == 5))
 				sit_data_probe();
+			if (!sms_sent && troika_sms_pdu[0] != 0 &&
+			    (cellular_registered || sit_ps_state == 1 || sit_ps_state == 5)) {
+				sit_send_sms_pdu(troika_sms_pdu);
+				sms_sent = true;
+			}
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
 				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, RAW TX %u (raw rx head %u tail %u)\n",
@@ -1369,9 +1427,12 @@ hakios_troika_modem_init(void)
 		if (PE_parse_boot_argn("troika_modem_rat", &uicc, sizeof(uicc)))
 			troika_rat = uicc > 53 ? 53 : (int)uicc;
 		(void)PE_parse_boot_argn("troika_modem_plmn", troika_plmn, sizeof(troika_plmn));
+		(void)PE_parse_boot_arg_str("troika_modem_sms", troika_sms_pdu, sizeof(troika_sms_pdu));
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
 	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat);
+	if (troika_sms_pdu[0] != 0)
+		sit_say("modem: SMS test queued (%u PDU hex chars) for after registration\n", (unsigned)strlen(troika_sms_pdu));
 	if (kernel_thread_start(troika_modem_thread, NULL, &thread) != KERN_SUCCESS) {
 		sit_say("modem: no thread: the modem is not brought up\n");
 		return;

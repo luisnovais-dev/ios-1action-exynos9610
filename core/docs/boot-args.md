@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **653 arguments**: 575 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **654 arguments**: 576 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -581,7 +581,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (165)
+## User space (166)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -734,6 +734,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `troika_modem` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM` |  |
 | `troika_modem_plmn` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_PLMN` |  |
 | `troika_modem_rat` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_RAT` |  |
+| `troika_modem_sms` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_SMS` |  |
 | `troika_modem_uicc` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_UICC` |  |
 | `troika_pm` | K | `hakios.exynos_acpm.c`, `hakios.troika_pm.c` | `CONFIG_TROIKA_PM` |  |
 | `troika_snd` | K | `hakios.troika_snd.c` | `CONFIG_TROIKA_SND` |  |

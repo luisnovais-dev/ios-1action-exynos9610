@@ -875,6 +875,9 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   quando o CS/PS registra (`cellular_registered` ou `sit_ps_state` 1/5) e loga o response inteiro de
   `SETUP_DATA_CALL` (até 256 B) e de `GET_DATA_CALL_LIST` (até 320 B), para decodificar IP/máscara/gateway/DNS
   na primeira sessão ativa. São as imagens na fila.
+- **`modem25`** (`ec8c9e94ef549efa961131e482667979b8cfdb2e805e94aa2f3d1d769f5f6273`) e **`-u2`**
+  (`b117d9cc5db7f5620f2ef2443c605647ae4f063353e5cf7258e97f04eb4f63b0`): acrescentam o envio de SMS por
+  `troika_modem_sms=<PDU hex>` depois do registro e o log das indicações de chamada/SMS; são as imagens na fila.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
@@ -891,7 +894,10 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   ou `0x0101` com *expect more*) leva **259 B** no `BuildSendSms`: `data[0]` = formato/SMSC (0), `data[1]` =
   tamanho do SMSC (0 = usar o padrão), `data[2..13]` = SMSC, `data[14]` = tamanho do PDU (1..244),
   `data[15..]` = PDU em **hex ASCII**; `SIT_IND_NEW_SMS` (`0x010c`) e `SIT_IND_NEW_SMS_STATUS_REPORT`
-  (`0x010d`) ainda serão decodificados. Nada disso está implementado no driver ainda; entra depois do registro.
+  (`0x010d`) ainda serão decodificados. O driver ganhou o caminho de teste `troika_modem_sms=<PDU hex>`: após o
+  CS/PS registrar, manda `SIT_SEND_SMS` uma vez (SMSC default, `data[14]` = tamanho do PDU, `data[15..]` =
+  PDU) e loga só tamanho/causa; as indicações `0x0009`, `0x000a`, `0x010c` e `0x010d` agora aparecem no log
+  (SMS só com o tamanho, sem conteúdo). Ainda não testado no aparelho.
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
