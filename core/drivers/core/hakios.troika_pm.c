@@ -316,6 +316,65 @@ cp_copy_entry(const char *what, uint32_t part_off, vm_offset_t mem, uint32_t mem
 	return crc == expected ? 0 : -1;
 }
 
+/* After INIT_END: watch the FMT ring of the 4 MB map for a few seconds, log the words of each frame's
+ * EXYNOS header (0xABCD sync, len, ch id) and the raw head/tail positions, so the next test shows whether
+ * the CP sends anything and what the channel/length of the first frame is. Read only apart from moving the
+ * ring's rx tail past what was read (as the vendor driver does on receive). */
+static void
+cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
+{
+	volatile uint32_t *map = (volatile uint32_t *)(mem + 0x8000000);
+	uint8_t *fmt_rx = (uint8_t *)(mem + 0x8000000 + 0x2000);       /* shmem_4mb_phys_map: fmt_rx_buff at 0x2000 */
+	uint32_t fmt_rx_size = 4096;
+	uint32_t said = 0;
+
+	say("cp: link: FMT heads/tails: tx_head %#x tx_tail %#x rx_head %#x rx_tail %#x\n", map[2], map[3], map[4],
+	    map[5]);
+	for (uint32_t t = 0; t < 600; t++) {
+		uint32_t head = map[4], tail = map[5];
+
+		if (head != tail && head < fmt_rx_size && tail < fmt_rx_size && said < 12) {
+			uint32_t n = (head + fmt_rx_size - tail) % fmt_rx_size;
+			uint8_t *p = fmt_rx + tail;
+
+			if (n >= 12) {
+				uint16_t sync = (uint16_t)p[0] | (uint16_t)p[1] << 8;
+				uint16_t len = (uint16_t)p[6] | (uint16_t)p[7] << 8;
+
+				say("cp: link: FMT RX at %u, %u bytes: sync %#x len %u ch %#x ch_seq %#x\n", tail, n, sync, len,
+				    p[8], p[9]);
+				said++;
+				map[5] = head;
+			}
+		}
+		IOSleep(10);
+	}
+	say("cp: link: watched 6 s; CP message word %#x, state %#x, INTSR0 %#x; final heads/tails rx %#x/%#x\n",
+	    CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), map[4], map[5]);
+}
+
+/* The BOOT's own log: it writes a count at 0x48000c00 and characters from 0x48000c04 (its view; our view is
+ * 0xF8000c00/0xF8000c04). Read only: log the count and the printable characters so the next test shows why the
+ * BOOT stopped (e.g. "Please check the chip version."). */
+static void
+cp_boot_log(vm_offset_t mem)
+{
+	volatile uint32_t *p = (volatile uint32_t *)(mem + 0x8000000 + 0xc00);
+	uint32_t n = p[0];
+	char buf[65];
+	uint32_t i;
+
+	/* the bytes are at p+1 as a byte array, not words: read them directly */
+	for (i = 0; i < 64; i++) {
+		uint8_t c = ((volatile uint8_t *)(p + 1))[i];
+
+		buf[i] = (c >= 0x20 && c < 0x7f) ? (char)c : '.';
+	}
+	buf[64] = 0;
+	say("cp: stage 3: BOOT log \"%s\"\n", buf);
+	say("cp: stage 3: BOOT log count %#x\n", n);
+}
+
 static void
 cp_start(vm_offset_t mem)
 {
@@ -388,6 +447,7 @@ cp_start(vm_offset_t mem)
 				CP_RD(mbox, 0x1c) = 1u << 0;
 				__asm__ volatile ("dsb sy" ::: "memory");
 				say("cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised\n");
+				cp_link_watch(mem, mbox);
 				return;
 			}
 		}
@@ -398,6 +458,7 @@ cp_start(vm_offset_t mem)
 	say("cp: stage 3: timeout: word1 %#x word3 %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x\n", CP_RD(mbox, 0x84),
 	    CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), CP_RD(mbox, 0x80), CP_RD(mbox, 0x84), CP_RD(mbox, 0x88),
 	    CP_RD(mbox, 0x8c));
+	cp_boot_log(mem);
 	say("cp: stage 3: no PHONE_START (0xC8) in 15 s; CP not on the link\n");
 }
 

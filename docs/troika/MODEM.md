@@ -370,6 +370,52 @@ crua e entra no laço); com qualquer outro valor salta para `0x40010000` (MAIN).
 retestado**; a espera também registra `word1`/`word3`/`INTSR0` no timeout. Imagem atual:
 `xnu-troika-pm10.img` (SHA-256 `dc875dcadf45e129e54f6df7c3a2514d5ebd433e3baf52dd3cd33def0bffeab8`).
 
+**Reteste com o mapa IPC zerado (`troika_pm=10`):** imagem `xnu-troika-pm10.img` (SHA-256
+`15fdd0c119c6005cc8630dc43f60d1f7737823a9fc633193b3d5ef00a273e6a8`), mesmo `fastboot boot` e argumentos (log:
+[2026-12-29-cp3c-console.log](logs/2026-12-29-cp3c-console.log)). A etapa 2 foi aceita de novo, o mapa foi
+zerado (`magic 0`) e `AP2CP_CFG` foi a 1; o CP subiu para `state word 0x2` (status 1), mas **continuou sem
+`PHONE_START` em 15 s** (`word1 0, word3 0x2, INTSR0 0, ISSR0-3 0 0 0x8004022 0x2`). A espera agora registra
+`word1`/`word3`/`INTSR0` no timeout. Conclusão: o mapa IPC zerado não bastou para o CP mandar `PHONE_START`.
+
+**O que o `BOOT` faz antes de saltar (desmontagem completa, offline):**
+
+- começa em `0x0`: lê `*(u32 *)0x82001004` (`0x82001000` é a base que ele usa) e `*(u32 *)0x82001000`; se
+  `0x82001004 == 0` e `0x82001000 == 1` segue para `0x104`, senão escreve o valor em `0x83010000` e para;
+- limpa bits de cache/MMU (`cp15 c1`), chama `0x1778`/`0x1848` (inicialização de controladores/relógios em
+  `0x82001000`, `0x82005000`, `0x82020000`), configura SPs, `bl 0x1870`, e em `0x1a8`:
+  `cmp r11, #1`; se for 1, `ldr r12, [0x204]` (`0x40010000`) e `bx r12` → **salta direto para o MAIN**;
+  se não, `bl 0x24c` (`0x1bc`);
+- `0x24c` lê `*(u32 *)0x82001004` (o mesmo registrador), chama `0x7f4` (que mexe em `0x82000204`/`0x82005000` e
+  cospe mensagens no ring de log em `0x48000c00`, incluindo "Please check the chip version."), e;
+  - se `r4 != 0` (`0x82001004 != 0`): imprime `"Please check the chip version."`, `0x73c` lê
+    `*(u32 *)0x82001004` e `*(u32 *)0x82001000`/`0x82005000`, imprime `"S337AP_EVT0..."`/`"S337AP_EVT1..."` ou
+    `"Please check the chip rev."`, e **para em `0x2f8`/`0x2f0` (laço)**;
+  - se `r4 == 0` (`0x82001004 == 0`): vai a `0x2fc`, `bl 0x59c`, e `blx r0` com `r0 = 0x40010000` → salta ao MAIN.
+- Ou seja: o caminho normal (`r11==1` em `0x1a8`) salta direto ao MAIN **sem** o teste de chip; o caminho
+  `0x24c` (chip check) só é usado quando `r11 != 1`.
+
+O valor de `r11` é o resultado do teste `0x1a8`: `cmp r11, #1` — `r11` veio de `0x1a4`/`0x1870` (não analisado a
+fundo). O `SMC check` aceitou a imagem, mas o CP fica em `status=1` (não em 2/3); o `state word 0x2` é o
+bootloader do CP rodando (o valor "status 1" da documentação do vendor), então o MAIN provavelmente não está
+em execução. Não se sabe por que o `BOOT` não chega a mandar `PHONE_START` (pode parar em `0x104`/`0x1bc`,
+esperar o mapa IPC/outro registrador, ou o `MEMM`/`BOOT` precisa do `0x82001000` em outro estado). Próxima análise
+offline: executar/emular o `BOOT` desmontado (ou um teste controlado lendo `0x48000c00` — o buffer de log do
+bootloader no CP — para ver as mensagens «Please check...» etc.) e o `0x98000c00`/`0x82001000` como o AP os vê
+(na visão do AP são `0x98000c00`? conferir a base do CP: o CP vê `0x48000000` como `0xF8000000`, logo
+`0x48000c00` é `0xF8000C00` no AP; `0x82001000` como?).
+
+**O que NÃO fazer:** não avançar para o link (`0x8000000`/filas) enquanto o CP não mandar `PHONE_START`; não
+escrever `AP2CP_CFG` fora da etapa 3; não gravar imagem.
+
+**Sonda para o próximo teste (já no código, ainda não rodada):** no timeout de 15 s sem `PHONE_START`, a etapa 3
+passa a ler o log do próprio `BOOT` no mapa de 4 MB: contagem em `0xF8000C00` e até 64 bytes de texto a partir de
+`0xF8000C04` (a visão do CP é `0x48000C00`/`0x48000C04`), só leitura (`cp_boot_log`). Se o `BOOT` entrou no
+caminho de checagem de chip (`0x24c`), esse texto deve dizer `Please check the chip version.`/`S337AP_EVT...` e
+explicar o motivo. O observador de link (`cp_link_watch`, depois de `INIT_END`) imprime as cabeças/caudas do FMT
+e cada quadro `0xABCD` que o CP mandar. Build atual (só compilado, **sem teste**): `hakios-kernel` com
+`cp_boot_log` e `cp_link_watch`; imagem `xnu-troika-pm10.img` (SHA-256
+`1789fb4faad5e286c8964ad2f46f12af8f78709fbc6260bcfdd12fbf932752a5`).
+
 ### O que o `BOOT` do CP faz (desmontado no computador, 2026-12-29)
 
 O `BOOT` (7088 bytes, ARM32, offset `0x200` da partição) é um bootloader mínimo:
@@ -420,10 +466,10 @@ Em 2026-12-29, imagem `xnu-troika-pm5.img` (SHA-256
 
 ## O que falta antes de implementar
 
-1. **Etapa 3**: no mesmo run da carga, escrever 1 em `AP2CP_CFG` (`0x14000000`), esperar o CP ficar ativo e o
-   `PHONE_START` (`0xC8` na palavra 1 do mailbox), responder `INIT_END` (`0xC2`) e subir o link legado (mapa de
-   4 MB, filas FMT/RAW, quadros EXYNOS de 12 bytes `0xABCD`, canais do DTS). O `memory_is_free`/mapeamento já estão
-   no caminho; o modo 2 devolveu `0xb` e não bloqueou o check modo 0.
+1. **Etapa 3**: a carga, o `AP2CP_CFG=1` e o CP em `status=1` já foram vistos; falta o `PHONE_START`. Próximo
+   teste: a leitura do log do `BOOT` (`cp_boot_log`) no timeout diz por que o bootloader não salta ao MAIN; depois,
+   conforme o caso, o link legado (mapa de 4 MB, filas FMT/RAW, quadros EXYNOS de 12 bytes `0xABCD`, canais do
+   DTS). O `memory_is_free`/mapeamento já estão no caminho; o modo 2 devolveu `0xb` e não bloqueou o check modo 0.
 2. **Link do GPL do troika em XNU**: mapa de 4 MB (`0xBDBD`/`0xAA`, access, filas FMT/RAW), quadros EXYNOS de
    12 bytes, `PHONE_START` → `INIT_END`, canais do DTS. O driver `shannon` do S9 serve de molde para os estágios,
    SMC, sysctls e cuidado com NV, **não** para o link.
