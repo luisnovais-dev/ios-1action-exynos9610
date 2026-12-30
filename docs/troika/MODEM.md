@@ -633,8 +633,8 @@ Qualcomm/QMI/GLINK/SMP2P) e não serve para o troika; mas expõe
 (`drivers/modem/hakios.mpss.c:5136-5156`), que é o contrato que o userland lê (`userland/src/inject_sb.c` já
 lê `_up`, `_registered`, `_bars`, `_dbm`, `_radio` e `_operator` para os itens celulares da barra de status).
 
-**Driver `TROIKA_MODEM` (`drivers/modem/hakios.troika_modem.c`, boot-arg `troika_modem=1`, compilado, AINDA
-SEM TESTE no aparelho):** o CP sobe pela etapa 2+3 que o `troika_pm.c` passou a exportar em
+**Driver `TROIKA_MODEM` (`drivers/modem/hakios.troika_modem.c`, boot-arg `troika_modem=1`, testado no aparelho
+no primeiro `modem1`; ver o resultado abaixo):** o CP sobe pela etapa 2+3 que o `troika_pm.c` passou a exportar em
 `hakios_troika_cp_bringup()` (mesmo caminho da sonda: BOOT/MAIN/VSS de `modem_b`, NV do EFS somente leitura,
 SECURE CHECK, magic `0xBDBD` + quadro `0xA400`, `PHONE_START` → `INIT_END`), e então o driver:
 - mapeia o mapa de 4 MB (`+0` magic/access e os 8 ponteiros head/tail; FMT TX/RX de 4096 B, RAW TX de 0x1FD000,
@@ -657,9 +657,28 @@ SECURE CHECK, magic `0xBDBD` + quadro `0xA400`, `PHONE_START` → `INIT_END`), e
   segundo SIM (FMT1 `0xF6`), o `pdp_ip0`, o daemon/configd e o teste no aparelho. A sonda em
   `hakios.troika_pm.c` (`troika_pm=5..11`) continua a referência do protocolo.
 
-Imagem do driver (compilada, **sem teste**):
-`xnu-troika-modem1.img` = `ce894497068957b70c4130e1ee7388787b1100bba489aecbb3feaed1854f4bed` (`troika_modem=1`,
-`restart_to=fastboot`, `-s 120`).
+**Primeiro teste do driver (`modem1`, 2026-12-30):** imagem `xnu-troika-modem1.img` =
+`ce894497068957b70c4130e1ee7388787b1100bba489aecbb3feaed1854f4bed` (`troika_modem=1`, `restart_to=fastboot`,
+`-s 120`), log [2026-12-30-modem1-console.log](logs/2026-12-30-modem1-console.log), captura de 100 s. **Visto no
+aparelho:**
+- o CP subiu pelo caminho refatorado do `troika_pm.c` (etapa 2: BOOT/MAIN/VSS CRC iguais, NV do EFS lido,
+  `SECURE CHECK mode 0: 0`; `PHONE_START` → `INIT_END`) e o mapa veio `magic 0xaa access 0x1` com as filas em
+  `0`/`0`;
+- a IRQ do mailbox foi anexada: **SPI 40 (GIC INTID 72)**, `INTSR0` bit 16, desmascarada; `GET/SET_RADIO_POWER`
+  (`SET` ON=2, cause 0), SIM: `SET_SIM_CARD_POWER` (cause 2, aceito), `SET_UICC_SUBSCRIPTION` (cause 0),
+  `GET_SIM_STATUS` = 130 B de dados, 1 aplicação, PIN1 desabilitado, PIN2 não verificado; `GET_ATR` = 33 B,
+  USIM; `GET_SLOT_STATUS` 131 B; `GET_IMSI` 17 B/15 dígitos; `GET_IMEI` 15 dígitos (14 não-zero) — só a forma
+  no log;
+- `SET_PREFERRED_NTW_TYPE` (auto 9) cause 0, `SET_NTW_MODE_AUTO` cause 2, `SET_PS_SERVICE` ON cause 0,
+  `SET_DUAL_NTW_AND_PS_TYPE` cause 0; polls de 5 s: **CS 3 (`REG_DENIED`), PS 0, RAT 3 (UMTS), LAC `0xcbd1`,
+  cell `0x2dc8b6b`, operador `72402` → "TIM"**, do primeiro poll (27,9 s) ao último (93,1 s), sem variação;
+- o `GET_SIGNAL_STRENGTH` (`0x0900`) respondeu cause 0 mas o driver ainda não achou um campo dBm plausível
+  (0 dBm / 0 barras); o `modem2` (`xnu-troika-modem2.img` = `717f03d220d90c830fa796ab40f971f25838589d9491f81a5678559293356a37`,
+  `troika_modem=2`, verbose) despeja os primeiros dados de sinal e acrescenta `SET_INITIAL_ATTACH_APN` (`0x0603`,
+  APN `internet`, protocolo IP), `SETUP_DATA_CALL` (`0x0600`, cid 1, radioTech 13=LTE ou 3=UMTS, APN default) e
+  `GET_DATA_CALL_LIST` (`0x0602`) — compilado, **sem teste**;
+- não houve quadro FMT ruim, resposta inesperada nem timeout; as primeiras indicações só chegaram depois de 1 s
+  ("initial frames drained: 0"), o que não impediu o rádio/SIM de funcionar em seguida.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número

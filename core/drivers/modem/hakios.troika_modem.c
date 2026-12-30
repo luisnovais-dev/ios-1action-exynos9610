@@ -526,12 +526,18 @@ sit_call(uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_ou
 static void
 signal_take(const uint8_t *d, uint32_t len, const char *when)
 {
+	static int dumped;
 	int best = 0;
 
 	if (len < 6)
 		return;
-	if (verbose)
+	if (dumped < 3) {
+		dumped++;
+		sit_say("modem: signal %s: flags %#x len %u (decoding; raw follows)\n", when, get16(d), len);
+		hexdump("signal data", d, len > 64 ? 64 : len);
+	} else if (verbose) {
 		sit_say("modem: signal %s: flags %#x len %u\n", when, get16(d), len);
+	}
 	for (uint32_t off = 2; off + 4 <= len && off <= 110; off += 4) {
 		int32_t v = (int32_t)get32(d + off);
 
@@ -634,8 +640,7 @@ sit_start(void)
 
 	/* 1. radio: ask, then turn it on (state 2) */
 	if (sit_call(0x0801, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0)
-		sit_say("modem: radio power before: cause %#x state %s\n", cause,
-		    len >= 1 ? (d[0] == 2 ? "ON" : d[0] == 3 ? "OFF" : "?") : "-");
+		sit_say("modem: radio power before: cause %#x len %u%s\n", cause, len, len >= 4 ? "" : " (state unknown)");
 	memset(d, 0, 6);
 	d[0] = 2;
 	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
@@ -724,6 +729,63 @@ sit_start(void)
 	IOSleep(1000);
 }
 
+/* Data path, first look: the initial attach profile (LTE) and one PDP context, then the list of data calls. The SIM
+ * of this bench is refused by the network (REG_DENIED), so the point of this probe is the wire format and the CP's
+ * cause; the payload layouts were taken from libsitril.so (BuildSetInitialAttachApn / BuildSetupDataCall and
+ * FillApnInfo), see docs/troika/MODEM.md. */
+static bool data_tried;
+static void
+sit_data_probe(void)
+{
+	uint8_t attach[238], setup[228], d[RCM_MAX_DATA];
+	uint32_t len = 0;
+	uint16_t cause = 0;
+	uint8_t rt = sit_rat == 13 ? 13 : 3;     /* RIL radio technology: LTE 13, UMTS 3 */
+
+	memset(attach, 0, sizeof(attach));
+	attach[0] = 1;                           /* cid/profile */
+	attach[1] = 14;                          /* constant the attach builder writes */
+	memcpy(attach + 4, "internet", 8);
+	attach[205] = 0;                         /* auth: none */
+	attach[206] = 1;                         /* protocol IP */
+	attach[207] = 1;                         /* roaming protocol IP */
+	attach[236] = 1;                         /* the attach builder's own protocol pair */
+	attach[237] = 1;
+	if (sit_call(0x0603, attach, sizeof(attach), &cause, d, sizeof(d), &len, 2000) == 0) {
+		sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x len %u\n", cause, len);
+		if (len != 0)
+			hexdump("attach response", d, len > 48 ? 48 : len);
+	} else {
+		sit_say("modem: SET_INITIAL_ATTACH_APN: no answer\n");
+	}
+	IOSleep(200);
+	memset(setup, 0, sizeof(setup));
+	setup[0] = 1;                            /* cid */
+	setup[1] = rt;                           /* radio technology */
+	setup[2] = 0;
+	setup[3] = 1;                            /* APN type: default */
+	memcpy(setup + 4, "internet", 8);
+	setup[205] = 0;                          /* auth: none */
+	setup[206] = 1;                          /* protocol IP */
+	setup[207] = 1;
+	if (sit_call(0x0600, setup, sizeof(setup), &cause, d, sizeof(d), &len, 3000) == 0) {
+		sit_say("modem: SETUP_DATA_CALL (cid 1, radioTech %u, internet, IP): cause %#x len %u\n", rt, cause, len);
+		if (len != 0)
+			hexdump("setup response", d, len > 64 ? 64 : len);
+	} else {
+		sit_say("modem: SETUP_DATA_CALL: no answer\n");
+	}
+	IOSleep(200);
+	if (sit_call(0x0602, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0) {
+		sit_say("modem: GET_DATA_CALL_LIST: cause %#x len %u\n", cause, len);
+		if (len != 0)
+			hexdump("data call list", d, len > 64 ? 64 : len);
+	} else {
+		sit_say("modem: GET_DATA_CALL_LIST: no answer\n");
+	}
+	data_tried = true;
+}
+
 /* ---- the interrupt and the engine ------------------------------------------------------------------------------ */
 
 /* mcu_ipc's handler: INTSR0 bits 16..31 are the CP-to-AP requests; interrupt 0 (bit 16) is "hai mensagem" on
@@ -801,13 +863,18 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 
 	sit_start();
 
+	uint32_t polls = 0;
 	for (;;) {
 		engine_wait_ms(10);
 		if (waited_ms >= 5000) {
 			waited_ms = 0;
 			sit_poll();
-			if (!irq_attached && (rx_frames % 16) == 0 && rx_frames != 0)
-				sit_say("modem: link: %u frames, %u bad, IRQ pending %u\n", rx_frames, rx_bad, irq_pending);
+			polls++;
+			if (polls == 1 && !data_tried)
+				sit_data_probe();
+			if ((polls % 4) == 0)
+				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s\n", rx_frames, rx_bad,
+				    rx_indications, (unsigned long long)irq_count, irq_attached ? "IRQ attached" : "polling only");
 		}
 		waited_ms += 10;
 	}
