@@ -731,6 +731,11 @@ wifi_setup_en0_service(void)
 	if (session != NULL) {
 		CFRelease(session);
 	}
+	if (service_id.length != 0) {
+		printf("net_test: wifi: fallback publishes on the Setup service for en0\n");
+	} else {
+		printf("net_test: wifi: fallback publishes on the seeded UUID (no Setup service for en0 in configd)\n");
+	}
 	return service_id.length != 0 ? service_id : wifi_service_id;
 }
 
@@ -748,7 +753,7 @@ wifi(void)
 	char arguments[1024] = "";
 	size_t size = sizeof(arguments) - 1;
 	double start = seconds();
-	bool wanted = false, there = false;
+	bool wanted = false, there = false, said_service = false;
 
 	if (sysctlbyname("kern.bootargs", arguments, &size, NULL, 0) != 0) {
 		return;
@@ -787,13 +792,19 @@ wifi(void)
 		if (session != NULL) {
 			CFRelease(session);
 		}
-		if (configd_has_it && show("en0", true)) {
-			printf("net_test: wifi: configd has a network service for en0 after %.1f s: it configures it itself\n", seconds() - start);
-			if (service_id.length != 0) {
-				wifi_publish(service_id);
-				store("Setup:/Network/.*");
+		if (configd_has_it) {
+			if (show("en0", true)) {
+				printf("net_test: wifi: configd has a network service for en0 after %.1f s: it configures it itself\n", seconds() - start);
+				if (service_id.length != 0) {
+					wifi_publish(service_id);
+					store("Setup:/Network/.*");
+				}
+				return;
 			}
-			return;
+			if (!said_service) {
+				printf("net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address\n");
+				said_service = true;
+			}
 		}
 		if (seconds() - start > 45) {
 			break;
