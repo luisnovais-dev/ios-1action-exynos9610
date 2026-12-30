@@ -888,3 +888,14 @@ em `appstored`/`AppStore` devolvem `nil`; em outro processo preservam o valor or
 FairPlay vivo e não foi visto no aparelho se algum chamador entra em laço — o teste de aparelho é o
 próximo passo (o `fairplayd.H2` real continua saindo com `exit(0)`). `reversePushEnabled=2` e o
 `AMSDefaults` ainda não foram ganchoados; a barreira de P1 só fecha com a sessão autorizada.
+
+## `fpdec`: registro `verified` por SHA-256 com TTL (2026-12-29, noite)
+
+O contrato HTTP do daemon de loopback (lido no iAuth/iDroid como especificação, GPL, sem copiar
+código) tem `GET /v1/fairplay/verified?sha256=<hex>` com janela de 15 min e limpeza no erase/import.
+`core/userland/src/fpdec.cpp` agora grava, somente quando `plaintext_verified=true` no decrypt, o SHA-256
+da saída em `<state>/fairplay/verified.json` (0600), com expiração de 900 s; `erase` apaga o arquivo; o
+GET responde `{"ok":true,"verified":true|false,"expires_in":N}`. O arquivo de estado é privado e o
+conteúdo não é impresso. **Teste de host** (`sh core/tools/fairplay-fpdec-host-test.sh`): o hash da saída
+aparece no registro 0600, `erase` limpa; **3 passed, 0 failed**. Como antes, é só host: nenhum hook de
+`installd`/`appstored` consome isso ainda, e nada rodou no aparelho.

@@ -150,6 +150,12 @@ TEST(fpdec_host_authorization_roundtrip) {
     CHECK(dj["plaintext_verified"] == Json(true));
     CHECK(*dj["encrypted_images"].as_u64() == 1);
     CHECK(fs::read_file(input) == original);  // input IPA never modified
+    // The verified registry records the freshly decrypted output hash and erase clears it.
+    std::string verified_file = state + "/fairplay/verified.json";
+    CHECK(fs::exists(verified_file));
+    std::string out_sha = *dj["output_sha256"].as_string();
+    CHECK(fs::read_text(verified_file).find(out_sha) != std::string::npos);
+    CHECK_EQ(fs::metadata(verified_file)->mode & 0777, 0600u);
 
     zip::Archive archive = zip::Archive::open_file(output);
     Bytes image = archive.read("Payload/App0.app/App0");
@@ -157,6 +163,7 @@ TEST(fpdec_host_authorization_roundtrip) {
 
     Run er = run_fpdec({"--state", state, "erase"});
     CHECK_EQ(er.code, 0);
+    CHECK(!fs::exists(verified_file));
     Run st3 = run_fpdec({"--state", state, "status"});
     Json sj3 = Json::parse(st3.out);
     CHECK(sj3["authorization"] == Json(false));

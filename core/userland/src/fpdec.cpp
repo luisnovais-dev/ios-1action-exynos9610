@@ -16,6 +16,10 @@
  *   fpdec --state DIR erase
  *   fpdec --state DIR serve [--port N]             loopback HTTP only, default port 6968
  *
+ * HTTP (127.0.0.1 only): GET /v1/fairplay/status, POST /v1/fairplay/import, POST /v1/fairplay/erase,
+ * GET /v1/fairplay/verified?sha256=<hex> (whether a freshly decrypted output hash is still within its
+ * 15-minute window; the future installd hook uses it to accept only what fpdec just verified).
+ *
  * The .fpauth or the 16-byte credential is private material from the owner's own devices:
  * it is copied 0600 into <state>/fairplay/ (0700 dir) and never printed, logged, or committed.
  * The input IPA is never modified (the engine writes a new output file).
@@ -29,6 +33,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -51,6 +56,7 @@ namespace {
 constexpr int kDefaultPort = 6968;
 constexpr const char *kStateFile = "fairplay";
 constexpr const char *kVersion = "fpdec-1";
+constexpr long kVerifiedTtlSeconds = 900;   /* 15 minutes, the window iAuth uses; not a device-proven value */
 
 [[noreturn]] void usage() {
     std::fprintf(stderr,
@@ -123,6 +129,51 @@ std::string do_import(const std::string &dir, const std::string &path, bool repl
     throw ipa::Error("import is neither a 16-byte credential nor an IPATFPA1 authorization");
 }
 
+std::string verified_path(const std::string &dir) { return ipa::fs::join(state_dir(dir), "verified.json"); }
+
+Json verified_load(const std::string &dir) {
+    std::string p = verified_path(dir);
+    if (!file_exists(p)) return Json::object({});
+    try {
+        Json j = Json::parse(ipa::fs::read_text(p));
+        return j.is_object() ? j : Json::object({});
+    } catch (...) {
+        return Json::object({});
+    }
+}
+
+void verified_prune(Json &entries, long now) {
+    if (!entries.is_object()) return;
+    std::vector<std::string> expired;
+    if (const auto *obj = entries.as_object()) {
+        for (const auto &kv : *obj) {
+            if (kv.second.is_number() && kv.second.as_i64().value_or(0) < now) expired.push_back(kv.first);
+        }
+    }
+    for (const auto &k : expired) entries.remove(k);
+}
+
+void verified_add(const std::string &dir, const std::string &sha256, long now) {
+    if (sha256.size() != 64) return;
+    Json entries = verified_load(dir);
+    verified_prune(entries, now);
+    entries[sha256] = Json(static_cast<int64_t>(now + kVerifiedTtlSeconds));
+    ipa::fs::write_atomic(verified_path(dir), ipa::view(entries.dump()), 0600);
+}
+
+Json verified_check(const std::string &dir, const std::string &sha256, long now) {
+    Json entries = verified_load(dir);
+    verified_prune(entries, now);
+    bool ok = false;
+    int64_t expires = 0;
+    if (const auto *v = entries.get(sha256)) {
+        expires = v->as_i64().value_or(0);
+        ok = expires > now;
+    }
+    return Json::object({{"ok", true}, {"verified", ok},
+                         {"expires_in", static_cast<int64_t>(ok ? expires - now : 0)}});
+}
+
 Json do_decrypt(const std::string &dir, const std::string &input, const std::string &output,
                 const std::string &report, bool force) {
     std::string base = state_dir(dir);
@@ -148,6 +199,9 @@ Json do_decrypt(const std::string &dir, const std::string &input, const std::str
         result = ipa::fairplay::decrypt_ipa_with_credentials(input, output, base, report_path, force);
         source = "credential";
     }
+    if (result.plaintext_verified) {
+        verified_add(dir, result.output_sha256, static_cast<long>(::time(nullptr)));
+    }
     return Json::object({
         {"ok", true},
         {"source", source},
@@ -171,8 +225,13 @@ std::string do_erase(const std::string &dir) {
         removed_auth = ipa::fs::remove_file(ipa::fairplay::authorization_saved_path(base));
     } catch (...) {
     }
+    bool removed_verified = false;
+    try {
+        removed_verified = ipa::fs::remove_file(verified_path(dir));
+    } catch (...) {
+    }
     Json j = Json::object({{"ok", true}, {"credentials_removed", static_cast<uint64_t>(creds)},
-                           {"authorization_removed", removed_auth}});
+                           {"authorization_removed", removed_auth}, {"verified_cleared", removed_verified}});
     return j.dump();
 }
 
@@ -278,6 +337,18 @@ void handle_client(int fd, const std::string &dir) {
     }
     if (r.method == "POST" && path_only == "/v1/fairplay/erase") {
         send_all(fd, http_reply(200, "application/json", do_erase(dir) + "\n"));
+        return;
+    }
+    if (r.method == "GET" && path_only == "/v1/fairplay/verified") {
+        std::string sha;
+        size_t q = r.path.find("sha256=");
+        if (q != std::string::npos) {
+            sha = r.path.substr(q + 7);
+            size_t amp = sha.find('&');
+            if (amp != std::string::npos) sha.resize(amp);
+        }
+        send_all(fd, http_reply(200, "application/json",
+                                verified_check(dir, sha, static_cast<long>(::time(nullptr))).dump() + "\n"));
         return;
     }
     if (r.method == "POST" && path_only == "/v1/fairplay/import") {
