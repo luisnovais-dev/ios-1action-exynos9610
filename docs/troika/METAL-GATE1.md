@@ -243,6 +243,42 @@ falha:
    (`fastboot getvar current-slot` deve ser `b`), e nada escrito nas partições da lista
    `ufs_never_written` de `core/xnu/files/bsd/sys/hakios.ufs_guard.h`.
 
+### Imagem gerada no desktop em 2026-12-30
+
+As peças da base foram copiadas da máquina onde a `glmetal8` foi montada para o desktop Linux,
+em pasta nova, com tamanho e SHA-256 conferidos idênticos dos dois lados: imagem `glmetal8`
+(`99d1a0cb…`, 51.709.952 bytes), ramdisk `glmetal-root8.apfs` (`21484c52…`, 22.740.992 bytes),
+kernel fix7 (`ccba01ad…`, 16.668.872 bytes), `libmetal2vulkan.dylib` (`3c31bb91…`),
+`libhakios.vk.dylib` (`86ebd738…`) e o `HakiosMetal` da `glmetal8` (`c295110c…`). O
+`identity.h` não foi encontrado nem foi necessário: os argumentos locais da `glmetal8` vieram no
+arquivo de argumentos extra, guardado fora do git com permissão restrita, e o conteúdo dele não
+entra neste documento.
+
+O frontend desta branch compilou no desktop com o theos (clang 11, SDK iPhoneOS 16.5, alvo
+`arm64-apple-ios16.0`), depois de duas correções de portabilidade: o log de stitching lê
+`options`/`binaryArchives` por KVC com guarda, porque os cabeçalhos do SDK 16.5 não declaram
+esses campos (commit `66fac9e`), e o `apfs-extract.py` não chama `os.lchmod` no Linux, onde ele
+não existe e o `mkapfs.py` fixa o modo dos links em 0777 (commit `7c4a361`). Ressalva de
+comparação: o plug-in da `glmetal8` foi compilado com SDK iPhoneOS 27.3 e o novo com SDK 16.5,
+portanto a comparação do Gate 2 é do frontend novo também com SDK mais antigo, não só do código.
+
+O ramdisk novo saiu da extração do `glmetal-root8.apfs` trocando só o executável
+`lib/HakiosMetal.bundle/HakiosMetal`: o manifesto SHA-256 dos 502 arquivos difere em exatamente
+esse arquivo, e a reextração do ramdisk remontado devolve o plug-in novo com o mesmo hash.
+`glmetal-root9.apfs`: 22.802.432 bytes, SHA-256
+`f08e2899fd7e5f0589f1d00ca3b5b2059fba5853854deb989eafdae2912d1915`. Plug-in novo: 785.400 bytes,
+SHA-256 `016b7e584a210d8a7051210f38aef9cbbe34bfc57bfba28611e6f34fa5f93e01`, Mach-O arm64 bundle.
+
+A imagem `xnu-troika-glmetal9.img` foi montada no desktop com `mkimage.sh`, boot de fábrica
+local, kernel fix7 acima, ramdisk novo, `-s 1800` e os argumentos da `glmetal8`
+(`metal=2 applog=1 mali=9 mali_troika=1 mali_acpm=1 mali_gov=1` entre eles), em arquivo novo,
+sem sobrescrever imagem existente e sem tocar o aparelho. Tamanho: 51.771.392 bytes. SHA-256:
+`0534c30e9cde9c368d77f374846beb49b20411c6cb025586327f6dd687a9f14e`. O `restart_to=fastboot`
+foi confirmado na linha de boot-args impressa pelo `mkimage.sh` e dentro da própria imagem.
+A imagem fica guardada no desktop, fora do git, pronta para o `fastboot boot` pela RAM da sessão
+do Gate 2, quando o mantenedor disser que o aparelho está livre. Nada dela foi visto no aparelho
+ainda: o que está provado é compilação, troca de um arquivo só no ramdisk e montagem da imagem.
+
 ## Fila do Gate 2 (sessão única no aparelho, quando o mantenedor disser que está livre)
 
 Um teste por vez, na ordem, parando na primeira falha de cada frente e registrando hash da
@@ -289,8 +325,8 @@ e deve ser rotulada como tal, sem repetir até esfriar sem o mantenedor pedir.
   à ausência do método no frontend, da entrada na bridge e da composição no metal2vulkan; as
   correções estão aplicadas nas duas cópias e conferidas pela verificação estática e pelo
   `docs-check`; o `mkimage.sh` força `restart_to=fastboot`.
-- **Só compila:** nem isso aqui — a compilação com SDK do iOS não rodou neste ambiente (erro
-  registrado acima) e é pré-requisito da imagem do Gate 2.
+- **Só compila:** o frontend compilou no desktop com SDK 16.5 e a imagem `glmetal9` foi montada
+  (hashes acima); nada disso rodou no aparelho ainda.
 - **Não sabido:** se a conformidade muda SceneKit/MPS no aparelho; o grafo real do CoreImage; a
   query que precede o crash do MPS; se o stitcher no metal2vulkan-air é construível fora do
   parser de bitcode; e qualquer número de fluidez do caminho nativo, que é trabalho dos gates
