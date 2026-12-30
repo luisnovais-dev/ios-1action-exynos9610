@@ -708,8 +708,41 @@ aparelho:**
   `data[6..9] = 99` (desconhecido) e `data[58..61] = 40`; pelo adapter (`ProtocolMiscSigStrengthAdapter`,
   bit 0 → `data+2`/`data+6`) 12 ASU = `-113 + 2*12` = **-89 dBm → 3 barras**; o `modem5` ainda não convertia
   ASU (ficou 0 dBm/0 barras) e o `modem6` passou a converter.
-- `xnu-troika-modem6.img` = `450d8ebcde957246f38d9e0edad109e47aa86ea26d3fe20ecbcd25816f3362e4`
-  (`troika_modem=1`, mesma coisa + RSSI ASU → dBm/barras e RSRP se `flags & 8`): compilado, **sem teste**.
+**`modem6` (sinal ASU):** log [2026-12-30-modem6-console.log](logs/2026-12-30-modem6-console.log), imagem
+`450d8ebcde957246f38d9e0edad109e47aa86ea26d3fe20ecbcd25816f3362e4`: `flags 0x1`, ASU 9 → **−113 + 2·9 =
+−95 dBm, 3 barras**, 62 quadros FMT, 0 ruins, 30 indicações, 67 acertos de IRQ; primeiro poll `CS 0` (ainda
+acampando), depois `CS 3`, `PS 0`, RAT 3, LAC `0xcbd1`, cell `0x2dc8b6b`, operador 72402 (TIM).
+
+**`cp3u` (LTE-only, tipo preferido 4):** log [2026-12-30-cp3u-console.log](logs/2026-12-30-cp3u-console.log),
+imagem `xnu-troika-pm11.img` = `c82c8f5092d0f495c72620be675ecc269a03cf198e856a071d2b77cb262783cd`: com
+preferido 4 o modem **perde o serviço** — CS/PS 0, RAT 6, operador `00000#`, LAC/cell 0 — nos 6 polls; o
+attach APN seguiu aceito (cause 0), `SETUP_DATA_CALL` deu cause 0 com 251 B (12+239: `ff ff 01 00…`), a
+indicação `0x604` (`IND_DATA_CALL_LIST_CHANGED`) chegou e `GET_DATA_CALL_LIST` = `00` (0 chamadas). Ou seja,
+LTE-only não ajuda; o(auto) 9 é o que acampa em UMTS (e é o valor do driver).
+
+**`modem7` (ciclo de rádio OFF→SIM→ON, diagnósticos, Luhn):** log
+[2026-12-30-modem7-console.log](logs/2026-12-30-modem7-console.log), imagem `xnu-troika-modem7.img` =
+`9c4fc7d4635dac3932b8997c755a5090fcca0e63adf85c8582ccaa71c089370a`. **Visto:**
+- `GET_RADIO_POWER` antes: estado raw 1; `SET_RADIO_POWER` OFF (`data[0]=1`; o builder `BuildRadioPower` usa
+  1=OFF, 2=ON) cause 0; SIM power cause 2 (`RCM_E_GENERIC_FAILURE`, como sempre — o SIM funciona), UICC 0
+  cause 0; SIM 130 B, 1 app, PIN1 desabilitado; ATR USIM; IMSI 15 dígitos; **IMEI 15 dígitos, Luhn OK**
+  (válido); `SET_RADIO_POWER` ON cause 0;
+- `SET_PREFERRED_NTW_TYPE` 9 cause 0; `SET_NTW_MODE_AUTO` cause **2 (`RCM_E_GENERIC_FAILURE`)**; `SET_PS_SERVICE`
+  cause 0; `SET_DUAL_NTW_AND_PS_TYPE` cause 0; o mapa de causas veio de `rcmErrorToString` do `libsitril.so`
+  (0=SIM/SUCCESS… na verdade 0=`RCM_E_SUCCESS`, 2=`RCM_E_GENERIC_FAILURE`, 11=`RCM_E_SIM_ABSENT` etc.);
+- diagnósticos: `GET_NTW_MODE` = `00000000` (0 = automático), `GET_PREFERRED_NTW_TYPE` = `09000000` (9),
+  `GET_PS_SERVICE` = `01` (permitido), `GET_RADIO_CAPABILITY` = `88a20200`, `GET_BAND_MODE` =
+  `0100000000000000`, `GET_DUPLEX_MODE` = `0303`, `GET_UPLMN` cause 2, `GET_BASEBAND_VERSION` 320 B (primeiros
+  24 zeros);
+- **resultado do registro: continua `CS 3 (REG_DENIED)`, `PS 0`**, operador 72402 (TIM), LAC `0xcbd1`, cell
+  `0x2dc8b6b`, sinal −99/−101 dBm 2 barras, 67 frames/0 ruins/26 indicações/75 IRQ; o ciclo de rádio **não**
+  resolveu.
+- **Hipótese seguinte (do `BuildSimStatus`):** o `GET_SIM_STATUS` traz `appType=2` (USIM), `appState=1`
+  (`DETECTED`, não `READY=5`) e `persoState=2` (`READY`); lemos o SIM 200 ms após ligar e o rádio subiu em
+  seguida. O `modem8` (`xnu-troika-modem8.img` = `d1a3d25252386bdb054b066b8ba66876c7bf44089d4ca80601615f075a20bafc`,
+  `troika_modem=1`) consulta `GET_SIM_STATUS` a cada 500 ms, loga `appType/appState/perso/PIN1/PIN2` até
+  `appState==5` (ou 12 tentativas, ~6 s) **antes** de ligar o rádio; também aceita
+  `troika_modem_uicc=0|1|2` (valor do byte de `SET_UICC_SUBSCRIPTION`, 2 = não enviar). Compilado, **sem teste**.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número

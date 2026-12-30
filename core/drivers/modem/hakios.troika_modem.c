@@ -102,6 +102,7 @@ static volatile uint64_t irq_count;
 static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
 static bool verbose;
 static bool irq_attached;
+static int troika_uicc = 0;      /* troika_modem_uicc: byte of SET_UICC_SUBSCRIPTION (0, 1; 2 = do not send it) */
 
 static inline uint16_t
 get16(const uint8_t *p)
@@ -657,6 +658,8 @@ sit_poll(void)
 
 /* Bring the SIM and the network up, one step at a time, as the probe did; the waits are the probe's (the SIM power
  * and the subscription need their time before the CP answers). */
+static void sit_diag(void);
+
 static void
 sit_start(void)
 {
@@ -664,36 +667,61 @@ sit_start(void)
 	uint8_t atr[RCM_MAX_DATA], slot[RCM_MAX_DATA], d[16];
 	uint32_t len = 0, slen = 0;
 	uint16_t cause = 0;
-	uint8_t one = 1, zero = 0;
+	uint8_t one = 1;
 
-	/* 1. radio: ask, then turn it on (state 2) */
+	/* 1. radio: ask its state and turn it OFF. The CP boots with the radio already on and the SIM not yet
+	 * powered: the network registration it starts then is denied, and it stays denied. A clean OFF -> SIM ->
+	 * ON sequence is what gives the modem a fresh attach with the SIM ready (2026-12-30; SIM Vivo is valid). */
 	if (sit_call(0x0801, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0)
-		sit_say("modem: radio power before: cause %#x len %u%s\n", cause, len, len >= 4 ? "" : " (state unknown)");
+		sit_say("modem: radio power before: cause %#x len %u state %u\n", cause, len, len >= 4 ? get32(d) : 0xffffffffu);
 	memset(d, 0, 6);
-	d[0] = 2;
+	d[0] = 1;               /* BuildRadioPower: 1 = OFF (2 = ON) */
 	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
-		sit_say("modem: radio power ON: cause %#x\n", cause);
+		sit_say("modem: radio power OFF: cause %#x\n", cause);
 	else
-		sit_say("modem: radio power ON failed\n");
-	IOSleep(3000);
+		sit_say("modem: radio power OFF failed\n");
+	IOSleep(800);
 
-	/* 2. SIM: power, subscription (ActivationStatus 0 keeps the network), then its files */
+	/* 2. SIM: power, subscription (troika_modem_uicc: 0 keeps the network, 2 skips the message), then its files */
 	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 1500) == 0)
 		sit_say("modem: SIM card power ON: cause %#x\n", cause);
-	IOSleep(200);
-	if (sit_call(0x0249, &zero, 1, &cause, NULL, 0, NULL, 1500) == 0)
-		sit_say("modem: UICC subscription: cause %#x\n", cause);
-	IOSleep(200);
-	if (sit_call(0x0200, NULL, 0, &cause, sim_status, sizeof(sim_status), &slen, 2000) == 0 && cause == 0) {
-		/* The response data (after the 12-byte RCM header) has the application count at [2] and, per ProtocolSimStatusAdapter,
-		 * PIN1/PIN2 state at [60]/[61] (full RCM offsets 14, 72, 73). Only the shape is logged. */
-		sit_sim_ok = slen >= 66 && sim_status[2] != 0;
-		sit_sim_apps = slen >= 3 ? sim_status[2] : 0;
-		sit_say("modem: SIM status: %u bytes, %u application(s), PIN1 %s, PIN2 %s\n", slen, sit_sim_apps,
-		    slen >= 66 ? (sim_status[60] == 3 ? "disabled" : sim_status[60] == 1 ? "not verified" : sim_status[60] == 2 ? "verified" : "?") : "-",
-		    slen >= 66 ? (sim_status[61] == 3 ? "disabled" : sim_status[61] == 1 ? "not verified" : sim_status[61] == 2 ? "verified" : "?") : "-");
+	IOSleep(300);
+	if (troika_uicc == 2) {
+		sit_say("modem: UICC subscription skipped (troika_modem_uicc=2)\n");
 	} else {
-		sit_say("modem: SIM status failed (cause %#x)\n", cause);
+		uint8_t u = (uint8_t)troika_uicc;
+
+		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
+	}
+	IOSleep(300);
+	/* The SIM is polled until its USIM application says READY (appState 5; see BuildSimStatus in libsitril.so:
+	 * data[3] = appType, data[4] = appState, data[5] = persoState, data[60]/[61] = PIN1/PIN2). The first read
+	 * right after powering usually reports DETECTED (1): the radio must not go on before the application is ready. */
+	{
+		uint32_t app_state = 0, pin1 = 0, pin2 = 0;
+		int tries = 0;
+
+		for (;;) {
+			slen = 0;
+			if (sit_call(0x0200, NULL, 0, &cause, sim_status, sizeof(sim_status), &slen, 2000) == 0 && cause == 0) {
+				app_state = slen >= 6 ? sim_status[4] : 0;
+				pin1 = slen >= 66 ? sim_status[60] : 0;
+				pin2 = slen >= 66 ? sim_status[61] : 0;
+				sit_sim_apps = slen >= 3 ? sim_status[2] : 0;
+				sit_sim_ok = slen >= 66 && sit_sim_apps != 0 && app_state == 5;
+				sit_say("modem: SIM status try %d: %u bytes, %u app(s), appType %u, appState %u%s, perso %u, PIN1 %u, PIN2 %u\n",
+				    tries, slen, sit_sim_apps, slen >= 4 ? sim_status[3] : 0, app_state,
+				    app_state == 5 ? " (READY)" : app_state == 1 ? " (detected)" : "", slen >= 6 ? sim_status[5] : 0,
+				    pin1, pin2);
+			} else {
+				sit_say("modem: SIM status failed (cause %#x)\n", cause);
+			}
+			if (app_state == 5 || tries >= 12)
+				break;
+			tries++;
+			IOSleep(500);
+		}
 	}
 	IOSleep(200);
 	if (sit_call(0x0212, NULL, 0, &cause, atr, sizeof(atr), &len, 1500) == 0 && cause == 0) {
@@ -723,24 +751,48 @@ sit_start(void)
 		}
 		if (sit_call(0x0401, NULL, 0, &cause, imsi, sizeof(imsi), &len, 1500) == 0 && cause == 0) {
 			uint32_t digits = 0, nz = 0;
+			int idig[16], sum = 0, luhn = 0;
 
 			for (uint32_t i = 0; i < len; i++) {
 				if (imsi[i] >= '0' && imsi[i] <= '9') {
+					if (digits < 16)
+						idig[digits] = imsi[i] - '0';
 					digits++;
 					if (imsi[i] != '0')
 						nz++;
 				}
 			}
-			sit_imei_ok = digits == 15 && nz > 0;
-			sit_say("modem: IMEI read: %u digits, %u nonzero (value not logged, %s)\n", digits, nz,
-			    sit_imei_ok ? "15 digits: plausible" : "NOT a 15-digit IMEI");
+			if (digits == 15) {
+				for (int i = 0; i < 15; i++) {
+					int v = idig[i];
+
+					if (i & 1) {
+						v *= 2;
+						if (v > 9)
+							v -= 9;
+					}
+					sum += v;
+				}
+				luhn = (sum % 10) == 0;
+			}
+			sit_imei_ok = digits == 15 && nz > 0 && luhn;
+			sit_say("modem: IMEI read: %u digits, %u nonzero, Luhn %s (value not logged, %s)\n", digits, nz,
+			    luhn ? "ok" : "FAIL", sit_imei_ok ? "valid shape" : "NOT a valid IMEI");
 		} else {
 			sit_say("modem: IMEI failed (cause %#x)\n", cause);
 		}
 	}
 
-	/* 3. radio access and packet service: LTE/GSM/WCDMA auto (RIL type 9), auto selection, PS on, dual mode */
-	IOSleep(1200);
+	/* 3. radio ON again, now that the SIM is ready, and its files were read */
+	memset(d, 0, 6);
+	d[0] = 2;               /* ON */
+	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
+		sit_say("modem: radio power ON: cause %#x\n", cause);
+	else
+		sit_say("modem: radio power ON failed\n");
+	IOSleep(3000);
+
+	/* 4. radio access and packet service: LTE/GSM/WCDMA auto (RIL type 9), auto selection, PS on, dual mode */
 	{
 		uint8_t nettype[4] = { 9, 0, 0, 0 }, ps = 1;
 		uint8_t dual[16] = { 9, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
@@ -755,6 +807,45 @@ sit_start(void)
 			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
 	}
 	IOSleep(1000);
+	sit_diag();
+}
+
+/* Read back what the CP thinks its network configuration is, so a wrong or rejected setting shows in the log. */
+static void
+sit_diag(void)
+{
+	static const struct { uint16_t id; const char *name; } qs[] = {
+		{ 0x0703, "GET_NTW_MODE" }, { 0x070b, "GET_PREFERRED_NTW_TYPE" }, { 0x0711, "GET_PS_SERVICE" },
+		{ 0x0718, "GET_RADIO_CAPABILITY" }, { 0x0715, "GET_UPLMN" }, { 0x0709, "GET_BAND_MODE" },
+		{ 0x071a, "GET_DUPLEX_MODE" }, { 0x0901, "GET_BASEBAND_VERSION" },
+	};
+
+	for (unsigned i = 0; i < sizeof(qs) / sizeof(qs[0]); i++) {
+		uint8_t d[RCM_MAX_DATA];
+		uint32_t len = 0;
+		uint16_t cause = 0;
+
+		d[0] = 0;
+		if (sit_call(qs[i].id, NULL, 0, &cause, d, sizeof(d), &len, 1500) == 0) {
+			sit_say("modem: %s: cause %#x len %u", qs[i].name, cause, len);
+			if (cause == 0 && len != 0) {
+				char hex[49];
+				static const char h[] = "0123456789abcdef";
+				uint32_t n = len > 24 ? 24 : len;
+
+				for (uint32_t k = 0; k < n; k++) {
+					hex[2 * k] = h[d[k] >> 4];
+					hex[2 * k + 1] = h[d[k] & 15];
+				}
+				hex[2 * n] = 0;
+				sit_say(" data %s", hex);
+			}
+			sit_say("\n");
+		} else {
+			sit_say("modem: %s: no answer\n", qs[i].name);
+		}
+		IOSleep(20);
+	}
 }
 
 /* Data path, first look: the initial attach profile (LTE) and one PDP context, then the list of data calls. The SIM
@@ -918,7 +1009,14 @@ hakios_troika_modem_init(void)
 	if (!PE_parse_boot_argn("troika_modem", &level, sizeof(level)) || level == 0)
 		return;
 	verbose = level >= 2;
-	sit_say("modem: troika_modem=%u: %s\n", level, verbose ? "FMT frames logged" : "quiet");
+	{
+		uint32_t uicc = 0;
+
+		if (PE_parse_boot_argn("troika_modem_uicc", &uicc, sizeof(uicc)))
+			troika_uicc = uicc > 2 ? 2 : (int)uicc;
+	}
+	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s)\n", level, verbose ? "FMT frames logged" : "quiet",
+	    troika_uicc, troika_uicc == 2 ? ", skipped" : "");
 	if (kernel_thread_start(troika_modem_thread, NULL, &thread) != KERN_SUCCESS) {
 		sit_say("modem: no thread: the modem is not brought up\n");
 		return;
