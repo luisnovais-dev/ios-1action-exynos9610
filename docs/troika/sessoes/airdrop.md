@@ -84,10 +84,11 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   endereço de `0x2035` antes de o set existir, sintetizam `0x2036` legacy (`ADV_NONCONN_IND`, 30–40 ms, 3 canais) +
   `0x2035` antes do primeiro `0x2037`/`0x2039` de um set não feito, e seguram a resposta do `0x2036` até o controlador
   aceitar o endereço. Reset, `0x0c03`, `0x203c` e `0x203d` limpam os 16 sets; sem `bt_airdrop`, a bt7 fica igual.
-  Imagem local `xnu-troika-wifi-bt8.img` (SHA-256 `e1f294de…`, root `root-wifi-v8-bt3.apfs`, boot-args
-  `scsc=8 wifi=1 bt_airdrop=1`, `-s 300`), compilada com `make-kernel`; **não testada**. Ainda falta o cercamento de
-  `0x2041` com o scan ligado e confirmar no MX140 se `0x2042`/`0x2036`/`0x2035` respondem status 0; testar primeiro o
-  boot da bt8 com o AirDrop desligado e depois ligado.
+  Imagem local `xnu-troika-wifi-bt8.img` (SHA-256 `ab21a379…`), root `root-wifi-v8-bt3.apfs`, boot-args completos da
+  bt7 (incluindo `usb_gadget=5`, `himax=1`, `restart_to=fastboot`, etc.) + `scsc=8 wifi=1 bt_airdrop=1`, `-s 36000`,
+  compilada com `make-kernel`; **não testada**. A primeira bt8 foi gerada sem os args de UI e não expôs console USB;
+  refeita com o cmdline completo da bt7. Ainda falta o cercamento de `0x2041` com o scan ligado e confirmar no MX140 se
+  `0x2042`/`0x2036`/`0x2035` respondem status 0; testar primeiro o boot da bt8 com o AirDrop desligado e depois ligado.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
