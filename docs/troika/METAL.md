@@ -9,6 +9,9 @@ Resultados, limites e o que ainda falta estão abaixo. `metal=1` continua como a
 **Atualização 2026-12-30:** o frontend ganhou `presentDrawable:afterMinimumDuration:` e `logs`; o
 `scenekit.default` (SCNView em Metal) deixou de crashar e passou no GPU Check (69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED).
 Nova rodada da aba Metal: ver "2026-12-30: frontend, CoreImage por Metal e aba Metal" abaixo.
+O Gate 1 off-line da frente Metal nativo (conformidade com os protocolos Metal, stitching recusado
+com log do grafo, testes K40 excluídos do critério e fila do Gate 2) está em
+[METAL-GATE1.md](METAL-GATE1.md).
 
 ## O caminho
 
