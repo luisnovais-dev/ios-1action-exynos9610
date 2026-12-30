@@ -1,9 +1,9 @@
 # Modem (chamadas, SMS, dados)
 
-Estado em 2026-12-29: **etapas 1, 1b e 1c executadas no aparelho (só leitura) e etapa 2 executada: a imagem
-foi carregada em `0xF0000000` e o mundo seguro a ACEITOU. Na etapa 3 o CP chega a `status=1` (bootloader
-rodando) com `AP2CP_CFG=1`, mas ainda não mandou `PHONE_START`; o estado do AP no mailbox foi ajustado como
-no vendor, falta retestar**. O ABL deixa o TOC em
+Estado em 2026-12-29: **etapas 1, 1b e 1c executadas no aparelho (só leitura), etapa 2 executada (imagem em
+`0xF0000000`, aceita pelo mundo seguro) e etapa 3 VENCIDA: com magic `0xBDBD` e o quadro `0xA400` na fila crua
+o CP saltou ao MAIN, mandou `PHONE_START` e o link está aberto** (o FMT RX já recebe quadros `0xABCD`).
+O ABL deixa o TOC em
 `+0` e o BOOT em `+0x200`, mas MAIN/VSS/NV estão em `0xffffffff`. Este documento junta o que se sabe para começar. O branch do tópico é
 `claude/troika-modem`; o roteiro curto fica em
 [sessoes/modem.md](sessoes/modem.md).
@@ -412,14 +412,20 @@ EXYNOS de 16 bytes: `sync=0xABCD` (+0), `frame_seq` (+2), `frag_cfg` (+4; `0xC00
 
 O `0x30c` inicializa (`0x9e0`, `0x19e8`), limpa cache (`0x59c`) e faz `bx r12` (`0x40010000`).
 
-**Implementado (`troika_pm=11`, compilado, ainda não testado):** etapa 2, zera o mapa, escreve **magic
-`0xBDBD`** em `+0`, `AP2CP_CFG=1`, espera o CP reportar estado, monta o quadro `0xA400` na fila crua
-(`raw_tx_buff` em `0xF8003000`, `raw_tx_head` em `0xF8000018`) e segue esperando `PHONE_START`; no timeout lê o
-log do `BOOT` (`cp_boot_log`). Imagem `xnu-troika-pm11.img` (SHA-256
-`5ff577c1754912d99408f2581c5cd09ab608b82fc28345f64c4eb9e37d02e707`).
+**Resultado no aparelho (`troika_pm=11`, `cp3e`):** imagem `xnu-troika-pm11.img` (SHA-256
+`5ff577c1754912d99408f2581c5cd09ab608b82fc28345f64c4eb9e37d02e707`), `fastboot boot`, log:
+[2026-12-29-cp3e-console.log](logs/2026-12-29-cp3e-console.log). A etapa 2 foi aceita de novo (`SECURE CHECK
+mode 0: 0`), o mapa foi zerado e recebeu `magic 0xBDBD`, `AP2CP_CFG` foi a 1 e o CP subiu para `state word
+0x2`. O AP escreveu o quadro `0xA400` em `raw_tx_buff` (`raw_tx_head` 0 → 0x10). Em seguida a palavra 1 do
+mailbox passou a `0x83`, `INTSR0=0x10000` e ~0,8 s depois veio **`0xC8` (`PHONE_START`, cmd 0x8)**; o driver
+inicializou o mapa IPC (`magic 0xAA`, access 1) e respondeu `INIT_END` (`0xC2` na palavra 0, `INTGR1` bit 0).
+**O `MAIN` está rodando e o CP está no link**: o `cp_link_watch` viu no FMT RX um quadro `sync=0xabcd, len=20,
+ch=0xf5` (240 bytes em `fmt_rx_buff`, tail 0 → 0xf0); estado do CP `0x22` (status 1, LTE active 1). O run
+voltou ao fastboot. **Próximo:** capturar/decodificar os quadros do FMT e do RAW (payload do primeiro quadro
+ch 0xF5) e responder ao handshake do link (SIPC4/FMT), depois rede/dados.
 
-**O que NÃO fazer:** não avançar para o link (`0x8000000`/filas) enquanto o CP não mandar `PHONE_START`; não
-escrever `AP2CP_CFG` fora da etapa 3; não gravar imagem.
+**O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
+etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.
 
 O MAIN começa em `0x40010000` com vetores (`ldr pc, [pc, #0x7c]`) e uma tabela em `+0x80`; o código é grande
 (44 MB) e não foi analisado a fundo. O pacote do Android manda `INIT_START`/`PIF_INIT_DONE` só **depois** de o
@@ -458,10 +464,10 @@ Em 2026-12-29, imagem `xnu-troika-pm5.img` (SHA-256
 
 ## O que falta antes de implementar
 
-1. **Etapa 3**: a carga, o `AP2CP_CFG=1` e o CP em `status=1` já foram vistos; falta o `PHONE_START`. Próximo
-   teste: a leitura do log do `BOOT` (`cp_boot_log`) no timeout diz por que o bootloader não salta ao MAIN; depois,
-   conforme o caso, o link legado (mapa de 4 MB, filas FMT/RAW, quadros EXYNOS de 12 bytes `0xABCD`, canais do
-   DTS). O `memory_is_free`/mapeamento já estão no caminho; o modo 2 devolveu `0xb` e não bloqueou o check modo 0.
+1. **Etapa 3 vencida**: `PHONE_START` (`0xC8`) e `INIT_END` (`0xC2`) vistos no aparelho; o FMT RX já tem
+   quadros `0xABCD` (primeiro `len=20, ch=0xF5`). Próximo teste: registrar o conteúdo dos quadros FMT/RAW
+   recebidos e responder ao handshake SIPC4/FMT (o driver GPL do troika diz os comandos: o pacote do Android
+   manda `INIT_START`/`PIF_INIT_DONE` só depois do `PHONE_START`; o `INIT_END` já foi respondido).
 2. **Link do GPL do troika em XNU**: mapa de 4 MB (`0xBDBD`/`0xAA`, access, filas FMT/RAW), quadros EXYNOS de
    12 bytes, `PHONE_START` → `INIT_END`, canais do DTS. O driver `shannon` do S9 serve de molde para os estágios,
    SMC, sysctls e cuidado com NV, **não** para o link.
