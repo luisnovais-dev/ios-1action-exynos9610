@@ -936,3 +936,35 @@ Isso prova no host que o formato gerado por `store_identity` é lido corretament
 `AMSDevice.deviceGUID`/`uniqueDeviceId`/`SSDevice.uniqueDeviceIdentifier` no `appstored`/`AppStore`.
 Continua **sem** prova de aparelho: o arquivo ainda não é criado no boot do troika e o reboot não foi
 testado.
+
+## Atualização 2026-12-29 (madrugada): o TX do Wi-Fi foi corrigido na `main` e a v20 navegou no aparelho
+
+Depois de o merge da `main` trazer a linha `wifi-bt` (commits `4f0a8b6`, `d43aa9e`, `64245ba`, `f8b3a08`),
+**o diagnóstico desta branch foi confirmado e o bloqueio de DNS desta sessão deixou de existir no estado
+atual da `main`**. O que mudou, lido no diff (não é minha alteração; crédito à sessão de Wi-Fi do fork):
+
+- **`peer_index` 0 para multicast/broadcast** (`4f0a8b6`): `hip_tx_cmd` usava `peer_index 1` (o AP associado)
+  para todos os quadros; um quadro broadcast/multicast enviado como peer 1 era **cifrado com a chave
+  pairwise e nunca era reconhecido**. O comentário do commit é a confirmação da hipótese levantada aqui
+  pela perícia (`MA_UNITDATA_CFM` status 1/2 = `RETRY_LIMIT`/`TX_LIFETIME` nos primeiros data TX): era o
+  caminho de dados 802.11, não IP/UDP/checksum/resolvedor. O driver agora escolhe peer 0 para os destinos
+  multicast/broadcast e 1 para unicast do AP, e conta `tx_unicast`/`tx_multicast`.
+- **16 slots HIP** (`d43aa9e`, antes 4), com contadores de `hip_no_slot`; **HT só quando o AP anuncia**
+  (`64245ba`); boot-arg `scsc_noht=1` para diagnóstico sem HT (`f8b3a08`); contadores de TX no `wifi stat`.
+- **`wifi_publish` com roteador/DNS reais do DHCP** (`c00e2b2`, `e8ed869`, `3bfde3e`, `cee8e07`) e, na v21,
+  DNS do `PrimaryService` quando o `sid` é o serviço semeado (`c9c1d93`, validado em harness de host com
+  `SCDynamicStore` mockado).
+
+**Visto no aparelho (v20, 2026-12-29, `xnu-troika-wifi-v20.img` SHA-256 `5e0448a0…`,
+[WIFI-BT.md](WIFI-BT.md#décimo-teste-v20-no-aparelho-2026-12-29), log anonimizado em
+`logs/2026-12-29-wifi-v20-ios.log`):** `wifi ping` 4/4 (5,2–12,6 ms), `wifi dns google.com` 1 resposta
+IPv4 em 12 ms, `wifi tcp example.com 80` conectado em 26 ms com `HTTP/1.1 200 OK` (928 bytes, 0
+retransmissões, 0 erros de saída). A `v21` (`xnu-troika-wifi-v21.img`, SHA-256 `3c458458…`) só compila;
+`v20-noht` segue como variante A/B. **Isto não foi testado por esta branch** — é resultado da sessão de
+Wi-Fi da `main`, trazido pelo merge; a `investigacao/fairplay-appstore` o registra como estado atual.
+
+**Consequência para P0/P1 desta branch:** o muro de rede que segurava o catálogo (Anisette chegando ao
+provisionamento, DNS sem resposta por causa do TX) caiu no estado da `main`. O que resta para a App Store
+é o que esta branch já vinha preparando: os ganchos de loja (`STORE=1`/`INJECT_CONF`), o Anisette vendorizado,
+o `sapd`/Mescal local (ainda ausente) e o login (P3). O `fairplayd.H2` continua saindo com `exit(0)`; os
+fail-fast de P1 foram implementados neste branch e ainda não foram vistos no aparelho.
