@@ -4,8 +4,11 @@ Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610
 `core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
 iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
 O Bluetooth respondeu e ouviu anúncios BLE ([sexto teste](#sexto-teste-scsc7-e-scsc8-bluetooth)).
-No iOS, conectou a uma rede WPA2 e o Safari abriu uma página ([sétimo teste](#sétimo-teste-scsc6-no-ios)).
-Bluetooth dentro do iOS não foi testado.
+No iOS, conectou em WPA2 a 2,4 e 5 GHz e navegou (ping, DNS, HTTP; [décimo primeiro teste](#décimo-primeiro-teste-v24-no-aparelho-2026-12-29)).
+O Bluetooth dentro do iOS foi testado nas bt1/bt2 (H4, `BlueTool` e `bluetoothd` como `mobile`); a bt7 (quirks do
+`ios-hyper`: `0x2007`/`0x204a`/lista QCA locais, bits LE do `0x1002`, eventos `0xff` descartados) completou o init
+HCI, habilitou o scan LE e estabeleceu uma conexão ACL no aparelho em 2026-12-30 (ver
+[o teste](#teste-da-bt7-no-aparelho-2026-12-30)); falta pareamento/UI, áudio e coexistência longa.
 
 ## O que difere do A50
 
@@ -404,9 +407,82 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   do IPConfiguration (`9164…`) e o `wifi_publish` publicou nele; as preferências/Ajustes apontam para o serviço
   semeado (`5C10…`), que ficou sem IPv4/State — daí IP/máscara/roteador em branco e proxy "Manual". Na v25 o
   fallback publica no UUID do `Setup:/Network/Service/*/Interface` de `en0` se existir, senão no UUID semeado
-  (`5C10…`), compartilhado com `wifi_service()`.
-- Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v25.img` (SHA-256 `fffa9d7a…`), com
+  (`5C10…`), compartilhado com `wifi_service()`. A escolha ficou em `wifi_setup_en0_service()`, testada no host
+  (`wifi_setup_test`): serviço de en0 escolhido entre en0/en1, ausência de en0, de chaves, de sessão do configd e
+  interface malformada caem no UUID semeado, e o último en0 vence — todos PASS; os três cenários de DNS do
+  `wifi_publish` continuam PASS.
+- Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v25.img` (SHA-256 `9161f17f…`), com
   `root-wifi-v11.apfs` (novo `net_test`) e os mesmos boot-args da v24. Só compila; falta testar no aparelho.
+
+### v26 (depois da v25; só compila)
+
+- **Varreduras parciais preservam as redes dos canais não varridos:** no v24, depois da varredura completa de 35
+  canais (14 redes, 5 GHz incluídas), o `wifid` pediu uma varredura de 3 canais (10 redes) e depois de 1 canal
+  (4 redes); `hip_scan_cmd()` zerava `hip_bss_n` em toda varredura, então a lista de `SCAN_RESULT`/Ajustes encolhia
+  e as redes de 5 GHz sumiam até desligar/religar o Wi-Fi (que força os 35 canais). Agora, quando a varredura é
+  ampla (`hip_scan_ssid_length == 0`) e cobre só parte dos canais (`hip_scan_n < HIP_CHANNELS`), `hip_scan_cmd()`
+  mantém as redes anteriores e marca em `hip_bss_seen[]` as ouvidas nesta varredura; ao terminar com sucesso, remove
+  só as redes dos canais efetivamente varridos que não foram ouvidas e mantém as dos canais não visitados. Varredura
+  completa (35 canais) e direcionada por nome continuam zerando a lista como antes; falha de varredura mantém a
+  lista anterior. Modelo local do algoritmo PASS em 3 cenários (1 canal mantém 5 GHz e os demais canais não
+  varridos; 2 canais removem a rede não ouvida do canal varrido; 3 canais adicionam a rede nova e removem a antiga
+  do canal varrido).
+- Imagem local `xnu-troika-wifi-v26.img` (SHA-256 `eb4e0595…`), com `root-wifi-v11.apfs` e o kernel que também
+  inclui as respostas locais de Bluetooth da bt4 e o `bt_scan_60` (não usados com `scsc=6`), boot-args da v24. Só
+  compila; falta testar no aparelho.
+
+### v27 (depois da v26; só compila)
+
+- **`__VERSION__` no `preferences.plist`:** o template `var/preferences/SystemConfiguration/preferences.plist` gerado
+  pelo `build.sh` não tinha `__VERSION__` (o `wifi_service()` só o punha ao criar o arquivo do zero). No v24 o
+  `configd` nunca publicou o serviço semeado `5C10…` no dynamic store (zero ocorrências no log bruto; só o `9164…`
+  do IPConfiguration apareceu), o que deixava os Ajustes sem o IPv4/State desse serviço. Agora o `build.sh` inclui
+  `'__VERSION__': 20191120` e `wifi_service()` corrige um `preferences.plist` mantido que não tenha a chave (mesmo
+  quando o serviço de en0 já existe), regravando o arquivo. A escolha do serviço no fallback DHCP continua em
+  `wifi_setup_en0_service()`. Conferido no fonte aberto do `configd`/`SystemConfiguration` da Apple:
+  `needsUpdate()` (`SCNetworkConfigurationPrivate.c`) lê `__VERSION__` como número e trata ausência/valor não numérico
+  como versão 0, disparando um upgrade; a semente não tinha a chave.
+- Host: `wifi_service()` recebeu caminho injetável (`wifi_service_path`) para teste; `wifi_service_test` PASS em 4
+  cenários — arquivo antigo sem versão (adiciona `20191120`, mantém serviço/Sets), arquivo atualizado (não regrava),
+  serviço `IEEE80211` + `Proxies` vazio (volta a Ethernet, remove `Proxies`, adiciona versão) e volume novo (cria com
+  versão e serviço). `wifi_setup_test` (6 cenários) e `wifi_publish_test` (3) seguem PASS.
+- Imagem local `xnu-troika-wifi-v27.img` (SHA-256 `74a00aa8…`), root `root-wifi-v12.apfs` (`net_test` novo + semente
+  com `__VERSION__`), kernel da v26 (merge de varreduras parciais + bt4/`bt_scan_60`, não usados com `scsc=6`),
+  boot-args da v24. Só compila; falta testar no aparelho. A semente ainda saiu com `Model = N104AP`; a v28 corrige.
+
+### v28 (depois da v27; só compila)
+
+- **`Model` divergente fazia o `configd` remover o serviço semeado:** o template gravava `Model = N104AP` (o padrão do
+  script do scion, aparelho iPhone XR), mas o troika reporta `hw.model` `D22AP` (`HWModelStr = D22AP` no log). No
+  fonte aberto do `configd` (`Plugins/PreferencesMonitor/prefsmon.c` e `SCNetworkConfigurationPrivate.c`), o
+  `PreferencesMonitor` compara `Model` com `_SC_hw_model()` (sysctl `hw.model`); se diferente, chama
+  `savePastConfiguration()`/`__SCNetworkConfigurationSaveModel()`, que copia `NetworkServices`, `Sets`, `System` etc.
+  para `preferences-<model antigo>.plist` e os **remove** das preferências, e depois cria uma configuração padrão. Era
+  isso que fazia o `5C10…` nunca aparecer no dynamic store da v24 e deixava os Ajustes sem o IPv4/State do serviço
+  semeado. Agora o `build.sh` usa `DEVICE_MODEL` (padrão `D22AP`; validado com `bash -n` e com o trecho Python em diretório temporário: gera `Model D22AP`, `__VERSION__ 20191120` e o serviço `5C10…`) e o `wifi_service()` lê `sysctl hw.model` e corrige
+  um `Model` divergente em volumes mantidos, mesmo quando só ele está errado, preservando o serviço. Confirmado no
+  loader: a identidade do iPhone X na raiz da árvore do XNU (`core/xnuloader/identity.h`, gerada da DT do IPSW) tem
+  `compatible = "D22AP\0iPhone10,3\0"`, e `IODTPlatformExpert::getModelName()` devolve o primeiro `compatible` — o
+  `GenericARMPE` do arm64 herda esse método (só sobrescreve `getMachineName`) — logo `hw.model` é `D22AP`.
+- Host: `wifi_service_test` PASS em 5 cenários — template antigo (`N104AP`, sem `__VERSION__`) → `Model D22AP`, versão
+  `20191120` e serviço mantido; arquivo atual → não regrava; serviço `IEEE80211`/`Proxies` vazio → corrigido; `Model`
+  errado com versão certa → só o `Model` muda e o serviço fica; volume novo → criado com `D22AP`, versão e serviço.
+  `wifi_setup_test` (6) e `wifi_publish_test` (3) seguem PASS.
+- Imagem local `xnu-troika-wifi-v28.img` (SHA-256 `8f3125ce…`), root `root-wifi-v13.apfs` (`net_test` novo + semente
+  `Model D22AP` + `__VERSION__`), kernel da v26, boot-args da v24. Só compila; falta testar no aparelho.
+
+### v29 (depois da v28; só compila)
+
+- **Diagnóstico no `net_test`:** no loop do `wifi()`, distinguir “o `configd` tem o serviço Setup de en0, mas ainda
+  sem IPv4” (`net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address`) de “não tem
+  serviço nenhum”; no fallback, `wifi_setup_en0_service()` informa se publicou no serviço do Setup (`fallback
+  publishes on the Setup service for en0`) ou no UUID semeado (`no Setup service for en0 in configd`). Assim o
+  próximo teste confirma no serial se a v28 (Model `D22AP` + `__VERSION__`) fez o `configd` aceitar a semente, sem
+  depender só da captura dos Ajustes.
+- Host: após os logs extras, `wifi_setup_test` (6), `wifi_publish_test` (3) e `wifi_service_test` (5) seguem PASS.
+- Imagem local `xnu-troika-wifi-v29.img` (SHA-256 `d5c41001…`), root `root-wifi-v14.apfs` (`net_test` com os
+  diagnósticos), kernel da v26 (bt4/bt5 não usados com `scsc=6`), boot-args da v24. Só compila; falta testar no
+  aparelho.
 
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
@@ -461,7 +537,8 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
   em branco, `Configure IP` sem valor e `Configure Proxy = Manual`; `Private Wi‑Fi Address` ligado,
   `Configure DNS = Automatic`. O `net_test` publicou `State` (20 chaves) e `Setup` (7 chaves) completos e com o
   mesmo UUID (`9164…`), mas esse UUID veio do `dhcp("en0")`/IPConfiguration; as preferências têm o serviço semeado
-  (`5C10…`). A v25 publica no serviço do `Setup`/semeado para alinhar com os Ajustes.
+  (`5C10…`). A v25 publica no serviço do `Setup`/semeado para alinhar com os Ajustes; a v27 acrescenta o `__VERSION__`
+  que o template não tinha e a v28 corrige o `Model` (`D22AP`), evitando que o `configd` remova o serviço semeado.
 - **Panic no `return`:** encerrar com `return` disparou
   `panic(cpu 0 caller ...): Console I/O from interrupt-disabled context @serial_console.c:168` — o resumo
   `apple80211` chamado no `loader_return` faz `printf` com as interrupções desligadas. O aparelho voltou sozinho
@@ -474,26 +551,34 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo |
-| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, falta testar |
-| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` testados no iOS: `bluetoothd` mobile, `BlueTool` e H4 conectam; `bluetoothd` sai com `exit(1)` em `0x200b` status `0xc` |
+| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
+| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, v27 põe `__VERSION__` e v28 corrige o `Model` (`D22AP`, não `N104AP`) que fazia o `configd` remover `NetworkServices`/`Sets` — faltam testar |
+| `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` (2026-12-29): `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` saía com `exit(1)` em `0x200b` status `0xc` e `0x2007` falhava. **`bt7` (2026-12-30):** init HCI completo, `0x200b`/`0x200c` status 0, scan LE iniciado/completado e conexão ACL status 0; `return` ao fastboot sem panic. Falta pareamento pela UI, áudio e coexistência longa |
 
 ## Pendências
 
 - **Ajustes do Wi‑Fi:** na v24 a página de detalhes ainda mostrou IP/máscara/roteador em branco e `Configure Proxy`
   "Manual" no caminho de fallback DHCP (UUID do IPConfiguration ≠ UUID semeado do `Setup`/preferências). A v25
-  publica no UUID do `Setup`/`5C10…`; falta testar no aparelho.
+  publica no UUID do `Setup`/`5C10…`; a v27 acrescenta o `__VERSION__` que faltava no `preferences.plist`; a v28
+  corrige o `Model` (`D22AP`, não `N104AP`), que fazia o `PreferencesMonitor` do `configd` remover o
+  `NetworkServices`/`Sets` semeados. A v29 acrescenta diagnóstico no serial (Setup presente sem IPv4 × sem serviço;
+  fallback no Setup × UUID semeado). Falta testar no aparelho.
 - **Resumo `apple80211`/`return`:** na v24 o resumo no `loader_return` causou panic; a v25 o move para
   `hakios_wifi_stop` (parada normal). Capturar o resumo no próximo teste.
-- **Lista de 5 GHz nos Ajustes:** só apareceu após desligar/religar o Wi‑Fi; o último scan do `wifid` foi de 1 canal
-  e substituiu a lista. Investigar se vale forçar varredura completa ao abrir os Ajustes.
-- **Bluetooth:** o `bt2` mostrou que `bluetoothd` como `mobile` encontra o `bluetooth`/`local-mac-address`, o
-  `BlueTool` injetado roda os scripts `D22AP.*` e o H4 conecta (BlueTool pid 171, `bluetoothd` pid 169); o
-  `bluetoothd` recebe `status 0xc` em `LE Set Scan Parameters` (`0x200b`) e em `0x2007` e sai com `exit(1)`,
-  reiniciando em ciclo. Investigar: o `bt_ble_probe` deixa o scan LE ativo? há conflito com a varredura Wi-Fi do
-  `scsc=8`? encaminhar/forjar os vendor commands `0xfce9`/`0xfd48`/`0xfd47`/`0xfdd1`? O `bt1` (root) mostrou
-  que `bluetoothd` como root também dispara o `ASSERT` do Skywalk em `nexus.c:1453` (`nxctl_cred` compartilhada com
-  `kernproc`); o plist stock do iOS 16.5 usa `UserName = mobile`.
+- **Lista de 5 GHz nos Ajustes:** no v24 só apareceu após desligar/religar o Wi‑Fi; as varreduras parciais do
+  `wifid` (3 e 1 canal) zeravam a lista. A v26 mantém as redes dos canais não varridos (modelo de host PASS); falta
+  testar no aparelho se os Ajustes passam a listar 5 GHz sem o toggle.
+- **Bluetooth:** a **bt7** foi testada no aparelho em 2026-12-30 (ver [o teste](#teste-da-bt7-no-aparelho-2026-12-30)):
+  o `bluetoothd` completou o init HCI, `0x200b`/`0x200c` responderam status 0, o scan LE iniciou/completou e uma
+  conexão ACL foi estabelecida (status 0); `return` ao fastboot sem panic. Antes, o `bt2` mostrou que `bluetoothd`
+  como `mobile` encontra o `bluetooth`/`local-mac-address`, o `BlueTool` roda os scripts `D22AP.*` e o H4 conecta; o
+  `ios-hyper` (`drivers/board/bt_hci.h`) explicou os quirks que destravaram o init (`0x2007`, vendor OGF `0x3f`,
+  `0x204a`, bits LE do `0x1002`, `0x2024`/`0x2031`/`0x2074`/`0x207d` e eventos `0xff`). Falta testar: pareamento e
+  discoverabilidade pela UI dos Ajustes, áudio, ciclos de reconexão/reinício e coexistência de longa duração com
+  Wi-Fi. Se o `0x200b` regredir, `bt7-noscan`/`bt7-btonly`/`bt7-scan60-btonly` isolam probe/coexistência/parâmetros
+  (risco de `0x2a81` com 60/30, como no A50). O `bt1` (root) mostrou que `bluetoothd` como root também dispara o
+  `ASSERT` do Skywalk em `nexus.c:1453` (`nxctl_cred` compartilhada com `kernproc`); o plist stock do iOS 16.5 usa
+  `UserName = mobile`. Créditos em [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 - Pedidos `apple80211` ainda recusados no `bt2` (antes da v22): `386` (4000 bytes, repetido a cada ~5 s), `5`
   POWERSAVE, `6` PROTMODE, `8` RATE, `18` INT_MIT, `57` MCS, `346`, `387`, `423` e `sets 422`; `51` antes de o
   país ser definido é normal. Nenhum impediu ping/DNS/TCP na v20; `386` não está nos headers públicos consultados.
@@ -591,3 +676,156 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   recebem `status 0x1`. Imagem local `xnu-troika-wifi-bt2.img` (SHA-256 `55f486d1…`), root
   `root-wifi-v8-bt2.apfs`. Trecho anonimizado em
   [logs/2026-12-29-bluetooth-bt1-bt2-ios.log](logs/2026-12-29-bluetooth-bt1-bt2-ios.log).
+
+### Bluetooth: diagnóstico `bt3` (2026-12-29; só compila)
+
+- **Boot-args novos em `drivers/wifi/hakios.scsc.c`** (padrão mantém o comportamento da bt2):
+  `bt_probe_scan=0` pula o `bt_ble_probe()` no boot (isola se o scan do probe deixa o controlador em estado que
+  recusa o `0x200b` do `bluetoothd`); `scsc_bt_only=1` (com `scsc=8`) não chama `hip_station()` (isola se a
+  estação Wi-Fi/coexistência é o que causa o `Command Disallowed`).
+- **Log verboso:** o root local `root-wifi-v8-bt3.apfs` é a bt2 com `OS_ACTIVITY_DT_MODE=YES` no
+  `EnvironmentVariables` do `com.apple.bluetoothd.plist`, para o `os_log` do daemon sair no console e dizer por que
+  ele chama `exit(1)`.
+- **Imagens locais:** `xnu-troika-wifi-bt3-noscan.img` (SHA-256 `2d87497a…`, `bt_probe_scan=0`, estação Wi-Fi
+  ligada) e `xnu-troika-wifi-bt3-btonly.img` (SHA-256 `b92b1b26…`, `scsc_bt_only=1`, sem estação Wi-Fi). Mesmo
+  kernel e boot-args da bt2, trocando `scsc=6 wifi=1` por `scsc=8 wifi=1`.
+- **Como interpretar o próximo teste:** se `noscan` deixar o `bluetoothd` vivo e o `0x200b` com status 0, o scan
+  do probe deixava estado; se `btonly` passar e `noscan` falhar, a estação Wi-Fi/coexistência é a causa; se
+  ambos falharem, ler os logs novos do `bluetoothd` e testar os parâmetros do `0x200b` (60/30 ms, como o probe)
+  e a resposta ao `0x2007`. Só compila; nada testado no aparelho.
+
+### Bluetooth: `bt4` (respostas locais de `0x2007` e vendor commands; 2026-12-29, só compila)
+
+- **Pista decisiva no `ios-hyper`:** em `drivers/board/bt_hci.h` (`bt_answer_here`/`bt_command_complete`) e
+  `drivers/board/bt_host.c`, o `0x2007` (LE Read Advertising Physical Channel Tx Power) é respondido localmente
+  com sucesso (0 dBm) porque **o `bluetoothd` reinicia quando ele falha**; os comandos vendor Broadcom/Apple
+  (OGF `0x3f`) também são respondidos localmente, com os dados que os parsers do `bluetoothd` leem depois do
+  status. O hyper credita, no próprio `bt_hci.h` e no `NOTICE.md`, o port MediaTek do HakiOS e o port do
+  OnePlus Nord 2 (`frxncyyy/ios-denniz`, APSL 2.0), além do observado no port do iOS 16.5 no popsicle e no
+  `superboyyy/hakios-arm64e-dada`; agradecimentos e links em
+  [REFERENCIAS.md](REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29). O upstream do A50
+  (`nespaces/ios-a50-exynos9610`) e o port do XCover5 (`shin5968/ios-xcover5`) foram conferidos: os dois têm o
+  mesmo bridge antigo (sem as respostas locais); não há correção mais nova lá.
+- **No nosso bridge (`core/drivers/wifi/hakios.scsc.c`, `bt_host_command`):**
+  - `0x2007`: Command Complete status 0 com um byte de dado `0x00` (0 dBm), sem ir ao firmware;
+  - todos os vendor commands OGF `0x3f` (`0xfc00`–`0xffff`): status 0 e dados como no hyper — `0xfd1b` 64
+    bytes com primeiro `0x51`; `0xfce2` 16 bytes para subcomando `0x15`/`0x36` e 9 nos demais, primeiro 0;
+    `0xfe3b`/`0xfe47` 240 bytes, primeiro 0; os outros 9 bytes com o primeiro igual ao primeiro parâmetro do
+    comando (necessário para o `_BCM_SubOpcodeChecker` em `0xfce9`/`0xfd23`). O `0xfc01` (Write BD_ADDR)
+    também é respondido aqui e não altera o endereço de fábrica;
+  - `bt_reply` cresceu de 8 para 256 bytes; o forjamento antigo de `0xfce2`/`0xfd1b` saiu (esses comandos não
+    vão mais ao firmware). `0x204a`, `0x200b` e `0x200c` continuam indo ao firmware (`0x204a` respondeu status 0
+    na bt2).
+  - boot-arg diagnóstico `bt_scan_60=1` (padrão 0): reescreve o `0x200b` para 60/30 ms, os mesmos parâmetros do
+    `bt_ble_probe`; o histórico do A50 (`45fe7a5`) lembra que 300 ms fazia o controlador recusar o `0x200c` com
+    `0x12`, mas que 60/30 tomava metade do tempo de antena e o firmware falhava com `0x2a81`. Por isso o padrão
+    segue 300/30 e o 60/30 é só diagnóstico, a usar se a bt4 ainda falhar no `0x200b` (preferir primeiro
+    `bt4-scan60-btonly`, sem estação Wi-Fi).
+- **Imagens locais** (root `root-wifi-v8-bt3.apfs` com `OS_ACTIVITY_DT_MODE=YES`, kernel novo e boot-args da v24
+  trocando `scsc=6 wifi=1` por `scsc=8 wifi=1`):
+  - `xnu-troika-wifi-bt4.img` — SHA-256 `b1e7c120…` — normal;
+  - `xnu-troika-wifi-bt4-noscan.img` — SHA-256 `26336ead…` — com `bt_probe_scan=0`;
+  - `xnu-troika-wifi-bt4-btonly.img` — SHA-256 `d79ec21e…` — com `scsc_bt_only=1`;
+  - `xnu-troika-wifi-bt4-scan60.img` — SHA-256 `16fd4f7e…` — com `bt_scan_60=1` (Wi-Fi ligado);
+  - `xnu-troika-wifi-bt4-scan60-btonly.img` — SHA-256 `4834b1dc…` — com `bt_scan_60=1 scsc_bt_only=1`.
+- **Verificação offline dos quadros sintéticos** (modelo em Python do mesmo cálculo; o kernel só compila):
+  `0x2007` → `04 0e 05 01 07 20 00 00` (8 bytes); `0xfd1b` → 71 bytes com `... 1b fd 00 51`; `0xfce2` sub
+  `0x15`/`0x36` → 23 bytes, sub `0x0d` → 16 bytes; `0xfe3b`/`0xfe47` → 247 bytes; `0xfce9` sub `0x24` → 16
+  bytes com `... e9 fc 00 24`; todos cabem em `bt_reply[256]` e têm `num_cmd = 1` e status 0.
+- **Como interpretar o próximo teste:** esperar que o `bluetoothd` passe do ponto em que a bt2 saía por causa do
+  `0x2007`; no log, os comandos agora devem aparecer como `scsc-bt: local HCI 0x... status 0 data ...` e não
+  mais como `iOS RX ... status 0x1`/`0xc` do firmware. Se o daemon ficar vivo, ver se `0x200b` ainda recebe
+  `status 0xc` e ler o log verboso para a próxima recusa. Se ainda falhar no `0x200b`, comparar primeiro com
+  `bt4-noscan` e `bt4-btonly` (mesma lógica da bt3) e, se o `0x200b` continuar recusado com 300/30, testar
+  `bt4-scan60-btonly` (60/30 sem Wi-Fi) e só depois `bt4-scan60` (60/30 com Wi-Fi), observando se aparece o
+  `0x2a81`; se o daemon morrer mesmo com os comandos locais respondidos, o log `OS_ACTIVITY_DT_MODE=YES` deve
+  dizer qual falha o leva ao `exit(1)`. Só compila; nada testado no aparelho.
+
+### Bluetooth: `bt5` (resposta local do `0x204a`; 2026-12-29, só compila)
+
+- **`0x204a` (LE Read Periodic Advertiser List Size) também respondido localmente:** o quirk `BT_Q_LEGACY_LE`
+  (bit `0x10`) do `ios-hyper` responde esse comando com 16 (`04 0e 05 01 4a 20 00 10`), porque depois do único
+  comando de extended advertising da inicialização o controlador pode recusar o scan LE legado (Core 5.x, Vol 4 E
+  3.1.1). Na bt2 o firmware respondeu status 0 ao `0x204a`, mas depois o `0x200b` deu status `0xc`; agora o `0x204a`
+  nunca chega ao firmware (o bt4 ainda encaminhava).
+- `bt_host_command()` passou a tratar `opcode == 0x204a` (data 1, first `0x10`) junto com `0x2007` e OGF `0x3f`;
+  `scsc_bt_send` o desvia para a resposta local. O `0x2024`, `0x2031`, `0x2074` e `0x207d` (também no quirk `0x20`
+  do hyper) continuam indo ao firmware, porque na bt2 o firmware aceitou `0x2024`/`0x2031` com status 0; se a bt5
+  ainda falhar no `0x200b`, o próximo passo é responder esses quatro localmente como o hyper faz.
+- Imagens locais (root `root-wifi-v8-bt3.apfs`, kernel novo): `xnu-troika-wifi-bt5.img` (SHA-256 `0e4f44ec…`,
+  normal), `bt5-noscan.img` (`38d75da3…`, `bt_probe_scan=0`), `bt5-btonly.img` (`a313390c…`, `scsc_bt_only=1`) e
+  `bt5-scan60-btonly.img` (`db1c8f7b…`, `bt_scan_60=1 scsc_bt_only=1`). As bt4/bt4-scan60 ficam como controle sem
+  a resposta local do `0x204a`. Só compila; nada testado no aparelho.
+- **Como interpretar:** o log deve mostrar `scsc-bt: local HCI 0x204a status 0 data 1 first 0x10` e não mais
+  `iOS RX ... HCI 0x204a status 0`; espera-se que o `0x200b` passe a responder status 0 e o `bluetoothd` permaneça
+  vivo. Se o `0x200b` ainda der `0xc`, testar `bt5-noscan`/`bt5-btonly`, depois `bt5-scan60-btonly` e, se
+  necessário, responder localmente `0x2024`/`0x2031`/`0x2074`/`0x207d`.
+
+### Bluetooth: `bt6` (bits LE do `0x1002` e eventos vendor; 2026-12-29, só compila)
+
+- **Read Local Supported Commands (`0x1002`) com os bits LE do hyper:** o código herdado do A50 só ligava
+  `h4[7 + 18] |= 0x0c` (Read/Write Default Erroneous Data Reporting). O hyper (`BT_Q_LE_COMMANDS`, padrão) liga
+  também `0x60` no octeto 24 (LE Read Buffer Size, LE Read Local Supported Features) e `f7 ff ff 7f` nos octetos
+  25–28 (os comandos LE 4.0–4.2). Sem esses bits o `bluetoothd` pode não contar com o stack LE (inclusive o scan).
+  Agora `scsc_bt_events` aplica a máscara completa quando `0x1002` tem status 0 e 64 bytes e registra
+  `scsc-bt: Read Local Supported Commands: LE bits set`.
+- **Eventos vendor `0xff` descartados:** o hyper (`BT_Q_VENDOR_EVENTS`, padrão) não entrega eventos `0xff` do
+  controlador ao `bluetoothd` (ele os tomaria por eventos Broadcom). O bridge agora os descarta e registra uma vez
+  `scsc-bt: controller vendor event 0xff not delivered`; na bt2 não apareceu nenhum, mas evita um parser errado
+  durante o uso.
+- Imagens locais (root `root-wifi-v8-bt3.apfs`, kernel novo): `xnu-troika-wifi-bt6.img` (SHA-256 `031adb48…`,
+  normal), `bt6-noscan.img` (`bedc529d…`, `bt_probe_scan=0`), `bt6-btonly.img` (`666aba30…`, `scsc_bt_only=1`) e
+  `bt6-scan60-btonly.img` (`b6bf63c9…`, `bt_scan_60=1 scsc_bt_only=1`). bt5/bt4 ficam como controle (a bt5 tem
+  `0x204a` local mas não os bits LE completos; a bt4 não tem `0x204a` nem os bits LE). Só compila; nada testado no
+  aparelho.
+- **Como interpretar:** o log deve mostrar `Read Local Supported Commands: LE bits set`; ver se o `bluetoothd` agora
+  passa do `0x200b` (status 0 esperado) e permanece vivo. Se ainda falhar, usar `bt6-noscan`/`bt6-btonly` e depois
+  `bt6-scan60-btonly`; se persistir, responder localmente `0x2024`/`0x2031`/`0x2074`/`0x207d`.
+
+### Bluetooth: `bt7` (conjunto completo de quirks do hyper; testada no aparelho em 2026-12-30)
+
+- **Lista LE do quirk `BT_Q_QCA_LE` (`0x20`) respondida localmente:** além de `0x2007`, `0x204a` e dos vendor
+  commands OGF `0x3f`, `bt_host_command()` agora responde `0x2024` (LE Write Suggested Default Data Length), `0x2031`
+  (LE Set Default PHY), `0x2074` e `0x207d` com status 0 e sem dados (`04 0e 04 01 24 20 00` etc.), sem enviá-los ao
+  firmware — o conjunto padrão (`BT_Q_DEFAULT`) do hyper.
+- Com isso a bt7 reúne todos os quirks padrão do hyper no bridge: `0x2007`, `0x204a`,
+  `0x2024`/`0x2031`/`0x2074`/`0x207d`, vendor OGF `0x3f`, bits LE do `0x1002`, descarte de eventos `0xff` e
+  `0x0c5a`/`0x0c5b` locais. A bt6 fica como controle sem a lista QCA; bt5/bt4 como controles parciais.
+- Imagens locais (root `root-wifi-v8-bt3.apfs`): `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`, normal),
+  `bt7-noscan.img` (`fdab066a…`), `bt7-btonly.img` (`6e417d37…`) e `bt7-scan60-btonly.img` (`35c5fa78…`).
+  **Testada no aparelho em 2026-12-30** (ver o teste abaixo).
+- **Como interpretar:** o log deve mostrar `Read Local Supported Commands: LE bits set` e `local HCI` para `0x2007`,
+  `0x204a` e `0x2024`/`0x2031`/`0x2074`/`0x207d`; ver se o `bluetoothd` passa do `0x200b` (status 0) e fica vivo. Se
+  ainda falhar, `bt7-noscan`/`bt7-btonly`/`bt7-scan60-btonly` isolam probe/coexistência/parâmetros; se nada, ler o
+  log verboso `OS_ACTIVITY_DT_MODE=YES`.
+- **Único outro status não zero da bt2:** `0x0c2c` (OCF `0x2c`, **Write Hold Mode Activity**, comando BR/EDR
+  obsoleto, 1 parâmetro) retornou `status 0x11` (Unsupported Feature) 7 vezes; o `bluetoothd` continuou depois dele e
+  o hyper não o trata, então não foi alterado nem precisa de resposta local — é só um comando obsoleto que o
+  firmware não suporta.
+
+## Teste da bt7 no aparelho (2026-12-30)
+
+Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os
+demais argumentos da v24; `fastboot boot` pela RAM, em janela de fastboot com leitor único. Log bruto privado em
+`troika/bt/bt7-20261230-002933/`; trecho anonimizado em
+[logs/2026-12-30-bluetooth-bt7-ios.log](logs/2026-12-30-bluetooth-bt7-ios.log).
+
+**Resultado: o `bluetoothd` completou o init HCI, o scan LE funcionou e uma conexão ACL foi estabelecida.**
+
+- **H4:** `iOS H4 command/event/ACL transport published` a 37,8 s de kernel; `BlueTool` (unit 1, pid 176) conectou a
+  52,6 s e de novo a 67,7 s (`HCI 0x1001`/`0x1009`); `bluetoothd` (unit 2, pid 174) conectou a 72,7 s.
+- **Init HCI:** `Read Local Supported Commands: LE bits set`; respostas locais `local HCI 0x2031`, `0x2024`, `0x204a`
+  (`data 1 first 0x10`), `0x2007` (`data 1 first 0`), `0xc33`, `0xc31` e `0xc5b`, todas status 0. O `0x0c2c`
+  continuou `status 0x11` (Write Hold Mode Activity obsoleto) e foi tolerado.
+- **Scan LE:** `0x200b` (LE Set Scan Parameters) respondeu **status 0** duas vezes — `07 01 40 00 30 00 00 00` (ativa)
+  e `07 00 09 06 30 00 00 00` (passiva) — e `0x200c` (enable/disable) status 0. O `bluetoothd` registrou
+  `Discovery scans enabled active ...`, `Scanning started successfully`, `Bluetooth scan completed` e uma segunda
+  varredura passiva (`Scanning started successfully`).
+- **Conexão:** `Device connected connectCfmCb status 0` e `ACL connected aclConnectCfm ... status 0 incoming 0`
+  (nome do outro aparelho omitido). O BR/EDR também funcionou: `0x0401` (Inquiry), `0x0402` (Inquiry Cancel),
+  `0x0405` (Create Connection), `0x040f` e `0x041b` (Read Remote Supported Features) com status 0; o scan LE terminou
+  com `Scanning stopped successfully. 97 Advertising Events, 0 dropped pkts`.
+- **Encerramento:** nenhum `exited due to exit(1)` do pid 174 nessa janela; `usb> return` levou a `usb: ending the run`
+  e o aparelho voltou ao fastboot sem panic.
+- **Ainda não testado:** pareamento/discoverabilidade pela UI dos Ajustes, áudio, ciclos de reconexão/reinício e
+  coexistência de longa duração com Wi-Fi. O `0x200b` funcionou **com** a estação Wi-Fi ativa (`scsc=8 wifi=1`).

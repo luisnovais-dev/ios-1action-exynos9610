@@ -6,9 +6,11 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** [WIFI-BT.md](../WIFI-BT.md), [REFERENCIAS.md](../REFERENCIAS.md).
 
-## Onde está (2026-12-29)
+## Onde está (2026-12-30)
 
-Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que não se sabe se o firmware oferece.
+Estudo de viabilidade feito por leitura (ver abaixo); nada implementado nem testado no aparelho. Depende de Wi-Fi e
+Bluetooth no iOS plenamente validados e de AWDL no SCSC S620: o firmware MX140 tem NAN, não há evidência de AWDL, e o
+driver SCSC oferece peças de baixo nível (action frames/monitor) que ainda precisam ser testadas.
 
 ## Ganchos encontrados (2026-12-29, leitura; nada testado)
 
@@ -22,20 +24,107 @@ Nada feito. Depende de Wi-Fi e Bluetooth no iOS e de AWDL no chip SCSC S620, que
 - **Bluetooth LE do AirDrop**: no mesmo port, `Documentation/bluetooth.md` descreve `bt_quirks=0x40` (anunciar) e
   `0x80` (ouvir outros aparelhos), com os vendor commands da Apple traduzidos para HCI; `0xfe29` vira LE Set Extended
   Scan Enable (0x2042) e o endereço do advertising set é guardado para criá-lo antes do primeiro comando do
-  `bluetoothd`. O controller/SoC de lá é Qualcomm, não o SCSC S620.
+  `bluetoothd`. O controller/SoC de lá é Qualcomm, não o SCSC S620. **No troika:** a bt7 já responde localmente
+  os vendor commands OGF `0x3f` (com os dados que os parsers leem), `0x2007`, `0x204a`, `0x2024`/`0x2031`/`0x2074`/`0x207d`,
+  liga os bits LE do `0x1002` e descarta eventos `0xff` — pré-requisito para os comandos Apple chegarem ao `bluetoothd` —,
+  mas `0xfe29` → `0x2042` e a criação do advertising set
+  (`bt_quirks=0x40`/`0x80`) **não** foram implementados no bridge SCSC; ficam como gancho para a sessão de
+  AirDrop, que precisa confirmar antes se o firmware MX140/controlador oferece extended advertising. No teste de
+  2026-12-30 a bt7 completou o init HCI, habilitou o scan LE legado e estabeleceu uma conexão ACL; a base Bluetooth
+  para a sessão de AirDrop está funcionando, mas os ganchos Apple acima continuam por implementar.
+- **Atenção para a sessão de AirDrop — interceptação dos vendor commands Apple:** o bridge atual (bt7) responde
+  genericamente **qualquer** vendor command OGF `0x3f` localmente com sucesso (`bt_host_command()`), sem enviá-lo ao
+  controlador. Para o AirDrop, os comandos Apple de anúncio/escuta (ex.: `0xfe29`) precisam ser reconhecidos e
+  tratados **antes** dessa resposta genérica e traduzidos para o controlador (ex.: `0xfe29` → `0x2042`); caso contrário
+  o `bluetoothd` acredita que anunciou/escutou enquanto nada foi configurado no firmware. Também será preciso tratar o
+  `BT_Q_ADV_ADDR` do hyper (guardar o endereço do advertising set antes do `0x2036`) e confirmar se o MX140 oferece
+  extended advertising; o descarte de eventos vendor `0xff` também pode precisar de exceção para eventos Apple.
 - **Pré-requisito do `wifid`**: `components/wifi/inject_wifid.c` do `ios-hyper` mostra o auto-join parado no Wallet
   (`PKPassLibrary passesOfType:` espera o `passd`), e depois em `AlreadyAssoc` por uma rede associada vazia. É um
   gancho separado para o Wi-Fi; pode ser necessário para `sharingd`/`wifip2pd` verem redes conhecidas.
-- **No troika**: nada de AWDL implementado. O SCSC S620 é um único chip combo Wi-Fi+Bluetooth; o kernel público da
-  Samsung traz `mlme_nan.c` (NAN/Wi-Fi Aware), mas não há evidência de AWDL no firmware MX140. Nosso
-  `hakios.scsc.c` fala o MLME do firmware, não injeta frames 802.11 arbitrários. O estudo de viabilidade deve
-  começar por: (1) ler o driver/firmware sobre action frames, NAN e agendamento de janelas; (2) comparar com o core
-  AWDL do OneiOS; (3) medir se um único rádio comporta Wi-Fi e AWDL por divisão de tempo. Se não der, registrar o
-  "não dá" com o motivo. Só interessa o modo "Todos"; nada de conta, certificado ou identidade Apple.
+- **No troika**: nada de AWDL implementado; o estudo de viabilidade está na seção abaixo. Só interessa o modo "Todos";
+  nada de conta, certificado ou identidade Apple.
+
+### LE do AirDrop: o que o `ios-hyper` faz (2026-12-30, leitura)
+
+O hyper só liga os quirks de AirDrop com `awdl=1` (`BT_Q_ADV_ADDR | BT_Q_LE_SCAN`, além dos padrão). No bridge atual
+(bt7) os vendor commands são respondidos genericamente e os comandos LE padrão vão ao firmware; por isso os passos
+abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
+
+- **Anúncios (`BT_Q_ADV_ADDR`, `0x40`):** o `bluetoothd` do Darwin 27 cria o advertising set com comandos vendor da
+  Apple (respondidos localmente, nunca enviados) e depois manda `0x2037` (dados do set) e `0x2039` (enable de um set),
+  sem ter mandado `0x2036`/`0x2035`. O hyper mantém 16 sets (`made`/`pending`), guarda o endereço aleatório de um
+  `0x2035` que chegue antes de o set existir e responde `Command Complete` local; antes do primeiro `0x2037`/`0x2039`
+  de um set não criado, segura o comando e envia ao controlador a cadeia: `0x2036` (legacy, `ADV_NONCONN_IND`,
+  intervalos 30–40 ms, três canais primários, PHY 1M, endereço aleatório se guardado senão público) e, se houver
+  endereço aleatório, `0x2035`; espera as respostas dos dois e só então libera o comando original. `0x0c03` e `0x203d`
+  (Clear Advertising Sets) zeram `made`/`pending`; `0x203c` remove um set.
+- **Escuta (`BT_Q_LE_SCAN`, `0x80`):** o `bluetoothd` liga/desliga o scan com o vendor command Apple `0xfe29`
+  (`_BCM_OlympicLESetScanEnable`, 9 bytes; `c[4]` 1 = on, 0 = off), nunca com `0x2042`. O hyper intercepta `0xfe29`
+  antes da resposta genérica e o traduz para `0x2042` (LE Set Extended Scan Enable: on/off, filtro de duplicados
+  conforme `bt_scan_filter`, sem duração/período), segurando a resposta do `0xfe29` até o controlador responder o
+  `0x2042`. Se chegar `0x2041` (LE Set Extended Scan Parameters) com o scan ligado, ele o cerca com `0x2042` off, envia
+  o `0x2041` e depois `0x2042` on, liberando a resposta do `0x2041` só no fim. A resposta do `0x2042` do controlador é
+  consumida e os relatórios LE (`LE Meta 0x0d`, que o event mask `0x2001` do `bluetoothd` pede) seguem para ele;
+  eventos vendor `0xff` continuam descartados.
+- **Ordem no troika:** especializar `bt_host_command()`/`scsc_bt_send()` em `hakios.scsc.c` para reconhecer `0xfe29`,
+  `0x2035`, `0x2036`, `0x2037`, `0x2039`, `0x203c`, `0x203d`, `0x2041` e `0x2042` antes de `(opcode >> 10) == 0x3f` e
+  do envio ao firmware; hoje `0x2035`–`0x2039` seguem para o firmware e não sabemos se o MX140 os aceita. Primeiro
+  passo prático: ver no log o que o firmware responde a `LE Read Maximum Advertising Data Length`/`0x2036`/`0x2042`
+  (ou testar os comandos crus na serial), antes de portar a máquina de estados.
+
+## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
+
+- **Firmware:** o `mx140.bin` de fábrica (1.835.952 bytes, lido do `vendor`) contém strings de `mlme_nan_internal.c`,
+  `mlme_nan_availability.c`, `mlme_nan_common.c` e `MlmeNan`: há NAN (Wi-Fi Aware) com disponibilidade agendada. Não há
+  strings de AWDL, AirDrop, P2P, action frame ou monitor — o que não prova ausência de suporte, mas é o que se vê no
+  binário.
+- **Driver SCSC do Exynos 9610** (`LineageOS/android_kernel_motorola_exynos9610`, `drivers/net/wireless/scsc/`):
+  - `fapi.h`/`mlme.h`/`mlme.c` têm `MLME_REGISTER_ACTION_FRAME_REQ` (0x200f), `MLME_SEND_FRAME_REQ` (0x2010),
+    `MLME_RECEIVED_FRAME_IND` (0x230d) e `MLME_FRAME_TRANSMISSION_IND` (0x230c). `mlme.c` monta `MLME_SEND_FRAME_REQ`
+    com `FAPI_DATAUNITDESCRIPTOR_IEEE802_11_FRAME` e `FAPI_MESSAGETYPE_IEEE80211_ACTION`/`_MGMT`; `mlme.h` define
+    `SLSI_ACTION_FRAME_PUBLIC` e `SLSI_ACTION_FRAME_VENDOR_SPEC`; `ioctl.c` e `cfg80211_ops.c` usam isso para action
+    frames (P2P/unsync). O `MLME_RECEIVED_FRAME_IND` entrega `vif`, `data_unit_descriptor` e `channel_frequency` (sem
+    RSSI/TSF).
+  - `MLME_SET_CHANNEL_REQ`/`UNSET_CHANNEL`, `MLME_SET_NOA_REQ` e `MLME_SET_CTWINDOW_REQ` existem para permanência em
+    canal/janelas; `FAPI_VIFTYPE_MONITOR` + `TEST_CONFIGURE_MONITOR_MODE_REQ` e `slsi_start_monitor_mode()` (só com
+    `CONFIG_SCSC_WLAN_DEBUG`) criam VIF de monitor e entregam frames 802.11 crus (`sap_ma.c`).
+  - `MLME_NAN_START/PUBLISH/SUBSCRIBE/FOLLOWUP` e `MLME_NDP_*` implementam Wi-Fi Aware; é outro protocolo, não AWDL.
+- **AWDL do hyper:** `drivers/board/awdl0.c` diz que o rádio é um AP silencioso no **segundo MAC** do chip Wi-Fi, em
+  5220 MHz (canal 44), enviando action e data frames por management TX (WMI) e ouvindo num vdev monitor; o rádio não
+  troca de canal e o engine só conhece o canal 44. O `README.md` fala em AirDrop com o Wi-Fi conectado em 2,4 GHz
+  (`nw_pk_5ghz=0`), ~450 KB/s, usando esse segundo rádio. Os frames são action `0xd0` com corpo vendor-specific `0x7f`
+  /OUI `00:17:f2`/subtipo `0x08`/versão `0x10` e data frames 802.11 com LLC/SNAP no BSSID AWDL.
+- **O que isso significa no troika:** o S620 é um único chip combo Wi-Fi+Bluetooth; não há segundo MAC/rádio no FAPI
+  SCSC. O NAN do firmware tem janelas de disponibilidade, mas não fala AWDL. As peças possíveis de usar seriam as de
+  baixo nível (action TX/RX e talvez monitor VIF), mas faltam: (1) envio e recepção de **data frames** AWDL (o FAPI só
+  foi visto para management/action; `slsi_mlme_send_frame_data()` usa descritor 802.3); (2) **TSF/RSSI** para alinhar
+  janelas (o ind só traz frequência; o caminho monitor teria de ser medido); (3) **troca de canal/janelas** precisas
+  sem derrubar a estação — o hyper usa um segundo rádio justamente para manter o Wi-Fi em 2,4 GHz.
+- **Experimentos mínimos (quando Wi-Fi/Bluetooth estiverem validados):** (a) emitir `MLME_REGISTER_ACTION_FRAME_REQ`
+  (vendor-specific) e `MLME_SEND_FRAME_REQ` de um action AWDL no canal 44 e ver `CFM`, `FRAME_TRANSMISSION_IND` e se um
+  monitor/segundo aparelho recebe; (b) testar VIF monitor em 5220 MHz e se entrega action/data frames, RSSI e algum
+  timestamp; (c) testar `MLME_SEND_FRAME_REQ` com frame de dados 802.11 ou se só management/action funciona; (d) medir
+  coexistência com a estação no ar (mesmo canal, canais diferentes) e se o firmware aceita `SET_CHANNEL`/NOA sem
+  desconectar. Sem (a)+(b) não há AWDL; se não der, registrar o "não dá" com o motivo.
 
 ## Próximos passos
 
-Começar por um estudo de viabilidade por leitura (firmware, driver do fabricante, o que o `sharingd` exige), antes de qualquer código. Registrar o "não dá" com o motivo também serve.
+1. **Fechar Wi-Fi e Bluetooth de ponta a ponta:** validar a v29 do Wi-Fi (IP/máscara/roteador/proxy, 5 GHz nos
+   Ajustes, resumo `apple80211` sem panic) e a UI/áudio/reconexão/coexistência do Bluetooth; só então abrir a sessão de
+   AirDrop.
+2. **Provas mínimas no MX140:** testar action TX/RX, monitor VIF, data frames AWDL e coexistência (seção acima); se o
+   firmware recusar ou não houver TSF, registrar o "não dá" com evidência.
+3. **`wifid`/`wifip2pd`:** entender o que falta para o `wifip2pd` abrir o user client da `awdl0` (interface com
+   `IO80211InterfaceRole = "AirLink"`, `CARD_CAPABILITIES` bit 32); testar `sharingd` e o bloqueio do Wallet
+   (`inject_wifid.c`) num volume sem rede salva.
+4. **Bluetooth LE / AirDrop:** em `hakios.scsc.c`, interceptar os vendor commands Apple **antes** da resposta local
+   genérica da bt7: `0xfe29` → LE Set Extended Scan Enable (`0x2042`) e o tratamento do advertising set/endereço
+   (`BT_Q_ADV_ADDR` do hyper, `0x2035`/`0x2036`); testar via HCI se o MX140/firmware aceita extended advertising e
+   scan estendido; revisar o descarte atual de eventos `0xff` se eventos Apple forem necessários. Anotar o resultado
+   (funciona/não funciona) na sessão.
+5. Só depois integrar os ganchos de AWDL/LE ao kernel e testar com dois iPhones/Mac; o objetivo é o modo "Todos",
+   sem conta, certificado ou identidade Apple.
 
 ## Atenção
 

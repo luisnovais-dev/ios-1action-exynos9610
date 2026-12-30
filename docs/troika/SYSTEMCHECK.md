@@ -12,7 +12,7 @@ captura, sem log.
 ### 2026-12-29: OpenGL ES nos aplicativos
 
 Com `libhakios.gl.dylib` e `libhakios.glapp.dylib` injetadas nos apps (ver
-[GPU.md](GPU.md#nos-aplicativos-open-gl-es-2026-12-29)) e `/var` limpo numa imagem local de teste (ramdisk construído
+[GPU.md](GPU.md#nos-aplicativos-opengl-es-2026-12-29)) e `/var` limpo numa imagem local de teste (ramdisk construído
 a partir do `root-gl-ipa.apfs` com as bibliotecas novas):
 
 - **60 passaram, 8 falharam, 11 foram pulados e 1 travou** em 80 linhas `gpucheck` no console; o app caiu em
