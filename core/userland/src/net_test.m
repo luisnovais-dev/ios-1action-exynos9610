@@ -258,6 +258,8 @@ wifi_publish(NSString *service)
 	SCDynamicStoreRef store;
 	NSString *sid;
 	Boolean ok;
+	NSString *router_text;
+	NSArray *servers = nil;
 
 	if (getifaddrs(&list) == 0) {
 		for (a = list; a != NULL; a = a->ifa_next) {
@@ -283,15 +285,34 @@ wifi_publish(NSString *service)
 		printf("net_test: wifi: no SCDynamicStore to publish\n");
 		return;
 	}
+	router_text = @(router);
+	{
+		/* keep the router and DNS DHCP/configd already gave us; x.y.z.1 and DNS = router are only the fallbacks */
+		NSDictionary *known = CFBridgingRelease(SCDynamicStoreCopyValue(store, CFSTR("State:/Network/Global/IPv4")));
+
+		if ([known isKindOfClass:NSDictionary.class] && [known[@"Router"] isKindOfClass:NSString.class]) {
+			router_text = known[@"Router"];
+			strlcpy(router, router_text.UTF8String, sizeof(router));
+		}
+		known = CFBridgingRelease(SCDynamicStoreCopyValue(store, (__bridge CFStringRef)[NSString
+		    stringWithFormat:@"State:/Network/Service/%@/DNS", sid]));
+		if ([known isKindOfClass:NSDictionary.class] && [known[@"ServerAddresses"] isKindOfClass:NSArray.class] &&
+		    [known[@"ServerAddresses"] count] != 0) {
+			servers = known[@"ServerAddresses"];
+		}
+	}
+	if (servers == nil) {
+		servers = @[ router_text ];
+	}
 	{
 		NSDictionary *iface = @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"IEEE80211",
 			@"UserDefinedName": @"Wi-Fi" };
 		NSDictionary *setup_iface = @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
 			@"UserDefinedName": @"Wi-Fi" };
 		NSDictionary *ipv4 = @{ @"Addresses": @[ @(addr) ], @"SubnetMasks": @[ mask[0] ? @(mask) : @"255.255.255.0" ],
-			@"Router": @(router), @"InterfaceName": @"en0", @"ConfigMethod": @"DHCP" };
-		NSDictionary *dns = @{ @"ServerAddresses": @[ @(router) ] };
-		NSDictionary *global = @{ @"PrimaryInterface": @"en0", @"PrimaryService": sid, @"Router": @(router) };
+			@"Router": router_text, @"InterfaceName": @"en0", @"ConfigMethod": @"DHCP" };
+		NSDictionary *dns = @{ @"ServerAddresses": servers };
+		NSDictionary *global = @{ @"PrimaryInterface": @"en0", @"PrimaryService": sid, @"Router": router_text };
 		NSString *iface_key = [NSString stringWithFormat:@"State:/Network/Service/%@/Interface", sid];
 		NSString *ipv4_key = [NSString stringWithFormat:@"State:/Network/Service/%@/IPv4", sid];
 		NSString *dns_key = [NSString stringWithFormat:@"State:/Network/Service/%@/DNS", sid];
