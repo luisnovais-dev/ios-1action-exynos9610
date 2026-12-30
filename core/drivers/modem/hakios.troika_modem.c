@@ -42,6 +42,7 @@
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void IOSleep(unsigned int milliseconds);
+extern void loader_log_line(const char *line);   /* the live USB console, as troika_pm's say() does */
 extern int hakios_troika_cp_bringup(vm_offset_t *mem_out, vm_offset_t *mbox_out);
 extern kern_return_t gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context);
 extern void gic_v3_spi_mask(uint32_t intid);
@@ -910,5 +911,6 @@ sit_say(const char *format, ...)
 	va_start(ap, format);
 	vsnprintf(line, sizeof(line), format, ap);
 	va_end(ap);
+	loader_log_line(line);          /* to the USB console now, not at loader_return */
 	return printf("%s", line);
 }

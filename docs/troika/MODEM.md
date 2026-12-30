@@ -684,11 +684,13 @@ aparelho:**
   console USB cru mostra o que sai por `printf`); o buffer com timestamps só é despejado depois do
   `loader_return` (~94 s com `hello_wait=90`). Por isso as capturas de 65–70 s de `modem2`/`modem3` não
   mostraram linhas `modem:` (os `cp: stage` da sonda apareceram porque o `say` dela usa `vsnprintf`+`printf`),
-  e a parada aparente em 23 s era só o fim do bloco cru. O `sit_say` passou a usar `vsnprintf`+`printf`
-  (imagem `modem4`).
-- `xnu-troika-modem4.img` = `c5a5376691df272c46564d0a01c0135e65b4dc63648b3f83d8ec4fadf72d7bb0` (`troika_modem=1`,
-  log ao vivo, dump dos primeiros dados de sinal, attach/setup/data list e estatísticas de IRQ a cada 4 polls):
-  compilado, **sem teste** (a corrida com outra sessão pegou o aparelho em 2026-12-30 01:09).
+  e a parada aparente em 23 s era só o fim do bloco cru. O `sit_say` passou a usar `vsnprintf`+`printf`, e o
+  `modem4` mostrou que ainda faltava a chamada que o `say` do `troika_pm.c` faz antes do `printf`:
+  **`loader_log_line(line)`** — é ela que põe a linha no console USB na hora (o `printf` sozinho só a leva ao
+  buffer do kernel). O `sit_say` do `modem5` chama `loader_log_line` e depois `printf`.
+- `xnu-troika-modem5.img` = `2eb018a63a56a59f2799d8bc3dca487d6c22624fa8a0c83b3102f94a31cb1e98` (`troika_modem=1`,
+  log ao vivo via `loader_log_line`, dump dos primeiros dados de sinal, attach/setup/data list e estatísticas
+  de IRQ a cada 4 polls): compilado, **sem teste** (fairplay ainda usava o aparelho no fim desta rodada).
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número
