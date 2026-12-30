@@ -24,9 +24,9 @@ Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.i
 
 ## Próximos passos
 
-Na próxima imagem: completar o `Setup` do configd (ServiceOrder/`Global/IPv4` e `IPv4` do serviço ativo), encurtar o
-`scsc_counts` para caber em 160 colunas, testar o TX em outro AP (o de 28/12 funcionava) e verificar a relação do
-`Private Wi-Fi Address` da UI com o MAC do `en0`. Capturar o msgbuf com `return` para as linhas `printf` de
+A **v11** (local, só compila) já publica o `Setup` completo no `wifi_publish` e tem o `scsc_counts` compacto. Na
+próxima janela: testar a v11 nos Ajustes (IP/proxy), testar o TX em outro AP (o de 28/12 funcionava) e verificar a
+relação do `Private Wi-Fi Address` da UI com o MAC do `en0`. Capturar o msgbuf com `return` para as linhas `printf` de
 `apple80211`. Depois, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz e economia de energia. **Antes, ler** o
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.

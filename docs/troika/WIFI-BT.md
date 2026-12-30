@@ -247,6 +247,19 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - O `wifi stat` novo foi **cortado em 160 colunas** antes de cfm/slots; encurtar `scsc_counts`.
 - `apple80211`/msgbuf ainda não capturados (sem `return`).
 
+### v11 (preparada depois do teste da v10; só compila)
+
+- **`wifi_publish` publicava só `Setup:/Network/Service/<uuid>/Interface`**: era por isso que o `net_test` via
+  `1 keys` em `Setup` e os Ajustes ficavam sem IP e com proxy "Manual". Agora publica também
+  `Setup:/Network/Service/<uuid>` (objeto do serviço), `IPv4` (DHCP), `IPv6` (automático), `DNS`,
+  `Setup:/Network/Global/IPv4` (`ServiceOrder` só com o UUID ativo), `Setup:/Network/Interface/en0/AirPort`
+  (`JoinMode=Automatic`) e não publica `Proxies` (proxy desligado). O `Interface` continua o que tem
+  `en0`/AirPort/IEEE80211.
+- **`scsc_counts` compacto**: cabe nas 160 colunas do console (`SCSC c… q… u… m… qf… cp… qx… now… ns… nf… pf…
+  cfm ok/retry/life/other sl…`) e mostra antes do corte os cfm e os bits de slot.
+- Imagem local `xnu-troika-wifi-v11.img` (SHA-256 `af3c6e28…`, `root-wifi-v4.apfs` `5639a63c…`). Sem teste no
+  aparelho; o TX unicast continua a ser a incógnita a testar em outra rede.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
