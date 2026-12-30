@@ -921,11 +921,19 @@ static unsigned hip_scan_n;
 static bool hip_country_ok;                               /* (fw/scsc_country.bin was accepted: active scans allowed) */
 static struct hakios_sta_bss hip_bss[HIP_BSS_MOST];
 static unsigned hip_bss_n;
+static uint8_t hip_bss_seen[HIP_BSS_MOST];      /* heard during the scan in flight (partial scans merge) */
 static volatile int hip_phase_v = HAKIOS_STA_OFF;
 static volatile int hip_vif_v;
 static volatile int hip_joined_v;
 static volatile int hip_error_v;
 static unsigned hip_debug_inds, hip_other_log, hip_bad_log;
+
+/* A broad scan of only some channels (wifid's quick scans): keep what other channels heard before. */
+static bool
+hip_scan_partial(void)
+{
+	return hip_scan_ssid_length == 0 && hip_scan_n > 0 && hip_scan_n < HIP_CHANNELS;
+}
 
 static LCK_GRP_DECLARE(hip_lock_group, "scsc-hip");
 static LCK_MTX_DECLARE(hip_lock, &hip_lock_group);
@@ -1083,6 +1091,7 @@ hip_bss_note(const uint8_t *sig, unsigned siglen, const uint8_t *data, unsigned 
 		memset(slot, 0, sizeof(*slot));
 		memcpy(slot->bssid, data + 16, 6);
 	}
+	hip_bss_seen[(unsigned)(slot - hip_bss)] = 1;
 	if (!known || rssi > slot->rssi) {
 		slot->rssi = rssi;
 		slot->frequency = freq;
@@ -1377,8 +1386,13 @@ hip_scan_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	sender = hip_sender();
 	{
 		unsigned kept = hip_bss_n;
+		bool merge = hip_scan_partial();
 
-		hip_bss_n = 0;
+		if (merge) {
+			memset(hip_bss_seen, 0, sizeof(hip_bss_seen));
+		} else {
+			hip_bss_n = 0;
+		}
 		hip_phase_v = HAKIOS_STA_SCANNING;
 		hip_wait.want_cfm = 0x2105;
 		hip_wait.sender = sender;
@@ -1397,7 +1411,32 @@ hip_scan_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 		if (hip_phase_v == HAKIOS_STA_SCANNING) {
 			hip_phase_v = HAKIOS_STA_IDLE;
 		}
-		if (err != 0 && hip_bss_n == 0) {
+		if (err == 0 && merge) {
+			/*
+			 * The scan only tuned to hip_scan_ch[]. Drop previous networks on those channels that were not
+			 * heard now, and keep those on channels this scan did not visit (a 1-channel wifid scan was
+			 * otherwise shrinking the list Settings reads to that channel's networks, losing e.g. 5 GHz).
+			 */
+			unsigned out = 0;
+
+			for (unsigned i = 0; i < hip_bss_n; i++) {
+				bool scanned = false;
+
+				for (unsigned j = 0; j < hip_scan_n; j++) {
+					if (hip_bss[i].frequency == hip_scan_ch[j]) {
+						scanned = true;
+						break;
+					}
+				}
+				if (hip_bss_seen[i] || !scanned) {
+					if (out != i) {
+						hip_bss[out] = hip_bss[i];
+					}
+					out++;
+				}
+			}
+			hip_bss_n = out;
+		} else if (err != 0 && !merge && hip_bss_n == 0) {
 			hip_bss_n = kept;
 		}
 		hip_error_v = err;
@@ -1520,7 +1559,8 @@ scsc_scan(const struct hakios_sta_scan *what)
 		hip_scan_ssid_length = what->ssid_length;
 		memcpy(hip_scan_ssid, what->ssid, hip_scan_ssid_length);
 	}
-	say("scsc: sta scan: %u channel(s), %u passive, a name of %u bytes\n", n, passive_n, hip_scan_ssid_length);
+	say("scsc: sta scan: %u channel(s), %u passive, a name of %u bytes%s\n", n, passive_n, hip_scan_ssid_length,
+	    hip_scan_partial() ? " (partial: networks on other channels kept)" : "");
 	return hip_call(HIP_REQ_SCAN);
 }
 
