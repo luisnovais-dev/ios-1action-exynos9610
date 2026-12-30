@@ -247,8 +247,14 @@ JeremyGeeker), `DenialOfGravity/NamiOS` (MIT), `apple-auth/apple-auth` (MIT, já
   editorial e a conta (login). **P0 provado no aparelho**; **P1** ok; **P2** ok (GUID lido no appstored); **P4** com
   `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de instalação; **P3** (login SRP/GrandSlam, 2FA, sign-in) e
   **P5/P6** inalterados. Qual mudança destravou o 401 (Store AMD vs híbrido) não foi isolada — a 16 tem as duas.
-- **P3 preparação (fairplay-17)**: `inject_anisette.mm` ganhou os seis métodos do lado login da
-  `AKAnisetteProvisioningController` (`anisetteDataWithCompletion:`, `anisetteDataWithError:`,
-  `anisetteDataForURLRequest:completion:`, `anisetteDataForURLRequest:error:`, `provisionWithCompletion:`, `eraseWithCompletion:`),
-  e o `inject.conf` injeta também em `Preferences`/`appleaccountd`. Compila e `anisette-http-host-test.sh` passa; o boot da
-  `fairplay-17` (`b35fbc54…`) fica para uma tentativa de login da conta reserva na App Store (conta/2FA só no aparelho).
+- **P3 — primeira tentativa de login (fairplay-17, 01:43)**: a folha de login da App Store abriu (`Apple ID Password`); o
+  `akd` (com `libhakios.anisette`) chamou os hooks novos e **provisionou o Anisette** (`midStartProvisioning` →
+  `provisioning: done, routing info 67437824` → `anisetteDataForURLRequest:completion: answered in-process`), mas o AuthKit
+  chamou em seguida **`eraseWithCompletion:`** e o `akd` morreu com **SIGBUS** logo após o nosso hook (2×: `akd [90]`
+  01:44:59, `akd [210]` 01:45:09). A App Store perdeu o `akd` (`Failed to convert a raw password into a PET`,
+  `NSCocoaErrorDomain 4099`; `Failed to update the account by prompting the user for their password`) e pediu a senha de
+  novo — **nenhum SRP chegou à Apple**.
+- **Correção**: `eraseWithCompletion:` deixou de ser ganchoado (original fica; comentário no `inject_anisette.mm`). A
+  `fairplay-18` (`83fd30ad…`) leva o dylib corrigido; o boot para a segunda tentativa ficou pendente porque a sessão
+  `wifi-bt` pegou a serial logo em seguida (01:48/01:49). `fairplay-17` também confirmou o catálogo (34 assinaturas Mescal
+  da App Store, 0 `verificationFailure`).

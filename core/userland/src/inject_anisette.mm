@@ -682,16 +682,8 @@ our_provision_async(id self, SEL cmd, id completion)
 	block(nil);
 }
 
-void
-our_erase_async(id self, SEL cmd, id completion)
-{
-	(void)self;
-	(void)cmd;
-	void (^block)(id) = completion;
-
-	say("eraseWithCompletion: answered in-process");
-	block(nil);
-}
+/* eraseWithCompletion: is deliberately NOT hooked: calling its completion inside akd made akd SIGBUS
+ * on the sign-in attempt (fairplay-17, 01:44:59 and 01:45:09); the original is left alone. */
 
 /*
  * The real one, found by reading two sources, not by guessing: this fork's own notes.md (the
@@ -798,10 +790,6 @@ hakios_anisette_init(void)
 	if (swizzle("AKAnisetteProvisioningController", "provisionWithCompletion:",
 	           (IMP)our_provision_async) != NULL) {
 		say("[AKAnisetteProvisioningController provisionWithCompletion:] replaced");
-	}
-	if (swizzle("AKAnisetteProvisioningController", "eraseWithCompletion:",
-	           (IMP)our_erase_async) != NULL) {
-		say("[AKAnisetteProvisioningController eraseWithCompletion:] replaced");
 	}
 	if (swizzle("AKAnisetteProvisioningController", "anisetteDataWithCompletion:",
 	           (IMP)our_anisette_data_async) != NULL) {

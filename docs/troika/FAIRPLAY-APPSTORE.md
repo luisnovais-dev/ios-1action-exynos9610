@@ -1202,3 +1202,19 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   login (SRP/GrandSlam, 2FA, hooks de sign-in); P4 com `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de
   instalação; P5/P6 inalterados.
 \n### Preparação da P3 (login) — fairplay-17 (2026-12-30 01:40)\n\n- Com Anisette + Store AMD + Mescal funcionando e o catálogo aberto, o login é o AuthKit real (SRP) assim que o Anisette\n  responde. O que faltava nos nossos hooks era o **lado login** da : além dos\n   e  já ganchoados, o AuthKit também chama\n  , , ,\n  ,  e  (encodings do 20F66 conferidos no\n  cache).  passou a substituir os seis, respondendo do mesmo provedor em processo; o alvo de injeção\n  ganhou  e  ( 800 B; o  tem buffer de 4 KB e o kernel aceitou os 774 B da 16).\n- Compila arm64;  ok. A **fairplay-17** () leva isso + Store AMD + híbrido + ;\n   abre a App Store com o swipe e guarda  (+ , ). O aparelho está com a linha\n  ; quando liberar, o boot vira uma janela para uma tentativa de **login com a conta reserva** pela App Store\n  (ícone de conta) enquanto o log é capturado — conta, senha e 2FA só no aparelho, nada no repo.\n- Ainda não testado: /, /\n  (attestation/BAA) e 2FA; se o login falhar, os próximos hooks são esses (primeiro só observando o que é chamado).\n
+### fairplay-17 (2026-12-30 01:43): primeira tentativa de login — o `akd` caiu no nosso hook de `eraseWithCompletion:`
+
+- A folha de login da App Store abriu ("Apple ID Password"), o usuário digitou a senha e ela pediu a senha de novo, ficando
+  carregando. No log, o `akd` (que tem o `libhakios.anisette`) chamou os hooks novos: `akd: provisioning: starting` →
+  `midStartProvisioning reply keys: Header,Response` → `provisioning: done, routing info 67437824` →
+  `anisetteDataForURLRequest:completion: answered in-process` (2 tentativas). Ou seja, a parte de Anisette do login funciona.
+- Em seguida o AuthKit chamou **`eraseWithCompletion:`** e o `akd` morreu com **SIGBUS** logo depois de
+  `eraseWithCompletion: answered in-process` — duas vezes (`akd [90]` às 01:44:59 e `akd [210]` às 01:45:09). A App Store viu
+  `Connection to akd was interrupted!` e `SSAccountStore: Failed to convert a raw password into a PET`
+  (`NSCocoaErrorDomain 4099`), depois `Failed to update the account by prompting the user for their password` — é o
+  "pediu a senha uma segunda vez". **Nenhum pedido de SRP/autenticação chegou à Apple** antes disso (nada de recusa).
+- **Correção**: `eraseWithCompletion:` deixou de ser ganchoado (o original fica; comentário no `inject_anisette.mm`).
+  `fairplay-18` (`83fd30ad…`) tem o dylib sem esse hook + o resto (Store AMD, híbrido, `dt:1`, swipe).
+  `fairplay-17` também confirmou o catálogo: 34 assinaturas Mescal da App Store, 0 `verificationFailure`.
+- O boot da `fairplay-18` para a segunda tentativa de login ficou pendente: a sessão `wifi-bt` pegou a serial às 01:48 (`bt9_quick.py`)
+  e de novo às 01:49.
