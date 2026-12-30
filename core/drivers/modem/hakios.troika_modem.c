@@ -122,6 +122,7 @@ static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once regis
 static bool troika_time;         /* troika_modem_time=1: send SET_AP_SYSTEM_TIME before radio ON (test switch) */
 static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
 static bool sdm_started;
+static bool sdm_dump;            /* dump DBT frames once radio is on (set at poll 1) */
 static bool sms_sent;
 
 static inline uint16_t
@@ -737,8 +738,8 @@ raw_pump_rx(void)
 		if (ch == 0x51) {
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
-			if (troika_sdm && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10 &&
-			    raw_dbt_shown < 450) {
+			if (troika_sdm && sdm_dump && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10 &&
+			    raw_dbt_shown < 900) {
 				/* A DBT trace record (group 5 = TRACE_DATA, 0x10): after the 15 byte SDM header come
 				 * trace_item_id/level and DBT entries whose dbt_addr points into the CP's MAIN image
 				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame. */
@@ -1134,6 +1135,12 @@ sit_start(void)
 	uint32_t len = 0, slen = 0;
 	uint16_t cause = 0;
 	uint8_t one = 1;
+
+	/* For a diagnostic run, capture the DBT trace from before the very first change sit_start makes (radio OFF):
+	 * the NS SIM state is known to be Ready before this function and not Ready after it, and only the trace can
+	 * say which step flips it. troika_modem_sdm=1 keeps the dump gated to after radio ON (poll 1) instead. */
+	if (troika_sdm)
+		sdm_dump = true;
 
 	/* 1. radio: ask its state and turn it OFF. The CP boots with the radio already on and the SIM not yet
 	 * powered: the network registration it starts then is denied, and it stays denied. A clean OFF -> SIM ->
@@ -1547,6 +1554,13 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 	}
 	sit_say("modem: initial frames drained: %u FMT frame(s), %u indication(s)\n", rx_frames, rx_indications);
 
+	/* troika_modem_sdm=2: open the SDM diagnostic session before sit_start(), so the CP log covers the SIM
+	 * init and the first network start too (troika_modem_sdm=1 does it at the first poll, after radio ON). */
+	if (troika_sdm && !sdm_started) {
+		sdm_start();
+		sdm_started = true;
+	}
+
 	sit_start();
 
 	uint32_t polls = 0;
@@ -1574,6 +1588,8 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 				sdm_start();
 				sdm_started = true;
 			}
+			if (polls == 1)
+				sdm_dump = true;
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
 				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, RAW TX %u (raw rx head %u tail %u)\n",
