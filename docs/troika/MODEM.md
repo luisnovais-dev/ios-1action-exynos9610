@@ -866,6 +866,10 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   (`18b95efee53b81d1c698bf90457c15be81360115a66c69b418316b690971a1cb`) acrescentam o **reject cause de CS e
   de PS** (`data[1]` de `0x700`/`0x701`, conforme `ProtocolNetVoiceRegStateAdapter::GetRejectCause` e
   `ProtocolNetDataRegStateAdapter::GetRejectCause`) no log do poll; são as imagens na fila do aparelho.
+- **`modem23`** (`8088d4497a892642973271815ddf3998840a868388f48fda333491eefc06055f`) e **`-u2`**
+  (`394e6f3c56883510e70b84154ed1a8809cab986c870a1669fbcb738947dc9cf9`): imagens finais na fila, geradas do
+  kernel atual com ActivationStatus=1, CPLOG filtrado, `SET_AP_SYSTEM_TIME`, poll pós-assinatura, reject cause
+  de CS/PS e o caminho de dados en1/PDP inerte.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
