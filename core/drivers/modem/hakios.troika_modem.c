@@ -104,6 +104,7 @@ static bool verbose;
 static bool irq_attached;
 static int troika_uicc = 0;      /* troika_modem_uicc: byte of SET_UICC_SUBSCRIPTION (0, 1; 2 = do not send it) */
 static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type (9 = LTE/GSM/WCDMA auto, 4 = LTE only) */
+static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 
 static inline uint16_t
 get16(const uint8_t *p)
@@ -683,13 +684,29 @@ sit_start(void)
 		sit_say("modem: radio power OFF failed\n");
 	IOSleep(800);
 
-	/* 2. SIM: power it, wait for its USIM application to say READY (appState 5), and only then give the
-	 * subscription (troika_modem_uicc: 0 = activate/keep, 1 = deactivate, 2 = do not send). The order matters:
-	 * with the subscription message before the application was READY the CP kept appState 1 (detected) and
-	 * denied the registration; without the message it read READY but the radio did not camp at all. */
+	/* 2. SIM: power it OFF and ON again (the CP may have evaluated the SIM as invalid at boot, before it was
+	 * ready, and camped on "any PLMN"; a power cycle makes it re-read the card), wait for its USIM application
+	 * to say READY (appState 5), and only then give the subscription (troika_modem_uicc: 0 = activate/keep,
+	 * 1 = deactivate, 2 = do not send). The order matters: with the subscription message before the application
+	 * was READY the CP kept appState 1 (detected) and denied the registration; without the message it read
+	 * READY but the radio did not camp at all. */
+	{
+		uint8_t zero = 0;
+
+		if (sit_call(0x024c, &zero, 1, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: SIM card power OFF: cause %#x\n", cause);
+		IOSleep(300);
+	}
 	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 1500) == 0)
 		sit_say("modem: SIM card power ON: cause %#x\n", cause);
 	IOSleep(300);
+	{
+		uint8_t smap[3] = { 2, 0, 1 };   /* count 2, logical 0 -> physical 0, logical 1 -> physical 1 */
+
+		if (sit_call(0x0250, smap, sizeof(smap), &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: slot mapping {0,1}: cause %#x\n", cause);
+	}
+	IOSleep(200);
 	/* The SIM is polled until its USIM application says READY (appState 5; see BuildSimStatus in libsitril.so:
 	 * data[3] = appType, data[4] = appState, data[5] = persoState, data[60]/[61] = PIN1/PIN2). The first read
 	 * right after powering usually reports DETECTED (1): the radio must not go on before the application is ready. */
@@ -789,6 +806,20 @@ sit_start(void)
 		} else {
 			sit_say("modem: IMEI failed (cause %#x)\n", cause);
 		}
+		if (sit_call(0x0402, NULL, 0, &cause, imsi, sizeof(imsi), &len, 1500) == 0 && cause == 0) {
+			uint32_t dg = 0, nz = 0;
+
+			for (uint32_t i = 0; i < len; i++) {
+				if (imsi[i] >= '0' && imsi[i] <= '9') {
+					dg++;
+					if (imsi[i] != '0') nz++;
+				}
+			}
+			sit_say("modem: IMEISV read: %u digits, %u nonzero (value not logged, %s)\n", dg, nz,
+			    dg == 16 ? "16 digits: plausible" : "NOT 16 digits");
+		} else {
+			sit_say("modem: IMEISV failed (cause %#x)\n", cause);
+		}
 	}
 
 	/* 3. network configuration with the radio still OFF, so that the search starts with the right settings:
@@ -829,6 +860,22 @@ sit_start(void)
 	else
 		sit_say("modem: radio power ON failed\n");
 	IOSleep(3000);
+	if (troika_plmn[0] != 0) {
+		uint8_t manual[10];
+		uint32_t n = 0;
+
+		memset(manual, 0, sizeof(manual));
+		manual[0] = (uint8_t)troika_rat;
+		while (troika_plmn[n] != 0 && n < 5)
+			n++;
+		memcpy(manual + 4, troika_plmn, n);
+		manual[4 + n] = '#';
+		if (sit_call(0x0705, manual, sizeof(manual), &cause, NULL, 0, NULL, 2000) == 0)
+			sit_say("modem: SET_NTW_MODE_MANUAL (%s, RAT %d): cause %#x\n", troika_plmn, troika_rat, cause);
+		else
+			sit_say("modem: SET_NTW_MODE_MANUAL (%s): no answer\n", troika_plmn);
+		IOSleep(500);
+	}
 	sit_diag();
 }
 
@@ -1022,6 +1069,7 @@ hakios_troika_modem_init(void)
 			troika_uicc = uicc > 2 ? 2 : (int)uicc;
 		if (PE_parse_boot_argn("troika_modem_rat", &uicc, sizeof(uicc)))
 			troika_rat = uicc > 53 ? 53 : (int)uicc;
+		(void)PE_parse_boot_argn("troika_modem_plmn", troika_plmn, sizeof(troika_plmn));
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
 	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat);

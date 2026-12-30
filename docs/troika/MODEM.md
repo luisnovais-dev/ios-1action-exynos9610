@@ -767,11 +767,28 @@ Imagens `xnu-troika-modem10-r9.img` = `b1c96d5cefa434cefafc2a55cf150b294f6208368
 - `modem10-r4` (LTE-only): `GET_PREFERRED_NTW_TYPE` `04000000`, `GET_NTW_MODE` `00000000`, `GET_PS_SERVICE`
   `01`; polls: **CS 0, PS 0, RAT 6, operador `00000`, sinal 0/0** em todos; 74 frames/0 ruins/31 indicações/65
   IRQ. LTE-only não acampa neste aparelho/local.
-- **`modem11` (SIM READY antes de ativar a assinatura):** o `sit_start` agora liga o SIM, espera
-  `GET_SIM_STATUS` até `appState==5` (READY), e **só então** manda `SET_UICC_SUBSCRIPTION` (0 = ativar), lê o
-  status de novo e só depois segue para ATR/slot/IMSI/IMEI/config/rádio. Imagem
-  `xnu-troika-modem11.img` = `3c0eaf82fa9a1816241fe1cd4c68a7a74b38604b24adea1729c76fabf42ad9d9`
-  (`troika_modem=1`): compilada, **sem teste** (o aparelho ficou com outra sessão das 01:52 às 01:56+).
+**`modem11` (SIM READY antes de ativar a assinatura), `modem11-r1` (preferido 1=GSM only) e `modem12` (ciclo de
+energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
+[r1](logs/2026-12-30-modem11r1-console.log), [modem12](logs/2026-12-30-modem12-console.log).
+- `modem11` (`3c0eaf82fa9a1816241fe1cd4c68a7a74b38604b24adea1729c76fabf42ad9d9`): SIM power OFF/ON (cause 0),
+  `SIM status try 0` = **appState 5 (READY)**, `SET_UICC_SUBSCRIPTION(0)` cause 0 → `SIM status after
+  subscription` = **appState 1**, depois rádio ON/config; polls **CS 3 (`REG_DENIED`), PS 0, RAT 3, LAC
+  `0xcbd1`, cell `0x2dc8b6b`, operador 72402 (TIM), −97 dBm/2 barras**; 67 frames/0 ruins/26 indicações/74 IRQ.
+  Esperar READY antes do `SET_UICC` **não** mudou o resultado: o próprio `SET_UICC(0)` leva o CP de appState 5
+  para 1.
+- `modem11-r1` (`9e3d0744…`, `troika_modem_rat=1`): `SET_PREFERRED_NTW_TYPE (1)` cause 0 mas
+  `GET_PREFERRED_NTW_TYPE` devolveu `00000000`; o rádio continuou em **RAT 3 (UMTS)**, TIM 72402, −97 dBm/2
+  barras, CS 3/PS 0. O tipo preferido não mudou o RAT do camp.
+- `modem12` (`0dc94bffdcc081c3df66b2088ed88d6fb31b89f4b281e07c8e3e755fb9facc01`): ciclo de energia do SIM
+  `SET_SIM_CARD_POWER OFF` **cause 0** e `ON` **cause 0** (o cause 2 anterior era o SIM já ligado), READY →
+  UICC 0 → appState 1; rádio ON; acampou em **72405 (Claro)**, LAC `0x75e1`, cell `0x00ab2dba`, sinal
+  −85/−87 dBm/3–4 barras; continua **CS 3/PS 0**; 73 frames/0 ruins/31 indicações/82 IRQ. O ciclo de energia do
+  SIM também não tirou o CP do `REG_DENIED`.
+- **`modem13`** (`6e28b71f…`; `+ troika_modem_plmn=72411` → `dafb113b…`): acrescenta `GET_IMEISV` (`0x0402`, só
+  contagem de dígitos), `SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING` (`0x0250`, `{2,0,1}`) e seleção manual opcional
+  após o rádio ON. No teste de 02:11 o `0x250` respondeu **cause 0x16 (`RCM_E_UNDEFINED_CMD`)** e a captura foi
+  **interrompida por outra sessão** que digitou `button home`/`touch`/`return` no console (o aparelho voltou ao
+  fastboot no meio); o IMEISV e a seleção manual não chegaram a ser vistos. **Sem conclusão.**
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
