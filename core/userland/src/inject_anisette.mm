@@ -421,12 +421,15 @@ class AnisetteProvider {
 		NSString *clientData = [[NSString alloc] initWithBytes:request64.data()
 		                                               length:request64.size()
 		                                             encoding:NSUTF8StringEncoding];
-		NSDictionary *finish = request_plist(
+		NSDictionary *finishReply = request_plist(
 		    amdFinish, @{@"clientData" : clientData, @"guid" : guid},
 		    @{@"User-Agent" : @(kStoreAgent), @"Content-Type" : @"application/x-apple-plist",
-		      @"Accept-Language" : @"en-US"})[@"Response"];
+		      @"Accept-Language" : @"en-US"});
+		/* The live amd-finish-provisioning answers transportKey/settingInfo at the top level of the
+		 * plist (measured 2026-12-30 by core/tools/store-amd-host-test.sh); accept a Response wrapper too. */
+		NSDictionary *finish = [finishReply[@"Response"] isKindOfClass:[NSDictionary class]] ? finishReply[@"Response"] : finishReply;
 		if (![finish isKindOfClass:[NSDictionary class]]) {
-			throw HttpError("amd-finish-provisioning had no Response dictionary");
+			throw HttpError("amd-finish-provisioning had no dictionary");
 		}
 		NSData *trust = binary_field(finish, @"transportKey");
 		NSData *ptm = binary_field(finish, @"settingInfo");

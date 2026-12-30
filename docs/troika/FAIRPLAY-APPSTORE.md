@@ -1093,6 +1093,7 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 | `sh core/tools/sap-online-host-test.sh` | ok: certificado real 2385 B, `setup_request` 354 B, `setup_reply` 1428 B, `session_ready=1`, `signature` 501 B / blob 464 |
 | `sh core/tools/sapd-host-test.sh` | ok: `/health`, `/readyz` (503→200), `POST /sign` 501 B, `/kbsync` JSON e `/kbsync.bin` 212 B (dsid>0, guid 6 B; dsid=0 → 400), `/sap-reset`, `/identity` 404, 404/405; setup SAP online |
 | `sh core/tools/inject-mescal-test.sh` | ok: 11 métodos respondem do sapd falso; fail-closed com o sapd parado |
+| `sh core/tools/store-amd-host-test.sh` | ok (online): bag → GSA → `ProfileKind::store` → `amd-finish-provisioning` 200 com `transportKey`/`settingInfo` no topo → `X-Apple-AMD`/`-AMD-M` (otp 32, machine 80) |
 
 ### fairplay-8 (2026-12-30 00:53): `sapd` + `inject_mescal` no aparelho — "Mescal Failed" some, 401 no token service
 
@@ -1169,17 +1170,20 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   **fairplay-14** (`45db4a00…`) torna esse hook **híbrido**: chama o original do AMS primeiro (que pode montar
   `_signedActionDataFromRequest:policy:` e cair nos nossos hooks de dados) e só usa o fallback do corpo se o original
   falhar; o teste de host cobre os dois caminhos (fake original a chamar `signatureFromData:` e fake original a falhar).
-- **Store AMD (`X-Apple-AMD*`) implementado no Anisette** (host): no stock, `+[AMSAnisette headersForRequest:account:type:bag:]`
-  junta as duas máquinas — type 1 (`X-Apple-MD*`, conta) e type 2 (`X-Apple-AMD*`, dispositivo/loja, provisionada à parte via
-  GSA `ProfileKind::store` + `amd-finish-provisioning` do bag `init.itunes.apple.com/bag.xml?ix=6`, com `guid` do
-  `identity.json`). O nosso hook no category method só punha `X-Apple-I-MD*`; `inject_anisette.mm` agora tem
-  `store_headers()`/`ensure_store_provisioned()` e manda **MD + AMD** (`X-Apple-AMD`, `X-Apple-AMD-M`), com fallback só-MD se o
-  provisionamento Store falhar (offline). Compila para arm64 e o `anisette-http-host-test.sh` passa. A **fairplay-15**
-  (`f9e8ada7…`) junta Store AMD + hook híbrido + `dt:1` + swipe de desbloqueio; a **fairplay-14** (`45db4a00…`) tem só o
-  híbrido. O aparelho sumiu do USB às 01:30 (sem `/dev/cu.usbmodem*` nem `fastboot devices`); os boots 14/15 ficam para quando
-  ele voltar.
+- **Store AMD (`X-Apple-AMD*`) implementado no Anisette e validado online no host**: no stock,
+  `+[AMSAnisette headersForRequest:account:type:bag:]` junta as duas máquinas — type 1 (`X-Apple-MD*`, conta) e type 2
+  (`X-Apple-AMD*`, dispositivo/loja, provisionada à parte via GSA `ProfileKind::store` + `amd-finish-provisioning` do bag
+  `init.itunes.apple.com/bag.xml?ix=6`, com `guid` do `identity.json`). O nosso hook no category method só punha
+  `X-Apple-I-MD*`; `inject_anisette.mm` agora tem `store_headers()`/`ensure_store_provisioned()` e manda **MD + AMD**
+  (`X-Apple-AMD`, `X-Apple-AMD-M`), com fallback só-MD se o provisionamento Store falhar (offline).
+  `core/tools/store-amd-host-test.sh` (opt-in, online, identidade Mac sintética) provou o fluxo contra a Apple: bag (753
+  chaves) → GSA `midStartProvisioning` (`spim` 347 B) → `amd-finish-provisioning` **HTTP 200** com `transportKey` (16 B) e
+  `settingInfo` **no topo do plist** (não sob `Response`; o código e o teste foram corrigidos para aceitar os dois) → perfil
+  `ProfileKind::store` (`kind=-1`), `otp` 32 e `machine` 80. A **fairplay-16** (`f66d604b…`) leva o dylib corrigido + hook
+  híbrido + `dt:1` + swipe de desbloqueio. O aparelho sumiu do USB às 01:30 e voltou às 01:33 com outra sessão; os boots
+  14/15/16 ficam para quando liberar.
 - **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
-  (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); falta (i) descobrir por que o token service responde
-  `verificationFailure` (fairplay-14: `signatureUsingRequest:` híbrido; fairplay-15: junta Store AMD `X-Apple-AMD*`), (ii) o
-  login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC no fluxo real de compra. P0/P1/P4/P5/P6 sem mudança de
-  estado.
+  (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); Store AMD provisiona e gera headers no host (store-amd);
+  falta (i) descobrir por que o token service responde `verificationFailure` (fairplay-16: híbrido + Store AMD + `dt:1`),
+  (ii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC no fluxo real de compra. P0/P1/P4/P5/P6 sem
+  mudança de estado.
