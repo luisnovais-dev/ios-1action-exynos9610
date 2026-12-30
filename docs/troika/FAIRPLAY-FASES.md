@@ -61,11 +61,15 @@ portas XPC do FairPlay e os textos de erro imediatos. Seletores conferidos no ca
 e `reversePushEnabled` existem no 20F66; `_AMSFairPlayGetDeviceType` **não** (0 ocorrências), o nome da versão
 é `AMSFairPlayGetDeviceType` (string de log) e `_sharedComponentFairPlayDeviceType` é o seletor de instância.
 
-**Artefato:** até agora os seletores verificados e o desenho registrados; **nenhum código de fail-fast do XPC
-do FairPlay foi implementado** nesta rodada (o `inject_store.c` cobre o tipo de dispositivo, não os XPC).
+**Artefato:** `inject_store.c` ganhou as portas `AMSFairPlayContext fairplayContextIDWithError:`,
+`fairplayContextWithError:`, `AMSKeybag fairplayContextWithError:` e `fairplayContextIDWithError:` que devolvem
+`nil` imediatamente (sem esperar o XPC do `fairplayd.H2`), com guarda de tipo de retorno object (`@`);
+`sh core/tools/inject-store-test.sh` cobre as quatro portas (`appstored: ok`, `AppStore: ok`, `other: ok`) e
+`inject_store.c` compila para `arm64-apple-ios16.5`. `reversePushEnabled`/`AMSDefaults` não foram ganchoados.
 
-**Status honesto:** **desenho no papel** + verificação de existência dos seletores no cache; **não implementado**
-e **não provado no aparelho**. P1 **não está concluído**.
+**Status honesto:** **provado no host** que as portas respondem rápido e preservam o original fora dos
+alvos; **não provado no aparelho** que não há laço ou efeito colateral num chamador AMS real. P1 **parcial**
+(não concluído: falta o teste de aparelho e o reversePush).
 
 ## P2 — Identidade alinhada
 
@@ -82,14 +86,21 @@ do AppleAuthStore PR #13 (JeremyGeeker, 2026-12-29, iPadOS 27) foi alinhar `AMSD
 identity.json`; `HAKIOS_STORE_IDENTITY` sobrescreve o caminho só para o teste de host); sem arquivo, preserva o
 comportamento original; o GUID nunca é impresso inteiro.
 
-**Artefato:** código no `inject_store.c` (compila para `arm64-apple-ios16.5`); teste de host nos dois cenários
-(sem arquivo: `cmp` original preservado; com arquivo sintético de 12 hex: os três seletores devolvem o mesmo
-valor) — `appstored: ok`, `AppStore: ok`, `other: ok`.
+**Artefato:** código no `inject_store.c` (compila para `arm64-apple-ios16.5`); **`core/userland/src/store_identity.c`**
+(o userland não tem Python), gêmeo em C do `store-identity.py`, com `--ensure` idempotente para o boot,
+`--init` que recusa sobrescrever, `--show` só com sufixo do GUID e `--mark LAYER`, gravando
+`/private/var/hakios-store/identity.json` (0700/0600) — compila para `arm64-apple-ios16.5`; `build.sh` ganhou
+`STORE_IDENTITY=1` (copia para `root/bin/store_identity`, ainda sem linha no `rc.jobs`). Teste de host
+`sh core/tools/store-identity-c-test.sh` (**ok**) e prova cruzada: `sh core/tools/inject-store-test.sh`
+agora roda três cenários — identity.json gerado pelo `store_identity.c` / JSON no formato antigo / arquivo
+ausente — **9 ok** (`appstored`, `AppStore`, `other` em cada um); os três seletores recebem o GUID do
+arquivo quando ele existe. Também foi corrigido o `provenance-check` para aceitar os `.strings` em texto
+puro do instalador (vieram da `main`, MIT) — antes falhava em 3 arquivos herdados.
 
-**Status honesto:** **provado no host** que os ganchos leem o arquivo e alinham os três seletores; **não provado
-no aparelho**: o `identity.json` ainda não é criado no `/var` do troika no boot e os testes de reboot
-(consistência entre reinícios) não rodaram. P2 **parcial**: o código está pronto e testado no host; a criação
-do estado no aparelho e a prova de persistência ficam para a sessão autorizada.
+**Status honesto:** **provado no host** que o `store_identity` gera o arquivo no formato lido pelos ganchos e
+que os três seletores devolvem o GUID em `appstored`/`AppStore`; **não provado no aparelho**: o arquivo ainda
+não é criado no `/var` do troika no boot (falta linha/ordem no `rc.jobs` ou no `init`), a consistência entre
+reboots não foi testada e a `provenance-check` agora passa com 0 problemas. P2 **parcial**.
 
 ## P3 — Login com Apple ID
 
@@ -142,6 +153,9 @@ deriva chave por página (`SUPF`, 4096 B) e descriptografa imagens `cryptid=1` c
   inalterado, credencial de 16 B, `erase`, rejeição de tamanho errado e a superfície HTTP em `127.0.0.1:6968`;
 - compila e linka para `arm64-apple-ios16.5` (`fpdec` de ~1 MB, só compilação, nunca executado no aparelho);
 - `build.sh` ganhou `FPDEC=1` (instala `/redwood/bin/fpdec`; não é iniciado automaticamente).
+- `fpdec` ganhou `GET /v1/fairplay/verified?sha256=<hex>` com registro privado 0600 e TTL de 15 min
+  (`verified.json`, limpo no `erase`), gravado só quando `plaintext_verified=true`; o teste de host cobre o
+  registro e o endpoint (`3 passed, 0 failed`).
 
 **Status honesto:** **provado no host** que o motor e o daemon funcionam com vetores sintéticos e que o IPA de
 entrada fica intacto; **não provado no aparelho**: nada com credencial real, nenhum `.fpauth` do M1 manipulado
