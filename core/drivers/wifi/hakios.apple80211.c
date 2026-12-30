@@ -371,6 +371,15 @@ get(struct apple80211req *request)
 		for (unsigned i = 0; i < sizeof(has); i++) {
 			bits[has[i] / 8] |= (uint8_t)(1u << (has[i] % 8));
 		}
+		{
+			uint32_t awdl_cap = 0;
+
+			/* Diagnostic only (awdl_cap=1): bit 32 tells wifid/wifip2pd the card can do AWDL.
+			 * The AWDL interface and the AirLink user client are not implemented yet. */
+			if (PE_parse_boot_argn("awdl_cap", &awdl_cap, sizeof(awdl_cap)) && awdl_cap != 0) {
+				bits[4] |= 0x01;
+			}
+		}
 		return give(request, bits, sizeof(bits));
 	}
 	case 14: {                              /* PHY modes: APPLE80211_MODE_11A 2, 11B 4, 11G 8, 11N 16 */

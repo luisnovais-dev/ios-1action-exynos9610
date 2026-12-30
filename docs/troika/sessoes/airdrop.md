@@ -8,14 +8,12 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-30)
 
-**Estado em 2026-12-30 03:00:** Wi-Fi (v29) e Bluetooth (bt7) validados no boot; o bridge SCSC ganhou os ganchos LE
-do AirDrop (bt8–bt11). A UI do AirDrop já foi aberta no aparelho (Ajustes → General → AirDrop), mas o modo "Todos"
-ainda não foi ativado: o teste de UI esbarrou no auto-lock de 30 s. A bt11 testou os hooks (`bt_airdrop=2`) no boot,
-porém sem AirDrop ligado; a bt12 (diagnóstico) registra os comandos HCI de advertising/scan do host para saber se o
-iOS 16.5 usa o caminho legado (`0x2005`–`0x200a`) ou o estendido (`0x2035`–`0x2039`) quando "Everyone for 10 Minutes"
-for realmente selecionado. A bt13 (local, ainda não testada) junta o kernel da bt12 a um ramdisk novo
-(`root-wifi-bt4.apfs`: `root-wifi-v14` + Bluetooth da bt3 + job `com.apple.wifip2pd`), porque o `wifid` pedia
-`com.apple.wifip2pd` e o job estava fora do ramdisk. O estudo de viabilidade do AWDL está abaixo; nada de AWDL foi
+**Estado em 2026-12-30 04:03:** Wi-Fi (v29) e Bluetooth (bt7) validados no boot; o bridge SCSC ganhou os ganchos LE
+do AirDrop (bt8–bt11). A UI do AirDrop foi aberta no aparelho e o modo **"Everyone for 10 Minutes" foi selecionado**
+na bt13 (03:59–04:01), mas ainda não há advertising LE observado e o `wifip2pd` (agora presente no ramdisk) sai com
+`exit(1)` ~0,1 s após o spawn (o `launchd` o reexecuta a cada 10 s). A bt13 usou um kernel antigo sem o rastreio novo;
+o kernel foi recompilado às 04:02 e a bt14 (local, ainda não testada) junta o rastreio `HCI air` a um ramdisk com o
+`wifip2pd` verboso (`OS_ACTIVITY_DT_MODE`). O estudo de viabilidade do AWDL está abaixo; nada de AWDL foi
 implementado nem testado.
 
 ## Ganchos encontrados (2026-12-29, leitura; nada testado)
@@ -117,11 +115,13 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   após 30 s sem toque, então **"Todos" não foi ativado**. O log da bt11 (`bt_airdrop=2`) mostrou apenas o `sharingd`
   abrindo sessões de scan LE (`com.apple.sharingd-central-92-39/40`, UUID `9AA4730F-B25C-4CC3-B821-C931559FC196`) com os
   comandos legados `0x200b`/`0x200c`, um `0x2005` e tráfego vendor; **não houve `0x2035`–`0x2039`, `0x2041`/`0x2042` nem
-  `0xfe29`**. Logo, a tradução de advertising estendida ainda não foi exercitada por um AirDrop ativo. A bt12
-  (`xnu-troika-wifi-bt12.img`, SHA-256 `2c92d9a0…`, `bt_airdrop=2`) acrescenta `scsc-bt: HCI air <op> len …` para os
-  primeiros 400 comandos do host nas faixas `0x2005`–`0x200a`, `0x2035`–`0x2042` e `0xfe29`, com dump dos dados em
-  `0x2008`/`0x2037` (o trace genérico `iOS TX` para em 700 comandos). O roteiro automático agora toca "Everyone" logo
-  após abrir a tela, antes do auto-lock. A imagem é local e ainda não foi testada no aparelho.
+  `0xfe29`**. Logo, a tradução de advertising estendida ainda não foi exercitada por um AirDrop ativo. O código
+  acrescentado na bt12 registra `scsc-bt: HCI air <op> len …` para os primeiros 400 comandos do host nas faixas
+  `0x2005`–`0x200a`, `0x2035`–`0x2042` e `0xfe29`, com dump dos dados em `0x2008`/`0x2037` (o trace genérico `iOS TX`
+  para em 700 comandos). **Atenção:** a imagem bt12 (`2c92d9a0…`) e a bt13 foram montadas com o `hakios-kernel` antigo
+  (01:56, sem recompilar depois do patch), então esse rastreio não estava nelas; o kernel foi recompilado às 04:02
+  (confirmado por `strings hakios-kernel | grep 'HCI air'`) e só entrou na bt14. O roteiro automático agora toca
+  "Everyone" logo após abrir a tela, antes do auto-lock.
 - **`com.apple.wifip2pd` faltando no ramdisk (2026-12-30):** no log da bt11 o `wifid` pede `com.apple.wifip2pd` ao
   `launchd` e recebe `failed lookup ... No such process` dez vezes. O system image tem `/usr/libexec/wifip2pd` e o
   plist stock, mas o `/LaunchDaemons` do ramdisk não tem `com.apple.wifip2pd.plist`: o `mkjobs.py` filtra os jobs
@@ -131,7 +131,38 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   `bluetoothd`, `libhakios.bluetool.dylib`, `etc/bluetool/*`, `fw/btmac.info` e a linha do `BlueTool` no
   `etc/inject.conf`), mais o plist de `com.apple.wifip2pd` gerado pelo `mkjobs.py`. Validei por extração que o ramdisk
   final confere com a árvore mesclada (sem arquivos a mais ou a menos). A imagem local `xnu-troika-wifi-bt13.img`
-  (SHA-256 `0f0d7d70…`, kernel da bt12 + `bt_airdrop=2` + esse ramdisk) foi compilada e ainda não testada no aparelho.
+  (SHA-256 `0f0d7d70…`, `bt_airdrop=2` + esse ramdisk) foi testada em 2026-12-30 03:59–04:01 (abaixo). O kernel dessa
+  imagem ainda era o antigo; depois de recompilá-lo, a bt14 (`xnu-troika-wifi-bt14.img`, SHA-256 `d8554ccd…`, ramdisk
+  `root-wifi-bt5.apfs` idêntico ao bt4 com `OS_ACTIVITY_DT_MODE=YES`/`OS_ACTIVITY_ENABLE_DYNAMIC=1` no `wifip2pd`) foi
+  compilada mas ainda não testada: o aparelho foi retomado por modem/fairplay logo após a bt13.
+- **Teste bt13 — "Everyone for 10 Minutes" ativado (2026-12-30 03:59–04:01):** a bt13 subiu, a UI abriu Ajustes →
+  General → AirDrop e o toque em Everyone marcou **"Everyone for 10 Minutes"** (capturas privadas; a seleção persistiu
+  após 15 s). O `wifip2pd` deixou de ser `failed lookup`: o `launchd` o spawnou (`Successfully spawned wifip2pd[...]
+  because ipc (mach)`), **mas ele saiu com `exit(1)` ~0,1 s depois** e o `launchd` o reexecuta a cada 10 s (5 spawns,
+  4 exits(1) na janela). Sem `OS_ACTIVITY_DT_MODE` o `wifip2pd` não deixou o motivo no console. O `sharingd` abriu/
+  manteve o scan LE (`com.apple.sharingd-central-82-38`, UUID `9AA4730F-…`; comandos `0x200b`/`0x200c`) mas **não houve
+  `CBMsgIdStartAdvertising`, `0x2037`/`0x2039`, `legacy adv` nem outro advertising no log**; os únicos
+  `StopAdvertising` foram de `bluetoothd-peripheral-177-13/14` antes do toque. Como o kernel da bt13 era o antigo, o
+  rastreio `HCI air` não estava ativo; a bt14 (kernel recompilado + `wifip2pd` verboso) é o próximo teste. O
+  `wifianalyticsd` apareceu como `failed lookup` 3 vezes (não deve impedir o LE, mas fica anotado). Como reserva, a bt15 (`xnu-troika-wifi-bt15.img`, SHA-256
+  `5f07e5b9…`) é a bt14 com `OS_ACTIVITY_DT_MODE`/`OS_ACTIVITY_ENABLE_DYNAMIC` também no `sharingd`; local, ainda
+  não testada. Trecho anonimizado em
+  [../logs/2026-12-30-bluetooth-bt13-ios.log](../logs/2026-12-30-bluetooth-bt13-ios.log).
+
+- **Advertising legado no controller (bt13):** no boot o `bluetoothd` registra `BT chip support for BT Spec
+  advertisingsets : disabled`, `support for BT 5.0 advertising sets is disabled` e `Extended Advertising is disabled`;
+  a pilha diz `Stack supports 4 advertising instances` e sobe duas instâncias legadas (`ADV Instance:0`
+  connectable, `ADV Instance:1` non-connectable) com `background advertising sessions:AppleMFG:0 Extended:0`.
+  Depois de ativar "Everyone" (04:00:57), não houve novas linhas `Server.LE.Advertise` nem `AppleMFG` > 0; os únicos
+  `StopAdvertising` foram de `bluetoothd-peripheral-177-13/14` antes do toque. Ou seja, o AirDrop LE, quando vier, deve
+  sair pelo caminho legado (`0x2006`/`0x2008`/`0x200a`) e não pelo estendido (`0x2037`/`0x2039`); o `bt_airdrop=2`
+  continua como seguro.
+- **Prontidão do AirDrop em `sharingd`:** strings do binário mostram `AirDrop not ready: wifi=%d, bluetooth=%d,
+  hotspot=%d, carplay=%d, receivingEnabled=%d`, e os estados `AirDrop Advertising`, `AirDrop Available`,
+  `AirDrop Receiving`, `AirDrop discoverable mode changed` (além de recusas por entitlement, como `%@ is not entitled
+  to do AirDrop discovery`). Isso é consistente com a bt13: mesmo com "Everyone for 10 Minutes" marcado na UI, o
+  advertising pode não começar enquanto a parte `wifi` (AWDL/`wifip2pd`) não estiver pronta; a bt15 (sharingd verboso)
+  deve dizer qual componente está em 0.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
@@ -173,6 +204,15 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   responder a esses pedidos e sustentar a interface `awdl0` (AirLink). O plist stock fica em
   `/System/Library/LaunchDaemons/com.apple.wifip2pd.plist` no system image; o `mkjobs.py` o deixava de fora porque
   `wifi` está no `DENY` (opt-in `WIFIP2PD=1` no `build.sh`).
+- **O que falta no kernel para o `wifip2pd`:** o binário importa `Apple80211Open`, `Apple80211BindToInterfaceWithService`,
+  `Apple80211RawGet/Set`, `Apple80211RawP2PEventMonitoringInit` e `IOServiceOpen`. No troika, `hakios.wlan.cpp` publica
+  o controlador `IO80211Controller` e o `en0` com `IO80211InterfaceRole = "Infrastructure"`, mas o
+  `HakiosWLAN::newUserClient` devolve `kIOReturnUnsupported`; não há serviço `AirLink` nem user client do anel de
+  eventos. Em `hakios.apple80211.c`, `VIRTUAL_IF_CREATE`/`VIRTUAL_IF_DELETE` (94/95) só aparecem na tabela de nomes e
+  caem em `EOPNOTSUPP`. O hyper resolve isso com `drivers/iokit/BoardAWDL.cpp` (serviço `AirLink`, selectors 0–7 e
+  anel de 64 KiB) e `drivers/board/awdl_apple80211.c`; é o próximo grande bloco para o AWDL. Para diagnosticar, o boot arg `awdl_cap=1` (opt-in, padrão desligado)
+  liga o bit 32 no `CARD_CAPABILITIES`; a bt16 (`xnu-troika-wifi-bt16.img`, SHA-256 `a192ab93…`, root
+  `root-wifi-bt5.apfs`, mesmos args da bt14 + `awdl_cap=1`) é local e ainda não testada.
 - **Experimentos mínimos (quando Wi-Fi/Bluetooth estiverem validados):** (a) emitir `MLME_REGISTER_ACTION_FRAME_REQ`
   (vendor-specific) e `MLME_SEND_FRAME_REQ` de um action AWDL no canal 44 e ver `CFM`, `FRAME_TRANSMISSION_IND` e se um
   monitor/segundo aparelho recebe; (b) testar VIF monitor em 5220 MHz e se entrega action/data frames, RSSI e algum
@@ -187,18 +227,19 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
    AirDrop.
 2. **Provas mínimas no MX140:** testar action TX/RX, monitor VIF, data frames AWDL e coexistência (seção acima); se o
    firmware recusar ou não houver TSF, registrar o "não dá" com evidência.
-3. **`wifid`/`wifip2pd`:** a bt13 já leva o job `com.apple.wifip2pd` no ramdisk; ver se o `wifip2pd` sobe, o que
-   registra no console (esperado: reclamar de `awdl0`/AirLink ou encontrar o `en0`) e se o `wifid` para de receber
-   "No such process". Entender o que falta para o `wifip2pd` abrir o user client da `awdl0` (interface com
-   `IO80211InterfaceRole = "AirLink"`, `CARD_CAPABILITIES` bit 32); testar `sharingd` e o bloqueio do Wallet
-   (`inject_wifid.c`) num volume sem rede salva.
-4. **Bluetooth LE / AirDrop:** selecionar **Everyone for 10 Minutes** na UI sem deixar o aparelho bloquear e, com a
-   bt13 (ou a bt12), ver no log `HCI air` se o `bluetoothd`/`sharingd` usa advertising legado (`0x2005`–`0x200a`) ou estendido
-   (`0x2035`–`0x2039`), qual endereço (público/aleatório) e quais dados (31 bytes) são anunciados. Se usar estendido,
-   validar a tradução legada e o encadeamento `0x2006`/`0x2008`/`0x200a` no MX140; se usar legado, confirmar que o
-   advertising do AirDrop aparece sem tradução e testar a descoberta com outro aparelho Apple. O scan do `sharingd` já
-   usa `0x200b`/`0x200c` (legado); revisar o descarte de eventos `0xff` e o `0xfe29` só se aparecerem no log. Anotar
-   o resultado (funciona/não funciona) na sessão.
+3. **`wifid`/`wifip2pd`:** a bt13 resolveu o `failed lookup` e o `wifip2pd` passou a ser spawnado, mas sai com
+   `exit(1)`; a bt14 traz o `wifip2pd` com `OS_ACTIVITY_DT_MODE=YES` para ler o motivo no console. Entender o que falta
+   para o `wifip2pd` abrir o user client da `awdl0` (interface com `IO80211InterfaceRole = "AirLink"`,
+   `CARD_CAPABILITIES` bit 32) e se ele precisa de outros jobs (`wifianalyticsd`/`wifivelocityd`); testar `sharingd` e o
+   bloqueio do Wallet (`inject_wifid.c`) num volume sem rede salva.
+4. **Bluetooth LE / AirDrop:** com **Everyone for 10 Minutes** já ativado (bt13) e sem advertising observado, rodar a
+   bt16 (que acrescenta `awdl_cap=1`) e, se preciso, a bt14 de referência; ler o `HCI air` e o log do `wifip2pd`: confirmar se o `sharingd` só pede advertising
+   depois de o `wifip2pd`/AWDL subir. Se aparecer advertising legado (`0x2005`–`0x200a`) ou estendido
+   (`0x2035`–`0x2039`), analisar endereço (público/aleatório) e dados (31 bytes); validar a tradução legada e o
+   encadeamento `0x2006`/`0x2008`/`0x200a` no MX140, ou confirmar que o caminho legado já anuncia sem tradução, e
+   testar a descoberta com outro aparelho Apple. O scan do `sharingd` já usa `0x200b`/`0x200c` (legado); revisar o
+   descarte de eventos `0xff` e o `0xfe29` só se aparecerem no log. Anotar o resultado (funciona/não funciona) na
+   sessão.
 5. Só depois integrar os ganchos de AWDL/LE ao kernel e testar com dois iPhones/Mac; o objetivo é o modo "Todos",
    sem conta, certificado ou identidade Apple.
 
