@@ -109,3 +109,38 @@ commit `a766b8b`, compilada no macOS. Log filtrado: [2026-12-29-gl-tela-usb.log]
 - **Calor:** a 75,0 °C o teto caiu para 949 MHz e depois voltou a 1053 MHz (linha a 48,0 C). Isso mostra o limite de
   75 °C e a volta do clock, antes não vistos.
 - **Não se sabe:** ES1 (lido pelo processador) visto em separado; apps instalados por IPA; uso longo.
+
+## GPU Check com Metal fix7 e correção do dealloc, 2026-12-29: 84 testes
+
+Imagem local `xnu-troika-glmetal3.img` (SHA-256 `77b1cf10…`), `fastboot boot`: kernel `fix7` (`ccba01ad…`),
+`metal=2 applog=1`, `libhakios.gl.dylib` reconstruída com a correção do dealloc (SHA-256 `964cba07…`), SystemCheck em
+`etc/inject.conf` e job de teste que apaga o `gpucheck.log` no boot. Log filtrado:
+[2026-12-29-systemcheck-gpu-metal-usb.log](logs/2026-12-29-systemcheck-gpu-metal-usb.log). Detalhes da classificação
+dos testes em [SYSTEMCHECK.md](SYSTEMCHECK.md).
+
+**Antes da correção** (imagem `glmetal2`, SHA-256 `b3cd6046…`, `libhakios.gl.dylib` `39262f0e…`): com 0 marcadores,
+75 testes rodaram (58 PASS, 7 FAIL, 10 SKIP) e o app caiu depois de `coreimage.eagl` com
+`systemcheck: crash: signal 11 at pc libOSMesa.8.dylib+0x7cc8a0`, frames terminando em
+`libOSMesa.8.dylib+0xb6a0 libhakios.gl.dylib+0x5de7c libhakios.gl.dylib+0x9c94`. O `atos` deu
+`hakios_gl_make_current` (+52) chamado de `my_dealloc` (+172): o CoreImage libera um `EAGLContext` interno sem drawable
+numa thread do libdispatch e o `dealloc` chamava `OSMesaMakeCurrent`. A correção em `core/userland/src/eagl.c` só
+reativa o contexto e solta drawables quando o contexto tem drawable (`renderbuffer != 0`), e não chama
+`OSMesaMakeCurrent(NULL)` no `dealloc`; `hakios_gl_destroy` continua sem `OSMesaDestroyContext`. Validado no aparelho.
+
+**Resultado final:** **60 PASS, 11 FAIL, 10 SKIP, 3 CRASHED** em 84 testes, em três execuções (o app caiu em
+`scenekit.gles2` e `scenekit.gles2.snapshot`; o System Check marca o teste e retoma do seguinte).
+
+- **Mudou com Metal (`metal=2`):** `metal.device` e `metal.compute` passaram (Mali-G72); `coreimage.eagl` passou;
+  `coreimage.software` e `coreimage.default` falharam preto `(0,0,0,255)` (sem Metal os dois passavam).
+- **Falharam (11):** `ctx.sharegroup` (`GL_INVALID_OPERATION` no segundo contexto), `es1.fbo.d24s8`
+  (`GL_INVALID_OPERATION`), os 5 `glkit.*`, `coreimage.software`, `coreimage.default`, `spritekit.view`
+  (`11 update: calls in 1.0 s`) e `spritekit.texture` (`the sprite's texture (0,0,0,0)`). Na imagem 13
+  `spritekit.view` e `spritekit.texture` apareciam como CRASHED; aqui rodaram e falharam.
+- **Crasharam (3):** `scenekit.gles2` e `scenekit.gles2.snapshot` com SIGSEGV em `SceneKit+0x114204` (sem frames de
+  `libhakios.gl`/`libOSMesa` no stack); `scenekit.default` (Metal) com `NSInvalidArgumentException` por
+  `-[NBCommandBuffer presentDrawable:afterMinimumDuration:]` ausente no frontend, seguido de SIGABRT.
+- **Pulados (10, tentativa falhou):** `es1.fbo.d16`, `es1.depth`, `es1.blend`, `es2.screen.msaa` (falta
+  `GL_APPLE_framebuffer_multisample`), PVRTC (4) e DXT (2).
+- **A observar:** um Run again na imagem 2 (sem boot limpo, depois de dois ciclos) terminou com todos os serviços do
+  sistema encerrando juntos durante `es3.screen.invalidate`, sem `done` nem stack; não se repetiu nos boots limpos e a
+  causa não foi confirmada.
