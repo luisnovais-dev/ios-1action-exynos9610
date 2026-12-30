@@ -1235,3 +1235,56 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   reescreve `X-Mme-Device-Id`, `X-Apple-I-MD-LU`, `X-MMe-Client-Info`, `X-Apple-I-SRL-NO`, `User-Agent: akd/1.0` e
   `X-Apple-Client-App-Name: akd` para a identidade do provisionamento, e loga host/path + sufixo do device id antigo.
   O dylib compila e a `fairplay-19` está no aparelho com captura de 5 min (~02:04:35) para a nova tentativa.
+
+### fairplay-19 (2026-12-30 02:01): `fetchAuthMode` alinhado ainda responde `MID is invalid`; a identidade é sobrescrita pelos `ak_add*`
+
+- A tentativa na `fairplay-19` (`fa2972fc…`) **chegou ao GSA com o alinhamento aplicado**: o request `gsa.apple.com/grandslam/
+  GsService2/fetchAuthMode` teve `X-Mme-Device-Id`/`X-Apple-I-MD-LU`/`X-MMe-Client-Info`/`X-Apple-I-SRL-NO` reescritos para a
+  identidade do provisionamento (log `auth request gsa.apple.com/grandslam/GsService2/fetchAuthMode: aligned device identity
+  (was ...dd9e)`), o `akd` provisionou (`routing info 67437824`) e respondeu `anisetteDataForURLRequest:completion:`.
+  34 s depois a App Store recebeu de novo `Failed to convert a raw password into a PET. error = AKAuthenticationError -7018
+  "MID is invalid."` com `ec = "-80009"; em = "MID is invalid."; hsc = 200`; o cliente refez o `fetchAuthMode` 17 ms depois.
+- **Conclusão**: alinhar apenas dentro de `anisetteDataForURLRequest:` não basta — o AuthKit continua escrevendo os headers de
+  identidade do iPhone **depois** (os helpers `NSMutableURLRequest (AuthKit)` `ak_addAnisetteHeaders`, `ak_addClientInfoHeader`,
+  `ak_addDeviceUDIDHeader`, `ak_addProvisioningUDIDHeader`, `ak_addLocalUserUUIDHashHeader`, ...). O OneiOS documenta o mesmo
+  quadro (`OneiOSGsaIdentity.mm`: "akd adds the password but describes this iPhone, so the server gets two machines in one
+  request and may refuse it") e resolve ganchando os métodos `ak_add*` e alinhando depois de cada um; o AppleAuthStore faz o
+  mesmo em `rw_apply_gsa_identity_to_mreq` (inclusive `X-Apple-I-Provisioning-Device-Id`).
+- **Correção (`inject_anisette.mm`)**: `signin_host()` restringe o alinhamento a `gsa.apple.com`, `gsas.apple.com` e
+  `idmsa.apple.com`; `align_auth_request(request, hook)` passa a incluir `X-Apple-I-Provisioning-Device-Id`; foram ganchoados
+  os setters `setValue:forHTTPHeaderField:` e `setAllHTTPHeaderFields:` (substituindo só os campos de identidade nesses hosts)
+  e os `ak_add*` do AuthKit (`ak_addAnisetteHeaders`, `ak_addClientInfoHeader`, `ak_addDeviceUDIDHeader`,
+  `ak_addProvisioningUDIDHeader`, `ak_addDeviceSerialNumberHeader`, `ak_addLocalUserUUIDHashHeader`;
+  `ak_addAttestationDataHeaders` não existe no AuthKit 16.5). Os valores `X-Apple-I-MD`/`-MD-M`/`-MD-RINFO` continuam vindo dos
+  hooks de anisette (`AKAnisetteData`); os setters não chamam `headers()` para não travar na provisão.
+- **fairplay-20** (`b991bbea…`): dylib compilado, hooks instalados em `accountsd`/`amsaccountsd`/`appstored`/`akd`/`Preferences`.
+  No boot (02:13) o tap automático do `rc.jobs` abriu **Preferences** em vez da App Store (o layout da home mudou) e outra
+  sessão enviou `return` às ~02:15, então **não houve tentativa de login** nessa rodada; log em
+  `troika/fp-20261230-0213/serial-raw.log`. Próximo boot (`fairplay-21`): abrir a App Store por URL com
+  `battery_test open itms-apps://itunes.apple.com/` (tem o entitlement `com.apple.springboard.opensensitiveurl`) em vez do tap.
+
+### fairplay-22 (2026-12-30 02:26): o login passou do `MID is invalid`; SRP (`AIASSession`) alinhado; GSA responde `ec=-80044`
+
+- Boot 02:26:44 (`537d389e…`). Para abrir a App Store sem depender do tap cego (que na 20 caiu em Preferences), o `rc.jobs`
+  passou a usar `rwtouch wait 45 notify com.hakios.unlock` (destrava via `SBLockScreenManager`, `hakios: unlock: asked,
+  answer 1`) e `battery_test open itms-apps://itunes.apple.com/` (`it does`); a App Store subiu às 02:27:29 (pid 179) com os
+  três dylibs (anisette/store/mescal) e o catálogo carregou (32 assinaturas Mescal, 0 `verificationFailure`).
+- Todos os hooks instalaram no `akd`, inclusive `[AIASSession requestWithURL:data:clientInfo:...]`. Os `ak_add*` alinharam
+  `GsService2/lookup/v2`, `GsService2/fetchAuthMode` (`was ...F22B`), `MidService/startMachineProvisioning` e
+  `MidService/finishMachineProvisioning`: `X-MMe-Client-Info`, `X-Mme-Device-Id`, `X-Apple-I-SRL-NO` e
+  `X-Apple-I-MD-LU` reescritos para a identidade do provisionamento.
+- **Tentativa do usuário (02:29:54–02:30:28)**: o `fetchAuthMode` **passou** (não houve mais `MID is invalid`), o fluxo
+  seguiu para `MidService/startMachineProvisioning` (02:29:55) → `finishMachineProvisioning` (02:29:57) → e o SRP:
+  `AIASSession: aligned GSA SRP request gsa.apple.com/grandslam/GsService2 (cpd=1)` às 02:30:27.95 (headers + `cpd` com
+  MD/MD-M/RINFO/LU/Device-Id/Client-Info já da identidade do provisionamento). 0,9 s depois a App Store mostrou
+  `Failed to convert a raw password into a PET. error = AKAuthenticationError -7018 "This action cannot be completed at this
+  time."` com `Status: ec = "-80044"; em = "This action cannot be completed at this time."; hsc = 500`; o usuário viu
+  \"this action cannot be completed at this time verification failed\". Uma segunda tentativa (02:30:28–02:31:05) repetiu
+  o mesmo fluxo e o mesmo `AIASSession` alinhado.
+- **Leitura**: o `ec=-80009` (MID inválido) foi resolvido pelo alinhamento dos headers nos `ak_add*` + SRP; agora o GSA
+  recusa o SRP com `ec=-80044` (HTTP 500). Houve ~30 s entre `finishMachineProvisioning` e o SRP nas duas tentativas (rede
+  lenta ou timeout do MidService; o dylib não loga essas respostas). A `fairplay-23` (`3021fb47…`) instrumenta o
+  `AIASSession` — operação `o`, chaves de `data`/`cpd`/headers, `URLRequest` final e `Status` da resposta via
+  `URLSession:dataTask:didReceiveData:`/`URLSession:task:didCompleteWithError:` — para ver exatamente o que sai no SRP e de
+  qual passo vem o `-80044`; o aparelho foi liberado para a `wifi-bt` depois da rodada (log em
+  `troika/fp-20261230-0226/serial-raw.log`).
