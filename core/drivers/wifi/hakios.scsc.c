@@ -3323,6 +3323,10 @@ bt_adv_probe(vm_offset_t protocol, vm_offset_t mbox)
 	static const uint8_t data[] = {0x37, 0x20, 5, 0, 3, 0, 1, 0x41};
 	static const uint8_t adv_on[] = {0x39, 0x20, 6, 1, 1, 0, 0, 0, 0};
 	static const uint8_t adv_off[] = {0x39, 0x20, 2, 0, 0};
+	static const uint8_t leg_rand[] = {0x05, 0x20, 6, 0xc0, 0, 0, 0, 0, 1};
+	static const uint8_t leg_params[] = {0x06, 0x20, 15, 0x20, 0x00, 0x40, 0x00, 0x03, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0x07, 0x00};
+	static const uint8_t leg_data[35] = {0x08, 0x20, 32, 1, 0x41};
+	static const uint8_t leg_on[] = {0x0a, 0x20, 1, 1}, leg_off[] = {0x0a, 0x20, 1, 0};
 
 	say("scsc-bt: adv probe: extended scan/adv HCI\n");
 	(void)bt_hci_command(protocol, mbox, clear, sizeof(clear), NULL);
@@ -3336,6 +3340,12 @@ bt_adv_probe(vm_offset_t protocol, vm_offset_t mbox)
 	(void)bt_hci_command(protocol, mbox, adv_on, sizeof(adv_on), NULL);
 	(void)bt_hci_command(protocol, mbox, adv_off, sizeof(adv_off), NULL);
 	(void)bt_hci_command(protocol, mbox, clear, sizeof(clear), NULL);
+	say("scsc-bt: adv probe: legacy advertising HCI\n");
+	(void)bt_hci_command(protocol, mbox, leg_rand, sizeof(leg_rand), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_params, sizeof(leg_params), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_data, sizeof(leg_data), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_on, sizeof(leg_on), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_off, sizeof(leg_off), NULL);
 	say("scsc-bt: adv probe: done\n");
 }
 

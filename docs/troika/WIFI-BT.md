@@ -864,6 +864,21 @@ na v9 (`fw/mac.info`). Ganchos de AirDrop e Bluetooth: [airdrop.md](sessoes/aird
   `0x2036`/`0x2037`/`0x2039` não cria nem anuncia o set. O `0x200b`/`0x200c` legado funciona; para o AirDrop LE,
   testar o scan legado (`bt_airdrop=2`) e estudar tradução para advertising legado.
 
+### Bluetooth: `bt10` e `bt11` (probe de advertising legado e scan legado; 2026-12-30)
+
+- **`bt10` — probe de advertising legado (testado em 2026-12-30 01:51:51):** o `bt_adv_probe=1` também envia
+  `0x2005` (Set Random Address), `0x2006` (Set Advertising Parameters), `0x2008` (Set Advertising Data) e `0x200a`
+  on/off (Advertising Enable). No MX140 **todos deram status 0**; o bloco extended (`0x203d`/`0x2041`/`0x2042`/`0x2036`/
+  `0x2037`/`0x2039`) continuou `0x0c`. Imagem `xnu-troika-wifi-bt10.img` (SHA-256 `6aea5d13…`), cmdline da bt7 +
+  `scsc=8 wifi=1 bt_airdrop=1 bt_adv_probe=1`. Log em
+  [logs/2026-12-30-bluetooth-bt10-ios.log](logs/2026-12-30-bluetooth-bt10-ios.log).
+- **Conclusão:** o MX140 aceita **scan LE legado** (`0x200b`/`0x200c`, já visto na bt7/bt8) e **advertising legado**
+  (`0x2005`/`0x2006`/`0x2008`/`0x200a`), não extended. Para o LE do AirDrop, o caminho é escutar com `bt_airdrop=2`
+  (`0xfe29` → `0x200c`) e traduzir `0x2037`/`0x2039` para advertising legado (`0x2006`/`0x2008`/`0x200a`) em vez de
+  sintetizar `0x2036`/`0x2035`.
+- **`bt11` (só compila):** imagem `xnu-troika-wifi-bt11.img` (SHA-256 `101b8a00…`), cmdline da bt7 +
+  `scsc=8 wifi=1 bt_airdrop=2`, para testar a escuta legada quando o AirDrop for ligado na UI.
+
 ## Teste da bt7 no aparelho (2026-12-30)
 
 Imagem `xnu-troika-wifi-bt7.img` (SHA-256 `5c46e0b2…`), root `root-wifi-v8-bt3.apfs`, boot-args `scsc=8 wifi=1` com os

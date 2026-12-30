@@ -97,6 +97,12 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   não aceitou extended advertising/scan por esses comandos. O `0x200b`/`0x200c` legado funciona; próximos passos para o
   LE são testar o scan legado (`bt_airdrop=2`) e estudar a tradução de `0x2037`/`0x2039` para advertising legado. Log em
   [../logs/2026-12-30-bluetooth-bt9-ios.log](../logs/2026-12-30-bluetooth-bt9-ios.log).
+- **Probe bt10 (advertising legado, 2026-12-30 01:51:51):** `0x2005` (Set Random Address), `0x2006` (Set Advertising
+  Parameters), `0x2008` (Set Advertising Data) e `0x200a` on/off deram **status 0** no MX140; extended continuou `0x0c`.
+  Log em [../logs/2026-12-30-bluetooth-bt10-ios.log](../logs/2026-12-30-bluetooth-bt10-ios.log). **Caminho legado:**
+  `bt_airdrop=2` para escuta (`0xfe29` → `0x200c`) e traduzir `0x2037`/`0x2039` para `0x2006`/`0x2008`/`0x200a` em vez
+  de sintetizar `0x2036`/`0x2035`. Imagem `xnu-troika-wifi-bt11.img` (SHA-256 `101b8a00…`, só compila) já leva
+  `bt_airdrop=2` para o primeiro teste de UI.
 
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
