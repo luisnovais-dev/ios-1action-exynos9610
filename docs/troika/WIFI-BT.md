@@ -4,8 +4,9 @@ Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610
 `core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
 iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
 O Bluetooth respondeu e ouviu anúncios BLE ([sexto teste](#sexto-teste-scsc7-e-scsc8-bluetooth)).
-No iOS, conectou a uma rede WPA2 e o Safari abriu uma página ([sétimo teste](#sétimo-teste-scsc6-no-ios)).
-Bluetooth dentro do iOS não foi testado.
+No iOS, conectou em WPA2 a 2,4 e 5 GHz e navegou (ping, DNS, HTTP; [décimo primeiro teste](#décimo-primeiro-teste-v24-no-aparelho-2026-12-29)).
+O Bluetooth dentro do iOS foi testado nas bt1/bt2 (H4, `BlueTool` e `bluetoothd` como `mobile`); a bt4, que responde
+localmente o `0x2007` e os vendor commands OGF `0x3f` (pista do `ios-hyper`), só compila e aguarda o aparelho.
 
 ## O que difere do A50
 
