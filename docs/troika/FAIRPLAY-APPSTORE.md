@@ -1154,9 +1154,12 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   → `200` com `{"ok":true,"bytes":212,...}`** (KBSYNC 212 B; dsid/hardware sintéticos). `sapd.log`: `SAP setup: done`,
   `sign(16 bytes) -> 501 bytes`. A App Store, porém, não chegou à frente nessa rodada (o processo restaurou no boot, mas o
   toque não o trouxe; `hits` ficou 0 até o sign manual e não houve `hakios-mescal: AppStore`), então o efeito do `dt:1` no
-  401 ainda não foi medido. A **fairplay-11** (`894646c0…`) repete com `button home` + 2 taps e `sleep 130`; resultado entra
-  aqui.
+  401 ainda não foi medido. A **fairplay-11** (`894646c0…`, mesmo `dt:1`, `button home` + 2 taps) mostrou por que o toque
+  falhava: o `autolock=30` tranca a tela aos 30 s; `button home` + `tap` só acorda e fica na tela de bloqueio (contatos em
+  01:12:59 e 01:13:11; a App Store, já restaurada no boot em 01:11:56, não veio à frente e `hits` ficou 0). A **fairplay-12**
+  (`071454a0…`) faz `button home` + **swipe de desbloqueio** (`swipe 0.5 0.985 0.5 0.3 250`) antes do tap; o aparelho está
+  com a linha `troika-modem` e o boot fica para quando liberar.
 - **P3 continua parcial**: o signer SAP-200 existe, assina no host e no aparelho; o Anisette completo foi visto no aparelho
   (fairplay-5); KBSYNC 212 B gerado no aparelho (fairplay-10); falta (i) confirmar se o `dt:1` no UA destrava o token
-  service (401 → 200) e o catálogo (fairplay-11), (ii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC
+  service (401 → 200) e o catálogo (fairplay-12), (ii) o login em si (SRP/GrandSlam, 2FA, hooks de sign-in) e (iii) KBSYNC
   no fluxo real de compra. P0/P1/P4/P5/P6 sem mudança de estado.
