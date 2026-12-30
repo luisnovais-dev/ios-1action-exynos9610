@@ -41,3 +41,12 @@ aproveita-se o método, não endereços nem drivers. Ao copiar código, dar o cr
   traz o mesmo `struct __packed sipc_fmt_hdr`. São referências para decodificar o payload do primeiro quadro
   FMT que o CP mandou (`len=20, ch=0xF5`); os valores numéricos de `main_cmd`/`sub_cmd` do S337AP ainda não
   estão confirmados.
+- [manoedinata/libsamsung-ipc, branch `shannon-lte-data`](https://github.com/manoedinata/libsamsung-ipc/tree/shannon-lte-data)
+  (GPLv2, base do Replicant; commit `bba6a0d`): traz `struct ipc_fmt_header` de 7 bytes (`u16 length; u8 mseq;
+  u8 aseq; u8 group; u8 index; u8 type`) e os grupos SIPC4 usados no FMT (`PWR=0x01`, `CALL=0x02`, `SMS=0x04`,
+  `SEC=0x05`, `NET=0x08`, `SND=0x09`, `MISC=0x0A`, `SS=0x0C`, `GPRS=0x0D`, ...), com os layouts das mensagens
+  em `include/`. O commit descreve o modem Shannon LTE do Galaxy J4 (Exynos 7570): o perfil `herolte` sobe o
+  modem, registra voz/SMS e aceita o PDP antigo; para dados faltam `IPC_NET_SERVICE_DOMAIN_CONFIG` ("CS and
+  PS") e `IPC_GPRS_LTE_ATTACH_APN_INFO` (`0x0D14`). É o catálogo de comandos/estruturas para o RIL do AP.
+- [rebehzat/samsung-s310-cbd-replacement](https://github.com/rebehzat/samsung-s310-cbd-replacement): `cbd`
+  open-source para Shannon S310 (Galaxy J7); referência para o daemon de boot/`cbd` (ainda não analisado).

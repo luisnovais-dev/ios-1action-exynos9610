@@ -366,8 +366,9 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			plen = len - 12;
 			show = plen > 16 ? 16 : plen;
 			cp_hex(hex, p + 12, show);
-			say("cp: link: FMT RX #%u at %u: len %u ch %#x ch_seq %#x payload[%u] %s\n", nfmt, tl, len, p[8],
-			    p[9], plen, hex);
+			say("cp: link: FMT RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x payload[%u] %s\n",
+			    nfmt, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen, hex);
+			IOSleep(20);
 			nfmt++;
 			step = (len + 7) & ~7u;
 			tl = (tl + step) % fmt_sz;
@@ -393,8 +394,9 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			plen = len - 12;
 			show = plen > 16 ? 16 : plen;
 			cp_hex(hex, p + 12, show);
-			say("cp: link: RAW RX #%u at %u: len %u ch %#x ch_seq %#x payload[%u] %s\n", nraw, tl, len, p[8],
-			    p[9], plen, hex);
+			say("cp: link: RAW RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x payload[%u] %s\n",
+			    nraw, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen, hex);
+			IOSleep(20);
 			nraw++;
 			step = (len + 7) & ~7u;
 			tl = (tl + step) % raw_sz;
@@ -408,6 +410,22 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			    CP_RD(mbox, 0x80), CP_RD(mbox, 0x84), CP_RD(mbox, 0x88), CP_RD(mbox, 0x8c), map[4],
 			    map[5], map[8], map[9]);
 		IOSleep(10);
+	}
+	/* raw bytes of the beginning of each RX buffer, in 32-byte chunks (one line each) */
+	for (uint32_t base = 0; base < 0x100; base += 32) {
+		char hex[65];
+
+		cp_hex(hex, fmt_rx + base, 32);
+		say("cp: link: FMT raw +%#x: %s\n", base, hex);
+		IOSleep(30);
+	}
+	for (uint32_t base = 0; base < 0x60; base += 32) {
+		char hex[59];
+		uint32_t n = (0x60 - base) > 29 ? 29 : 0x60 - base;
+
+		cp_hex(hex, raw_rx + base, n);
+		say("cp: link: RAW raw +%#x: %s\n", base, hex);
+		IOSleep(30);
 	}
 	say("cp: link: watched 12 s; saw %u FMT frames, %u RAW frames; CP msg %#x state %#x INTSR0 %#x; final h/t fmt %#x/%#x raw %#x/%#x\n",
 	    nfmt, nraw, CP_RD(mbox, 0x84), CP_RD(mbox, 0x8c), CP_RD(mbox, 0x14), map[4], map[5], map[8], map[9]);

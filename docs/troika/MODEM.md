@@ -424,16 +424,28 @@ ch=0xf5` (240 bytes em `fmt_rx_buff`, tail 0 → 0xf0); estado do CP `0x22` (sta
 voltou ao fastboot. **Próximo:** capturar/decodificar os quadros do FMT e do RAW (payload do primeiro quadro
 ch 0xF5) e responder ao handshake do link (SIPC4/FMT), depois rede/dados.
 
-**Próxima sonda (compilada, imagem pronta, ainda não testada no aparelho):** o `cp_link_watch` agora percorre
-todas as filas FMT RX (`fmt_rx_buff`, 4 KiB) e RAW RX (`raw_rx_buff`, 2 MiB), imprime para cada quadro o
-cabeçalho EXYNOS (`len`, `ch`, `ch_seq`) e até 16 bytes do payload em hex, avança os `tail`s como o driver do
-vendor e registra a cada segundo `word1`/`word3` e `INTSR0`/`ISSR0-3`. O payload do primeiro quadro FMT
-(`len=20`, 8 bytes) deve começar com o `sipc_fmt_hdr` do SIPC4 (ver [REFERENCIAS.md](REFERENCIAS.md)); com os
-bytes em mão dá para identificar `main_cmd`/`sub_cmd`/`cmd_type`. Imagem `xnu-troika-pm11.img` (SHA-256
-`746370dbb15fdcc44b0cfc46873ce0abfccf3a4bb990eada6b2cc5069073ac75`). No firmware do CP
-(`modem_b.img`, strings de `hw_Shm_SIT.c`) aparecem `[Shm] Sent CMD_PHONE_START`, `[Shm] Received
-CMD_INIT_END: 0x%X`, `SHM_CMD_PHONE_START:0x%X`, `SHM_CMD_STATUS:0x%08X` e `IPC_RX > CH_ID ... RCM_TYPE ...
-RCM_ID ... RCM_LEN`.
+**Sonda `cp3f` (dump dos quadros, 2026-12-29):** imagem `xnu-troika-pm11.img` (SHA-256
+`746370dbb15fdcc44b0cfc46873ce0abfccf3a4bb990eada6b2cc5069073ac75`), log:
+[2026-12-29-cp3f-console.log](logs/2026-12-29-cp3f-console.log). Com o CP no link, a fila FMT RX recebeu
+**10 quadros de 24 bytes** (`fmt_rx_head`/`tail` 0 → `0xf0`), nos canais `0xf5` e `0xf6`, e a fila RAW RX
+recebeu **2 quadros** no canal `0x29` (41 = umts_rfs0): `len 48` e `len 36`. Os payloads FMT impressos (16
+primeiros bytes) foram: `ch f5`: `02 00 02 08 0c 00 00 00 00 00 00 00`, `02 00 18 00 09 00 00 00 00`;
+`ch f6`: `02 00 03 08 08 00 00 00`, `02 00 10 02 08 00 00 00`. Os quadros RAW: `04 00 00 00 1c 00 00 00
+04 00 00 00 12 00 00 00 ...` e `06 00 01 00 10 00 00 00 01 00 00 00 ...`. O `cp_link_watch` perdeu na
+serial os quadros pares (rajada de `say`), por isso a sonda seguinte (`cp3g`) imprime `seq`/`frag_cfg` de
+cada quadro, põe `IOSleep` entre as linhas e faz dump hex dos 0x100 primeiros bytes do FMT RX e 0x60 do RAW
+RX. Imagem pronta (compilada, **sem teste**): `xnu-troika-pm11.img` (SHA-256
+`7f74af66385e5e7b479aac96289ae458b967b0521387850771b2dac78bf2abfe`).
+
+**Hipótese sobre o payload FMT:** no `libsamsung-ipc` o header SIPC4 é `u16 length; u8 mseq; u8 aseq; u8
+group; u8 index; u8 type` (7 bytes) e os grupos são `NET=0x08`, `SND=0x09`, `CALL=0x02`, `SS=0x0C`,
+`GPRS=0x0D` (ver [REFERENCIAS.md](REFERENCIAS.md)). Os payloads acima não o satisfazem: `length=2` seria
+menor que o header. Mas, se lidos como `u16 tipo=0x0002; u16 comando; u16/u32 len; dados`, os bytes 2–3 dão
+`0x0802` (`NET/PLMN_SEL`), `0x0803` (`NET/SERVING_NETWORK`), `0x0210` (`CALL/0x10`) e `0x0018`; e o u32
+em +4 (12, 9, 8, 8, 9) é exatamente o tamanho do payload. O dump completo do `cp3g` deve dizer qual leitura
+está certa. No firmware do CP (`modem_b.img`, strings de `hw_Shm_SIT.c`) aparecem `[Shm] Sent
+CMD_PHONE_START`, `[Shm] Received CMD_INIT_END: 0x%X`, `SHM_CMD_PHONE_START:0x%X`, `SHM_CMD_STATUS:0x%08X`
+e `IPC_RX > CH_ID ... RCM_TYPE ... RCM_ID ... RCM_LEN`.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.
