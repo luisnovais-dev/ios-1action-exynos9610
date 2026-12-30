@@ -182,6 +182,15 @@ Três observações do mantenedor na mesma sessão (bt13/bt17full):
   `duplicate filter cleared`) e a logar o **subevent LE** (`LE subevent %#x`) — A/B na próxima rodada.
 - O **teste manual do Mac** não viu o troika no AirDrop — coerente com a sessão de AirDrop: nenhum comando de
   advertising foi emitido (ver [airdrop.md](airdrop.md)).
+- **Teste da bt18 (2026-12-30 15:49, automático):** o fix do filtro funcionou no bridge — `LE scan enable:
+  duplicate filter cleared` disparou **3×** (o iOS pede `02 01 01` mesmo), **331 relatórios LE (subevent 0x2)** foram
+  entregues ao `bluetoothd`, a página mandou **Inquiry (`0x401`) repetido** e iniciou **active scan (40/30 ms)** — o
+  pipeline de descoberta roda de ponta a ponta. **Mas a tela não mudou em 14 s** (diff 0 entre as capturas) e não
+  apareceu nenhum `0x0c13`/`0x0c14` (o `bluetoothd` nunca escreve o nome no controlador; `localname: iOS` continua o
+  default). Suspeitas restantes para a lista vazia: o `bluetoothd` acredita nos filtros PCF `BD_VSC` que respondemos
+  localmente (nunca chegam ao firmware), resolução de nome dos relatórios, ou a entrega à sessão da página (contador
+  `N advertisements delivered` da sessão da página não foi capturado antes do `return`). Imagem
+  `xnu-troika-wifi-bt18.img` (SHA-256 `1793aa73…`); log local `troika/bt/bt18bt-20261230-154904/` (privado).
 ## Próximos passos
 
 **bt7 testada no aparelho em 2026-12-30:** o init HCI completou (`Read Local Supported Commands: LE bits set`;
