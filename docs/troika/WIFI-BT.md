@@ -166,6 +166,8 @@ registram o `en0` e fazem uma varredura (2 e 4 redes).
 | `scsc=8` | firmware BT iniciado (`START_CFM`), busca BLE passiva com 250 anúncios, transporte H4 para o iOS publicado |
 
 O transporte do iOS só foi publicado: nenhum `bluetoothd` o usou. O endereço Bluetooth ainda é o de diagnóstico.
+A preparação offline de 2026-12-29 (adiante e em [sessoes/bluetooth.md](sessoes/bluetooth.md)) usa o endereço de
+fábrica e monta um ramdisk com `bluetoothd`/`BlueTool`; ainda não foi testada no aparelho.
 
 ## Sétimo teste: `scsc=6` no iOS
 
@@ -347,7 +349,7 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
 | `scsc=6` (en0, redes, WPA2) e Ajustes do iOS | passou |
-| `scsc=7`, `8` (Bluetooth) | passaram na `hello`; com `bluetoothd` precisa do iOS |
+| `scsc=7`, `8` (Bluetooth) | passaram na `hello`; imagem com `bluetoothd`/`BlueTool` e endereço de fábrica pronta offline, sem teste no aparelho |
 
 ## Pendências
 
@@ -358,9 +360,10 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Capturar o despejo final do msgbuf (com `return`) para ver as linhas `printf` de `apple80211` (`AUTH_TYPE`,
   `CURRENT_NETWORK`, `COUNTRY_CODE`, `RSSI_BOUNDS`, `NOISE`, evento 39); na v9 o `log` do loader não as trouxe.
 - Associação em 5 GHz: a varredura já achou redes em 5220/5520 MHz na v9; falta associar e navegar.
-- **Usar o Bluetooth pelo `bluetoothd`** precisa do iOS com os serviços de Bluetooth (`BT=1` no `build.sh`): não testado.
-- Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS; o de fábrica está em `androidboot.btmacaddr` e
-  ainda não é usado.
+- **Usar o Bluetooth pelo `bluetoothd`**: a imagem `xnu-troika-wifi-bt1.img` leva `bluetoothd`, `BlueTool`, os
+  scripts `D22AP.*`, `libhakios.bluetool.dylib` e `fw/btmac.info`; falta testar no aparelho (`scsc=8 wifi=1`).
+- Bluetooth usa um endereço de diagnóstico (`02:50:...`) no BHCS só quando não há `bt_mac`/`fw/btmac.info`; o de
+  fábrica (`androidboot.btmacaddr`) já é extraído e gravado no BHCS, mas o resultado no firmware ainda não foi testado.
 - Auto-join: visto funcionar sozinho na v9 com a rede salva do ramdisk; o gancho do `ios-hyper`
   (`components/wifi/inject_wifid.c`) para Wallet/`passd` e `AlreadyAssoc` fica como referência para um volume sem
   rede salva ou se o auto-join parar (ver [REFERENCIAS.md](REFERENCIAS.md)).
@@ -422,3 +425,17 @@ Ainda não feito ou não verificado: internet/DNS/TCP e IP/proxy dos Ajustes na 
 msgbuf, associação em 5 GHz, WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia, varredura em segundo plano/roaming
 e coexistência com Bluetooth. O endereço de fábrica no Wi-Fi foi visto na v9 (`fw/mac.info`). Ganchos de AirDrop e
 Bluetooth: [airdrop.md](sessoes/airdrop.md) e [bluetooth.md](sessoes/bluetooth.md).
+
+### Bluetooth no iOS, preparado offline (2026-12-29; nada testado no aparelho)
+
+- `tools/troika-scsc-fw.py --dtb` extrai `androidboot.btmacaddr` para `core/fw-bt/btmac.info` (local, ignorado
+  pelo git); `build.sh` copia para `fw/btmac.info`. `scsc_bt_mac_load()` lê `bt_mac` ou `fw/btmac.info`;
+  `scsc_bt_probe()` grava LAP/UAP/NAP no BHCS (layout de `include/scsc/api/bhcs.h` do kernel de referência),
+  publica esse endereço em `local-mac-address` e mantém o de fábrica se o `Read BD_ADDR` divergir.
+- Ramdisk local `root-wifi-v8-bt.apfs` (sobre `root-wifi-v8`): `com.apple.bluetoothd.plist` com
+  `BT_HCI_TRANSPORT=H4:POSIX:com.apple.uart.bluetooth,4000000` e stdio em `/dev/console` (plist gerado localmente
+  a partir do template do macOS, com os `MachServices`), `libhakios.bluetool.dylib`, scripts
+  `/etc/bluetool/D22AP.boot.script` e `D22AP.init.script`, linha em `/etc/inject.conf` e `/fw/btmac.info`.
+- Imagem local `xnu-troika-wifi-bt1.img` (SHA-256 `86cf8227…`), com esse root, o kernel novo e os boot-args da v20
+  trocando `scsc=6 wifi=1` por `scsc=8 wifi=1` (`scsc=8` também roda a estação Wi-Fi). Roteiro em
+  [sessoes/bluetooth.md](sessoes/bluetooth.md).
