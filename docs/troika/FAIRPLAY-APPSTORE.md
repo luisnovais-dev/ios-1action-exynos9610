@@ -1319,3 +1319,40 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   rodadas 24–27 (o usuário não estava no aparelho; a tela apagava ou a serial era retomada por `wifi-bt`/
   `troika-modem`). A `fairplay-27` (`3941f4a8…`) é a imagem pronta para a próxima janela: dylib com o diagnóstico do
   `AIASSession`, `strdump`, listing do rootfs, `autolock=600` e abertura da App Store por URL.
+
+### Descobrindo o lado do `akd` (fairplay-28..31, 2026-12-30 04:05–04:20) e a correção do `ec=-80044`
+
+- **O `akd` mora em `/System/Library/PrivateFrameworks/AuthKit.framework/akd`** (não em `/usr/libexec/akd`, que não existe
+  neste rootfs mínimo; `/bin/ls` também não existe). O `findfile` (ferramenta de diagnóstico fora do repo) varre o rootfs
+  com `opendir` e imprime as strings do arquivo que casam com padrões; foi assim que o binário e as strings saíram no
+  console do aparelho.
+- **Strings do `akd`**: `AKSRPService`, `AKSRPRequest`, `AKSRPContext`, `AKSRPAuthenticationContextHelper`,
+  `performSRPContractWithContext:completion:`, `_performSRPAuthenticationWithContext:completion:`; e o lado de
+  provisionamento: `_createProvisioningStartURLRequestWithCompletion`, `_createProvisioningEndURLRequestWithCPIM:`,
+  `startProvisioningWithDSID:SPIM:...outCPIM:...`, `endProvisioningWithSession:PTM:...TK:...`, `isMachineProvisioned:`,
+  `_validateMachineID:`, `_unsafe_provisionAnisetteWithCompletion:`, `_reprovisionAnisetteWithServerResponse:context:...`,
+  `AKAnisetteServiceProtocol`, `AKAnisetteProvisioningService`. Ou seja: o `akd` tem o **próprio** caminho de provisão de
+  Anisette (serviço no daemon), separado do `AKAnisetteProvisioningController` que os nossos hooks substituem.
+- No log da `fairplay-22`, durante o login, dos nossos hooks só `anisetteDataForURLRequest:completion:` respondeu (3×, para
+  os `fetchAuthMode`). Os `MidService/startMachineProvisioning`/`finishMachineProvisioning` e o SRP **não** passaram pelos
+  hooks do controller: usam a provisão do próprio `akd` (chamemos M_akd), cujos requests saem com os headers de identidade
+  alinhados pelos hooks dos `ak_add*` (mesmo device id/LU/Client-Info/serial sintéticos).
+- **Causa provável do `ec=-80044`**: o nosso hook do `AIASSession` reescrevia `X-Apple-I-MD`/`X-Apple-I-MD-M`/
+  `X-Apple-I-MD-RINFO` (headers e `cpd`) com os dados do **nosso** perfil (M_our, o mesmo que atendeu o `fetchAuthMode`),
+  por cima dos dados do perfil que o `akd` acabara de provisionar (M_akd) — duas máquinas no mesmo request SRP. O GSA
+  respondeu `ec=-80044`, `em="This action cannot be completed at this time."`, `hsc=500`.
+- **Correção (`e8cec76`)**: no `our_aias_request`, alinhar só a identidade (`X-MMe-Client-Info`, `X-Mme-Device-Id`,
+  `X-Apple-I-MD-LU`, e `X-Apple-I-Provisioning-Device-Id`/`X-Apple-I-SRL-NO` quando presentes) e **não tocar** em
+  `MD`/`MD-M`/`MD-RINFO`, que ficam os do `akd`. O hook passou a logar `AIASSession: anisette in request:
+  header-mdm=...XXXX cpd-mdm=...XXXX header-md=yes/no cpd-md=yes/no (ours mdm=...YYYY)` antes de alinhar, para confirmar
+  que o MD-M do `akd` difere do nosso.
+- **Rede antes da App Store**: o `sapd` faz o setup do certificado SAP na primeira assinatura; com a rede ainda não pronta
+  ele respondia `503 {"ok":false,"error":"certificate: The Internet connection appears to be offline."}` e a App Store caía
+  em "You must connect to a Wi-Fi or cellular data network…" (página com botão Retry em ~0.50,0.57; o Retry funciona depois
+  da rede subir) ou em `429` de `amp-api-edge…/editorial`. A `fairplay-31` passou a rodar `net_test wifi` (espera IPv4 do
+  en0) antes do `battery_test open`: o catálogo carregou de primeira. Em um boot (fairplay-30) o Wi-Fi não associou
+  (`wifi ip`: link down; `wifi scan` via console acha os APs) — rebotar resolveu.
+- **Estado**: `fairplay-30` (`764b0f33…`) e `fairplay-31` (`8dbac089…`) foram bootadas com a correção; a 30 ficou sem
+  rede, e a 31 (com o gate de rede) abriu a App Store carregada às ~04:17:50 (Today, ícone de conta azul) com
+  `autolock=600`. Até 04:19:26 não houve tentativa de login (log em `troika/fp-20261230-0416/serial-raw.log`, captura até
+  ~04:33).
