@@ -338,7 +338,8 @@ void hakios_mali_frame(void) {}
 #ifndef HAKIOS_WIFI
 void hakios_wifi_init(void) {}
 #ifndef HAKIOS_BRCMFMAC                         /* (the S9's radio driver has its own: the radio unpowered on the way back) */
-void hakios_wifi_stop(void) {}
+/* The SCSC station does not go through hakios.wifi.c's stop: this is the safe place to print what Apple80211 was asked. */
+void hakios_wifi_stop(void) { hakios_apple80211_summary(); }
 void hakios_wifi_quiesce(void) {}
 #endif
 #endif

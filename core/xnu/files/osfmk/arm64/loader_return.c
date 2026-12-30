@@ -49,7 +49,6 @@ extern void hakios_adreno_stop(void);
 extern void hakios_adreno_minute(void);
 extern void hakios_wifi_stop(void);
 extern void hakios_wifi_quiesce(void);
-extern void hakios_apple80211_summary(void);   /* what Darwin's Wi-Fi side asked this run (drivers/wifi/hakios.apple80211.c) */
 extern void hakios_adsp_stop(void);
 extern void hakios_adsp_quiesce(void);
 extern void hakios_mpss_stop(void);
@@ -385,7 +384,6 @@ loader_return(void)
 	 */
 	psci_smp_stop_others();
 #endif
-	hakios_apple80211_summary();   /* also for the SCSC station, whose stop is the stub hakios_wifi_stop() */
 	hakios_ufs_quiesce();          /* this kernel's requests to the storage done, UEFI's list as it was, for the log */
 	hakios_adreno_quiesce();       /* the GPU block, if it was started, has tables in memory that is about to be reused */
 	hakios_wifi_quiesce();         /* the Wi-Fi DSP, if it still runs (a panic), is not left to itself */

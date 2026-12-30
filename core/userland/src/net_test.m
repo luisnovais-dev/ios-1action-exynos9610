@@ -249,6 +249,9 @@ dhcp(const char *interface)
  * wifid / Settings only tick Wi-Fi when IPv4 sits on a service whose Interface is AirPort/IEEE80211
  * (net_test.m header). IPConfiguration's setservice makes a nameless one; publish the keys they read.
  */
+/* The service this image seeds in preferences (net_test wifi-service); keep Setup/State on that one. */
+static NSString *const wifi_service_id = @"5C10D000-0E00-4A7A-9000-5C1000000E00";
+
 static void
 wifi_publish(NSString *service)
 {
@@ -527,7 +530,7 @@ static void
 wifi_service(void)
 {
 	static NSString *const path = @"/private/var/preferences/SystemConfiguration/preferences.plist";
-	static NSString *const sid = @"5C10D000-0E00-4A7A-9000-5C1000000E00";
+	NSString *const sid = wifi_service_id;
 	static NSString *const setid = @"5C10D000-5E70-4A7A-9000-5C1000005E70";
 	NSFileManager *files = [NSFileManager defaultManager];
 	NSString *dir = [path stringByDeletingLastPathComponent];
@@ -728,7 +731,7 @@ wifi(void)
 	}
 	printf("net_test: wifi: configd has no network service for en0 (a kernel without its IOKit objects): DHCP asked for\n");
 	{
-		NSString *service = dhcp("en0");
+		(void)dhcp("en0");
 		double wait = seconds();
 
 		while (!show("en0", true) && seconds() - wait < 45) {
@@ -736,7 +739,28 @@ wifi(void)
 		}
 		printf("net_test: waitaddr en0: %s after %.1f s\n", show("en0", true) ? "an address" : "NO address", seconds() - wait);
 		show("en0", false);
-		wifi_publish(service);
+		/*
+		 * Settings reads the Wi-Fi service in preferences/Setup (the seeded one); IPConfiguration's setservice
+		 * can make another UUID. Publish under the Setup service for en0 if there is one, else the seeded UUID.
+		 */
+		{
+			NSString *published = wifi_service_id;
+			SCDynamicStoreRef session = SCDynamicStoreCreate(NULL, CFSTR("net_test"), NULL, NULL);
+			NSArray *keys = session ? CFBridgingRelease(SCDynamicStoreCopyKeyList(session,
+			    CFSTR("Setup:/Network/Service/[^/]+/Interface"))) : nil;
+
+			for (NSString *key in keys) {
+				NSDictionary *interface = CFBridgingRelease(SCDynamicStoreCopyValue(session, (__bridge CFStringRef)key));
+
+				if ([interface isKindOfClass:NSDictionary.class] && [interface[@"DeviceName"] isEqual:@"en0"]) {
+					published = [[key stringByDeletingLastPathComponent] lastPathComponent];
+				}
+			}
+			if (session != NULL) {
+				CFRelease(session);
+			}
+			wifi_publish(published);
+		}
 		store("State:/Network/.*");
 		store("Setup:/Network/.*");
 	}
