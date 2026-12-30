@@ -968,3 +968,38 @@ provisionamento, DNS sem resposta por causa do TX) caiu no estado da `main`. O q
 é o que esta branch já vinha preparando: os ganchos de loja (`STORE=1`/`INJECT_CONF`), o Anisette vendorizado,
 o `sapd`/Mescal local (ainda ausente) e o login (P3). O `fairplayd.H2` continua saindo com `exit(0)`; os
 fail-fast de P1 foram implementados neste branch e ainda não foram vistos no aparelho.
+
+## Rodadas no aparelho em 2026-12-29 (noite): fairplay-1 e fairplay-2
+
+O mantenedor liberou o aparelho. Imagens montadas no Mac sobre o kernel da main da linha Wi-Fi (TX corrigido: peer_index multicast, 16 slots HIP, HT so quando o AP anuncia), pela arvore do root-wifi-v10.apfs (extraida com apfs.py) acrescida dos binarios desta branch. Um teste por vez, fastboot boot pela RAM, slot b, restart_to=fastboot, hash e log em pasta privada fora do git (troika/fp-20261229-2340/).
+
+### fairplay-1 (SHA-256 a076aab3529237a379e7680f0f9cab2bc406d76122bf0dfdd4061e44f3ad53ef, kernel ge67709b1-dirty)
+
+Visto no aparelho:
+- store_identity --state /private/var/hakios-store --ensure criou a identidade persistente: identity created in /private/var/hakios-store (guid ...1a73), presentation: mac.
+- fpdec --version -> fpdec-1.
+- fpdec import /redwood/share/fp/exported.fpauth falhou: "FairPlay authorization could not be read or authenticated.: Authorization directory must be mode 0700 or stricter" — o motor exige que o diretorio do arquivo de entrada (.fpauth) e o diretorio de estado sejam 0700; o .fpauth estava em /redwood/share/fp (0755) e o fpdec passava o estado errado ao motor. Decrypt seguinte: no authorization or credential imported.
+- fpdec status: authorization:false, can_decrypt:false.
+- Ganchos no appstored: os 8 seletores de storefront/bag/conta substituidos; _updateStorefrontInLocalAccount: retorna v (void) no 16.5 e ficou de fora da guarda de objeto; AMSFairPlayContext fairplayContextIDWithError: e AMSKeybag fairplayContextWithError: retornam I (inteiro) e tambem ficaram de fora. Chamadas vistas: local account asked, storefront for media type asked, bag storefront asked (active), FairPlay device type asked: answered with the stand-in.
+- hakios-anisette instalado em appstored, amsaccountsd, akd; provisioning: starting e depois ams_addAnisetteHeadersForAccount:type:bag: ... failed: The Internet connection appears to be offline (a rede ainda nao tinha conectado naquele momento).
+- return: usb: ending the run -> panic: Console I/O from interrupt-disabled context @serial_console.c:168 (ver abaixo).
+
+### O return e o commit 7736970 da linha Wi-Fi (causa confirmada no log)
+
+O kernel da wifi-bt 7736970 (2026-12-29 22:53, "chama o resumo apple80211 no retorno e reaplica o patch 1001") acrescentou hakios_apple80211_summary() — que faz printf — dentro de loader_return(), depois de psci_smp_stop_others() (interrupcoes desabilitadas). O log da v24 (troika/wifi/v24-20261229-225940/serial-raw.log, linhas 14969-14973) mostra exatamente usb> return -> usb: ending the run -> panic on MPIDR ... Console I/O from interrupt-disabled context @serial_console.c:168, e o kernel ge67709b1-dirty usado na fairplay-1 continha 7736970 (nao cb3028e). A correcao cb3028e (23:13, "resumo apple80211 no stop seguro") tira a chamada do loader_return() e a leva para hakios_wifi_stop(); ela ja esta na origin/main (mergeada nesta branch em 8c0e258). Com um kernel que inclui cb3028e o return encerra sem panic (ver fairplay-2). A hipotese do mantenedor estava certa.
+
+### fairplay-2 (SHA-256 beb3e865b6fe71866b6a457ada0ad2047600c1e4ecbf9f0b1e2921dedb4f866d, kernel da wifi-bt as 23:33, com cb3028e)
+
+Correcoes levadas: fpdec copia o .fpauth de entrada para <state>/fairplay/staging/ (0700, arquivo 0600) antes de chamar o motor e usa o diretorio raiz do estado que o motor espera; inject_store.c ganhou fail-fast para os retornos v (void) e I (inteiro 0) dos seletores do 16.5.
+
+Visto no aparelho (log troika/fp-20261229-2340/serial-raw.log):
+- store_identity --ensure: nao recriou; --show mostrou store guid: ...1a73, o mesmo da fairplay-1 -> a identidade persistiu entre reboots no /var em userdata (mesmo diretorio /private/var/hakios-store).
+- fpdec import ... exported.fpauth -> {"ok":true,"imported":true}.
+- fpdec decrypt ... sample.ipa /private/var/tmp/fp-out.ipa -> {"ok":true,"source":"authorization","encrypted_images":1,"decrypted_pages":2,"output":"/private/var/tmp/fp-out.ipa","output_sha256":"8b2a7615e6272d44cf94e59b0a5958d14b9d3dba42b0e65f37f63c7e9bb210b7","plaintext_verified":true}.
+- fpdec status -> {"ok":true,"version":"fpdec-1","state_dir":"/private/var/hakios-store/fairplay","authorization":true,"credentials":0,"can_decrypt":true}.
+- Ganchos em appstored: _updateStorefrontInLocalAccount: (v) -> replaced with void fail-fast; AMSFairPlayContext fairplayContextIDWithError: (I) -> replaced with integer fail-fast (0); AMSKeybag fairplayContextWithError: (I) -> idem; os 8 seletores de storefront/bag e os 3 de identidade (AMSDevice.deviceGUID, uniqueDeviceId, SSDevice.uniqueDeviceIdentifier) substituidos. Chamadas vistas: local account asked, local account for media type asked, storefront asked, storefront for media type asked, bag storefront asked (active), FairPlay device type asked: answered with the stand-in.
+- Pendencia vista: o appstored (usuario mobile) ainda registrou device GUID asked: no identity file, left to the system porque o identity.json foi criado pelo store_identity (root, no rc.jobs) com diretorio 0700 e arquivo 0600 do root, e o mobile nao atravessa o diretorio. Correcao a fazer: o store_identity deve criar/ajustar o estado para o dono mobile (501:501, modos 0700/0600) — ou o inject_store ler por outro caminho — para o P2 valer no processo da loja.
+- Wi-Fi: scsc: joined (WPA2), link up; o Anisette tentou provisionar antes de a rede subir (failed: offline); com a rede no ar nao houve nova tentativa porque a App Store nao foi aberta nesta rodada — fica para a proxima (e o primeiro teste real do provisionamento ADI no aparelho, agora que o TX navega).
+- return com o kernel corrigido: usb: ending the run: the loader will restart the phone e sem panic; fastboot devices voltou a mostrar o aparelho (slot b). Confirma que o panic era o 7736970 e que o cb3028e resolve.
+
+**O que estes dois boots provam e o que nao provam:** provam no aparelho que (i) o fpdec compilado/linkado para arm64-apple-ios16.5 roda, importa um .fpauth IPATFPA1 sintetico e descriptografa um IPA sintetico com plaintext_verified=true (motor MIT da iOSStore vendorizado); (ii) o store_identity persiste entre reboots e o inject_store.c injetado em appstored instala e chama os ganchos; (iii) os fail-fast de retorno v/I do 16.5 sao instalados; (iv) o return funciona com o kernel sem 7736970. Nao provam ainda: app real da App Store cifrado abrindo (nao ha engine/servico ligado ao fluxo de instalacao nem credencial real); leitura do identity.json pelo appstored (pendencia de dono/permissao acima); provisionamento Anisette com rede; login; P5/P6. Nada do .fpauth do M1 foi usado — so os vetores publicos sinteticos do motor.

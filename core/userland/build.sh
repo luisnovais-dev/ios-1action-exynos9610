@@ -424,7 +424,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 			VENDOR_FP=../vendor/iosstore-fairplay/app/src/main/cpp
 			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 \
 				-I"$VENDOR_FP" -Isrc -o obj/fpdec src/fpdec.cpp \
-				$(find $VENDOR_FP/fairplay $VENDOR_FP/fairplay/current $VENDOR_FP/core -name '*.cpp' | sort) -lz
+				$(find $VENDOR_FP/fairplay $VENDOR_FP/core -name '*.cpp' | sort) -lz
 		fi
 		# the persistent synthetic store identity (STORE_IDENTITY=1, src/store_identity.c)
 		if [ -n "$STORE_IDENTITY" ]; then

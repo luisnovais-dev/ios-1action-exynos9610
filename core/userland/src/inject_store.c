@@ -145,6 +145,34 @@ our_no_fairplay_context(id self, SEL cmd, id argument)
 	return NULL;
 }
 
+static long
+our_no_fairplay_context_int(id self, SEL cmd, id argument)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	(void)argument;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("FairPlay context ID asked (integer): answered 0 without waiting on fairplayd");
+	}
+	return 0;
+}
+
+static long
+our_no_fairplay_context_kb_int(id self, SEL cmd, id argument)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	(void)argument;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("FairPlay keybag context asked (integer): answered 0 without waiting on fairplayd");
+	}
+	return 0;
+}
+
 static id
 our_no_fairplay_context0(id self, SEL cmd)
 {
@@ -268,6 +296,19 @@ our_cached_storefront(id self, SEL cmd)
 	return theirs != NULL ? theirs : (id)STOREFRONT;
 }
 
+static void
+our_update_storefront_void(id self, SEL cmd, id account)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	(void)account;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("update storefront asked (void on 16.5): answered at once without waiting");
+	}
+}
+
 static id
 our_update_storefront(id self, SEL cmd, id account)
 {
@@ -380,7 +421,20 @@ install(__unused const struct mach_header *header, __unused intptr_t slide)
 		r->done = true;
 		method_getReturnType(method, type, sizeof(type));
 		if (type[0] != '@') {
-			say("[%s %s] returns \"%s\", not an object: left alone", r->class_name, r->selector, type);
+			/* iOS 16.5: the FairPlay context selectors return an integer context id, not an object.
+			 * Answer 0 immediately instead of waiting on fairplayd.H2's XPC (same fail-fast intent). */
+			if (strcmp(r->class_name, "AMSFairPlayContext") == 0 && strcmp(r->selector, "fairplayContextIDWithError:") == 0) {
+				method_setImplementation(method, (IMP)our_no_fairplay_context_int);
+				say("[%s %s] returns \"%s\": replaced with integer fail-fast (0)", r->class_name, r->selector, type);
+			} else if (strcmp(r->class_name, "ACAccountStore") == 0 && strcmp(r->selector, "_updateStorefrontInLocalAccount:") == 0) {
+				method_setImplementation(method, (IMP)our_update_storefront_void);
+				say("[%s %s] returns \"%s\": replaced with void fail-fast", r->class_name, r->selector, type);
+			} else if (strcmp(r->class_name, "AMSKeybag") == 0 && strcmp(r->selector, "fairplayContextWithError:") == 0) {
+				method_setImplementation(method, (IMP)our_no_fairplay_context_kb_int);
+				say("[%s %s] returns \"%s\": replaced with integer fail-fast (0)", r->class_name, r->selector, type);
+			} else {
+				say("[%s %s] returns \"%s\", not an object: left alone", r->class_name, r->selector, type);
+			}
 			continue;
 		}
 		if (r->theirs != NULL) {

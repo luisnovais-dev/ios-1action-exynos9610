@@ -80,13 +80,13 @@ Json status_json(const std::string &dir) {
     bool auth_avail = false;
     std::string auth_error;
     try {
-        auth_avail = ipa::fairplay::authorization_saved_available(base);
+        auth_avail = ipa::fairplay::authorization_saved_available(dir);
     } catch (const ipa::Error &e) {
         auth_error = e.message();
     }
     size_t creds = 0;
     try {
-        creds = ipa::fairplay::credentials_saved_load(base).size();
+        creds = ipa::fairplay::credentials_saved_load(dir).size();
     } catch (...) {
     }
     Json j = Json::object({
@@ -114,19 +114,36 @@ Bytes read_import(const std::string &path) {
 
 std::string do_import(const std::string &dir, const std::string &path, bool replace) {
     Bytes data = read_import(path);
-    std::string base = state_dir(dir);
     bool is_auth = data.size() >= 8 && std::memcmp(data.data(), "IPATFPA1", 8) == 0;
-    if (is_auth) {
-        ipa::fs::create_dir_all(base, 0700);
-        ipa::fs::set_permissions(base, 0700);
-        return ipa::fairplay::authorization_import_saved(base, path, replace);
+    if (data.size() != ipa::fairplay::kCredentialBytes && !is_auth)
+        throw ipa::Error("import is neither a 16-byte credential nor an IPATFPA1 authorization");
+    /*
+     * The engine's authorization reader requires the INPUT's parent directory to be 0700 (and the
+     * file private). The caller's file may live in a world-readable share (e.g. /redwood/share/fp),
+     * so copy it into a private staging file under <state>/fairplay/staging/ (0700) first. The
+     * engine's state root is <dir> (it creates <dir>/fairplay/authorization.fpauth or credentials/).
+     */
+    ipa::fs::create_dir_all(dir, 0700);
+    ipa::fs::set_permissions(dir, 0700);
+    std::string stage_dir = ipa::fs::join(state_dir(dir), "staging");
+    ipa::fs::create_dir_all(stage_dir, 0700);
+    ipa::fs::set_permissions(stage_dir, 0700);
+    std::string staged = ipa::fs::join(stage_dir, is_auth ? "import.fpauth" : "credential.bin");
+    ipa::fs::write_file(staged, BytesView(data.data(), data.size()), 0600);
+    ipa::fs::set_permissions(staged, 0600);
+    std::string result;
+    try {
+        if (is_auth) {
+            result = ipa::fairplay::authorization_import_saved(dir, staged, replace);
+        } else {
+            result = ipa::fairplay::credential_import_saved(dir, BytesView(data.data(), data.size()));
+        }
+    } catch (...) {
+        (void)ipa::fs::remove_file(staged);
+        throw;
     }
-    if (data.size() == ipa::fairplay::kCredentialBytes) {
-        ipa::fs::create_dir_all(base, 0700);
-        ipa::fs::set_permissions(base, 0700);
-        return ipa::fairplay::credential_import_saved(base, BytesView(data.data(), data.size()));
-    }
-    throw ipa::Error("import is neither a 16-byte credential nor an IPATFPA1 authorization");
+    (void)ipa::fs::remove_file(staged);
+    return result;
 }
 
 std::string verified_path(const std::string &dir) { return ipa::fs::join(state_dir(dir), "verified.json"); }
@@ -179,7 +196,7 @@ Json do_decrypt(const std::string &dir, const std::string &input, const std::str
     std::string base = state_dir(dir);
     bool auth_avail = false;
     try {
-        auth_avail = ipa::fairplay::authorization_saved_available(base);
+        auth_avail = ipa::fairplay::authorization_saved_available(dir);
     } catch (const ipa::Error &) {
         auth_avail = false;
     }
@@ -189,14 +206,14 @@ Json do_decrypt(const std::string &dir, const std::string &input, const std::str
     std::string source;
     if (auth_avail) {
         result = ipa::fairplay::decrypt_ipa_with_authorization(
-            input, output, ipa::fairplay::authorization_saved_path(base), report_path, force);
+            input, output, ipa::fairplay::authorization_saved_path(dir), report_path, force);
         source = "authorization";
     } else {
-        size_t creds = ipa::fairplay::credentials_saved_load(base).size();
+        size_t creds = ipa::fairplay::credentials_saved_load(dir).size();
         if (creds == 0)
             throw ipa::Error(ipa::ErrorKind::AuthorizationMissing,
                              "no authorization or credential imported; run fpdec import first");
-        result = ipa::fairplay::decrypt_ipa_with_credentials(input, output, base, report_path, force);
+        result = ipa::fairplay::decrypt_ipa_with_credentials(input, output, dir, report_path, force);
         source = "credential";
     }
     if (result.plaintext_verified) {
@@ -217,12 +234,12 @@ std::string do_erase(const std::string &dir) {
     std::string base = state_dir(dir);
     size_t creds = 0;
     try {
-        creds = ipa::fairplay::credentials_remove_saved(base);
+        creds = ipa::fairplay::credentials_remove_saved(dir);
     } catch (...) {
     }
     bool removed_auth = false;
     try {
-        removed_auth = ipa::fs::remove_file(ipa::fairplay::authorization_saved_path(base));
+        removed_auth = ipa::fs::remove_file(ipa::fairplay::authorization_saved_path(dir));
     } catch (...) {
     }
     bool removed_verified = false;
