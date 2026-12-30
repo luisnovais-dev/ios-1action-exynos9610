@@ -260,6 +260,15 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Imagem local `xnu-troika-wifi-v11.img` (SHA-256 `af3c6e28…`, `root-wifi-v4.apfs` `5639a63c…`). Sem teste no
   aparelho; o TX unicast continua a ser a incógnita a testar em outra rede.
 
+### v12 (depois da v11; só compila)
+
+- **16 slots HIP em vez de 4** (`HIP_SLOTS 16`): os logs da v10 mostram que o RX unicast funcionava (`data RX 151/590
+  bytes type 0800`), então a chave pairwise está certa; o que travava era a fila de TX, com 4 slots apenas. Os slots
+  ficam na região de controle de 64 KB do HIP4 (`hip_ref + 0x10A000`): 4 slot usavam 8 KB; 16 usam 32 KB, ainda
+  dentro do espaço. O aviso de `sem slot` passou a sair a cada 4096 tentativas em vez de 1024.
+- Imagem local `xnu-troika-wifi-v12.img` (SHA-256 `98293837…`), com o `root-wifi-v4.apfs` da v11. Sem teste no
+  aparelho: testar primeiro o TX/internet (idealmente em rede conhecida) e os Ajustes (IP/proxy).
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
