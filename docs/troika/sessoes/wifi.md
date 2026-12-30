@@ -76,10 +76,11 @@ passa a preferir o DNS do `PrimaryService` do configd ao nosso `sid` quando são
 DNS antigo nosso depois de renew); harness de host com três cenários PASS. Kernel da v23. Só compila; falta testar
 no aparelho. Detalhes em [WIFI-BT.md](../WIFI-BT.md#décimo-primeiro-teste-v24-no-aparelho-2026-12-29).
 
-Preparada a **v25** (`xnu-troika-wifi-v25.img`, SHA-256 `fffa9d7a…`, `root-wifi-v11.apfs`): tira o resumo
+Preparada a **v25** (`xnu-troika-wifi-v25.img`, SHA-256 `9161f17f…`, `root-wifi-v11.apfs`): tira o resumo
 `apple80211` do `loader_return` (causava panic no `return`) e o põe no stop normal (`hakios_wifi_stop`); no
 fallback DHCP publica no UUID do `Setup:`/`5C10…` em vez do UUID do IPConfiguration, para os Ajustes lerem o
-serviço certo. Só compila; falta testar no aparelho. Detalhes em
+serviço certo; a escolha do serviço (`wifi_setup_en0_service`) passou em 6 cenários de host e o `wifi_publish`
+segue PASS nos 3 de DNS. Só compila; falta testar no aparelho. Detalhes em
 [WIFI-BT.md](../WIFI-BT.md#v25-depois-da-v24-só-compila).
 
 ## Roteiro para o teste da v20 (executado em 2026-12-29; falta a captura dos Ajustes e o `msgbuf`)

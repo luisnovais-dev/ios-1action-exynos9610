@@ -405,8 +405,11 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   do IPConfiguration (`9164…`) e o `wifi_publish` publicou nele; as preferências/Ajustes apontam para o serviço
   semeado (`5C10…`), que ficou sem IPv4/State — daí IP/máscara/roteador em branco e proxy "Manual". Na v25 o
   fallback publica no UUID do `Setup:/Network/Service/*/Interface` de `en0` se existir, senão no UUID semeado
-  (`5C10…`), compartilhado com `wifi_service()`.
-- Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v25.img` (SHA-256 `fffa9d7a…`), com
+  (`5C10…`), compartilhado com `wifi_service()`. A escolha ficou em `wifi_setup_en0_service()`, testada no host
+  (`wifi_setup_test`): serviço de en0 escolhido entre en0/en1, ausência de en0, de chaves, de sessão do configd e
+  interface malformada caem no UUID semeado, e o último en0 vence — todos PASS; os três cenários de DNS do
+  `wifi_publish` continuam PASS.
+- Build: `make-kernel` compilou; imagem local `xnu-troika-wifi-v25.img` (SHA-256 `9161f17f…`), com
   `root-wifi-v11.apfs` (novo `net_test`) e os mesmos boot-args da v24. Só compila; falta testar no aparelho.
 
 ## Décimo teste: v20 no aparelho (2026-12-29)
