@@ -330,6 +330,13 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Variante pronta para o teste A/B de HT: `xnu-troika-wifi-v19-noht.img` (SHA-256 `cea012d7…`), a mesma v19 com
   `scsc_noht=1` nos boot-args (associa sem HT). Se o TX falhar na v19 normal, testar esta sem remontar imagem.
 
+### v20 (depois da v19; só compila)
+
+- **Preserva a ordem dos outros serviços** em `Setup:/Network/Global/IPv4`: `wifi_publish` agora lê o
+  `ServiceOrder` existente e coloca o UUID do Wi-Fi em primeiro, mantendo os demais (antes sobrescrevia com só ele).
+  Verificado no harness de host: com um `OTHER-UUID` existente, a lista saiu `[uuid do Wi-Fi, OTHER-UUID]`.
+- Imagem local `xnu-troika-wifi-v20.img` (SHA-256 `5e0448a0…`), com `root-wifi-v8.apfs`.
+
 ## O que ainda falta para cada passo
 
 | Passo | Situação |
