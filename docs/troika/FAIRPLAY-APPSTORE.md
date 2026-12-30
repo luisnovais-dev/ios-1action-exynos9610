@@ -1430,6 +1430,7 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   `_shouldExcludeBAAForProcessName:requestHostName:completion:` → YES, `_isProcessExemptedFromVMBAA` → YES,
   `AKDevice isStrongDeviceIdentitySupported` → NO) — classes que o AuthKit 16.5 **não tem**
   (`ak_addAttestationDataHeaders` not found nos 7 alvos); no 16.5 o caminho SRP não envia BAA algum.
+- **Outro teste no mesmo boot (05:26)**: com um e-mail `@icloud.com` inexistente digitado pelo console (`marina.costa@icloud.com`/`testpass`), o SRP `o=init` deu o mesmo `ec=-80044 hsc=500` — o GSA recusa o `o=init` no mesmo ponto para qualquer conta (desconhecida), coerente com a recusa de política do cliente/ambiente.
 - **Leitura**: com identidade/MD/`cpd` coerentes (e batendo com o provisionamento), o GSA recusa o `o=init` antes
   de devolver `i/s/B`; o `-80044` é recusa de política do lado do servidor para este cliente/ambiente (não é
   mais `-80009`, não é o `cpd`, não é o serial, não é o LU, não é a identidade). O que falta testar é a **conta
