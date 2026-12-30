@@ -545,9 +545,29 @@ PIN2 state `1`, contadores `3/10` — o SIM **não** está bloqueado por PIN. Hi
 cada (os tamanhos do `NV_NORM`/`NV_PROT` do TOC). O estágio 2 passou a ler esses dois arquivos do EFS via
 `hakios_partition_file("efs", "/efs", ...)` (`hakios.ext4.c`, somente leitura, nada gravado) e copiá-los para a
 RAM do CP; o log mostra só tamanho e CRC, nunca o conteúdo. Os `.md5` do EFS não foram usados. Se a leitura
-falhar, a região fica zerada como antes. Imagem `cp3p` (compilada, **sem teste**):
-`ecd79d6c3eaa6792429f3b238dfe3b199fda3d977128087422d1d246f35b34f0`; o log dirá se o EFS foi lido e se o
-registro muda de `state=3`.
+falhar, a região fica zerada como antes. Imagem `cp3p` (testada; ver abaixo):
+`ecd79d6c3eaa6792429f3b238dfe3b199fda3d977128087422d1d246f35b34f0`.
+
+**Resultado do `cp3p` (NV do EFS no aparelho):** log
+[2026-12-29-cp3p-console.log](logs/2026-12-29-cp3p-console.log). O EFS foi lido: `ext4: efs: 4096-byte blocks,
+5120 of them, 1 groups, features 0x2c2`; `ext4: efs:/nv_normal.bin: 524288 bytes in 7 ms`;
+`ext4: efs:/nv_protected.bin: 524288 bytes in 3 ms`; o driver copiou os dois (`/nv_normal.bin ... CRC
+0x372e3adc`, `/nv_protected.bin ... CRC 0x67af7596`) e o `SECURE CHECK mode 0` continuou 0. Offline, o
+leitor ext4 do fork (`hakios.ext4.h`) foi conferido contra o `7z` no `efs.img`: os dois arquivos extraídos
+idênticos (os `.md5` do EFS **não** são MD5 simples do arquivo; ignorados). Com o NV, o operador passou a
+`72402` (antes `72405`) e a célula mudou, mas voz continuou `state=3` (`REG_DENIED`), PS `0`, causa 0, em
+todos os polls. O IMSI do chip tem MCC/MNC `72411` (dígitos não registrados), diferente das redes vistas
+(72402/72405) — **hipótese forte: o chip é de outra operadora e o registro é negado por roaming**.
+
+**`cp3q` (ActivationStatus=1) e `cp3r` (diagnóstico de rede):** o handler `SetUiccHandler` do `libsitril.so`
+mostra que `SIT_SET_UICC_SUBSCRIPTION` (`0x0249`) leva `ActivationStatus` no único byte. Em `cp3q` mandamos 1
+e as respostas de CS/PS/operador ficaram **todas zeradas** (a rede sumiu; o SIM continuou lido); com 0
+(`cp3p`) havia rede — então **0 é o valor que mantém a rede** (apesar do nome, não usar 1 nos testes). Em
+`cp3r` o byte voltou a 0 e foram acrescentados: `GET_AVAILABLE_NETWORKS` (`0x0706`, sem payload) depois do 2º
+poll e `SET_NTW_MODE_MANUAL` (`0x0705`, payload `u32 9` + `"72402#"`) depois do 4º poll; o log de FMT agora
+sai em blocos de 80 bytes (o `say` trunca em 400 chars — era por isso que faltava 1 byte nos payloads
+grandes). Imagem `cp3r` (compilada, **sem teste**):
+`4650cf711d5606dc1587c978069db542be048edb6cfdf63bca58effbf90b3b0f`.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número

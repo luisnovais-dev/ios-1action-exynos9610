@@ -441,7 +441,6 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			uint16_t sync = p[0] | p[1] << 8;
 			uint16_t len = p[6] | p[7] << 8;
 			uint32_t plen, show, step;
-			char hex[321];
 
 			if (sync != 0xabcd || len < 12 || len > n) {
 				say("cp: link: FMT RX bad at %u: n %u sync %#x len %u\n", tl, n, sync, len);
@@ -449,12 +448,20 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				break;
 			}
 			plen = len - 12;
-			show = plen > 160 ? 160 : plen;
-			cp_hex(hex, p + 12, show);
-			say("cp: link: FMT RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x | rcm t%u id %#x rlen %u tok %#x | %s\n",
+			show = plen > 320 ? 320 : plen;
+			say("cp: link: FMT RX #%u at %u: seq %u frag %#x len %u ch %#x ch_seq %#x | rcm t%u id %#x rlen %u tok %#x\n",
 			    nfmt, tl, p[2] | p[3] << 8, p[4] | p[5] << 8, len, p[8], p[9], plen >= 1 ? p[12] : 0,
 			    plen >= 4 ? (p[14] | p[15] << 8) : 0, plen >= 6 ? (p[16] | p[17] << 8) : 0,
-			    plen >= 10 ? (p[18] | p[19] << 8 | p[20] << 16 | (uint32_t)p[21] << 24) : 0, hex);
+			    plen >= 10 ? (p[18] | p[19] << 8 | p[20] << 16 | (uint32_t)p[21] << 24) : 0);
+			IOSleep(10);
+			for (uint32_t co = 0; co < show; co += 80) {
+				uint32_t cn = (show - co) > 80 ? 80 : (show - co);
+				char hex[161];
+
+				cp_hex(hex, p + 12 + co, cn);
+				say("cp: link: FMT RX #%u payload[%u..%u]: %s\n", nfmt, co, co + cn - 1, hex);
+				IOSleep(10);
+			}
 			if (plen >= 4 && (p[14] | p[15] << 8) == 0x070e)
 				seen_ntw = 1;
 			if (plen >= 12 && p[12] == 1 && (p[22] | p[23] << 8) == 0x0b)
@@ -512,9 +519,9 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			t_stage = t;
 		}
 		if (stage == 1 && t >= t_stage + 40) {
-			uint8_t zero = 0;
+			uint8_t zero = 0; /* 0 kept the network alive (1 left operator/reg empty) */
 
-			cp_fmt_request(mem, mbox, 0x0249, 0x4105, &zero, 1); /* SIT_SET_SET_UICC_SUBSCRIPTION */
+			cp_fmt_request(mem, mbox, 0x0249, 0x4105, &zero, 1); /* SIT_SET_UICC_SUBSCRIPTION */
 			stage = 2;
 			t_stage = t;
 		}
@@ -591,6 +598,16 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 				cp_fmt_request(mem, mbox, 0x0701, tok + 1, 0, 0);
 				IOSleep(20);
 				cp_fmt_request(mem, mbox, 0x0702, tok + 2, 0, 0);
+				if (polls == 1) {
+					cp_fmt_request(mem, mbox, 0x0706, 0x4130, 0, 0); /* GET_AVAILABLE_NETWORKS */
+					IOSleep(20);
+				}
+				if (polls == 3) {
+					uint8_t manual[10] = { 9, 0, 0, 0, '7', '2', '4', '0', '2', '#' };
+
+					cp_fmt_request(mem, mbox, 0x0705, 0x4131, manual, sizeof(manual)); /* manual 72402 */
+					IOSleep(20);
+				}
 				polls++;
 				t_stage = t;
 			} else {
