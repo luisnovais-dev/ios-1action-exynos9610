@@ -100,6 +100,7 @@ static uint16_t fmt_ch_seq[2];          /* [0] FMT0, [1] FMT1 */
 static volatile uint32_t irq_pending;
 static volatile uint64_t irq_count;
 static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
+static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown;
 static bool verbose;
 static bool irq_attached;
 static int troika_uicc = 0;      /* troika_modem_uicc: byte of SET_UICC_SUBSCRIPTION (0, 1; 2 = do not send it) */
@@ -420,6 +421,85 @@ rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
 	sit_say("modem: RCM message with unknown type %u (id %#x, %u bytes)\n", type, msg_id, plen);
 }
 
+/* Read and drop every complete RAW RX frame (same EXYNOS 12 byte header as FMT).  The CP log channel is 81
+ * (EXYNOS_CH_ID_CPLOG, "umts_dm0"): its payload is the modem's own debug trace, which is what tells why the
+ * network stack refuses the SIM.  For now we only count the channels and print the first few CPLOG payloads
+ * (the rest of the RAW traffic is RFS and data, which this driver does not speak yet). */
+static void
+raw_pump_rx(void)
+{
+	uint8_t hdr[12], sample[1024];
+
+	for (uint32_t budget = 0; budget < 64; budget++) {
+		uint32_t head = ipc_map[8], tail = ipc_map[9], used, len, wire, plen, take;
+		uint16_t sync;
+		uint8_t ch, ch_seq;
+
+		if (head == tail)
+			break;
+		if (head >= RAW_RX_SIZE || tail >= RAW_RX_SIZE) {
+			sit_say("modem: RAW RX pointers invalid (head %u tail %u); resetting the tail\n", head, tail);
+			ipc_map[9] = head < RAW_RX_SIZE ? head : 0;
+			raw_bad++;
+			break;
+		}
+		used = ring_usage(RAW_RX_SIZE, head, tail);
+		if (used < 12)
+			break;
+		ring_read(hdr, raw_rx, RAW_RX_SIZE, tail, 12);
+		sync = get16(hdr);
+		len = get16(hdr + 6);
+		if (sync != 0xabcd || len < 12 || len > used || len > RAW_RX_SIZE) {
+			sit_say("modem: RAW RX bad frame at %u: head %u used %u sync %#x cfg %#x len %u\n", tail, head, used,
+			    sync, get16(hdr + 4), len);
+			raw_bad++;
+			ipc_map[9] = head;
+			__asm__ volatile ("dsb sy" ::: "memory");
+			break;
+		}
+		ch = hdr[8];
+		ch_seq = hdr[9];
+		plen = len - 12;
+		take = plen < sizeof(sample) ? plen : sizeof(sample);
+		if (ch == 0x51 && take != 0)
+			ring_read(sample, raw_rx, RAW_RX_SIZE, ring_next(RAW_RX_SIZE, tail, 12), take);
+		wire = (len + 7) & ~7u;
+		ipc_map[9] = ring_next(RAW_RX_SIZE, tail, wire);
+		__asm__ volatile ("dsb sy" ::: "memory");
+		raw_frames++;
+		if (ch == 0x51) {
+			raw_cplog_frames++;
+			raw_cplog_bytes += plen;
+			if (raw_cplog_shown < 12) {
+				raw_cplog_shown++;
+				sit_say("modem: RAW CPLOG frame %u cfg %#x ch_seq %u payload %u\n", raw_frames, get16(hdr + 4),
+				    ch_seq, plen);
+				if (take != 0) {
+					hexdump("cplog", sample, take > 96 ? 96 : take);
+					for (uint32_t i = 0; i < take; ) {
+						uint32_t start, run;
+						char text[301];
+
+						while (i < take && (sample[i] < 0x20 || sample[i] >= 0x7f))
+							i++;
+						start = i;
+						while (i < take && sample[i] >= 0x20 && sample[i] < 0x7f)
+							i++;
+						run = i - start;
+						if (run >= 5) {
+							uint32_t show = run > 300 ? 300 : run;
+
+							memcpy(text, sample + start, show);
+							text[show] = 0;
+							sit_say("modem: cplog text[%u..%u]: %s\n", start, i - 1, text);
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 /* Read and dispatch every complete FMT RX frame; the AP moves the RX tail past what it read. */
 static void
 modem_pump_rx(void)
@@ -462,6 +542,7 @@ modem_pump_rx(void)
 			sit_say("modem: RX FMT frame %u ch %#x ch_seq %u len %u\n", rx_frames, hdr[8], hdr[9], len);
 		rcm_dispatch(payload + 12, len - 12, hdr[8]);
 	}
+	raw_pump_rx();
 }
 
 /* One SIT request, blocking the engine thread until the response with our token arrives or the timeout passes.
@@ -663,6 +744,50 @@ sit_poll(void)
 static void sit_diag(void);
 static void sit_manual(void);
 
+/* What the RIL sends to keep the CP's calendar in step (ProtocolMiscBuilder::BuildSetApSystemTime): six bytes
+ * [year - 1900, month 0..11, day, hour, minute, second].  The CP validates the IMEI certificate when the
+ * network starts, so a CP stuck in 2000 or 2019 may refuse the certificate before it even looks at the SIM. */
+static void
+sit_send_time(void)
+{
+	clock_sec_t secs = 0;
+	clock_usec_t usec = 0;
+	uint64_t days, rem, z, era, doe, yoe, y, doy, mp, m, d;
+	uint8_t t[6];
+	uint16_t cause = 0;
+	unsigned hour, min, sec, year;
+
+	clock_get_calendar_microtime(&secs, &usec);
+	days = (uint64_t)secs / 86400;
+	rem = (uint64_t)secs % 86400;
+	hour = (unsigned)(rem / 3600);
+	min = (unsigned)(rem / 60 % 60);
+	sec = (unsigned)(rem % 60);
+	/* civil_from_days (Howard Hinnant): Unix days to a Gregorian calendar date */
+	z = days + 719468;
+	era = z / 146097;
+	doe = z - era * 146097;
+	yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	y = yoe + era * 400;
+	doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+	mp = (5 * doy + 2) / 153;
+	d = doy - (153 * mp + 2) / 5 + 1;
+	m = mp + (mp < 10 ? 3 : -9);
+	y += (m <= 2);
+	year = (unsigned)y;
+	t[0] = (uint8_t)(year - 1900);
+	t[1] = (uint8_t)(m - 1);
+	t[2] = (uint8_t)d;
+	t[3] = (uint8_t)hour;
+	t[4] = (uint8_t)min;
+	t[5] = (uint8_t)sec;
+	if (sit_call(0x0949, t, sizeof(t), &cause, NULL, 0, NULL, 1500) == 0)
+		sit_say("modem: SET_AP_SYSTEM_TIME %04u-%02u-%02u %02u:%02u:%02u UTC: cause %#x\n", year, (unsigned)m,
+		    (unsigned)d, hour, min, sec, cause);
+	else
+		sit_say("modem: SET_AP_SYSTEM_TIME: no answer\n");
+}
+
 static void
 sit_start(void)
 {
@@ -746,9 +871,22 @@ sit_start(void)
 			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
 	}
 	IOSleep(300);
-	if (sit_call(0x0200, NULL, 0, &cause, sim_status, sizeof(sim_status), &slen, 2000) == 0 && cause == 0)
-		sit_say("modem: SIM status after subscription: %u bytes, appState %u, PIN1 %u, PIN2 %u\n", slen,
-		    slen >= 6 ? sim_status[4] : 0, slen >= 66 ? sim_status[60] : 0, slen >= 66 ? sim_status[61] : 0);
+	{
+		uint32_t app_state = 0xffffffffu;
+
+		for (int i = 0; i < 8; i++) {
+			if (sit_call(0x0200, NULL, 0, &cause, sim_status, sizeof(sim_status), &slen, 2000) == 0 && cause == 0) {
+				app_state = slen >= 6 ? sim_status[4] : 0;
+				sit_sim_ok = slen >= 66 && sit_sim_apps != 0 && app_state == 5;
+				sit_say("modem: SIM status after subscription %d: %u bytes, appState %u%s, PIN1 %u, PIN2 %u\n", i,
+				    slen, app_state, app_state == 5 ? " (READY)" : app_state == 1 ? " (detected)" : "",
+				    slen >= 66 ? sim_status[60] : 0, slen >= 66 ? sim_status[61] : 0);
+			}
+			if (app_state == 5)
+				break;
+			IOSleep(300);
+		}
+	}
 	IOSleep(200);
 	if (sit_call(0x0212, NULL, 0, &cause, atr, sizeof(atr), &len, 1500) == 0 && cause == 0) {
 		/* data[0] = 1, data[1] = ATR length, data[2..] = the ATR (0x3B ...) */
@@ -852,7 +990,8 @@ sit_start(void)
 			sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x\n", cause);
 	}
 
-	/* 4. radio ON again, now that the SIM and the settings are ready */
+	/* 4. radio ON again, now that the SIM, the clock and the settings are ready */
+	sit_send_time();
 	memset(d, 0, 6);
 	d[0] = 2;               /* ON */
 	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
@@ -1060,8 +1199,10 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 			if (polls == 1 && !data_tried)
 				sit_data_probe();
 			if ((polls % 4) == 0)
-				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s\n", rx_frames, rx_bad,
-				    rx_indications, (unsigned long long)irq_count, irq_attached ? "IRQ attached" : "polling only");
+				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
+				    "%u bad, CPLOG %u frames/%u bytes (raw rx head %u tail %u)\n", rx_frames, rx_bad,
+				    rx_indications, (unsigned long long)irq_count, irq_attached ? "IRQ attached" : "polling only",
+				    raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, ipc_map[8], ipc_map[9]);
 		}
 		waited_ms += 10;
 	}

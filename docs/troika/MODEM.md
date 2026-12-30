@@ -807,27 +807,60 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   foi enviado com o PLMN certo, mas o CP respondeu **cause 0x2 (`GENERIC_FAILURE`)** — provavelmente porque
   ainda estava buscando/acampando 3 s após o rádio ON. Polls: acampou em **72405 (Claro)**, LAC `0x75e1`, cell
   `0x00abc9fa`, −87 dBm/3 barras, **CS 3/PS 0**; 76 frames/0 ruins/31 indicações/87 IRQ.
-- **`modem16` (manual depois do camp):** a seleção manual saiu do `sit_start` e passa a ser mandada **depois do
-  primeiro poll** (já acampado), com `troika_modem_plmn=vivo|tim|claro`. Imagens `modem16-vivo` =
-  `8ef37f25f22cd7291af97e3d19bf5461155c620359734c990a28a32e9a3ed5fd` e `modem16-tim` =
-  `e80cc429006973e77b6cfcebcd018bf5769625b4d2eaaae30be4313b5b31a8d3`: compiladas, **sem teste** (o wifi-bt
-  pegou o aparelho às 02:24).
+- **`modem16-vivo` (seleção manual depois do primeiro poll):** imagem
+  `8ef37f25f22cd7291af97e3d19bf5461155c620359734c990a28a32e9a3ed5fd`, log
+  [modem16vivo](logs/2026-12-30-modem16vivo-console.log). SIM power OFF/ON cause 0; SIM READY(5) →
+  `SET_UICC(0)` → appState 1; IMEI Luhn OK; IMEISV 17 dígitos/16 não-zero; após o 1º poll (já acampado em
+  72405/Claro, LAC `0x75e1`, cell `0xab76ac`), `SET_NTW_MODE_MANUAL (72411, RAT 0)` respondeu **cause 0x2
+  (`GENERIC_FAILURE`)**. Polls seguintes em Claro 72405 (LAC `0x75e1`, cell `0xab2dba`, −93 dBm/3 barras),
+  **CS 3/PS 0**; 87 frames/0 ruins/34 indicações/96 IRQ. O `modem16-tim` não foi testado.
+
+**Pistas novas (offline, 2026-12-30 03:00–04:15):**
+- **Reject cause da rede é 0:** os getters `ProtocolNetVoiceRegStateAdapter::GetRejectCause` leem `data[1]` do
+  `GET_CS_REG_STATE` (`0x700`), e no `modem16-vivo` esse byte é **0** (o `GET_PS_REG_STATE` `0x701` também tem
+  `data[1]=0`). Ou seja, não há causa de rejeição da rede (PLMN not allowed, IMSI unknown, illegal ME…); o
+  `REG_DENIED` com causa 0 é o CP dizendo que **não tentou/recusou internamente** — compatível com
+  “SIM inválido/`StartFullService=false`”, não com rejeição do HLR.
+- **RAW RX e CPLOG (`EXYNOS_CH_ID_CPLOG = 81`, `umts_dm0`):** o anel `raw_rx` (`ipc_map[8]`/`[9]`, 2 MB em
+  `+0x200000`) usa o mesmo cabeçalho EXYNOS de 12 bytes do FMT. O canal **0x51** carrega o log de debug do CP
+  (`DBT`/`[SIT_0_NET] …`, a mesma tabela de strings `IMEI Certi OK/fail, start type %d`,
+  `SIM IMSI Invalid`, etc.). O driver agora drena o RAW RX (`raw_pump_rx`: valida `sync 0xABCD`, `len`, avança
+  `raw_rx_tail`), conta os quadros e mostra os primeiros 12 payloads do CPLOG (até 1 KB, hex + trechos ASCII).
+  O primeiro teste com esse código (`modem17-raw`, 02:46) travou no **primeiro quadro CPLOG** por um estouro de
+  pilha nosso (`text[97]` para payload de até 160 B); corrigido para `sample[1024]`/`text[301]` e runs de texto.
+  O `modem17-raw` também mostrou que o CP já manda CPLOG **sem** comando de start nosso (o crash aconteceu no
+  ramo `ch == 0x51` logo após `radio power OFF`). O teste válido ficou pendente porque fairplay e wifi-bt
+  mantiveram a serial ocupada.
+- **`SET_AP_SYSTEM_TIME` (`0x0949`):** `ProtocolMiscBuilder::BuildSetApSystemTime` manda 6 bytes:
+  `[ano-1900, mês 0..11, dia, hora, min, seg]` (localtime do AP). O CP valida o certificado de IMEI no *network
+  start*; um relógio do CP errado pode fazer o certificado parecer inválido/fora da validade. O driver agora
+  manda `SIT_SET_AP_SYSTEM_TIME` com a hora UTC do kernel (`clock_get_calendar_microtime`) **antes de ligar o
+  rádio** (`sit_send_time()`), no `modem19-raw`/`-u1`/`-u2`.
+- **Poll pós-assinatura:** depois de `SET_UICC_SUBSCRIPTION(0)`, o driver relê `GET_SIM_STATUS` até 8 vezes
+  (300 ms) e loga a evolução do `appState`, para saber se o 1 (DETECTED) é transitório ou permanente.
+- **Imagens compiladas (sem teste até o fechamento desta rodada):** `xnu-troika-modem19-raw.img` =
+  `097bae8aa48d7d4ab2d005906ebef8a5eea19a71e760313725b7611b0bf5667a` (UICC 0),
+  `xnu-troika-modem19-raw-u2.img` =
+  `29558ff19101fc9ec1b9ca561cbb5459614a23d48103f9b71b47aebe54afa4cf` (`troika_modem_uicc=2`, skip) e
+  `xnu-troika-modem19-raw-u1.img` =
+  `ac67a8361be3e9be60f2b2e3bf59113ced9ad8a285fc2a6314985dac47415dac` (`=1`, deactivate). Um runner automático
+  espera 60 s sem fairplay/wifi-bt/leitores para rodar u0 e u2 assim que a serial liberar.
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
 (`GET_NTW_MODE=0`), tipo preferido 9 aplicado, PS permitido (`GET_PS_SERVICE=1`), assinatura ativa só com
-`SET_UICC_SUBSCRIPTION(0)` — e ainda assim responde CS 3 (`REG_DENIED`) / PS 0. Hipóteses a testar, em ordem:
-1. `modem11`: esperar `appState==5` READY e só então mandar `SET_UICC_SUBSCRIPTION(0)` (teste já pronto).
-2. Mapeamento lógico→físico do slot (`SIT_SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING` `0x250`, payload `u8 count`
-   + bytes dos slots; o fallback da sonda usava `{2,0,1}`), já que o chip está no slot físico 1.
-3. `SET_RADIO_CAPABILITY` (`0x0719`, payload de 4+? bytes com sessão/fase/RAF): o `GET_RADIO_CAPABILITY` devolve
-   `88 a2 02 00` (protocol RAF `0x0002a288`); talvez o CP use uma capability default restrita.
-4. Seleção manual `72411` (`0x0705`) **depois** do ciclo de rádio e do SIM READY, com `RAT` 9 e variações, e
-   esperar mais tempo (>60 s) antes de concluir.
-5. Causa real do rejeito: o byte `data[1]` de `GET_CS_REG_STATE`/`GET_PS_REG_STATE` veio 0; procurar o reject
-   cause em `0x70e`/outras indicações ou no log do CP (`MiscService::GetLog`/`LogDumpCase`).
-6. Conferir em outro aparelho se este SIM Vivo registra (para separar SIM/HLR de configuração do CP); testar
-   também um segundo chip ativo, se houver.
+`SET_UICC_SUBSCRIPTION(0)` — e ainda assim responde CS 3 (`REG_DENIED`, reject cause 0) / PS 0. Hipóteses a
+testar, em ordem:
+1. **CPLOG (canal 81)**: ler no log do CP `[SIT_0_NET] IMEI Certi OK/fail, start type %d`, `StartFullService`,
+   `SIM Invalid`, `SIM READY` etc. — é o que deve dizer se o CP considera o certificado de IMEI inválido, o SIM
+   inválido, ou se o *start type* virou emergência/limitado.
+2. **`SET_AP_SYSTEM_TIME` (0x949)**: se o CPLOG mostrar `IMEI Certi fail`, testar se mandar a data/hora atual
+   antes do rádio ON muda para `IMEI Certi OK`.
+3. **`modem19-raw-u2` (skip UICC no fluxo novo)**: o UICC=2 antigo (fluxo velho) manteve appState 5 mas não
+   acampou; no fluxo novo (config antes do rádio, sem `0x704`, poll pós-assinatura) pode acampar e registrar.
+4. Se o CPLOG mostrar `IMEI Certi OK` e SIM válido: investigar `StartFullService`, `SET_RADIO_CAPABILITY`
+   (`0x0719`), seleção manual/`SET_UICC` e o *start type*; comparar com o comportamento do Android.
+5. Conferir em outro aparelho/chip se este SIM Vivo registra (para separar SIM/HLR de configuração do CP).
 Nada disso está resolvido: o modem ainda **não registra** e, sem registro, não há dados/SMS/chamadas.
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
