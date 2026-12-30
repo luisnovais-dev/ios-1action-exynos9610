@@ -5,10 +5,11 @@ Formato pedido pelo mantenedor: para cada fase, o critério de pronto copiado da
 o artefato que comprova o critério, o status honesto (provado aqui / relato de terceiros / desenho no papel)
 e a próxima fase. Detalhe de fundo e fontes em [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
 
-**Aviso de estado:** nesta data nada foi testado no aparelho nas fases abaixo (o mantenedor não liberou o
-aparelho). Tudo marcado como "provado" é prova de **host** (Mac/Linux sem aparelho), com log ou teste; o que
-depende do aparelho está dito como tal. Nenhuma credencial real (o `.fpauth` do M1 do mantenedor, a credencial
-de iPhone ou o `enrollment.snapshot`) foi lida, copiada ou listada; nenhum binário da Apple entrou no repositório.
+**Aviso de estado:** escrito em 2026-12-29, antes de o mantenedor liberar o aparelho. Desde 2026-12-29 à noite o
+troika foi usado em rodadas numeradas (`fairplay-1` a `fairplay-41`; log e hashes em
+[FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md)); onde cada fase tem prova de host e/ou de aparelho está dito no
+próprio status de cada uma, com a data. Nenhuma credencial real (o `.fpauth` do M1 do mantenedor, a credencial de
+iPhone ou o `enrollment.snapshot`) foi lida, copiada ou listada; nenhum binário da Apple entrou no repositório.
 
 ## P0 — Enxergar o catálogo sem login real
 
@@ -38,10 +39,11 @@ teste de host `core/tools/inject-store-test.sh` com classes de imitação — **
 `AppStore: ok`, `other: ok`**. A seleção de strings confirmada no cache 20F66 está registrada em
 [FAIRPLAY-APPSTORE.md](FAIRPLAY-APPSTORE.md).
 
-**Status honesto:** **relato de terceiros** (ios-hyper em iOS 26/27, sem log no repo) para o mecanismo;
-**provado no host** apenas que os ganchos substituem e respondem; **não provado no aparelho**: nenhuma imagem
-com esses ganchos foi iniciada, e faltam o signer Mescal/SAP local (`sapd`), HTTP/3/cookies e o caminho de dados
-do Wi-Fi funcionando (hoje o TX 802.11 não passa). P0 **não está concluído**.
+**Status honesto (atualizado 2026-12-30):** **provado no aparelho** — com o signer Mescal/SAP local (`sapd`), o
+Store AMD, os ganchos de storefront e a rede do Wi-Fi funcionando, o catálogo anônimo da App Store abriu na
+`fairplay-16` (37+ assinaturas Mescal, 0 `verificationFailure`/401) e segue abrindo nas rodadas seguintes
+(`fairplay-22..41`, 22–37 assinaturas, Today com cards; screenshots no histórico). Restam 429 ocasionais de
+seções de editorial (rate limit da Apple, não bloqueio). P0 **concluído no aparelho**.
 
 ## P1 — Não travar esperando o daemon de assinatura
 
