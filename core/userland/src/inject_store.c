@@ -5,8 +5,22 @@
  *
  *   -[AMSUserAgent _sharedComponentFairPlayDeviceType]   a marked stand-in, not a device type
  *   -[ACAccount ams_storefront]                          Apple's answer, or STOREFRONT where it has none
+ *   -[ACAccount ams_storefrontForMediaType:]             same, per media type
+ *   -[AMSBagActiveAccountProvider bagStorefrontForAccountMediaType:]
+ *   -[AMSBagFixedAccountProvider bagStorefrontForAccountMediaType:]
+ *   -[AMSBagNetworkDataSource cachedStorefront]          the storefront Apple's own bag never receives
  *   -[ACAccountStore _ams_localiTunesAccountAfterUpdatingStorefront:]
  *                                                        the local account as it is, without the update
+ *   -[ACAccountStore _ams_localiTunesAccountForAccountMediaType:updateStorefront:]
+ *                                                        the local account, forcing updateStorefront=NO
+ *   -[ACAccountStore _updateStorefrontInLocalAccount:]    the AMSBinaryPromise the wait is on, answered
+ *                                                        immediately when AMSBinaryPromise is there
+ *
+ * The extra selectors above (2026-12-29) were confirmed present in this fork's own iOS 16.5
+ * (20F66) dyld shared cache strings; the facts of where AMS waits came from reading
+ * tiann/iauth and melvincarroz/ios-hyper (credit in docs/troika/FAIRPLAY-APPSTORE.md; its C
+ * bodies were not copied -- these hooks are written anew over the same class/selector facts).
+ * `_AMSFairPlayGetDeviceType` is NOT a 16.5 selector (0 hits in the cache); the one here is.
  *
  * It touches no key, enrollment, identity or keychain item, decrypts nothing and writes no file. It says
  * on the console what it replaced, what it did not find and the first calls of each.
@@ -51,7 +65,13 @@ say(const char *format, ...)
 }
 
 static id (*their_storefront)(id, SEL);
+static id (*their_storefront_media)(id, SEL, id);
+static id (*their_bag_storefront)(id, SEL, id);
+static id (*their_bag_fixed_storefront)(id, SEL, id);
+static id (*their_cached_storefront)(id, SEL);
 static id (*their_local_account)(id, SEL, uintptr_t);
+static id (*their_local_account_media)(id, SEL, id, uintptr_t);
+static id (*their_update_storefront)(id, SEL, id);
 
 static id
 our_device_type(__unused id self, __unused SEL cmd)
@@ -74,6 +94,89 @@ our_storefront(id self, SEL cmd)
 		say("storefront asked: %s", theirs != NULL ? "the account has one" : "none, answered with ours");
 	}
 	return theirs != NULL ? theirs : (id)STOREFRONT;
+}
+
+static id
+our_storefront_media(id self, SEL cmd, id media_type)
+{
+	static atomic_int calls;
+	id theirs = their_storefront_media != NULL ? their_storefront_media(self, cmd, media_type) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("storefront for media type asked: %s", theirs != NULL ? "the account has one" : "none, answered with ours");
+	}
+	return theirs != NULL ? theirs : (id)STOREFRONT;
+}
+
+static id
+our_bag_storefront(id self, SEL cmd, id media_type)
+{
+	static atomic_int calls;
+	id theirs = their_bag_storefront != NULL ? their_bag_storefront(self, cmd, media_type) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("bag storefront asked (active): %s", theirs != NULL ? "answered by Apple" : "none, answered with ours");
+	}
+	return theirs != NULL ? theirs : (id)STOREFRONT;
+}
+
+static id
+our_bag_fixed_storefront(id self, SEL cmd, id media_type)
+{
+	static atomic_int calls;
+	id theirs = their_bag_fixed_storefront != NULL ? their_bag_fixed_storefront(self, cmd, media_type) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("bag storefront asked (fixed): %s", theirs != NULL ? "answered by Apple" : "none, answered with ours");
+	}
+	return theirs != NULL ? theirs : (id)STOREFRONT;
+}
+
+static id
+our_cached_storefront(id self, SEL cmd)
+{
+	static atomic_int calls;
+	id theirs = their_cached_storefront != NULL ? their_cached_storefront(self, cmd) : NULL;
+
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("cached storefront asked: %s", theirs != NULL ? "answered by Apple" : "none, answered with ours");
+	}
+	return theirs != NULL ? theirs : (id)STOREFRONT;
+}
+
+static id
+our_update_storefront(id self, SEL cmd, id account)
+{
+	static atomic_int calls;
+	Class promise = objc_getClass("AMSBinaryPromise");
+	id answered = NULL;
+
+	if (promise != Nil && class_getClassMethod(promise, sel_registerName("promiseWithSuccess")) != NULL) {
+		answered = ((id (*)(id, SEL))objc_msgSend)((id)promise, sel_registerName("promiseWithSuccess"));
+	}
+	if (answered == NULL && their_update_storefront != NULL) {
+		answered = their_update_storefront(self, cmd, account);
+	}
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("update storefront asked: %s", (promise != Nil && answered != NULL) ? "answered with a ready promise" : "left to the system");
+	}
+	return answered;
+}
+
+static id
+our_local_account_media(id self, SEL cmd, id media_type, uintptr_t update)
+{
+	static atomic_int calls;
+	id account = NULL;
+
+	(void)update;    /* always ask without the storefront update: that is the wait we are removing */
+	if (their_local_account_media != NULL) {
+		account = their_local_account_media(self, cmd, media_type, 0);
+	}
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("local account for media type asked: %s", account != NULL ? "answered without updating" : "left to the system");
+	}
+	return account;
 }
 
 static id
@@ -106,6 +209,15 @@ static struct replacement {
 	{ "ACAccount", "ams_storefront", (IMP)our_storefront, &their_storefront, false },
 	{ "ACAccountStore", "_ams_localiTunesAccountAfterUpdatingStorefront:", (IMP)our_local_account,
 	    &their_local_account, false },
+	{ "ACAccount", "ams_storefrontForMediaType:", (IMP)our_storefront_media, &their_storefront_media, false },
+	{ "AMSBagActiveAccountProvider", "bagStorefrontForAccountMediaType:", (IMP)our_bag_storefront,
+	    &their_bag_storefront, false },
+	{ "AMSBagFixedAccountProvider", "bagStorefrontForAccountMediaType:", (IMP)our_bag_fixed_storefront,
+	    &their_bag_fixed_storefront, false },
+	{ "AMSBagNetworkDataSource", "cachedStorefront", (IMP)our_cached_storefront, &their_cached_storefront, false },
+	{ "ACAccountStore", "_ams_localiTunesAccountForAccountMediaType:updateStorefront:", (IMP)our_local_account_media,
+	    &their_local_account_media, false },
+	{ "ACAccountStore", "_updateStorefrontInLocalAccount:", (IMP)our_update_storefront, &their_update_storefront, false },
 };
 
 /* Called again for every image: the classes and their categories arrive with their frameworks. */

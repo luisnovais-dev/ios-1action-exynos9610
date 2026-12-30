@@ -800,3 +800,43 @@ listado ou copiado.
 P4/Y dependem de P3 (login real) para o fluxo vivo. P0–P3 continuam como na investigação: catálogo Anisette depende
 de o caminho de dados do Wi-Fi funcionar (hoje bloqueado no TX 802.11); e o `sapd`/Mescal, login e hooks de
 sign-in/sign-out seguem como trabalho de dispositivo.
+
+## P0/P1: os ganchos de loja estendidos e conferidos no cache 16.5 (2026-12-29, noite)
+
+**Conferido no cache dyld do próprio iOS 16.5 (20F66, extraído do IPSW local; não vai para o
+git):** as strings dos seletores abaixo existem na imagem (shards 01/05/09): `ams_storefront`,
+`ams_storefrontForMediaType:`, `_ams_localiTunesAccountAfterUpdatingStorefront:`,
+`_ams_localiTunesAccountForAccountMediaType:updateStorefront:`,
+`_ams_localiTunesAccountForAccountType:shouldUpdateStorefront:`,
+`bagStorefrontForAccountMediaType:`, `cachedStorefront`, `_updateStorefrontInLocalAccount:`,
+`ams_addCookiesForAccount:clientInfo:bag:cleanupGlobalCookies:`, `AMSBinaryPromise` e
+`promiseWithSuccess`, `AMSBagActiveAccountProvider`, `AMSBagFixedAccountProvider`,
+`AMSBagNetworkDataSource`, `AMSDevice`, `AMSFairPlayContext`, `AMSKeybag`, `AMSMescalFairPlay`.
+**`_AMSFairPlayGetDeviceType` NÃO existe no 16.5** (0 ocorrências); o seletor certo para o tipo de
+dispositivo FairPlay nesta versão é `-[AMSUserAgent _sharedComponentFairPlayDeviceType]` (o mesmo que
+o `inject_store.c` já substituía) — a nota do ios-hyper sobre `_AMSFairPlayGetDeviceType` é de
+outra geração (iOS 26/27). Isso é leitura de cache sem fio, não teste em execução.
+
+**Implementado em `core/userland/src/inject_store.c` (só compilado e testado no host, não no
+aparelho)**, somado aos 3 seletores que já existiam:
+
+| Classe | Seletor | O que passa a responder |
+|---|---|---|
+| `ACAccount` | `ams_storefrontForMediaType:` | o storefront da conta se houver; senão `143503-2,8` |
+| `AMSBagActiveAccountProvider` | `bagStorefrontForAccountMediaType:` | idem (é a porta em que o AMS esperava a bag) |
+| `AMSBagFixedAccountProvider` | `bagStorefrontForAccountMediaType:` | idem |
+| `AMSBagNetworkDataSource` | `cachedStorefront` | idem |
+| `ACAccountStore` | `_ams_localiTunesAccountForAccountMediaType:updateStorefront:` | a conta local, forçando `updateStorefront=NO` |
+| `ACAccountStore` | `_updateStorefrontInLocalAccount:` | `+[AMSBinaryPromise promiseWithSuccess]` quando a classe existe (tira a espera) |
+
+Os fatos de onde cada método é chamado vieram de leitura de `tiann/iauth` e de
+`melvincarroz/ios-hyper` (créditos em `SOURCES.md` e na seção de investigação acima); os corpos C
+foram escritos de novo aqui, e os seletores foram conferidos no cache 20F66 (não são copiados de
+lá). **O teste de host** `sh core/tools/inject-store-test.sh` cobre os oito seletores com classes
+de imitação (`appstored: ok`, `AppStore: ok`, `other: ok`).
+
+**Limites honestos (P0/P1):** isso não faz o catálogo carregar sozinho; sem `sapd`/Mescal local e
+sem o caminho de dados do Wi-Fi funcionando (hoje parado no TX 802.11) a App Store não busca a bag
+nem chega ao `amp-api`; e o `fairplayd.H2` continua saindo com `exit(0)` (os ganchos de loja cobrem
+o tipo de dispositivo e a conta local, não os XPC do `fairplayd`). A barreira de P1 (não bloquear
+esperando signer) segue exigindo o signer/fail-fast definido na investigação.
