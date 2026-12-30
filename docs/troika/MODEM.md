@@ -898,6 +898,25 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   [u2](logs/2026-12-30-modem26rawu2-console.log), [u1](logs/2026-12-30-modem27rawu1-console.log),
   [u0](logs/2026-12-30-modem27rawu0-console.log), [m28](logs/2026-12-30-modem28raw-console.log). O
   `SET_AP_SYSTEM_TIME` virou o switch `troika_modem_time=1` (padrão **off**).
+- **SDM/CPLOG FUNCIONANDO (2026-12-30 08:26–08:31):** o CP só fala no canal RAW `0x51` (`EXYNOS_CH_ID_CPLOG`,
+  `umts_dm0`) depois de uma sessão SDM iniciada pelo AP. O driver ganhou `troika_modem_sdm=1`: após o rádio ON
+  envia pelo `raw_tx` canal `0x51` a sequência de start do SCAT (`sdmcmd.py`/`samsungparser.py`): quadros
+  `7F <len1:u16 LE> 00 <len2:u16 LE> <stamp> a0 <group> <cmd> <ts:u32> <payload> 7E` com
+  `len2 = 3+5+payload+2`, `len1 = len2+3`; `CONTROL_START` (group 0, cmd 0) com magic `0x41414141` big-endian,
+  `CHANGE_UPDATE_PERIOD` (0x06, payload `05`), `ITEM_SELECT` 0x10/0x20/0x30/0x40/0x44 (`ff` = tudo) e
+  `ITEM_REFRESH` 0x12/0x22/0x32/0x42/0x46 (`ff`). **Resultado (`modem29-sdm`, `2a669c56…`; `modem30-sdm`,
+  `09f03ee6…`):** o CP respondeu `CONTROL_START_RESPONSE` (`7f 68 00 00 65 00 00 00 a1 00 01 …`, group 0 cmd 1)
+  e passou a mandar **~800–2000 quadros CPLOG/s (~1,5–3,3 MB em 85 s)**, 0 quadros ruins; os headers dos
+  registros são `a1 <group> <cmd>` (ex.: `a1 05 10` = TRACE_DATA/0x10; `a1 00 01` = start response);
+  aparecem os logs `NS_SERVICE_IND`, `NS_NETWORK_REGISTRATION_NTF`, `NS_NETWORK_REGISTRATION_GET_RSP` (repetido
+  a cada ~1 s), `NS_PLMN_SELECT_MODE_GET_RSP`, `EF_UPLMNwACT`, `EF_PLMNsel`, `USIM_CARD_PRESENT`, `USIM_SUCCESS`,
+  `LibVer`/`Jun 24 2021 11:50:49`/`S337AP_MOTOONE_SGCS_QB43733137`. Logs:
+  [modem29sdm](logs/2026-12-30-modem29sdm-console.log), [modem30sdm](logs/2026-12-30-modem30sdm-console.log).
+  O texto PSS/DBT (`| … <== …`) aparece em payloads SDM; para achar `IMEI Certi`, `StartFullService` e o
+  *start type*, o próximo passo é **decodificar os registros SDM offline** (SCAT: `sdmcmd.py`, `sdmlteparser.py`,
+  `sdmcommonparser.py`) e/ou selecionar itens específicos (LTE NAS/EMM `0x5A`, RRC OTA `0x52`, COMMON
+  SIGNALING `0x03`, COMMON BASIC `0x00`) em vez de `0xff`; o `modem30` mostrou que o texto ASCII puro dos
+  primeiros 256 B é majoritariamente binário. `troika_modem_sdm` está nos catálogos (656 args).
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o

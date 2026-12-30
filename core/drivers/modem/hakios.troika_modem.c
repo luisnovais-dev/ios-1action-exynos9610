@@ -120,6 +120,8 @@ static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once registered (test path) */
 static bool troika_time;         /* troika_modem_time=1: send SET_AP_SYSTEM_TIME before radio ON (test switch) */
+static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
+static bool sdm_started;
 static bool sms_sent;
 
 static inline uint16_t
@@ -409,6 +411,109 @@ hakios_troika_data_transmit(const uint8_t *packet, size_t length)
 	return true;
 }
 
+/* One EXYNOS frame on any RAW channel: used for the SDM diagnostic session on 0x51 (EXYNOS_CH_ID_CPLOG, the
+ * Android "umts_dm0"): a write() to that misc device becomes exactly this, a single 0xC000 frame whose payload is
+ * the SDM packet (7F <header> ... 7E), on the raw_tx ring with the channel in hdr[8]. */
+static bool
+raw_ch_send(uint8_t ch, const uint8_t *payload, uint32_t plen)
+{
+	uint8_t frame[12 + 512];
+	uint32_t flen, wire, head, tail, space;
+	int waited = 0;
+
+	if (payload == NULL || plen == 0 || plen > 500)
+		return false;
+	flen = 12 + plen;
+	wire = (flen + 7) & ~7u;
+	frame[0] = 0xcd;
+	frame[1] = 0xab;
+	put16(frame + 2, ++raw_frame_seq);
+	put16(frame + 4, FRAG_SINGLE);
+	put16(frame + 6, (uint16_t)flen);
+	frame[8] = ch;
+	frame[9] = ++raw_ch_seq[ch & 15];
+	frame[10] = frame[11] = 0;
+	memcpy(frame + 12, payload, plen);
+	for (uint32_t i = flen; i < wire; i++)
+		frame[i] = 0;
+
+	for (;;) {
+		head = ipc_map[6];
+		tail = ipc_map[7];
+		if (head >= RAW_TX_SIZE || tail >= RAW_TX_SIZE) {
+			ipc_map[6] = ipc_map[7] = 0;
+			head = tail = 0;
+		}
+		space = ring_space(RAW_TX_SIZE, head, tail);
+		if (space >= wire)
+			break;
+		if (waited >= 500) {
+			sit_say("modem: RAW TX ring full for ch %#x (head %u tail %u, need %u); dropped\n", ch, head, tail, wire);
+			return false;
+		}
+		IOSleep(1);
+		waited++;
+		modem_pump_rx();
+	}
+	ring_write(raw_tx, RAW_TX_SIZE, head, frame, wire);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	ipc_map[6] = ring_next(RAW_TX_SIZE, head, wire);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	mbox_wr(MB_ISSR0, 0x82);
+	mbox_wr(MB_INTGR1, 1u << 0);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	raw_tx_frames++;
+	return true;
+}
+
+/* SCAT's SDM start sequence on the DM channel (0x51): a packet is 7F, <u16 len1, u8 0, u16 len2, u16 stamp,
+ * u8 direction, u8 group, u8 command, u32 timestamp>, payload, 7E; len2 = 3 + 5 + payload + 2 and len1 = len2 + 3.
+ * CONTROL_START (group 0, cmd 0) carries the magic 0x41414141 big-endian; then CHANGE_UPDATE_PERIOD (5), the
+ * ITEM_SELECT requests with 0xFF (everything), and the REFRESH requests with 0xFF.  The modem answers with
+ * CONTROL_START_RESPONSE (01) and then streams the SDM records (the CP's debug log/DBT) on the same channel. */
+static void
+sdm_start(void)
+{
+	static const struct { uint8_t group, command; uint8_t payload[6]; uint8_t plen; } cmds[] = {
+		{ 0x00, 0x00, { 0x41, 0x41, 0x41, 0x41 }, 4 },          /* CONTROL_START, magic 0x41414141 */
+		{ 0x00, 0x06, { 0x05 }, 1 },                            /* CHANGE_UPDATE_PERIOD_REQUEST */
+		{ 0x00, 0x10, { 0xff }, 1 },                            /* COMMON_ITEM_SELECT_REQUEST */
+		{ 0x00, 0x20, { 0xff }, 1 },                            /* LTE_ITEM_SELECT_REQUEST */
+		{ 0x00, 0x30, { 0xff }, 1 },                            /* EDGE_ITEM_SELECT_REQUEST */
+		{ 0x00, 0x40, { 0xff }, 1 },                            /* HSPA_ITEM_SELECT_REQUEST */
+		{ 0x00, 0x44, { 0xff }, 1 },                            /* CDMA_ITEM_SELECT_REQUEST */
+		{ 0x00, 0x12, { 0xff }, 1 },                            /* COMMON_ITEM_REFRESH_REQUEST */
+		{ 0x00, 0x22, { 0xff }, 1 },                            /* LTE_ITEM_REFRESH_REQUEST */
+		{ 0x00, 0x32, { 0xff }, 1 },                            /* EDGE_ITEM_REFRESH_REQUEST */
+		{ 0x00, 0x42, { 0xff }, 1 },                            /* HSPA_ITEM_REFRESH_REQUEST */
+		{ 0x00, 0x46, { 0xff }, 1 },                            /* CDMA_ITEM_REFRESH_REQUEST */
+	};
+
+	for (unsigned k = 0; k < sizeof(cmds) / sizeof(cmds[0]); k++) {
+		uint8_t pkt[64];
+		uint16_t len2 = (uint16_t)(3 + 5 + cmds[k].plen + 2);
+
+		memset(pkt, 0, sizeof(pkt));
+		pkt[0] = 0x7f;
+		put16(pkt + 1, (uint16_t)(len2 + 3));
+		pkt[3] = 0;
+		put16(pkt + 4, len2);
+		put16(pkt + 6, 0);
+		pkt[8] = 0xa0;          /* direction */
+		pkt[9] = cmds[k].group;
+		pkt[10] = cmds[k].command;
+		put32(pkt + 11, 0);     /* timestamp */
+		memcpy(pkt + 15, cmds[k].payload, cmds[k].plen);
+		pkt[15 + cmds[k].plen] = 0x7e;
+		if (!raw_ch_send(0x51, pkt, 16 + cmds[k].plen)) {
+			sit_say("modem: SDM start: could not send group %#x cmd %#x\n", cmds[k].group, cmds[k].command);
+			return;
+		}
+		IOSleep(20);
+	}
+	sit_say("modem: SDM start sequence sent on RAW channel 0x51 (%u commands)\n", (unsigned)(sizeof(cmds) / sizeof(cmds[0])));
+}
+
 /* Handle an RCM message received on FMT. plen is the EXYNOS payload length (= the RCM message length). */
 static void
 rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
@@ -517,7 +622,8 @@ cplog_key(const char *s)
 {
 	static const char *const keys[] = {
 		"IMEI", "SIM", "PLMN", "REG", "START", "SERVICE", "CERT", "DENIED", "REJECT", "USIM", "PIN", "ATTACH",
-		"SEARCH", "CAMP", "GMM", "EMM", "FAIL", "ERROR", "DBT", "NETWORK", "LOCATION",
+		"SEARCH", "CAMP", "GMM", "EMM", "FAIL", "ERROR", "DBT", "NETWORK", "LOCATION", "Certi", "FullService",
+		"PSS", "LUP", "MM_", "UPDATE", "LOC", "RRC", "NAS", "MCC", "MNC", "IMSI", "OOS",
 	};
 
 	for (unsigned k = 0; k < sizeof(keys) / sizeof(keys[0]); k++) {
@@ -551,7 +657,7 @@ cplog_key(const char *s)
 static void
 raw_pump_rx(void)
 {
-	uint8_t hdr[12], sample[1536];
+	uint8_t hdr[12], sample[2048];
 
 	for (uint32_t budget = 0; budget < 64; budget++) {
 		uint32_t head = ipc_map[8], tail = ipc_map[9], used, len, wire, plen, take;
@@ -602,12 +708,12 @@ raw_pump_rx(void)
 		if (ch == 0x51) {
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
-			if (raw_cplog_shown < 3) {
+			if (troika_sdm && raw_cplog_shown < 12) {
 				raw_cplog_shown++;
 				sit_say("modem: RAW CPLOG frame %u cfg %#x ch_seq %u payload %u\n", raw_frames, get16(hdr + 4),
 				    ch_seq, plen);
 				if (take != 0) {
-					hexdump("cplog", sample, take > 96 ? 96 : take);
+					hexdump("cplog", sample, take > 256 ? 256 : take);
 					for (uint32_t i = 0; i < take; ) {
 						uint32_t start, run;
 						char text[301];
@@ -618,7 +724,7 @@ raw_pump_rx(void)
 						while (i < take && sample[i] >= 0x20 && sample[i] < 0x7f)
 							i++;
 						run = i - start;
-						if (run >= 5) {
+						if (run >= 6) {
 							uint32_t show = run > 300 ? 300 : run;
 
 							memcpy(text, sample + start, show);
@@ -628,7 +734,7 @@ raw_pump_rx(void)
 					}
 				}
 			} else if (take != 0) {
-				for (uint32_t i = 0; i < take && raw_cplog_printed < 160; ) {
+				for (uint32_t i = 0; i < take && raw_cplog_printed < 2000; ) {
 					uint32_t start, run;
 					char text[301];
 
@@ -638,7 +744,7 @@ raw_pump_rx(void)
 					while (i < take && sample[i] >= 0x20 && sample[i] < 0x7f)
 						i++;
 					run = i - start;
-					if (run >= 5) {
+					if (run >= 6) {
 						uint32_t show = run > 300 ? 300 : run;
 
 						memcpy(text, sample + start, show);
@@ -1425,6 +1531,10 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 			}
 			if (data_tried && !cellular_data && (polls % 4) == 0)
 				sit_data_poll();
+			if (troika_sdm && !sdm_started) {
+				sdm_start();
+				sdm_started = true;
+			}
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
 				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, RAW TX %u (raw rx head %u tail %u)\n",
@@ -1461,12 +1571,16 @@ hakios_troika_modem_init(void)
 
 			if (PE_parse_boot_argn("troika_modem_time", &t, sizeof(t)))
 				troika_time = t != 0;
+			if (PE_parse_boot_argn("troika_modem_sdm", &t, sizeof(t)))
+				troika_sdm = t != 0;
 		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
 	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat);
 	if (troika_sms_pdu[0] != 0)
 		sit_say("modem: SMS test queued (%u PDU hex chars) for after registration\n", (unsigned)strlen(troika_sms_pdu));
+	if (troika_sdm)
+		sit_say("modem: SDM diagnostic session (RAW ch 0x51/CPLOG) will be started after radio ON\n");
 	if (kernel_thread_start(troika_modem_thread, NULL, &thread) != KERN_SUCCESS) {
 		sit_say("modem: no thread: the modem is not brought up\n");
 		return;

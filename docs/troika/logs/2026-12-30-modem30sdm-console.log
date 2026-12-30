@@ -1,0 +1,514 @@
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+usb: 1: reading what the boot left
+usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 as the boot left it: DCFG 00020808 DCTL 00f00000 (RUN_STOP 0) DSTS 00d27309 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+usb: 2: the PHY (exynos9610)
+usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+usb: exynos9610: 2g: HSP 10003200 -> 10003300
+usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+usb: exynos9610: 2i: HSP 10003300 -> 10003300
+usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+usb: 3: memory for the controller (32 KB, uncached)
+usb: 3: at 0x884d28000; resetting the core and setting it up as a device (high speed), pull-up off
+usb: 3: device soft reset (DCTL CSFTRST)
+usb: 3: reset done in 10 us
+usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer REDACTED_DIGITSd28000 size 00001000 count 00000000
+usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00020001
+cpu 4 (phys id 0x3) is a slower core: the scheduler uses it after cpu 3 (phys id 0x103)
+cpu 5 (phys id 0x2) is a slower core: the scheduler uses it after cpu 2 (phys id 0x102)
+cpu 6 (phys id 0x1) is a slower core: the scheduler uses it after cpu 1 (phys id 0x101)
+psci: cpu 1 (MPIDR 0x101): the kernel's segments cleaned in 3246 us; CPU_ON with entry 0x883430000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 82 us
+psci: cpu 1: stage 1 after 88 us
+psci: cpu 1: stage 3 after 1249 us
+psci: cpu 2 (MPIDR 0x102): the kernel's segments cleaned in 3246 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 2: the firmware answered 0 (success) in 73 us
+psci: cpu 2: stage 1 after 79 us
+psci: cpu 2: stage 3 after 1241 us
+psci: cpu 3 (MPIDR 0x103): the kernel's segments cleaned in 3247 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 3: the firmware answered 0 (success) in 65 us
+psci: cpu 3: stage 1 after 72 us
+psci: cpu 3: stage 3 after 1232 us
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+usb: bus reset 1
+usb: connected at high speed (DSTS 00020c08)
+usb: setup 1: 00 05 0001 0000 0000 -> status 0
+usb: address 1
+usb: setup 2: 80 06 0100 0000 0012 -> in 18
+usb: setup 3: 80 06 0302 0409 0002 -> in 2
+usb: setup 4: 80 06 0302 0409 003c -> in 60
+usb: setup 5: 80 06 0301 0409 0002 -> in 2
+usb: setup 6: 80 06 0301 0409 000e -> in 14
+usb: setup 7: 80 06 0303 0409 0002 -> in 2
+usb: setup 8: 80 06 0303 0409 0004 -> in 4
+usb: setup 9: 80 06 0200 0000 0009 -> in 9
+usb: setup 10: 80 06 0200 0000 0043 -> in 67
+usb: setup 11: 00 09 0001 0000 0000 -> status 0
+usb: bulk IN transfer limit 16384 bytes
+usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+usb: setup 12: 80 06 0304 0409 0002 -> in 2
+usb: setup 13: 80 06 0304 0409 0008 -> in 8
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to
+s2mu106: I2C_0 IICCON 3 IICSTAT 0 IICLC 0; gpp0 CON 1111 DAT f PUD 11110000
+s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)
+s2mu106: gpp0 CON now 1122
+s2mu106: step 3: the bus: master, ACK, PERI / 512 / 4, filter on
+s2mu106: step 4: ask the gauge (0x3b)
+s2mu106: selector 0x0C 0x18, 0x1E 0x3, 0x1F 0
+s2mu106: now: 85.02%, 4186 mV, 0 mA, not charging; raw VBAT 0x85f8 CURRENT 0x2 SOC 0x366a
+s2mu106: now: the chip at 39.59 C (raw 0x2798)
+s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+s2mu106: charger 0xe = 0x5
+s2mu106: charger 0xf = 0x80
+s2mu106: charger 0x10 = 0x3
+s2mu106: charger 0x11 = 0x1d
+s2mu106: charger 0x12 = 0x80
+s2mu106: charger 0x13 = 0
+s2mu106: charger 0x14 = 0
+s2mu106: charger 0x15 = 0
+s2mu106: charger 0x16 = 0
+s2mu106: charger 0x17 = 0
+s2mu106: charger 0x18 = 0x3
+s2mu106: charger 0x19 = 0x2e
+s2mu106: charger 0x1a = 0x12
+s2mu106: charger 0x1b = 0x10
+s2mu106: charger 0x1c = 0xd
+s2mu106: charger 0x1d = 0x3c
+s2mu106: charger 0x1e = 0x97
+s2mu106: charger 0x1f = 0x17
+s2mu106: charger 0x20 = 0x57
+s2mu106: charger 0x21 = 0xba
+s2mu106: charger 0x22 = 0x60
+s2mu106: charger 0x23 = 0x16
+s2mu106: charger 0x24 = 0xa
+s2mu106: charger 0x25 = 0x9b
+s2mu106: s2mcs02: no answer at 0x7 (bus step 2)
+s2mu106: step 5: reporting every 5 s
+modem: troika_modem=1: quiet (UICC subscription 0, preferred type 9)
+modem: SDM diagnostic session (RAW ch 0x51/CPLOG) will be started after radio ON
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g667601e6-dirty
+kern.hakios.thermal_sensors=0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+s2mu106: changed: 85.02%, 4186 mV, 0 mA, on the cable, not charging; raw VBAT 0x85f8 CURRENT 0x2 SOC 0x366a
+s2mu106: changed: the chip at 39.59 C (raw 0x2798)
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+usb: setup 14: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+usb: setup 15: 21 20 0000 0000 0007 -> out 7
+usb: setup 16: 21 20 0000 0000 0007 -> out 7
+usb: setup 17: 21 20 0000 0000 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+cp: stage 2: reading partition modem_b (read only)
+cp: TOC[0] BOOT         off 0x200 addr 0x40000000 size 0x1bb0 crc 0x48e05d2f
+cp: TOC[1] MAIN         off 0x1db0 addr 0x40010000 size 0x2a2f790 crc 0x28a338a1
+cp: TOC[2] VSS          off 0x2a31540 addr 0x47900000 size 0x50f978 crc 0x91c74fb8
+cp: TOC[3] NV_NORM      off 0 addr 0x47300000 size 0x80000 crc 0
+cp: TOC[4] NV_PROT      off 0 addr 0x47380000 size 0x80000 crc 0
+cp: stage 2: preloaded head at 0xF0000000: TOC 0x434f54 at +0, BOOT begins at +0x200; will place BOOT at +0, MAIN at +0x10000, VSS at +0x7900000
+cp: stage 2: CP_CTRL before: NS 0x381480 S 0
+cp: stage 2: RESET_SEQUENCER_STATUS after start 5
+cp: stage 2: CP shared power status 0x20001
+cp: stage 2: CP_CTRL after: NS 0x281480 S 0x1
+cp: stage 2: SMC open memory (mode 2): 0xb (CP not working)
+cp: stage 2: BOOT 7088 bytes -> CP +0; CRC 0x48e05d2f, TOC 0x48e05d2f: SAME
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=43.6 1=41.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.0
+cp: stage 2: MAIN 44234640 bytes -> CP +0x10000; CRC 0x28a338a1, TOC 0x28a338a1: SAME
+a50_tmu: 0=43.6 1=41.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.0
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+cp: stage 2: VSS 5306744 bytes -> CP +0x7900000; CRC 0x91c74fb8, TOC 0x91c74fb8: SAME
+ext4: efs: 4096-byte blocks, 5120 of them, 1 groups, features 0x2c2
+ext4: efs:/nv_normal.bin: 524288 bytes in 7 ms
+cp: stage 2: /nv_normal.bin 524288 bytes from EFS -> CP +0x7300000; CRC 0x372e3adc (read only, content not logged)
+ext4: efs:/nv_protected.bin: 524288 bytes in 3 ms
+cp: stage 2: /nv_protected.bin 524288 bytes from EFS -> CP +0x7380000; CRC 0x67af7596 (read only, content not logged)
+cp: stage 2: SECURE CHECK mode 0, memory 0xf0000000, BOOT 7088, MAIN 44234640: 0 (no error)
+cp: stage 2 done: image accepted; CP NOT started (no AP2CP_CFG)
+cp: stage 3: mailbox cleared; AP state word 0x8004022
+cp: stage 3: IPC map cleared, magic 0xbdbd (download mode + stage-4 frame)
+cp: stage 3: AP2CP_CFG before 0; writing 1
+cp: stage 3: AP2CP_CFG now 0x1
+cp: stage 3: CP state word 0x2 (status 1, LTE active 0, wake lock 0)
+cp: stage 3: dl: raw TX frame at 0 (head 0 tail 0 -> head 0x10): cmd 0xA400
+cp: stage 3: waiting: word1 0x83 word3 0x2 INTSR0 0x10000
+cp: stage 3: CP message 0xc8 (command 0x8)
+cp: stage 3: PHONE_START (0xC8) received; initialising IPC map and replying INIT_END
+cp: stage 3: IPC magic 0xaa access 0x1
+cp: stage 3 done: INIT_END (0xC2) sent; CP is up, link map initialised
+modem: CP up; link magic 0xaa access 0x1; fmt h/t tx 0/0 rx 0/0 raw tx 0/0 rx 0/0
+modem: mailbox interrupt attached: SPI 40 (GIC INTID 72), INTSR0 bit 16, unmasked
+modem: initial frames drained: 0 FMT frame(s), 0 indication(s)
+modem: radio power before: cause 0 len 4 state 1
+modem: radio power OFF: cause 0
+modem: SIM card power OFF: cause 0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+modem: SIM card power ON: cause 0
+modem: slot mapping {0,1}: cause 0x16
+modem: SIM status try 0: 130 bytes, 1 app(s), appType 2, appState 5 (READY), perso 2, PIN1 3, PIN2 1
+modem: UICC subscription (0): cause 0
+modem: SIM status after subscription 0: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 1: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 2: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 3: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 4: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 5: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 6: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: SIM status after subscription 7: 130 bytes, appState 1 (detected), PIN1 3, PIN2 1
+modem: ATR 33 bytes (USIM yes)
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+modem: slot status 131 bytes (payload not logged)
+modem: IMSI read: 17 bytes, 15 digits (value not logged)
+kern.hakios.thermal_max_mc=43688
+modem: IMEI read: 15 digits, 14 nonzero, Luhn ok (value not logged, valid shape)
+modem: IMEISV read: 17 digits, 16 nonzero (value not logged)
+modem: SET_PREFERRED_NTW_TYPE (9): cause 0
+modem: SET_PS_SERVICE on: cause 0
+modem: SET_DUAL_NTW_AND_PS_TYPE: cause 0
+modem: SET_INITIAL_ATTACH_APN (internet, IP): cause 0
+modem: radio power ON: cause 0
+kern.hakios.thermal_hottest=0
+modem: GET_NTW_MODE: cause 0 len 4 data 00000000
+modem: GET_PREFERRED_NTW_TYPE: cause 0 len 4 data 09000000
+modem: GET_PS_SERVICE: cause 0 len 1 data 01
+modem: GET_RADIO_CAPABILITY: cause 0 len 4 data 88a20200
+modem: GET_UPLMN: cause 0x2 len 0
+modem: GET_BAND_MODE: cause 0 len 8 data REDACTED_DIGITS
+modem: GET_DUPLEX_MODE: cause 0 len 2 data 0303
+modem: GET_BASEBAND_VERSION: cause 0 len 320 data REDACTED_DIGITS
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+modem: operator now "Claro" (PLMN 72405)
+modem: signal GET: flags 0x1 len 62 (decoding; raw follows)
+modem: signal data[0..47]: 01000dREDACTED_DIGITS
+modem: signal data[48..61]: REDACTED_DIGITS
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: GET_NTW_MODE: cause 0 len 4 data 00000000
+modem: GET_PREFERRED_NTW_TYPE: cause 0 len 4 data 09000000
+modem: GET_PS_SERVICE: cause 0 len 1 data 01
+modem: GET_RADIO_CAPABILITY: cause 0 len 4 data 88a20200
+modem: GET_UPLMN: cause 0x2 len 0
+modem: GET_BAND_MODE: cause 0 len 8 data REDACTED_DIGITS
+modem: GET_DUPLEX_MODE: cause 0 len 2 data 0303
+modem: GET_BASEBAND_VERSION: cause 0 len 320 data REDACTED_DIGITS
+modem: SDM start sequence sent on RAW channel 0x51 (12 commands)
+modem: RAW CPLOG frame 3 cfg 0x8003 ch_seq 0 payload 313
+modem: cplog[0..47]: 7fREDACTED_DIGITSa1000167bc07000e194cREDACTED_DIGITSbd150000cREDACTED_DIGITSa756e203234
+psci: cpu 4 (MPIDR 0x3): the kernel's segments cleaned in 3276 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 4: the firmware answered 0 (success) in 73 us
+psci: cpu 4: stage 1 after 79 us
+modem: cplog[48..95]: REDACTED_DIGITSa35303aREDACTED_DIGITSdREDACTED_DIGITSf4d4f544f4f4e455f534743535f51423433
+psci: cpu 4: stage 3 after 1089 us
+psci: cpu 5 (MPIDR 0x2): the kernel's segments cleaned in 3257 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 5: the firmware answered 0 (success) in 61 us
+psci: cpu 5: stage 1 after 67 us
+modem: cplog[96..143]: REDACTED_DIGITSe7f1000000d000100a10007f2be070005057e7fREDACTED_DIGITSa1001182cREDACTED_DIGITS
+psci: cpu 5: stage 3 after 1090 us
+psci: cpu 6 (MPIDR 0x1): the kernel's segments cleaned in 3255 us; CPU_ON with entry 0x883430000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x883430000; CPU_ON is given 0xda400000
+psci: cpu 6: the firmware answered 0 (success) in 64 us
+psci: cpu 6: stage 1 after 69 us
+modem: cplog[144..191]: 0101017e7fa30000a0000300a1002112cREDACTED_DIGITS
+psci: cpu 6: stage 3 after 1091 us
+modem: cplog[192..239]: REDACTED_DIGITS
+modem: cplog[240..255]: REDACTED_DIGITS
+modem: cplog text[17..22]: LibVer
+modem: cplog text[41..61]: 6Jun 24 2021 11:50:49
+modem: cplog text[72..101]: S337AP_MOTOONE_SGCS_QB43733137
+modem: RAW CPLOG frame 4 cfg 0x2 ch_seq 1 payload 1142
+modem: cplog[0..47]: 7fREDACTED_DIGITSaREDACTED_DIGITSc00005c9fREDACTED_DIGITSf00bc3cc44042
+modem: cplog[48..95]: 000007fd1ff2fffeffaf07c3ffff3f7d00e001fd0c1f003dfcffREDACTED_DIGITSd000f58cREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSe000e249fREDACTED_DIGITSffffffREDACTED_DIGITS
+modem: cplog[144..191]: 00ff40f33eREDACTED_DIGITSf33eREDACTED_DIGITSbcREDACTED_DIGITScb420a01004c550642
+modem: cplog[192..239]: REDACTED_DIGITScb423803cb4209012dREDACTED_DIGITScb420b012dbc5dREDACTED_DIGITScb423803cb420e
+modem: cplog[240..255]: 017fd85dREDACTED_DIGITS
+modem: RAW CPLOG frame 5 cfg 0x1 ch_seq 2 payload 1972
+modem: cplog[0..47]: 7fb20700af070100aREDACTED_DIGITSc00005c9fREDACTED_DIGITSf002b3cc44042
+modem: cplog[48..95]: 000007fd1ff2fffeffaf07c3ffff3f7d00e001fd0c1f003dfcffREDACTED_DIGITSd00ac58cREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSe010a249fREDACTED_DIGITSffffffREDACTED_DIGITS
+modem: cplog[144..191]: 014240f33eREDACTED_DIGITSf33eREDACTED_DIGITSbcREDACTED_DIGITScb420a020d4c550642
+modem: cplog[192..239]: REDACTED_DIGITScb423803cbREDACTED_DIGITScb420b024bbc5dREDACTED_DIGITScb423803cb420e
+modem: cplog[240..255]: 022bd85dREDACTED_DIGITS
+modem: RAW CPLOG frame 6 cfg 0x4000 ch_seq 3 payload 1976
+modem: cplog[0..47]: 7fb60700b3070200a105108cREDACTED_DIGITSf33eREDACTED_DIGITSd0000e83fREDACTED_DIGITS
+modem: cplog[48..95]: 0c0000ff000000130a00000aREDACTED_DIGITSc00428cREDACTED_DIGITScREDACTED_DIGITS
+modem: cplog[96..143]: 0c0000860c00000d01d2cREDACTED_DIGITSffffff0eREDACTED_DIGITS
+modem: cplog[144..191]: REDACTED_DIGITSfREDACTED_DIGITSc7bf6
+modem: cplog[192..239]: 44aREDACTED_DIGITSbREDACTED_DIGITSb013bbcREDACTED_DIGITSd010cREDACTED_DIGITS
+modem: cplog[240..255]: REDACTED_DIGITSc7bf644fREDACTED_DIGITS
+modem: cplog text[1968..1975]: 9M@ 7M@~
+modem: RAW CPLOG frame 7 cfg 0x8103 ch_seq 4 payload 780
+modem: cplog[0..47]: 7f0aREDACTED_DIGITSa105109bREDACTED_DIGITSf44fREDACTED_DIGITSa50100acREDACTED_DIGITS
+modem: cplog[48..95]: 000082addab042dac80940c50832bffffeac415000aaaaaaaaaaaaaaaaaaaaaaaaaa040000000c00000034bd4f403d00
+modem: cplog[96..143]: 00003811ca41ba000000c4cd000034bd4fREDACTED_DIGITSe0766644aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+modem: cplog[144..191]: aaaaREDACTED_DIGITSbd4fREDACTED_DIGITSca41b9000000c5cd000034bd4f40080202a41449a9fd4ae020a020a0
+modem: cplog[192..239]: 20a0000b017da0cREDACTED_DIGITSd4184fREDACTED_DIGITSb00000018a50140344fREDACTED_DIGITSaddab042dac809
+modem: cplog[240..255]: 40c50832bffffeac415000aaaaaaaaaa
+modem: RAW CPLOG frame 8 cfg 0x102 ch_seq 5 payload 1142
+modem: cplog[0..47]: 7fREDACTED_DIGITSa10510c89804000c00005c9fREDACTED_DIGITSf00003cc44042
+modem: cplog[48..95]: 000007fd1ff2fffeffaf07c3ffff3f7d00e001fd0c1f003dfcffREDACTED_DIGITSd000058cREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSe0100249fREDACTED_DIGITSffffffREDACTED_DIGITS
+modem: cplog[144..191]: 010040f33eREDACTED_DIGITSa40f33eREDACTED_DIGITSbcREDACTED_DIGITScb420a02004c550642
+modem: cplog[192..239]: REDACTED_DIGITScb423803cbREDACTED_DIGITScb420b0242bc5dREDACTED_DIGITScb423803cb420e
+modem: cplog[240..255]: 0209d85dREDACTED_DIGITS
+modem: RAW CPLOG frame 9 cfg 0x101 ch_seq 6 payload 1964
+modem: cplog[0..47]: 7faa0700a7070500a105100f9a04000c00005c9fREDACTED_DIGITSf01003cc44042
+modem: cplog[48..95]: 000007fd1ff2fffeffaf07c3ffff3f7d00e001fd0c1f003dfcffREDACTED_DIGITSd010058cREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSe012d249fREDACTED_DIGITSffffffREDACTED_DIGITS
+modem: cplog[144..191]: 016740f33eREDACTED_DIGITSf33eREDACTED_DIGITSbcREDACTED_DIGITScb420a02b14c550642
+modem: cplog[192..239]: REDACTED_DIGITScb423803cbREDACTED_DIGITScb420b0239bc5dREDACTED_DIGITScb423803cb420e
+modem: cplog[240..255]: 0242d85dREDACTED_DIGITS
+modem: RAW CPLOG frame 10 cfg 0x4100 ch_seq 7 payload 1922
+modem: cplog[0..47]: 7f6f00006c000400a106008cREDACTED_DIGITSc04375cREDACTED_DIGITSc40f1c900a3
+modem: cplog[48..95]: ac0a204110c906258605a40020d8674420d86744375cREDACTED_DIGITSc00000000aa00000000aaaafdaaaaaa28d86744
+modem: cplog[96..143]: fREDACTED_DIGITSaaaaaaaa7e7f6f00006c000500aREDACTED_DIGITSa000000432c04375cREDACTED_DIGITS
+modem: cplog[144..191]: 0043002c004800375c20164c4020dREDACTED_DIGITSdc674420dc6744375cREDACTED_DIGITSc0000
+modem: cplog[192..239]: 0000aa00000000aaaac5aaaaaa28dcREDACTED_DIGITSaaaaaaaa7e7f6f00006c000600aREDACTED_DIGITS
+modem: cplog[240..255]: 0001017b000000432c04375c00005000
+modem: cplog text[512..521]:  SfD SfD7\
+modem: cplog text[542..547]: V*(SfD
+modem: cplog text[1417..1426]:  SfD SfD7\
+modem: RAW CPLOG frame 11 cfg 0x8203 ch_seq 8 payload 1974
+modem: cplog[0..47]: 7fb40700b1070600a105101b9a04000c00002cd03fREDACTED_DIGITSf33e42
+modem: cplog[48..95]: REDACTED_DIGITSd0156e83fREDACTED_DIGITSc0000ff000000270a00000a01eREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSc01008cREDACTED_DIGITScREDACTED_DIGITSc0000880c00000d010bcREDACTED_DIGITS
+modem: cplog[144..191]: REDACTED_DIGITSffffff0eREDACTED_DIGITS
+modem: cplog[192..239]: 000fREDACTED_DIGITSc02bREDACTED_DIGITScf644a09d6444027bREDACTED_DIGITSb0200bcREDACTED_DIGITS
+modem: cplog[240..255]: REDACTED_DIGITSd0200
+modem: RAW CPLOG frame 12 cfg 0x202 ch_seq 9 payload 1282
+modem: cplog[0..47]: 7f000500fd040700a10510c59a04000a0000c4385f420000028cREDACTED_DIGITSffREDACTED_DIGITSc36
+modem: cplog[48..95]: REDACTED_DIGITScREDACTED_DIGITSfaREDACTED_DIGITSc92005c9fREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSf92803ccREDACTED_DIGITSfd1ff2fffeffaf07c3ffff3f7d00e001fd0c1f003dfcff01010000
+modem: cplog[144..191]: 000d930058cREDACTED_DIGITSe9302249fREDACTED_DIGITS
+modem: cplog[192..239]: 00ffffffREDACTED_DIGITSf33eREDACTED_DIGITSf33eREDACTED_DIGITS
+modem: cplog[240..255]: bcREDACTED_DIGITScb420a94004c55
+modem: RAW CPLOG frame 13 cfg 0x201 ch_seq 10 payload 1972
+modem: cplog[0..47]: 7fb20700af070800a105103d9cREDACTED_DIGITSbcREDACTED_DIGITScb420a00004cREDACTED_DIGITScb427003cb4209
+modem: cplog[48..95]: REDACTED_DIGITScbREDACTED_DIGITSeREDACTED_DIGITSe4d700450a01004cREDACTED_DIGITSe4d70045e4dREDACTED_DIGITS
+modem: cplog[96..143]: REDACTED_DIGITSe4d700454a0200a45b2e42000002c02900007d0000004d020054612eREDACTED_DIGITSc0
+modem: cplog[144..191]: 2900007d00000036a500004a02a8a45b2e42000002c02900007d0000004d03a9a4622eREDACTED_DIGITSc029000008
+modem: cplog[192..239]: REDACTED_DIGITSa030074a82dREDACTED_DIGITSca92dREDACTED_DIGITSa0400c83b
+modem: cplog[240..255]: 2fREDACTED_DIGITS
+modem: cplog text[1156..1161]: `BLi=B
+modem: RAW CPLOG frame 14 cfg 0x4200 ch_seq 11 payload 1976
+modem: cplog[0..47]: 7fb60700b3070900a10510a49c04000f000058c93e42000007c9910000a70400008cREDACTED_DIGITS
+modem: cplog[48..95]: REDACTED_DIGITSf000a74c93eREDACTED_DIGITSf000090c9
+modem: cplog[96..143]: 3eREDACTED_DIGITSa0100784a0100bc480100ffff0f00ffff0f00ffff0f00ffff0f000f000cacc93e42000007ffff0f0070
+modem: cplog[144..191]: 4a0100784a0100bc480100ffff0f00ffff0f00ffff0f000f002dc8c93e42000007fafffffffdffffffREDACTED_DIGITS
+modem: cplog[192..239]: REDACTED_DIGITSf0042e4c93eREDACTED_DIGITS
+modem: cplog[240..255]: 0000000f00d800ca3eREDACTED_DIGITS
+modem: cplog[155] [Srrc_StackStates] :  [3GF_S1_BCH_Ongoing] [NoClient] [NoClient]
+modem: cplog[162] [Srrc_StackStates] :  [3GF_S1_Idle_Released] [NoClient] [NoClient]
+modem: cplog[202] || 00060 <== NS_SERVICE_IND
+modem: cplog[202] || 00061 <== NS_REGISTRATION_STATUS_IND
+modem: cplog[205] || 00063 <== NS_NETWORK_REGISTRATION_NTF
+modem: cplog[205] || 00064 <== NS_NETWORK_REGISTRATION_NTF
+modem: cplog[205] || 00065 <== NS_SERVING_NETWORK_NTF
+modem: cplog[205] || 00066 <== NS_MM_PS_TYPE_IND
+modem: cplog[206] || 00067 <== NS_SERVICE_IND
+modem: cplog[206] || 00068 <== NS_RRC_STATE_IND
+modem: cplog[206] || 00069 <== NS_MCC_IND
+modem: cplog[271] || 00074 <== NS_PLMN_SELECT_MODE_GET_RSP
+modem: cplog[276] EF_UPLMNwACT
+modem: cplog[281] USIM_CARD_PRESENT
+modem: cplog[281] EF_PLMNsel
+modem: cplog[281] EF_PLMNsel
+modem: cplog[285] SERVICE_IX?
+modem: cplog[286] USIM_CARD_PRESENT
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+s2mu106: every 30 s: 85.02%, 4186 mV, -1 mA, on the cable, not charging; raw VBAT 0x85f9 CURRENT 0x7 SOC 0x366a
+s2mu106: every 30 s: the chip at 39.85 C (raw 0x27db)
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+modem: cplog[323] || 00075 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: cplog[324] || 00076 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: cplog[326] || 00077 <== NS_PLMN_SELECT_MODE_GET_RSP
+modem: cplog[330] EF_UPLMNwACT
+modem: cplog[335] USIM_CARD_PRESENT
+modem: cplog[335] EF_PLMNsel
+modem: cplog[335] EF_PLMNsel
+modem: cplog[340] USIM_CARD_PRESENT
+modem: signal GET: flags 0x1 len 62 (decoding; raw follows)
+modem: signal data[0..47]: 01000dREDACTED_DIGITS
+modem: signal data[48..61]: REDACTED_DIGITS
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: cplog[455] USIM_CARD_PRESENT
+modem: cplog[455] SIM_EF_GLOBAL_ADN
+modem: cplog[456] USIM_SUCCESS
+modem: cplog[456] USIM_SUCCESS
+modem: cplog[457] USIM_SUCCESS
+modem: cplog[457] USIM_SUCCESS
+modem: cplog[457] EF_IMSI
+modem: cplog[457] EF_IMSI
+modem: cplog[458] USIM_SUCCESS
+modem: cplog[459] USIM_SUCCESS
+modem: cplog[459] USIM_SUCCESS
+modem: cplog[459] USIM_SUCCESS
+modem: cplog[460] USIM_CARD_PRESENT
+modem: cplog[461] USIM_SUCCESS
+modem: cplog[461] USIM_SUCCESS
+modem: cplog[462] USIM_SUCCESS
+modem: cplog[462] USIM_SUCCESS
+modem: cplog[462] USIM_CARD_PRESENT
+modem: cplog[464] USIM_SUCCESS
+modem: cplog[464] USIM_SUCCESS
+modem: cplog[465] USIM_SUCCESS
+modem: cplog[465] USIM_SUCCESS
+modem: cplog[465] USIM_CARD_PRESENT
+modem: cplog[622] || 00078 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: cplog[626] || 00079 <== NS_NETWORK_REGISTRATION_GET_RSP
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+modem: cplog[712] || 00080 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: flags 0x1 len 62 (decoding; raw follows)
+modem: signal data[0..47]: 01000dREDACTED_DIGITS
+modem: signal data[48..61]: REDACTED_DIGITS
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: cplog[716] || 00081 <== NS_NETWORK_REGISTRATION_GET_RSP
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+modem: cplog[804] || 00082 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: link: 86 FMT frames, 0 bad, 29 indications, 133 IRQ hit(s), IRQ attached; RAW 804 frames, 0 bad, CPLOG 801 frames/1321298 bytes, PDP 0 frames/0 bytes, RAW TX 12 (raw rx head 1333496 tail 1333496)
+modem: cplog[806] || 00083 <== NS_NETWORK_REGISTRATION_GET_RSP
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+modem: cplog[839] USIM_SUCCESS
+modem: cplog[844] USIM_SUCCESS
+modem: cplog[892] || 00084 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: cplog[894] || 00085 <== NS_NETWORK_REGISTRATION_GET_RSP
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+modem: cplog[981] || 00086 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: cplog[983] || 00087 <== NS_NETWORK_REGISTRATION_GET_RSP
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+modem: cplog[1072] || 00088 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -85 dBm, 4 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -85 dBm 4 bars
+modem: cplog[1074] || 00089 <== NS_NETWORK_REGISTRATION_GET_RSP
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+s2mu106: every 30 s: 85.02%, 4186 mV, 1 mA, on the cable, not charging; raw VBAT 0x85f8 CURRENT 0xfff8 SOC 0x366a
+s2mu106: every 30 s: the chip at 39.85 C (raw 0x27db)
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x80, MUIC 0x4E 0x3
+exynos_keys: a minute: presses power 0, volume-up 0, volume-down 0 (gpa1, Exynos 9610)
+modem: signal GET: -85 dBm, 4 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -85 dBm 4 bars
+modem: link: 102 FMT frames, 0 bad, 29 indications, 191 IRQ hit(s), IRQ attached; RAW 1143 frames, 0 bad, CPLOG 1140 frames/1872939 bytes, PDP 0 frames/0 bytes, RAW TX 12 (raw rx head 1890224 tail 1890224)
+modem: cplog[1160] || 00090 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: cplog[1161] || 00091 <== NS_NETWORK_REGISTRATION_GET_RSP
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=42.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 42.7
+modem: cplog[1229] || 00092 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -85 dBm, 4 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -85 dBm 4 bars
+modem: cplog[1231] || 00093 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: cplog[1265] [Srrc_StackStates] :  [3GF_S1_CellReselection_Requested] [NoClient] [NoClient]
+modem: cplog[1265] [Srrc_StackStates] :  [3GF_S1_CellReselection_Ongoing] [NoClient] [NoClient]
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+modem: cplog[1587] [Srrc_StackStates] :  [3GF_S1_BCH_Ongoing] [NoClient] [NoClient]
+modem: cplog[1594] [Srrc_StackStates] :  [3GF_S1_Idle_Released] [NoClient] [NoClient]
+modem: cplog[1613] || 00094 <== NS_REGISTRATION_STATUS_IND
+modem: cplog[1615] || 00096 <== NS_NETWORK_REGISTRATION_NTF
+modem: cplog[1616] || 00097 <== NS_NETWORK_REGISTRATION_NTF
+modem: cplog[1616] || 00098 <== NS_SERVING_NETWORK_NTF
+modem: cplog[1616] || 00099 <== NS_MM_PS_TYPE_IND
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+modem: cplog[1696] || 00105 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -95 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab2dba operator 72405 signal -95 dBm 3 bars
+modem: cplog[1698] || 00106 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: cplog[1734] [Srrc_StackStates] :  [3GF_S1_CellReselection_Requested] [NoClient] [NoClient]
+modem: cplog[1734] [Srrc_StackStates] :  [3GF_S1_CellReselection_Ongoing] [NoClient] [NoClient]
+modem: cplog[1763] [Srrc_StackStates] :  [3GF_S1_Idle_Released] [NoClient] [NoClient]
+modem: cplog[1786] USIM_SUCCESS
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+modem: cplog[1870] || 00107 <== NS_REGISTRATION_STATUS_IND
+modem: cplog[1872] || 00109 <== NS_NETWORK_REGISTRATION_NTF
+modem: cplog[1873] || 00110 <== NS_NETWORK_REGISTRATION_NTF
+modem: cplog[1873] || 00111 <== NS_SERVING_NETWORK_NTF
+modem: cplog[1873] || 00112 <== NS_MM_PS_TYPE_IND
+modem: cplog[1942] || 00118 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -95 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -95 dBm 3 bars
+modem: cplog[1944] || 00119 <== NS_NETWORK_REGISTRATION_GET_RSP
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+modem: cplog[2021] || 00120 <== NS_NETWORK_REGISTRATION_GET_RSP
+modem: signal GET: -87 dBm, 3 bars
+modem: poll: CS 3 (cause 0) PS 0 (cause 0) RAT 3 (radio 5) LAC 0x75e1 cell 0xab76ac operator 72405 signal -87 dBm 3 bars
+modem: link: 124 FMT frames, 0 bad, 35 indications, 305 IRQ hit(s), IRQ attached; RAW 2023 frames, 0 bad, CPLOG 2020 frames/3311551 bytes, PDP 0 frames/0 bytes, RAW TX 12 (raw rx head 1244744 tail 1244744)
+modem: cplog[2025] || 00121 <== NS_NETWORK_REGISTRATION_GET_RSP
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
