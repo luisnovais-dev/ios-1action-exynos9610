@@ -8,6 +8,9 @@
 struct hakios_gl;
 
 struct hakios_gl *hakios_gl_create(int version);              /* a context of OpenGL ES 2 or 3; NULL: none to be had */
+/* A context sharing the objects (textures, buffers, programs) of another: share is hakios_gl_share() of it. */
+struct hakios_gl *hakios_gl_create_shared(int version, void *share);
+void *hakios_gl_share(struct hakios_gl *gl);                  /* what another context is created sharing with */
 int hakios_gl_make_current(struct hakios_gl *gl);             /* ... the calling thread's (NULL: none); 0 on failure */
 void hakios_gl_destroy(struct hakios_gl *gl);
 const char *hakios_gl_library(void);                           /* for the log */

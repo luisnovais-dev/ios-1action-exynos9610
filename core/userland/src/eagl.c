@@ -282,6 +282,7 @@ struct eagl {
 	void *table[SLOTS];             /* [0] is the context itself: what every entry gets as its first argument */
 	id object;                      /* the EAGLContext */
 	struct hakios_gl *gl;
+	id sharegroup;                  /* the EAGLSharegroup this context belongs to (ours, see below) */
 	unsigned long api;
 	struct image *images;           /* the textures that stand for IOSurfaces (image_new()), image_room of them made room for */
 	unsigned image_count, image_room, image_most;
@@ -384,6 +385,97 @@ static __thread struct eagl *current;
 /* (applications make contexts on any thread: the table is read and written under a lock) */
 static struct eagl *contexts[64];
 static pthread_mutex_t contexts_lock = PTHREAD_MUTEX_INITIALIZER;
+/*
+ * The sharegroups -[EAGLContext sharegroup] hands out. An Apple EAGLSharegroup carries Apple's own GL state
+ * (none here), so each group is an instance of that class used only as an opaque name. The first context's
+ * Mesa context is what later contexts of the group are created sharing with (hakios_gl_share()); OSMesa
+ * makes a context sharing another's objects (textures, buffers, programs). The contexts of a group are
+ * counted so the name lives while one of them does.
+ */
+#define SHAREGROUPS     32
+struct sharegroup {
+	id object;                      /* the object the application sees (nil: the place is free) */
+	void *share;                    /* hakios_gl_share() of the first context of the group */
+	unsigned contexts;
+};
+static struct sharegroup sharegroups[SHAREGROUPS];
+static pthread_mutex_t sharegroups_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static struct sharegroup *
+sharegroup_of(id object)
+{
+	for (unsigned i = 0; i < SHAREGROUPS; i++) {
+		if (sharegroups[i].object == object) {
+			return &sharegroups[i];
+		}
+	}
+	return NULL;
+}
+
+static struct sharegroup *
+sharegroup_new(void *share, unsigned long api)
+{
+	Class cls = objc_getClass("EAGLSharegroup");
+	id object;
+	struct sharegroup *group = NULL;
+
+	if (cls == Nil) {
+		cls = objc_getClass("NSObject");
+	}
+	if (cls == Nil || (object = class_createInstance(cls, 0)) == nil) {
+		return NULL;
+	}
+	/*
+	 * The class's own ivar _private must hold the struct its methods read (GLKit's
+	 * -[GLKTextureLoader initWithSharegroup:] asks the sharegroup for its API and then makes
+	 * [[EAGLContext alloc] initWithAPI:API sharegroup:sharegroup]). Apple's layout is
+	 * { uint64 api; int state; bool flag; void *pixelFormat; void *shared; }: the first word is
+	 * the API, and a zeroed block is safe for the rest (dealloc frees it with the same free as
+	 * its own calloc'd block).
+	 */
+	if (cls == objc_getClass("EAGLSharegroup")) {
+		Ivar ivar = class_getInstanceVariable(cls, "_private");
+		void *private = calloc(1, 0x20);
+
+		if (ivar != NULL && private != NULL) {
+			*(uint64_t *)private = api;
+			*(void **)((char *)object + ivar_getOffset(ivar)) = private;
+		}
+	}
+	pthread_mutex_lock(&sharegroups_lock);
+	for (unsigned i = 0; i < SHAREGROUPS; i++) {
+		if (sharegroups[i].object == nil) {
+			sharegroups[i].object = object;
+			sharegroups[i].share = share;
+			sharegroups[i].contexts = 0;
+			group = &sharegroups[i];
+			break;
+		}
+	}
+	pthread_mutex_unlock(&sharegroups_lock);
+	if (group == NULL) {
+		((void (*)(id, SEL))objc_msgSend)(object, sel_registerName("release"));
+	}
+	return group;
+}
+
+static void
+sharegroup_drop(struct sharegroup *group)
+{
+	id object = nil;
+
+	pthread_mutex_lock(&sharegroups_lock);
+	if (group != NULL && group->object != nil && group->contexts > 0 && --group->contexts == 0) {
+		object = group->object;
+		group->object = nil;
+		group->share = NULL;
+	}
+	pthread_mutex_unlock(&sharegroups_lock);
+	if (object != nil) {
+		((void (*)(id, SEL))objc_msgSend)(object, sel_registerName("release"));
+	}
+}
+
 static int draw_flip = 1;               /* boot-arg gldrawflip=0: a drawable's surface is filled bottom row first */
 static uint32_t slot_calls[SLOTS];
 /*
@@ -4202,7 +4294,17 @@ my_glPopGroupMarkerEXT(void *context)
 static int full_precision = 1;
 static const char all_highp[] =
     "#define lowp highp\n"
-    "#define mediump highp\n";
+    "#define mediump highp\n"
+    /*
+     * A uniform declared without a precision qualifier gets the stage's default: lowp for every sampler
+     * type. With lowp/mediump above defined away as highp, a sampler2D declared plain in one stage and
+     * with a qualifier in the other no longer matches ("declarations for uniform `unit2d` have mismatching
+     * precision qualifiers", GLKBaseEffect's program). Default the opaque types to highp too.
+     */
+    "precision highp sampler2D;\n"
+    "precision highp samplerCube;\n"
+    "precision highp sampler3D;\n"
+    "precision highp sampler2DArray;\n";
 
 static const char fragment_start[] =
     "#define varying in\n"
@@ -4396,21 +4498,48 @@ _Static_assert(EAGL_TABLE_SIZE <= SLOTS * 8, "the table has grown");
 /* ---- EAGLContext ---------------------------------------------------------------------------------- */
 
 static id
-my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
+my_initWithAPI_common(id self, unsigned long api, id sharegroup)
 {
 	struct eagl *e;
+	struct sharegroup *group = NULL;
+	void *share = NULL;
 	unsigned place;
 
-	(void)selector;
-	(void)properties;
 	if (api < 1 || api > 3 || (e = calloc(1, sizeof(*e))) == NULL) {
 		say("hakios-gl: no context of API %lu\n", api);
 		return nil;
 	}
-	if ((e->gl = hakios_gl_create((int)api)) == NULL || !hakios_gl_make_current(e->gl)) {
-		say("hakios-gl: %s gives no OpenGL ES %lu context\n", hakios_gl_library(), api);
+	if (sharegroup != nil) {
+		pthread_mutex_lock(&sharegroups_lock);
+		group = sharegroup_of(sharegroup);
+		if (group != NULL) {
+			share = group->share;
+			group->contexts++;              /* this context's hold on the group */
+		}
+		pthread_mutex_unlock(&sharegroups_lock);
+	}
+	if ((e->gl = share != NULL ? hakios_gl_create_shared((int)api, share) : hakios_gl_create((int)api)) == NULL ||
+	    !hakios_gl_make_current(e->gl)) {
+		say("hakios-gl: %s gives no OpenGL ES %lu context%s\n", hakios_gl_library(), api,
+		    share != NULL ? " sharing the sharegroup" : "");
+		if (group != NULL) {
+			sharegroup_drop(group);
+		}
 		free(e);
 		return nil;
+	}
+	if (group == NULL) {
+		group = sharegroup_new(hakios_gl_share(e->gl), api);
+		if (group != NULL) {
+			pthread_mutex_lock(&sharegroups_lock);
+			group->contexts++;
+			pthread_mutex_unlock(&sharegroups_lock);
+		}
+	}
+	if (group != NULL) {
+		e->sharegroup = group->object;
+	} else {
+		say("hakios-gl: no sharegroup for the context\n");
 	}
 	current = e;
 	e->object = self;
@@ -4449,6 +4578,19 @@ my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
 		hakios_gl_make_current(NULL);
 		current = NULL;
 		hakios_gl_destroy(e->gl);
+		if (e->sharegroup != nil) {
+			pthread_mutex_lock(&sharegroups_lock);
+			struct sharegroup *g = sharegroup_of(e->sharegroup);
+			if (g != NULL && g->contexts > 0 && --g->contexts == 0) {
+				id object = g->object;
+				g->object = nil;
+				g->share = NULL;
+				pthread_mutex_unlock(&sharegroups_lock);
+				((void (*)(id, SEL))objc_msgSend)(object, sel_registerName("release"));
+			} else {
+				pthread_mutex_unlock(&sharegroups_lock);
+			}
+		}
 		free(e);
 		return nil;
 	}
@@ -4458,18 +4600,29 @@ my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
 	return self;
 }
 
-/* The initializers an application calls (EAGL.h): the context is the same one, the sharegroup ignored like -sharegroup. */
+static id
+my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
+{
+	(void)self;
+	(void)selector;
+	(void)properties;
+	return my_initWithAPI_common(self, api, nil);
+}
+
+/* The initializers an application calls (EAGL.h): -initWithAPI: makes a sharegroup of its own, and
+ * -initWithAPI:sharegroup: joins the one given (with its textures, buffers and programs visible in both). */
 static id
 my_initWithAPI_plain(id self, SEL selector, unsigned long api)
 {
-	return my_initWithAPI(self, selector, api, nil);
+	(void)selector;
+	return my_initWithAPI_common(self, api, nil);
 }
 
 static id
 my_initWithAPI_sharegroup(id self, SEL selector, unsigned long api, id sharegroup)
 {
-	(void)sharegroup;
-	return my_initWithAPI(self, selector, api, nil);
+	(void)selector;
+	return my_initWithAPI_common(self, api, sharegroup);
 }
 
 /*
@@ -4870,24 +5023,28 @@ my_currentContext(id self, SEL selector)
 }
 
 /*
- * -[EAGLContext sharegroup]. CoreAnimation never asks for it, but CoreImage does: a CIContext made
- * over an EAGLContext goes +[CIContext contextWithEAGLContext:] -> internalContextWithEAGLContext:
- * -> CI::GLContext::GLContext -> wrapEAGLContextCreate -> -[EAGLContext sharegroup], and Darwin's own
- * accessor reads ivars of an EAGLContext that my_initWithAPI never filled in (it keeps its state in
- * `struct eagl` beside the object and does not call through to Apple's init). On the phone that
- * crashed in -[EAGLContext sharegroup]+4 touching address 0x8. Nothing here shares a context with
- * anybody, so the honest answer is none; what CoreImage then does is the next thing to find out.
+ * -[EAGLContext sharegroup]: the group this context belongs to (see struct sharegroup above). CoreAnimation
+ * never asks for it, but CoreImage does (a CIContext over an EAGLContext goes through
+ * wrapEAGLContextCreate -> -[EAGLContext sharegroup], and Darwin's own accessor would read ivars our
+ * EAGLContext does not fill in), and GLKTextureLoader does: it loads a PNG in a context of that group and
+ * the texture must be visible in the caller's.
  */
 static id
 my_sharegroup(id self, SEL selector)
 {
+	struct eagl *e = context_of(self);
 	static int said;
 
-	(void)self;
 	(void)selector;
+	if (e != NULL && e->sharegroup != nil) {
+		if (said++ < 8) {
+			say("hakios-gl: -sharegroup asked for: %p\n", e->sharegroup);
+		}
+		return e->sharegroup;
+	}
 	if (!said) {
 		said = 1;
-		say("hakios-gl: -sharegroup asked for: none (nothing here shares a context)\n");
+		say("hakios-gl: -sharegroup asked for: none\n");
 	}
 	return nil;
 }
@@ -5110,6 +5267,22 @@ my_dealloc(id self, SEL selector)
 			}
 		}
 		pthread_mutex_unlock(&contexts_lock);
+		if (e->sharegroup != nil) {
+			id drop = nil;
+
+			pthread_mutex_lock(&sharegroups_lock);
+			struct sharegroup *group = sharegroup_of(e->sharegroup);
+
+			if (group != NULL && group->contexts > 0 && --group->contexts == 0) {
+				drop = group->object;
+				group->object = nil;
+				group->share = NULL;
+			}
+			pthread_mutex_unlock(&sharegroups_lock);
+			if (drop != nil) {
+				((void (*)(id, SEL))objc_msgSend)(drop, sel_registerName("release"));
+			}
+		}
 		if (current == e) {
 			/*
 			 * Clear the slot +[EAGLContext setCurrentContext:] wrote before the memory of e
