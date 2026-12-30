@@ -865,3 +865,26 @@ de P3 (login) e fecha a costura de P2; **não foi provado em aparelho** (o arqui
 | com `HAKIOS_STORE_IDENTITY` apontando um `identity.json` sintético (12 hex) | `appstored: ok`, `AppStore: ok`, `other: ok` (GUID consistente nos três seletores) |
 
 **Só compilação:** `inject_store.c` compila para `arm64-apple-ios16.5` (`store.dylib` de ~69 KB).
+
+## P1 parcial: fail-fast das portas FairPlay (2026-12-29, noite)
+
+Seletores conferidos por string no cache 16.5 (20F66): `fairplayContextIDWithError:` e
+`fairplayContextWithError:` existem (shards 01/05), assim como as classes `AMSFairPlayContext`,
+`AMSKeybag`, `AMSMescalFairPlay` e o default `reversePushEnabled`. `_AMSFairPlayGetDeviceType`
+não existe no 16.5 (o nome da versão é `AMSFairPlayGetDeviceType`, string de log, e o seletor de
+instância é `_sharedComponentFairPlayDeviceType`).
+
+**Implementado em `inject_store.c`:** `AMSFairPlayContext fairplayContextIDWithError:`, 
+`AMSFairPlayContext fairplayContextWithError:`, `AMSKeybag fairplayContextWithError:` e
+`AMSKeybag fairplayContextIDWithError:` respondem `nil` na hora (com linha no console) em vez de
+bloquear no XPC do `fairplayd.H2`; `install()` só substitui método cujo tipo de retorno é object (`@`).
+Isso é a adaptação do padrão short-circuit/responder imediato de iAuth (`function_hooks.mm`/
+`auth_compat.mm`, GPL-3.0, só o fato, corpo não copiado) e do `hook_fairplay`/`hook_no_fairplayd`
+do ios-hyper. **Teste de host:** `sh core/tools/inject-store-test.sh` cobre as quatro portas:
+em `appstored`/`AppStore` devolvem `nil`; em outro processo preservam o valor original
+(`appstored: ok`, `AppStore: ok`, `other: ok`).
+
+**Limites:** responder `nil` faz a promessa AMS falhar rápido; não é a resposta "certa" de um
+FairPlay vivo e não foi visto no aparelho se algum chamador entra em laço — o teste de aparelho é o
+próximo passo (o `fairplayd.H2` real continua saindo com `exit(0)`). `reversePushEnabled=2` e o
+`AMSDefaults` ainda não foram ganchoados; a barreira de P1 só fecha com a sessão autorizada.

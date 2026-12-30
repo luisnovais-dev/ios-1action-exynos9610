@@ -54,6 +54,17 @@
 - (id)uniqueDeviceIdentifier { return @"their-ss-guid"; }
 @end
 
+@interface AMSFairPlayContext : NSObject @end
+@implementation AMSFairPlayContext
+- (id)fairplayContextIDWithError:(id)err { (void)err; return @"their-fp"; }
+- (id)fairplayContextWithError:(id)err { (void)err; return @"their-fp"; }
+@end
+
+@interface AMSKeybag : NSObject @end
+@implementation AMSKeybag
+- (id)fairplayContextWithError:(id)err { (void)err; return @"their-kb"; }
+@end
+
 int main(void) {
 	@autoreleasepool {
 		BOOL in = [@[@"appstored", @"AppStore"] containsObject:NSProcessInfo.processInfo.processName];
@@ -74,7 +85,12 @@ int main(void) {
 		id devGuid = [AMSDevice deviceGUID];
 		id uniqId = [AMSDevice uniqueDeviceId];
 		id ssGuid = [[SSDevice new] uniqueDeviceIdentifier];
+		id fpId = [[AMSFairPlayContext new] fairplayContextIDWithError:nil];
+		id fpCtx = [[AMSFairPlayContext new] fairplayContextWithError:nil];
+		id kbCtx = [[AMSKeybag new] fairplayContextWithError:nil];
 		const char *env = getenv("HAKIOS_STORE_IDENTITY");
+		BOOL fpOk = in ? (fpId == nil && fpCtx == nil && kbCtx == nil)
+		    : ([fpId isEqual:@"their-fp"] && [fpCtx isEqual:@"their-fp"] && [kbCtx isEqual:@"their-kb"]);
 		BOOL identityOk;
 		if (in && env != NULL && env[0] != 0) {
 			identityOk = [devGuid isEqual:@"1435032a8b1c"] && [uniqId isEqual:@"1435032a8b1c"] &&
@@ -86,8 +102,8 @@ int main(void) {
 		BOOL ok = in ? [type isEqual:@"REDWOOD-INJECTED-NOT-A-FAIRPLAY-DEVICE"] && [none isEqual:@"143503-2,8"] &&
 		    [has isEqual:@"143441-1,29"] && [mediaNone isEqual:@"143503-2,8"] && [mediaHas isEqual:@"143441-1,29"] &&
 		    [bagActive isEqual:@"143503-2,8"] && [bagFixed isEqual:@"143503-2,8"] && [cached isEqual:@"143503-2,8"] &&
-		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk
-		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk &&
+		    [account isEqual:@"local"] && [accountMedia isEqual:@"local-media"] && [updated isKindOfClass:[AMSBinaryPromise class]] && identityOk && fpOk
+		    : [type isEqual:@"theirs"] && none == nil && [account isEqual:@"updated"] && mediaNone == nil && [updated isEqual:@"their-update"] && identityOk && fpOk &&
 		      bagActive == nil && [account isEqual:@"updated"];
 		printf("%s: %s\n", NSProcessInfo.processInfo.processName.UTF8String, ok ? "ok" : "FAILED");
 		return !ok;

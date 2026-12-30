@@ -18,6 +18,7 @@
  *   +[AMSDevice deviceGUID] / +[AMSDevice uniqueDeviceId] / -[SSDevice uniqueDeviceIdentifier]
  *                                                        the persistent 12-hex store GUID from the
  *                                                        identity file (same value in every process)
+ *   AMSFairPlayContext / AMSKeybag fairplayContext...  nil + logged, never waiting on fairplayd's XPC
  *
  * The extra selectors above (2026-12-29) were confirmed present in this fork's own iOS 16.5
  * (20F66) dyld shared cache strings; the facts of where AMS waits came from reading
@@ -126,6 +127,36 @@ static id (*their_update_storefront)(id, SEL, id);
 static id (*their_device_guid)(id, SEL);
 static id (*their_unique_device_id)(id, SEL);
 static id (*their_unique_device_identifier)(id, SEL);
+
+/* FairPlay XPC ports (P1): the AMS FairPlay classes block on the fairplayd.H2 service, which this
+ * kernel does not run. We answer immediately with nil so AMS promise chains fail fast instead of
+ * hanging. Only an object-returning method is replaced; anything else is left alone. */
+static id
+our_no_fairplay_context(id self, SEL cmd, id argument)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	(void)argument;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("FairPlay context asked: answered nil without waiting on fairplayd");
+	}
+	return NULL;
+}
+
+static id
+our_no_fairplay_context0(id self, SEL cmd)
+{
+	static atomic_int calls;
+
+	(void)self;
+	(void)cmd;
+	if (atomic_fetch_add(&calls, 1) < SAID_CALLS) {
+		say("FairPlay context asked: answered nil without waiting on fairplayd");
+	}
+	return NULL;
+}
 
 static id
 our_device_guid(id self, SEL cmd)
@@ -314,6 +345,11 @@ static struct replacement {
 	{ "AMSDevice", "deviceGUID", (IMP)our_device_guid, &their_device_guid, false },
 	{ "AMSDevice", "uniqueDeviceId", (IMP)our_unique_device_id, &their_unique_device_id, false },
 	{ "SSDevice", "uniqueDeviceIdentifier", (IMP)our_unique_device_identifier, &their_unique_device_identifier, false },
+	{ "AMSFairPlayContext", "fairplayContextIDWithError:", (IMP)our_no_fairplay_context, NULL, false },
+	{ "AMSFairPlayContext", "fairplayContextWithError:", (IMP)our_no_fairplay_context, NULL, false },
+	{ "AMSKeybag", "fairplayContextWithError:", (IMP)our_no_fairplay_context, NULL, false },
+	{ "AMSKeybag", "fairplayContextWithError", (IMP)our_no_fairplay_context0, NULL, false },
+	{ "AMSKeybag", "fairplayContextIDWithError:", (IMP)our_no_fairplay_context, NULL, false },
 };
 
 /* Called again for every image: the classes and their categories arrive with their frameworks. */
