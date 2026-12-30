@@ -683,18 +683,12 @@ sit_start(void)
 		sit_say("modem: radio power OFF failed\n");
 	IOSleep(800);
 
-	/* 2. SIM: power, subscription (troika_modem_uicc: 0 keeps the network, 2 skips the message), then its files */
+	/* 2. SIM: power it, wait for its USIM application to say READY (appState 5), and only then give the
+	 * subscription (troika_modem_uicc: 0 = activate/keep, 1 = deactivate, 2 = do not send). The order matters:
+	 * with the subscription message before the application was READY the CP kept appState 1 (detected) and
+	 * denied the registration; without the message it read READY but the radio did not camp at all. */
 	if (sit_call(0x024c, &one, 1, &cause, NULL, 0, NULL, 1500) == 0)
 		sit_say("modem: SIM card power ON: cause %#x\n", cause);
-	IOSleep(300);
-	if (troika_uicc == 2) {
-		sit_say("modem: UICC subscription skipped (troika_modem_uicc=2)\n");
-	} else {
-		uint8_t u = (uint8_t)troika_uicc;
-
-		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
-	}
 	IOSleep(300);
 	/* The SIM is polled until its USIM application says READY (appState 5; see BuildSimStatus in libsitril.so:
 	 * data[3] = appType, data[4] = appState, data[5] = persoState, data[60]/[61] = PIN1/PIN2). The first read
@@ -724,6 +718,19 @@ sit_start(void)
 			IOSleep(500);
 		}
 	}
+	IOSleep(200);
+	if (troika_uicc == 2) {
+		sit_say("modem: UICC subscription skipped (troika_modem_uicc=2)\n");
+	} else {
+		uint8_t u = (uint8_t)troika_uicc;
+
+		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
+	}
+	IOSleep(300);
+	if (sit_call(0x0200, NULL, 0, &cause, sim_status, sizeof(sim_status), &slen, 2000) == 0 && cause == 0)
+		sit_say("modem: SIM status after subscription: %u bytes, appState %u, PIN1 %u, PIN2 %u\n", slen,
+		    slen >= 6 ? sim_status[4] : 0, slen >= 66 ? sim_status[60] : 0, slen >= 66 ? sim_status[61] : 0);
 	IOSleep(200);
 	if (sit_call(0x0212, NULL, 0, &cause, atr, sizeof(atr), &len, 1500) == 0 && cause == 0) {
 		/* data[0] = 1, data[1] = ATR length, data[2..] = the ATR (0x3B ...) */

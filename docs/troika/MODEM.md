@@ -756,8 +756,22 @@ antes de receber o tipo preferido/PS/dual/attach APN, e de que o `0x704` (que s�
 `SET_INITIAL_ATTACH_APN` (`internet`, IP) **com o rádio ainda OFF**, não manda `0x704`, e só então liga o rádio.
 Imagens `xnu-troika-modem10-r9.img` = `b1c96d5cefa434cefafc2a55cf150b294f62083686f188f9f8582155f29fa448`
 (`troika_modem=1 troika_modem_rat=9`) e `xnu-troika-modem10-r4.img` =
-`ac004a61d59b02c332f2e6cf9b5d28231eeb61d83f02f6dd1cbe432baa796ea9` (`troika_modem_rat=4`, LTE-only):
-compiladas, **sem teste** (o wifi-bt ocupou o aparelho às 01:47).
+`ac004a61d59b02c332f2e6cf9b5d28231eeb61d83f02f6dd1cbe432baa796ea9` (`troika_modem_rat=4`, LTE-only).
+**Testadas em 2026-12-30 01:50–01:51** (logs [r9](logs/2026-12-30-modem10r9-console.log),
+[r4](logs/2026-12-30-modem10r4-console.log)):
+- `modem10-r9`: `SET_PREFERRED_NTW_TYPE (9)` cause 0, `SET_PS_SERVICE` cause 0,
+  `SET_DUAL_NTW_AND_PS_TYPE` cause 0, `SET_INITIAL_ATTACH_APN` cause 0, rádio ON cause 0; `GET_NTW_MODE`
+  `00000000`, `GET_PS_SERVICE` `01`; polls: **CS 3 (`REG_DENIED`), PS 0, RAT 3, LAC `0xcbd1`, cell
+  `0x2dc8b6b`, operador 72402 (TIM), sinal −97/−95 dBm 2–3 barras**; 69 frames/0 ruins/26 indicações/79 IRQ.
+  Mover a configuração para antes do rádio e não mandar `0x704` **não mudou o registro**.
+- `modem10-r4` (LTE-only): `GET_PREFERRED_NTW_TYPE` `04000000`, `GET_NTW_MODE` `00000000`, `GET_PS_SERVICE`
+  `01`; polls: **CS 0, PS 0, RAT 6, operador `00000`, sinal 0/0** em todos; 74 frames/0 ruins/31 indicações/65
+  IRQ. LTE-only não acampa neste aparelho/local.
+- **`modem11` (SIM READY antes de ativar a assinatura):** o `sit_start` agora liga o SIM, espera
+  `GET_SIM_STATUS` até `appState==5` (READY), e **só então** manda `SET_UICC_SUBSCRIPTION` (0 = ativar), lê o
+  status de novo e só depois segue para ATR/slot/IMSI/IMEI/config/rádio. Imagem
+  `xnu-troika-modem11.img` = `3c0eaf82fa9a1816241fe1cd4c68a7a74b38604b24adea1729c76fabf42ad9d9`
+  (`troika_modem=1`): compilada, **sem teste** (o aparelho ficou com outra sessão das 01:52 às 01:56+).
 
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; nunca gravar `efs`/`modem`/identidade/calibração; não registrar IMEI/ICCID/número
