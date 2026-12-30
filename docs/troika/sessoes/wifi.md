@@ -53,14 +53,18 @@ v20): o `wifi_publish` agora, se o `sid` semeado do `Setup` não tiver DNS, usa 
 1. Conferir `fastboot devices`, `fastboot getvar current-slot` (b) e que nenhum processo lê `/dev/cu.usbmodem*`.
 2. Abrir um leitor contínuo da serial (um só) para `/tmp/wifi-v20-serial.log` e dar
    `fastboot boot imagens-troika/xnu-troika-wifi-v20.img` (RAM; nunca `flash`).
-3. Depois do iOS subir: acordar/desbloquear, abrir Ajustes → Wi-Fi, tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
+3. Depois do iOS subir: acordar/desbloquear, abrir Ajustes pelo **segundo ícone ao lado do discador** (dica do
+   usuário) e entrar em Wi-Fi; tirar `shot` e olhar IP/máscara/roteador/`Configure Proxy`.
 4. Pela serial: `wifi ip`, `wifi stat`, `wifi ping`, `wifi dns google.com`, `wifi tcp example.com 80 /`; guardar as saídas.
 5. Mandar `msgbuf` (despeja o buffer de `printf`/`IOLog` do kernel, com as linhas de `apple80211`, sem encerrar) e
    repetir depois de tentar navegar; guardar o trecho. `wifi stat` mostra os contadores `SCSC c… q… ns… cfm… sl…`.
 6. Encerrar com `return` e guardar o log bruto em `troika/wifi/<data>/` (privado); só o trecho anonimizado vai para
    `docs/troika/logs/`. Conferir que nomes/MACs/IPs/UUIDs saíram antes de commitar.
 7. Se o TX falhar na v20, repetir o mesmo com `imagens-troika/xnu-troika-wifi-v20-noht.img` (mesmo root, sem HT) e
-   comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`.
+   comparar `TX confirm`/`cfm`/`slots` e o `msgbuf`. Na v21, usar uma rede com **DNS diferente do gateway** e
+   conferir que o DNS publicado em `State`/`Setup` é o do DHCP (fallback pelo `PrimaryService`), não o gateway.
+8. Antes do `return`, capturar `msgbuf`; no encerramento, guardar o resumo `apple80211: in this run: ...` (mostra
+   quais pedidos foram recusados, inclusive os `-3903` de `maxInterfacePHYRate`/`SpatialStreams`).
 
 ## Atenção
 Divide o branch com Bluetooth: não rodar as duas ao mesmo tempo na mesma worktree. O firmware vem do `vendor` do aparelho e não vai no git.
