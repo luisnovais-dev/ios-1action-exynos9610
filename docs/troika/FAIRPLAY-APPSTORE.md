@@ -1502,3 +1502,46 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
   que o cliente de referência `apple-auth` recebeu no host para a conta desconhecida. O request foi aceito na
   camada do GSA (anisette/identidade coerentes) e o erro atual é só `test@example.com` não existir.
 - **Próximo passo**: tentar com conta Apple real — agora deve passar do `o=init` para a verificação de senha/2FA.
+
+
+## P4 — desenho do encaixe de instalação/decrypt para o 16.5 (2026-12-30, pesquisa; NÃO implementado)
+
+- **O que existe no 16.5** (conferido no cache dyld 20F66: ~~/private/tmp/objc165/cd-appstored.txt~~):
+  - ~~AppInstallDownloadTask : Task~~ com ivars ~~_install~~ (~~AppInstall~~), ~~_package~~ (~~AppPackage~~),
+    ~~_installInfo~~, ~~_downloadResponse~~ e método ~~- main~~ (no 16.5 não há a variante
+    ~~mainWithCompletionHandler:~~ que o OneiOS gancha no iOS 27);
+  - ~~AppInstallInstallTask : Task~~ com ~~_install~~, ~~_package~~, ~~_installResponse~~, ~~_logKey~~ e ~~- main~~;
+  - ~~AppInstall~~ e ~~AppPackage~~ herdam de ~~SQLiteMemoryEntity~~ (~~_propertyValues~~ mutável, ~~propertyValues~~,
+    ~~setValuesWithDictionary:~~); ~~AppInstall~~ tem ~~_packages~~; chaves de item usadas pelas referências:
+    ~~package_url~~, ~~sinf~~, ~~uncompressedSize~~, ~~item_id~~/~~adam_id~~, ~~bundle_id~~ (a confirmar num item real);
+  - ~~DecryptDataConsumer : NSObject <AssetDataConsumer>~~ com ~~prepareWithCompletionHandler:~~,
+    ~~consumeData:withCompletionHandler:~~, ~~consumeData:andWaitWithCompletionHandler:~~,
+    ~~finishWithCompletionHandler:~~, ~~reset/truncate/suspend...~~; ivars ~~_session~~ (~~KBCryptOpaque~~),
+    ~~_streamAdapter~~, ~~_sampleSizes~~, ~~_digest~~/~~_digestVerifier~~ (é a porta onde o appstored descriptografa
+    o download cifrado quando há ~~dpInfo~~/~~sinf~~);
+  - ~~MICodeSigningVerifier~~ e ~~+[MICodeSigningVerifier _validateSignatureAndCopyInfoForURL:withOptions:error:]~~
+    existem no cache do 16.5 (alvo do ~~installd~~).
+- **Como as referências resolvem** (só fatos/contrato; código GPL do OneiOS não copiado):
+  - OneiOS (~~OneiOSFairPlayCompat.mm~~, GPL-3.0): gancha ~~-[AppInstallDownloadTask mainWithCompletionHandler:]~~ e
+    ~~-[AppInstallInstallTask main]~~ no ~~appstored~~; lê ~~_package~~/~~_install~~ ~~_propertyValues~~, pega
+    ~~package_url~~ e ~~sinf~~(s), pede ao daemon local (~~127.0.0.1:6968~~) um arquivo local já decriptado (motor
+    FairPlay offline + sinfs da loja) e reescreve o dicionário do pacote para apontar para esse arquivo
+    (~~rewrite_package_asset~~), chamando o ~~main~~ original; guarda o ~~sinf~~ por item; no ~~installd~~ gancha
+    ~~+[MICodeSigningVerifier _validateSignatureAndCopyInfoForURL:withOptions:error:]~~.
+  - AppleAuthStore ("Path B"): evita decriptar interceptando o ~~DownloadDispatch~~ (~~ent/download~~ /
+    ~~volumeStoreDownloadProduct~~) e entregando ao appstored um IPA em texto claro sem ~~dpInfo~~ (aí o
+    ~~DecryptDataConsumer~~ é pulado); depende de ~~kbsync~~ de um aparelho pareado — não temos par, descartado.
+- **Desenho para este fork (a implementar; nada feito ainda)**:
+  1. Hook em ~~-[AppInstallDownloadTask main]~~ (~~appstored~~): ler ~~_package~~/~~_install~~; se houver
+     ~~sinf~~(s) e ~~package_url~~ elegível, obter o IPA decriptado pelo ~~fpdec~~ local (já no rootfs,
+     ~~127.0.0.1:6968~~, com o ~~.fpauth~~ importado do M1 ou credencial de 16 B) e reescrever o pacote para o
+     arquivo local (~~package_url~~/tamanho/~~sinf~~), então chamar o ~~main~~ original.
+  2. Hook em ~~-[AppInstallInstallTask main]~~ (cache do ~~sinf~~ por item/bundle; garantir o pacote local antes do
+     ~~installd~~).
+  3. Se o ~~installd~~ recusar o bundle decriptado, hook em ~~+[MICodeSigningVerifier
+     _validateSignatureAndCopyInfoForURL:withOptions:error:]~~ (a assinatura do IPA não muda ao decriptar; a
+     confirmação é empírica).
+  4. **Aberto**: quem baixa o IPA cifrado (o ~~AppInstallDownloadTask~~ original usa ~~AssetSession~~/
+     ~~AssetRequest~~; ou um cliente próprio do daemon com os cookies da sessão). O ~~DownloadDispatch
+     ent/download~~ exige sessão autenticada — é o mesmo muro do P3; nada disso pode ser testado no aparelho
+     enquanto não houver login real.

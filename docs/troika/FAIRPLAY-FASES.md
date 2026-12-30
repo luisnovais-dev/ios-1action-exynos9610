@@ -188,8 +188,9 @@ FAIRPLAY-APPSTORE.md) que o `fpdec` compilado para `arm64-apple-ios16.5` roda, i
 (`IPATFPA1`), descriptografa um IPA sintético com `plaintext_verified=true` (`output_sha256 8b2a7615…`) e que o
 loopback responde (`/v1/fairplay/verified`, `/import`, `/erase`, status). **Não provado**: nada com credencial
 real, nenhum `.fpauth` do M1 manipulado (ele continua fora do git/tela/conversa), nenhum app real da App Store; os
-hooks de instalação que redirecionam `appstored`/`installd` ao `fpdec` ainda não existem, então o caminho de
-instalação não foi ligado ponta a ponta; o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app
+hooks de instalação que redirecionam `appstored`/`installd` ao `fpdec` ainda não existem (o desenho para o 16.5
+está em FAIRPLAY-APPSTORE.md: `AppInstallDownloadTask -main`, `AppInstallInstallTask -main`,
+`DecryptDataConsumer`, `MICodeSigningVerifier`), então o caminho de instalação não foi ligado ponta a ponta; o `fairplayd.H2` real continua saindo com `exit(0)`. O critério "app
 cifrado decripta e abre" não foi satisfeito em aparelho e **não é afirmado**; P4 **parcial** (motor e daemon
 provados em host e em aparelho com vetores sintéticos; falta o encaixe de instalação e uma credencial real).
 
