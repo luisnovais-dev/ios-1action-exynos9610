@@ -1,13 +1,17 @@
 # FairPlay, login, App Store e iCloud: investigação
 
-Estado em 2026-12-28. **Decisão do mantenedor: FairPlay, login, App Store e iCloud estão no escopo**,
+Estado em 2026-12-30, com conteúdo até a fairplay-53/54 (2026-12-30 13:05–13:12). A investigação começou em 2026-12-28 e as seções abaixo são datadas: quando uma seção posterior registra resultado novo, ela supera a afirmação anterior sobre o mesmo ponto. **Decisão do mantenedor: FairPlay, login, App Store e iCloud estão no escopo**,
 como parte do objetivo de aparelho utilizável. Fora do escopo é o método de contornar o FairPlay ou de
 apresentar o aparelho aos servidores da Apple com chaves ou identidade copiadas de outro equipamento
 ([ROTEIRO.md](ROTEIRO.md)).
 
 Este documento é a investigação e o registro das etapas implementadas nesta branch. Ele separa o que um
-projeto afirma, o que foi relatado no aparelho e o que só existe em código. Nada aqui foi testado no
-aparelho ainda; as ferramentas foram testadas no computador.
+projeto afirma, o que foi relatado no aparelho e o que só existe em código; cada seção diz a sua data e
+se o resultado foi visto no aparelho, só no computador ou ainda não foi provado.
+
+Nota sobre logs: trechos de logs brutos que chegaram a ser publicados neste repositório foram removidos
+em 2026-12-30, mas a remoção não alcança clones, forks ou cópias feitos antes dela; quem clonou antes
+pode ainda ter esses trechos.
 
 A fila de testes da próxima sessão e o desenho da peça estão em [FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md).
 **A importação de autorização do M1, citada adiante, fica fora:** o escopo exclui chaves ou identidade copiadas de
@@ -798,7 +802,7 @@ listado ou copiado.
 
 **Relação com as fases:** isto é a peça de P4 (autorização importada + work key + decrypt offline) no host;
 P4/Y dependem de P3 (login real) para o fluxo vivo. P0–P3 continuam como na investigação: catálogo Anisette depende
-de o caminho de dados do Wi-Fi funcionar (hoje bloqueado no TX 802.11); e o `sapd`/Mescal, login e hooks de
+de o caminho de dados do Wi-Fi funcionar (bloqueado no TX 802.11 em 2026-12-29; superado em 2026-12-30 01:34, quando o catálogo anônimo abriu na fairplay-16, abaixo); e o `sapd`/Mescal, login e hooks de
 sign-in/sign-out seguem como trabalho de dispositivo.
 
 ## P0/P1: os ganchos de loja estendidos e conferidos no cache 16.5 (2026-12-29, noite)
@@ -836,7 +840,7 @@ lá). **O teste de host** `sh core/tools/inject-store-test.sh` cobre os oito sel
 de imitação (`appstored: ok`, `AppStore: ok`, `other: ok`).
 
 **Limites honestos (P0/P1):** isso não faz o catálogo carregar sozinho; sem `sapd`/Mescal local e
-sem o caminho de dados do Wi-Fi funcionando (hoje parado no TX 802.11) a App Store não busca a bag
+sem o caminho de dados do Wi-Fi funcionando (parado no TX 802.11 em 2026-12-29; superado em 2026-12-30 01:34, quando o catálogo anônimo abriu na fairplay-16, abaixo) a App Store não busca a bag
 nem chega ao `amp-api`; e o `fairplayd.H2` continua saindo com `exit(0)` (os ganchos de loja cobrem
 o tipo de dispositivo e a conta local, não os XPC do `fairplayd`). A barreira de P1 (não bloquear
 esperando signer) segue exigindo o signer/fail-fast definido na investigação.
@@ -1193,15 +1197,31 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - **`verificationFailure` 0, `AMSStatusCode=401` 0, `Token result error` 0** (antes: 401 em toda tentativa). O usuário viu na
   tela: **"abriu o catálogo!"**.
 - Pendências visíveis: 6× `Bad Status code 429` do `amp-api-edge` em algumas seções (rate limit depois de ~25 chamadas em
-  segundos; `Error page shown` só nessas seções) e a App Store sem conta (login/P3 segue não implementado).
+  segundos; `Error page shown` só nessas seções) e a App Store sem conta (naquele momento, 2026-12-30 01:34, o login/P3 ainda não estava implementado; a preparação e as tentativas de login vêm logo abaixo, a partir de 01:40).
 - `/health` `hits:36`→37; KBSYNC 200/212 de novo; 0 SIGSEGV/SIGABRT; a captura terminou com a imagem ainda rodando.
 - Qual das duas mudanças destravou o 401 (Store AMD ou o `signatureUsingRequest:` híbrido, ou as duas) não foi isolado: a
   fairplay-13 (só `dt:1`) dava 401; a 14 (só híbrido) e a 15 (híbrido + Store AMD com o bug do `Response`) não chegaram a rodar
   na App Store; a 16 tem tudo.
-- **P0 (catálogo anônimo) provado no aparelho**; **P1** (não travar esperando FairPlay/Mescal) segue respondendo; P3 falta o
-  login (SRP/GrandSlam, 2FA, hooks de sign-in); P4 com `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de
+- **P0 (catálogo anônimo) provado no aparelho**; **P1** (não travar esperando FairPlay/Mescal) segue respondendo; P3, naquele momento, ainda faltava o
+  login (SRP/GrandSlam, 2FA, hooks de sign-in; preparação e tentativas registradas abaixo, a partir de 2026-12-30 01:40); P4 com `fpdec`/`verified`/KBSYNC no aparelho, falta app real/hooks de
   instalação; P5/P6 inalterados.
-\n### Preparação da P3 (login) — fairplay-17 (2026-12-30 01:40)\n\n- Com Anisette + Store AMD + Mescal funcionando e o catálogo aberto, o login é o AuthKit real (SRP) assim que o Anisette\n  responde. O que faltava nos nossos hooks era o **lado login** da : além dos\n   e  já ganchoados, o AuthKit também chama\n  , , ,\n  ,  e  (encodings do 20F66 conferidos no\n  cache).  passou a substituir os seis, respondendo do mesmo provedor em processo; o alvo de injeção\n  ganhou  e  ( 800 B; o  tem buffer de 4 KB e o kernel aceitou os 774 B da 16).\n- Compila arm64;  ok. A **fairplay-17** () leva isso + Store AMD + híbrido + ;\n   abre a App Store com o swipe e guarda  (+ , ). O aparelho está com a linha\n  ; quando liberar, o boot vira uma janela para uma tentativa de **login com a conta reserva** pela App Store\n  (ícone de conta) enquanto o log é capturado — conta, senha e 2FA só no aparelho, nada no repo.\n- Ainda não testado: /, /\n  (attestation/BAA) e 2FA; se o login falhar, os próximos hooks são esses (primeiro só observando o que é chamado).\n
+
+### Preparação da P3 (login) — fairplay-17 (2026-12-30 01:40)
+
+- Com Anisette + Store AMD + Mescal funcionando e o catálogo aberto, o login é o AuthKit real (SRP) assim que o Anisette
+  responde. O que faltava nos nossos hooks era o **lado login** da : além dos
+   e  já ganchoados, o AuthKit também chama
+  , , ,
+  ,  e  (encodings do 20F66 conferidos no
+  cache).  passou a substituir os seis, respondendo do mesmo provedor em processo; o alvo de injeção
+  ganhou  e  ( 800 B; o  tem buffer de 4 KB e o kernel aceitou os 774 B da 16).
+- Compila arm64;  ok. A **fairplay-17** () leva isso + Store AMD + híbrido + ;
+   abre a App Store com o swipe e guarda  (+ , ). O aparelho está com a linha
+  ; quando liberar, o boot vira uma janela para uma tentativa de **login com a conta reserva** pela App Store
+  (ícone de conta) enquanto o log é capturado — conta, senha e 2FA só no aparelho, nada no repo.
+- Ainda não testado: /, /
+  (attestation/BAA) e 2FA; se o login falhar, os próximos hooks são esses (primeiro só observando o que é chamado).
+
 ### fairplay-17 (2026-12-30 01:43): primeira tentativa de login — o `akd` caiu no nosso hook de `eraseWithCompletion:`
 
 - A folha de login da App Store abriu ("Apple ID Password"), o usuário digitou a senha e ela pediu a senha de novo, ficando
