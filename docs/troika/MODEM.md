@@ -876,6 +876,13 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   ainda não está feito (o `sit_data_probe` só loga). Até lá `en1` **não** é criado (o caminho fica inerte e não
   afeta o registro) e o RAW TX do PDP ainda não foi testado. O kernel compila e linka
   `hakios.troika_cell.o`; `drivers-check`/`boot-args --check` passam (novo `troika_cell_trace`, 653 args).
+- **SMS e chamadas (mapeamento offline, 2026-12-30 05:35):** `SIT_ANSWER` (`0x0004`) não leva payload;
+  `SIT_HANGUP` (`0x0008`) leva 8 B (`BuildHangup`: `u32 id`, `u32 1`); `SIT_DIAL` (`0x0001`) é montado pelo
+  `ProtocolCallBuilder::BuildDial` (mais campos: número, CLIR, UUS, tipo de chamada). `SIT_SEND_SMS` (`0x0100`,
+  ou `0x0101` com *expect more*) leva **259 B** no `BuildSendSms`: `data[0]` = formato/SMSC (0), `data[1]` =
+  tamanho do SMSC (0 = usar o padrão), `data[2..13]` = SMSC, `data[14]` = tamanho do PDU (1..244),
+  `data[15..]` = PDU em **hex ASCII**; `SIT_IND_NEW_SMS` (`0x010c`) e `SIT_IND_NEW_SMS_STATUS_REPORT`
+  (`0x010d`) ainda serão decodificados. Nada disso está implementado no driver ainda; entra depois do registro.
 
 **Próximos passos no registro (SIM Vivo válido, usuário confirmou):** o CP acampa em células reais (72411/Vivo,
 72402/TIM ou 72405/Claro, conforme o boot), lê o SIM/IMSI/IMEI (Luhn OK), está em seleção automática
