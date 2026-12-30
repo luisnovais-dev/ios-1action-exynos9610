@@ -6,7 +6,15 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** WIFI-BT.md; no branch `investigacao/wifi`: WIFI-MELHORIAS.md.
 
-## Onde está (2026-12-29, depois do teste da v20)
+## Onde está (2026-12-30, depois do teste da v29)
+
+Na **v29** (2026-12-30), o `configd` configurou sozinho o serviço semeado de en0 e o `net_test` publicou o AirPort
+nesse UUID; `wifi ip` mostrou link up, endereço, máscara `255.255.255.0` e gateway; `Setup` tinha as 7 chaves (IPv4
+DHCP, IPv6 automático, DNS, `Interface` Type Ethernet/Hardware AirPort); `wifi stat` não teve drops; DNS e
+`wifi tcp example.com 80 /` deram `HTTP/1.1 200 OK` (928 bytes em 59 ms); e `return` voltou ao fastboot sem panic
+(o resumo `apple80211: in this run` começou a sair e o reset cortou a linha). Falta a conferência visual dos
+Ajustes (IP/máscara/roteador/proxy) e a lista de 5 GHz sem toggle; log anonimizado em
+[logs/2026-12-30-wifi-v29-ios.log](../logs/2026-12-30-wifi-v29-ios.log).
 
 Na **v24** (décimo primeiro teste), o Wi-Fi conectou em **2,4 GHz e 5 GHz** e navegou nas duas: em 5 GHz o
 `msgbuf` mostrou `MLME_CONNECT_REQ ... freq 5220` e `joined (WPA2), link up`; ping 4/4, DNS e HTTP 200
@@ -46,10 +54,10 @@ Address` ligada (`4A:3D:…`), que não é o endereço visto no `en0` (`fw/mac.i
 
 ## Próximos passos
 
-O que falta: testar a v25 nos Ajustes (IP/máscara/roteador/proxy) e no `return` (resumo `apple80211` seguro);
-WPA3/PMF, 802.1X, VHT/40/80 MHz, economia de energia e teste de longa duração. A lista de redes de 5 GHz só
-apareceu depois de desligar/religar o Wi-Fi (o último scan do `wifid` foi de 1 canal); investigar se vale forçar
-varredura completa ao abrir os Ajustes. **Antes, ler** o
+O que falta: capturar os Ajustes da v29 (IP/máscara/roteador/`Configure Proxy`) e a lista de 5 GHz sem
+desligar/religar o Wi-Fi; a v29 já publicou o IP no serviço semeado e o `return` não deu panic (o resumo
+`apple80211` foi cortado pelo reset — capturá-lo inteiro se possível); depois WPA3/PMF, 802.1X, VHT/40/80 MHz,
+economia de energia e teste de longa duração. **Antes, ler** o
 `WIFI-MELHORIAS.md` de `investigacao/wifi` (`git show origin/investigacao/wifi:docs/troika/WIFI-MELHORIAS.md`).
 Não escrever naquele branch sem o mantenedor pedir.
 
@@ -105,10 +113,10 @@ configuração padrão — daí o serviço semeado `5C10…` não aparecer no dy
 serviço) e o root local já tem `Model D22AP` + `__VERSION__`; `wifi_service_test` PASS em 5 cenários. Só compila; falta
 testar no aparelho.
 
-Preparada a **v29** (`xnu-troika-wifi-v29.img`, SHA-256 `d5c41001…`, `root-wifi-v14.apfs`): mesmas correções da v28
-mais diagnóstico no serial — o loop do `wifi()` diz quando o `configd` tem o serviço Setup de en0 mas ainda sem IPv4
-(em vez de só “não tem serviço”), e o fallback informa se publicou no serviço do Setup ou no UUID semeado. Host:
-6 + 3 + 5 cenários PASS. Só compila; falta testar no aparelho.
+A **v29** (`xnu-troika-wifi-v29.img`, SHA-256 `d5c41001…`, `root-wifi-v14.apfs`) juntou as correções da v28 e
+diagnóstico no serial; host: 6 + 3 + 5 cenários PASS. **Testada no aparelho em 2026-12-30:** o `configd` configurou o
+serviço semeado e o IP foi publicado nele, com DNS/HTTP 200 e `return` sem panic (ver
+[o teste](../WIFI-BT.md#décimo-segundo-teste-v29-no-aparelho-2026-12-30)); falta a captura dos Ajustes.
 
 ## Roteiro para o teste da v29 (imagem atual)
 

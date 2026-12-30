@@ -4,7 +4,7 @@ Mesmo chip e mesmos endereços do A50: SCSC S620 (mx140) no próprio Exynos 9610
 `core/drivers/wifi/hakios.scsc.c`, ligado pelo boot-arg `scsc=N`. No troika, em 2026-12-28, o chip e o serviço WLAN
 iniciaram ([resultado](#resultado-no-aparelho-2026-12-28)) e uma varredura passiva achou redes ([quinto teste](#quinto-teste-scsc5-uma-varredura-passiva)).
 O Bluetooth respondeu e ouviu anúncios BLE ([sexto teste](#sexto-teste-scsc7-e-scsc8-bluetooth)).
-No iOS, conectou em WPA2 a 2,4 e 5 GHz e navegou (ping, DNS, HTTP; [décimo primeiro teste](#décimo-primeiro-teste-v24-no-aparelho-2026-12-29)).
+No iOS, conectou em WPA2 a 2,4 e 5 GHz e navegou (ping, DNS, HTTP; [décimo primeiro teste](#décimo-primeiro-teste-v24-no-aparelho-2026-12-29)). Na **v29** (2026-12-30), o `configd` configurou o serviço semeado, o IP foi publicado nele, DNS/HTTP deram 200 e o `return` não deu panic ([décimo segundo teste](#décimo-segundo-teste-v29-no-aparelho-2026-12-30)); falta a conferência visual dos Ajustes.
 O Bluetooth dentro do iOS foi testado nas bt1/bt2 (H4, `BlueTool` e `bluetoothd` como `mobile`); a bt7 (quirks do
 `ios-hyper`: `0x2007`/`0x204a`/lista QCA locais, bits LE do `0x1002`, eventos `0xff` descartados) completou o init
 HCI, habilitou o scan LE e estabeleceu uma conexão ACL no aparelho em 2026-12-30 (ver
@@ -471,7 +471,7 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
 - Imagem local `xnu-troika-wifi-v28.img` (SHA-256 `8f3125ce…`), root `root-wifi-v13.apfs` (`net_test` novo + semente
   `Model D22AP` + `__VERSION__`), kernel da v26, boot-args da v24. Só compila; falta testar no aparelho.
 
-### v29 (depois da v28; só compila)
+### v29 (depois da v28; testada no aparelho em 2026-12-30)
 
 - **Diagnóstico no `net_test`:** no loop do `wifi()`, distinguir “o `configd` tem o serviço Setup de en0, mas ainda
   sem IPv4” (`net_test: wifi: configd has the Setup service for en0, waiting for its IPv4 address`) de “não tem
@@ -481,8 +481,31 @@ brutos e telas em `troika/wifi/v10-20261229/` (privado); trecho anonimizado em
   depender só da captura dos Ajustes.
 - Host: após os logs extras, `wifi_setup_test` (6), `wifi_publish_test` (3) e `wifi_service_test` (5) seguem PASS.
 - Imagem local `xnu-troika-wifi-v29.img` (SHA-256 `d5c41001…`), root `root-wifi-v14.apfs` (`net_test` com os
-  diagnósticos), kernel da v26 (bt4/bt5 não usados com `scsc=6`), boot-args da v24. Só compila; falta testar no
-  aparelho.
+  diagnósticos), kernel da v26 (bt4/bt5 não usados com `scsc=6`), boot-args da v24. **Testada no aparelho em
+  2026-12-30:** ver [o teste](#décimo-segundo-teste-v29-no-aparelho-2026-12-30).
+
+## Décimo segundo teste: v29 no aparelho (2026-12-30)
+
+Imagem `xnu-troika-wifi-v29.img` (SHA-256 `d5c41001…`), root `root-wifi-v14.apfs`, `fastboot boot` pela RAM, janela
+de fastboot com leitor único, `scsc=6 wifi=1`. Log bruto privado em `troika/wifi/v29-20261230-010317/`; trecho
+anonimizado em [logs/2026-12-30-wifi-v29-ios.log](logs/2026-12-30-wifi-v29-ios.log).
+
+- **Serviço e configd:** `wifi-service: preferences already have a service for en0 (en0): unchanged` (o volume já
+  tinha `Model D22AP` e `__VERSION__`); `en0` aos 22,8 s; `configd has a network service for en0 after 17.3 s: it
+  configures it itself`; `published AirPort` no UUID semeado com `inet`/`router`; `Setup` com 7 chaves sob o UUID
+  semeado (`Global/IPv4` com ServiceOrder, `Interface/en0/AirPort`, serviço, DNS, IPv4 DHCP, IPv6 automático,
+  `Interface` Type Ethernet/Hardware AirPort). O `configd` configurou o serviço sozinho; o fallback não foi usado.
+- **Rede:** `wifi ip` com link up, endereço, máscara `255.255.255.0` e gateway; `wifi stat` com 225 quadros enviados
+  (41216 bytes), 262 recebidos (131024 bytes), 0 drops, 0 erros de interface/IP, `SCSC c225 q225 u201 m19 qf0 cp0
+  qx6 now0 ns0 nf0 pf0 cfm0/0/0/0 sl1100`; DNS de `example.com` em 6 ms e `wifi tcp example.com 80 /` com
+  `HTTP/1.1 200 OK` (928 bytes em 59 ms, 2 leituras), 0 retransmissões no resumo do TCP.
+- **`apple80211`:** `CARD_CAPABILITIES`, `PHY_MODE`, `NSS` (`nSS:1`), `AUTH_TYPE` (RSN yes), `CURRENT_NETWORK` e
+  `ASSOCIATE_RESULT` respondidos; `CURRENT_NETWORK` deu erro 6 enquanto a associação não terminava e passou a
+  `answered` depois de `joined (WPA2), link up`.
+- **Encerramento:** `usb> return` → `usb: ending the run` → fastboot sem panic. O resumo `apple80211: in this run`
+  começou a sair (`apple80211: in thi...`) e o reset cortou o restante; não houve panic como na v24.
+- **Ainda falta na UI:** confirmar nos Ajustes IP/máscara/roteador/`Configure Proxy` e a lista de 5 GHz sem toggle;
+  a captura foi interrompida porque outra sessão retomou o aparelho antes do teste visual.
 
 ## Décimo teste: v20 no aparelho (2026-12-29)
 
@@ -551,20 +574,20 @@ Logs brutos e telas em `troika/wifi/v24-20261229-225940/` (privado); trecho anon
 | `scsc=1`, `scsc=2` | nada falta: `hello` |
 | `scsc=3` sem `scsc_ka.bin` | nada falta: `hello` e UFS (leitura) |
 | `scsc=3` a `5` (passaram) | kernel com o patch embutido (quarto teste), `hello` e UFS; ou `scsc_ka.bin` em `fw/` de uma imagem APFS |
-| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (só compila) |
-| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP; v25 alinha o UUID ao serviço semeado, v27 põe `__VERSION__` e v28 corrige o `Model` (`D22AP`, não `N104AP`) que fazia o `configd` remover `NetworkServices`/`Sets` — faltam testar |
+| `scsc=6` (en0, redes, WPA2, 5 GHz) | v24 navegou em 2,4 e 5 GHz (ping, DNS, HTTP), com `-3903` zerado; `Setup` completo. **v29 (2026-12-30):** o `configd` aceitou o serviço semeado e o configurou sozinho; `published AirPort` no UUID semeado, `wifi ip`/`wifi stat` sem drops, DNS e HTTP 200; `return` sem panic. A v26 preserva as redes de canais não varridos nas varreduras parciais do `wifid` (falta UI) |
+| Ajustes do iOS | v24 ainda mostrou IP/máscara/roteador em branco e proxy "Manual" no fallback DHCP. **v29 (2026-12-30):** o `configd` configurou o serviço semeado e o IP foi publicado nele (serial); falta a captura dos Ajustes (detalhes/proxy/lista 5 GHz) |
 | `scsc=7`, `8` (Bluetooth) | `bt1`/`bt2` (2026-12-29): `bluetoothd` mobile, `BlueTool` e H4 conectam; na bt2 o `bluetoothd` saía com `exit(1)` em `0x200b` status `0xc` e `0x2007` falhava. **`bt7` (2026-12-30):** init HCI completo, `0x200b`/`0x200c` status 0, scan LE iniciado/completado e conexão ACL status 0; `return` ao fastboot sem panic. Falta pareamento pela UI, áudio e coexistência longa |
 
 ## Pendências
 
 - **Ajustes do Wi‑Fi:** na v24 a página de detalhes ainda mostrou IP/máscara/roteador em branco e `Configure Proxy`
-  "Manual" no caminho de fallback DHCP (UUID do IPConfiguration ≠ UUID semeado do `Setup`/preferências). A v25
-  publica no UUID do `Setup`/`5C10…`; a v27 acrescenta o `__VERSION__` que faltava no `preferences.plist`; a v28
-  corrige o `Model` (`D22AP`, não `N104AP`), que fazia o `PreferencesMonitor` do `configd` remover o
-  `NetworkServices`/`Sets` semeados. A v29 acrescenta diagnóstico no serial (Setup presente sem IPv4 × sem serviço;
-  fallback no Setup × UUID semeado). Falta testar no aparelho.
+  "Manual" no caminho de fallback DHCP (UUID do IPConfiguration ≠ UUID semeado do `Setup`/preferências). A v29
+  (2026-12-30) mostrou no serial que o `configd` configurou o serviço semeado e que o IP foi publicado nele; falta a
+  captura dos Ajustes para confirmar IP/máscara/roteador/`Configure Proxy` na tela.
 - **Resumo `apple80211`/`return`:** na v24 o resumo no `loader_return` causou panic; a v25 o move para
-  `hakios_wifi_stop` (parada normal). Capturar o resumo no próximo teste.
+  `hakios_wifi_stop` (parada normal). Na v29 (2026-12-30) o `return` voltou ao fastboot sem panic; o resumo começou a
+  sair (`apple80211: in thi...`) e o reset cortou o restante — falta capturá-lo inteiro num teste com leitura após o
+  `return`.
 - **Lista de 5 GHz nos Ajustes:** no v24 só apareceu após desligar/religar o Wi‑Fi; as varreduras parciais do
   `wifid` (3 e 1 canal) zeravam a lista. A v26 mantém as redes dos canais não varridos (modelo de host PASS); falta
   testar no aparelho se os Ajustes passam a listar 5 GHz sem o toggle.
