@@ -512,6 +512,25 @@ O `libsitril.so` também mostra os builders dos próximos pedidos: `SIT_SET_UICC
 = `0x0250` (payload `u8 count` + bytes; o CP não lista esse nome, mas aceitou), e
 `ProtocolNetworkBuilder::BuildRadioPower` → `0x0800`, payload `u32 estado`, `u8`, `u8`.
 
+**Sondas `cp3l`/`cp3m`/`cp3n` (rede/registro, com chip no slot 1):** logs em
+`docs/troika/logs/2026-12-29-cp3{l,m,n}-console.log`. Depois do SIM o driver envia:
+`SIT_SET_PREFERRED_NTW_TYPE` (`0x070a`, payload u32 = 9 = LTE/GSM/WCDMA auto), `SIT_SET_NTW_MODE_AUTO`
+(`0x0704`, sem payload), `SIT_SET_PS_SERVICE` (`0x0710`, byte 1 = permitir dados) e
+`SIT_SET_DUAL_NTW_AND_PS_TYPE` (`0x072b`, 16 B: u32 9, 9, 1, 1). Respostas: `0x070a` cause 0; `0x0704` e
+`0x24c` com bytes 10–11 = `02 00`; `0x0710` e `0x072b` cause 0. Depois: `GET_CS_REG_STATE` (`0x0700`),
+`GET_PS_REG_STATE` (`0x0701`) e `GET_OPERATOR` (`0x0702`, dados `37 32 34 30 35 23` = `"72405#"`, PLMN
+72405). Em `cp3l`/`cp3m` o watch acabou antes do polling; em `cp3n` a sequência do SIM só começou depois de
+`NTW_STATE_CHANGED` (~t=7 s) e a condição do polling não disparou (corrigida no `cp3o`). O estado do CP ficou
+`0x20` depois do rádio ligado. **Ainda não se sabe se registrou**: os campos das respostas `0x0700`/`0x0701`
+(56 e 36 bytes de dados) precisam ser decodificados (o `libsitril.so` não mostrou um adapter com nome óbvio;
+comparar com `struct ipc_net_regist_response_data` do `libsamsung-ipc`). Imagem `cp3o` (compilada, **sem
+teste**): `2feb7f95b94dc0351bf2fca497253996ad71351ea967582946b84162cc8b2c67` — inicia o SIM em `t_sent+300`,
+envia rede e faz polling `0x0700/0x0701/0x0702` a cada ~0,5 s (até 8 vezes) num watch de 30 s.
+
+Para dados, o `libsitril.so` tem os builders: `SIT_SET_INITIAL_ATTACH_APN` (`0x0603`, 238 B de dados),
+`SIT_SETUP_DATA_CALL` (`0x0600`, 228 B), `SIT_GET_DATA_CALL_LIST` (`0x0602`), `SIT_SET_DATA_CALL` (`0x0618`),
+`SIT_DEACT_DATA_CALL` (`0x0601`); os layouts estão no `libsamsung-ipc` LTE (`include/gprs.h`) e nos builders.
+
 **O que NÃO fazer:** não iniciar CommCenter/shim sem decisão do mantenedor; não escrever `AP2CP_CFG` fora da
 etapa 3; não gravar imagem; não ler nem gravar `efs`/identidade/calibração.
 

@@ -398,14 +398,14 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 	volatile uint8_t *raw_rx = (volatile uint8_t *)(mem + 0x8000000 + 0x200000);
 	const uint32_t fmt_sz = 4096, raw_sz = 0x200000;
 	uint32_t nfmt = 0, nraw = 0, bad = 0, sent = 0, t_sent = 0, seen_ntw = 0, stage = 0, t_stage = 0;
-	uint32_t sim_absent = 0, t_absent = 0;
+	uint32_t sim_absent = 0, t_absent = 0, polls = 0;
 
 	say("cp: link: map h/t: fmt tx %#x/%#x rx %#x/%#x; raw tx %#x/%#x rx %#x/%#x; magic %#x access %#x\n",
 	    map[2], map[3], map[4], map[5], map[6], map[7], map[8], map[9], map[0], map[1]);
-	for (uint32_t t = 0; t < 1200 && bad == 0; t++) {
+	for (uint32_t t = 0; t < 3000 && bad == 0; t++) {
 		uint32_t h = map[4], tl = map[5];
 
-		while (h != tl && nfmt < 40 && tl < fmt_sz && h < fmt_sz) {
+		while (h != tl && nfmt < 120 && tl < fmt_sz && h < fmt_sz) {
 			uint32_t n = (h + fmt_sz - tl) % fmt_sz;
 			volatile uint8_t *p = fmt_rx + tl;
 			uint16_t sync = p[0] | p[1] << 8;
@@ -474,7 +474,7 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			sent = 1;
 			t_sent = t;
 		}
-		if (sent && stage == 0 && (seen_ntw || t >= t_sent + 650)) {
+		if (sent && stage == 0 && t >= t_sent + 300) {
 			uint8_t one = 1, zero = 0;
 
 			cp_fmt_request(mem, mbox, 0x024c, 0x4104, &one, 1); /* SIT_SET_SIM_CARD_POWER on */
@@ -527,6 +527,45 @@ cp_link_watch(vm_offset_t mem, vm_offset_t mbox)
 			cp_fmt_request(mem, mbox, 0x0200, 0x4112, 0, 0); /* SIT_GET_SIM_STATUS again */
 			stage = 8;
 			t_stage = t;
+		}
+		if (stage == 6 && t >= t_stage + 200) {
+			uint8_t nettype[4] = { 9, 0, 0, 0 }; /* u32 translateNetworktype(9) = 9 (LTE/GSM/WCDMA auto) */
+			uint8_t ps[1] = { 1 };
+			uint8_t dual[16] = { 9, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+
+			cp_fmt_request(mem, mbox, 0x070a, 0x4113, nettype, sizeof(nettype)); /* SET_PREFERRED_NTW_TYPE */
+			IOSleep(30);
+			cp_fmt_request(mem, mbox, 0x0704, 0x4114, 0, 0); /* SET_NTW_MODE_AUTO */
+			IOSleep(30);
+			cp_fmt_request(mem, mbox, 0x0710, 0x4115, ps, sizeof(ps)); /* SET_PS_SERVICE on */
+			IOSleep(30);
+			cp_fmt_request(mem, mbox, 0x072b, 0x4116, dual, sizeof(dual)); /* SET_DUAL_NTW_AND_PS_TYPE */
+			stage = 9;
+			t_stage = t;
+		}
+		if (stage == 9 && t >= t_stage + 400) {
+			cp_fmt_request(mem, mbox, 0x0700, 0x4117, 0, 0); /* GET_CS_REG_STATE */
+			IOSleep(20);
+			cp_fmt_request(mem, mbox, 0x0701, 0x4118, 0, 0); /* GET_PS_REG_STATE */
+			IOSleep(20);
+			cp_fmt_request(mem, mbox, 0x0702, 0x4119, 0, 0); /* GET_OPERATOR */
+			stage = 10;
+			t_stage = t;
+		}
+		if (stage == 10 && t >= t_stage + 500) {
+			if (polls < 8) {
+				uint32_t tok = 0x4120 + polls * 3;
+
+				cp_fmt_request(mem, mbox, 0x0700, tok, 0, 0);
+				IOSleep(20);
+				cp_fmt_request(mem, mbox, 0x0701, tok + 1, 0, 0);
+				IOSleep(20);
+				cp_fmt_request(mem, mbox, 0x0702, tok + 2, 0, 0);
+				polls++;
+				t_stage = t;
+			} else {
+				stage = 11;
+			}
 		}
 		if ((t % 100) == 0)
 			say("cp: link: t=%u.%u s msg %#x state %#x INTSR0 %#x ISSR0-3 %#x %#x %#x %#x fmt %#x/%#x raw %#x/%#x\n",
