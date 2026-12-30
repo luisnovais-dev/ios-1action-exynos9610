@@ -73,6 +73,12 @@ def main():
         if "logForeignPipelineCallers" not in text:
             return fail(f"{rel}: foreign pipeline caller diagnostic missing")
         print(f"ok {rel}: foreign pipeline caller diagnostic present")
+        for needle in ["newLibraryWithStitchedDescriptor", "stitched library refused",
+                       "recommendedMaxWorkingSetSize", "currentAllocatedSize",
+                       "heapBufferSizeAndAlignWithLength", "foreign binary archive:"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: stitching refusal and capacity answers present")
 
     mkimage = (ROOT / "core/devices/troika/mkimage.sh").read_text()
     if 'ARGS="restart_to=fastboot $ARGS"' not in mkimage:

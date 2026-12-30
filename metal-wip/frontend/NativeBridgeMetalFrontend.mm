@@ -735,7 +735,7 @@ static std::string quartzCoreCallers();
  NmbFunction *handle=name?nmb_function_new_zero_constants(_handle,name.UTF8String):nullptr;
  if(!handle && name)handle=nmb_function_new(_handle,name.UTF8String);
  gTimeFunction.add(functionBegan);
- if(!handle)return nil;
+ if(!handle){static std::atomic<int> logged;if(logged.fetch_add(1)<32)NBLOG(@"native-metal: function %@ refused: %@",name?:@"?",lastError());return nil;}
  NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
  return (id<MTLFunction>)function;
 }
@@ -1571,6 +1571,7 @@ static void completed(void *context) {
 }
 
 @implementation NBQueue
+- (void)insertDebugCaptureBoundary {}
 - (instancetype)init {if((self=[super init])){_orderedBuffers=[NSMutableArray array];_orderCondition=[NSCondition new];}return self;}
 - (void)dealloc {nmb_queue_release(_handle);}
 - (void)enqueueBuffer:(NBCommandBuffer *)buffer {
@@ -1842,13 +1843,13 @@ static bool computeDescriptor(MTLComputePipelineDescriptor *d,NmbComputePipeline
   empty=empty && a.format==MTLAttributeFormatInvalid && !a.offset && !a.bufferIndex && !b.stride &&
         b.stepFunction==MTLStepFunctionPerVertex && b.stepRate==1;
  }
- if(!empty){if(error)*error=nbError(@"compute stage inputs are not implemented");return false;}
+ if(!empty){NBLOG(@"native-metal: compute stage inputs refused");if(error)*error=nbError(@"compute stage inputs are not implemented");return false;}
  MTLLinkedFunctions *linked=d.linkedFunctions;
  if(linked.binaryFunctions.count || linked.groups.count || d.preloadedLibraries.count || d.insertLibraries.count) {
-  if(error)*error=nbError(@"compute binary/grouped linked functions and dynamic libraries are not implemented");return false;
+  NBLOG(@"native-metal: compute binary/grouped linked functions refused");if(error)*error=nbError(@"compute binary/grouped linked functions and dynamic libraries are not implemented");return false;
  }
  if(!linkedHandles(linked.functions,linkedStore,keep) || !linkedHandles(linked.privateFunctions,privateStore,keep)) {
-  if(error)*error=nbError(@"foreign linked function");return false;
+  NBLOG(@"native-metal: foreign linked function refused");if(error)*error=nbError(@"foreign linked function");return false;
  }
  p->linked=linkedStore.data();p->linked_count=linkedStore.size();
  p->private_linked=privateStore.data();p->private_linked_count=privateStore.size();
@@ -1887,7 +1888,7 @@ static bool computeDescriptor(MTLComputePipelineDescriptor *d,NmbComputePipeline
 
 static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &archives,NSError **error) {
  for(id archive in list) {
-  if(![archive isKindOfClass:[NBBinaryArchive class]]){if(error)*error=nbError(@"foreign binary archive");return false;}
+  if(![archive isKindOfClass:[NBBinaryArchive class]]){NBLOG(@"native-metal: foreign binary archive: %@",NSStringFromClass([archive class]));if(error)*error=nbError(@"foreign binary archive");return false;}
   archives.push_back([(NBBinaryArchive *)archive handle]);
  }
  return true;
@@ -1899,6 +1900,25 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
 - (NSString *)name {return gName;}
 - (uint64_t)registryID {return gRegistryID;}
 - (NSUInteger)maxBufferLength {return nmb_device_max_buffer_length(gDevice);}
+// Capacity answers MPS and friends may ask and that no class answered before (metal.api, glmetal8):
+// an unanswered selector raises, a zero from the base class can divide/index by nothing. These are
+// the honest shared-memory answers; alignments are conservative (over-aligning is safe, the runtime
+// binds buffers at any offset), and sparse textures are not offered.
+- (uint64_t)recommendedMaxWorkingSetSize {return [NSProcessInfo processInfo].physicalMemory;}
+- (uint64_t)currentAllocatedSize {return 0;}
+- (MTLSizeAndAlign)heapBufferSizeAndAlignWithLength:(NSUInteger)length options:(MTLResourceOptions)options {
+ (void)options;const NSUInteger align=256;return MTLSizeAndAlign{(length+align-1)&~(align-1),align};
+}
+- (MTLSizeAndAlign)heapTextureSizeAndAlignWithDescriptor:(MTLTextureDescriptor *)d {
+ const NSUInteger align=256;
+ NSUInteger bytes=d.width*d.height*d.depth*16;   // an upper bound per texel; placement only needs room
+ if(d.mipmapLevelCount>1)bytes=bytes*4/3;
+ return MTLSizeAndAlign{(bytes+align-1)&~(align-1),align};
+}
+- (NSUInteger)minimumTextureBufferAlignmentForPixelFormat:(MTLPixelFormat)format {(void)format;return 256;}
+- (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)type pixelFormat:(MTLPixelFormat)format sampleCount:(NSUInteger)count {
+ (void)type;(void)format;(void)count;return MTLSizeMake(0,0,0);
+}
 - (BOOL)hasUnifiedMemory {return YES;}
 // Core Image's CIMetalDeviceGetLimits reads both (Apple's GPU devices answer them; _MTLDevice does not): without them every CIContext
 // creation threw and iconservicesagent aborted while rasterizing symbol glyphs. The GPU has no memory of its own; it shares the system's.
@@ -2043,6 +2063,37 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
  return [(id<MTLDevice>)self newLibraryWithURL:url error:error];
 }
 - (id<MTLLibrary>)newDefaultLibrary {return [(id<MTLDevice>)self newDefaultLibraryWithBundle:[NSBundle mainBundle] error:nil];}
+// Function stitching is not composed here yet: the bridge has no entry for a stitched library and
+// metal2vulkan links an already-stitched function but does not compose the graph. Refuse with our
+// own error and log the graph Core Image (or SceneKit) actually asks for, instead of letting the
+// inherited _MTLDevice implementation validate our functions and fail opaquely (glmetal8:
+// "descriptor.functions[0] does not conform to MTLFunction", ci_filters_stitchable never loaded).
+// The log is the Gate 2 evidence for the stitcher design: functions, graphs, nodes, options.
+- (id<MTLLibrary>)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error {
+ NSMutableString *text=[NSMutableString stringWithFormat:@"native-metal: stitched library refused: %lu functions, %lu graphs, options %lu, %lu binary archives",
+     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,(unsigned long)d.options,(unsigned long)d.binaryArchives.count];
+ for(id<MTLFunction> f in d.functions)
+  [text appendFormat:@" | fn %@ %@ type %lu",NSStringFromClass([(id)f class]),f.name?:@"?",(unsigned long)f.functionType];
+ for(MTLFunctionStitchingGraph *g in d.functionGraphs) {
+  [text appendFormat:@" | graph %@ nodes %lu output %@ attrs %lu",g.functionName?:@"?",(unsigned long)g.nodes.count,
+      NSStringFromClass([(id)g.outputNode class]),(unsigned long)g.attributes.count];
+  for(id<MTLFunctionStitchingNode> node in g.nodes) {
+   if([node isKindOfClass:[MTLFunctionStitchingFunctionNode class]]) {
+    MTLFunctionStitchingFunctionNode *fn=(MTLFunctionStitchingFunctionNode *)node;
+    [text appendFormat:@" | node %@ args %lu deps %lu",fn.name?:@"?",(unsigned long)fn.arguments.count,(unsigned long)fn.controlDependencies.count];
+   } else if([node isKindOfClass:[MTLFunctionStitchingInputNode class]]) {
+    [text appendFormat:@" | input %lu",(unsigned long)[(MTLFunctionStitchingInputNode *)node argumentIndex]];
+   } else [text appendFormat:@" | node %@",NSStringFromClass([(id)node class])];
+  }
+ }
+ NBLOG(@"%@",text);
+ if(error)*error=nbError(@"stitched libraries are not composed on this device yet");
+ return nil;
+}
+- (void)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d completionHandler:(void (^)(id<MTLLibrary>,NSError *))handler {
+ NSError *error=nil;id<MTLLibrary> library=[(id<MTLDevice>)self newLibraryWithStitchedDescriptor:d error:&error];
+ if(handler)handler(library,error);
+}
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)function error:(NSError **)error {
  return [(id<MTLDevice>)self newComputePipelineStateWithFunction:function options:MTLPipelineOptionNone reflection:nil error:error];
 }
@@ -2173,8 +2224,8 @@ static uint64_t askAnswer(SEL cmd,NSUInteger arg) {
   if(answers!=kept.end()){auto answer=answers->second.find(arg);if(answer!=answers->second.end())return answer->second;}}
  uint64_t value=0;
  if(!nmb_device_answer(gDevice,sel_getName(cmd),arg,&value)){NBLOG(@"native-metal: %s(%lu): %@",sel_getName(cmd),(unsigned long)arg,lastError());value=0;}
- std::lock_guard<std::mutex> hold(lock);
- kept[cmd][arg]=value;
+ {std::lock_guard<std::mutex> hold(lock);kept[cmd][arg]=value;}
+ NBLOG(@"native-metal: device answer %s(%lu) = %llu",sel_getName(cmd),(unsigned long)arg,(unsigned long long)value);
  return value;
 }
 static NSUInteger countArgAnswer(id,SEL cmd,NSUInteger arg) {return (NSUInteger)askAnswer(cmd,arg);}
