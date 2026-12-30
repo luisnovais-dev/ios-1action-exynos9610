@@ -286,6 +286,8 @@ wifi_publish(NSString *service)
 	{
 		NSDictionary *iface = @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"IEEE80211",
 			@"UserDefinedName": @"Wi-Fi" };
+		NSDictionary *setup_iface = @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
+			@"UserDefinedName": @"Wi-Fi" };
 		NSDictionary *ipv4 = @{ @"Addresses": @[ @(addr) ], @"SubnetMasks": @[ mask[0] ? @(mask) : @"255.255.255.0" ],
 			@"Router": @(router), @"InterfaceName": @"en0", @"ConfigMethod": @"DHCP" };
 		NSDictionary *dns = @{ @"ServerAddresses": @[ @(router) ] };
@@ -310,7 +312,7 @@ wifi_publish(NSString *service)
 		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)dns_key, (__bridge CFDictionaryRef)dns) && ok;
 		ok = SCDynamicStoreSetValue(store, CFSTR("State:/Network/Interface/en0/IPv4"), (__bridge CFDictionaryRef)ipv4) && ok;
 		ok = SCDynamicStoreSetValue(store, CFSTR("State:/Network/Global/IPv4"), (__bridge CFDictionaryRef)global) && ok;
-		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_key, (__bridge CFDictionaryRef)iface) && ok;
+		ok = SCDynamicStoreSetValue(store, (__bridge CFStringRef)setup_key, (__bridge CFDictionaryRef)setup_iface) && ok;
 		/*
 		 * Settings' Wi-Fi detail reads the service from the Setup store: its Interface alone left IP/mask/router blank and
 		 * Configure Proxy "Manual". Publish the same pieces a real service has (no Proxies key: proxy off), and make it the
@@ -523,15 +525,15 @@ wifi_service(void)
 			bool changed = false;
 
 			/*
-			 * The dynamic service configd makes for the 16.5 AirPort object is Type IEEE80211, not Ethernet. Our first
-			 * template (from scion-kernel, written for another OS) had Ethernet; configd then made its own service,
-			 * while Settings showed ours (Setup) with no state: blank IP and a Proxies dictionary read as "Manual".
+			 * Real SystemConfiguration keeps the AirPort interface as Type Ethernet in the Setup preferences (macOS's own
+			 * service and scion-kernel's script do); the dynamic State interface reports IEEE80211. Put an old service of
+			 * ours back to Ethernet in Setup.
 			 */
 			if ([iface isKindOfClass:NSDictionary.class] && [iface[@"Hardware"] isEqual:@"AirPort"] &&
-			    [iface[@"Type"] isEqual:@"Ethernet"]) {
+			    [iface[@"Type"] isEqual:@"IEEE80211"]) {
 				NSMutableDictionary *m = [iface mutableCopy];
 
-				m[@"Type"] = @"IEEE80211";
+				m[@"Type"] = @"Ethernet";
 				fixed[@"Interface"] = m;
 				changed = true;
 			}
@@ -549,10 +551,10 @@ wifi_service(void)
 			services[sid] = fixed;
 			root[@"NetworkServices"] = services;
 			updated = true;
-			printf("net_test: wifi-service: updated our en0 service (Type IEEE80211, proxy off)\n");
+			printf("net_test: wifi-service: updated our en0 service (Type Ethernet, proxy off)\n");
 		} else {
 			services[sid] = @{ @"DNS": @{}, @"IPv4": @{ @"ConfigMethod": @"DHCP" }, @"IPv6": @{ @"ConfigMethod": @"Automatic" },
-			    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"IEEE80211",
+			    @"Interface": @{ @"DeviceName": @"en0", @"Hardware": @"AirPort", @"Type": @"Ethernet",
 				@"UserDefinedName": @"Wi-Fi" },
 			    @"UserDefinedName": @"Wi-Fi" };
 			root[@"NetworkServices"] = services;
