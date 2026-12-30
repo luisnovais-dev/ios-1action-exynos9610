@@ -107,7 +107,7 @@ static uint16_t fmt_ch_seq[2];          /* [0] FMT0, [1] FMT1 */
 static volatile uint32_t irq_pending;
 static volatile uint64_t irq_count;
 static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
-static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown, raw_cplog_printed;
+static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown, raw_cplog_printed, raw_dbt_shown;
 static uint32_t raw_pdp_frames, raw_pdp_bytes, raw_tx_frames;
 static uint16_t raw_frame_seq;
 static uint8_t raw_ch_seq[16];
@@ -417,11 +417,11 @@ hakios_troika_data_transmit(const uint8_t *packet, size_t length)
 static bool
 raw_ch_send(uint8_t ch, const uint8_t *payload, uint32_t plen)
 {
-	uint8_t frame[12 + 512];
+	uint8_t frame[12 + 1600];
 	uint32_t flen, wire, head, tail, space;
 	int waited = 0;
 
-	if (payload == NULL || plen == 0 || plen > 500)
+	if (payload == NULL || plen == 0 || plen > 1500)
 		return false;
 	flen = 12 + plen;
 	wire = (flen + 7) & ~7u;
@@ -477,8 +477,10 @@ sdm_start(void)
 	static const struct { uint8_t group, command; uint8_t payload[6]; uint8_t plen; } cmds[] = {
 		{ 0x00, 0x00, { 0x41, 0x41, 0x41, 0x41 }, 4 },          /* CONTROL_START, magic 0x41414141 */
 		{ 0x00, 0x06, { 0x05 }, 1 },                            /* CHANGE_UPDATE_PERIOD_REQUEST */
-		{ 0x00, 0x10, { 0xff }, 1 },                            /* COMMON_ITEM_SELECT_REQUEST */
-		{ 0x00, 0x20, { 0xff }, 1 },                            /* LTE_ITEM_SELECT_REQUEST */
+		/* Common: BASIC 0x00 + SIGNALING 0x03; LTE: NAS/EMM 0x5A, RRC OTA 0x52, NAS SIM 0x58, NAS status 0x59,
+		 * chosen explicitly (0xff selected the whole trace set and drowned the log in PHY records). */
+		{ 0x00, 0x10, { 4, 0x00, 1, 0x03, 1 }, 5 },             /* COMMON_ITEM_SELECT_REQUEST: BASIC, SIGNALING */
+		{ 0x00, 0x20, { 4, 0x5a, 1, 0x52, 1 }, 5 },             /* LTE_ITEM_SELECT_REQUEST: NAS_EMM, RRC_OTA */
 		{ 0x00, 0x30, { 0xff }, 1 },                            /* EDGE_ITEM_SELECT_REQUEST */
 		{ 0x00, 0x40, { 0xff }, 1 },                            /* HSPA_ITEM_SELECT_REQUEST */
 		{ 0x00, 0x44, { 0xff }, 1 },                            /* CDMA_ITEM_SELECT_REQUEST */
@@ -487,6 +489,9 @@ sdm_start(void)
 		{ 0x00, 0x32, { 0xff }, 1 },                            /* EDGE_ITEM_REFRESH_REQUEST */
 		{ 0x00, 0x42, { 0xff }, 1 },                            /* HSPA_ITEM_REFRESH_REQUEST */
 		{ 0x00, 0x46, { 0xff }, 1 },                            /* CDMA_ITEM_REFRESH_REQUEST */
+		{ 0x00, 0x56, { 0x00 }, 0 },                            /* TRACE_TABLE_GET_REQUEST (no payload) */
+		{ 0x00, 0x50, { 0x01 }, 1 },                            /* TRACE_START_REQUEST (01) */
+		{ 0x00, 0x50, { 0x02 }, 1 },                            /* TRACE_START_REQUEST (02) */
 	};
 
 	for (unsigned k = 0; k < sizeof(cmds) / sizeof(cmds[0]); k++) {
@@ -512,6 +517,30 @@ sdm_start(void)
 		IOSleep(20);
 	}
 	sit_say("modem: SDM start sequence sent on RAW channel 0x51 (%u commands)\n", (unsigned)(sizeof(cmds) / sizeof(cmds[0])));
+
+	/* TRACE_ITEM_SELECT_REQUEST (group 0, cmd 0x58): the response to the table get lists 333 trace groups
+	 * with their masks; the defaults (0xcff) leave TraceModule/TraceFunction (bits 4,5) and DumpAlert/DumpWarning
+	 * (bits 6,7) off — the DBT trace entries.  Turn every bit on for every group: the payload is the count (u32)
+	 * followed by one u32 mask per group, as in the response layout (the leading u8 is the response's "unk"). */
+	{
+		static uint8_t pkt[15 + 8 + 333 * 4];
+		uint32_t num = 333, plen = 1 + 4 + num * 4;
+		uint16_t len2 = (uint16_t)(3 + 5 + plen + 2);
+
+		memset(pkt, 0, sizeof(pkt));
+		pkt[0] = 0x7f;
+		put16(pkt + 1, (uint16_t)(len2 + 3));
+		put16(pkt + 4, len2);
+		pkt[8] = 0xa0;
+		pkt[9] = 0x00;
+		pkt[10] = 0x58;
+		put32(pkt + 15, num);   /* variant: no leading unk byte */
+		for (uint32_t i = 0; i < num; i++)
+			put32(pkt + 19 + i * 4, 0xffffu);
+		pkt[19 + num * 4] = 0x7e;
+		raw_ch_send(0x51, pkt, 20 + num * 4);
+		sit_say("modem: SDM TRACE_ITEM_SELECT sent (%u groups, masks 0xffff, no unk)\n", num);
+	}
 }
 
 /* Handle an RCM message received on FMT. plen is the EXYNOS payload length (= the RCM message length). */
@@ -708,12 +737,22 @@ raw_pump_rx(void)
 		if (ch == 0x51) {
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
-			if (troika_sdm && raw_cplog_shown < 12) {
+			if (troika_sdm && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10 &&
+			    raw_dbt_shown < 400) {
+				/* A DBT trace record (group 5 = TRACE_DATA, 0x10): after the 15 byte SDM header come
+				 * trace_item_id/level and DBT entries whose dbt_addr points into the CP's MAIN image
+				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame. */
+				raw_dbt_shown++;
+				sit_say("modem: DBT frame %u payload %u\n", raw_frames, plen);
+				hexdump("dbt", sample, take);
+			} else if (troika_sdm) {
+				/* Non-DBT SDM frames are binary trace; skip. */
+			} else if (raw_cplog_shown < 120) {
 				raw_cplog_shown++;
 				sit_say("modem: RAW CPLOG frame %u cfg %#x ch_seq %u payload %u\n", raw_frames, get16(hdr + 4),
 				    ch_seq, plen);
 				if (take != 0) {
-					hexdump("cplog", sample, take > 256 ? 256 : take);
+					hexdump("cplog", sample, take > 400 ? 400 : take);
 					for (uint32_t i = 0; i < take; ) {
 						uint32_t start, run;
 						char text[301];
@@ -734,7 +773,7 @@ raw_pump_rx(void)
 					}
 				}
 			} else if (take != 0) {
-				for (uint32_t i = 0; i < take && raw_cplog_printed < 2000; ) {
+				for (uint32_t i = 0; i < take && raw_cplog_printed < 2500; ) {
 					uint32_t start, run;
 					char text[301];
 
@@ -749,7 +788,7 @@ raw_pump_rx(void)
 
 						memcpy(text, sample + start, show);
 						text[show] = 0;
-						if (cplog_key(text)) {
+						if (troika_sdm || cplog_key(text)) {
 							raw_cplog_printed++;
 							sit_say("modem: cplog[%u] %s\n", raw_frames, text);
 						}

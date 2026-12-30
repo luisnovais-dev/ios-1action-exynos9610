@@ -79,6 +79,7 @@ autounlock	u
 avf_exit	k
 aw8695	k
 backlight	k
+baseband	l
 battery	kl
 battery_shared_pa	k
 battery_stop	k
@@ -495,6 +496,7 @@ systrace	k
 systrace_name	k
 tcam	k
 tcam_mask	k
+tel_sim	u
 tfa9872	k
 thermal	k
 thermal_log	k

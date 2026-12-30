@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **656 arguments**: 578 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **658 arguments**: 578 read by the kernel, 21 by the loader, 74 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -565,10 +565,11 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `ustacks_threads` | K | `user_exception_trace.c` | `CONFIG_USTACKS_THREADS` |  |
 | `ustacks_tname` | K | `user_exception_trace.c` | `CONFIG_USTACKS_TNAME` |  |
 
-## Loader (11)
+## Loader (12)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
+| `baseband` | L | `loader.c` | `CONFIG_BASEBAND` |  |
 | `cpumask` | L | `loader.c` | `CONFIG_CPUMASK` |  |
 | `cpus` | L | `loader.c` | `CONFIG_CPUS` |  |
 | `gamut` | L | `loader.c` | `CONFIG_GAMUT` |  |
@@ -581,7 +582,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (168)
+## User space (169)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -718,6 +719,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `system_apfs` | U | `init.c` | `CONFIG_SYSTEM_APFS` |  |
 | `tcam` | K | `hakios.troika_cam.c` | `CONFIG_TCAM` |  |
 | `tcam_mask` | K | `hakios.troika_cam.c` | `CONFIG_TCAM_MASK` |  |
+| `tel_sim` | U | `telephonyd.m` | `CONFIG_TEL_SIM` |  |
 | `tfa9872` | K | `hakios.tfa9872.c` | `CONFIG_TFA9872` |  |
 | `tmu9610` | K | `hakios.a50_tmu.c` | `CONFIG_TMU9610` |  |
 | `touch_fault` | U | `inject.c` | `CONFIG_TOUCH_FAULT` |  |

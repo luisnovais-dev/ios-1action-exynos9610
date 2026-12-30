@@ -78,6 +78,7 @@ AUTOUNLOCK	arg	autounlock	User space	u	inject_sb.c
 AVF_EXIT	arg	avf_exit	User space	k	1001-avf-psci-system-off.patch	
 AW8695	arg	aw8695	User space	k	hakios.aw8695.c	
 BACKLIGHT	arg	backlight	GPU and display	k	hakios.backlight.cpp	
+BASEBAND	arg	baseband	Loader	l	loader.c	the /baseband node (run_kernel), so Darwin takes this for a phone with a modem
 BATTERY	arg	battery	Audio and battery	kl	hakios.adsp.c,hakios.battery.c,hakios.scfb_battery.c,loader.c	
 BATTMGR	arg	battmgr	Audio and battery	k	hakios.adsp.c	every property once, for the log (which number is which on this phone's firmware)
 BRCMFMAC	arg	brcmfmac	Wi-Fi	k	hakios.bcm4361_bt.c,hakios.brcmfmac.c,lx_brcmf.c	brcmfmac's probe: its PCI device table, BAR0 and BAR1 mapped, bus mastering on, the chip's ID
@@ -471,6 +472,7 @@ SYSTRACE	arg	systrace	CPU, memory and boot	k	(patch),user_exception_trace.c
 SYSTRACE_NAME	arg	systrace_name	CPU, memory and boot	k	(patch)	
 TCAM	arg	tcam	User space	k	hakios.troika_cam.c	read only: the pins of the four sensors and the clocks' registers
 TCAM_MASK	arg	tcam_mask	User space	k	hakios.troika_cam.c	
+TEL_SIM	arg	tel_sim	User space	u	telephonyd.m	
 TFA9872	arg	tfa9872	User space	k	hakios.tfa9872.c	
 THERMAL_LOG	arg	thermal_log	Chip, thermal and PMIC	k	hakios.thermal.c	a summary line this often (0: only on a rise; 60)
 THERMAL_TM0	arg	thermal_tm0	Chip, thermal and PMIC	k	hakios.thermal.c	
