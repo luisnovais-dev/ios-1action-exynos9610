@@ -67,6 +67,23 @@ static const struct service *opened;
 static io_connect_t connection;
 static int connection_fd = -1;
 
+/*
+ * The kernel answers a compatible mapping of the same buffer with the mapping it
+ * already made, and with the same address. PanVk can map a buffer twice without
+ * unmapping it in between (the index buffer at bind, and vkMapMemory), and each
+ * owner unmaps it for itself. Keep the claims here and give the address back to
+ * IOKit only when the last owner lets go.
+ */
+struct drm_mapping {
+	void *address;
+	uint32_t handle;
+	size_t length;
+	unsigned references;
+	struct drm_mapping *next;
+};
+static struct drm_mapping *drm_mappings;
+static pthread_mutex_t drm_mapping_lock = PTHREAD_MUTEX_INITIALIZER;
+
 int
 drmOpenWithType(const char *name, const char *busid, int type)
 {
@@ -267,6 +284,7 @@ hakios_drm_map(int fd, uint32_t handle, uint64_t size)
 {
 	mach_vm_address_t address = 0;
 	mach_vm_size_t mapped = 0;
+	struct drm_mapping *mapping;
 
 	(void)fd;
 	(void)size;
@@ -275,17 +293,100 @@ hakios_drm_map(int fd, uint32_t handle, uint64_t size)
 	 * processor's between the program and the memory the GPU sees. So do the kernel's drivers
 	 * here: the memory is made that way, and this mapping is as the memory is.
 	 */
+	pthread_mutex_lock(&drm_mapping_lock);
 	if (IOConnectMapMemory64(connection, handle, mach_task_self(), &address, &mapped, kIOMapAnywhere) != 0) {
+		pthread_mutex_unlock(&drm_mapping_lock);
 		return (void *)-1;              /* mmap()'s MAP_FAILED */
 	}
+	for (mapping = drm_mappings; mapping != NULL; mapping = mapping->next) {
+		if (mapping->address == (void *)(uintptr_t)address && mapping->handle == handle) {
+			mapping->references++;
+			pthread_mutex_unlock(&drm_mapping_lock);
+			return (void *)(uintptr_t)address;
+		}
+	}
+	mapping = malloc(sizeof(*mapping));
+	if (mapping == NULL) {
+		IOConnectUnmapMemory64(connection, handle, mach_task_self(), address);
+		pthread_mutex_unlock(&drm_mapping_lock);
+		errno = ENOMEM;
+		return (void *)-1;
+	}
+	mapping->address = (void *)(uintptr_t)address;
+	mapping->handle = handle;
+	mapping->length = (size_t)mapped;
+	mapping->references = 1;
+	mapping->next = drm_mappings;
+	drm_mappings = mapping;
+	pthread_mutex_unlock(&drm_mapping_lock);
 	return (void *)(uintptr_t)address;
 }
 
 void
 hakios_drm_unmap(int fd, uint32_t handle, void *address)
 {
+	struct drm_mapping **link, *mapping;
+	void *base = address;
+
 	(void)fd;
-	IOConnectUnmapMemory64(connection, handle, mach_task_self(), (mach_vm_address_t)(uintptr_t)address);
+	pthread_mutex_lock(&drm_mapping_lock);
+	link = &drm_mappings;
+	while (*link != NULL && ((*link)->handle != handle ||
+	    (uintptr_t)address < (uintptr_t)(*link)->address ||
+	    (uintptr_t)address >= (uintptr_t)(*link)->address + (*link)->length))
+		link = &(*link)->next;
+	mapping = *link;
+	if (mapping != NULL && mapping->references > 1) {
+		mapping->references--;
+		pthread_mutex_unlock(&drm_mapping_lock);
+		return;
+	}
+	if (mapping != NULL) {
+		base = mapping->address;
+		*link = mapping->next;
+		free(mapping);
+	}
+	IOConnectUnmapMemory64(connection, handle, mach_task_self(), (mach_vm_address_t)(uintptr_t)base);
+	pthread_mutex_unlock(&drm_mapping_lock);
+}
+
+/*
+ * PanVk lets a buffer go through os_munmap(), not through hakios_drm_unmap().
+ * 1: the address was one of ours and the claim was released (or still has other
+ * owners); 0: not ours, use the ordinary munmap; -1: IOKit failed.
+ */
+int
+hakios_drm_unmap_address(void *address, size_t length)
+{
+	struct drm_mapping **link, *mapping;
+	kern_return_t result;
+
+	(void)length;
+	pthread_mutex_lock(&drm_mapping_lock);
+	link = &drm_mappings;
+	while (*link != NULL && ((uintptr_t)address < (uintptr_t)(*link)->address ||
+	    (uintptr_t)address >= (uintptr_t)(*link)->address + (*link)->length))
+		link = &(*link)->next;
+	mapping = *link;
+	if (mapping == NULL) {
+		pthread_mutex_unlock(&drm_mapping_lock);
+		return 0;
+	}
+	if (mapping->references > 1) {
+		mapping->references--;
+		pthread_mutex_unlock(&drm_mapping_lock);
+		return 1;
+	}
+	*link = mapping->next;
+	result = IOConnectUnmapMemory64(connection, mapping->handle, mach_task_self(),
+	    (mach_vm_address_t)(uintptr_t)mapping->address);
+	free(mapping);
+	pthread_mutex_unlock(&drm_mapping_lock);
+	if (result != 0) {
+		errno = EIO;
+		return -1;
+	}
+	return 1;
 }
 
 int

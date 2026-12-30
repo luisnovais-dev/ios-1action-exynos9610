@@ -15,6 +15,8 @@ Original copyright and license notices remain with the source. No single license
 | Broadcom Wi-Fi | Linux `brcmfmac`/`brcmutil`, Scion's `wifi/lx/brcmfmac` layer and device-supplied firmware | Driver ISC/MIT as documented in `core/NOTICE`; device firmware remains vendor material |
 | Metal frontend — WIP | [UniXNU/AdrenoMetal](https://github.com/UniXNU/AdrenoMetal), `ce5e19e33e05e1873d38d818e23cabfe0ac708c3` | MIT frontend/bridge; its original notices are retained |
 | Metal → Vulkan — WIP | [steelbrain/metal2vulkan](https://github.com/steelbrain/metal2vulkan), base `720ef1ce9ae2a2068999a8675717418b9416283e`, local development `af869a3c011e1e64cf7d95366ba13ab6b9dcdc5e` | GPL-2.0-or-later OR LGPL-3.0-or-later; source patch and pins in `metal-wip/` |
+| Metal — WIP (local) | `metal-wip/` (commit `3a5b49c` in this fork, danstronics) | `metal2vulkan-wip.patch`, native transport/sync and frontend used in the Metal tests; see `metal-wip/README.md` and `metal-wip/licenses/` |
+| System Check 1.11 (test reference) | [xiongnemo/ios-system-check](https://github.com/xiongnemo/ios-system-check), 1.11 | MIT; the test app used on the phone (not redistributed here); `metal.m` and `README.md` were read offline for diagnosis, no code copied |
 | Native Vulkan — WIP | Mesa commit `4e32ef686bb57be709fa176e62b2e72a884fe886` | Native OS/DRM adaptation is outside the upstream Panfrost directories |
 | Apple userspace | iPhone X iOS 16.5, build 20F66, user-provided restore archive | Not distributed here; not covered by the open-source kernel license |
 
