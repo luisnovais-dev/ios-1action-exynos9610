@@ -16,4 +16,4 @@ xcrun clang++ -std=c++20 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-dec
 	"$root/userland/src/inject_anisette_crypto.cpp" "$here/gsa-probe-adi.cpp" \
 	-framework Security -lcurl -o "$dir/gsa-probe-adi"
 GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_STATE="$state" \
-	python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}"
+	python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}" "${3:-}"
