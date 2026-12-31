@@ -26,6 +26,13 @@
  * troika_modem_nodual=1  skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch).
  * troika_modem_noattach=1  skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch).
  * troika_modem_autosel=1  sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch).
+ * troika_modem_plmn_rat=<n>  RAT (u32) of the manual PLMN selection 0x0705; default 0, the current behaviour.
+ *                  RAT 4 is the form the cp3s/cp3t probes had accepted with cause 0 (docs/troika/MODEM.md).
+ * troika_modem_plmn_late=<poll>  send the manual selection (troika_modem_plmn) only at this poll instead of
+ *                  after the first one, and only when camped outside the target PLMN; 0/absent keeps the
+ *                  current timing (test switch).
+ * troika_modem_netlist=<rat>  ask GET_AVAILABLE_NETWORKS (0x0706) once at poll 3 with this u32 RAT, logging
+ *                  cause, length and the shape of the answer only; absent means never asked (test switch).
  * troika_modem_dbt=0  how DBT trace frames are captured (default): into a memory buffer while sit_start()
  *                  runs, nothing printed then, and dumped to the console only after sit_start() returns, at a
  *                  bounded rate, so the dump cannot flood the serial or stall the sequence. 1 counts frames
@@ -159,6 +166,9 @@ static int troika_reon;         /* troika_modem_reon: max SET_RADIO_POWER ON rep
 static bool troika_nodual;      /* troika_modem_nodual=1: skip SET_DUAL_NTW_AND_PS_TYPE (ablation) */
 static bool troika_noattach;    /* troika_modem_noattach=1: skip SET_INITIAL_ATTACH_APN (ablation) */
 static bool troika_autosel;     /* troika_modem_autosel=1: SET_NTW_MODE_AUTO once after radio ON */
+static int troika_plmn_rat;     /* troika_modem_plmn_rat: RAT u32 of SET_NTW_MODE_MANUAL; 0 = current behaviour */
+static int troika_plmn_late;    /* troika_modem_plmn_late: poll of the late manual selection; 0 = after poll 1 */
+static int troika_netlist = -1; /* troika_modem_netlist: RAT u32 of GET_AVAILABLE_NETWORKS; -1 = never ask */
 static bool uicc2_sent;
 static int reon_done;
 static uint32_t sit_radio_initial_state = 0xffffffffu;
@@ -1899,31 +1909,110 @@ sit_start(void)
 	sit_diag();
 }
 
-/* Manual PLMN selection, sent once the modem has camped (after the first poll): the CP answers GENERIC_FAILURE
- * while it is still searching, as seen in modem15-vivo. RAT 0 is what the RIL passes when no access network is named. */
+/* The manual-selection target, with the operator names the boot-arg accepts resolved to PLMN digits. */
+static const char *
+sit_manual_target(void)
+{
+	if (!strcmp(troika_plmn, "vivo")) return "72411";
+	if (!strcmp(troika_plmn, "tim")) return "72402";
+	if (!strcmp(troika_plmn, "claro")) return "72405";
+	return troika_plmn;
+}
+
+/* Manual PLMN selection, sent once the modem has camped (after the first poll, or at the late poll of
+ * troika_modem_plmn_late): the CP answers GENERIC_FAILURE while it is still searching, as seen in modem15-vivo,
+ * and with RAT 0 also after camping outside the home network (modem16-vivo). Layout proved in the probes and
+ * docs/troika/MODEM.md: u32 RAT, then the PLMN as five ASCII digits and '#'. RAT 4 is the form the cp3s/cp3t
+ * probes had accepted with cause 0, then already camped on the target; troika_modem_plmn_rat chooses it. */
 static void
 sit_manual(void)
 {
 	uint8_t manual[10];
 	uint32_t n = 0;
-	const char *plmn = troika_plmn;
+	const char *plmn = sit_manual_target();
 	uint16_t cause = 0;
 
 	if (plmn[0] == 0)
 		return;
-	if (!strcmp(plmn, "vivo")) plmn = "72411";
-	else if (!strcmp(plmn, "tim")) plmn = "72402";
-	else if (!strcmp(plmn, "claro")) plmn = "72405";
 	memset(manual, 0, sizeof(manual));
-	manual[0] = 0;
+	put32(manual, (uint32_t)troika_plmn_rat);
 	while (plmn[n] != 0 && plmn[n] != '#' && n < 5)
 		n++;
 	memcpy(manual + 4, plmn, n);
 	manual[4 + n] = '#';
 	if (sit_call(0x0705, manual, sizeof(manual), &cause, NULL, 0, NULL, 2000) == 0)
-		sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, RAT 0, after camp): cause %#x\n", plmn, cause);
+		sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, RAT %d, after camp): cause %#x\n", plmn,
+		    troika_plmn_rat, cause);
 	else
-		sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, after camp): no answer\n", plmn);
+		sit_say("modem: SET_NTW_MODE_MANUAL (%.5s, RAT %d, after camp): no answer\n", plmn,
+		    troika_plmn_rat);
+}
+
+/* The late manual selection (troika_modem_plmn_late): only when camped outside the target PLMN, which is the
+ * case the RAT 0 form failed in and the RAT 4 form was never tried in. Already on the target, or not camped
+ * at all, is logged and nothing is sent, so the log says which case the test actually hit. */
+static void
+sit_manual_late(void)
+{
+	const char *plmn = sit_manual_target();
+
+	variant_marker("plmn-late-begin");
+	if (plmn[0] == 0) {
+		sit_say("modem: late manual selection skipped: no troika_modem_plmn target\n");
+	} else if (sit_operator_raw[0] == 0) {
+		sit_say("modem: late manual selection skipped: not camped on any PLMN yet\n");
+	} else if (!strcmp(sit_operator_raw, plmn)) {
+		sit_say("modem: late manual selection skipped: already camped on target %.5s\n", plmn);
+	} else {
+		sit_say("modem: late manual selection: camped on %s, target %.5s, RAT %d\n",
+		    sit_operator_raw, plmn, troika_plmn_rat);
+		sit_manual();
+	}
+	variant_marker("plmn-late-done");
+}
+
+/* GET_AVAILABLE_NETWORKS (0x0706) with a u32 RAT, the layout the probes proved; the answer came back empty
+ * there, with and without payload. Only cause, length and the shape of the answer go to the log: printable
+ * and zero counts, the longest printable run and the distinct values, as with the RFS bodies. The layout of
+ * a non-empty answer is not proved, so nothing in it is decoded or printed. */
+static void
+sit_netlist(void)
+{
+	uint8_t req[4];
+	uint8_t d[RCM_MAX_DATA];
+	uint32_t len = 0;
+	uint16_t cause = 0;
+
+	variant_marker("netlist-begin");
+	put32(req, (uint32_t)troika_netlist);
+	if (sit_call(0x0706, req, sizeof(req), &cause, d, sizeof(d), &len, 10000) != 0) {
+		sit_say("modem: GET_AVAILABLE_NETWORKS (RAT %d): no answer\n", troika_netlist);
+		variant_marker("netlist-done");
+		return;
+	}
+	{
+		uint32_t printable = 0, zeros = 0, run = 0, longest = 0, distinct = 0;
+		bool seen[256] = { false };
+
+		for (uint32_t k = 0; k < len; k++) {
+			if (d[k] >= 0x20 && d[k] < 0x7f) {
+				printable++;
+				if (++run > longest)
+					longest = run;
+			} else {
+				run = 0;
+			}
+			if (d[k] == 0)
+				zeros++;
+			if (!seen[d[k]]) {
+				seen[d[k]] = true;
+				distinct++;
+			}
+		}
+		sit_say("modem: GET_AVAILABLE_NETWORKS (RAT %d): cause %#x len %u printable %u longest-run %u "
+		    "zeros %u distinct %u\n", troika_netlist, cause, len, printable, longest, zeros, distinct);
+	}
+	variant_marker("netlist-done");
 }
 
 /* Read back what the CP thinks its network configuration is, so a wrong or rejected setting shows in the log. */
@@ -2130,9 +2219,16 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 			sit_poll();
 			polls++;
 			if (polls == 1) {
-				sit_manual();
+				if (troika_plmn_late == 0)
+					sit_manual();
 				sit_diag();
 			}
+			/* PLMN variants (docs/troika/MODEM.md): the network list once at poll 3, before the late
+			 * manual selection, so the log holds what the CP saw before being told where to go. */
+			if (troika_netlist >= 0 && polls == 3)
+				sit_netlist();
+			if (troika_plmn_late > 0 && polls == (uint32_t)troika_plmn_late)
+				sit_manual_late();
 			/* Android comparison variant, after the s21-modem bring-up: the first radio ON after boot is
 			 * sometimes ignored there, so it repeats every 15 s until a PLMN appears. Here the polls run
 			 * every ~5 s, so every third poll is ~15 s; troika_modem_reon caps the repeats and each one
@@ -2231,6 +2327,12 @@ hakios_troika_modem_init(void)
 				troika_noattach = t != 0;
 			if (PE_parse_boot_argn("troika_modem_autosel", &t, sizeof(t)))
 				troika_autosel = t != 0;
+			if (PE_parse_boot_argn("troika_modem_plmn_rat", &t, sizeof(t)))
+				troika_plmn_rat = t > 53 ? 53 : (int)t;
+			if (PE_parse_boot_argn("troika_modem_plmn_late", &t, sizeof(t)))
+				troika_plmn_late = t > 60 ? 60 : (int)t;
+			if (PE_parse_boot_argn("troika_modem_netlist", &t, sizeof(t)))
+				troika_netlist = t > 53 ? 53 : (int)t;
 		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d, activation order %d)\n", level,

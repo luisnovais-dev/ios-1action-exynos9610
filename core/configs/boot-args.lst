@@ -537,11 +537,14 @@ troika_cpu_temp	k
 troika_modem	k
 troika_modem_autosel	k
 troika_modem_dbt	k
+troika_modem_netlist	k
 troika_modem_noattach	k
 troika_modem_nodual	k
 troika_modem_nooff	k
 troika_modem_order	k
 troika_modem_plmn	k
+troika_modem_plmn_late	k
+troika_modem_plmn_rat	k
 troika_modem_profile	k
 troika_modem_rat	k
 troika_modem_reon	k

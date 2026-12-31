@@ -509,11 +509,14 @@ TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c
 TROIKA_MODEM	arg	troika_modem	User space	k	hakios.troika_modem.c	the same, with every FMT RX frame logged (the bring-up view)
 TROIKA_MODEM_AUTOSEL	arg	troika_modem_autosel	User space	k	hakios.troika_modem.c	sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch)
 TROIKA_MODEM_DBT	arg	troika_modem_dbt	User space	k	hakios.troika_modem.c	how DBT trace frames are captured (default): into a memory buffer while sit_start() runs, nothing printed then, and dumped to the console only after
+TROIKA_MODEM_NETLIST	arg	troika_modem_netlist	User space	k	hakios.troika_modem.c	ask GET_AVAILABLE_NETWORKS (0x0706) once at poll 3 with this u32 RAT, logging cause, length and the shape of the answer only; absent means never
 TROIKA_MODEM_NOATTACH	arg	troika_modem_noattach	User space	k	hakios.troika_modem.c	skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch)
 TROIKA_MODEM_NODUAL	arg	troika_modem_nodual	User space	k	hakios.troika_modem.c	skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch)
 TROIKA_MODEM_NOOFF	arg	troika_modem_nooff	User space	k	hakios.troika_modem.c	skips the initial radio OFF cycle (test switch; ON only if not already on)
 TROIKA_MODEM_ORDER	arg	troika_modem_order	User space	k	hakios.troika_modem.c	chooses the activation order of sit_start() for the registration tests
 TROIKA_MODEM_PLMN	arg	troika_modem_plmn	User space	k	hakios.troika_modem.c	
+TROIKA_MODEM_PLMN_LATE	arg	troika_modem_plmn_late	User space	k	hakios.troika_modem.c	send the manual selection (troika_modem_plmn) only at this poll instead of after the first one, and only when camped outside the target PLMN;
+TROIKA_MODEM_PLMN_RAT	arg	troika_modem_plmn_rat	User space	k	hakios.troika_modem.c	RAT (u32) of the manual PLMN selection 0x0705; default 0, the current behaviour
 TROIKA_MODEM_PROFILE	arg	troika_modem_profile	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_RAT	arg	troika_modem_rat	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_REON	arg	troika_modem_reon	User space	k	hakios.troika_modem.c	repeats SET_RADIO_POWER ON every ~15 s while no PLMN has appeared, at most n times (test switch, after the s21-modem bring-up)
