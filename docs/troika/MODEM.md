@@ -1194,6 +1194,42 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
        e se esperar o evento muda o acampamento com ACTIVATE.
     7. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
        ativo no troika repetindo a linha de base, para tirar rede e HLR da equação, como evidência separada.
+  - **Sessão das ordens 4/2/3 no aparelho (2026-12-31, manhã): fila inteira sem mudança de sintoma, portão
+    continua aberto.** Seis boots pela RAM, um por vez, trava adquirida e liberada em cada um após retorno ao
+    fastboot no slot `b` conferido, hash igual nos dois lados antes de cada boot, nenhuma partição escrita e
+    nenhum Android. Ao fim, aparelho liberado em fastboot no slot `b` e sem trava da frente; no MacBook
+    ficaram só a imagem atual `modem66` e a anterior `modem64`, removidas as da própria frente `modem61`,
+    `63`, `67` e `68`, já superadas e com hash registrado abaixo, liberando cerca de 107 MiB. Logs
+    sanitizados em `docs/troika/logs/2026-12-31-modem{61o3u0,67o4u0,68o4u1,63o2u0,64o2u1,66o3u1}-console.log`,
+    com o dump DBT espaçado sobrevivendo à sanitização. O defeito achado no caminho: o parse de
+    `troika_modem_order` limitava o valor a 3, então a imagem preparada como ordem 4 `uicc=0` rodou ordem 3
+    no `modem61`; corrigido no commit `4974185`, kernel recompilado e linkado (SHA-256
+    `7f8bfca00c7ba7e9ce24fae3c8a54d1af03f20852bb6d612a0bb9cd33ea1fb8b`) e a ordem 4 refeita como `modem67`/
+    `modem68`. Com isso `modem62` e `modem65` não rodaram, porque repetiriam o `modem66` e o `modem61`.
+    - `modem61` ordem 3 `uicc=0` (imagem `9bcc749c…`): indicação `0x0210` vista aos 9,4 s, assinatura causa
+      0, `appState` 5 para 1, acampou CS 3/PS 0 RAT 3 em 72402 a −95 dBm, sem registro. Igual à linha de base.
+    - `modem67` ordem 4 `uicc=0` (imagem `14e9252b…`): antecipada recusada `0xb`, repetição no ponto usual
+      causa 0, `appState` 5 para 1, acampou CS 3/PS 0 RAT 3 em 72411 a −93 dBm, sem registro.
+    - `modem68` ordem 4 `uicc=1` (imagem `8e8d9a05…`): antecipada recusada `0xb`, repetição causa 0,
+      `appState` 5 mantido, CS 0/PS 0 RAT 0 em todos os polls, sem acampamento.
+    - `modem63` ordem 2 `uicc=0` (imagem `9ff039c6…`): assinatura segurada até depois do rádio ligado, causa
+      0 aos 57,7 s, acampou CS 3/PS 0 RAT 3 em 72411 a −91 dBm, sem registro; não há leitura de `appState`
+      depois da assinatura tardia neste desenho.
+    - `modem64` ordem 2 `uicc=1` (imagem `f33fa667…`): assinatura tardia causa 0, CS 0/PS 0 RAT 0, sem
+      acampamento.
+    - `modem66` ordem 3 `uicc=1` (imagem `4be2ae98…`): indicação vista aos 9,4 s, assinatura causa 0,
+      `appState` 5 mantido, CS 0/PS 0 RAT 0, sem acampamento.
+    - Nos seis testes o CP fez exatamente os mesmos três pedidos RFS no canal `0x29`, sem resposta: 36 bytes
+      em `before-radio-off` e 12 e 24 bytes em `radio-off-settle`, cabeçalhos iguais aos da sessão anterior.
+      Nenhum outro canal fora de CPLOG e PDP apareceu, e nenhum poll mostrou PS registrado.
+    - **Leitura:** a ordem de ativação não é o bloqueio. Com `uicc=0` toda ordem acampa CS 3/PS 0 sem
+      registrar e o `appState` cai para 1 quando lido depois da assinatura aceita; com `uicc=1` toda ordem
+      mantém READY e não acampa. A hipótese 2 fica refutada nas três ordens que faltavam e na variante de
+      repetição: nem assinar cedo com repetição, nem assinar depois do rádio, nem esperar o evento de SIM
+      pronto muda o sintoma. O que sobra de pé é a hipótese 3, os três pedidos RFS sem resposta idênticos em
+      toda configuração, e o isolamento de SIM do mantenedor. `NsStartupFullService` continua não lido,
+      porque o DBT segue sem nomes sem a imagem MAIN do CP; o dump espaçado desta sessão preserva os quadros
+      para quando houver fonte de layout. Portão da fase 1 não fechou: nenhum CS/PS registrado.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
