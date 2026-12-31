@@ -1045,3 +1045,159 @@ neste computador. A compilação da Fatia 4 no desktop aprovou nas duas cópias 
 cada, com SHA-256 `4f0adf5a350d71df91a55559d18ea9b5e200682c4c6a1a3196806d89cf66e155` e
 `ae9221b16b0d377a49a0e8b4a8f67b2a9b26dd15052c96c2b382b11d3d4cf800` e tamanhos 939.384 e 935.064
 bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.
+
+### Fatia 6 da rodada: imagem `glmetal11` pronta e fila da próxima sessão única
+
+A imagem nova foi gerada no desktop, pelo SSH já autorizado, em arquivo novo e sem sobrescrever
+a `glmetal10`, pela mesma receita comparável: peças da pasta do Gate 1 no desktop, ramdisk novo
+a partir da extração do `glmetal-root8.apfs`, plug-in compilado desta branch no commit da Fatia
+5, `mkimage.sh` com o boot de fábrica local, o kernel fix7, `-s 1800` e os argumentos da
+`glmetal8`, com o arquivo de argumentos locais fora do git, com permissão restrita e sem
+conteúdo reproduzido aqui, e o job que apaga os logs das duas abas mantido. O plug-in compilou
+nas duas cópias com 296 avisos cada e nenhum erro; a cópia `metal-wip`, que entra na imagem,
+tem 944.824 bytes e SHA-256
+`9c656a360f2798ed5de2c8fdcd6375f2cfdf642aed455bb917ef79eb3ad6c1cb`, e a cópia `core` tem
+940.504 bytes e SHA-256 `af11856020360658d4c9eb0d35b65386ea7f809f52e8b1752c5c870208234ae5`,
+os mesmos hashes da compilação da Fatia 5, porque o código não mudou desde lá. O manifesto de
+diferença do ramdisk contra o `glmetal-root8.apfs` nomeia exatamente três arquivos, o plug-in
+trocado de `c295110c01bd23f8a254ecb2e6008ce6b60317f4f52321c0c495a9a612f57568` para o hash
+acima, `bin/clean_checklogs` acrescentado com SHA-256
+`b7af0d99153f7e2ac105bcd23b5b00326f66cf7e5caf34df08745c5790a10884` e
+`LaunchDaemons/com.hakios.cleanchecklogs.plist` acrescentado com SHA-256
+`b54bb5c9b7583159b628f86d6deb4d4f7d1e58ba329b13bee9f13d8189950587`, a árvore passa de 502 para
+504 arquivos e a reextração do ramdisk remontado devolve manifesto idêntico. O ramdisk novo,
+`glmetal-root11.apfs`, tem 22.855.680 bytes e SHA-256
+`4324466e889e7c8afd7a785a7ab8a07f308fc4fff84cd296ecdff9b23578d236`, o kernel continua o fix7
+com SHA-256 `ccba01ada413f0abe8ed6d410da928bb4ea146bd1cbed6695ab0f9c45419374e`, e a imagem
+`xnu-troika-glmetal11.img` tem 51.824.640 bytes e SHA-256
+`f5a4a9c8546b55b4eb2def9e518ffc8013ffd48a148b1904460250503aebba5f`, com `restart_to=fastboot`
+confirmado na linha de boot-args da montagem e dentro da própria imagem. Ela fica guardada no
+desktop, na pasta nova desta rodada, fora do git, pronta para o `fastboot boot` pela RAM da
+sessão única quando o mantenedor disser que o aparelho está livre. Nada dela foi visto no
+aparelho: o que está provado é compilação, o manifesto de três arquivos, a reextração idêntica
+e a montagem.
+
+#### Fila da próxima sessão única, na ordem
+
+Um teste por vez, na ordem abaixo, parando na primeira falha de cada frente e registrando o
+hash da imagem e o log de cada passo. Só `fastboot boot` pela RAM, nunca flash, nunca escrever
+partição e nunca iniciar o Android. A imagem retorna ao fastboot sozinha pelo `-s 1800`, a
+captura serial começa antes do boot e só termina depois do retorno, e o journal
+`pipelines.log` continua não recuperável pela console USB, portanto as linhas de censo da
+captura serial são a cópia da sessão, como na `glmetal10`. Em cada passo, o objetivo, a
+evidência esperada e o critério de parar estão nomeados, e nenhuma frente nova começa com a
+anterior em falha sem registro.
+
+1. **Pré-voo de hash, slot e `restart_to`.** Objetivo: imagem certa, slot certo e retorno
+   garantido. Evidência: SHA-256 e tamanho da `glmetal11` conferidos contra os registrados
+   acima na máquina que vai dar o boot, com cópia em arquivo novo e hash idêntico dos dois
+   lados se ela sair do desktop; `fastboot getvar current-slot` igual a `b`;
+   `restart_to=fastboot` confirmado dentro da imagem que vai subir. Parar se qualquer hash
+   diferir, se o slot não for `b` ou se o `restart_to` não aparecer, sem dar boot.
+2. **Boot, logs apagados e temperatura inicial.** Objetivo: `metal=2` estável com o frontend
+   novo e as duas abas partindo de zero marcadores pelo job de boot, como provado na
+   `glmetal10`. Evidência: tela inicial desenhada, zero `hakios-guard`, zero
+   `MESA: error: mmap`, as linhas `clean_checklogs: removed` com a contagem, e a primeira
+   abertura da aba Metal anunciando a execução sem marcador. Parar na primeira queda em ciclo ou
+   panic que não seja o retorno programado, guardando o log inteiro.
+3. **CoreImage e SpriteKit, com `bitCodeOffset`, grafo capturado e pixels.** Objetivo: o
+   CoreImage e o SpriteKit funcionando com `libraryData` e `bitCodeOffset` respondidos e o
+   stitching de verdade, que é o segundo item do critério. Evidência: as linhas
+   `libraryData answered` e `bitCodeOffset answered` com função, deslocamento, tamanho e
+   chamador; o bloco inteiro do pedido de biblioteca costurada, com `stitched library asked`
+   abrindo, cada função, grafo, nó, argumento e dependência, e `stitched library composed` com
+   cada nome composto e a função de origem ou `stitched library refused` com o motivo exato e
+   o nó nomeado fechando; e os resultados de `coreimage.software`, `coreimage.default`,
+   `spritekit.texture`, `spritekit.view` e `metal.spritekit` com pixels conferidos contra o
+   caminho GL e o ritmo de updates. Parar a frente no primeiro crash novo, com o seletor e o
+   chamador da linha de censo nomeados; recusa nomeando o nó aninhado é a trava da ABI já
+   conhecida, fecha a frente como mecanismo pronto sem stitching pronto e não é contornada na
+   mesma sessão.
+4. **SceneKit desenhando, com identidade de pipeline.** Objetivo: pipeline válido desenhando,
+   que é o terceiro item do critério. Evidência: `metal.scenekit` com o meio magenta e
+   `scenekit.default` sem `nil` entregue ao encoder, ou, persistindo o branco, as linhas de
+   identidade do mesmo id ligando criação, primeiro uso no encoder e destruição sem uso, com o
+   resumo do descriptor, os nomes reais das funções e os chamadores, separando feito e usado,
+   feito mas descartado e variante herdada recusada pelo nome. Parar a frente se o `nil`
+   persistir com a hipótese vencedora nomeada pelas linhas de identidade; não mexer em família
+   nem em perfil na mesma sessão.
+5. **MPS isolado pela progressão e na aba.** Objetivo: os quatro testes de MPS realmente
+   executados nesta imagem, que é metade do primeiro item do critério. Evidência: `mps.blur` e
+   `mps.probe` passando da linha `makeAliasable answered` sem exceção, `mps.histogram` e
+   `mps.convolution` continuando a passar, e `metal.mps` e `mps.scale` executando isolados
+   pela progressão de marcadores, um crash por abertura, com a última pergunta de query e o
+   último pipeline nomeados imediatamente antes de qualquer queda; no `mps.scale`, a recusa
+   `TexelOffset` do kernel Lanczos registrada como recurso conhecido se o abort se repetir
+   sobre ela. Parar a frente no primeiro crash novo fora dos dois SIGABRT conhecidos, ou quando
+   os quatro tiverem executado ou caído cada um com o log imediatamente anterior; repetir o
+   mesmo crash não acrescenta e não é feito.
+6. **`metal.perf` a frio e a quente, com DVFS dentro do bracket.** Objetivo: medida comparável
+   com clock e temperatura durante a medição. Evidência: as linhas `metal.perf.control`,
+   `metal.perf.arrays` e `metal.perf.toon` com linhas `perf bracket` antes, durante e depois
+   do trecho e pelo menos uma linha `mali: dvfs:` entre duas linhas de bracket dentro do
+   trecho, com o clock, a temperatura da GPU e os milissegundos por MHz dela, a frio na
+   primeira abertura e a quente em repetições pelo **Run again** até a faixa quente registrada
+   ou até três repetições, com o rótulo honesto da temperatura alcançada. Parar a frente, sem
+   contar o número como medida, se nenhuma linha de DVFS cair dentro do bracket do trecho, e
+   registrar o NaN do `metal.perf.arrays` como defeito de correção conhecido; os limiares de
+   tempo do K40 continuam fora do critério.
+7. **Aba Metal até o `done`, contra 101/25/3/8, com classificação conferida.** Objetivo: fechar
+   a aba contra a sessão da `glmetal10`, com o primeiro e o quarto itens do critério conferidos
+   no resultado. Evidência: a linha `done` dos 137 testes sem marcador antigo, com os quatro
+   testes de MPS e os quatro marcadores antigos executados nesta imagem, incluindo o
+   `metal.gputime` com a linha `sampleTimestamps answered` ou a última linha de censo antes de
+   uma nova queda; cada FAIL restante conferido contra a classificação, K40-only e conhecidos
+   que o nativo reimplementa; e as bloqueantes nomeadas com a evidência nova, o defeito
+   sRGB/MSAA do `metal.msaa.memory` com o censo do passe sRGB e qualquer linha
+   `pipeline/pass mismatch` na janela dele, e o `metal.ui.text` com o mesmo censo na janela
+   dele. Parar a frente se a aba não fechar `done`, se houver crash novo ou se aparecer falha
+   fora da classificação, registrando o ponto exato antes de qualquer outra rodada.
+8. **Aba GPU contra 67/4/3/10.** Objetivo: fechar a aba GPU contra a base, com CoreImage,
+   SpriteKit e SceneKit já julgados nas frentes anteriores. Evidência: a linha `done` dos 84
+   testes, com `coreimage.software`, `coreimage.default` e `spritekit.texture` sem o crash de
+   `bitCodeOffset`, `spritekit.view` e `scenekit.default` com ritmo e pixels, e os SKIP e FAIL
+   do caminho GL conferidos contra a classificação de conhecidos fora do Metal. Parar a frente
+   no primeiro crash novo ou em regressão de PASS sem causa nomeada, com a progressão de
+   marcadores valendo também aqui se o aplicativo cair.
+9. **Retorno ao fastboot, log filtrado e critério item a item.** Objetivo: voltar sem escrever
+   nada e deixar a sessão auditável, com o critério pré-Gate 4 julgado item a item e o Gate 4
+   aberto só se os quatro itens fecharem. Evidência: retorno ao fastboot pelo mecanismo da
+   imagem ou pelo mantenedor, slot `b` conferido de novo, captura serial inteira salva, log
+   filtrado sem identificadores, sem segredos e sem material da Apple ou do fabricante, com
+   SHA-256 do log filtrado e da imagem registrados, os números das duas abas contra a
+   `glmetal10` em tabela e cada falha restante classificada ou nomeada bloqueante. Parar e
+   registrar se o retorno não for limpo, sem tentar flash, sem escrever partição e sem iniciar
+   o Android em nenhum ponto da sessão.
+
+## Provado, só compila, não sabido (rodada off-line seguinte)
+
+- **Visto no aparelho:** nada novo nesta rodada; a base continua sendo a sessão da `glmetal10`
+  registrada acima, e a imagem `glmetal11` ainda não subiu no aparelho.
+- **Provado no computador:** o `bitCodeOffset` e o `bitCodeLength` são derivados dos bytes
+  carregados pela leitura MTLB compartilhada e testada com contêineres sintéticos rotulados,
+  com recusa nomeada onde o contêiner não carrega a função, e a superfície vizinha do
+  stitching responde ou recusa pelo nome; o `makeAliasable` marca o recurso sem mudar a
+  alocação e a superfície de textura e buffer nomeada faltante responde ou recusa pelo nome; os
+  SIGABRT do MPS estão separados pela evidência do log, o do `mps.scale` sobre a recusa
+  `TexelOffset` classificada como recurso conhecido e o do `metal.mps` anterior a qualquer
+  pipeline, sem resposta nossa condenada pela evidência; cada pipeline carrega identidade
+  ligável entre criação, primeiro uso e destruição sem uso, com nomes reais de função e a
+  superfície de pipeline faltante respondida ou recusada pelo nome; cada forma distinta de
+  passe é censurada e mismatch de pipeline e passe é nomeado, e o `sampleTimestamps` responde
+  o relógio do hospedeiro pelo nome; o bracket de perf imprime timestamp, commits, passes e
+  temperatura enquanto há commits, para a linha de DVFS cair dentro do trecho medido; e a
+  imagem `glmetal11` está gerada no desktop pela receita comparável, com manifesto de três
+  arquivos, reextração idêntica, `restart_to=fastboot` confirmado dentro da imagem e hashes e
+  tamanhos registrados na Fatia 6, com a fila da próxima sessão única elencada na ordem. O
+  teste de conformidade estendido aprovou neste computador e no desktop em cada fatia, e o
+  `python3 core/tools/docs-check.py` aprovou antes de cada commit.
+- **Só compila:** as duas cópias do frontend compilam no desktop com o SDK 16.5 em cada fatia,
+  com avisos, hashes e tamanhos registrados nas seções das Fatias 1 a 6, e a imagem final
+  `glmetal11` está montada e conferida no computador; nada disso rodou no aparelho.
+- **Não sabido:** se o chamador aceita o `bitCodeOffset` e qual é o grafo real de stitching e
+  se ele compõe, a superfície seguinte do MPS depois do `makeAliasable` e se os SIGABRT se
+  repetem, por que o SceneKit descarta ou não usa o pipeline feito, a causa do defeito
+  sRGB/MSAA, se o `metal.gputime` passa com a superfície de tempo respondida, o clock exato
+  durante o `metal.perf` até uma linha de DVFS cair dentro do bracket e qualquer número do
+  caminho nativo. Tudo isso é prova da próxima sessão única, quando o mantenedor liberar o
+  aparelho, e o critério pré-Gate 4 continua sem fechar até lá.
