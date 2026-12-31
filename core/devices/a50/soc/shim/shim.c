@@ -48,6 +48,8 @@
 #define EXYNOS9610_WDT_CL0      0x10050000ULL
 #define EXYNOS9610_WDT_CL1      0x10060000ULL
 #define WTCON                   0x00            /* bit 5 run, bit 0 the reset at the count's end */
+#define WTDAT                   0x04
+#define WTCNT                   0x08
 #define WTCON_RUN               0x21u
 /* The framebuffer: S-Boot's own (s3cfb.bootloaderfb= in the tree's bootargs; the EA8076 is 1080 x 2340) */
 #define A50_FB_BASE             0xCA000000ULL
@@ -882,7 +884,10 @@ exynos9610_watchdogs(void)
 
 	for (int i = 0; i < 2; i++) {
 		uint32_t ctl = rd32(wdt[i] + WTCON);
-		say("shim: watchdog %d at %x: WTCON %x", (uint64_t)i, wdt[i], (uint64_t)ctl);
+		/* as found, before anything here stops it: which cluster the boot loader left armed is a
+		 * question the troika's stage 1 answers from this line (docs/troika/WATCHDOG.md) */
+		say("shim: watchdog %d at %x: WTCON %x WTDAT %x WTCNT %x", (uint64_t)i, wdt[i], (uint64_t)ctl,
+		    (uint64_t)rd32(wdt[i] + WTDAT), (uint64_t)rd32(wdt[i] + WTCNT));
 		if (!(ctl & WTCON_RUN) || (keep && starts(keep, "keep"))) {
 			say("%s\n", (ctl & WTCON_RUN) ? " (left running)" : "");
 			continue;

@@ -987,10 +987,13 @@ static const struct platform platform_a50 = {
 	.recovery_pmu = 0x11860000, .pmu_swreset = 0x400,
 	.data_part = "USERDATA",
 	/*
-	 * The cluster watchdogs as on the S9 (watchdog_cl1@10060000 armed, watchdog_cl0@10050000 stopped); the
-	 * PMU bit for the 9610 is the 9810's until checked (wdt=0 keeps everything off).
+	 * The cluster watchdogs of the 9610: cluster 0 (watchdog_cl0@10050000, samsung,exynos7-wdt) is the one
+	 * that resets, with PMU bit 23; cluster 1 (watchdog_cl1@10060000, samsung,exynos8-wdt, bit 24) is the
+	 * multistage warning. The bit follows the compatible, not the address: on the 9810 the compatibles are
+	 * swapped, which is where the pairing this replaces came from (docs/troika/WATCHDOG.md). Checked in
+	 * the 9610's Android kernel source, not yet seen to reset on this phone; wdt=0 keeps everything off.
 	 */
-	.exynos_wdt = 0x10060000, .exynos_wdt_other = 0x10050000, .exynos_wdt_pmu_bit = 23,
+	.exynos_wdt = 0x10050000, .exynos_wdt_other = 0x10060000, .exynos_wdt_pmu_bit = 23,
 	/*
 	 * Not seen on this phone and guessed from the S9: S-Boot parks core 1 (parked_cores), and PSCI's
 	 * AFFINITY_INFO is not believed (affinity_unreliable).
@@ -1045,8 +1048,12 @@ static const struct platform platform_troika = {
 	.recovery_pmu = 0x11860000, .pmu_swreset = 0x400, .no_reboot_reason = 1,
 	.mot_reboot_reason = 1,
 	.data_part = "userdata",
-	/* the shim has stopped both cluster watchdogs; the PMU bit is the 9810's, unchecked: images pass wdt=0 */
-	.exynos_wdt = 0x10060000, .exynos_wdt_other = 0x10050000, .exynos_wdt_pmu_bit = 23,
+	/*
+	 * The shim has stopped both cluster watchdogs. As on the A50: cluster 0 at 0x10050000 is the one that
+	 * resets, PMU bit 23, checked in the 9610's Android kernel source and not yet seen on this phone
+	 * (docs/troika/WATCHDOG.md); images pass wdt=0 until its stages pass.
+	 */
+	.exynos_wdt = 0x10050000, .exynos_wdt_other = 0x10060000, .exynos_wdt_pmu_bit = 23,
 	/* 0xF0000000 is modem_if here: the shim puts the payload at 0xD0000000 itself (payload_home stays 0) */
 	.payload_land = 0xD0000000,
 	.keep_out = {                    /* the live tree's reserved-memory */
@@ -3663,7 +3670,11 @@ run_on_other_cpu(uint64_t mpidr, uint64_t entry, uint64_t boot_args_pa, const st
  * CPU protocol's SetMemoryAttributes as device memory, and touched only if the processor then translates them (AT
  * S1E1R; Carbon at EL2 has no stage 2) to themselves as device memory.
  * Boot-arg:
- *   wdt=0  the Galaxy S9's hardware watchdog is not armed (a restart still goes to recovery: INFORM3 is written)
+ *   wdt=0  the hardware watchdog is not armed (a restart still goes to recovery: INFORM3 is written); both
+ *          clusters' registers and the PMU's are read and printed as found, and nothing is written
+ *   wdt=expireSECONDS  armed for that long and never fed, on purpose: the troika's stage 2, which proves the
+ *          reset, where it lands and whether the log survives it (docs/troika/WATCHDOG.md). On a Motorola
+ *          platform it is refused without restart_to=fastboot, and outside 10 to 80 s it is refused outright
  */
 #define EXYNOS_WTCON            0x0
 #define EXYNOS_WTDAT            0x4
@@ -3681,6 +3692,7 @@ run_on_other_cpu(uint64_t mpidr, uint64_t entry, uint64_t boot_args_pa, const st
 
 static int exynos_wdt_on;               /* armed, and fed by wdt_pet() */
 static int exynos_wdt_paused;           /* stopped while a kernel runs on this core; wdt_set_ms() arms it again */
+static int exynos_wdt_expire;           /* armed to expire, wdt=expireSECONDS: nothing here feeds, pauses or re-arms it */
 static uint32_t exynos_wdt_count;
 static int starts_with(const char *s, const char *prefix);
 
@@ -3701,7 +3713,7 @@ exynos_wr(uint64_t at, uint32_t value)
 static int
 exynos_wdt_owns(void)
 {
-	return exynos_wdt_on || exynos_wdt_paused;
+	return exynos_wdt_on || exynos_wdt_paused || exynos_wdt_expire;
 }
 
 /* the page at `pa` as the processor translates it now: 1 if to itself, as device memory */
@@ -3748,7 +3760,7 @@ exynos_wdt_counts(uint64_t ms)
 static void
 exynos_wdt_feed(void)
 {
-	if (exynos_wdt_on) {
+	if (exynos_wdt_on && !exynos_wdt_expire) {
 		exynos_wr(PLAT->exynos_wdt + EXYNOS_WTCNT, exynos_wdt_count);
 	}
 }
@@ -3759,6 +3771,9 @@ exynos_wdt_set_ms(uint64_t ms)
 {
 	uint64_t wdt = PLAT->exynos_wdt;
 
+	if (exynos_wdt_expire) {
+		return;         /* the expiry is the test: no new time, no feed */
+	}
 	exynos_wdt_count = exynos_wdt_counts(ms);
 	exynos_wr(wdt + EXYNOS_WTDAT, exynos_wdt_count);
 	exynos_wr(wdt + EXYNOS_WTCNT, exynos_wdt_count);
@@ -3774,7 +3789,7 @@ exynos_wdt_set_ms(uint64_t ms)
 static void
 exynos_wdt_pause(const char *why)
 {
-	if (!exynos_wdt_on) {
+	if (!exynos_wdt_on || exynos_wdt_expire) {
 		return;
 	}
 	exynos_wr(PLAT->exynos_wdt + EXYNOS_WTCON, exynos_rd(PLAT->exynos_wdt + EXYNOS_WTCON) & ~EXYNOS_WTCON_RUN);
@@ -3783,16 +3798,38 @@ exynos_wdt_pause(const char *why)
 	print("watchdog: stopped: %s\n", why);
 }
 
+/* both clusters' registers as found, read only: a page that does not translate is named, not mapped or touched */
+static void
+exynos_wdt_dump(uint64_t wdt, uint64_t other)
+{
+	const uint64_t at[2] = { wdt, other };
+
+	for (int i = 0; i < 2; i++) {
+		if (at[i] == 0) {
+			continue;
+		}
+		if (!exynos_page_ok(at[i])) {
+			print("watchdog: %x does not translate as device memory: not read\n", at[i]);
+			continue;
+		}
+		print("watchdog: %x as found: WTCON %x WTDAT %x WTCNT %x\n", at[i],
+		    (uint64_t)exynos_rd(at[i] + EXYNOS_WTCON), (uint64_t)exynos_rd(at[i] + EXYNOS_WTDAT),
+		    (uint64_t)exynos_rd(at[i] + EXYNOS_WTCNT));
+	}
+}
+
 /*
  * From efi_main(), once the payload's command line is known: INFORM2/3 for recovery (unless recovery=0), then the
- * watchdog armed for EXYNOS_WDT_MS (unless wdt=0), the other cluster's stopped, and its reset unmasked in the PMU.
+ * watchdog armed for EXYNOS_WDT_MS (unless wdt=0; wdt=expireSECONDS arms it to expire, unfed), the other
+ * cluster's stopped, and its reset unmasked in the PMU.
  */
 static void
 exynos_wdt_start(const char *cmdline)
 {
 	uint64_t pmu = PLAT->recovery_pmu, wdt = PLAT->exynos_wdt, other = PLAT->exynos_wdt_other;
 	uint32_t bit = 1u << PLAT->exynos_wdt_pmu_bit, rst;
-	int wanted = 1;
+	int wanted = 1, expire_asked = 0;
+	uint64_t expire_s = 0;
 
 	if (wdt == 0 || pmu == 0) {
 		return;
@@ -3807,6 +3844,19 @@ exynos_wdt_start(const char *cmdline)
 		restart_to_arg(c);
 		if (starts_with(c, "wdt=0") && (c[5] == 0 || c[5] == ' ')) {
 			wanted = 0;
+		}
+		if (starts_with(c, "wdt=expire")) {
+			const char *n = c + 10;
+
+			expire_s = 0;
+			while (*n >= '0' && *n <= '9') {
+				expire_s = expire_s * 10 + (uint64_t)(*n++ - '0');
+			}
+			if (*n != 0 && *n != ' ') {
+				expire_s = 0;
+			}
+			expire_asked = 1;
+			wanted = 1;
 		}
 	}
 	/* first: a restart from here on goes to recovery (Motorola: where restart_to= says), the watchdog's included */
@@ -3823,19 +3873,26 @@ exynos_wdt_start(const char *cmdline)
 	    (rst & 0x20000000u) ? " (a software reset)" : "");
 	print("watchdog: PMU DISABLE_WDT %x, MASK_WDT_RESET_REQUEST %x as found\n",
 	    (uint64_t)exynos_rd(pmu + EXYNOS_PMU_WDT_DISABLE), (uint64_t)exynos_rd(pmu + EXYNOS_PMU_WDT_MASK));
+	exynos_wdt_dump(wdt, other);
 	if (!wanted) {
 		print("watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)\n");
+		return;
+	}
+	if (expire_asked && (expire_s < 10 || expire_s > 80)) {
+		print("watchdog: wdt=expire%d refused: the expiry test takes 10 to 80 s, and nothing was armed\n",
+		    expire_s);
+		return;
+	}
+	if (expire_asked && PLAT->mot_reboot_reason && mot_reason != 0x77665500u) {
+		print("watchdog: wdt=expire%d refused without restart_to=fastboot, and nothing was armed\n", expire_s);
 		return;
 	}
 	if (!exynos_page_map(wdt) || !exynos_page_map(other)) {
 		print("watchdog: its registers cannot be reached: NOT ARMED\n");
 		return;
 	}
-	print("watchdog: %x WTCON %x WTDAT %x WTCNT %x, the other cluster's (%x) WTCON %x, as found\n", wdt,
-	    (uint64_t)exynos_rd(wdt + EXYNOS_WTCON), (uint64_t)exynos_rd(wdt + EXYNOS_WTDAT),
-	    (uint64_t)exynos_rd(wdt + EXYNOS_WTCNT), other, (uint64_t)exynos_rd(other + EXYNOS_WTCON));
 	exynos_wr(other + EXYNOS_WTCON, 0);
-	exynos_wdt_count = exynos_wdt_counts(EXYNOS_WDT_MS);
+	exynos_wdt_count = exynos_wdt_counts(expire_asked ? expire_s * 1000 : EXYNOS_WDT_MS);
 	exynos_wr(wdt + EXYNOS_WTCON, exynos_rd(wdt + EXYNOS_WTCON) & ~EXYNOS_WTCON_RUN);
 	exynos_wr(wdt + EXYNOS_WTDAT, exynos_wdt_count);
 	exynos_wr(wdt + EXYNOS_WTCNT, exynos_wdt_count);
@@ -3844,10 +3901,13 @@ exynos_wdt_start(const char *cmdline)
 	/* then its reset unmasked, and the PMU kept from stopping it */
 	exynos_wr(pmu + EXYNOS_PMU_WDT_DISABLE, exynos_rd(pmu + EXYNOS_PMU_WDT_DISABLE) & ~bit);
 	exynos_wr(pmu + EXYNOS_PMU_WDT_MASK, exynos_rd(pmu + EXYNOS_PMU_WDT_MASK) & ~bit);
-	exynos_wdt_on = 1;
+	exynos_wdt_expire = expire_asked;
+	exynos_wdt_on = !expire_asked;
 	wdt_armed = 1;
-	print("watchdog: armed, %d s (WTCON %x, WTDAT %x); DISABLE_WDT %x, MASK_WDT_RESET_REQUEST %x; the other's WTCON %x\n",
-	    (uint64_t)(EXYNOS_WDT_MS / 1000), (uint64_t)exynos_rd(wdt + EXYNOS_WTCON), (uint64_t)exynos_rd(wdt + EXYNOS_WTDAT),
+	print("watchdog: armed, %d s%s (WTCON %x, WTDAT %x); DISABLE_WDT %x, MASK_WDT_RESET_REQUEST %x; the other's WTCON %x\n",
+	    expire_asked ? expire_s : (uint64_t)(EXYNOS_WDT_MS / 1000),
+	    expire_asked ? ", to expire: nothing here feeds it" : "",
+	    (uint64_t)exynos_rd(wdt + EXYNOS_WTCON), (uint64_t)exynos_rd(wdt + EXYNOS_WTDAT),
 	    (uint64_t)exynos_rd(pmu + EXYNOS_PMU_WDT_DISABLE), (uint64_t)exynos_rd(pmu + EXYNOS_PMU_WDT_MASK),
 	    (uint64_t)exynos_rd(other + EXYNOS_WTCON));
 }

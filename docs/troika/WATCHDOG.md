@@ -87,9 +87,14 @@ Não se sabe, portanto:
 
 ## Estado em 2026-12-30, com a `main` atual
 
-Branch atualizada com a `main` em `8d19514`, sem conflito. O watchdog continua desligado com `wdt=0` em
-todas as imagens, e o `mkimage.sh` força `wdt=0` sem forçar `restart_to=fastboot`, então as etapas 2 e 4
-precisam de modos explícitos novos no loader e na receita, desligados por padrão. O bit do PMU no 9610
+Branch atualizada com a `main` em `8d19514`, sem conflito. O watchdog continua desligado com `wdt=0` por
+padrão, e os modos das etapas 1 e 2 estão implementados e só compilam, sem teste no aparelho: o shim
+imprime `WTCON`, `WTDAT` e `WTCNT` dos dois clusters como encontrados, antes de parar o que chega
+armado; com `wdt=0` o loader também lê os dois clusters e o PMU sem escrever nada; `wdt=expire60` arma
+o cluster 0 por 60 segundos sem nenhuma alimentação, recusando prazo fora de 10 a 80 segundos e, no
+Motorola, a ausência de `restart_to=fastboot`; e o `mkimage.sh` acrescenta `restart_to=fastboot` quando
+ausente, recusa outro destino e só põe `wdt=0` quando nenhum `wdt=` foi dado. A etapa 4 continua
+precisando do desenho de alimentação por progresso e da exceção estreita do `hang_after`. O bit do PMU no 9610
 deixou de ser herança não conferida e virou fato de fonte primária aguardando a etapa 1, mas o reset, o
 destino, o slot e o ramoops continuam não vistos no troika. O sono com núcleos desligados (`syssleep=1`)
 continua só compilado, sem teste, o que mantém o cuidado com o prazo durante o sono em aberto. Os 8
