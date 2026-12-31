@@ -681,6 +681,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `rt5665` | K | `hakios.rt5665.c` | `CONFIG_RT5665` |  |
 | `rtc_pmic` | K | `hakios.s2mps18_rtc.c` | `CONFIG_RTC_PMIC` |  |
 | `s2mu106` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106` |  |
+| `s2mu106_adc` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_ADC` |  |
 | `s2mu106_cable` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_CABLE` |  |
 | `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
 | `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |

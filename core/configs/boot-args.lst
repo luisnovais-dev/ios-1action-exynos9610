@@ -412,6 +412,7 @@ root_apfs	u
 rt5665	k
 rtc_pmic	k
 s2mu106	k
+s2mu106_adc	k
 s2mu106_cable	k
 s2mu106_scale	k
 s2mu106_steps	k
