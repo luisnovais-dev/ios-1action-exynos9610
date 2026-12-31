@@ -15,7 +15,10 @@ com log do grafo, testes K40 excluídos do critério e fila do Gate 2) está em
 fechando `done` 98/23/8/8, aba GPU 67/4/3/10, crash de `libraryData` no CoreImage/SpriteKit e
 `metal.perf` a frio) está em [METAL-GATE2.md](METAL-GATE2.md). O Gate 3 (desenho fechado do
 caminho nativo AIR para NIR para Panfrost na Mali-G72 MP3, referências e licenças conferidas e
-decisões para validação antes de implementar) está em [METAL-GATE3.md](METAL-GATE3.md).
+decisões para validação antes de implementar) está em [METAL-GATE3.md](METAL-GATE3.md). O
+fechamento pré-Gate 4, com o Gate 2 como base medida e não frente fechada, o critério único do
+Gate 4, a Fatia 1 off-line de `libraryData` honesto e grafo observável e a classificação de
+todas as falhas restantes da base, está em [METAL-PRE-GATE4.md](METAL-PRE-GATE4.md).
 
 ## O caminho
 
