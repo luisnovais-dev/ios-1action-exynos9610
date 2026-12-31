@@ -8,7 +8,9 @@
  * 0 or all ones may only mean that rail is off. Only with boot-arg troika_snd=N:
  *   1  clocks, pins and the SPI blocks mapped and said                                (nothing written)
  *   2  ... each chip out of reset, its ID read (CS35L41 0x35a40, CS47L35 0x6360), and back in reset
- * Compiled only. docs/troika/PERIFERICOS.md
+ * The waits are the vendor drivers' (sound/soc/codecs/cs35l41.c and the Madera core, GPL-2.0, read for facts, not
+ * copied): the amplifier's OTP boot is polled for up to 100 ms before its ID, the codec is given its 25 ms boot
+ * window. Compiled only. docs/troika/PERIFERICOS.md
  */
 #include <kern/clock.h>
 #include <kern/thread.h>
@@ -80,9 +82,10 @@ pin_out(uint32_t bank, uint32_t pin, bool high)
  * `bytes` of it (the CS35L41's are 4; the CS47L35's below 0x3000 are 2).
  */
 static uint32_t
-read_id(struct hakios_exynos_spi *bus, uint32_t bytes)
+read_reg(struct hakios_exynos_spi *bus, uint32_t reg, uint32_t bytes)
 {
-	uint8_t tx[10] = { 0x80, 0, 0, 0 }, rx[10] = { 0 };
+	uint8_t tx[10] = { (uint8_t)(0x80 | reg >> 24), (uint8_t)(reg >> 16), (uint8_t)(reg >> 8), (uint8_t)reg },
+	    rx[10] = { 0 };
 	uint32_t v = 0;
 
 	hakios_exynos_spi_select(bus, true);
@@ -118,8 +121,18 @@ snd_thread(void *arg, __unused wait_result_t result)
 	pin_out(GPG3, 3, false);
 	delay(2000);
 	pin_out(GPG3, 3, true);
-	delay(5000);
-	say("troika_snd: 2: CS35L41 ID %#x (0x35a40 expected)\n", read_id(&amp, 4));
+	delay(2000);
+	/* the OTP boot first (IRQ1_STATUS4's OTP_BOOT_DONE), up to the vendor driver's 100 ms */
+	uint32_t otp = 0;
+	unsigned waited;
+
+	for (waited = 0; waited < 100 && !(otp & 0x02); waited++) {
+		delay(1000);
+		otp = read_reg(&amp, 0x0001001C, 4);
+	}
+	say("troika_snd: 2: CS35L41 OTP boot %s after %u ms (IRQ1_STATUS4 %#x)\n", otp & 0x02 ? "done" : "not done",
+	    waited, otp);
+	say("troika_snd: 2: CS35L41 ID %#x (0x35a40 expected)\n", read_reg(&amp, 0, 4));
 	pin_out(GPG3, 3, false);
 
 	hakios_exynos_spi_power(&codec);
@@ -128,8 +141,14 @@ snd_thread(void *arg, __unused wait_result_t result)
 	pin_out(GPG3, 2, false);
 	delay(2000);
 	pin_out(GPG3, 2, true);
-	delay(10000);
-	say("troika_snd: 2: CS47L35 ID %#x (0x6360 expected)\n", read_id(&codec, 2));
+	/* the codec's boot window is 25 ms in the Madera core: poll its ID through it */
+	uint32_t id = 0;
+
+	for (unsigned waited = 0; waited < 25 && id != 0x6360; waited++) {
+		delay(1000);
+		id = read_reg(&codec, 0, 2);
+	}
+	say("troika_snd: 2: CS47L35 ID %#x (0x6360 expected)\n", id);
 	pin_out(GPG3, 2, false);
 out:
 	thread_terminate(current_thread());

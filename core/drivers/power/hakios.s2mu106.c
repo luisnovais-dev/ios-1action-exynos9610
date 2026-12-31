@@ -114,7 +114,20 @@ static vm_offset_t i2c, top, i2c1;      /* i2c: the bus of the transfer at hand 
 static lck_mtx_t *bus_lock;
 /* held over a change of `i2c` and the transfers on it: the battery thread and the flashlight (below) */
 static lck_mtx_t *chain_lock;
-static volatile bool i2c1_ready, leaving;
+/*
+ * Published by the battery thread once i2c_1 is set up, read by the flashlight's thread and at the run's end: a
+ * release store and acquire loads, so that whoever sees it ready also sees i2c1 and the bus's setup. A plain
+ * volatile bool ordered neither (the check in hakios_s2mu106_flash() is outside chain_lock, and the store was
+ * made without it). leaving is the same pair, set at the run's end and read by every transfer.
+ */
+static bool i2c1_ready, leaving;
+
+static inline bool
+is_leaving(void)
+{
+	return __atomic_load_n(&leaving, __ATOMIC_ACQUIRE);
+}
+
 static uint32_t scale = 3, temperature_asked, cable_asked = 1;
 static struct {
 	uint64_t transfers, errors;
@@ -178,7 +191,7 @@ bus_read(uint8_t chip, uint8_t reg, uint8_t *r, uint32_t rlen)
 {
 	uint32_t error = 0, con = bus_con();
 
-	if (!leaving) {
+	if (!is_leaving()) {
 		lck_mtx_lock(bus_lock);
 	}
 	stats.transfers++;
@@ -247,7 +260,7 @@ out:
 		stats.errors++;
 		stats.last_error = error;
 	}
-	if (!leaving) {
+	if (!is_leaving()) {
 		lck_mtx_unlock(bus_lock);
 	}
 	return error;
@@ -260,7 +273,7 @@ bus_write(uint8_t chip, uint8_t reg, uint8_t value)
 	uint32_t error = 0, con = bus_con();
 	const uint8_t bytes[2] = { reg, value };
 
-	if (!leaving) {
+	if (!is_leaving()) {
 		lck_mtx_lock(bus_lock);
 	}
 	stats.transfers++;
@@ -304,7 +317,7 @@ out:
 		stats.errors++;
 		stats.last_error = error;
 	}
-	if (!leaving) {
+	if (!is_leaving()) {
 		lck_mtx_unlock(bus_lock);
 	}
 	return error;
@@ -395,7 +408,7 @@ flash_locked(uint8_t reg, uint8_t mask, uint8_t bits, uint8_t *value)
 bool
 hakios_s2mu106_flash(uint8_t reg, uint8_t mask, uint8_t bits, uint8_t *value)
 {
-	if (!i2c1_ready) {
+	if (!__atomic_load_n(&i2c1_ready, __ATOMIC_ACQUIRE)) {
 		return false;
 	}
 	lck_mtx_lock(chain_lock);
@@ -408,11 +421,11 @@ hakios_s2mu106_flash(uint8_t reg, uint8_t mask, uint8_t bits, uint8_t *value)
 void
 hakios_s2mu106_flash_off(void)
 {
-	if (i2c1_ready) {
-		leaving = true;
+	if (__atomic_load_n(&i2c1_ready, __ATOMIC_ACQUIRE)) {
+		__atomic_store_n(&leaving, true, __ATOMIC_RELEASE);
 		(void)flash_locked(0x5D, 0x07, 0, NULL);
 		(void)flash_locked(0x5E, 0x07, 0, NULL);
-		(void)flash_locked(0x5C, 0x20, 0, NULL);
+		(void)flash_locked(0x5C, 0xE0, 0, NULL);   /* EN_FLED_PRE off and the mode back to AUTO, as dark() leaves it */
 	}
 }
 
@@ -600,7 +613,7 @@ battery_thread(void *arg, __unused wait_result_t wr_)
 		cable_ok = cable_read(&b, &cable);
 		say_cable(&b, &cable, cable_ok);
 		charger_dump();
-		i2c1_ready = i2c1 != 0;
+		__atomic_store_n(&i2c1_ready, i2c1 != 0, __ATOMIC_RELEASE);
 	}
 	if (++step >= steps) {
 		goto out;

@@ -8,7 +8,8 @@
  * there (hakios_s2mu106_flash(), drivers/power/hakios.s2mu106.c), which writes the flash block's torch registers alone
  * and reads each back; a write that fails ends all writing for the run. Needs s2mu106=1.
  * No pin of the SoC is used (the device tree leaves FLED_EN unconnected); gpa2-1, the chip's interrupt, is not touched.
- * Android (leds-s2mu106.c of Motorola's kernel, read for facts, not copied) uses channels 1 and 2, default 50 mA.
+ * Android (leds-s2mu106.c of Motorola's kernel, GPL-2.0, read for facts, not copied) uses channels 1 and 2, default
+ * 50 mA, and puts FLED_CTRL0 in SYS mode before a torch by register (AUTO again when off): so does light().
  */
 #include <kern/clock.h>
 #include <kern/locks.h>
@@ -46,12 +47,14 @@ say(const char *format, ...)
 
 /* ---- the flash block ---- */
 #define FLED_STATUS1            0x14
-#define FLED_CH1_CTRL1          0x54            /* [5:0] torch current, 10 mA a step from 10 mA */
+#define FLED_CH1_CTRL1          0x54            /* [4:0] torch current, 10 mA a step from 10 mA */
 #define FLED_CH2_CTRL1          0x57
-#define FLED_CTRL0              0x5C            /* [5] EN_FLED_PRE */
+#define FLED_CTRL0              0x5C            /* [7:6] operating mode (3 SYS, by register; 0 AUTO), [5] EN_FLED_PRE */
 #define FLED_CTRL1              0x5D            /* channel 1: [2:0] torch enable, 5 is on by register */
 #define FLED_CTRL2              0x5E            /* channel 2 */
 #define EN_PRE                  0x20
+#define MODE_SYS                0xC0            /* Android sets SYS before a torch by register, AUTO when off */
+#define MODE_MASK               0xE0            /* the mode and EN_FLED_PRE together */
 #define TORCH_EN                0x07
 #define TORCH_ON                0x05
 #define CODE_MAX                4               /* 50 mA a channel: Android's default, never more */
@@ -61,7 +64,7 @@ say(const char *format, ...)
 static lck_mtx_t *torch_lock;
 static uint32_t lit;
 static uint64_t lit_since;
-static bool ready, broken;
+static bool ready, broken;      /* ready: set by the thread, read at the run's end (release/acquire) */
 
 static bool
 get(uint8_t reg, uint8_t *v)
@@ -94,7 +97,7 @@ dark(void)
 	broken = false;
 	(void)put(FLED_CTRL1, TORCH_EN, 0);
 	(void)put(FLED_CTRL2, TORCH_EN, 0);
-	(void)put(FLED_CTRL0, EN_PRE, 0);
+	(void)put(FLED_CTRL0, MODE_MASK, 0);
 	broken = broken || was;
 	lit = 0;
 }
@@ -109,7 +112,8 @@ light(uint32_t level)
 	}
 	uint8_t code = (uint8_t)(level > 1000 ? CODE_MAX : level * CODE_MAX / 1000);
 
-	if (!put(FLED_CH1_CTRL1, 0x3f, code) || !put(FLED_CH2_CTRL1, 0x3f, code) || !put(FLED_CTRL0, EN_PRE, EN_PRE) ||
+	if (!put(FLED_CH1_CTRL1, 0x1f, code) || !put(FLED_CH2_CTRL1, 0x1f, code) ||
+	    !put(FLED_CTRL0, MODE_MASK, MODE_SYS | EN_PRE) ||
 	    !put(FLED_CTRL1, TORCH_EN, TORCH_ON) || !put(FLED_CTRL2, TORCH_EN, TORCH_ON)) {
 		dark();
 		return false;
@@ -130,9 +134,13 @@ too_hot(void)
 static int
 torch_write(__unused dev_t dev, struct uio *uio, __unused int ioflag)
 {
-	uint32_t level;
-	int error = uiomove((caddr_t)&level, sizeof(level), uio);
+	uint32_t level = 0;
+	int error;
 
+	if (uio_resid(uio) < (user_ssize_t)sizeof(level)) {
+		return EINVAL;          /* a short write would leave part of the level uninitialised */
+	}
+	error = uiomove((caddr_t)&level, sizeof(level), uio);
 	if (error != 0) {
 		return error;
 	}
@@ -189,7 +197,7 @@ torch_thread(void *arg, __unused wait_result_t result)
 	if (steps < 2) {
 		goto out;
 	}
-	ready = true;
+	__atomic_store_n(&ready, true, __ATOMIC_RELEASE);
 	lck_mtx_lock(torch_lock);
 	say("s2mu106 torch: 2: on for 2 s: %s\n", light(1000) ? "written" : "failed");
 	lck_mtx_unlock(torch_lock);
@@ -243,8 +251,8 @@ void
 hakios_torch_quiesce(void)
 {
 	/* (may run from an IPI with interrupts off: no lock) */
-	if (ready) {
-		ready = false;
+	if (__atomic_load_n(&ready, __ATOMIC_ACQUIRE)) {
+		__atomic_store_n(&ready, false, __ATOMIC_RELEASE);
 		hakios_s2mu106_flash_off();
 	}
 }
