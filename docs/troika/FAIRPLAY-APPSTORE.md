@@ -1796,3 +1796,32 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximo passo decisivo**: rodar o probe remote com a conta real — se vier i/s/B, a linhagem Mac
   real satisfaz a exigencia e implementamos o modo remote no fork; se repetir -22421, nem anisette real
   limpa esta conta.
+
+
+### fairplay-59 (2026-12-31 00:06-00:20): modo remote ADOTADO no fork — o login passa a usar anisette Mac real
+
+- **Prova decisiva (probe, sem aparelho)**: com o modo remote (anisette de https://ani.iloader.app),
+  as DUAS contas (principal e controle) receberam do GSA **Status ec=0 com i/s/B/c/sp** — o desafio SRP
+  chegou. Localmente as mesmas contas davam -22421 (principal) / 503-throttle (controle). Conclusao: a
+  exigencia era da **linhagem da anisette** (a nossa mint local nunca satisfazia o resync), nao da conta,
+  nao do formato do request, nao do serial.
+- **Implementacao no fork (inject_anisette.mm)**:
+  - maquina de estado remota: /redwood/etc/anisette-url ("local" força a ADI embutida; URL por linha,
+    testadas em ordem; sem arquivo = lista padrao ani.iloader.app + mac-ani.jkcoxson.com); TTL de 60 s,
+    backoff de 30 s apos falha, User-Agent Mozilla nos GETs (os servidores 403 urllib — testado);
+  - request_json() (GET, 10 s, NSJSONSerialization) + remote_ready()/remote_invalidate();
+  - headers() serve MD/MD-M/RINFO do servidor quando ativo; ensure_provisioned() nao provisiona local
+    quando remoto esta ativo (ZERO maquinas novas por boot/login);
+  - getters de login (login_client_info/login_user_agent/login_device_id/login_lu) usados em
+    align_auth_request, our_set_value, our_aias_request e no force-UA da fairplay-55 — a identidade do
+    request passa a ser a do servidor (regra do AltSign #61 por construcao); serial continua o nosso
+    C02SYNTH0000 (passou o gate no probe remoto);
+  - resync() em modo remoto: apenas refaz o fetch (o SIM e da maquina do servidor; sem SRM nosso);
+  - store AMD e provisionamento local continuam LOCAIS (binding da loja nao muda);
+  - config da imagem: fairplay-root/etc/anisette-url com a lista padrao.
+- **fairplay-56** (imagem pronta, nao bootada): dylib compila, testes de host verdes (anisette-http,
+  anisette-adi, inject-store, inject-mescal). Proximo teste de aparelho: login real com a conta deve
+  seguir para o=complete/2FA com a anisette do servidor.
+- **Riscos registrados**: dependencia de terceiro (disponibilidade/confianca — o servidor ve IP+timing,
+  nunca username/senha); se cair, fallback local (que volta ao -22421 nesta conta); reversao = escrever
+  "local" em /redwood/etc/anisette-url.
