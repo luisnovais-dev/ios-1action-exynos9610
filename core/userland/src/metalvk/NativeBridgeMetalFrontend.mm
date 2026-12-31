@@ -851,11 +851,21 @@ struct NBLibraryDataObject {
 // zeroed arguments (glmetal18, twenty calls): a close/release-shaped call with no state
 // this emulation must change, since the bytes stay retained by the function; answered 0
 // and logged, its real name still not proven. Every other slot is logged and answered 0.
-// Every call is logged with position before/after, the return value and the first foreign
-// caller, so one session can close the semantics instead of only naming first use.
+// Every call is logged twice, entered before any copy and returned after it, with position
+// before/after and the return value, so one session can close the semantics instead of only
+// naming first use. The stub never walks the stack: glmetal19 hung in coreimage.software
+// after libraryData was delivered with no slot line at all, against glmetal18 where slots
+// 21/22 were called twenty times each, and the only stub changes were the slot 21 copy and
+// the foreign-caller walk in the completion log. Entered-without-returned names the copy or
+// the completion log, returned names the caller after the return, and no entered line names
+// the stretch between libraryData delivery and the first slot call.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
+ nbCensusLog([NSString stringWithFormat:
+     @"native-metal: libraryData vtable slot %d (offset 0x%x) entered a=0x%llx b=0x%llx c=0x%llx position %llu of %llu bytes",
+     slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
+     (unsigned long long)before,(unsigned long long)object->bytesLength]);
  if(slot==21) {
   uint64_t avail=a<object->bytesLength?object->bytesLength-a:0;
   uint64_t take=b<avail?b:avail;
@@ -870,11 +880,10 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
  }
  else if(slot==25) {result=(uintptr_t)object->bytesLength;}
  nbCensusLog([NSString stringWithFormat:
-     @"native-metal: libraryData vtable slot %d (offset 0x%x) called a=0x%llx b=0x%llx c=0x%llx position %llu->%llu of %llu bytes returned 0x%llx caller %@",
+     @"native-metal: libraryData vtable slot %d (offset 0x%x) returned a=0x%llx b=0x%llx c=0x%llx position %llu->%llu of %llu bytes returned 0x%llx",
      slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
      (unsigned long long)before,(unsigned long long)object->position,
-     (unsigned long long)object->bytesLength,(unsigned long long)result,
-     nbFirstForeignCaller()]);
+     (unsigned long long)object->bytesLength,(unsigned long long)result]);
  return result;
 }
 template<int Slot> static uintptr_t nbLibraryDataSlot(void *self,uintptr_t a,uintptr_t b,uintptr_t c) {

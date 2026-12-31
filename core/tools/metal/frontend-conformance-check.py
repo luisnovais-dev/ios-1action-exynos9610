@@ -194,12 +194,23 @@ def main():
         for needle in ["- (void *)libraryData",
                        "libraryData answered:", "NBLibraryDataObject",
                        "libraryData vtable slot", "if(slot==21)", "else if(slot==22)",
+                       "libraryData vtable slot %d (offset 0x%x) entered",
+                       "libraryData vtable slot %d (offset 0x%x) returned",
                        "- (const void *)bitCodeHash",
                        "- (NSData *)bitcodeData",
                        "bitcodeData refused:", "libraryDataBytes",
                        "libraryDataKind", '@"metallib"', '@"air-bitcode"']:
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
+        # The slot stub logs entered before any copy and never walks the stack
+        # (glmetal19 hung with no slot line; the foreign-caller walk was one of
+        # the two stub changes against glmetal18).
+        stub = text[text.index("static uintptr_t nbLibraryDataStub"):]
+        stub = stub[:stub.index("template<int Slot>")]
+        if stub.index("entered a=0x%llx") > stub.index("if(slot==21)"):
+            return fail(f"{rel}: slot entered log is not before the slot 21 copy")
+        if "nbFirstForeignCaller" in stub or "backtrace" in stub:
+            return fail(f"{rel}: slot stub walks the stack again")
         # Every creation site must hand the bytes on: wrapped foreign function,
         # specialized, plain and zero-constants functions, and the three library
         # constructors (data, file, bare AIR). Seven assignments of the bytes

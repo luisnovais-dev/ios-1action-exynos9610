@@ -2161,3 +2161,63 @@ caminhar a pilha no stub, para uma sessão curta nomear onde trava, mantendo
 a semântica provada dos argumentos. Critério pré-Gate 4 segue não fechado,
 porque CoreImage e SpriteKit não funcionaram e a aba Metal não rodou; Gate 4
 continua fechado.
+
+## Iteração pós-`glmetal19`: log de entrada do slot sem caminhar a pilha e imagem `glmetal20`
+
+Só compila até a próxima sessão, com o aparelho livre para o modem, o watchdog
+e o restante da fila, sem trava tomada e sem boot por cima. A revisão contra a
+`glmetal18` separa o que mudou no stub: a semântica dos slots 21 e 22, com a
+cópia posicionada do módulo e o retorno igual aos bytes copiados, e o log de
+conclusão, que passou a caminhar a pilha atrás do primeiro chamador externo.
+Na `glmetal19` nenhuma linha de slot apareceu e o `coreimage.software` ficou
+travado por mais de cinco minutos depois do `libraryData` entregue, contra as
+vinte chamadas de cada slot e o FAIL preto rápido da `glmetal18`, portanto o
+log não separa travamento na cópia, no retorno ou no log do chamador externo,
+nem o trecho entre a entrega do `libraryData` e a primeira chamada de slot.
+
+Implementado nas duas cópias do frontend, mantendo a semântica provada dos
+argumentos dos slots 21 e 22: cada chamada de slot loga uma linha `entered`
+com slot, argumentos e posição antes de qualquer cópia, e uma linha `returned`
+depois dela, com posição antes e depois e o valor devolvido. O stub não
+caminha mais a pilha, porque o chamador externo saiu do log de conclusão do
+slot. A leitura da próxima sessão é direta: `entered` sem `returned` nomeia a
+cópia ou o log de conclusão, `entered` com `returned` nomeia o chamador depois
+do retorno, e nenhuma linha `entered` nomeia o trecho entre a entrega do
+`libraryData` e a primeira chamada de slot. A conformidade passou a exigir a
+linha `entered` antes da cópia do slot 21 e a ausência de caminhada de pilha
+no stub, nas duas cópias, e aprovou neste computador. Não sabido até a
+sessão: onde o travamento da `glmetal19` mora, se o chamador aceita os bytes
+do módulo e monta o grafo de stitching e se CoreImage e SpriteKit passam a
+desenhar.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5, alvo
+`arm64-apple-ios16.0` e `-O1`, 295 avisos em cada, os mesmos tamanhos da
+`glmetal19`. O plug-in da cópia `metal-wip`, que é a que sobe na imagem, tem
+985.640 bytes e SHA-256
+`187045dcec79ff3844d1079104c5fc87594e75b9e68ed945c8185bc06dee0a5f`; o da
+cópia `core`, só compilada, tem 965.128 bytes e SHA-256
+`19d5e82e869510fa35e3c86a0f962dbbf2ba05b5134ac60fab1c545891cf9b4e`. O
+ramdisk `glmetal-root20.apfs` tem 24.195.072 bytes e SHA-256
+`d649baba5631bd28d96f687c2e9d6654460f0e933c45d294e59f62eaf7caec0b`,
+diferindo da árvore da `glmetal19` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal20.img` está no
+desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada7-20261231/`, arquivo
+novo, 53.164.032 bytes, SHA-256
+`2818fde37d21e013567ebe8694a6095e6ebe94fedf34ac0c46284b540e822a30`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de boot-args
+da `glmetal19`.
+
+Fila curta da próxima sessão, só quando a fila, a trava e a liberação do
+mantenedor permitirem, sem teste que dependa de interação dele, com
+`fastboot boot` pela RAM, nenhuma partição escrita e nunca Android: pré-voo
+com cópia em arquivo novo e hash dos dois lados, espaço conferido e limpeza
+só de imagens próprias superadas, `restart_to=fastboot` dentro da cópia e
+slot `b`; aba GPU primeiro e inteira, para o `coreimage.software` nomear onde
+trava pelas linhas `entered` e `returned` do slot, com o grafo de stitching
+aparecendo se o pedido acontecer, ou cair com causa nomeada; aba Metal em
+seguida, com o `metal.mem.room` por último em abertura fresca depois de
+colhidos os demais resultados, MPS, SceneKit e `metal.perf` com clock e
+temperatura durante a medição; retorno ao fastboot, slot `b` conferido e
+liberação imediata da trava ao terminar ou travar, sem segurar o aparelho
+para análise. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.
