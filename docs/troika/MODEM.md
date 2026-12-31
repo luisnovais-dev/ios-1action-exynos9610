@@ -1263,6 +1263,38 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
     já logado. Um pedido de arquivo com caminho no corpo aparece como quase tudo imprimível com uma
     sequência longa; um pedido de NV binário aparece como pouco imprimível. Nenhum byte do corpo vai
     para o log, porque ele pode carregar dado de NV.
+  - **Hipótese 3, rodada paralela A de fontes (2026-12-31, sem aparelho): nenhum formato novo casa, e
+    nenhum código de resposta entrou.** Fontes novas conferidas, com licença arquivo a arquivo e
+    agradecimento: o device tree público do troika no kernel da LineageOS (obrigado ao projeto
+    LineageOS; arquivo `modem-ss360ap-sit-pdata.dtsi` com cabeçalho GPL-2.0) declara o `umts_rfs0` com
+    `iod,id = <41>`, formato RAW e `iod,app = "RFS"`, aplicativo distinto do `"RIL"` dos canais
+    `umts_ipc0/1`, e a árvore comum do Exynos 9610 só dá dono e permissão ao nó, sem serviço `rfsd`
+    nomeado; o dossiê público do CellGuard (obrigado ao sssnake/SetecLabs; arquivo sem cabeçalho de
+    licença próprio, portanto só fato citado, nada reaproveitado) mapeia o mesmo canal `0x29` RAW no
+    Shannon S5400 dos Pixel e prova o enquadramento SIPC5 do `cpif`: o kernel põe e tira o cabeçalho
+    de enlace e o espaço de usuário troca só o payload, o que confirma que os 36, 12 e 24 bytes daqui
+    já são payload do RFS, sem cabeçalho de enlace escondido dentro; o kernel público `gs` do AOSP
+    (GPL-2.0 nos arquivos do `cpif`) só confirma essa camada, sem formato de payload; e o
+    ShannonBaseband do grant-h (obrigado ao autor; MIT só nos arquivos com SPDX) é ferramenta de
+    engenharia reversa do firmware, sem formato do canal. Decomposição dos três cabeçalhos contra cada
+    candidato, por aritmética: na leitura `u16` comando, `u16` identificador crescente e `u32`
+    comprimento do corpo, os três fecham exatos, 4/0/28 em 36, 7/1/4 em 12 e 6/2/16 em 24, mas isso
+    segue hipótese aritmética sem fonte. No formato clássico de 6 bytes, comprimento total `u32`,
+    comando `u8` e identificador `u8`, os comprimentos lidos seriam 4, 65543 e 131078 contra os
+    tamanhos reais 36, 12 e 24: não casa. Os valores de comando 4, 7 e 6 coincidem com os nomes
+    clássicos `IPC_RFS_WRITE_FILE`, `IPC_RFS_PUT_FILE` e `IPC_RFS_CLOSE_FILE` da tabela pública do
+    Replicant (obrigado ao Replicant e a Paul Kocialkowski), mas os corpos não combinam com esses
+    nomes na geração clássica, fechamento com corpo de 16 bytes e envio de arquivo com corpo de 4, e
+    a ordem write, put, close sem open antes também não fecha uma sequência de arquivo clássica;
+    coincidência de número não é fonte de formato. Como quadro SIT também não casa: o primeiro byte
+    seria tipo 4, 7 e 6, fora de pedido, resposta e indicação, e o comprimento no deslocamento do
+    SIT não bate com os tamanhos. Descartados nesta rodada: device tree e árvores do troika, dossiê
+    do CellGuard, kernel `gs` do AOSP e ShannonBaseband, todos sem payload do canal 41, somados aos
+    já descartados Scion, ztOS, s21-modem, libsamsung-ipc e omamobile. A observação seguinte mais
+    barata já está implementada e só compila: a forma do corpo sem conteúdo na próxima sessão, que
+    separa caminho imprimível de corpo binário e, com isso, pedido de arquivo de pedido de NV, antes
+    de qualquer resposta ser desenhada. Sem essa forma e sem fonte do formato de 8 bytes, responder
+    continua sendo inventar protocolo.
   - **A queda do `appState` já está isolada pela evidência existente, e a fila seguinte a confirma nas
     mesmas condições.** Com a assinatura pulada (`uicc=2`, `modem41`), o `appState` ficou 5 depois do
     ponto da assinatura e o rádio não acampou. Com ACTIVATE aceito (`uicc=1`), ficou 5 e não acampou.
