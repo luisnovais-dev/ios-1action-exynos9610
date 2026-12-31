@@ -15,8 +15,9 @@
  * troika_cpu=4  the governor, for use (needs troika_pm_write=1). Every 100 ms: each cluster's clock follows its busiest
  *               core (up at once, to the top when a core had no time left; down a level after half a second of less),
  *               under a ceiling that follows the hottest sensor: troika_cpu_big= and troika_cpu_lit= at most (2314 and
- *               1950), one level less every 300 ms from troika_cpu_temp= (75), at once no more than 1898/1638 from 5
- *               degrees over it and the boot clocks from 8 over, one level back each second 5 under it. No
+ *               1950), one level less every 300 ms from troika_cpu_temp= (75), at once no more than 1898/1638 from 80
+ *               degrees and the boot clocks from 83, whatever troika_cpu_temp= says (a higher one must not eat the
+ *               margin under the 85 degree stop), one level back each second 5 under it. No
  *               temperature: the boot clocks. tmu_poll is 100 ms by itself with this.
  * troika_cpu_sleep=1 (with troika_cpu=2): while iOS has the screen off (hakios_panel_is_on()), both clusters at the
  *               fvmap's low rates (A73 728, A53 403 MHz), at the boot supply: no voltage goes under the boot's, and no
@@ -647,14 +648,15 @@ governor(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t sleep_on
 			idle_before[cpu] = idle;
 		}
 
-		/* the heat's ceiling */
+		/* the heat's ceiling; the safe level and the boot clocks come at hot_c + 5 and + 8, and
+		 * never later than 80 and 83, so a high troika_cpu_temp= keeps its margin under the stop */
 		mc = hakios_thermal_max_mc();
 		hottest = mc > hottest ? mc : hottest;
-		if (mc <= 0 || mc >= ((int)hot_c + 8) * 1000) {
+		if (mc <= 0 || mc >= ((int)hot_c + 8 < 83 ? (int)hot_c + 8 : 83) * 1000) {
 			ceiling = 0;
 			cool_for = hot_for = 0;
 		} else if (mc >= (int)hot_c * 1000) {
-			if (mc >= ((int)hot_c + 5) * 1000 && ceiling > SAFE_LEVEL) {
+			if (mc >= ((int)hot_c + 5 < 80 ? (int)hot_c + 5 : 80) * 1000 && ceiling > SAFE_LEVEL) {
 				ceiling = SAFE_LEVEL;
 				hot_for = 0;
 			} else if (++hot_for >= 3 && ceiling > 0) {
@@ -707,6 +709,9 @@ governor(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t sleep_on
 			say("troika_cpu: governor: a supply or a PLL did not take: the boot clocks, and no more\n");
 			(void)gov_set(0, 0);
 			(void)gov_set(1, 0);
+			/* gov_set(0) alone leaves the screen-off clocks (403/728) standing: the PLLs too */
+			(void)pll_set(&clusters[0], clusters[0].boot_con0 & PLL_PMS);
+			(void)pll_set(&clusters[1], clusters[1].boot_con0 & PLL_PMS);
 			return;
 		}
 		waited += 100;
