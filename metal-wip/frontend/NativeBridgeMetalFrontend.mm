@@ -881,21 +881,28 @@ struct NBLibraryDataObject {
  const uint8_t *bytes;
  unsigned char tail[256];
 };
+// Exact semantics for the three slots published reverse engineering names (23 setPosition,
+// 24 readBytes, 25 getFileSize); every other slot is logged and answered 0, never classified
+// by register shape, because registers past a slot's arity are caller garbage and a guessed
+// memcpy can corrupt the caller. Every call is logged with position before/after and the
+// return value, so one session can close the semantics instead of only naming first use.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
- if(nbCensusOnce([NSString stringWithFormat:@"libraryData vtable slot %d",slot]))
-  nbCensusLog([NSString stringWithFormat:
-      @"native-metal: libraryData vtable slot %d (offset 0x%x) called a=0x%llx b=0x%llx c=0x%llx position %llu of %llu bytes caller %@",
-      slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
-      (unsigned long long)object->position,(unsigned long long)object->bytesLength,
-      nbCallerName(__builtin_return_address(0))]);
- if(a>0x10000 && b>0 && b<=object->bytesLength && object->position+b<=object->bytesLength) {
-  memcpy((void *)a,object->bytes+object->position,(size_t)b);
-  object->position+=b;
-  return b;
+ uint64_t before=object->position;uintptr_t result=0;
+ if(slot==23) {object->position=a<=object->bytesLength?a:object->bytesLength;}
+ else if(slot==24) {
+  uint64_t want=b,avail=object->position<object->bytesLength?object->bytesLength-object->position:0;
+  uint64_t take=want<avail?want:avail;
+  if(a>0x10000 && take) {memcpy((void *)a,object->bytes+object->position,(size_t)take);object->position+=take;result=(uintptr_t)take;}
  }
- if(b==0 && a<=object->bytesLength) {object->position=a;return 0;}
- return (uintptr_t)object->bytes;
+ else if(slot==25) {result=(uintptr_t)object->bytesLength;}
+ nbCensusLog([NSString stringWithFormat:
+     @"native-metal: libraryData vtable slot %d (offset 0x%x) called a=0x%llx b=0x%llx c=0x%llx position %llu->%llu of %llu bytes returned 0x%llx caller %@",
+     slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
+     (unsigned long long)before,(unsigned long long)object->position,
+     (unsigned long long)object->bytesLength,(unsigned long long)result,
+     nbCallerName(__builtin_return_address(0))]);
+ return result;
 }
 template<int Slot> static uintptr_t nbLibraryDataSlot(void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  return nbLibraryDataStub(Slot,self,a,b,c);
@@ -3253,13 +3260,22 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
  state.color0Format=d.colorAttachments[0].pixelFormat;state.sampleCount=d.rasterSampleCount;
  state.depthFormat=d.depthAttachmentPixelFormat;state.stencilFormat=d.stencilAttachmentPixelFormat;
+ NSMutableString *vdesc=[NSMutableString string];
+ if(MTLVertexDescriptor *v=d.vertexDescriptor)for(unsigned i=0;i<31;i++) {
+  MTLVertexAttributeDescriptor *at=v.attributes[i];if(at.format==MTLVertexFormatInvalid)continue;
+  MTLVertexBufferLayoutDescriptor *l=at.bufferIndex<31?v.layouts[at.bufferIndex]:nil;
+  [vdesc appendFormat:@" attr%u fmt%lu off%lu buf%lu stride%lu step%lu/%lu",i,
+   (unsigned long)at.format,(unsigned long)at.offset,(unsigned long)at.bufferIndex,
+   (unsigned long)(l?l.stride:0),(unsigned long)(l?l.stepFunction:0),(unsigned long)(l?l.stepRate:0)];
+ }
  state.descriptorSummary=[NSString stringWithFormat:
-     @"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu writeMask%lu blend%d raster%d topo%lu",
+     @"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu writeMask%lu blend%d raster%d topo%lu options%lu reflection%@%@",
      d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
      (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
      (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat,
      (unsigned long)d.colorAttachments[0].writeMask,(int)d.colorAttachments[0].blendingEnabled,
-     (int)d.rasterizationEnabled,(unsigned long)d.inputPrimitiveTopology];
+     (int)d.rasterizationEnabled,(unsigned long)d.inputPrimitiveTopology,
+     (unsigned long)options,reflection?@"requested-nil":@"not-requested",vdesc];
  nbLogPipelineObject([NSString stringWithFormat:@"native-metal: render pipeline object id=%llu made %@ caller %@",
      (unsigned long long)state.pipelineID,state.descriptorSummary,nbFirstForeignCaller()]);
  if(error)*error=nil;return (id<MTLRenderPipelineState>)state;

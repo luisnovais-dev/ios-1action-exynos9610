@@ -1908,3 +1908,86 @@ resultados, MPS, SceneKit com o censo fechado e `metal.perf` com clock e
 temperatura durante a medição; retorno ao fastboot, slot `b` conferido e
 liberação imediata da trava ao terminar ou travar, sem segurar o aparelho para
 análise. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.
+
+## Rodada off-line paralela (2026-12-31, aparelho indisponível)
+
+Quatro frentes off-line em paralelo, sem boot, sem trava e sem cópia para o
+MacBook, integradas nesta rodada. Nada novo foi visto no aparelho; o critério
+pré-Gate 4 segue aberto e o Gate 4 continua fechado.
+
+**`MTLLibraryData`.** A leitura provou um defeito da emulação diagnóstica da
+`glmetal17`: os três slots nomeados pela engenharia reversa pública do formato
+metallib (23 `setPosition` em `0xb8`, 24 `readBytes` em `0xc0`, 25
+`getFileSize` em `0xc8`, referência MIT conferida, nenhum código copiado) não
+eram tratados pelo número do slot, e sim pela forma dos registradores, inclusive
+registradores além da aridade, que são lixo do chamador. Com isso o
+`getFileSize` devolvia a base dos bytes em vez do tamanho, o `setPosition`
+podia não registrar a posição e um slot desconhecido com forma de leitura
+provocava `memcpy` para destino arbitrário. Corrigido nas duas cópias do
+frontend: os três slots têm semântica exata sobre os bytes reais carregados
+(posição limitada ao comprimento, leitura limitada ao restante, tamanho igual
+ao comprimento carregado), qualquer outro slot é logado e respondido zero, sem
+classificação por forma, e toda chamada é logada com posição antes e depois e
+valor devolvido, para uma sessão fechar a semântica em vez de só nomear o
+primeiro uso. Não sabido: se o tamanho esperado é o da biblioteca inteira ou o
+do módulo, se a posição é absoluta no contêiner e quais slots além do trio o
+chamador do stitching usa; a próxima sessão distingue pelos argumentos logados
+(posição zero e leitura de cabeçalho contra offset do módulo e leitura do
+módulo).
+
+**SceneKit branco.** São dois sintomas distintos. No snapshot
+`metal.scenekit`, draw válido de 36 índices no alvo 192×192 de clear branco e
+centro exatamente na cor de clear, sem recusa e sem mismatch, repetido nas
+`glmetal11/13/14/16`. No `scenekit.default` de tela, cada quadro traz um
+`setRenderPipelineState:nil` do segundo material sem pedido de criação visível,
+e pela semântica atual de `refuse:` esse `nil` condena o command buffer
+inteiro, que nunca é submetido; mesmo um draw principal perfeito não seria
+apresentado. Hipóteses restantes do snapshot, ordenadas: uniforms ou constantes
+do `commonprofile` não chegando ao shader (censo cego para `setBytes` e sampler
+até a `glmetal17`, reflection sempre `nil`, constantes de função perdidas no
+embrulho por `bitcodeData`), descriptor de vértice não casando com o buffer do
+índice 18, depth GreaterEqual contra `clearDepth` 1,0, cull back com winding
+clockwise, viewport ausente e leitura antes da conclusão. Nesta rodada o
+`descriptorSummary` passou a imprimir no censo serial os atributos e layouts
+do descriptor de vértice, as options e se a reflection foi pedida e respondida
+`nil`, que é a linha que separa as duas primeiras hipóteses e antes só existia
+no journal irrecuperável. A `glmetal17` já imprime depth-stencil posto,
+`clearDepth` e `setBytes`, portanto a próxima sessão mata ou confirma a
+hipótese de depth e parte da de uniforms sem código novo além deste.
+
+**Respring e sRGB/MSAA.** O respring repetiu nas `glmetal11/13/14/16` após o
+`metal.mem.room` passar com footprint de 2.567 a 2.574 MB num aparelho de
+4 GB, com cada buffer de 48 MB elevando o footprint em 64 MB, ou seja 512 MB
+de excesso nosso ainda sem dono, e a onda de jetsam começando cerca de
+cinquenta segundos antes do pico. O contraexemplo da `glmetal10`, que
+suportou o mesmo pico e fechou `done`, prova que a pressão do teste é
+necessária mas não suficiente; a variável de estado do sistema segue não
+separada. Mitigação honesta: fila com o teste por último em abertura fresca
+protege a colheita sem fechar o critério, e auditar o excesso de 16 MB por
+buffer é a única recuperação com potencial, com o censo de opções e
+armazenamento da `glmetal17` como instrumento. O magenta sRGB/MSAA segue
+estável entre 668.227 e 677.955 pixels, específico do destino
+`BGRA8Unorm_sRGB` 4x resolvido, com as hipóteses de frontend desligadas uma a
+uma e a causa provável na bridge ou no backend, cuja fonte completa não está
+neste repositório; a parte K40 é só origem e vocabulário, e o defeito continua
+bloqueante fora da classificação.
+
+**Preparação do Gate 4, sem implementar.** Inventário do frontend AIR do repo:
+17 arquivos em `core/tools/mesa/air/`, 16 com cabeçalho SPDX MIT dos Darwin on
+redwood contributors e um sem cabeçalho, justamente `air_metal.h`, o contrato
+sobre o qual a bridge seria escrita; `hakiosmetal_air.m` também não traz
+cabeçalho, coberto por diretório pelo `LICENSE` da raiz, enquanto a cobertura
+de `air_metal.h` é ambígua e não se presume MIT para ele antes de resolver o
+cabeçalho com quem tem autoridade. A API `rwa_*` tem 31 funções com caminho
+Panfrost declarado no código, mas não há alvo de host que compile o caminho
+Panfrost hoje, o cache de pipelines em disco não existe, a dobra de grafo
+multi-nó em NIR não existe e o teste sintético do stitcher, executado nesta
+rodada com 16 de 16 verificações, cobre só a decisão de composição e recusa
+sobre grafos sintéticos. A compilação com `GALLIUM_PANFROST` segue afirmação do
+documento do Gate 3, não reverificada nesta máquina.
+
+Verificação desta rodada neste computador: conformidade verde nas duas cópias
+do frontend, incluindo os testes sintéticos de grafo e de contêiner. Imagem
+nova não foi gerada com o aparelho indisponível; a compilação no desktop e a
+imagem seguinte, com `restart_to=fastboot` e hash, entram no pré-voo da
+próxima sessão, que roda a fila já elencada com a aba GPU primeiro.
