@@ -193,3 +193,12 @@ restart_to=fastboot`. No log, conferir a linha `s2mu106: cable:` com o tipo clas
 MUIC, a linha de saúde com `RBATCAP`/`BATCAP` crus e o publicado, e a ausência de panic ou reinício sozinho.
 Puxar o cabo, o ícone sem cabo e o carregador de parede ficam para sessão com o usuário. Se a URL de
 Armazenamento não abrir a página certa, registrar o que abriu em vez de insistir na trava.
+
+Imagem gerada em 2026-12-31 no desktop a partir de `2c40f29`, pela receita das outras frentes, com o ramdisk
+remontado da árvore do `glmetal-root17` mais `battery_test` novo, `usbdropd`, `libhakios.sb.dylib` com o Remove
+App, o job do `usbdropd` e `rc.jobs.cabo` como `etc/rc.jobs`: `xnu-troika-cabo-a.img`, 52.187.136 bytes,
+SHA-256 `14a93cbbfabc0633e52974800e64ba14d48385566558029b74366317a5e4d66f`, idêntico no desktop e no MacBook
+(`~/troika-cabo/`). Argumentos conferidos dentro da imagem: `s2mu106=1`, `s2mu106_health=1`, `usb_msc=1`,
+`restart_to=fastboot`, `loader_return_after=600`, `cpus=7`, `bootcpu=4`, sem `metal=2`. A sessão confere
+primeiro o console, o tipo do cabo e a saúde, e só depois o disco do `usb_msc` no computador, para uma falha do
+MSC não esconder o resto. Nada foi bootado ainda.
