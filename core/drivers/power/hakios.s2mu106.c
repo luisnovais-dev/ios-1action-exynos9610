@@ -78,6 +78,10 @@ say(const char *format, ...)
 #define SECOND_CHARGER          0x41    /* the S2MCS02, the parallel charger on the same bus */
 #define CHG_STATUS0             0x0E
 #define CHG_STATUS1             0x0F
+#define CHG_INPUT_LIMIT         0x19    /* read only: the limit as set, logged, never written (CARGA.md) */
+#define MUIC_DEVICE_TYP1        0x47
+#define MUIC_DEVICE_TYP2        0x48
+#define MUIC_CHG_TYP            0x4D
 #define MUIC_DEVICE_APPLE       0x4E
 
 /* ---- the bus (i2c-s3c2410.c's registers; the polled transfers of hakios.melfas_mss100.c) ---- */
@@ -466,6 +470,13 @@ cable_read(struct hakios_battery_state *b, struct s2mu106_cable_raw *c)
 	i2c = i2c1;
 	ok = bus_read(CHARGER, CHG_STATUS0, &c->status0, 1) == 0 && bus_read(CHARGER, CHG_STATUS1, &c->status1, 1) == 0 &&
 	    bus_read(MUIC, MUIC_DEVICE_APPLE, &c->apple, 1) == 0;
+	if (ok) {
+		/* the type and the limit are extra: failing to read them loses the type, not the cable */
+		c->has_type = bus_read(MUIC, MUIC_DEVICE_TYP1, &c->typ1, 1) == 0 &&
+		    bus_read(MUIC, MUIC_DEVICE_TYP2, &c->typ2, 1) == 0 &&
+		    bus_read(MUIC, MUIC_CHG_TYP, &c->chg_typ, 1) == 0;
+		c->has_input_limit = bus_read(CHARGER, CHG_INPUT_LIMIT, &c->input_limit, 1) == 0;
+	}
 	i2c = gauge_bus;
 	if (ok) {
 		s2mu106_cable(c, b);
@@ -516,8 +527,12 @@ static void
 say_cable(const struct hakios_battery_state *b, const struct s2mu106_cable_raw *c, bool ok)
 {
 	if (ok) {
-		say("s2mu106: cable: %s; charger 0x0E %#x 0x0F %#x, MUIC 0x4E %#x\n", b->external ? "in" : "out",
-		    c->status0, c->status1, c->apple);
+		say("s2mu106: cable: %s, %s; charger 0x0E %#x 0x0F %#x, MUIC 0x47 %#x 0x48 %#x 0x4D %#x 0x4E %#x, "
+		    "input limit %d mA as set\n", b->external ? "in" : "out",
+		    !b->external ? "nothing on the other end" :
+		    b->usb_type == 1 ? "a computer's port" : b->usb_type == 3 ? "a charging downstream port" :
+		    b->usb_type == 2 ? "a charger" : "the other end not classified",
+		    c->status0, c->status1, c->typ1, c->typ2, c->chg_typ, c->apple, s2mu106_input_limit_ma(c));
 	} else {
 		say("s2mu106: cable: no answer (bus step %u): judged by the current\n", stats.last_error);
 	}

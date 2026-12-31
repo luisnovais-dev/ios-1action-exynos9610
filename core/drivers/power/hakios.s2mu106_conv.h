@@ -20,11 +20,34 @@
  * The cable, from two other parts of the same chip (read only):
  *   charger, 0x3D  0x0E bits 2:0  the USB input: 3 or 5 is a good supply; bits 7:5 = 0xA0 or 0x60 while it charges
  *                  0x0F           bit 7 not charging; bit 1 top-off, bit 0 done
- *   MUIC,    0x3E  0x4E bit 1     there is voltage on VBUS
+ *                  0x19           the input current limit the charger is set to: mA = n * 25 + 50 (logged only:
+ *                                 it is a setting somebody left, not what the adapter can give, and this
+ *                                 driver never writes it; docs/troika/CARGA.md)
+ *   MUIC,    0x3E  0x47           DEVICE_TYP1: bit 6 a dedicated charger (DCP), bit 5 a charging downstream
+ *                                 port (CDP), bit 2 a computer's USB port (SDP)
+ *                  0x48           DEVICE_TYP2: bit 7 SDP seen the slow way (SDP_1P8S)
+ *                  0x4D           CHG_TYP: bits 7, 5, 3 and 4 together are Motorola's "a charger" fall-back
+ *                  0x4E           DEVICE_APPLE: bit 1 there is voltage on VBUS; bits 7:4 an Apple charger's
+ *                                 class, 0.5, 1, 2 and 2.4 A
+ * The type cases and their order are Motorola's detect routine (drivers/muic/s2mu106-muic.c of
+ * vizPilot/kernel_motorola_exynos9610, branch twelve, GPL-2.0 or later; read, not copied), which only
+ * believes a type while VBUS is there. Whether the MUIC's detection has run at all by the time this
+ * kernel reads it, coming from the boot loader rather than Android, is not known yet: the raw bytes go
+ * to the log so a session can tell "no type" from "the wrong type".
  */
 struct s2mu106_cable_raw {
 	uint8_t status0, status1, apple;
+	uint8_t typ1, typ2, chg_typ, input_limit;
+	int has_type;                   /* typ1, typ2 and chg_typ were read */
+	int has_input_limit;            /* input_limit was read */
 };
+
+/* the charger's input current limit as set, in milliamps; -1 when it was not read */
+static inline int
+s2mu106_input_limit_ma(const struct s2mu106_cable_raw *c)
+{
+	return c->has_input_limit ? (int)c->input_limit * 25 + 50 : -1;
+}
 
 /* over what s2mu106_convert() made: the cable as the chip sees it, not as the current suggests */
 static inline void
@@ -33,6 +56,35 @@ s2mu106_cable(const struct s2mu106_cable_raw *c, struct hakios_battery_state *b)
 	unsigned input = c->status0 & 0x07, charge = c->status0 & 0xE0;
 
 	b->external = (c->apple & 0x02) != 0 || input == 3 || input == 5;
+	/*
+	 * What is on the other end, as Linux's POWER_SUPPLY_USB_TYPE_* (1 a computer's port, 2 a charger,
+	 * 3 a charging downstream port), which hakios.battery.cpp turns into the adapter family iOS
+	 * shows. Unknown stays 0 rather than guessed: a dedicated charger may also be a fast charger at
+	 * more than 5 V, so no voltage or current is published for it, and the input limit above is a
+	 * setting, not the adapter. An Apple charger's class is the one current the chip itself names,
+	 * at the 5 V those classes are defined at.
+	 */
+	b->usb_type = 0;
+	b->usb_voltage_uv = 0;
+	b->usb_current_ua = 0;
+	if (b->external && c->has_type) {
+		if (c->typ1 == 0x20) {                          /* CDP alone */
+			b->usb_type = 3;
+		} else if (c->typ1 == 0x04) {                   /* USB alone */
+			b->usb_type = 1;
+		} else if (c->typ1 == 0x40 || c->typ1 == 0x44 || c->typ1 == 0x60) {
+			b->usb_type = 2;                        /* DCP, alone or with USB or CDP */
+		} else if (c->typ2 == 0x80) {                   /* SDP_1P8S alone */
+			b->usb_type = 1;
+		} else if (c->apple & 0xF0) {                   /* an Apple charger */
+			b->usb_type = 2;
+			b->usb_voltage_uv = 5000000;
+			b->usb_current_ua = (c->apple & 0x10) ? 2400000 :
+			    (c->apple & 0x20) ? 2000000 : (c->apple & 0x40) ? 1000000 : 500000;
+		} else if (c->chg_typ & 0xB8) {                 /* Motorola's fall-back: a charger */
+			b->usb_type = 2;
+		}
+	}
 	if (!b->external) {
 		b->status = 2;          /* POWER_SUPPLY_STATUS_DISCHARGING */
 	} else if (b->current_ua > S2MU106_CHARGING_UA) {

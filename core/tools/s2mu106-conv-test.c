@@ -47,7 +47,7 @@ main(void)
 
 	/* the cable */
 	{
-		struct s2mu106_cable_raw c = { 0, 0x80, 0 };
+		struct s2mu106_cable_raw c = { .status0 = 0, .status1 = 0x80, .apple = 0 };
 
 		b.current_ua = -169000;
 		s2mu106_cable(&c, &b);
@@ -67,6 +67,53 @@ main(void)
 		b.current_ua = 500000;
 		s2mu106_cable(&c, &b);
 		assert(b.status == 1);
+	}
+	/* what is on the other end of the cable (MUIC DEVICE_TYP1/2, CHG_TYP, DEVICE_APPLE) */
+	{
+		struct s2mu106_cable_raw c = { .status0 = 0x05, .status1 = 0, .apple = 0x03, .has_type = 1 };
+
+		b.current_ua = 500000;
+		c.typ1 = 0x04;                          /* USB alone: a computer's port */
+		s2mu106_cable(&c, &b);
+		assert(b.external && b.usb_type == 1 && b.usb_voltage_uv == 0 && b.usb_current_ua == 0);
+		c.typ1 = 0x20;                          /* CDP alone */
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 3);
+		c.typ1 = 0x40;                          /* DCP alone, and with USB, and with CDP */
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 2 && b.usb_voltage_uv == 0);
+		c.typ1 = 0x44;
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 2);
+		c.typ1 = 0x60;
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 2);
+		c.typ1 = 0x24;                          /* a combination Motorola's routine does not name */
+		s2mu106_cable(&c, &b);
+		assert(b.external && b.usb_type == 0);
+		c.typ1 = 0, c.typ2 = 0x80;              /* SDP the slow way */
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 1);
+		c.typ2 = 0, c.apple = 0x13;             /* an Apple 2.4 A charger, VBUS there */
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 2 && b.usb_voltage_uv == 5000000 && b.usb_current_ua == 2400000);
+		c.apple = 0x83;                         /* Apple 0.5 A */
+		s2mu106_cable(&c, &b);
+		assert(b.usb_current_ua == 500000);
+		c.apple = 0x03, c.chg_typ = 0x08;       /* the fall-back bits: a charger */
+		s2mu106_cable(&c, &b);
+		assert(b.usb_type == 2 && b.usb_current_ua == 0);
+		c.chg_typ = 0, c.has_type = 0, c.typ1 = 0x40;   /* type not read: unknown, cable still seen */
+		s2mu106_cable(&c, &b);
+		assert(b.external && b.usb_type == 0);
+		c.has_type = 1, c.apple = 0, c.status0 = 0;     /* no cable: no type, whatever the bits say */
+		s2mu106_cable(&c, &b);
+		assert(!b.external && b.usb_type == 0 && b.status == 2);
+		/* the input limit as set: 0x2E was the 1200 mA read on the phone on 2026-12-28 */
+		c.has_input_limit = 1, c.input_limit = 0x2E;
+		assert(s2mu106_input_limit_ma(&c) == 1200);
+		c.has_input_limit = 0;
+		assert(s2mu106_input_limit_ma(&c) == -1);
 	}
 	printf("s2mu106-conv-test: all passed\n");
 	return 0;
