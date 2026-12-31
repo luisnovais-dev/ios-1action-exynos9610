@@ -488,17 +488,31 @@ loader_return_timer(__unused thread_call_param_t p0, __unused thread_call_param_
  * interrupts masked all stop the feeding and the watchdog resets the phone; a hung interface with
  * launchd alive is not caught, and is not claimed. At 85 degrees the feeding stops too: the thermal
  * stop hands the phone back cleanly first, and the watchdog is only the backstop if that path itself
- * hangs. Sleep pauses the feeding through hakios_wdt_progress_pause(), which the sleep work must
- * call around suspend; until it does, wdt_progress and system sleep must not be combined.
- * docs/troika/WATCHDOG.md
+ * hangs. System sleep stops every thread that could feed it, so the sleep path calls
+ * hakios_wdt_progress_pause() around suspend (patch 1525, psci_smp_sleep_boot_cpu()): pausing the
+ * feeding alone would only guarantee the expiry, so the pause is in the hardware -- the reset is
+ * masked in the PMU first, then the count is stopped, and on waking the count is reloaded in full,
+ * the watchdog re-armed and the reset unmasked last, with the progress snapshot taken again so the
+ * full period after waking still has to be earned by new ticks or frames. That is the method of
+ * Linux's s3c2410_wdt suspend (save WTCON/WTDAT, mask the reset, restore on resume; GPL-2.0-or-later,
+ * read for the method, no code copied; docs/troika/REFERENCIAS.md). It is off unless the boot-arg
+ * wdt_sleep_pause=1 asks for it beside wdt_progress=1 and syssleep=1: without it nothing here
+ * touches the PMU and the behaviour is exactly what it was, expiry in sleep included, so the two
+ * must still not be combined without it. docs/troika/WATCHDOG.md, docs/troika/SONO-NUCLEOS.md
  */
 #define WDT_PROGRESS_PA          0x10050000u
 #define WDT_PROGRESS_WTCON       0x0
 #define WDT_PROGRESS_WTDAT       0x4
 #define WDT_PROGRESS_WTCNT       0x8
+#define WDT_PROGRESS_WTCLRINT    0xC
 #define WDT_PROGRESS_RUN         0x21u
 #define WDT_PROGRESS_LOOK_S      5
 #define WDT_PROGRESS_STOP_MC     85000
+/* the PMU (0x11860000) and cluster 0's bit in it, as the loader arms them (xnuloader/loader.c) */
+#define WDT_PROGRESS_PMU_PA      0x11860000u
+#define WDT_PROGRESS_PMU_DISABLE 0x408
+#define WDT_PROGRESS_PMU_MASK    0x40C
+#define WDT_PROGRESS_PMU_BIT     (1u << 23)
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void loader_log_printf(const char *fmt, ...);    /* xnu/patches/1503-early-log-and-panic.patch */
@@ -509,11 +523,15 @@ extern _Bool hakios_panel_is_on(void) __attribute__((weak));    /* drivers/gpu/h
 static _Atomic uint64_t wdt_progress_ticks;
 static _Atomic int wdt_progress_paused;
 static vm_offset_t wdt_progress_base;
+static vm_offset_t wdt_progress_pmu;
 static uint32_t wdt_progress_count;
+static uint32_t wdt_progress_wtcon;     /* as armed by the loader, to put back after sleep */
 static uint64_t wdt_progress_last_ticks;
 static uint64_t wdt_progress_last_frames;
 static int wdt_progress_screen_on = 1;
 static int wdt_progress_active;
+static int wdt_progress_sleep_pause;    /* wdt_sleep_pause=1: the pause may touch the hardware */
+static int wdt_progress_hw_paused;
 static thread_call_t wdt_progress_call;
 
 void
@@ -522,16 +540,72 @@ hakios_wdt_progress_tick(void)
 	os_atomic_add(&wdt_progress_ticks, 1, relaxed);
 }
 
-void
-hakios_wdt_progress_pause(int paused)
-{
-	os_atomic_store(&wdt_progress_paused, paused != 0, relaxed);
-}
-
 static uint64_t
 wdt_progress_frames(void)
 {
 	return hakios_frame_progress != NULL ? hakios_frame_progress() : 0;
+}
+
+static uint32_t
+wdt_progress_rd(vm_offset_t base, uint32_t off)
+{
+	return *(volatile uint32_t *)(base + off);
+}
+
+static void
+wdt_progress_wr(vm_offset_t base, uint32_t off, uint32_t value)
+{
+	*(volatile uint32_t *)(base + off) = value;
+	__builtin_arm_dsb(0xf);         /* DSB SY: the write lands before the next step is taken */
+}
+
+/*
+ * Around system sleep (patch 1525): with wdt_sleep_pause=1 the watchdog itself is paused, not
+ * just its feeding. Pausing masks the reset in the PMU before stopping the count, so no order of
+ * the two writes can reset the phone on the way in; resuming reloads the full count, re-arms and
+ * unmasks last, so the period after waking is whole and still has to be earned. Without the
+ * boot-arg, or without the feeder active, this does nothing at all. Called on the boot processor
+ * with the other processors already down (in) or not yet back (out); the feeder's thread call does
+ * not run across sleep, and wdt_progress_paused keeps it from feeding in the moments either side.
+ */
+void
+hakios_wdt_progress_pause(int paused)
+{
+	if (!wdt_progress_active || !wdt_progress_sleep_pause) {
+		return;
+	}
+	if (paused && !wdt_progress_hw_paused) {
+		os_atomic_store(&wdt_progress_paused, 1, relaxed);
+		wdt_progress_wr(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK,
+		    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK) | WDT_PROGRESS_PMU_BIT);
+		wdt_progress_wr(wdt_progress_base, WDT_PROGRESS_WTCON,
+		    wdt_progress_rd(wdt_progress_base, WDT_PROGRESS_WTCON) & ~WDT_PROGRESS_RUN);
+		wdt_progress_hw_paused = 1;
+		loader_log_printf("wdt_progress: paused for sleep (WTCON %x, MASK_WDT_RESET_REQUEST %x)\n",
+		    wdt_progress_rd(wdt_progress_base, WDT_PROGRESS_WTCON),
+		    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK));
+	} else if (!paused && wdt_progress_hw_paused) {
+		wdt_progress_wr(wdt_progress_base, WDT_PROGRESS_WTCNT, wdt_progress_count);
+		wdt_progress_wr(wdt_progress_base, WDT_PROGRESS_WTCLRINT, 1);
+		wdt_progress_wr(wdt_progress_base, WDT_PROGRESS_WTCON, wdt_progress_wtcon);
+		wdt_progress_wr(wdt_progress_pmu, WDT_PROGRESS_PMU_DISABLE,
+		    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_DISABLE) & ~WDT_PROGRESS_PMU_BIT);
+		wdt_progress_wr(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK,
+		    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK) & ~WDT_PROGRESS_PMU_BIT);
+		wdt_progress_hw_paused = 0;
+		wdt_progress_last_ticks = os_atomic_load(&wdt_progress_ticks, relaxed);
+		wdt_progress_last_frames = wdt_progress_frames();
+		os_atomic_store(&wdt_progress_paused, 0, relaxed);
+		loader_log_printf("wdt_progress: resumed after sleep (WTCON %x, WTCNT %x, "
+		    "MASK_WDT_RESET_REQUEST %x)%s\n",
+		    wdt_progress_rd(wdt_progress_base, WDT_PROGRESS_WTCON),
+		    wdt_progress_rd(wdt_progress_base, WDT_PROGRESS_WTCNT),
+		    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK),
+		    (wdt_progress_rd(wdt_progress_base, WDT_PROGRESS_WTCON) & WDT_PROGRESS_RUN) ==
+		    WDT_PROGRESS_RUN &&
+		    !(wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK) & WDT_PROGRESS_PMU_BIT) ?
+		    "" : ": NOT RE-ARMED, the watch is off until the next boot");
+	}
 }
 
 static void
@@ -562,7 +636,7 @@ wdt_progress_look(__unused thread_call_param_t p0, __unused thread_call_param_t 
 static void
 wdt_progress_init(void)
 {
-	uint32_t enabled = 0, wtcon;
+	uint32_t enabled = 0, sleep_pause = 0, wtcon;
 
 	if (wdt_progress_active || !PE_parse_boot_argn("wdt_progress", &enabled, sizeof(enabled)) ||
 	    enabled == 0) {
@@ -576,12 +650,31 @@ wdt_progress_init(void)
 		    wtcon, wdt_progress_count);
 		return;
 	}
+	wdt_progress_wtcon = wtcon;
+	if (PE_parse_boot_argn("wdt_sleep_pause", &sleep_pause, sizeof(sleep_pause)) && sleep_pause != 0) {
+		/* only where the PMU is as the loader left it armed: this bit clear in both registers */
+		wdt_progress_pmu = ml_io_map(WDT_PROGRESS_PMU_PA, 0x1000);
+		if (wdt_progress_pmu != 0 &&
+		    !(wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_DISABLE) & WDT_PROGRESS_PMU_BIT) &&
+		    !(wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK) & WDT_PROGRESS_PMU_BIT)) {
+			wdt_progress_sleep_pause = 1;
+		} else {
+			loader_log_printf("wdt_progress: wdt_sleep_pause refused, the PMU does not show the "
+			    "watchdog armed (DISABLE_WDT %x, MASK_WDT_RESET_REQUEST %x); sleep and "
+			    "wdt_progress must not be combined\n",
+			    wdt_progress_pmu != 0 ?
+			    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_DISABLE) : 0,
+			    wdt_progress_pmu != 0 ?
+			    wdt_progress_rd(wdt_progress_pmu, WDT_PROGRESS_PMU_MASK) : 0);
+		}
+	}
 	wdt_progress_last_ticks = os_atomic_load(&wdt_progress_ticks, relaxed);
 	wdt_progress_last_frames = wdt_progress_frames();
 	wdt_progress_active = 1;
 	wdt_progress_call = thread_call_allocate(wdt_progress_look, NULL);
 	wdt_progress_look(NULL, NULL);
-	loader_log_printf("wdt_progress: feeding the cluster 0 watchdog only while progress advances\n");
+	loader_log_printf("wdt_progress: feeding the cluster 0 watchdog only while progress advances%s\n",
+	    wdt_progress_sleep_pause ? "; paused in hardware across sleep (wdt_sleep_pause=1)" : "");
 }
 
 __startup_func
