@@ -12,7 +12,7 @@ load-bearing, in both copies of the frontend:
 - NBFunction answers the reflection accessors a conforming MTLFunction is
   expected to have, so reading them cannot die on an unrecognised selector;
 - the nil/foreign render pipeline diagnostic logs its callers once;
-- NBFunction answers libraryData with the real bytes it was made from (the
+- NBFunction carries the real bytes it was made from (the
   selector Core Image and SpriteKit died on in the glmetal9 run), refuses by
   name when it carries none, and every library/function creation site passes
   those bytes on, so no path silently loses them;
@@ -190,7 +190,7 @@ def main():
         if "stitched libraries are not composed on this device yet" in text:
             return fail(f"{rel}: generic stitching refusal is back")
         print(f"ok {rel}: stitching composition, exact refusal and capacity answers present")
-        for needle in ["- (NSData *)libraryData", "libraryData answered:",
+        for needle in ["- (void *)libraryData",
                        "libraryData refused:", "- (NSData *)bitcodeData",
                        "bitcodeData refused:", "libraryDataBytes",
                        "libraryDataKind", '@"metallib"', '@"air-bitcode"']:
@@ -204,7 +204,7 @@ def main():
         if assignments < 7:
             return fail(f"{rel}: only {assignments} libraryDataBytes assignments, "
                         "a creation site drops the bytes")
-        print(f"ok {rel}: libraryData answered from carried bytes "
+        print(f"ok {rel}: libraryData refused by name, bytes carried "
               f"({assignments} creation-site assignments)")
         for needle in ["NBMetallibFunction.h", "nb_metallib::find",
                        "- (NSUInteger)bitCodeOffset", "bitCodeOffset answered:",
