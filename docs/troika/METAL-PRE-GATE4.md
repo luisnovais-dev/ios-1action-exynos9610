@@ -1723,3 +1723,62 @@ offset e comprimento já lidos, com censo. Fica aberto se o offset respondido é
 arquivo ou relativo à seção de bitcode do contêiner, segundo defeito possível mascarado pelo
 primeiro, e se o chamador aceita a recusa e cai em erro tratável ou dereferencia o `NULL`.
 Conformidade verde nas duas cópias.
+
+## Marco off-line: log da `glmetal15` pendente de desbloqueio e imagem `glmetal16` pronta
+
+Este marco é só off-line, sem aparelho, sem trava, sem PR e sem merge. O log serial da
+sessão `glmetal15` ficou registrado no MacBook com 2.597.563 bytes e SHA-256
+`7967b248e44f38f79b55ad5ad7e90d18b035f9a9297493fca890a2b18c532f42`, captura das 00:30:37
+às 01:00:45 de 2026-12-31, e o original não foi apagado nem alterado. Neste marco a cópia
+para análise não pôde ser feita: a rota até o desktop respondeu, mas o MacBook recusou o
+login remoto, primeiro como sistema bloqueado e depois com a chave do desktop não aceita,
+e a rota pela tailnet não respondeu. Portanto os números da aba Metal acionada depois da
+aba GPU, o respring, o SceneKit, o MPS e o `metal.perf` desta sessão continuam não
+sabidos, e nenhum número novo da aba Metal é afirmado aqui. O que já estava visto no
+aparelho e registrado acima continua valendo: a aba GPU fechou `done` em 68 PASS, 3 FAIL,
+3 CRASHED e 10 SKIP em 84, o `bitCodeFileSize` respondeu o módulo de 6.704 bytes no offset
+44.044 e o chamador caiu no mesmo SIGSEGV nos três testes de CoreImage e SpriteKit, sem o
+grafo de stitching aparecer. O critério pré-Gate 4 segue não fechado e o Gate 4 continua
+fechado, porque CoreImage e SpriteKit não funcionaram, e os demais itens dependem do log
+pendente e da próxima sessão. A análise completa do log entra quando o MacBook for
+desbloqueado e a cópia conferir o hash registrado, com seriais e identificadores filtrados
+antes de qualquer trecho ir ao repositório.
+
+A imagem `glmetal16` está pronta no desktop, na pasta da rodada, em arquivo novo
+`xnu-troika-glmetal16.img`, pela mesma receita comparável das rodadas anteriores, com o
+frontend do commit `25bcafe`, que recusa o `libraryData` com `NULL` nomeado e responde o
+`bitcodeData` com a fatia real do módulo. As duas cópias compilaram no desktop com o
+theos, SDK iPhoneOS 16.5 e alvo `arm64-apple-ios16.0`, ligando contra a
+`libmetal2vulkan.dylib` das peças do Gate 1, com conformidade verde neste computador e no
+desktop, 295 avisos em cada cópia, o mesmo número da `glmetal15`, e nenhum erro. O plug-in
+da cópia `metal-wip`, que é a que sobe na imagem, tem 964.784 bytes e SHA-256
+`710fea0dcc9d1fa2eca97d7bea2954723098e3839f6f07d43f3641227dd47671`; o da cópia `core`, só
+compilada, tem 960.480 bytes e SHA-256
+`92594b5cc07f04c2e824f42be279f6ae4ea531ec0080c5686fc985014d1a4ce4`, ambas Mach-O arm64
+bundle, fora do git. O ramdisk `glmetal-root16.apfs` tem 24.190.976 bytes e SHA-256
+`70fbf9f136d2e6f952a30a06ca0a3fe689df91e8a479c449a888c673f64f9cac`, diferindo da árvore da
+`glmetal15` em exatamente um dos 505 arquivos, o plug-in, com reextração idêntica do
+ramdisk remontado. A imagem tem 53.159.936 bytes e SHA-256
+`d35d1485bbee2830690fc260d8fef19767ea6fcd3ca8dcb29a23eb1544c646ba`, com
+`restart_to=fastboot` confirmado na montagem e dentro da própria imagem. Nada dela foi
+visto no aparelho ainda: o que está provado é compilação, manifesto de um arquivo,
+reextração idêntica e montagem. A imagem não foi copiada para o MacBook neste marco,
+porque a cópia é do marco da sessão, com hash conferido dos dois lados, e o espaço livre
+do MacBook não pôde ser conferido com o login recusado; nenhuma imagem foi removida do
+MacBook neste marco, e a limpeza, se necessária para a cópia, mantém só a imagem atual e
+a anterior imediata da frente Metal, removendo só imagens próprias já superadas com hash
+registrado e registrando o espaço liberado.
+
+Fila curta da próxima sessão, na ordem, só com `fastboot boot` pela RAM, nenhuma partição
+escrita e nunca Android. Primeiro o pré-voo: copiar a `glmetal16` para o MacBook em
+arquivo novo conferindo tamanho e SHA-256 dos dois lados, conferir espaço e limpar só o
+necessário como acima, confirmar `restart_to=fastboot` dentro da cópia e slot `b` no
+aparelho, parando se qualquer hash ou o slot divergir. Depois o boot com captura serial
+desde antes de subir, tela inicial e temperatura inicial registradas. Em seguida a aba GPU
+primeiro e inteira, para o CoreImage e o SpriteKit passarem da recusa nomeada do
+`libraryData`, ou caírem com causa nomeada, e o grafo de stitching aparecer no log se o
+pedido acontecer. Depois a aba Metal com progressão de aberturas, MPS, SceneKit e
+`metal.perf` com clock e temperatura durante a medição, registrando respring ou crash sem
+forçar reboot. Por fim o retorno ao fastboot pelo mecanismo da imagem, slot `b` conferido
+de novo e liberação imediata da trava assim que a fila terminar ou travar, sem segurar o
+aparelho para análise.
