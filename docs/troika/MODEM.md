@@ -1636,6 +1636,48 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   o kernel completo. Não sabido: se a seleção com RAT 4 é aceita fora da rede doméstica, o que a lista de
   redes devolve pelo driver atual, a lista de PLMN proibidos, `SimState`, `NsStartupFullService` e o
   formato do RFS. Portão da fase 1 segue aberto.
+- **Sessão `modem73`–`80` no aparelho (2026-12-31, fim da tarde): fila inteira sem mudança de sintoma,
+  portão aberto.** Oito imagens de 28.098.560 bytes montadas no desktop a partir de `475cf5e`, kernel
+  `cab2f451…`, todas com `troika_modem_sdm=2 troika_modem_dbt=0` e `restart_to=fastboot` conferidos dentro
+  da imagem, hash igual nos dois lados antes de cada boot, trava por boot liberada só após retorno ao
+  fastboot no slot `b`, só `fastboot boot` pela RAM e nenhuma partição escrita. A primeira tentativa do
+  `modem73` não conta: a captura serial começou antes de o dispositivo USB existir e o log saiu vazio; a
+  captura passou a esperar o dispositivo e a repetição, `modem73a`, é o teste válido. Hashes das imagens:
+  `modem73` `da287561…`, `modem74` `9747c590…`, `modem75` `3ae5854f…`, `modem76` `71b61186…`, `modem77`
+  `a6fdf0f9…`, `modem78` `a71ec968…`, `modem79` `8e8a3b03…` e `modem80` `b672a5e8…`. Logs sanitizados em
+  `docs/troika/logs/2026-12-31-modem73u1uicc20-console.log` e seguintes até o `modem80plmnvivou0`.
+  A captura DBT em buffer está validada no aparelho: a sequência completou e os polls foram alcançados nos
+  oito testes, sem a inundação da serial da sessão anterior. O despejo começou com 331 a 338 quadros
+  capturados somando cerca de 524 mil bytes de payload e 467 a 1.481 descartados contados, e a linha de
+  link mostrou 70 a 73 quadros despejados até ali, com capturados, descartados e na fila explícitos. O
+  `NsStartupFullService` segue não lido, porque os registros não ganham nome sem a imagem MAIN do CP.
+  Visto no aparelho, um por vez: `modem73a`, `uicc=1` com `uicc2=0`, assinatura do primeiro canal causa 0 e
+  a do segundo canal recusada com causa `0xb`, `appState` 5 e CS 0, PS 0, RAT 0 sem acampar, igual ao
+  `uicc=1` sozinho. `modem74`, `uicc=0` com `uicc2=1`, primeiro canal causa 0, segundo recusado com
+  `0xb`, `appState` 5 para 1 e acampou CS 3, PS 0, RAT 3 na Claro `72405` a −89 dBm, igual à linha de
+  base. Assinatura nos dois canais fica refutada como destrave: o segundo canal responde como slot sem
+  chip e nada muda nos dois sentidos. `modem75`, seleção automática depois do ON com `uicc=1`: o
+  `SET_NTW_MODE_AUTO` ficou sem resposta, `appState` 5 e nenhum acampamento. `modem76`, repetição do ON
+  com `uicc=1`: duas repetições dentro da janela, ambas causa `0x2`, nenhum operador. `modem77`, ablação
+  do dual com `uicc=0`, e `modem78`, ablação do attach APN com `uicc=0`: os dois acamparam CS 3, PS 0 na
+  Claro `72405`, sem registro, iguais à linha de base; nenhum dos dois comandos é o bloqueio. `modem79`,
+  sem OFF com `uicc=1`: marcadores `nooff-*`, `appState` 5 e nenhum acampamento, igual ao `uicc=1` com o
+  ciclo. `modem80`, `uicc=0` acampado na Claro `72405`: lista de redes no poll 3 respondeu causa `0x2` com
+  comprimento zero e a seleção manual da Vivo `72411` com RAT 4 no poll 4 respondeu causa `0x2`, sem mudar
+  o acampamento nem registrar; seleção manual tardia e lista de redes não destravam neste estado.
+  Nos oito testes os mesmos três pedidos RFS no canal `0x29`, sem resposta e com a mesma forma de corpo:
+  36 bytes com corpo de 28 e 17 imprimíveis em sequência, 12 bytes com corpo de 4 sem imprimíveis e 24
+  bytes com corpo de 16 e 2 imprimíveis. A fase do segundo pedido variou entre depois da assinatura, nos
+  testes com `uicc=0`, e depois do rádio ligado, nos com `uicc=1` e no sem OFF, sem mudar cabeçalho nem
+  forma. Nenhum outro canal desconhecido e nenhum poll com PS registrado.
+  No MacBook ficaram só a imagem atual `modem80` e a anterior `modem79`; as antigas da própria frente
+  `modem72` a `modem77` foram removidas ao longo da sessão, superadas e com hash registrado, com 3,5 GiB
+  livres ao fim. Aparelho liberado em fastboot no slot `b` às 17:01, sem trava do modem.
+  Leitura: as variantes da comparação com o Android e a seleção da rede doméstica estão refutadas como
+  destrave nesta sequência. O que sobra de pé é a hipótese 3, os três pedidos RFS sem resposta idênticos em
+  toda configuração, e o isolamento de SIM como item do mantenedor. Só compila: nada novo nesta sessão.
+  Não sabido: formato e resposta dos pedidos RFS, `SimState`, `NsStartupFullService` e por que o estado que
+  acampa é o que perde o SIM pronto. Portão da fase 1 não fechou: nenhum CS ou PS registrado.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
