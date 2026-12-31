@@ -76,3 +76,22 @@ Os cabeçalhos do bootloader do 9610 que também trazem base, bit e deslocamento
 Samsung, então nada deles foi copiado nem reproduzido, e os mesmos fatos foram conferidos na fonte GPL do
 kernel acima. Agradecemos ao trabalho de manutenção do driver `s3c2410_wdt` no Linux, às árvores Android
 que publicaram o mapa do 9610 e ao HakiOS e ao Scion pelo desenho da entrega do núcleo.
+
+## Sono, watchdog no sono e fluidez (2026-12-31)
+
+Referências consultadas por leitura nesta sessão, antes de codar a pausa do watchdog no sono e a leitura junta da
+thread de desenho. Agradecemos aos autores dos projetos abaixo. Nada foi copiado: o que entrou no troika foi método,
+com código próprio, e a licença foi conferida arquivo a arquivo.
+
+| Projeto | O que foi usado ou inspirado | Licença vista |
+|---|---|---|
+| [malthiscode/ios-b1lte](https://github.com/malthiscode/ios-b1lte) (Galaxy S10, Exynos 9820) | Sono de sistema demonstrado no aparelho: secundários por `CPU_OFF`, boot em `WFI` acordando a cada 50 ms, retomada por `CPU_ON`; os custos escondidos, gravação do volume de dados antes de dormir e blocos que ninguém desliga; profiler de PC por processo com thread principal isolada e contadores PMU | `NOTICE.md`: kernel e drivers APSL 2.0; `tools/` e documentação própria MIT |
+| [Scion-Project/scion-kernel](https://github.com/Scion-Project/scion-kernel) e [Scion-Project/xnu](https://github.com/Scion-Project/xnu) (Galaxy S9, Exynos 9810) | Idle profundo desenhado com modo seco, um núcleo por vez e contadores de retorno; suspend-to-idle com breadcrumb persistente e `RST_STAT`; no sono, o watchdog de hardware é alimentado no próprio laço de espera em vez de pausado, porque sono acima do prazo resetava; cena de fluidez com temperatura inicial, pid do `backboardd` conferido e comparação contra o desvio entre execuções | `LICENSE`: mudanças no XNU e `drivers/` APSL 2.0, ferramentas e documentação MIT; cabeçalhos novos de energia com SPDX MIT-0, tratados como APSL até confirmação |
+| [jesvi-eulah/Jesvi-iOS](https://github.com/jesvi-eulah/Jesvi-iOS) (Galaxy S20, Exynos 990) | `CPU_SUSPEND` em idle com estado `0x10000`, sequência de PMU antes da chamada, timer local MCT para acordar o núcleo desligado e contadores por núcleo | `LICENSE`: `xnu/files/` APSL 2.0; ferramentas e documentação MIT |
+| [UniXNU/ArmCpu](https://github.com/UniXNU/ArmCpu) | Política pura de idle testada no host: residência mínima, backoff após idles curtos, desarme após erros e recusa de power-down durante rendezvous do depurador | BSD-2-Clause-Patent no `LICENSE` e nos cabeçalhos |
+| Kernel Android do Exynos 9610 ([FreshROMs/android_kernel_samsung_exynos9610_mint](https://github.com/FreshROMs/android_kernel_samsung_exynos9610_mint)) | Fatos de hardware: estado c2 com `arm,psci-suspend-param = <0x0010000>`, residência mínima de 750 µs nos A53 e 2.000 µs nos A73, tabela de PMU própria do 9610 diferente da dos 9810, 9820 e 990, e o suspend do `s3c2410_wdt.c` salvando `WTCON`/`WTDAT` e restaurando na volta | GPLv2 no `COPYING` e nos cabeçalhos: só fatos, sem copiar código |
+
+Não foi encontrado port XNU público de aparelho Exynos 9610 ou 9611 com sono, idle profundo ou watchdog em sono
+implementados, nem medição pública de ganho de bateria do sono do S10 ou do idle dos outros. A sequência de PMU dos
+Exynos 9810, 9820 e 990 não transfere para o 9610, cuja tabela é outra, e o sono do S10 prova retomada sem fechar a
+conta de energia, que é o que a medição de consumo em [SONO-NUCLEOS.md](SONO-NUCLEOS.md) precisa fechar aqui.

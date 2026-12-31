@@ -177,3 +177,103 @@ quadros lentos foi entre desenho, GPU, espera antes do desenho e cópia. Relido 
 o log de 2026-12-28 com teto de 2314/1950 MHz tem 62 períodos do governador, pico de 81 °C, teto
 mínimo no nível 2, A73 a 2314 MHz em 43% do tempo contado e thread de desenho com 20,5 ms de CPU por
 quadro em média, mas nenhuma leitura de bateria, então o consumo daquela execução não foi medido.
+
+## Onde vão os cerca de 31 ms: cena repetível e leitura junta (2026-12-31, fora do aparelho)
+
+A thread de desenho gastando cerca de 31 ms de processador por quadro, com a GPU entregando o quadro
+em cerca de 13 ms a 1053 MHz e 20 a 24 quadros por segundo, foi vista no aparelho
+([GPU-RESULTADOS.md](GPU-RESULTADOS.md)). As peças para repartir esses 31 ms já existiam, em linhas e
+ferramentas separadas: o `fps_log` dá o tempo de processador da thread de desenho e o da GPU por
+segundo, o resumo `hakios-gl: after N frames` do `eagl.c` dá as fases do servidor de janelas
+(texturas das IOSurfaces, entregar os comandos, esperar o desenho, copiar para fora), o `glprof`
+amostra a pilha da thread enquanto ela está num processador, e o `touch_lat=1` separa desenho, GPU,
+espera antes do desenho e cópia quadro a quadro. Faltava juntar isso com a temperatura e o consumo
+do mesmo log, e uma cena que se repita igual entre execuções, porque as cenas anteriores não eram
+idênticas entre boots e os números eram só indicativos.
+
+`core/tools/draw-breakdown.py` faz a leitura junta de um log e diz o que falta em vez de inventar:
+thread de desenho e GPU por quadro, as fases do servidor de janelas diferidas entre resumos
+consecutivos (o resumo é média acumulada desde o boot, então a janela entre dois resumos é a cena, e
+não o boot), as pilhas mais frequentes do `glprof` como fração do tempo de processador, os estágios
+do `touch_lat=1`, e ao lado o governador, o sensor mais quente e a bateria com o consumo quando
+está sem cabo. O que as fases não somam sai como "o resto", que são as chamadas de desenho e o não
+cronometrado, nunca escondido. Relido por ela, o log de 2026-12-28 com teto de 2314/1950 MHz dá os
+mesmos números já registrados: 62 períodos do governador, pico de 81 °C, thread de desenho com
+20,5 ms por quadro, e nenhuma leitura de bateria. Teste de bancada:
+`python3 core/tools/draw-breakdown-test.py`.
+
+A cena repetível é pela consola USB (`usb_gadget=5`, [IOS-BOOT.md](IOS-BOOT.md)), sempre a mesma
+sequência, com o aparelho frio, o brilho anotado, a mesma página inicial e os mesmos widgets, uma
+espera fixa depois de a tela inicial aparecer para passar da rajada de partida, e a temperatura do
+sensor mais quente anotada na partida de cada execução, comparando só execuções que partirem a menos
+de 3 °C uma da outra, como fazem os ports lidos em [REFERENCIAS.md](REFERENCIAS.md). O pid do
+`backboardd` não pode mudar durante a cena, porque pid novo é queda dele, e cada configuração roda
+pelo menos duas vezes, para a diferença entre configurações ser comparada com o desvio entre
+execuções iguais, e não com um número único: abrir os Ajustes (`touch 614 710`), rolar a lista
+para cima e para baixo (`swipe ud 20 300 700`), voltar ao início (`button home`) e rolar as páginas
+de ícones (`swipe lr 10 300 700`). São duas execuções da mesma cena, porque o `glprof` suspende a
+thread a cada olhar e perturba o tempo que mede: a primeira sem ele, com `fps_log`, `touch_lat=1`,
+`cpuload=1000`, `troika_cpu=4 troika_pm_write=1` no teto de 1898/1638 MHz, `mali_gov=1` e
+`s2mu106=1`, para os tempos; a segunda igual mais `glprof=500`, para as pilhas. Antes de acreditar
+nas pilhas, comparar o tempo da thread de desenho entre as duas: se a segunda for muito mais lenta,
+a amostragem está pesando e o `glprof` sobe para 1000. Com cabo, a corrente da bateria não é o
+consumo do aparelho, então a cena pela USB mede tempo e temperatura, e o consumo continua sendo o
+do protocolo de uso sustentado acima, sem cabo, com os mesmos gestos à mão. Com `metal=2` o resumo
+`hakios-gl` não existe, porque o desenho não passa pelo `eagl.c`, e a ferramenta diz isso: nesse
+caminho restam `fps_log`, `touch_lat=1` e o `glprof` só onde a thread passar pela biblioteca de GL.
+
+Revisão do governador contra este documento, feita fora do aparelho em 2026-12-31: o teto térmico
+descia um degrau a cada 300 ms a partir de `troika_cpu_temp=`, chegava ao nível seguro de 1898/1638
+a 5 °C acima dele e aos clocks do boot a 8 °C acima, então um `troika_cpu_temp=80` empurrava o nível
+seguro para os 85 °C da parada e os clocks do boot para 88 °C, comendo a margem. Agora o nível
+seguro vem no máximo aos 80 °C e os clocks do boot no máximo aos 83 °C, qualquer que seja o
+`troika_cpu_temp=`, como este documento sempre disse. E se uma troca de clock falhasse com a tela
+apagada, o governador saía deixando os clusters nos 403/728 MHz da tela apagada, porque voltar ao
+nível 0 não mexia na PLL; agora a saída por falha restaura também as PLLs dos clocks do boot. O
+leitor de uso sustentado passou a aceitar a linha `fps: cpu` com `(fb_rt)` e a dizer o tempo no topo
+permitido pelo teto da execução, e não só no topo da tabela. Nada disso foi visto no aparelho: só
+compila e os testes de bancada passam.
+
+## Fila do sono e da fluidez para quando o aparelho voltar (2026-12-31)
+
+Um teste por vez, pela RAM, parando na primeira falha, com a trava do aparelho, hash da imagem e log
+desde o boot registrados, e temperatura e consumo no mesmo log em todos: `tmu9610=3 tmu_stop=85` e
+`s2mu106=1` em todas as imagens, e `fps_log` onde houver interface. Toda imagem leva
+`restart_to=fastboot`, conferido na linha de comando dentro dela antes do boot, e o slot é conferido
+antes e depois. A etapa 5 do watchdog, o iOS com 8 núcleos, continua antes desta fila e com a fila
+própria dela em [WATCHDOG.md](WATCHDOG.md): nada aqui mistura 8 núcleos com sono antes de cada um
+passar sozinho.
+
+1. **Pré-voo.** Imagem iOS pela RAM com `syssleep=1`, `sleep_wake_after=90`, `cpus=7 bootcpu=4`,
+   `wdt=0`, `hx83112a=2 autolock=30`, `usb_gadget=5` e `restart_to=fastboot` conferidos dentro da
+   imagem, hash igual nos dois lados, aparelho em fastboot, slot conferido, bateria acima de metade
+   e sensor mais quente abaixo de 45 °C na partida. Para se qualquer argumento faltar, o hash
+   divergir ou o aparelho partir quente.
+2. **Sono sem watchdog, 7 núcleos.** Um único boot até a tela inicial, bloquear pelo power e esperar
+   o `sleep_wake_after=90` acordar sozinho. Evidência esperada: as linhas `hakios: sleep: the system
+   sleeps` e `awake after ... sleep_wake_after`, a tela de volta e o toque respondendo depois. Para
+   se não dormir, se não acordar no dobro do tempo ou se a tela não voltar: encerrar pelo power,
+   registrar a última linha do log e não repetir na mesma sessão.
+3. **Acordar pelo power.** Mesma imagem sem `sleep_wake_after`, bloquear, esperar 60 segundos e
+   acordar pelo power. Evidência esperada: `awake after ... the power key` e a interface respondendo.
+   Para se o power não acordar ou se acordar sem tela.
+4. **Sono com watchdog pausado, 7 núcleos.** Imagem com `wdt=progress60`, `syssleep=1`,
+   `wdt_sleep_pause=1`, `sleep_wake_after=150`, o governador térmico no teto de 1898/1638 MHz e o
+   resto como no passo 1. O sono de 150 segundos passa do prazo de 60 do watchdog, então só a pausa
+   no hardware explica não resetar. Evidência esperada: a linha do loader armando em 60 segundos, a
+   do kernel aceitando alimentar com a pausa de sono anunciada, `wdt_progress: paused for sleep`,
+   `resumed after sleep` sem `NOT RE-ARMED`, nenhum reset durante o sono e, depois de acordar, mais
+   de 120 segundos ocioso com a tela acesa sem reset, provando o rearme e o tick do `launchd`. Para
+   se resetar durante o sono, se a linha de pausa ou de retomada faltar ou se resetar no ocioso
+   depois de acordar.
+5. **Cena repetível de fluidez.** As duas execuções da cena acima, sem e com `glprof=500`, no teto de
+   1898/1638 MHz, lidas por `core/tools/draw-breakdown.py` e `core/tools/cpu-sustained.py`. Passa se
+   as duas derem a thread de desenho a menos de 10% uma da outra e a repartição dos milissegundos
+   sair completa, com temperatura no mesmo log. Para se algum processo do sistema cair ou o sensor
+   passar de 83 °C de forma sustentada.
+6. **Uso sustentado.** O protocolo de 20 minutos acima, primeiro 1898/1638 MHz e só se passar
+   2314/1950 MHz, sem cabo, com temperatura e consumo no mesmo log. Os critérios de parada são os de
+   lá.
+7. **Consumo do sono.** As três execuções de 30 minutos sem cabo de [SONO-NUCLEOS.md](SONO-NUCLEOS.md):
+   tela acesa parada, tela apagada acordado e dormindo. Só depois dos passos 2 a 4 passarem, porque
+   medir o consumo de um sono que não acorda não mede nada.

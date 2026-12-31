@@ -81,8 +81,9 @@ Não se sabe, portanto:
   e não prova interface, `launchd` nem thread de desenho vivos, então ele não alimenta nada sozinho. O
   desenho fechado em 2026-12-30 está na seção da etapa 4 abaixo.
 - No sono do sistema, o watchdog precisa ser pausado ou ter o prazo estendido, senão acorda o aparelho pelo
-  reset. O alimentador tem o gancho de pausa pronto, mas a frente do sono ainda precisa chamá-lo em volta
-  da suspensão; até lá, `wdt_progress` e sono do sistema não se combinam.
+  reset. Desde 2026-12-31 o caminho de sono chama o gancho em volta da suspensão e a pausa é no hardware,
+  mas só com o argumento explícito `wdt_sleep_pause=1` e ainda sem teste no aparelho; sem ele,
+  `wdt_progress` e sono do sistema não se combinam ([SONO-NUCLEOS.md](SONO-NUCLEOS.md)).
 - A parada por temperatura a 85 °C continua existindo e é anterior ao watchdog: quem esquenta deve sair
   pelo caminho limpo, não pelo reset.
 - Enquanto a etapa 3 não passar, toda imagem de teste continua levando `restart_to=fastboot`, como hoje.
@@ -174,10 +175,9 @@ etapa 5. O alimentador do kernel olha a cada 5 segundos e só reescreve `WTCNT` 
 desde a última alimentação, então interface travada, PID 1 morto e kernel girando com interrupções
 mascaradas param todos a alimentação e o vencimento reseta. A 85 °C ou acima a alimentação para também:
 a parada térmica devolve o aparelho pelo caminho limpo primeiro, e o watchdog fica só como reserva se
-esse caminho travar dentro do prazo restante. No sono, o gancho `hakios_wdt_progress_pause()` pausa a
-alimentação, mas quem suspende ainda precisa chamá-lo em volta da suspensão; o `syssleep=1` continua só
-compilado e sem esse chamado, então sono e `wdt_progress` não se combinam até a frente do sono ligar o
-gancho.
+esse caminho travar dentro do prazo restante. No sono, o gancho `hakios_wdt_progress_pause()` existia sem
+chamador nesta etapa; a frente do sono ligou-o em 2026-12-31, com pausa no hardware e argumento explícito,
+ainda sem teste no aparelho ([SONO-NUCLEOS.md](SONO-NUCLEOS.md)).
 
 Implementado, padrão seguro desligado e só compilado, sem teste no aparelho: o loader ganhou
 `wdt=progressSEGUNDOS`, com as mesmas recusas do `wdt=expire` (fora de 10 a 80 segundos recusa, e no
@@ -274,9 +274,10 @@ aparelho saudável. Com a tela apagada, os quadros param de contar, a pausa regi
 `frames paused, only the launchd tick feeds`, e só o tick do launchd alimenta: launchd morto com a
 tela apagada para a alimentação e o vencimento de 60 segundos reseta, que é o travamento que a vigia
 existe para pegar. Interface travada com o launchd vivo continua alimentada pelo tick e não é pega
-por esta vigia, e isso fica dito sem fingir o contrário. A parada térmica a 85 °C e o gancho de sono
-seguem como na etapa 4, e sono e `wdt_progress` continuam sem se combinar até a frente do sono
-chamar o gancho.
+por esta vigia, e isso fica dito sem fingir o contrário. A parada térmica a 85 °C segue como na etapa 4.
+O gancho de sono foi ligado pela frente do sono em 2026-12-31, com `wdt_sleep_pause=1` e pausa no
+hardware, só compilado: sono e `wdt_progress` só se combinam com esse argumento e depois do teste dele
+no aparelho ([SONO-NUCLEOS.md](SONO-NUCLEOS.md)).
 
 Fila curta da sessão da etapa 5, um teste por vez, parando na primeira falha, com a trava do aparelho,
 hash e log registrados, e sem prender o aparelho esperando análise:
