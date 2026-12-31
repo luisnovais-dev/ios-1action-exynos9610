@@ -25,7 +25,7 @@ roteiro de [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md).
 |---|---|---|---|
 | Lanterna | bloco de flash do S2MU106 (0x3D, `i2c_1` 0x13840000), canais 1 e 2 | `s2mu106_torch=1..3` (com `s2mu106=1`) | `drivers/camera/hakios.s2mu106_torch.c` |
 | Vibração | AW8695 (0x5A, `hsi2c_6` 0x11D40000), reset em gpa2-5 | `aw8695=1..3` | `drivers/haptic/hakios.aw8695.c` |
-| Chips de áudio | CS35L41 (`spi_6`, reset gpg3-3) e CS47L35 (`spi_9`, reset gpg3-2, enable gpg1-1) | `troika_snd=1..2` | `drivers/audio/hakios.troika_snd.c` |
+| Chips de áudio | CS35L41 (`spi_6`, reset gpg3-3) e CS47L35 (`spi_9`, reset gpg3-2, enable gpg1-1) | `troika_snd=1..4` | `drivers/audio/hakios.troika_snd.c` |
 
 ## Limites de segurança
 
@@ -44,9 +44,20 @@ roteiro de [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md).
 O CS35L41 não é alimentado pelo SoC: no device tree, a ligação `codec-left-amp` vai do AIF2 do CS47L35 ao
 amplificador. O caminho é ABOX → UAIF0 → CS47L35 (AIF1) → mistura no codec → AIF2 → CS35L41. Falta:
 
-1. Provar a alimentação dos dois chips: na sonda de nível 2 de 2026-12-31 os IDs vieram todos em `0xff`
-   (`CS35L41 ID 0xffffffff`, `CS47L35 ID 0xffff`), com o status de boot também `0xffffffff`, o que aponta
-   trilho desligado ou barramento flutuando; os dois dependem do LDO42 do PMIC.
+1. Provar a alimentação dos dois chips. Causa provável dos IDs todos em `0xff` na sonda de nível 2 de
+   2026-12-31, com confiança alta mas sem prova no aparelho: o LDO42 estava desligado, porque nada neste
+   kernel o ligava. No device tree do fabricante (`exynos9609-robusta2_common.dtsi`), o LDO42 alimenta o
+   `VA` do CS35L41 e `AVDD`/`DBVDD1`/`DBVDD2`/`CPVDD1` do CS47L35, e `VP`/`SPKVDD` são o `V_SYS` fixo; os
+   drivers do fabricante ligam as alimentações antes de soltar o reset (o Madera ainda espera 10 ms neste
+   PMIC), e a sonda só soltava o reset. O `regulator-always-on` do device tree é instrução para o Linux,
+   não prova do estado deixado pelo boot. Alternativas abertas, menos prováveis por atingirem os dois
+   barramentos SPI ao mesmo tempo: pinmux/clock dos dois SPI e os resets; chip morto não se conclui.
+   Correção só compilada: `troika_snd=3` lê e diz o registrador do LDO42 (S2MPU09 `0x63`, `[7:6]` ligado,
+   `[5:0]` tensão a 0,7 V + 25 mV por passo) sem escrever nada; `troika_snd=4`, só com `troika_pm_write=1`
+   também, põe 1,8 V e liga se estiver desligado, com leitura de volta de cada escrita, espera 15 ms,
+   repete a sonda de nível 2 e devolve o trilho ao estado encontrado. Trilho ligado em outra tensão não é
+   tocado. O bloqueio do `troika_pm` só abre esse registrador, nessa faixa de tensão, com os dois
+   argumentos ([ENERGIA.md](ENERGIA.md)).
 2. ABOX no troika (`hakios.exynos_abox.c` tem o caso do 9610 do A50, com o alto-falante na UAIF2).
 3. Codec: FLL, rotas e AIF1/AIF2. O `hakios.cs47l93.c` do S9 é da mesma família e serve de base.
 4. Amplificador: PLL, boost (o device tree dá 4,5 A de pico, 1 µH, 15 µF), ganho limitado e o

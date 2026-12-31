@@ -170,3 +170,36 @@ fastboot slot `b` entre eles, trava liberada ao fim com a ausência lida de volt
 
 Visto no aparelho: os marcos de log acima. Só compila: o nível 3 no iOS, que não rodou. Não sabido: toque
 sentido, LED aceso, e todo o caminho de som e microfone.
+
+## Próxima sessão do áudio: o trilho LDO42 (preparada em 2026-12-31, só compila)
+
+Causa provável dos IDs em `0xff`, por leitura e com confiança alta: o LDO42 estava desligado, porque nada
+neste kernel o ligava e os drivers do fabricante ligam as alimentações antes de soltar o reset
+([PERIFERICOS.md](PERIFERICOS.md)). Remontar pelo roteiro acima, com o kernel desta branch:
+`xnu-troika-perif-audio3.img` com `restart_to=fastboot usb_gadget=5 troika_snd=3` e
+`xnu-troika-perif-audio4.img` com `restart_to=fastboot usb_gadget=5 troika_snd=4 troika_pm_write=1`,
+registrando o SHA-256 de cada uma ao montar. Um teste por vez, slot `b` conferido antes, log serial desde
+antes do `fastboot boot`, volta por `return` ou pelo teto de 120 s.
+
+### Áudio nível 3: estado do trilho, só leitura
+
+- Objetivo: saber se o LDO42 está ligado e em que tensão, sem escrever nada e sem soltar reset.
+- Ação: `fastboot boot xnu-troika-perif-audio3.img`.
+- Sucesso: `troika_snd: LDO42 reads ..: on` ou `NOT on`, com o campo de tensão e os milivolts. Qualquer um
+  dos dois é resultado válido: ligado a 1,8 V refuta a causa provável e manda rever SPI/reset; desligado
+  ou em outra tensão a confirma o bastante para o nível 4.
+- Falha: `no ACPM` ou `could not be read`. Registrar e parar o áudio; não passar ao nível 4.
+
+### Áudio nível 4: trilho ligado a 1,8 V só durante a sonda
+
+Só depois do nível 3 lido. Se o nível 3 mostrar o trilho ligado em outra tensão, não rodar: o driver se
+recusa a tocar nele, e a decisão volta ao mantenedor.
+
+- Objetivo: com o LDO42 a 1,8 V, os dois chips respondem aos IDs, e o trilho volta ao estado encontrado.
+- Ação: `fastboot boot xnu-troika-perif-audio4.img`.
+- Sucesso: `LDO42 reads ec: on` (ou já estava assim), `CS35L41 OTP boot done` com status diferente de
+  `0xffffffff`, `CS35L41 ID 0x35a40`, `CS47L35 ID 0x6360` e, se foi ligado aqui,
+  `LDO42 put back as found`.
+- Falha: IDs ainda em `0xff` com o trilho lido ligado a 1,8 V (a causa passa a ser SPI, pinmux ou reset;
+  registrar o log inteiro e parar), escrita recusada pelo bloqueio (`troika_pm: refused`, conferir os dois
+  boot-args) ou leitura de volta diferente do escrito. Nada toca em nenhum caso.

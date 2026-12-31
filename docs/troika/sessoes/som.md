@@ -9,14 +9,16 @@ Regras comuns: [README.md](README.md).
 
 ## Onde está (2026-12-31)
 
-Driver só compilado; nada rodou no aparelho e nada toca. A revisão off-line de 2026-12-31 pôs na sonda as
-esperas dos drivers do fabricante (boot OTP do CS35L41, janela de boot do CS47L35); a imagem `perif-audio` de
-2026-12-28 é anterior e deve ser remontada.
+Nada toca. Na sessão de 2026-12-31 a sonda nível 1 passou e a de nível 2 leu os dois IDs todos em `0xff`:
+causa provável, por leitura, o LDO42 desligado, porque nada neste kernel o ligava e os drivers do fabricante
+ligam as alimentações antes de soltar o reset. Preparados e só compilados: `troika_snd=3` lê o estado do
+trilho sem escrever, `troika_snd=4` com `troika_pm_write=1` liga a 1,8 V só durante a sonda e devolve o
+estado encontrado ([PERIFERICOS.md](../PERIFERICOS.md)).
 
 ## Próximos passos
 
-Testes 1 e 4 da fila de [VIBRACAO-LANTERNA-TESTES.md](../VIBRACAO-LANTERNA-TESTES.md) pela RAM, respeitando os
-limites de segurança do PERIFERICOS.md; depois produzir som e expor o dispositivo ao iOS
+Áudio níveis 3 e 4 da fila de [VIBRACAO-LANTERNA-TESTES.md](../VIBRACAO-LANTERNA-TESTES.md) pela RAM, um por
+vez e o nível 4 só depois do nível 3 lido; depois produzir som e expor o dispositivo ao iOS
 (`HakiosAudio.driver`).
 
 ## Atenção

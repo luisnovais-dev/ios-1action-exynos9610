@@ -41,7 +41,9 @@ antes de desligar. Com ele, passam também:
 
 - tensão de BUCK2, 3 ou 5, se estiver **ao mesmo tempo** na faixa do device tree e entre a menor e a maior tensão da
   tabela DVFS daquele domínio, lida do aparelho;
-- frequência DVFS, se for exatamente uma linha da tabela do domínio.
+- frequência DVFS, se for exatamente uma linha da tabela do domínio;
+- só com `troika_snd=4` também, o registrador do LDO42 (`0x63`, trilho de áudio) atualizado para ligar,
+  desligar ou uma tensão dentro da faixa do device tree (0,8 a 1,95 V), nunca escrita inteira do registrador.
 
 Sem ele passam ainda o `attach` do plugin `fvp` (só com `troika_pm=4`) e o `GET` de DVFS com o plugin já anexado.
 Todo o resto é recusado (`troika_pm: refused: ...`): LDOs, outros registradores, `GET` antes do plugin e outros
