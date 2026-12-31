@@ -1470,6 +1470,10 @@ sensors_thread(void *arg)
 				    PROXIMITY_RECEIVER : 0, 0), HID_EVENT_PROXIMITY);
 			}
 			break;
+		case HAKIOS_SENSOR_PRESSURE:
+			/* no barometer service is made: the troika has no pressure chip (docs/troika/SENSORES.md), so
+			 * there is nothing honest to publish; a sample of this type is dropped, never invented */
+			break;
 		default:
 			break;
 		}
