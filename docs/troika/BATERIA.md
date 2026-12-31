@@ -188,21 +188,24 @@ novo e o ícone de volta, registrando se o aparelho reiniciar sozinho ao recoloc
 28/12. É esse trecho, e só ele, que decide o sinal de descarga sem cabo e o ícone com o cabo fora; na variante
 orquestrada os dois seguem não sabidos.
 
-Preparação da imagem em 2026-12-31, fora do aparelho: a imagem iOS desta branch ainda não foi gerada. As rotas
-para o desktop e dele para o MacBook responderam, não havia compilação de outra frente rodando no desktop no
-momento da conferência, e os insumos conferem: `boot_stock.img` com 67.108.864 bytes e SHA-256
+Imagem pronta em 2026-12-31, fora do aparelho, com aprovação explícita do mantenedor para compilar e copiar:
+`xnu-troika-bateria-a.img`, com 52.140.032 bytes e SHA-256
+`77866d56c822f3f0acab8c1be4d5d251701571397e0b42861dd2cc88f6cf9c6c`, idênticos no computador e no MacBook, onde ela
+está na pasta própria da frente aguardando a quinta posição da fila. O kernel e o loader foram compilados no
+computador a partir desta branch em `4ccb6be` (kernel com SHA-256
+`92dc925cf77922e450e367fba6fd52dba289c0e020f761358eae1fc6b96069b6`, loader com
+`bf50c0426d1ee15493e0abc97d7007b40130b23e25dfacbbc2d88064ceb5229d`), com os insumos reconferidos por tamanho e hash
+antes do uso: `boot_stock.img` com 67.108.864 bytes e SHA-256
 `ee60b41e4e601968d05f08599e144d2d517a5e838d63c679b8ffe8925f0e5bda`, ramdisk `glmetal-root17.apfs` com 24.186.880
-bytes e SHA-256 `be92f765472679b343d50b6adab8d33f5d1830f6eafc9c5fd9d9f2ad23890c57`, arquivo de identidade do loader
-com 8.274 bytes, o real e não o placeholder de 973 bytes, e a cópia do TWRP no MacBook reconferida somente leitura
-com o tamanho e o SHA-256 do passo 1. A receita pronta é clonar esta branch em pasta própria da frente no desktop,
-compilar kernel e loader dela e montar a imagem com esses insumos, retorno automático em 600 s, argumentos base da
-receita corrente sem `metal=2`, mais `cpus=7 bootcpu=4 troika_cpu=4 troika_pm_write=1 ufs_native_ro=0 autolock=30`
-e os obrigatórios `s2mu106=1 s2mu106_adc=1 s2mu106_temp=1 s2mu106_capcc=1 restart_to=fastboot`, este último
-explícito porque não está no defconfig da branch, conferindo os argumentos dentro da imagem e copiando ao MacBook
-em pasta própria com tamanho e SHA-256 idênticos. O bloqueio é de aprovação: o ambiente exige aprovação explícita
-do mantenedor para clonar a branch no desktop e compilar ou executar conteúdo do checkout. Sem essa aprovação nada
-foi criado, copiado ou bootado nesta preparação, e a imagem não entra na sessão sem nome, tamanho e SHA-256
-registrados aqui.
+bytes e SHA-256 `be92f765472679b343d50b6adab8d33f5d1830f6eafc9c5fd9d9f2ad23890c57` e o arquivo de identidade do
+loader real, com 8.274 bytes e não o placeholder de 973 bytes. A base de argumentos é a da imagem corrente sem
+`metal=2`, a mesma operacionalização da frente de sono e fluidez, mais
+`cpus=7 bootcpu=4 troika_cpu=4 troika_pm_write=1 ufs_native_ro=0 autolock=30` e os obrigatórios
+`s2mu106=1 s2mu106_adc=1 s2mu106_temp=1 s2mu106_capcc=1 restart_to=fastboot`, este último explícito porque não
+está no defconfig da branch, com retorno automático em 600 s; os argumentos obrigatórios, o
+`loader_return_after=600` e a ausência de `metal=2` foram conferidos na linha do `mkimage.sh` e dentro das duas
+cópias da imagem. A cópia do TWRP no MacBook foi reconferida somente leitura com o tamanho e o SHA-256 do passo 1.
+Nada foi bootado nesta preparação: a imagem só compila e está pronta, e a sessão roda só na vez, pela trava.
 
 O erro que sobra mesmo com a validação aprovada: o nível é o cru do medidor, sem a compensação de temperatura e
 o aprendizado de capacidade que o Android aplica, então um desvio constante contra o TWRP não invalida a
