@@ -71,6 +71,10 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- a bundle lookup for default.metallib in the MPSMatrix bundle that the
+  system image leaves empty is answered from the boot image's
+  /redwood/lib/mpsmatrix copy, nothing else redirected, bridging until a
+  system image selected with the file is written by its own front;
 - the render-pass census carries attachment and resolve identity
   (gpuResourceID, usage, storage, level, slice), the pipeline/pass
   mismatch compares depth/stencil formats too without the depth-only
@@ -289,6 +293,11 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: pass identity, depth/stencil mismatch and census caps present")
+        for needle in ["nbMPSMatrixLibraryBridgeStart", "/redwood/lib/mpsmatrix/default.metallib",
+                       "MPSMatrix default.metallib answered from"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: MPSMatrix library bridge present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

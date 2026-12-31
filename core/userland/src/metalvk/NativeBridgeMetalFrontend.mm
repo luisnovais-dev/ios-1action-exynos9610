@@ -360,6 +360,47 @@ static void nbMemoryPressureStart() {
  });
  dispatch_resume(source);
 }
+// The MPSMatrix default.metallib the system image does not carry (glmetal11 metal.mps abort):
+// the boot image carries that one file, taken from the same IPSW the system image is selected
+// from, at /redwood/lib/mpsmatrix/default.metallib, and a bundle lookup for default.metallib
+// in the MPSMatrix bundle that comes back empty is answered with it. Nothing else is
+// redirected: any other bundle, name or extension, and any lookup the system answers itself,
+// goes through untouched. The permanent fix stays in sysimage/select-system.py, which keeps
+// the file in the next system image; this bridge exists because writing that image to its
+// partition is outside this front's limits.
+static NSURL *(*gOrigURLForResource)(id,SEL,NSString *,NSString *);
+static NSString *(*gOrigPathForResource)(id,SEL,NSString *,NSString *);
+static bool nbIsMPSMatrixDefault(id bundle,NSString *name,NSString *ext) {
+ return [name isEqualToString:@"default"] && [ext isEqualToString:@"metallib"] &&
+     [[(NSBundle *)bundle bundleIdentifier] containsString:@"MPSMatrix"] &&
+     [[NSFileManager defaultManager] fileExistsAtPath:@"/redwood/lib/mpsmatrix/default.metallib"];
+}
+static NSURL *nbURLForResource(id self,SEL _cmd,NSString *name,NSString *ext) {
+ NSURL *url=gOrigURLForResource(self,_cmd,name,ext);
+ if(!url && nbIsMPSMatrixDefault(self,name,ext)) {
+  NSLog(@"native-metal: MPSMatrix default.metallib answered from /redwood/lib/mpsmatrix (system image does not carry it)");
+  return [NSURL fileURLWithPath:@"/redwood/lib/mpsmatrix/default.metallib"];
+ }
+ return url;
+}
+static NSString *nbPathForResource(id self,SEL _cmd,NSString *name,NSString *ext) {
+ NSString *path=gOrigPathForResource(self,_cmd,name,ext);
+ if(!path && nbIsMPSMatrixDefault(self,name,ext)) {
+  NSLog(@"native-metal: MPSMatrix default.metallib answered from /redwood/lib/mpsmatrix (system image does not carry it)");
+  return @"/redwood/lib/mpsmatrix/default.metallib";
+ }
+ return path;
+}
+static void nbMPSMatrixLibraryBridgeStart() {
+ static std::atomic<bool> started;
+ if(started.exchange(true))return;
+ Method url=class_getInstanceMethod([NSBundle class],@selector(URLForResource:withExtension:));
+ Method path=class_getInstanceMethod([NSBundle class],@selector(pathForResource:ofType:));
+ if(url)gOrigURLForResource=(NSURL *(*)(id,SEL,NSString *,NSString *))
+     method_setImplementation(url,(IMP)nbURLForResource);
+ if(path)gOrigPathForResource=(NSString *(*)(id,SEL,NSString *,NSString *))
+     method_setImplementation(path,(IMP)nbPathForResource);
+}
 // The pixel formats textures were asked for (first eight distinct), with how many were refused: native_bridge_metal_formats.
 static uint32_t gFormats[8];static unsigned gFormatCount;static std::atomic<uint64_t> gTextureRefusals;
 // Textures over IOSurfaces: made, refused, and how many of the requests named a planar surface.
@@ -2039,7 +2080,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  if(self.committed){NBLOG(@"native-metal: commit twice");return;}
  self.committed=YES;
  self.committedUs=nowUs();
- commitCpu=threadCpuUs();commitTid=threadIdLow();sampleWindowClose();nbPerfHeartbeatStart();nbMemoryPressureStart();
+ commitCpu=threadCpuUs();commitTid=threadIdLow();sampleWindowClose();nbPerfHeartbeatStart();nbMemoryPressureStart();nbMPSMatrixLibraryBridgeStart();
  {
   std::lock_guard<std::mutex> lock(gCommitLock);
   // Assign once under the same lock as publication. A concurrent commit cannot reuse this index.

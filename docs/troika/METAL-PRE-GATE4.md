@@ -1515,3 +1515,21 @@ bytes, SHA-256 `bafd7bfd767cd4e0789c9141164b2ce27491abbc98b7dabc4d2fdf1b662e30ff
 pré-requisito da imagem de sistema reconstruída com a biblioteca do `MPSMatrix` antes do
 boot. Visto no aparelho: nada ainda nesta rodada. Só compila: as cinco fatias e a imagem.
 Não sabido: tudo o que a sessão prova, item a item do critério.
+
+### Fatia 7: ponte da biblioteca do MPSMatrix na imagem de boot
+
+O pré-requisito da Fatia 4 esbarrou numa trava da frente: o `system.apfs` mora gravado na
+partição `system_b`, e escrever em partição nenhuma está fora dos limites, portanto a imagem
+de sistema reconstruída não é caminho desta sessão. A ponte honesta é a imagem de boot
+carregar aquele único arquivo, tirado do mesmo IPSW de onde a imagem de sistema é selecionada,
+em `/redwood/lib/mpsmatrix/default.metallib`, com 3.247.552 bytes e cabeçalho `MTLB`
+conferido no desktop, sem nenhum material da Apple no repositório, e o frontend responder com
+ele somente a uma busca de `default.metallib` no bundle do `MPSMatrix` que volte vazia, tanto
+em `URLForResource:withExtension:` quanto em `pathForResource:ofType:`, com log nomeando a
+ponte. Qualquer outro bundle, nome ou extensão, e qualquer busca que o sistema responda
+sozinho, passa intacta. A correção permanente continua sendo a seleção da Fatia 1 na próxima
+imagem de sistema, escrita pela frente que tiver essa autorização. A imagem com a ponte é a
+`glmetal13`, montada pela mesma receita com esse arquivo a mais no ramdisk, e a fila da
+sessão é a da Fatia 4 sem o passo zero, porque o pré-requisito passa a viajar na imagem de
+boot. Visto no aparelho: nada ainda. Só compila: a ponte. Não sabido: se o MPS procura a
+biblioteca por um desses dois caminhos e se o `metal.mps` então passa.
