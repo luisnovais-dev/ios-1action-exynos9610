@@ -302,7 +302,11 @@ start(void)
 	}
 	for (long second = 0, wait = boot_number("hello_wait"); second < wait; second++) {
 		long tv[2] = { 1, 0 };
+		int tick = 1;
+		const char *progress = "kern.hakios_wdt_progress";
 
+		/* PID 1 alive, once a second: the progress the hardware watchdog is fed on, if armed */
+		syscall6(SYS_sysctlbyname, (long)progress, length(progress), 0, 0, (long)&tick, sizeof(tick));
 		syscall6(SYS_select, 0, 0, 0, 0, (long)tv, 0);
 		if (second % 5 == 4) {
 			show_int(fd, "kern.hakios.thermal_max_mc");

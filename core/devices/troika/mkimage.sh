@@ -37,8 +37,9 @@ RUN="$*"
 # (the defconfig's bootcpu=4 would move it to an A73 under watch, which has not been tried with one core)
 case " $RUN " in *" bootcpu="*) ;; *" cpus=1 "*) RUN="$RUN bootcpu=0" ;; esac
 ARGS=$(python3 tools/hakios-config.py args --with "$RUN")
-# every run: ARMv8.0 cores, the storage read only, the watchdog not armed (the shim stopped the boot loader's), the
-# panel's 55 Hz; PID 1 (userland/hello) stays 90 s so that the screen can be photographed
+# every run: ARMv8.0 cores, the storage read only, the watchdog not armed unless the boot-arguments say
+# wdt=expireSECONDS (the shim stopped the boot loader's; docs/troika/WATCHDOG.md), the panel's 55 Hz;
+# PID 1 (userland/hello) stays 90 s so that the screen can be photographed
 # ufs_native_ro=1 unless the boot-arguments given say otherwise (the kernel takes the first of a name, so it is not
 # added beside them): docs/troika/UFS.md
 case " $ARGS " in *" ufs_native_ro="*) ;; *) ARGS="ufs_native_ro=1 $ARGS" ;; esac
@@ -48,7 +49,16 @@ for a in tmu9610=3 tmu_stop=85; do
 	case " $ARGS " in *" ${a%%=*}="*) ;; *) ARGS="$a $ARGS" ;; esac
 done
 case " $ARGS " in *" hello_wait="*) ;; *) ARGS="hello_wait=90 $ARGS" ;; esac
-ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 wdt=0 fb_hz=55 $ARGS"
+# every test image returns to fastboot (AGENTS.md): added when absent, and another destination is refused
+# here rather than discovered after a restart into the wrong slot
+case " $ARGS " in
+*" restart_to=fastboot "*) ;;
+*" restart_to="*) echo "mkimage.sh: restart_to must be fastboot in a test image" >&2; exit 1 ;;
+*) ARGS="restart_to=fastboot $ARGS" ;;
+esac
+# the watchdog stays off unless asked for by name: a wdt= given here is kept, and no wdt=0 is put beside it
+case " $ARGS " in *" wdt="*) ;; *) ARGS="wdt=0 $ARGS" ;; esac
+ARGS="usb_gadget_soc=exynos9610 -v isa_floor=1 fb_hz=55 $ARGS"
 # XNU keeps 1024 characters of command line (BOOT_LINE_LENGTH), after the loader's own (debug, rd, hakios_kver: about 90):
 # what does not fit is cut off without a word, and the last arguments are the ones given here
 CMDLINE="loader_return_after=$SECS epoch=$(date +%s) $ARGS"

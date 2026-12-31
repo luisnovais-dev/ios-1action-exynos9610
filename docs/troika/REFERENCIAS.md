@@ -57,3 +57,22 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
+
+## Watchdog de hardware e 8º núcleo (2026-12-30)
+
+Referências consultadas por leitura para [WATCHDOG.md](WATCHDOG.md). Agradecemos aos autores dos projetos
+abaixo. Nada foi copiado nesta sessão, e a licença foi conferida arquivo a arquivo antes de qualquer
+reaproveitamento futuro.
+
+| Projeto | O que foi usado ou inspirado | Licença vista |
+|---|---|---|
+| [LineageOS/android_kernel_motorola_exynos9610](https://github.com/LineageOS/android_kernel_motorola_exynos9610) | `arch/arm64/boot/dts/exynos/exynos9610.dtsi`: `watchdog_cl0@10050000` como `samsung,exynos7-wdt`, SPI 232, e `watchdog_cl1@10060000` como `samsung,exynos8-wdt`, SPI 233, com `use_multistage_wdt` no cluster 1. `drivers/watchdog/s3c2410_wdt.c`: `drv_data_exynos7` com bit 23, `drv_data_exynos8` com bit 24, `RST_STAT` em `+0x404` e a semântica de `DISABLE_WDT` e `MASK_WDT_RESET_REQUEST`. Só fatos de hardware, sem copiar código | device tree GPL-2.0, driver GPL-2.0 ou posterior, pelos cabeçalhos dos arquivos |
+| [torvalds/linux](https://github.com/torvalds/linux) | `drivers/watchdog/s3c2410_wdt.c`: registradores `WTCON`, `WTDAT`, `WTCNT` e `WTCLRINT`, variantes por SoC e o sono salvando `WTCON` e `WTDAT`, mascarando o reset e restaurando na volta. Só fatos e método, sem copiar código | `SPDX-License-Identifier: GPL-2.0-or-later` no arquivo |
+| [Scion-Project/scion-kernel](https://github.com/Scion-Project/scion-kernel) e [Scion-Project/scion-starlte](https://github.com/Scion-Project/scion-starlte) | `xnuloader/wdt_exynos.c`: armar no loader, limpar o bit nos dois registradores do PMU, alimentar enquanto vigia e o registro de que o reset pelo watchdog apaga o motivo no S9. `xnuloader/smp.c`: entrega tardia do núcleo do loader, com o kernel alimentando o watchdog depois dela. Desenho a inspirar e adaptar com crédito, ainda não copiado | `LICENSE` por diretório: loader MIT, o que estende o XNU em APSL 2.0 |
+| [SheroAbi/galaxy-s9plus-mainline-linux](https://github.com/SheroAbi/galaxy-s9plus-mainline-linux) | `src/mainline-dts/exynos9810-star2lte.dts`: origem dos fatos do 9810 que o Scion cita, onde os compatibles dos clusters são invertidos em relação ao 9610 | `SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause` no arquivo |
+| Série do Exynos 7885 na lista do kernel, de Paul Menzel e David Virag | Prova no aparelho de que o bit segue o compatible, com reset e `RST_STAT` marcando o motivo, em https://lore.kernel.org/linux-devicetree/20261204174814.453359-4-pmenzel@molgen.mpg.de/ | licença do arquivo alterado, GPL-2.0-or-later; ainda patch, não mainline |
+
+Os cabeçalhos do bootloader do 9610 que também trazem base, bit e deslocamentos têm aviso proprietário da
+Samsung, então nada deles foi copiado nem reproduzido, e os mesmos fatos foram conferidos na fonte GPL do
+kernel acima. Agradecemos ao trabalho de manutenção do driver `s3c2410_wdt` no Linux, às árvores Android
+que publicaram o mapa do 9610 e ao HakiOS e ao Scion pelo desenho da entrega do núcleo.

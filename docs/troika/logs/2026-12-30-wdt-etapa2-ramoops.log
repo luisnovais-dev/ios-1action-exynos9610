@@ -1,0 +1,134 @@
+== XNULOADER v3 ==
+
+   #   #   ###   #   #  #####   ###    ####
+   #   #  #   #  #  #     #    #   #  #
+   #####  #####  ###      #    #   #   ###
+   #   #  #   #  #  #     #    #   #      #
+   #   #  #   #  #   #  #####   ###   ####
+
+   hello hakios-kernel!
+   kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g5a8a955f
+
+CurrentEL=1 MIDR=410fd034 MMFR0=1122 CNTFRQ=0 image=a1000000
+display 1080 x 2520 at ed000000
+platform troika, GICv2
+restart_to: PMU +810 fc, +81C 77665500 written now and again before the restart
+watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 10000
+watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+watchdog: 10050000 as found: WTCON 8000 WTDAT 8000 WTCNT 16bfc
+watchdog: 10060000 as found: WTCON 8000 WTDAT 8000 WTCNT 8000
+watchdog: armed, 60 s, to expire: nothing here feeds it (WTCON ff39, WTDAT b9f7); DISABLE_WDT ff7fffff, MASK_WDT_RESET_REQUEST ff7fffff; the other's WTCON 0
+keep-out c0000000..c007ffff (seclog_mem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out e9400000..e97fffff (ABOX: abox_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ea400000..ebbfffff (WLBT shared DRAM): 24576 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ec000000..efffffff (bootloader_fb): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f0000000..f89fffff (CP: modem_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f9000000..faffffff (exynos snapshot and pstore): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fb000000..fb7fffff (gnss_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fd000000..fd04ffff (chub_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+payload entry 'loader.efi' size 18a00
+payload entry 'kernel' size fe58c8
+payload entry 'ramdisk' size 40d0
+payload entry 'cmdline' size 128
+payload entry 'kernel.ver' size 2e
+kernel va fffffff007004000..fffffff008430000 entry fffffff00742b5b0
+largest free block 880000000 size 80000000
+phys window 880000000 size 80000000, claim status 0
+kernel loaded at pa 883004000..884430000
+ramdisk at pa 884430000 size 8000
+layout: payload d0000000..d3ffffff (moved), kernel 883004000..88442ffff, ramdisk 884430000..884437fff, device tree 884438000..884447fff, boot_args 884448000, panic log d3f00000
+layout: XNU's RAM 880000000..8ffffffff (memSize 80000000); kept from XNU and UEFI: c0000000..c007ffff (seclog_mem) e9400000..e97fffff (ABOX: abox_rmem) ea400000..ebbfffff (WLBT shared DRAM) ec000000..efffffff (bootloader_fb) f0000000..f89fffff (CP: modem_if) f9000000..faffffff (exynos snapshot and pstore) fb000000..fb7fffff (gnss_if) fd000000..fd04ffff (chub_rmem)
+return slot patched at 88342c7f0, checkpoint 0
+cmdline: 370 of 1023 characters
+cores for the kernel, in the order it takes them: 100 101 102 103 3 2 1
+device tree 884438000 len 4404, boot_args 884448000, top 88444c000
+cmdline: debug=0x8 rd=md0 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g5a8a955f loader_return_after=120 epoch=<omitido> usb_gadget_soc=exynos9610 -v isa_floor=1 fb_hz=55 restart_to=fastboot hello_wait=90 ufs_native_ro=1 cpus=7 bootcpu=4 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem s2mu106=1 psci_low=0xDA400000 exynos_keys=2 wdt=expire60 usb_gadget=5
+the kernel will run on core 100 (this is core 0)
+jumping to 88342b5b0
+core 100: the firmware answers 0 to the request to start it
+2 s: the kernel has logged 8629 bytes, heartbeat 1; the last of it:
+ 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+
+4 s: the kernel has logged 8629 bytes, heartbeat 1; the last of it:
+ 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+
+6 s: the kernel has logged 8692 bytes, heartbeat 1; the last of it:
+: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+
+8 s: the kernel has logged 8789 bytes, heartbeat 1; the last of it:
+ 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+
+10 s: the kernel has logged 8789 bytes, heartbeat 1; the last of it:
+ 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+
+12 s: the kernel has logged 8949 bytes, heartbeat 2; the last of it:
+=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+
+14 s: the kernel has logged 8949 bytes, heartbeat 2; the last of it:
+=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+
+16 s: the kernel has logged 9012 bytes, heartbeat 2; the last of it:
+es; hottest 43.0
+a50_tmu: 0=43.6 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+
+18 s: the kernel has logged 9109 bytes, heartbeat 2; the last of it:
+es; hottest 43.6
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+
+20 s: the kernel has logged 9109 bytes, heartbeat 2; the last of it:
+es; hottest 43.6
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=43688
+kern.hakios.thermal_hottest=0
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+
+22 s: the kernel has logged 9269 bytes, heartbeat 3; the last of it:
+=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+
+24 s: the kernel has logged 9269 bytes, heartbeat 3; the last of it:
+=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+a50_tmu: 0=42.7 1=41.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.0
+kern.hakios.thermal_max_mc=43000
+kern.hakios.thermal_hottest=2
+

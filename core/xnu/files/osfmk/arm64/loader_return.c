@@ -473,11 +473,123 @@ loader_return_timer(__unused thread_call_param_t p0, __unused thread_call_param_
 	loader_return_test((void *)(uintptr_t)(as_panic ? 2 : 1));
 }
 
+/*
+ * Boot-arg wdt_progress=1 (the loader's wdt=progressSECONDS): the Exynos 9610 cluster 0 watchdog at
+ * 0x10050000 is armed and this kernel feeds it, but only while real progress advances. Progress is not
+ * the heartbeat timer: it is ticks of kern.hakios_wdt_progress plus frames actually presented by the
+ * framebuffer driver. The ticks are PID 1 once a second in the hello of stage 4, and in iOS a periodic
+ * launchd job (com.hakios.wdt, userland/src/wdttick.c) that exits at once, so each tick is launchd
+ * itself scheduling work again; a daemon that stayed alive would prove nothing about launchd. With
+ * the screen on, a tick or a frame feeds, so an idle home screen is fed by launchd alone. With the
+ * screen off (hakios_panel_is_on(), as iOS last asked), frames stop counting and only the launchd
+ * tick feeds: launchd dead on a dark screen is exactly the hang this watch exists to catch, and it
+ * expires. A feeder thread call looks every five seconds and rewrites WTCNT only if the counted
+ * progress moved since the last feed, so a dead PID 1, a dead launchd or a kernel spinning with
+ * interrupts masked all stop the feeding and the watchdog resets the phone; a hung interface with
+ * launchd alive is not caught, and is not claimed. At 85 degrees the feeding stops too: the thermal
+ * stop hands the phone back cleanly first, and the watchdog is only the backstop if that path itself
+ * hangs. Sleep pauses the feeding through hakios_wdt_progress_pause(), which the sleep work must
+ * call around suspend; until it does, wdt_progress and system sleep must not be combined.
+ * docs/troika/WATCHDOG.md
+ */
+#define WDT_PROGRESS_PA          0x10050000u
+#define WDT_PROGRESS_WTCON       0x0
+#define WDT_PROGRESS_WTDAT       0x4
+#define WDT_PROGRESS_WTCNT       0x8
+#define WDT_PROGRESS_RUN         0x21u
+#define WDT_PROGRESS_LOOK_S      5
+#define WDT_PROGRESS_STOP_MC     85000
+
+extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+extern void loader_log_printf(const char *fmt, ...);    /* xnu/patches/1503-early-log-and-panic.patch */
+extern int hakios_thermal_max_mc(void) __attribute__((weak));
+extern uint64_t hakios_frame_progress(void) __attribute__((weak));
+extern _Bool hakios_panel_is_on(void) __attribute__((weak));    /* drivers/gpu/hakios.backlight.cpp */
+
+static _Atomic uint64_t wdt_progress_ticks;
+static _Atomic int wdt_progress_paused;
+static vm_offset_t wdt_progress_base;
+static uint32_t wdt_progress_count;
+static uint64_t wdt_progress_last_ticks;
+static uint64_t wdt_progress_last_frames;
+static int wdt_progress_screen_on = 1;
+static int wdt_progress_active;
+static thread_call_t wdt_progress_call;
+
+void
+hakios_wdt_progress_tick(void)
+{
+	os_atomic_add(&wdt_progress_ticks, 1, relaxed);
+}
+
+void
+hakios_wdt_progress_pause(int paused)
+{
+	os_atomic_store(&wdt_progress_paused, paused != 0, relaxed);
+}
+
+static uint64_t
+wdt_progress_frames(void)
+{
+	return hakios_frame_progress != NULL ? hakios_frame_progress() : 0;
+}
+
+static void
+wdt_progress_look(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
+{
+	uint64_t deadline, ticks = os_atomic_load(&wdt_progress_ticks, relaxed);
+	uint64_t frames = wdt_progress_frames();
+	int mc = hakios_thermal_max_mc != NULL ? hakios_thermal_max_mc() : -273000;
+	int screen_on = hakios_panel_is_on == NULL || hakios_panel_is_on();
+	int advanced = ticks != wdt_progress_last_ticks ||
+	    (screen_on && frames != wdt_progress_last_frames);
+
+	if (screen_on != wdt_progress_screen_on) {
+		wdt_progress_screen_on = screen_on;
+		loader_log_printf("wdt_progress: screen %s, %s\n", screen_on ? "on" : "off",
+		    screen_on ? "ticks or frames feed" : "frames paused, only the launchd tick feeds");
+	}
+	if (!os_atomic_load(&wdt_progress_paused, relaxed) && advanced &&
+	    mc < WDT_PROGRESS_STOP_MC) {
+		*(volatile uint32_t *)(wdt_progress_base + WDT_PROGRESS_WTCNT) = wdt_progress_count;
+		wdt_progress_last_ticks = ticks;
+		wdt_progress_last_frames = frames;
+	}
+	clock_interval_to_deadline(WDT_PROGRESS_LOOK_S, NSEC_PER_SEC, &deadline);
+	thread_call_enter_delayed(wdt_progress_call, deadline);
+}
+
+static void
+wdt_progress_init(void)
+{
+	uint32_t enabled = 0, wtcon;
+
+	if (wdt_progress_active || !PE_parse_boot_argn("wdt_progress", &enabled, sizeof(enabled)) ||
+	    enabled == 0) {
+		return;
+	}
+	wdt_progress_base = ml_io_map(WDT_PROGRESS_PA, 0x1000);
+	wtcon = *(volatile uint32_t *)(wdt_progress_base + WDT_PROGRESS_WTCON);
+	wdt_progress_count = *(volatile uint32_t *)(wdt_progress_base + WDT_PROGRESS_WTDAT);
+	if ((wtcon & WDT_PROGRESS_RUN) != WDT_PROGRESS_RUN || wdt_progress_count == 0) {
+		loader_log_printf("wdt_progress: refused, the watchdog is not armed (WTCON %x, WTDAT %x)\n",
+		    wtcon, wdt_progress_count);
+		return;
+	}
+	wdt_progress_last_ticks = os_atomic_load(&wdt_progress_ticks, relaxed);
+	wdt_progress_last_frames = wdt_progress_frames();
+	wdt_progress_active = 1;
+	wdt_progress_call = thread_call_allocate(wdt_progress_look, NULL);
+	wdt_progress_look(NULL, NULL);
+	loader_log_printf("wdt_progress: feeding the cluster 0 watchdog only while progress advances\n");
+}
+
 __startup_func
 static /*
  * Boot-arg hang_after=S, a test of the boot loader's watch over the kernel: S seconds into the run every core masks its
- * interrupts and spins, so the heartbeat stops. Only with bootcpu=N (N not the loader's core) is there anyone watching:
- * without it, or with a watchdog off, only the power key ends the run. docs/troika/SMP.md
+ * interrupts and spins, so the heartbeat stops. Only with bootcpu=N (N not the loader's core) is there anyone watching,
+ * or with the hardware watchdog armed and fed on progress (wdt_progress, stage 4: bootcpu=0, all 8 cores):
+ * without either, only the power key ends the run, so the test is refused. docs/troika/SMP.md
  */
 static void
 loader_hang_core(__unused void *arg)
@@ -506,8 +618,9 @@ loader_hang_test_init(void)
 	if (!PE_parse_boot_argn("hang_after", &seconds, sizeof(seconds)) || seconds == 0) {
 		return;
 	}
-	if (!PE_parse_boot_argn("bootcpu", &own_core, sizeof(own_core)) || own_core == 0) {
-		loader_log_printf("hang_after: refused, no loader is watching (bootcpu=N needed)\n");
+	if ((!PE_parse_boot_argn("bootcpu", &own_core, sizeof(own_core)) || own_core == 0) &&
+	    !wdt_progress_active) {
+		loader_log_printf("hang_after: refused, nobody is watching (bootcpu=N or wdt_progress needed)\n");
 		return;
 	}
 	thread_call_t call = thread_call_allocate(loader_hang_timer, NULL);
@@ -519,6 +632,7 @@ loader_hang_test_init(void)
 void
 loader_return_timer_init(void)
 {
+	wdt_progress_init();    /* before the hang test, whose bootcpu=0 exception needs the feeder active */
 	loader_hang_test_init();
 
 	uint32_t seconds = 0;

@@ -59,7 +59,8 @@ Do fastboot, `fastboot boot twrp-...img` para ler o log. O ramoops sobreviveu a 
   testado.
 - **Travamento do SoC inteiro ou do próprio loader** não é visto. Para isso serve o watchdog de hardware, que as imagens
   desligam (`wdt=0`): no troika os endereços vêm do 9810 e o bit no PMU não foi conferido. Falta ler esses registradores
-  no aparelho, armar com um prazo longo e ver se o reset preserva o motivo.
+  no aparelho, armar com um prazo longo e ver se o reset preserva o motivo. Investigação em etapas, aberta em
+  2026-12-28: [WATCHDOG.md](WATCHDOG.md).
 - **Energia:** se o reset forçado pelas teclas apaga o PMU, `restart_to` não ajuda nesse caso (não se sabe).
 - **Slot A/B:** o bootloader conta tentativas por slot. Um `boot_b` gravado que nunca se marque como bom pode ser
   abandonado pelo outro slot (**hipótese**, só os textos do bootloader). Pela RAM (`fastboot boot`) isso não se aplica;

@@ -1,0 +1,278 @@
+# Etapa 4 do watchdog, 2026-12-30/31: travamento com 8 nucleos, alimentacao so com progresso
+# Imagem xnu-troika-wdt-etapa4-20261230.img, 27971584 bytes, SHA-256 2bfe8da7fd689b07acb85b76135e1c6730ba5c779242cabb718f06049214f68d
+# wdt=progress60 cpus=8 bootcpu=0 hang_after=45 hello_wait=90 usb_gadget=5 restart_to=fastboot, loader_return_after=180
+
+## Sessao (tempos no MacBook, serial removido)
+00:10:58 start
+<serial>	 fastboot
+00:10:58 slot before: current-slot: b
+00:10:58 capture pid 62933
+00:10:58 fastboot boot etapa4
+Sending 'boot.img' (27316 KB)                      OKAY [  0.704s]
+Booting                                            OKAY [  0.167s]
+Finished. Total time: 0.884s
+00:10:59 boot command rc=0 elapsed=0s
+00:12:47 back=1 elapsed=109s
+00:12:47 slot after etapa4: current-slot: b
+00:12:47 fastboot boot twrp
+Sending 'boot.img' (44474 KB)                      OKAY [  1.084s]
+Booting                                            OKAY [  0.170s]
+Finished. Total time: 1.317s
+00:12:48 twrp boot rc=0
+00:14:51 adb device up
+total 0
+-r--r--r-- 1 root root   772 2017-01-01 13:09 annotate-ramoops-0
+-r--r--r-- 1 root root  3498 2017-01-01 13:09 console-ramoops-0
+-r--r--r-- 1 root root 13923 2017-01-01 13:09 pmsg-ramoops-0
+/sys/fs/pstore/: 3 files pulled, 0 skipped. 0.8 MB/s (18193 bytes in 0.022s)
+00:14:51 pstore pulled: annotate-ramoops-0 console-ramoops-0 pmsg-ramoops-0 
+00:14:52 adb reboot bootloader sent
+00:14:54 back2=1 slot final: current-slot: b
+00:14:54 serial bytes:    12234
+00:14:54 lock released
+00:14:54 session end rc=0
+
+## Ramoops do loader (console-ramoops-0 via TWRP pela RAM)
+== XNULOADER v3 ==
+
+   #   #   ###   #   #  #####   ###    ####
+   #   #  #   #  #  #     #    #   #  #
+   #####  #####  ###      #    #   #   ###
+   #   #  #   #  #  #     #    #   #      #
+   #   #  #   #  #   #  #####   ###   ####
+
+   hello hakios-kernel!
+   kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g97eeb3a7
+
+CurrentEL=1 MIDR=410fd034 MMFR0=1122 CNTFRQ=0 image=a1000000
+display 1080 x 2520 at ed000000
+platform troika, GICv2
+restart_to: PMU +810 fc, +81C 77665500 written now and again before the restart
+watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+watchdog: 10050000 as found: WTCON 8000 WTDAT 8000 WTCNT 16d4a
+watchdog: 10060000 as found: WTCON 8000 WTDAT 8000 WTCNT 8000
+watchdog: armed, 60 s, fed by the kernel only on real progress: nothing here feeds it (WTCON ff39, WTDAT b9f7); DISABLE_WDT ff7fffff, MASK_WDT_RESET_REQUEST ff7fffff; the other's WTCON 0
+keep-out c0000000..c007ffff (seclog_mem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out e9400000..e97fffff (ABOX: abox_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ea400000..ebbfffff (WLBT shared DRAM): 24576 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out ec000000..efffffff (bootloader_fb): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f0000000..f89fffff (CP: modem_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out f9000000..faffffff (exynos snapshot and pstore): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fb000000..fb7fffff (gnss_if): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+keep-out fd000000..fd04ffff (chub_rmem): 0 KB reserved now, 0 KB the firmware's already, 0 KB not taken
+payload entry 'loader.efi' size 18c00
+payload entry 'kernel' size eed9c0
+payload entry 'ramdisk' size 40d0
+payload entry 'cmdline' size 138
+payload entry 'kernel.ver' size 2e
+kernel va fffffff007004000..fffffff0083419c0 entry fffffff00744b5b0
+largest free block 880000000 size 80000000
+phys window 880000000 size 80000000, claim status 0
+kernel loaded at pa 883004000..884344000
+ramdisk at pa 884344000 size 8000
+layout: payload d0000000..d3ffffff (moved), kernel 883004000..884343fff, ramdisk 884344000..88434bfff, device tree 88434c000..88435bfff, boot_args 88435c000, panic log d3f00000
+layout: XNU's RAM 880000000..8ffffffff (memSize 80000000); kept from XNU and UEFI: c0000000..c007ffff (seclog_mem) e9400000..e97fffff (ABOX: abox_rmem) ea400000..ebbfffff (WLBT shared DRAM) ec000000..efffffff (bootloader_fb) f0000000..f89fffff (CP: modem_if) f9000000..faffffff (exynos snapshot and pstore) fb000000..fb7fffff (gnss_if) fd000000..fd04ffff (chub_rmem)
+return slot patched at 88344c7f0, checkpoint 0
+cmdline: 401 of 1023 characters
+cores for the kernel, in the order it takes them: 0 1 2 3 100 101 102 103
+device tree 88434c000 len 460c, boot_args 88435c000, top 884360000
+cmdline: debug=0x8 rd=md0 wdt_progress=1 hakios_kver=2.1.13-hakios-darwin22.5-exynos9610-g97eeb3a7 loader_return_after=180 epoch=1798685485 usb_gadget_soc=exynos9610 -v isa_floor=1 fb_hz=55 ufs_native_ro=1 cpus=8 bootcpu=0 tmu9610=3 tmu_log=5 tmu_stop=85 scsc_conf=leman_s620_troika_dualfem s2mu106=1 psci_low=0xDA400000 exynos_keys=2 wdt=progress60 usb_gadget=5 restart_to=fastboot hang_after=45 hello_wait=90
+jumping to 88344b5b0
+
+## Serial USB do kernel (captura parcial do inicio do boot)
+--- capture /dev/cu.usbmodem01 Thu Dec 31 00:11:01 -03 2026 ---
+[c10][c11][c30][c31][c32][c33][c34][c35][c12][c40][c41][c42][c43][c44][c13][c14][c15][c50][c51][c52][c53][c54][c55][c56][c57][c16][c17][c18][c19][c20][c21]wdt_progress: feeding the cluster 0 watchdog only while progress advances
+usb: steps 1-5 (1 look, 2 PHY, 3 core, 4 enumerate, 5 log and console) on exynos9610's glue
+usb: 1: reading what the boot left
+usb: exynos9610: PMU USB PHY +0x704 00000000 (isolated)
+usb: exynos9610: CMU_TOP USB30DRD: mux 00000001 (select 1), div 00000007 (ratio 7), gate 00200000 (MANUAL 0 CG_VAL 1)
+usb: exynos9610: CMU_USB: user mux 00000010 (from CMU_TOP), REF_CLK gate 00200000, QCH 003f0002 003f0002 003f0002 003f0002
+usb: exynos9610: USBCON as the boot left it: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON as the boot left it: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: DWC3 as the boot left it: GSNPSID 5533310a GCTL 00012004 GSTS 7e800000 GUSB2PHYCFG 40102440 GUSB3PIPECTL 00260002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 as the boot left it: DCFG 00020808 DCTL 00f00000 (RUN_STOP 0) DSTS 00d2e7b1 (link state 4, halted 1) DEVTEN 0000000f event buffer 00000000ff1d2040 size 00000200 count 00000000
+usb: 2: the PHY (exynos9610)
+usb: exynos9610: USBCON before: VER 00020000 LINK_CTRL 00053ef0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON before: UTMI 00000033 HSP 10003200 HSP_TUNE f36f3737 HSP_TEST 01000000 (SIDDQ 1, line SE0)
+usb: exynos9610: 2a: PMU +0x704 00000000 -> 00010003 (the PHY out of isolation)
+a50_tmu: CMU_PERI BUSIF_TMU PCLK gate 0x200000 (bit 21: on, 20: manual), Q-channel 0x3f0002
+a50_tmu: CONTROL 0x9403 (CORE_EN bit 0) STATUS 0x70b0 TRIMINFO0 0x829f12 (two-point)
+a50_tmu: hardware trip ARMED (CONTROL bit 12), trip mode 4
+a50_tmu: sensor 0 thresholds 0x16d016d: RISE7 114 C, RISE6 114 C (0: not set)
+a50_tmu: sensor 1 thresholds 0x177016d: RISE7 124 C, RISE6 114 C (0: not set)
+usb: exynos9610: 2b: LINK_CTRL 00053ff0 (Q-channel: QACT forced, its other sources off)
+usb: exynos9610: 2c: CLKRST 00000004 (LINK_SW_RST pulsed)
+usb: exynos9610: 2d: CLKRST 00000004 -> 0000000c
+usb: exynos9610: 2e: HSP_TEST 01040000 -> 00040000
+usb: exynos9610: 2f: UTMI 00000033 -> 00000030
+usb: exynos9610: 2g: HSP 10003200 -> 10003300
+usb: exynos9610: 2h: CLKRST 0000000c -> 00000004
+usb: exynos9610: 2i: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2i: UTMI 00000030 -> 00000030
+usb: exynos9610: 2i: HSP 10003300 -> 10003300
+usb: exynos9610: 2j: LINK_PORT 0001107c -> 0001107c
+usb: exynos9610: 2l: LINK_CTRL 00053ff0 -> 00053ff0
+usb: exynos9610: 2l: COMBO_PMA_CTRL 00000000 -> 00000000 (NOT as written)
+usb: exynos9610: USBCON after: VER 00020000 LINK_CTRL 00053ff0 LINK_PORT 0001107c CLKRST 00000004 PWR 00000003 PMA 00000000
+usb: exynos9610: USBCON after: UTMI 00000030 HSP 10003300 HSP_TUNE f36f3737 HSP_TEST 00080000 (SIDDQ 0, line SE0)
+usb: 3: memory for the controller (32 KB, uncached)
+usb: 3: at 0x884c2c000; resetting the core and setting it up as a device (high speed), pull-up off
+usb: 3: device soft reset (DCTL CSFTRST)
+usb: 3: reset done in 10 us
+usb: DWC3 set up: GSNPSID 5533310a GCTL 30c12404 GSTS 7e800000 GUSB2PHYCFG 00102400 GUSB3PIPECTL 010c0002 GHWPARAMS0/1/3 4020400a 0161493b 10420085
+usb: DWC3 set up: DCFG 00080800 DCTL 00000000 (RUN_STOP 0) DSTS 00d20001 (link state 4, halted 1) DEVTEN 0000000f event buffer 0000000884c2c000 size 00001000 count 00000000
+usb: 5: the kernel's log goes out on bulk IN from its first line; lines from the host to the console
+usb: 4: pull-up on (DCTL RUN_STOP): a host should see 1209:0001 "HakiOS kernel log and console"
+usb: waiting for a host: line J, UTMI 00000030 (VBUSVALID forced 1), SIDDQ 0; DSTS 00020001
+a50_tmu: sensor 2 thresholds 0x177016d: RISE7 125 C, RISE6 115 C (0: not set)
+a50_tmu: 0=44.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.6
+cpu 3 (phys id 0x3) is a slower core: the scheduler uses it after cpu 4 (phys id 0x100)
+cpu 2 (phys id 0x2) is a slower core: the scheduler uses it after cpu 5 (phys id 0x101)
+cpu 1 (phys id 0x1) is a slower core: the scheduler uses it after cpu 6 (phys id 0x102)
+cpu 0 (phys id 0x0) is a slower core: the scheduler uses it after cpu 7 (phys id 0x103)
+usb: bus reset 1
+usb: connected at high speed (DSTS 0003c260)
+usb: setup 1: 00 05 0001 0000 0000 -> status 0
+usb: address 1
+psci: cpu 4 (MPIDR 0x100): the kernel's segments cleaned in 2020 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: m3_diag=0; PAN OFF (boot core ID_AA64MMFR1 0x0; pan=0 turns it off on every core)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 4: the firmware answered 0 (success) in 105 us
+psci: cpu 4: stage 1 after 114 us
+psci: cpu 4: stage 3 after 1292 us
+usb: setup 2: 80 06 0100 0000 0012 -> in 18
+psci: cpu 5 (MPIDR 0x101): the kernel's segments cleaned in 1901 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 5: the firmware answered 0 (success) in 64 us
+psci: cpu 5: stage 1 after 70 us
+psci: cpu 5: stage 3 after 1238 us
+psci: cpu 6 (MPIDR 0x102): the kernel's segments cleaned in 3237 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 6: the firmware answered 0 (success) in 75 us
+psci: cpu 6: stage 1 after 81 us
+psci: cpu 6: stage 3 after 1240 us
+psci: cpu 7 (MPIDR 0x103): the kernel's segments cleaned in 3211 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 7: the firmware answered 0 (success) in 64 us
+psci: cpu 7: stage 1 after 70 us
+usb: setup 3: 80 06 0302 0409 0002 -> in 2
+psci: cpu 7: stage 3 after 1211 us
+MiniIOMobileFramebuffer: the kernel's timer coalescing turned off: the window server's frame timer fires when it is due, not up to 100 ms late (fb_tcoal=1 keeps it)
+usb: setup 4: 80 06 0302 0409 003c -> in 60
+usb: setup 5: 80 06 0301 0409 0002 -> in 2
+exynos_keys: power: bank 0x40 pin 7, CON 0 (input), released
+exynos_keys: volume-up: bank 0x40 pin 5, CON 0 (input), released
+exynos_keys: volume-down: bank 0x40 pin 6, CON 0 (input), released
+exynos_keys: watching every 10 ms: power is the side button
+s2mu106: step 1: map I2C_0 and the GPIO block; read what they are set to
+s2mu106: I2C_0 IICCON 3 IICSTAT 0 IICLC 0; gpp0 CON 1111 DAT f PUD 11110000
+s2mu106: step 2: the pins to I2C (gpp0-0 SDA, gpp0-1 SCL)
+s2mu106: gpp0 CON now 1122
+s2mu106: step 3: the bus: master, ACK, PERI / 512 / 4, filter on
+s2mu106: step 4: ask the gauge (0x3b)
+s2mu106: selector 0x0C 0x10, 0x1E 0x3, 0x1F 0
+
+Hello from user space on Darwin!
+I am process 1, uid 0, console fd 0.
+kernel.ver=2.1.13-hakios-darwin22.5-exynos9610-g97eeb3a7
+kern.hakios.thermal_sensors=0=44.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0
+s2mu106: now: 85.98%, 4198 mV, 10 mA, charging; raw VBAT 0x8659 CURRENT 0xffd5 SOC 0x3707
+s2mu106: cable: map I2C_1, gpp0-2/3 to I2C
+s2mu106: cable: I2C_1 IICCON 3 IICSTAT 0
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x2, MUIC 0x4E 0x3
+s2mu106: charger 0xe = 0x5
+s2mu106: charger 0xf = 0x2
+s2mu106: charger 0x10 = 0x3
+s2mu106: charger 0x11 = 0x1d
+s2mu106: charger 0x12 = 0x80
+s2mu106: charger 0x13 = 0
+s2mu106: charger 0x14 = 0
+s2mu106: charger 0x15 = 0
+s2mu106: charger 0x16 = 0
+s2mu106: charger 0x17 = 0
+s2mu106: charger 0x18 = 0x3
+s2mu106: charger 0x19 = 0x2e
+s2mu106: charger 0x1a = 0x12
+s2mu106: charger 0x1b = 0x10
+s2mu106: charger 0x1c = 0xd
+s2mu106: charger 0x1d = 0x3c
+s2mu106: charger 0x1e = 0x97
+s2mu106: charger 0x1f = 0x17
+s2mu106: charger 0x20 = 0x57
+s2mu106: charger 0x21 = 0xbf
+s2mu106: charger 0x22 = 0x30
+s2mu106: charger 0x23 = 0x16
+s2mu106: charger 0x24 = 0xb
+s2mu106: charger 0x25 = 0xbb
+s2mu106: s2mcs02: no answer at 0x7 (bus step 2)
+s2mu106: step 5: reporting every 5 s
+s2mu106: changed: 85.98%, 4198 mV, 10 mA, charging; raw VBAT 0x8659 CURRENT 0xffd5 SOC 0x3707
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x2, MUIC 0x4E 0x3
+usb: setup 6: 80 06 0301 0409 000e -> in 14
+usb: setup 7: 80 06 0303 0409 0002 -> in 2
+usb: setup 8: 80 06 0303 0409 0004 -> in 4
+usb: setup 9: 80 06 0200 0000 0009 -> in 9
+usb: setup 10: 80 06 0200 0000 0043 -> in 67
+usb: setup 11: 00 09 0001 0000 0000 -> status 0
+usb: bulk IN transfer limit 16384 bytes
+usb: configured (high speed): /dev/ttyACM* on a Linux host, /dev/cu.usbmodem* on a Mac
+usb: setup 12: 80 06 0304 0409 0002 -> in 2
+usb: setup 13: 80 06 0304 0409 0008 -> in 8
+usb: setup 14: 21 22 0003 0000 0000 -> status 0
+usb: the host opened the port (DTR 1 RTS 1)
+usb: setup 15: 21 20 0000 0000 0007 -> out 7
+usb: setup 16: 21 20 0000 0000 0007 -> out 7
+usb: setup 17: 21 20 0000 0000 0007 -> out 7
+usb: setup 18: 21 20 0000 0000 0007 -> out 7
+usb: setup 19: 21 20 0000 0000 0007 -> out 7
+usb: setup 20: 21 20 0000 0000 0007 -> out 7
+usb: setup 21: 21 20 0000 0000 0007 -> out 7
+usb: setup 22: 21 20 0000 0000 0007 -> out 7
+kern.hakios.thermal_max_mc=44672
+kern.hakios.thermal_hottest=0
+s2mu106: changed: 85.98%, 4199 mV, -1 mA, full, on the cable; raw VBAT 0x8662 CURRENT 0x6 SOC 0x3707
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x2, MUIC 0x4E 0x3
+a50_tmu: 0=44.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.6
+a50_tmu: 0=44.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.6
+kern.hakios.thermal_max_mc=44672
+kern.hakios.thermal_hottest=0
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=44.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.6
+a50_tmu: 0=43.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.0
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+a50_tmu: 0=43.6 1=42.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 43.6
+psci: cpu 1 (MPIDR 0x1): the kernel's segments cleaned in 2239 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 1: the firmware answered 0 (success) in 75 us
+psci: cpu 1: stage 1 after 82 us
+psci: cpu 1: stage 3 after 1129 us
+psci: cpu 2 (MPIDR 0x2): the kernel's segments cleaned in 3233 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 2: the firmware answered 0 (success) in 71 us
+psci: cpu 2: stage 1 after 78 us
+psci: cpu 2: stage 3 after 1121 us
+psci: cpu 3 (MPIDR 0x3): the kernel's segments cleaned in 3220 us; CPU_ON with entry 0x88344b000 (SMC)
+psci: psci_low: a 72-byte trampoline at 0xda400000 to 0x88344b000; CPU_ON is given 0xda400000
+psci: cpu 3: the firmware answered 0 (success) in 59 us
+psci: cpu 3: stage 1 after 65 us
+psci: cpu 3: stage 3 after 1112 us
+a50_tmu: 0=44.6 1=42.7 2=43.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.6
+kern.hakios.thermal_max_mc=44672
+kern.hakios.thermal_hottest=0
+s2mu106: changed: 85.98%, 4199 mV, 10 mA, charging; raw VBAT 0x8663 CURRENT 0xffd6 SOC 0x3707
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x2, MUIC 0x4E 0x3
+kern.hakios.thermal_max_mc=44672
+kern.hakios.thermal_hottest=0
+s2mu106: changed: 85.98%, 4199 mV, 9 mA, full, on the cable; raw VBAT 0x8660 CURRENT 0xffdb SOC 0x3707
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x2, MUIC 0x4E 0x3
+a50_tmu: 0=44.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.6
+a50_tmu: 0=43.6 1=42.7 2=44.0 3=-273.0 4=-273.0 5=-273.0 6=-273.0 7=-273.0 degrees; hottest 44.0
+kern.hakios.thermal_max_mc=44000
+kern.hakios.thermal_hottest=2
+s2mu106: changed: 85.98%, 4199 mV, 14 mA, charging; raw VBAT 0x8661 CURRENT 0xffc6 SOC 0x3707
+s2mu106: cable: in; charger 0x0E 0x5 0x0F 0x2, MUIC 0x4E 0x3

@@ -474,6 +474,26 @@ sysctl_hakios_memory SYSCTL_HANDLER_ARGS
 SYSCTL_PROC(_kern, OID_AUTO, hakios_memory, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED,
     0, 0, sysctl_hakios_memory, "A", "where the memory is, in MB");
 
+/* kern.hakios_wdt_progress: each write is one tick of the real progress the hardware watchdog is fed
+ * on (osfmk/arm64/loader_return.c, WATCHDOG.md): PID 1 once a second in the hello, and in iOS the
+ * periodic launchd job com.hakios.wdt every ten seconds, so each tick is launchd scheduling again */
+extern void hakios_wdt_progress_tick(void);
+
+static int
+sysctl_hakios_wdt_progress SYSCTL_HANDLER_ARGS
+{
+#pragma unused(oidp, arg1, arg2)
+	int value = 0, error = SYSCTL_IN(req, &value, sizeof(value));
+
+	if (error == 0 && value != 0) {
+		hakios_wdt_progress_tick();
+	}
+	return error;
+}
+
+SYSCTL_PROC(_kern, OID_AUTO, hakios_wdt_progress, CTLTYPE_INT | CTLFLAG_WR | CTLFLAG_LOCKED,
+    0, 0, sysctl_hakios_wdt_progress, "I", "write 1: one tick of watchdog progress");
+
 SYSCTL_PROC(_kern, OID_AUTO, apfs_stats, CTLTYPE_STRING | CTLFLAG_RW | CTLFLAG_LOCKED,
     0, 0, sysctl_apfs_stats, "A", "APFS: where the time goes; write to zero it");
 
