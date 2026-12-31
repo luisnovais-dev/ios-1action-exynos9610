@@ -1805,3 +1805,40 @@ para começar assim que o aparelho for conectado ao MacBook e estiver em fastboo
 no slot `b`, com a fila curta já elencada: aba GPU primeiro, aba Metal em
 seguida, retorno ao fastboot, slot conferido e trava liberada ao terminar ou
 travar. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.
+
+## Sessão `glmetal16` (2026-12-31, manhã, aparelho pela trava)
+
+Sessão curta na ordem dada pelo mantenedor, Metal primeiro, depois modem e depois
+watchdog, com a trava atômica adquirida antes do boot e liberada logo após o retorno
+ao fastboot com slot `b` conferido, sem segurar o aparelho para análise. Só
+`fastboot boot` pela RAM, nenhuma partição escrita e nunca Android. Log filtrado em
+`logs/2026-12-31-pregate4-glmetal16-usb.log`, SHA-256
+`f696b4affc1a8d41aefaa2b002b97af104ae2331616faab77ec3ba262cf3daa6`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero `MESA: error: mmap`,
+e as duas abas partindo de zero marcadores pelo job de limpeza. A aba GPU fechou
+`done` em 68 PASS, 3 FAIL, 3 CRASHED e 10 SKIP em 84. Os três crashes são
+`coreimage.software`, `coreimage.default` e `spritekit.texture`, todos em SIGSEGV no
+mesmo pc `Metal+0x19c8c`, logo depois de `bitCodeFileSize` responder o módulo de
+6.704 bytes no offset 44.044 e de o `libraryData` ser recusado com `NULL` nomeado.
+Isso prova que o chamador dereferencia o `NULL` e não cai em erro tratável: a recusa
+nomeada não destrava o CoreImage nem o SpriteKit, e o grafo de stitching segue não
+observado. A saída seguinte é emular o objeto `MTLLibraryData` com layout provado
+por leitura, não chutado, ou compor o grafo sem passar por esse objeto.
+
+Na aba Metal os distintos somaram 103 PASS, 22 FAIL, 1 CRASHED e 4 SKIP, sem
+`done`. O `metal.mps`, o `mps.histogram`, o `mps.blur` e o `mps.convolution`
+passaram, e o `mps.scale` segue no SIGABRT conhecido. O `metal.perf.control` passou
+com 2,29 ms, o `metal.perf.arrays` falhou com 1.009,41 ms e o `metal.perf.toon` com
+172,75 ms, nos limiares do K40 já classificados. O `metal.spritekit` segue preto, o
+`metal.scenekit` segue branco, o defeito sRGB/MSAA persiste com 672.579 pixels
+errados e o `metal.ui.text` passou nesta abertura. O respring por jetsam repetiu
+depois do `metal.mem.room` passar com footprint de 2.573 MB, com o SpringBoard
+terminado pelo backboardd para respawn, e a aba não fechou.
+
+Critério depois da sessão: segue não fechado, pelo SIGSEGV do CoreImage e do
+SpriteKit com a recusa do `libraryData` dereferenciada, pelo SIGABRT do `mps.scale`,
+pelo respring e pelo SceneKit branco. Gate 4 continua fechado. Próxima iteração
+off-line, com o aparelho livre para o modem e o watchdog: layout provado do
+`MTLLibraryData` e emulação dele nas duas cópias do frontend, imagem nova e sessão
+curta quando a trava e a ordem permitirem.
