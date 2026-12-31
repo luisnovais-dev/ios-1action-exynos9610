@@ -71,6 +71,10 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- while command buffers keep committing, a timestamped perf-bracket line
+  every two seconds (commits, passes, hottest thermal sensor) brackets the
+  kernel's ten-second DVFS summary, so clock and temperature during a
+  metal.perf stretch are recorded inside it, not inferred afterwards;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=;
 - the clean_checklogs boot job removes only the two System Check tab logs
@@ -235,6 +239,11 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: render-pass census, mismatch naming and GPU-time surface present")
+        for needle in ["perf bracket t=", "nbPerfHeartbeatStart",
+                       "kern.hakios.thermal_max_mc"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: perf bracket heartbeat present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

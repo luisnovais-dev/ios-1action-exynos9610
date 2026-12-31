@@ -29,6 +29,7 @@
 #include <mach/mach.h>
 #include <thread>
 #include <fcntl.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 #include "bridge/NativeMetalObjects.h"   // Scion: tools/metal/bridge/ (the build gives -I tools/metal)
 #include "bridge/NBStitchGraph.h"   // the stitching decision, shared by both copies and host-tested
@@ -292,6 +293,36 @@ static void noteProblem(NSString *what) {
  strlcpy(gLastProblems[0],what.UTF8String?:"?",sizeof gLastProblems[0]);
 }
 #define NBLOG(...) do{NSString *nbText=[NSString stringWithFormat:__VA_ARGS__];NSLog(@"%@",nbText);noteProblem(nbText);}while(0)
+
+// The perf bracket: metal.perf only counts as a measurement with clock and temperature during
+// the measured stretch (glmetal10 measured 2.30 ms hot and 8.00 ms cold with no DVFS line
+// inside the stretch, so the exact clock stayed unisolated). The kernel says its DVFS summary
+// -- clock, cap, load, GPU temperature and milliseconds per MHz -- every ten seconds on the
+// console, without a timestamp of its own. This heartbeat brackets it: while command buffers
+// keep committing, one timestamped line every two seconds with the commit and pass counts and
+// the hottest thermal sensor the kernel publishes, so a DVFS line falling between two
+// heartbeat lines is inside the measured stretch by construction, and a stretch with no DVFS
+// line inside its bracket is not a measurement and is not repeated until it is. Idle processes
+// say nothing: the line only goes out when commits moved since the last one.
+static void nbPerfHeartbeatStart() {
+ static std::atomic<bool> started;
+ if(started.exchange(true))return;
+ std::thread([]{
+  uint64_t saidCommits=0,saidAt=0;
+  for(;;) {
+   usleep(500000);
+   const uint64_t commits=gCommits.load(),now=nowUs();
+   if(commits==saidCommits || now-saidAt<2000000)continue;
+   int thermalMc=0;size_t size=sizeof thermalMc;
+   const bool thermal=sysctlbyname("kern.hakios.thermal_max_mc",&thermalMc,&size,nullptr,0)==0;
+   NSLog(@"native-metal: perf bracket t=%llu ms commits=%llu passes=%llu thermal=%@",
+       (unsigned long long)(now/1000),(unsigned long long)commits,
+       (unsigned long long)gPasses.load(),
+       thermal?[NSString stringWithFormat:@"%d.%d C",thermalMc/1000,thermalMc%1000/100]:@"unreported");
+   saidCommits=commits;saidAt=now;
+  }
+ }).detach();
+}
 // The pixel formats textures were asked for (first eight distinct), with how many were refused: native_bridge_metal_formats.
 static uint32_t gFormats[8];static unsigned gFormatCount;static std::atomic<uint64_t> gTextureRefusals;
 // Textures over IOSurfaces: made, refused, and how many of the requests named a planar surface.
@@ -1917,7 +1948,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  if(self.committed){NBLOG(@"native-metal: commit twice");return;}
  self.committed=YES;
  self.committedUs=nowUs();
- commitCpu=threadCpuUs();commitTid=threadIdLow();sampleWindowClose();
+ commitCpu=threadCpuUs();commitTid=threadIdLow();sampleWindowClose();nbPerfHeartbeatStart();
  {
   std::lock_guard<std::mutex> lock(gCommitLock);
   // Assign once under the same lock as publication. A concurrent commit cannot reuse this index.

@@ -1024,3 +1024,24 @@ desktop aprovou nas duas cópias com 296 avisos cada, com SHA-256
 `5781bcce5e27034285b04934859520f31097ecc170569b6f308bfea35af50cd1` e
 `7519e97cef440a32acb19cdedf72a3a18727f8cffa772b351e895040d9f86ca0` e tamanhos 938.184 e 917.488
 bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.
+
+### Fatia 5 da rodada: `metal.perf` com clock e temperatura durante a medição
+
+O mecanismo é um bracket no frontend, porque o resumo de DVFS do kernel já diz clock, teto,
+carga, temperatura da GPU e milissegundos por MHz, mas sai a cada dez segundos no console e sem
+timestamp próprio, e na sessão da `glmetal10` nenhuma linha dele caiu dentro do trecho do
+`metal.perf`. Enquanto command buffers continuam commitando, o frontend passa a imprimir uma
+linha com timestamp a cada dois segundos, `native-metal: perf bracket`, com o tempo, a
+contagem de commits e de passes e o sensor térmico mais quente que o kernel publica em
+`kern.hakios.thermal_max_mc`, ou `unreported` quando o sysctl não responde, sem inventar
+temperatura. Processo ocioso não diz nada, porque a linha só sai quando os commits andaram
+desde a anterior. Com isso, uma linha de DVFS entre duas linhas de bracket está dentro do
+trecho medido por construção, com o clock e a temperatura dela registrados durante a medição, e
+um trecho sem linha de DVFS dentro do bracket não vale como medida e não é repetido até valer,
+que é o critério que a fila da próxima sessão aplica ao `metal.perf` a frio e a quente. O
+bracket não afirma clock nenhum por si; quem diz o clock é a linha de DVFS do kernel dentro
+dele. O teste de conformidade foi estendido para exigir o bracket nas duas cópias e aprovou
+neste computador. A compilação da Fatia 4 no desktop aprovou nas duas cópias com 296 avisos
+cada, com SHA-256 `4f0adf5a350d71df91a55559d18ea9b5e200682c4c6a1a3196806d89cf66e155` e
+`ae9221b16b0d377a49a0e8b4a8f67b2a9b26dd15052c96c2b382b11d3d4cf800` e tamanhos 939.384 e 935.064
+bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.
