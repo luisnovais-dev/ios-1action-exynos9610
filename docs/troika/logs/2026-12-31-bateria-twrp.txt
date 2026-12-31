@@ -1,0 +1,81 @@
+# Capturas do TWRP pela RAM em 2026-12-31, frente bateria/medidor.
+# Trava adquirida as 17:18:40 -03, pre-voo aprovado, boot do TWRP as 17:19:16.
+# A sessao parou na primeira leitura: capacity acima dos 80 % do criterio.
+# Retorno ao fastboot slot b as 17:20:51, trava liberada as 17:20:56.
+# Arquivos uevent omitidos; o resto e a saida crua de /sys/class/power_supply.
+
+CAPTURE 2026-12-31 17:19:44 -0300
+ac/online=1
+ac/type=Mains
+battery/calibrate=0
+battery/capacity=86
+battery/charge_control_limit=0
+battery/charge_control_limit_max=7
+battery/charge_counter=3013000
+battery/charge_full=3500000
+battery/charge_full_design=3500
+battery/charge_now=3013000
+battery/charge_rate=Normal
+battery/charge_temp=41100
+battery/charge_type=Fast
+battery/charging_enabled=1
+battery/current_avg=-2
+battery/current_now=-16000
+battery/health=Good
+battery/input_voltage_regulation=5095
+battery/online=9
+battery/present=1
+battery/soh=100
+battery/status=Charging
+battery/technology=Li-ion
+battery/temp=255
+battery/type=Battery
+battery/voltage_avg=4190000
+battery/voltage_max_design=3500
+battery/voltage_now=4156000
+otg/online=0
+otg/type=Unknown
+s2mu106-charger/type=Unknown
+s2mu106-fuelgauge/type=Unknown
+s2mu106-usbpd/type=Unknown
+s2mu106_pmeter/type=Unknown
+usb/online=0
+usb/type=USB
+
+CAPTURE 2026-12-31 17:20:37 -0300
+ac/online=1
+ac/type=Mains
+battery/calibrate=0
+battery/capacity=87
+battery/charge_control_limit=0
+battery/charge_control_limit_max=7
+battery/charge_counter=3027000
+battery/charge_full=3500000
+battery/charge_full_design=3500
+battery/charge_now=3027000
+battery/charge_rate=Normal
+battery/charge_temp=41100
+battery/charge_type=Fast
+battery/charging_enabled=1
+battery/current_avg=1266
+battery/current_now=-1315000
+battery/health=Good
+battery/input_voltage_regulation=4685
+battery/online=9
+battery/present=1
+battery/soh=100
+battery/status=Charging
+battery/technology=Li-ion
+battery/temp=253
+battery/type=Battery
+battery/voltage_avg=4388000
+battery/voltage_max_design=3500
+battery/voltage_now=4393000
+otg/online=0
+otg/type=Unknown
+s2mu106-charger/type=Unknown
+s2mu106-fuelgauge/type=Unknown
+s2mu106-usbpd/type=Unknown
+s2mu106_pmeter/type=Unknown
+usb/online=0
+usb/type=USB

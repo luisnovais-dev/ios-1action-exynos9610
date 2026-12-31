@@ -107,13 +107,13 @@ propriedades instantâneas e não usa nada do que segue.
   existe, contra o que o driver da Motorola faz no troika. Sem teste no aparelho e sem resolver o seletor,
   ciclos e médias ficam fora; se entrarem, é atrás de argumento próprio e desligado por padrão.
 
-## Validação contra o TWRP (fila pronta em 2026-12-31, ainda não rodada)
+## Validação contra o TWRP (fila de 2026-12-31; primeira tentativa parou na faixa)
 
 Decisão do mantenedor em 2026-12-31: a medição é validada contra o TWRP, com boot só pela RAM, sem iniciar o
 Android, antes de as sessões longas de consumo do sono saírem como número. O que se quer saber é o erro do nível,
 da tensão, do sinal da corrente e da temperatura da célula, porque é esse erro que decide se uma economia de sono
-medida em 30 minutos é número ou só comparação relativa. Nada disto foi visto no aparelho ainda: é a fila da
-sessão curta, um passo por vez, parando na primeira falha, com a trava do aparelho, hash das imagens e log desde
+medida em 30 minutos é número ou só comparação relativa. A primeira tentativa, registrada abaixo, parou na
+primeira leitura do TWRP e o iOS não foi bootado: é a fila da sessão curta, um passo por vez, parando na primeira falha, com a trava do aparelho, hash das imagens e log desde
 o boot registrados, e retorno ao fastboot com o slot conferido antes de liberar a trava. Nenhuma partição é
 escrita e nenhum registrador de carregador é escrito; a sessão é curta, monitorada e com retorno automático, e o
 aparelho não fica carregando além dela.
@@ -207,6 +207,35 @@ está no defconfig da branch, com retorno automático em 600 s; os argumentos ob
 cópias da imagem. A cópia do TWRP no MacBook foi reconferida somente leitura com o tamanho e o SHA-256 do passo 1.
 Nada foi bootado nesta preparação: a imagem só compila e está pronta, e a sessão roda só na vez, pela trava.
 
+### Primeira tentativa no aparelho (2026-12-31): parou na faixa, sem boot do iOS
+
+Na vez da frente, depois de sono/fluidez liberar às 17:15:39 -03 em fastboot no slot `b` parando no pré-voo
+por temperatura, a trava foi adquirida às 17:18:40 e o pré-voo passou às 17:19:03: tamanho e SHA-256 do TWRP
+e da `xnu-troika-bateria-a.img` conferindo com os registrados acima, argumentos obrigatórios e
+`restart_to=fastboot` dentro da imagem, aparelho em fastboot no slot `b`. O TWRP foi bootado só pela RAM às
+17:19:16, sem `flash`, sem Android e sem partição escrita, e as capturas completas de
+`/sys/class/power_supply/` estão em [logs/2026-12-31-bateria-twrp.txt](logs/2026-12-31-bateria-twrp.txt):
+
+| Leitura | `capacity` | `voltage_now` | `current_now` | `status` | `temp` | `charge_counter` |
+|---|---|---|---|---|---|---|
+| 17:19:44 | 86 % | 4.156.000 µV | -16.000 µA | `Charging` | 255 (25,5 °C) | 3.013.000 µAh |
+| 17:20:37 | 87 % | 4.393.000 µV | -1.315.000 µA | `Charging` | 253 (25,3 °C) | 3.027.000 µAh |
+
+A temperatura passou no critério de até 45 °C, mas a capacidade ficou acima dos 80 % do passo 2 e ainda
+subindo em carga: em 53 s o `charge_counter` andou 14.000 µAh, a corrente com cabo foi de -16 mA a -1.315 mA
+na convenção do TWRP, negativa com `status` `Charging`, e a tensão subiu 237 mV junto. Pelo critério
+registrado a sessão parou aí, sem bootar o iOS e sem forçar uma comparação com a bateria cheia e carregando
+rápido: retorno ao fastboot com slot `b` conferido às 17:20:51 e trava liberada às 17:20:56, com ausência
+conferida, para a frente seguinte da fila. Nenhum registrador de carregador foi escrito. O `charge_full` lido
+foi 3.500.000 µAh nas duas capturas, coerente com os 3.500 mAh da tabela; `cycle_count` não existe entre os
+arquivos, como a pesquisa já dizia.
+
+Não há tabela TWRP contra iOS nem veredito desta tentativa: o erro do nível, da tensão e da temperatura da
+célula, a semântica do CAPCC, o sinal de descarga sem cabo e o ícone sem cabo seguem não sabidos. A próxima
+tentativa precisa chegar à primeira leitura do TWRP com a capacidade entre 30 % e 80 %; como as sessões da
+fila rodam com o cabo dentro e a bateria sobe em carga, isso pede descarga ou menos tempo de cabo antes da
+vez, decisão da coordenação, e não relaxar o critério na hora.
+
 O erro que sobra mesmo com a validação aprovada: o nível é o cru do medidor, sem a compensação de temperatura e
 o aprendizado de capacidade que o Android aplica, então um desvio constante contra o TWRP não invalida a
 diferença entre duas leituras do próprio iOS, mas a resolução e o ruído do nível limitam o que 30 minutos de sono
@@ -244,7 +273,7 @@ O `fastboot boot` precisa do cabo, então a comparação é entre antes e depois
 
 1. No TWRP pela RAM, com o aparelho entre 30% e 80% (cheio não carrega, e sem o detector de cabo aparece como sem
    carregador), anotar o nível e a tensão. O Android não é iniciado para isso: a fila completa está em
-   [Validação contra o TWRP](#validação-contra-o-twrp-fila-pronta-em-2026-12-31-ainda-não-rodada).
+   [Validação contra o TWRP](#validação-contra-o-twrp-fila-de-2026-12-31-primeira-tentativa-parou-na-faixa).
 2. Gerar a imagem sem `s2mu106_steps` e dar o `fastboot boot`.
 3. Quando aparecer a primeira linha `s2mu106:`, esperar 15 s e **puxar o cabo**. Não reconectar até o reinício.
 4. Ler o `console-ramoops-0` no TWRP, salvar num arquivo e rodar no computador:
