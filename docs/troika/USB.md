@@ -107,3 +107,39 @@ Fontes do BSP: `vizPilot/kernel_motorola_exynos9610`, branch `twelve` (lidas pel
 **Não confirmado:** como o ABL deixa clocks e PHY; mux e divisor que o Android
 usa (não são alterados); as tensões do PHY (o PMIC é o S2MPU09: o driver não as lê nem muda, `usb_gadget_ldo` não faz
 nada); o ajuste `hs_tune_param` do DT (não é escrito).
+
+## Arquivos e aplicativos pelo cabo: `usb_msc=1` (2026-12-31, só bancada)
+
+Portado da [PR #1165 do Scion](https://github.com/Scion-Project/scion-kernel/pull/1165) (baxino, arquivos
+MIT-0, com agradecimento; ver [REFERENCIAS.md](REFERENCIAS.md)), onde foi visto no Galaxy S9 com Windows 11.
+Aqui o gadget é um arquivo só com o console CDC-ACM, então a função foi adaptada, não copiada por cherry-pick:
+`core/drivers/core/hakios.usb_msc.c` e `.h` são os do Scion com os caminhos e as dependências trocados pelos
+deste kernel (`hakios.dwc3.h` é a ponte), e os ramos `usb_msc` de `hakios.usb_acm.h` seguem os de lá.
+
+Com **`usb_msc=1`** (desligado por padrão; sem ele nada muda e os endpoints físicos 6 e 7 nunca são tocados) o
+aparelho ganha uma terceira interface, armazenamento em massa Bulk-Only (bulk OUT 0x03, bulk IN 0x83, identidade
+`1209:0003`), ao lado do console. O disco é um volume FAT32 em RAM (`usb_msc_mb=N`, 64 por padrão, 64 a 2048;
+memória paginável, só o escrito custa): o armazenamento do telefone nunca é entregue como dispositivo de bloco.
+`usb_msc_media=1` começa mostrando os arquivos; sem ele começa em só carregar, sem mídia, e a troca é uma unit
+attention, sem reenumerar. Em tempo de execução, `kern.hakios.usb_msc_media` é a chave (só root escreve),
+`usb_msc_data` lê e escreve os bytes do volume (só root, escrita recusada enquanto o computador o vê) e
+`usb_msc_format` esvazia. Os contadores `usb_msc_cmds`, `usb_msc_wrote`, `usb_msc_ejects` e os demais dizem o
+que o computador fez.
+
+O `usbdropd` (`core/userland/src/usbdropd.c`, job `com.hakios.usbdropd`) pergunta, como um Android, **Charge
+only** ou **Transfer files** quando um computador configura a porta, mantém a pasta HAKIOS de "No Meu iPhone"
+no Arquivos e o disco em sincronia nos dois sentidos, e oferece instalar um `.ipa` que chegue, em
+`/var/jb/Applications`. Sem `usb_msc=1` ele sai na hora. O Remove App de aplicativo sideloaded
+(`sideload_uninstall.h`, dentro do `libhakios.sb.dylib`) pergunta apagar, só tirar da tela inicial ou cancelar,
+e apaga de verdade só o que vive em `/var/jb/Applications`; ele vale mesmo sem `usb_msc=1`. Limites herdados:
+a pergunta pode ser respondida na tela bloqueada sem senha, abrindo só a pasta HAKIOS; aplicativo da App Store
+(criptografado) é recusado; no máximo metade do volume é preenchida com arquivos que já estão no telefone.
+
+**Só bancada:** `tools/usb-msc-test.sh` passa com 403 checagens e 0 falhas, `tools/usb-acm-test.sh` com 16.631
+e 0, e `tools/usbdrop-test.sh` passa inteiro (os dois sentidos, cópia cortada, link não seguido, 12 arquivos
+hostis recusados e 800 danificados sobrevividos), com mtools e dosfstools extraídos em `/tmp` porque esta
+máquina não os tem instalados. `usbdropd.c` e `inject_sb.c` compilaram como objeto arm64 contra o SDK 16.5; o
+link e a assinatura com o entitlement entram na montagem da imagem. **Não sabido:** tudo no aparelho. Se o
+Exynos 9610 aceita os endpoints físicos 6 e 7 como o 9810 do S9, se o Mac e o Windows enumeram o composto com o
+console junto, se a pergunta aparece e se o disco sobe. A fila da sessão confere primeiro o console e o tipo do
+cabo, e só depois o disco, para uma falha do MSC não esconder o resto.
