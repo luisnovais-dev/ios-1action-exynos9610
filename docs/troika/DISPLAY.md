@@ -92,7 +92,7 @@ desenhar 1080x2338 centrado, com faixas de 91 linhas. A decisão do mantenedor (
 inferior, com as 182 linhas restantes como faixa preta no topo, na linha do furo da câmera
 ([ROTEIRO.md](ROTEIRO.md)).
 
-**Implementado em 2026-12-31, só compilado e testado no computador; nada visto no aparelho.** Com o boot-arg
+**Implementado em 2026-12-31 e visto no aparelho no mesmo dia** (sessão abaixo); toque físico nos cantos e paisagem seguem pendentes de confirmação. Com o boot-arg
 `fb_aspect=2`, o presenter (`MiniIOMobileFramebuffer.cpp`) desenha a imagem em 1080x2338 a partir da linha
 182 do painel de 1080x2520 (a altura é o piso de 2436 x 1080 / 1125), sem esticar, e a faixa de cima fica
 preta. O `fb_aspect=1` continua sendo o caminho do S9 (`fb_dpp`, scaler do DPU, centrado); com `fb_aspect=2`
@@ -137,6 +137,22 @@ registrando hash da imagem e log, com `restart_to=fastboot` na linha de comando:
    alinhado, e a faixa preta de novo no topo ao voltar.
 4. Se algo falhar, a mesma imagem sem `fb_aspect=2` é o comportamento anterior, para separar a geometria
    nova do resto.
+
+**Sessão no aparelho (2026-12-31).** Dois boots pela RAM, um por vez, slot `b` conferido antes e depois e
+nenhuma partição escrita: imagem direta com `fb_aspect=2` (52.140.032 bytes, SHA-256 `839b2169…`) e a mesma
+com `fb_flip=1` somado (52.140.032 bytes, SHA-256 `996b0d15…`), as duas com `restart_to=fastboot` conferido
+dentro da imagem e hash idêntico nos dois lados da cópia. No log dos dois: `himax: fb_aspect=2: fingers in the
+picture's 1080x2338 at 0,182; the band above it posts nothing`, `memory 3584 MB, 7 cpu`, SpringBoard de pé e
+nenhum panic; na segunda, também `fb_flip: 3 buffers of 1080x2520`. A captura do painel inteiro pela USB
+(`usb-shot.py -n 3`, 360x840) mostra nos dois casos a faixa preta no topo, o relógio inteiro abaixo dela, a
+tela inicial completa e o dock na base; medindo a captura, as primeiras 60 linhas (180 do painel) são pretas
+e o conteúdo começa na linha seguinte, como os 182 esperados. Os dois boots voltaram ao fastboot pelo
+`return` da console, slot `b`. **Não confirmado nesta sessão:** toque físico nos quatro cantos e na faixa,
+arrasto cruzando a faixa, paisagem dos dois lados, apagar e acender a tela e uso longo; a captura é do
+framebuffer enviado ao painel, não uma foto dele, então o furo físico sobre a faixa segue para o olho do
+mantenedor. Uma primeira tentativa com loader de identidade placeholder panicou no início do `launchd` antes
+de qualquer desenho e não conta como teste da geometria; a causa foi a peça errada na montagem, corrigida
+antes dos dois boots acima.
 
 ## Opções
 | Opção | Mudança | A favor | Contra |
