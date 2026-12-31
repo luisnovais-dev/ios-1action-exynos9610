@@ -107,7 +107,7 @@ def main():
                        "stitch function", "stitch graph", "attribute",
                        "arguments [", "controlDependencies [",
                        "input argumentIndex", "stitch graph log end",
-                       '"STITCH "']:
+                       "STITCH t=", "CENSUS t="]:
             if needle not in text:
                 return fail(f"{rel}: stitch graph log lacks {needle}")
         print(f"ok {rel}: stitch graph log complete and journalled")

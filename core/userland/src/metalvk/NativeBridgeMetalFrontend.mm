@@ -573,6 +573,10 @@ static NSString *nbCallerName(void *address) {
 }
 // One census line per distinct answer, so a framework asking every frame does not flood the log and
 // a session still names every function, kind and caller that asked.
+static void nbCensusLog(NSString *line) {
+ NBLOG(@"%@",line);
+ journal(std::string("CENSUS t=")+std::to_string(gJournalBegan?(nowUs()-gJournalBegan)/1000:0)+" "+(line.UTF8String?:"?"));
+}
 static bool nbCensusOnce(NSString *key) {
  static NSMutableSet *seen;
  @synchronized([NBFunction class]) {
@@ -594,10 +598,10 @@ static bool nbCensusOnce(NSString *key) {
  NSData *data=_libraryDataBytes;
  NSString *key=[NSString stringWithFormat:@"libraryData %@ %@ %lu",_name?:@"?",_libraryDataKind?:@"none",(unsigned long)data.length];
  if(nbCensusOnce(key)) {
-  if(data.length)NBLOG(@"native-metal: libraryData answered: %@ %@ %lu bytes caller %@",
-      _name?:@"?",_libraryDataKind?:@"?",(unsigned long)data.length,nbCallerName(__builtin_return_address(0)));
-  else NBLOG(@"native-metal: libraryData refused: %@ carries no library bytes caller %@",
-      _name?:@"?",nbCallerName(__builtin_return_address(0)));
+  if(data.length)nbCensusLog([NSString stringWithFormat:@"native-metal: libraryData answered: %@ %@ %lu bytes caller %@",
+      _name?:@"?",_libraryDataKind?:@"?",(unsigned long)data.length,nbCallerName(__builtin_return_address(0))]);
+  else nbCensusLog([NSString stringWithFormat:@"native-metal: libraryData refused: %@ carries no library bytes caller %@",
+      _name?:@"?",nbCallerName(__builtin_return_address(0))]);
  }
  return data.length?data:nil;
 }
@@ -607,8 +611,8 @@ static bool nbCensusOnce(NSString *key) {
 - (NSData *)bitcodeData {
  if([_libraryDataKind isEqualToString:@"air-bitcode"] && _libraryDataBytes.length)return _libraryDataBytes;
  NSString *key=[NSString stringWithFormat:@"bitcodeData %@ %@",_name?:@"?",_libraryDataKind?:@"none"];
- if(nbCensusOnce(key))NBLOG(@"native-metal: bitcodeData refused: %@ carries %@, not its own AIR module, caller %@",
-     _name?:@"?",_libraryDataKind?:@"none",nbCallerName(__builtin_return_address(0)));
+ if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:@"native-metal: bitcodeData refused: %@ carries %@, not its own AIR module, caller %@",
+     _name?:@"?",_libraryDataKind?:@"none",nbCallerName(__builtin_return_address(0))]);
  return nil;
 }
 - (MTLFunctionOptions)options {return MTLFunctionOptionNone;}
@@ -1915,7 +1919,7 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
 // summarised away: names, types, arguments, control dependencies, options and archives all appear.
 static void stitchLogLine(NSString *line) {
  NSLog(@"%@",line);
- journal(std::string("STITCH ")+(line.UTF8String?:"?"));
+ journal(std::string("STITCH t=")+std::to_string(gJournalBegan?(nowUs()-gJournalBegan)/1000:0)+" "+(line.UTF8String?:"?"));
 }
 static NSString *stitchCapped(NSString *text) {
  if(!text)return @"?";
