@@ -26,7 +26,7 @@ GOV = re.compile(r'troika_cpu: gov: hottest (\d+) C, ceiling (\d+), (\d+) switch
 METER = re.compile(r'troika_cpu: (\d+) C, PLL A53 (\d+) A73 (\d+) MHz;(.*)')
 CORE = re.compile(r'cpu(\d+)\((A53|A73)\) (\d+) MHz (\d+)%')
 RENDER = re.compile(r'fps: cpu: the render thread (\d+) us a frame, (\d+) at most, (\d+) frames, '
-                    r'on cpus (0x[0-9a-f]+); gpu (\d+) us a frame')
+                    r'on cpus (0x[0-9a-f]+|0)(?: \(fb_rt\))?; gpu (\d+) us a frame')
 BATTERY = re.compile(r's2mu106: (?:now|changed|every 30 s): ([\d.]+)%, (\d+) mV, (-?\d+) mA, ([^;]+);')
 
 
@@ -90,12 +90,16 @@ def report(run):
             total = sum(tenths)
             if total:
                 mean = sum(t * mhz for t, mhz in zip(tenths, LEVELS[i])) / total
-                at_top = tenths[-1] if run['ceiling'] and LEVELS[i][-1] <= run['ceiling'][i] else None
                 share = ', '.join(f'{mhz} MHz {100 * t / total:.0f}%'
                                   for t, mhz in zip(tenths, LEVELS[i]) if t)
                 out.append(f'{name}: {total / 10:.0f} s counted, {mean:.0f} MHz on average; {share}')
-                if at_top is not None:
-                    out.append(f'{name}: at its top level {100 * at_top / total:.0f}% of the counted time')
+                if run['ceiling']:
+                    # the top the ceiling allowed, not the table's top: 1898/1638 is a run's top too
+                    allowed = [level for level, mhz in enumerate(LEVELS[i]) if mhz <= run['ceiling'][i]]
+                    if allowed:
+                        top = allowed[-1]
+                        out.append(f'{name}: at its allowed top ({LEVELS[i][top]} MHz) '
+                                   f'{100 * tenths[top] / total:.0f}% of the counted time')
             else:
                 out.append(f'{name}: no time counted at any level (the screen was off, or the governor slept)')
         asleep = sum(1 for g in gov if not any(g[3]) and not any(g[4]))

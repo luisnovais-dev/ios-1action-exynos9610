@@ -18,7 +18,7 @@ fps: cpu: the render thread 20000 us a frame, 30000 at most, 20 frames, on cpus 
 s2mu106: every 30 s: 90.00%, 4000 mV, -500 mA, not charging; raw VBAT 0x1 CURRENT 0x2 SOC 0x3
 troika_cpu: gov: hottest 81 C, ceiling 1, 5 switches; tenths of a second at A53 50 0 0 0 0 0 0, A73 50 0 0 0 0 0 0 0
 troika_cpu: 81 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1456 MHz 100% cpu4(A53) 1053 MHz 100%
-fps: cpu: the render thread 31000 us a frame, 40000 at most, 10 frames, on cpus 0x7f; gpu 13000 us a frame; zc: 0
+fps: cpu: the render thread 31000 us a frame, 40000 at most, 10 frames, on cpus 0x7f (fb_rt); gpu 13000 us a frame; zc: 0
 s2mu106: every 30 s: 89.50%, 3900 mV, -1000 mA, not charging; raw VBAT 0x1 CURRENT 0x2 SOC 0x3
 """
 
@@ -36,6 +36,8 @@ checks = [
     '2 periods, hottest 81 C, the ceiling down to 1 at its lowest, 8 switches',
     'A53: 10 s counted',
     '1898 MHz 40%',
+    'A73: at its allowed top (1898 MHz) 40% of the counted time',
+    'A53: at its allowed top (1638 MHz) 40% of the counted time',
     'render thread: 30 frames, 23.7 ms of CPU a frame',
     'GPU 13.0 ms a frame',
     'battery: 2 readings, 90.00% to 89.50%',
