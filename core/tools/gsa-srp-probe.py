@@ -413,6 +413,10 @@ def remote_srp_init(gs_url, hdrs, cpd, email):
     req = {"Header": {"Version": "1.0.1"},
            "Request": {"A2k": A_bytes, "o": "init", "ps": ["s2k", "s2k_fo"], "u": email, "cpd": cpd2}}
     st, raw, _ = http(gs_url, h, plistlib.dumps(req, fmt=plistlib.FMT_XML), "POST")
+    if st == 503:
+        print("  relogin init -> HTTP 503; retrying in 8 s")
+        time.sleep(8)
+        st, raw, _ = http(gs_url, h, plistlib.dumps(req, fmt=plistlib.FMT_XML), "POST")
     try:
         R = (plistlib.loads(raw).get("Response") or {})
     except Exception as e:
@@ -696,6 +700,11 @@ def run_remote(server, email):
     req = {"Header": {"Version": "1.0.1"},
            "Request": {"A2k": A_bytes, "o": "init", "ps": ["s2k", "s2k_fo"], "u": email, "cpd": cpd}}
     st3, body3, _ = http(gs_url, h2, plistlib.dumps(req, fmt=plistlib.FMT_XML), "POST")
+    if st3 == 503:
+        # Apple answers the HTML "Service Temporarily Unavailable" after several logins in minutes
+        print("[remote] SRP init -> HTTP 503; retrying in 8 s")
+        time.sleep(8)
+        st3, body3, _ = http(gs_url, h2, plistlib.dumps(req, fmt=plistlib.FMT_XML), "POST")
     print("[remote] SRP init -> HTTP", st3, "(%d bytes)" % len(body3))
     try:
         resp = plistlib.loads(body3)
