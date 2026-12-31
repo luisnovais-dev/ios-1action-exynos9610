@@ -324,13 +324,13 @@ static uint64_t nbFootprintBytes() {
  if(task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&info,&count)!=KERN_SUCCESS)return 0;
  return info.phys_footprint;
 }
-static void nbNoteLargeAlloc(const char *kind,uint64_t bytes,NSString *caller) {
+static void nbNoteLargeAlloc(const char *kind,uint64_t bytes,uint64_t options,NSString *caller) {
  if(bytes<(16ull<<20))return;
  const uint64_t live=gLargeLiveBytes.fetch_add(bytes)+bytes;
  uint64_t peak=gLargePeakBytes.load();
  while(live>peak && !gLargePeakBytes.compare_exchange_weak(peak,live)){}
- NSLog(@"native-metal: large alloc %s %llu MB live %llu MB peak %llu MB footprint %llu MB caller %@",
-     kind,(unsigned long long)(bytes>>20),(unsigned long long)(live>>20),
+ NSLog(@"native-metal: large alloc %s %llu MB options 0x%llx storage %llu live %llu MB peak %llu MB footprint %llu MB caller %@",
+     kind,(unsigned long long)(bytes>>20),(unsigned long long)options,(unsigned long long)((options>>4)&0xf),(unsigned long long)(live>>20),
      (unsigned long long)(gLargePeakBytes.load()>>20),
      (unsigned long long)(nbFootprintBytes()>>20),caller);
 }
@@ -814,6 +814,91 @@ static void nbCensusDropped(NSString *what,NSString *fields) {
   nbCensusLog([NSString stringWithFormat:@"native-metal: %@ descriptor fields not carried to the bridge: %@ caller %@",
       what,fields,nbFirstForeignCaller()]);
 }
+
+// Emulated MTLLibraryData (glmetal16: refusing with NULL segfaulted the caller at the same
+// pc as answering an NSData, so the caller dereferences the object without a NULL check).
+// The base layout is the iOS 16 runtime-header one, read not guessed: vtable pointer,
+// 32-byte hash, atomic refcount, then two object pointers. The derived class the caller
+// expects has more fields and a large vtable (the archive reader's setPosition/readBytes/
+// getFileSize sit at vtable offsets 0xb8/0xc0/0xc8 in published reverse engineering of the
+// metallib format), so the object is oversized and zeroed past the base, and every vtable
+// slot is a distinct stub that logs its slot and arguments once and answers from the real
+// carried bytes: a read-shaped call (buffer, size within the bytes) copies from the
+// recorded position and returns the size, a position-shaped call records it, anything
+// else returns the bytes base. This is diagnostic emulation named as such in the log: the
+// next session names which slots the stitching caller actually uses, and only those get
+// exact semantics. Nothing here fakes a stitched library; the bytes are the function's own.
+struct NBLibraryDataObject {
+ void **vtable;
+ unsigned char hash[32];
+ std::atomic<int> refcount;
+ int reserved;
+ void *bytesObject;   // retained NSData of the carried bytes
+ void *nameObject;    // retained NSString of the function name inside the bytes
+ uint64_t position;
+ uint64_t bytesLength;
+ const uint8_t *bytes;
+ unsigned char tail[256];
+};
+static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
+ NBLibraryDataObject *object=(NBLibraryDataObject *)self;
+ if(nbCensusOnce([NSString stringWithFormat:@"libraryData vtable slot %d",slot]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: libraryData vtable slot %d (offset 0x%x) called a=0x%llx b=0x%llx c=0x%llx position %llu of %llu bytes caller %@",
+      slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
+      (unsigned long long)object->position,(unsigned long long)object->bytesLength,
+      nbCallerName(__builtin_return_address(0))]);
+ if(a>0x10000 && b>0 && b<=object->bytesLength && object->position+b<=object->bytesLength) {
+  memcpy((void *)a,object->bytes+object->position,(size_t)b);
+  object->position+=b;
+  return b;
+ }
+ if(b==0 && a<=object->bytesLength) {object->position=a;return 0;}
+ return (uintptr_t)object->bytes;
+}
+template<int Slot> static uintptr_t nbLibraryDataSlot(void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
+ return nbLibraryDataStub(Slot,self,a,b,c);
+}
+static void **nbLibraryDataVtable() {
+ static void *slots[64];
+ static dispatch_once_t once;
+ dispatch_once(&once,^{
+  slots[0]=(void *)&nbLibraryDataSlot<0>;slots[1]=(void *)&nbLibraryDataSlot<1>;
+  slots[2]=(void *)&nbLibraryDataSlot<2>;slots[3]=(void *)&nbLibraryDataSlot<3>;
+  slots[4]=(void *)&nbLibraryDataSlot<4>;slots[5]=(void *)&nbLibraryDataSlot<5>;
+  slots[6]=(void *)&nbLibraryDataSlot<6>;slots[7]=(void *)&nbLibraryDataSlot<7>;
+  slots[8]=(void *)&nbLibraryDataSlot<8>;slots[9]=(void *)&nbLibraryDataSlot<9>;
+  slots[10]=(void *)&nbLibraryDataSlot<10>;slots[11]=(void *)&nbLibraryDataSlot<11>;
+  slots[12]=(void *)&nbLibraryDataSlot<12>;slots[13]=(void *)&nbLibraryDataSlot<13>;
+  slots[14]=(void *)&nbLibraryDataSlot<14>;slots[15]=(void *)&nbLibraryDataSlot<15>;
+  slots[16]=(void *)&nbLibraryDataSlot<16>;slots[17]=(void *)&nbLibraryDataSlot<17>;
+  slots[18]=(void *)&nbLibraryDataSlot<18>;slots[19]=(void *)&nbLibraryDataSlot<19>;
+  slots[20]=(void *)&nbLibraryDataSlot<20>;slots[21]=(void *)&nbLibraryDataSlot<21>;
+  slots[22]=(void *)&nbLibraryDataSlot<22>;slots[23]=(void *)&nbLibraryDataSlot<23>;
+  slots[24]=(void *)&nbLibraryDataSlot<24>;slots[25]=(void *)&nbLibraryDataSlot<25>;
+  slots[26]=(void *)&nbLibraryDataSlot<26>;slots[27]=(void *)&nbLibraryDataSlot<27>;
+  slots[28]=(void *)&nbLibraryDataSlot<28>;slots[29]=(void *)&nbLibraryDataSlot<29>;
+  slots[30]=(void *)&nbLibraryDataSlot<30>;slots[31]=(void *)&nbLibraryDataSlot<31>;
+  slots[32]=(void *)&nbLibraryDataSlot<32>;slots[33]=(void *)&nbLibraryDataSlot<33>;
+  slots[34]=(void *)&nbLibraryDataSlot<34>;slots[35]=(void *)&nbLibraryDataSlot<35>;
+  slots[36]=(void *)&nbLibraryDataSlot<36>;slots[37]=(void *)&nbLibraryDataSlot<37>;
+  slots[38]=(void *)&nbLibraryDataSlot<38>;slots[39]=(void *)&nbLibraryDataSlot<39>;
+  slots[40]=(void *)&nbLibraryDataSlot<40>;slots[41]=(void *)&nbLibraryDataSlot<41>;
+  slots[42]=(void *)&nbLibraryDataSlot<42>;slots[43]=(void *)&nbLibraryDataSlot<43>;
+  slots[44]=(void *)&nbLibraryDataSlot<44>;slots[45]=(void *)&nbLibraryDataSlot<45>;
+  slots[46]=(void *)&nbLibraryDataSlot<46>;slots[47]=(void *)&nbLibraryDataSlot<47>;
+  slots[48]=(void *)&nbLibraryDataSlot<48>;slots[49]=(void *)&nbLibraryDataSlot<49>;
+  slots[50]=(void *)&nbLibraryDataSlot<50>;slots[51]=(void *)&nbLibraryDataSlot<51>;
+  slots[52]=(void *)&nbLibraryDataSlot<52>;slots[53]=(void *)&nbLibraryDataSlot<53>;
+  slots[54]=(void *)&nbLibraryDataSlot<54>;slots[55]=(void *)&nbLibraryDataSlot<55>;
+  slots[56]=(void *)&nbLibraryDataSlot<56>;slots[57]=(void *)&nbLibraryDataSlot<57>;
+  slots[58]=(void *)&nbLibraryDataSlot<58>;slots[59]=(void *)&nbLibraryDataSlot<59>;
+  slots[60]=(void *)&nbLibraryDataSlot<60>;slots[61]=(void *)&nbLibraryDataSlot<61>;
+  slots[62]=(void *)&nbLibraryDataSlot<62>;slots[63]=(void *)&nbLibraryDataSlot<63>;
+ });
+ return slots;
+}
+
 @implementation NBFunction
 - (void)dealloc {if(_handle)nmb_function_release(_handle);if(_ownedLibrary)nmb_library_release(_ownedLibrary);}
 // The SPI selector Core Image and SpriteKit send before mounting a stitched descriptor (glmetal9:
@@ -824,20 +909,63 @@ static void nbCensusDropped(NSString *what,NSString *fields) {
 // caller accepts that type is what the next session proves, and the caller is logged either way. A
 // function carrying no bytes is refused by name (nil, logged), not by exception.
 - (void *)libraryData {
- // The real contract is MTLLibraryData*, an internal C++ object with a vtable, not an
- // NSData: answering the metallib bytes as NSData segfaulted the caller inside Metal on
- // glmetal14 and glmetal15, at the same pc for both bitCodeFileSize answers, because the
- // isa word was read as a vtable pointer. Until a compatible object can be built from a
- // proven layout, refuse with NULL and name it, so the caller takes its error path
- // instead of dereferencing the wrong type. The AIR slice itself is answered honestly
- // by bitcodeData below.
- if(nbCensusOnce([NSString stringWithFormat:@"libraryData refused %@ %@",_name?:@"?",_libraryDataKind?:@"none"]))
+ if(!_libraryDataBytes.length) {
+  if(nbCensusOnce([NSString stringWithFormat:@"libraryData refused %@ none",_name?:@"?"]))
+   nbCensusLog([NSString stringWithFormat:
+       @"native-metal: libraryData refused: %@ carries no bytes caller %@",
+       _name?:@"?",nbCallerName(__builtin_return_address(0))]);
+  return NULL;
+ }
+ static const char key=0;
+ NSValue *held=objc_getAssociatedObject(self,&key);
+ if(held)return held.pointerValue;
+ NBLibraryDataObject *object=(NBLibraryDataObject *)calloc(1,sizeof(NBLibraryDataObject));
+ object->vtable=nbLibraryDataVtable();
+ NSUInteger offset=0,length=0;
+ const uint8_t *module=(const uint8_t *)_libraryDataBytes.bytes;
+ NSUInteger moduleLength=_libraryDataBytes.length;
+ if([self nb_moduleOffset:&offset length:&length] && length && offset+length<=moduleLength) {
+  module+=offset;moduleLength=length;
+ }
+ CC_SHA256(module,(CC_LONG)moduleLength,object->hash);
+ object->refcount=1;
+ object->bytesObject=(void *)CFBridgingRetain(_libraryDataBytes);
+ object->nameObject=(void *)CFBridgingRetain(_libraryDataFunctionName.length?_libraryDataFunctionName:(_name?:@""));
+ object->bytesLength=_libraryDataBytes.length;
+ object->bytes=(const uint8_t *)_libraryDataBytes.bytes;
+ objc_setAssociatedObject(self,&key,[NSValue valueWithPointer:object],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ if(nbCensusOnce([NSString stringWithFormat:@"libraryData answered %@ %@",_name?:@"?",_libraryDataKind?:@"none"]))
   nbCensusLog([NSString stringWithFormat:
-      @"native-metal: libraryData refused: %@ carries %@ %lu bytes, MTLLibraryData object not emulated, caller %@",
+      @"native-metal: libraryData answered: %@ carries %@ %lu bytes, emulated MTLLibraryData object with logging vtable, caller %@",
       _name?:@"?",_libraryDataKind?:@"none",(unsigned long)_libraryDataBytes.length,
       nbCallerName(__builtin_return_address(0))]);
- return NULL;
+ return object;
 }
+// The hash Core Image keys its kernel cache on, read without a NULL check by the caller
+// (published port notes): the SHA-256 of the function's own module, the same digest the
+// container's HASH tag carries. Answered from the carried bytes, never invented; a
+// function with no bytes gets the digest of nothing, still a valid 32-byte answer.
+- (const void *)bitCodeHash {
+ static const char key=0;
+ NSData *held=objc_getAssociatedObject(self,&key);
+ if(held)return held.bytes;
+ unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+ NSUInteger offset=0,length=0;
+ const uint8_t *module=(const uint8_t *)_libraryDataBytes.bytes;
+ NSUInteger moduleLength=_libraryDataBytes.length;
+ if(module && [self nb_moduleOffset:&offset length:&length] && length && offset+length<=moduleLength) {
+  module+=offset;moduleLength=length;
+ }
+ CC_SHA256(module,(CC_LONG)moduleLength,digest);
+ NSData *answer=[NSData dataWithBytes:digest length:sizeof(digest)];
+ objc_setAssociatedObject(self,&key,answer,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ if(nbCensusOnce([NSString stringWithFormat:@"bitCodeHash %@",_name?:@"?"]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: bitCodeHash answered: %@ module %lu bytes caller %@",
+      _name?:@"?",(unsigned long)moduleLength,nbCallerName(__builtin_return_address(0))]);
+ return answer.bytes;
+}
+- (NSArray<NSString *> *)externFunctionNames {return @[];}
 // Only a function wrapped from Apple's compiler carries its own AIR module. A metallib function
 // carries the whole library, which is not its bitcode, so that case is refused by name instead of
 // faked; the bridge does not expose one function's module out of a metallib yet.
@@ -1269,6 +1397,7 @@ static void nbLogPipelineObject(NSString *line) {
 @end
 @interface NBDepthStencil : NBObject <MTLDepthStencilState>
 @property(nonatomic) NmbDepthStencil *handle;
+@property(nonatomic,copy) NSString *summary;   // compare/write, for the draw census (SceneKit white)
 @end
 @implementation NBDepthStencil
 - (void)dealloc {nmb_depth_stencil_release(_handle);}
@@ -1440,9 +1569,11 @@ static void waitForResource(id resource) {
 }
 - (void)sampler:(id<MTLSamplerState>)sampler index:(NSUInteger)index stage:(uint32_t)stage {
  if(sampler && ![(id)sampler isKindOfClass:[NBSampler class]]){[_commandBuffer refuse:@"foreign sampler"];return;}
+ self.bindingSummary=[NSString stringWithFormat:@"%@ sampler stage%u idx%lu",self.bindingSummary?:@"-",stage,(unsigned long)index];
  [self check:nmb_encoder_set_sampler(_handle,stage,sampler?[(NBSampler *)sampler handle]:nullptr,(uint32_t)index) what:"setSamplerState"];
 }
 - (void)bytes:(const void *)bytes length:(NSUInteger)length index:(NSUInteger)index stage:(uint32_t)stage {
+ self.bindingSummary=[NSString stringWithFormat:@"%@ bytes stage%u idx%lu len%lu",self.bindingSummary?:@"-",stage,(unsigned long)index,(unsigned long)length];
  [self check:nmb_encoder_set_bytes(_handle,stage,bytes,length,(uint32_t)index) what:"setBytes"];
 }
 - (void)fence:(id<MTLFence>)fence stages:(uint64_t)stages update:(bool)update {
@@ -1618,7 +1749,7 @@ static void logForeignPipelineCallers() {
 - (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i {[self sampler:s index:i stage:2];}
 - (void)setDepthStencilState:(id<MTLDepthStencilState>)state {
  if(state && ![(id)state isKindOfClass:[NBDepthStencil class]]){[self.commandBuffer refuse:@"foreign depth/stencil state"];return;}
- self.stateSummary=[NSString stringWithFormat:@"%@ depthStencil=%@",self.stateSummary?:@"-",state?@"set":@"nil"];
+ self.stateSummary=[NSString stringWithFormat:@"%@ depthStencil=%@",self.stateSummary?:@"-",state?([(NBDepthStencil *)state summary]?:@"set"):@"nil"];
  [self check:nmb_render_set_depth_stencil(self.handle,state?[(NBDepthStencil *)state handle]:nullptr) what:"setDepthStencilState"];
 }
 - (void)setViewport:(MTLViewport)v {
@@ -2033,14 +2164,14 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
            (unsigned long)c.resolveTexture.usage,(unsigned long)c.resolveTexture.storageMode,
            (unsigned long)c.resolveLevel,(unsigned long)c.resolveSlice]:@"-"];
   }
-  if(d.depthAttachment.texture)[summary appendFormat:@"depth=%lu id%llu load%lu store%lu ",
+  if(d.depthAttachment.texture)[summary appendFormat:@"depth=%lu id%llu load%lu store%lu clearDepth%.3f ",
       (unsigned long)d.depthAttachment.texture.pixelFormat,
       (unsigned long long)[(NBObject *)d.depthAttachment.texture gpuResourceID],
-      (unsigned long)d.depthAttachment.loadAction,(unsigned long)d.depthAttachment.storeAction];
-  if(d.stencilAttachment.texture)[summary appendFormat:@"stencil=%lu id%llu load%lu store%lu ",
+      (unsigned long)d.depthAttachment.loadAction,(unsigned long)d.depthAttachment.storeAction,d.depthAttachment.clearDepth];
+  if(d.stencilAttachment.texture)[summary appendFormat:@"stencil=%lu id%llu load%lu store%lu clearStencil%u ",
       (unsigned long)d.stencilAttachment.texture.pixelFormat,
       (unsigned long long)[(NBObject *)d.stencilAttachment.texture gpuResourceID],
-      (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction];
+      (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction,d.stencilAttachment.clearStencil];
   renderEncoder.passSummary=summary;
   renderEncoder.passColor0Format=d.colorAttachments[0].texture?d.colorAttachments[0].texture.pixelFormat:0;
   renderEncoder.passTargetID=d.colorAttachments[0].texture?
@@ -2771,14 +2902,14 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,nullptr);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
- nbNoteLargeAlloc("buffer",length,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
+ nbNoteLargeAlloc("buffer",length,options,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options {
  if(!bytes)return nil;
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,bytes);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
- nbNoteLargeAlloc("buffer",length,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
+ nbNoteLargeAlloc("buffer",length,options,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytesNoCopy:(void *)pointer length:(NSUInteger)length options:(MTLResourceOptions)options deallocator:(void (^)(void *,NSUInteger))deallocator {
  void *context=deallocator?(__bridge_retained void *)[deallocator copy]:nullptr;
@@ -2789,7 +2920,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
  }
  gNoCopyAll++;if(context)gNoCopyMade++;
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;buffer.wrapped=pointer;
- nbNoteLargeAlloc("buffer-nocopy",length,nbFirstForeignCaller());
+ nbNoteLargeAlloc("buffer-nocopy",length,options,nbFirstForeignCaller());
  return (id<MTLBuffer>)buffer;
 }
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d {
@@ -3215,6 +3346,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbDepthStencil *handle=nmb_depth_stencil_new(gDevice,&s);
  if(!handle){NBLOG(@"native-metal: depth/stencil state refused: %@",lastError());return nil;}
  NBDepthStencil *state=[NBDepthStencil new];state.handle=handle;
+ state.summary=[NSString stringWithFormat:@"compare%lu-write%d",(unsigned long)d.depthCompareFunction,(int)d.depthWriteEnabled];
  if(nbCensusOnce([NSString stringWithFormat:@"depthStencil %lu %d",(unsigned long)d.depthCompareFunction,(int)d.depthWriteEnabled]))
   nbCensusLog([NSString stringWithFormat:
       @"native-metal: depthStencil state made compare%lu write%d caller %@",

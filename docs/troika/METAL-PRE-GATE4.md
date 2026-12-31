@@ -1842,3 +1842,69 @@ pelo respring e pelo SceneKit branco. Gate 4 continua fechado. Próxima iteraç�
 off-line, com o aparelho livre para o modem e o watchdog: layout provado do
 `MTLLibraryData` e emulação dele nas duas cópias do frontend, imagem nova e sessão
 curta quando a trava e a ordem permitirem.
+
+## Iteração pós-`glmetal16`: objeto `MTLLibraryData` emulado e censo fechado
+
+Só compila até a próxima sessão, com o aparelho na ordem do mantenedor, modem e
+depois watchdog, sem boot por cima. A sessão da `glmetal16` provou que o
+chamador dereferencia o `NULL` da recusa nomeada no mesmo pc em que dereferenciava
+o `NSData`, portanto não há caminho de erro tratável e o objeto precisa existir.
+O layout base emulado é o dos cabeçalhos de runtime do iOS 16, lido e não
+chutado: ponteiro de vtable, hash de 32 bytes, refcount atômico e dois ponteiros
+de objeto. A classe derivada que o chamador espera é maior e tem vtable grande,
+com `setPosition`, `readBytes` e `getFileSize` nos offsets 0xb8, 0xc0 e 0xc8
+segundo a engenharia reversa publicada do formato metallib, então o objeto é
+super dimensionado e zerado além da base e cada um dos 64 slots da vtable é um
+stub distinto que loga slot e argumentos uma vez e responde dos bytes reais
+carregados: chamada com forma de leitura, buffer e tamanho dentro dos bytes,
+copia da posição registrada e devolve o tamanho; chamada com forma de posição
+registra a posição; qualquer outra devolve a base dos bytes. É emulação
+diagnóstica nomeada como tal no log, sem fingir biblioteca costurada: a próxima
+sessão nomeia quais slots o chamador do stitching realmente usa, e só esses
+ganham semântica exata. O `bitCodeHash` passou a responder o SHA-256 do módulo
+da função, o mesmo digest da tag HASH do contêiner, porque notas publicadas de
+outro port registram o Core Image lendo esse hash sem checar nulo, e o
+`externFunctionNames` responde lista vazia.
+
+Os pontos cegos do censo que a análise da `glmetal16` nomeou foram fechados nas
+duas cópias, sem mudar comportamento de desenho: o draw registra compare e
+escrita do depth-stencil efetivamente posto, e não só dos estados criados; o
+resumo do passe registra `clearDepth` e `clearStencil`; os bindings registram
+`setBytes` e sampler com estágio, índice e comprimento; e o censo de alocações
+grandes registra opções e modo de armazenamento, para separar os 16 MB por
+buffer de 48 MB que o `metal.mem.room` custa além do pedido nas três sessões.
+O `mps.scale` segue sem correção honesta no frontend: o pipeline Lanczos é
+recusado por `TexelOffset` no metal2vulkan, quem aborta sobre o `nil` com erro
+é a asserção do MPS, e pipeline substituto fingiria capacidade; é recurso
+conhecido que só o caminho nativo resolve. O respring segue mitigável só na
+fila, com o `metal.mem.room` por último em abertura fresca, porque a subida do
+teste já dispara jetsam muito antes do pico.
+
+Imagem `glmetal17` pronta no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada3-20261230/xnu-troika-glmetal17.img`,
+53.155.840 bytes, SHA-256
+`906a8fbe5f814b3de43cc746c53b38cd1bd6b3b1c7035a99316399ee1f89b755`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de boot-args da
+`glmetal16`. O ramdisk `glmetal-root17.apfs` tem 24.186.880 bytes e SHA-256
+`be92f765472679b343d50b6adab8d33f5d1830f6eafc9c5fd9d9f2ad23890c57`, diferindo da
+árvore da `glmetal16` em exatamente um dos 505 arquivos, o plug-in. As duas
+cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5 e alvo
+`arm64-apple-ios16.0`, 295 avisos em cada, o mesmo número da `glmetal16`, e
+conformidade verde neste computador e no desktop. O plug-in da cópia
+`metal-wip`, que é a que sobe na imagem, tem 985.640 bytes e SHA-256
+`f4541af7bec2705212f96fde43c38042d07d8592eefbfe4c5fa9855c708a2cc8`; o da cópia
+`core`, só compilada, tem 965.128 bytes e SHA-256
+`5a5b71a712af853bd05a240c76b1cec6d90623d7550b95e4675f346d53587c12`.
+
+Fila curta da próxima sessão, só quando a trava e a ordem permitirem, com
+`fastboot boot` pela RAM, nenhuma partição escrita e nunca Android: pré-voo com
+cópia em arquivo novo e hash dos dois lados, espaço conferido e limpeza só de
+imagens próprias superadas, `restart_to=fastboot` dentro da cópia e slot `b`;
+aba GPU primeiro e inteira, para o CoreImage e o SpriteKit passarem do objeto
+emulado, com os slots da vtable nomeados no log, ou caírem com causa nomeada, e
+o grafo de stitching aparecer se o pedido acontecer; aba Metal em seguida, com
+o `metal.mem.room` por último em abertura fresca depois de colhidos os demais
+resultados, MPS, SceneKit com o censo fechado e `metal.perf` com clock e
+temperatura durante a medição; retorno ao fastboot, slot `b` conferido e
+liberação imediata da trava ao terminar ou travar, sem segurar o aparelho para
+análise. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.

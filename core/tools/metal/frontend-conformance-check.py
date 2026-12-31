@@ -71,9 +71,10 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
-- libraryData refuses with NULL naming the unemulated MTLLibraryData object
-  (an NSData segfaulted the caller on glmetal14/15) and bitcodeData answers
-  the module slice of a metallib;
+- libraryData answers an emulated MTLLibraryData object with the iOS 16
+  runtime-header base layout and a logging vtable (an NSData and a NULL both
+  segfaulted the caller, glmetal14-16), bitCodeHash answers the module
+  SHA-256 and bitcodeData answers the module slice of a metallib;
 - bitCodeFileSize answers the embedded module's length at bitCodeOffset
   (the whole library segfaulted the caller on glmetal14), the
   device memory answers are honest (half the physical memory recommended,
@@ -191,7 +192,9 @@ def main():
             return fail(f"{rel}: generic stitching refusal is back")
         print(f"ok {rel}: stitching composition, exact refusal and capacity answers present")
         for needle in ["- (void *)libraryData",
-                       "libraryData refused:", "- (NSData *)bitcodeData",
+                       "libraryData answered:", "NBLibraryDataObject",
+                       "libraryData vtable slot", "- (const void *)bitCodeHash",
+                       "- (NSData *)bitcodeData",
                        "bitcodeData refused:", "libraryDataBytes",
                        "libraryDataKind", '@"metallib"', '@"air-bitcode"']:
             if needle not in text:
@@ -204,7 +207,7 @@ def main():
         if assignments < 7:
             return fail(f"{rel}: only {assignments} libraryDataBytes assignments, "
                         "a creation site drops the bytes")
-        print(f"ok {rel}: libraryData refused by name, bytes carried "
+        print(f"ok {rel}: libraryData emulated object, bytes carried "
               f"({assignments} creation-site assignments)")
         for needle in ["NBMetallibFunction.h", "nb_metallib::find",
                        "- (NSUInteger)bitCodeOffset", "bitCodeOffset answered:",
@@ -309,7 +312,7 @@ def main():
         print(f"ok {rel}: MPSMatrix library bridge present")
         for needle in ["bitCodeFileSize answered:", "physicalMemory/2",
                        "gLargeLiveBytes.load()", "writeMask%lu blend%d raster%d",
-                       "depthStencil state made", "MTLLibraryData object not emulated",
+                       "depthStencil state made", "emulated MTLLibraryData object",
                        "bitcodeData answered:"]:
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
