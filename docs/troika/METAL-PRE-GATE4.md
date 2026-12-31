@@ -1679,3 +1679,22 @@ da cópia `metal-wip` tem 964.784 bytes e SHA-256
 primeiro para o CoreImage passar do `bitCodeFileSize` e o grafo de stitching aparecer, aba
 Metal com progressão de aberturas, retorno ao fastboot com slot conferido e trava liberada
 assim que a fila terminar ou travar.
+
+## Sessão `glmetal15` parcial e bloqueio de rota (2026-12-31)
+
+A sessão começou com a trava da frente Metal às 00:30:36 -03, boot pela RAM e slot `b`
+conferido, nenhuma partição escrita. A aba GPU fechou `done` em 68 PASS, 3 FAIL, 3 CRASHED e
+10 SKIP em 84. O `bitCodeFileSize` respondeu o módulo de 6.704 bytes no offset 44.044 e o
+chamador caiu no mesmo SIGSEGV dentro do framework Metal, com o mesmo pc logo após a chamada,
+nos três testes do CoreImage e SpriteKit. A semântica não é só o tamanho: ou o offset não
+aponta para onde o chamador espera o arquivo de bitcode, ou o `libraryData` esperado não é o
+contêiner inteiro, e o grafo de stitching segue não observado. A aba Metal foi acionada em
+seguida.
+
+O retorno ao fastboot e a liberação da trava não foram executados por esta frente porque a
+rota SSH da VM para o desktop passou a exigir checagem adicional do Tailscale SSH no meio da
+sessão, e a tentativa direta ao MacBook pela tailnet foi recusada por falta de chave nesta
+VM. O bloqueio foi relatado à sessão consolidadora com o link de autenticação. Até a rota
+voltar, o estado conhecido é aparelho ligado na `glmetal15` com a trava da frente Metal, sem
+log da sessão recuperado e sem prova do fechamento da aba Metal nesta imagem. Critério
+pré-Gate 4 segue não fechado e Gate 4 continua fechado.
