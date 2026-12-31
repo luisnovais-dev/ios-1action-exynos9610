@@ -278,14 +278,25 @@ por esta vigia, e isso fica dito sem fingir o contrário. A parada térmica a 85
 seguem como na etapa 4, e sono e `wdt_progress` continuam sem se combinar até a frente do sono
 chamar o gancho.
 
-Fila curta da sessão da etapa 5, um teste por vez, parando na primeira falha, com a trava do aparelho,
-hash e log registrados, e sem prender o aparelho esperando análise:
+Imagem pronta fora do aparelho em 2026-12-31, no desktop e sem cópia para o MacBook:
+`xnu-troika-wdt-etapa5-20261231.img`, 52.150.272 bytes, SHA-256 `4c170c66…3e5e`, gerada da receita
+completa atual com kernel de 15.653.400 bytes e ramdisk novo de 24.195.072 bytes, SHA-256
+`7130b3f4…11d`, feito da árvore atual do ramdisk mais `bin/wdttick`, de 65.824 bytes, e
+`LaunchDaemons/com.hakios.wdt.plist`. A prova dentro da imagem pronta: o ramdisk extraído dela tem o
+mesmo hash do ramdisk gerado, e as cadeias `com.hakios.wdt` e `wdttick` estão nele. Linha de comando
+conferida dentro da imagem, com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmico
+(`troika_cpu=4 troika_pm_write=1 troika_cpu_big=1898 troika_cpu_lit=1638`), `mali_gov=1`, `fps_log`,
+`touch_lat=1`, `cpuload=1000`, `s2mu106=1`, `usb_gadget=5`, `restart_to=fastboot` e os demais
+argumentos da receita completa, retorno programado em 1800 segundos. Nada disso foi visto no aparelho
+ainda: é imagem montada e conferida no computador.
 
-1. **Pré-voo.** Imagem iOS pela RAM com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmico
-   (`troika_cpu=4 troika_pm_write=1`, teto 1898/1638), `mali_gov=1`, `fps_log`, `touch_lat=1`,
-   `cpuload=1000`, `s2mu106=1`, `usb_gadget=5` e `restart_to=fastboot` conferidos na linha de comando
-   dentro da imagem, hash igual nos dois lados, aparelho em fastboot e slot conferido, espaço do
-   MacBook conferido antes da cópia. Para se qualquer argumento faltar ou o hash divergir.
+Fila da sessão da etapa 5 sem o mantenedor, um teste por vez, parando na primeira falha, com a trava
+do aparelho, hash e log registrados, e sem prender o aparelho esperando análise. É a sessão que não
+depende de gestos, na ordem do aparelho definida em 2026-12-31, Metal, modem e watchdog em terceiro:
+
+1. **Pré-voo.** Espaço do MacBook conferido antes da cópia, imagem acima copiada em arquivo novo com
+   hash igual nos dois lados, aparelho em fastboot e slot conferido, captura do log de pé. Para se o
+   hash divergir ou faltar espaço, sem apagar nada de outra frente.
 2. **Boot e ocioso de tela acesa.** Um único `fastboot boot` pela RAM até a tela inicial, e deixar o
    aparelho ocioso com a tela acesa por mais de 120 segundos, o dobro do prazo. Evidência esperada:
    linha do loader armando em 60 segundos para o kernel alimentar só com progresso, linha do kernel
@@ -295,10 +306,12 @@ hash e log registrados, e sem prender o aparelho esperando análise:
    linha `wdt_progress: screen off, frames paused, only the launchd tick feeds`, nenhum reset e, ao
    acordar, a linha de tela acesa e a interface respondendo. Para se resetar com a tela apagada ou
    se a linha de tela apagada não aparecer, porque aí o estado da tela não chegou ao alimentador.
-4. **Carga longa com governador.** Roteiro repetido de gestos por 20 minutos sem cabo, como no
-   protocolo de uso sustentado do [CPU.md](CPU.md), com temperatura e consumo no mesmo log e o
-   analisador `core/tools/cpu-sustained.py` ao fim. Para se passar de 83 °C de forma sustentada, se o
-   teto cair aos clocks do boot e não voltar, ou se algum processo do sistema cair.
-5. **Retorno e log.** Retorno ao fastboot pelo mecanismo da imagem, slot conferido, trava liberada
-   logo em seguida e análise off-line do log recolhido, com os ticks, as transições de tela e os
-   períodos do governador separados por fato e interpretação.
+4. **Retorno e trava liberada.** Retorno ao fastboot pelo mecanismo da imagem, slot conferido, trava
+   liberada logo em seguida e análise off-line do log recolhido, com os ticks e as transições de tela
+   separados por fato e interpretação.
+
+A carga longa fica fora dessa sessão, porque depende de gestos: roteiro repetido por 20 minutos sem
+cabo, como no protocolo de uso sustentado do [CPU.md](CPU.md), com temperatura e consumo no mesmo log
+e o analisador `core/tools/cpu-sustained.py` ao fim, continua sessão própria com o mantenedor, primeiro
+no teto de 1898/1638 e só se passar no de 2314/1950. Para se passar de 83 °C de forma sustentada, se
+o teto cair aos clocks do boot e não voltar, ou se algum processo do sistema cair.
