@@ -335,6 +335,8 @@ def probe_mme_stage(hdrs, cpd, session, email):
     mme_token = None
     dsid = None
     if isinstance(r, dict):
+        dsid = r.get("dsid")  # top level, not inside the delegate (live finding)
+        print("    dsid present=%s" % (dsid is not None))
         dels = r.get("delegates")
         if isinstance(dels, dict):
             for name in sorted(dels):
@@ -347,8 +349,12 @@ def probe_mme_stage(hdrs, cpd, session, email):
                 if isinstance(sd, dict) and name == "com.apple.mobileme":
                     tokens = sd.get("tokens") or {}
                     if isinstance(tokens, dict):
-                        mme_token = tokens.get("mmeAuthToken")
-                    dsid = sd.get("dsPrsID")
+                        print("      token-keys=%s" % sorted(tokens.keys()))
+                        for k, v in tokens.items():
+                            if "mme" in str(k).lower():
+                                mme_token = v if isinstance(v, str) else (
+                                    v.get("token") if isinstance(v, dict) and isinstance(v.get("token"), str) else None)
+                                print("      %s type=%s" % (k, "str:%d" % len(v) if isinstance(v, str) else type(v).__name__))
                 if isinstance(sd, dict) and name == "com.apple.private.ids":
                     for k in ("auth-token", "profile-id", "realm-user-id"):
                         v = sd.get(k)
@@ -362,6 +368,12 @@ def probe_mme_stage(hdrs, cpd, session, email):
                               "delegates": delegates}, fmt=plistlib.FMT_XML)
     st, raw, rh = http(v2_url, mme_headers("application/x-plist"), v2_body, "POST")
     r2 = show("mme v2 signin/v2/login (no NAC stamp)", st, raw, rh)
+    # same request with a garbage 597-byte stamp: a DIFFERENT reason means the server parses it
+    # (so the device's missing qualify/cert is the blocker); the SAME reason means something else
+    h2 = mme_headers("application/x-plist")
+    h2["X-Mme-Nas-Qualify"] = b64(b"\x02" + os.urandom(596))
+    st, raw, rh = http(v2_url, h2, v2_body, "POST")
+    show("mme v2 with dummy597B stamp", st, raw, rh)
     if isinstance(r2, dict) and mme_token is None:
         dels = r2.get("delegates")
         if isinstance(dels, dict):

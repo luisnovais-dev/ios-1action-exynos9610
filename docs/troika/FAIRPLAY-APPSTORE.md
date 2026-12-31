@@ -2171,3 +2171,20 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **fairplay-69 pronta** (36248f2b...): captura dos hosts **.ess.apple.com** (caminho do NAC/
   Absinthe — cert-1.0 + initializeValidation do imsg cap03) junto com a captura v3 da68
   (reason-code, dominios da loja, hook de cancel).
+### fairplay-74 (2026-12-3119:47): P5 NO HOST — login MME v1 completo (IDS + MobileMe)
+
+- **Run com GSA_PROBE_MME=1**: v1 POST setup/iosbuddy/loginDelegates -> **HTTP200 (3781 B)**:
+  top=[delegates, dsid, status]; **com.apple.private.ids status=0** (auth-token854 chars,
+  profile-id, realm-user-id, handles, self-handle, invitation-context) e **com.apple.mobileme
+  status=0** (protocolVersion, tokens). O login de delegados MME funciona no host **sem selo NAC**
+  — P5 provado de ponta a ponta (o get_account_settings nao rodou so por extracao errada: o dsid
+  e TOP-LEVEL e as chaves de token nao eram as que o codigo lia; corrigido no probe).
+- **v2 POST setup/signin/v2/login (sem selo) -> HTTP400, x-apple-reason-code=3005**, corpo vazio
+  — o mesmo formato do400 do aparelho. Agora o probe tambem repete o v2 com um **selo falso de
+  597 B**: se o reason mudar, o servidor parseia o selo (e o qualify/cert do aparelho e realmente
+  o bloqueio); se continuar3005, o motivo e outro.
+- **Regra validada**: v1 = Basic base64(email:PET) + X-Apple-ADSID + anisette, delegates
+  {com.apple.mobileme, com.apple.private.ids(protocol-version4)}, password=pet no corpo — tudo
+  conforme ehmo/imsg docs05. PET = spd t[com.apple.gs.idms.pet].token.
+- **Proximo run do host**: GSA_PROBE_MME=1 (sem POSTDATA, e mais rapido) — deve mostrar
+  token-keys do mobileme, dsid presente, get_account_settings e o reason do selo falso.
