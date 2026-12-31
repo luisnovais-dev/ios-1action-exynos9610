@@ -1,7 +1,10 @@
 # Controle de carga (estudo)
 
 **Nada disto está implementado e nenhum registrador de carregador é escrito.** Escrever exige o OK do usuário, com os
-limites ditos antes. A detecção do cabo (só leitura) está em [BATERIA.md](BATERIA.md#o-cabo).
+limites ditos antes. A detecção do cabo (só leitura) está em [BATERIA.md](BATERIA.md#o-cabo). Desde 2026-12-31
+(só bancada) a leitura do cabo também classifica o outro extremo pelo MUIC (computador, CDP ou carregador) e
+loga o limite de entrada ajustado (0x19) a cada leitura, sem escrever nada: isso separa as observações futuras
+por tipo de fonte e mostra se o limite muda entre computador e parede, mas não diz quem o definiu.
 
 Fontes: `s2mu106_charger.c`, `s2mcs02_charger.c`, `s2mu00x_battery.c` e os device trees `exynos9610*battery_data.dtsi`
 do kernel da Motorola ([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), `twelve`), lidos e não

@@ -57,3 +57,14 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
+
+## Cabo, bateria e armazenamento (2026-12-31)
+
+Referências consultadas por leitura nesta sessão. Agradecemos aos autores; nada foi copiado, só fatos de
+registrador e de ordem de detecção, com o crédito também nos comentários do código.
+
+| Projeto | O que foi usado | Licença vista |
+|---|---|---|
+| [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610) (branch `twelve`) | `drivers/muic/s2mu106-muic.c` e `include/linux/muic/s2mu106-muic.h`: endereços `DEVICE_TYP1` (0x47), `DEVICE_TYP2` (0x48), `CHG_TYP` (0x4D) e `DEVICE_APPLE` (0x4E), os casos e a ordem da detecção BC1.2 (DCP, CDP, USB/SDP, Apple e o fall-back `CHG_TYP`), usados na classificação do cabo em `hakios.s2mu106_conv.h`; `drivers/power/supply/s2mu106_fuelgauge.c` e `include/linux/power/s2mu106_fuelgauge.h`: `RBATCAP` (0x0E) e `BATCAP` (0x10), a cheia aprendida como `RBATCAP >> 2`, a de projeto como `BATCAP` e a saúde como a razão com teto de 100 %, usados atrás de `s2mu106_health=1`; `drivers/power/supply/s2mu106_charger.c` consultado sem fato novo além do limite de entrada já documentado | GPL-2.0 ou posterior (cabeçalhos Samsung dos quatro arquivos) |
+| lore.kernel.org (série S2MU005/S2MU106) | confirmação de `RBATCAP` em 0x0E na família e de que a série mainline expõe só propriedades instantâneas, sem usar `RBATCAP`/`CAPCC` para saúde | GPL-2.0 (patches do kernel) |
+| [Scion-Project/scion-kernel](https://github.com/Scion-Project/scion-kernel) PR #1165 | arquivos e aplicativos pelo cabo USB no Galaxy S9: função MSC ao lado do console, disco em RAM atrás de `usb_msc=1`, `usbdropd` com a pergunta Charge only/Transfer files, instalação de `.ipa` e Remove App; lida em 2026-12-31 como referência para o funcionamento do cabo e o armazenamento no troika, onde ainda não existe nada disso e o gadget é um `hakios.dwc3.c` único com CDC-ACM, então portar é adaptar, não cherry-pick; nada copiado até aqui | kernel HakiOS em duas licenças por diretório (`LICENSES.md`); conferir arquivo a arquivo antes de copiar |

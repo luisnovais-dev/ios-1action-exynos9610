@@ -48,7 +48,7 @@ Os fatos vêm de `drivers/power/supply/s2mu106_fuelgauge.c` do kernel da Motorol
   de 10 mA mostra o cabo.
 - **Nível:** é o cru do medidor. O Android aplica compensações por temperatura e aprendizado de capacidade; o número
   pode diferir alguns pontos. O driver não carrega a tabela da bateria nem reinicia o medidor.
-- Capacidade em mAh e ciclos não são informados.
+- Capacidade em mAh só com `s2mu106_health=1` (ver "Saúde da bateria" abaixo); ciclos não são informados.
 
 ## O cabo
 No mesmo chip, mas em outro barramento (`i2c@13840000`, gpp0-2 SDA e gpp0-3 SCL), **só leitura**:
@@ -118,3 +118,78 @@ A última leitura (sem cabo) tem de ser negativa. Se sair positiva, o sinal est�
 | `step 1 failed` | barramento preso: rodar `s2mu106_steps=2` e guardar |
 | `no usable reading` | respondeu com números impossíveis; guardar os valores crus |
 | `selector 0x0C could not be put back` | anotar; o driver para de escrever. Um reinício completo restaura o estado |
+
+## Tipo do cabo pelo MUIC (2026-12-31, só bancada)
+
+A linha `s2mu106: cable:` passou a classificar o outro extremo do cabo, **só leitura**, a partir dos
+registradores do MUIC (0x3E) que a detecção BC1.2 preenche: `DEVICE_TYP1` (0x47), `DEVICE_TYP2` (0x48),
+`CHG_TYP` (0x4D) e `DEVICE_APPLE` (0x4E, já lido para o VBUS). Os casos e a ordem são os de
+`drivers/muic/s2mu106-muic.c` e `include/linux/muic/s2mu106-muic.h` do kernel da Motorola
+([vizPilot](https://github.com/vizPilot/kernel_motorola_exynos9610), `twelve`, GPL-2.0 ou posterior), lidos e
+não copiados; agradecemos aos autores. O tipo sai no log e vai para a fonte de energia como família do
+adaptador (`usb_type`): porta de computador (SDP, `typ1=0x04` ou `typ2=0x80`) vale 1, CDP (`typ1=0x20`) vale 3,
+carregador de parede (DCP, `typ1` 0x40/0x44/0x60), carregador Apple (bits 0xF0 de 0x4E) e o fall-back de
+`CHG_TYP` (bits 0xB8) valem 2. Combinação que a rotina da Motorola não nomeia fica desconhecida (0), sem chute.
+Só o carregador Apple publica voltagem e corrente do adaptador (5 V e a classe nomeada pelo chip: 0,5/1/2/2,4 A);
+num DCP comum o chip não nomeia a capacidade e pode ser carga rápida acima de 5 V, então nada é publicado.
+
+Na mesma leitura sai no log o limite de entrada ajustado no carregador (registrador 0x19, `n * 25 + 50` mA).
+Ele é **só log**: é ajuste deixado por bootloader, Android ou padrão do chip, não medição do adaptador, e
+nenhum registrador de carregador é escrito (ver [CARGA.md](CARGA.md)). Se a leitura do tipo ou do limite
+falhar, perde-se só o tipo e o limite; a detecção do cabo continua pelos registradores antigos.
+
+**Só bancada:** `sh core/tools/s2mu106-conv-test.sh` passa, com casos de SDP, CDP, DCP sozinho e combinado,
+combinação desconhecida, Apple 2,4 A e 0,5 A, fall-back, tipo não lido, sem cabo e limite `0x2E = 1200 mA`.
+**Não sabido:** se `DEVICE_TYP1/2` e `CHG_TYP` vêm preenchidos num boot pelo fastboot, isto é, se a detecção do
+MUIC já rodou sem o Android, e como um carregador de parede aparece. Tipo desconhecido com os bytes zerados na
+sessão quer dizer detecção não rodada ou não preservada, não registrador errado.
+
+## Saúde da bateria (2026-12-31, só bancada)
+
+Com **`s2mu106_health=1`** (desligado por padrão) o driver lê, só leitura, `RBATCAP` (0x0E) e `BATCAP` (0x10)
+do medidor. Pela leitura de `drivers/power/supply/s2mu106_fuelgauge.c` e
+`include/linux/power/s2mu106_fuelgauge.h` do mesmo kernel da Motorola (GPL-2.0 ou posterior, lidos e não
+copiados): a capacidade cheia aprendida em mAh é `RBATCAP >> 2`, a de projeto é `BATCAP` como está, e a saúde é
+a razão entre as duas, com teto de 100 %. O par só é publicado ao iOS (`AppleRawMaxCapacity`,
+`NominalChargeCapacity`, `DesignCapacity` e a carga restante estimada pelo nível) se for plausível: projeto
+entre 1000 e 6000 mAh e cheia aprendida entre 50 % e 110 % do projeto. Par implausível não publica nada, para
+não fingir saúde de 100 % nem mostrar número inventado. O log imprime sempre os crus, os decodificados e o que
+foi publicado, para separar escala errada de bateria gasta e de recusa por plausibilidade. Não roda aprendizado
+de capacidade, não reescreve `RBATCAP` e não aplica a compensação de temperatura do nível que a Motorola usa
+antes de publicar a cheia: o número é o do registrador, sem correção.
+
+Ciclos continuam desconhecidos e não são publicados: lê-los escreve o seletor MONOUT (0x0C), que também carrega
+o bit de habilitação do aprendizado.
+
+**Só bancada:** o teste de conversão passa, com bateria nova (3500/3500 mAh), bateria gasta (2800 mAh),
+barramento em uns e cheia muito abaixo do projeto recusados. **Não sabido:** os valores crus reais no aparelho,
+se decodificam perto de 3500/3500 mAh e batem com o `charge_full` de 3.500.000 µAh que o TWRP mostrou em
+2026-12-31, e o que Ajustes > Bateria > Saúde mostra com eles.
+
+## Uso por aplicativo e armazenamento (2026-12-31, só compila)
+
+O uso de bateria por aplicativo do iOS 16.5 vem do registro de energia do userland (`aggregated`, banco
+`CurrentPowerlog.PLSQL` em `/private/var/containers/Shared/SystemGroup/*/Library/BatteryLife/`). O `aggregated`
+já roda neste port e `battery_test powerlog` já lista as tabelas do banco e a última linha das de contabilidade;
+no redwood a página de uso chegou a listar aplicativos depois de cerca de uma hora, mas **no troika isso ainda
+não foi conferido**: não se sabe se o banco é criado e alimentado, se as tabelas de contabilidade têm linhas,
+nem se tempo de tela e percentuais fazem sentido. Não inventar contadores IOReport antes de medir o que o
+powerlog coleta aqui.
+
+Para o armazenamento, `battery_test storage` (novo, só leitura) imprime o `statfs` de `/`, `/private/var`,
+`/Applications` e `/private/var/mobile` e os 20 maiores aplicativos, contêineres de dados e contêineres
+compartilhados, com o identificador do contêiner quando dá para ler. A linha do kernel do `battery_test` também
+passou a mostrar `battery_full_uah`, `battery_design_uah` e `battery_cycles` (0 é desconhecido). O programa
+compilou como objeto arm64 contra o SDK 16.5; o link final entra na montagem da imagem. **Não sabido:** o que
+Ajustes > Geral > Armazenamento do iPhone mostra no troika e se total e livre batem com `system_b` mais o
+`/private/var` persistente em `userdata`.
+
+## Fila da sessão (sem interação)
+
+`core/userland/rc.jobs.cabo` roda a fila sem toque e sem puxar o cabo: `battery_test 1`, `battery_test storage`,
+`battery_test powerlog`, abre Ajustes > Bateria, depois Saúde da Bateria, depois Armazenamento, com captura de
+tela pela USB em cada página, e `battery_test 1` de novo. A imagem leva `s2mu106=1 s2mu106_health=1
+restart_to=fastboot`. No log, conferir a linha `s2mu106: cable:` com o tipo classificado e os bytes crus do
+MUIC, a linha de saúde com `RBATCAP`/`BATCAP` crus e o publicado, e a ausência de panic ou reinício sozinho.
+Puxar o cabo, o ícone sem cabo e o carregador de parede ficam para sessão com o usuário. Se a URL de
+Armazenamento não abrir a página certa, registrar o que abriu em vez de insistir na trava.
