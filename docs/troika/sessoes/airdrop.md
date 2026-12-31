@@ -419,3 +419,43 @@ compila: os contadores, o trace da página e o ramdisk corrigido. Não sabido: a
 `(null)` e do congelamento da página de Wi-Fi, e todo o comportamento novo da bt20 no aparelho. WPA3/PMF,
 802.1X, VHT em larguras maiores, roaming, economia de energia e pareamento/áudio com acessório seguem pendentes,
 sem passo seguro nesta rodada.
+
+## Sessão da bt20 no aparelho (2026-12-31, 20:10–20:23 -03)
+
+A fila rodou na vez desta frente, depois do reteste do áudio e antes dos sensores, com a trava
+`/tmp/troika-device-lock` adquirida às 20:10:23 -03 e os três boots pela RAM, sem partição escrita e sem
+depender de Luis. Logs brutos e capturas ficaram em pasta privada no MacBook
+(`~/troika-wifi-bt/sessao-bt20-20261231/`), fora do repositório. Às 20:23 Luis pausou os testes; nenhum boot
+novo foi iniciado depois disso, a trava foi liberada com ausência conferida e o aparelho ficou em fastboot no
+slot `b`.
+
+**Fumaça (180 s, retorno às 20:13:31).** Init HCI com `START_CFM`, transporte H4 publicado e cliente conectado
+nas duas units, com o `bluetoothd` vivo o boot inteiro — o transporte corrigido no ramdisk funcionou no
+aparelho. O Wi-Fi associou sozinho, o `configd` configurou o serviço semeado, `wifi ip` mostrou endereço e
+gateway publicados, o DNS respondeu e o `wifi tcp` voltou `HTTP/1.1 200 OK`. O `return` encerrou sem panic.
+
+**Ajustes de Bluetooth e Wi-Fi (240 s, retorno às 20:18:29).** A página de Wi-Fi abriu sem congelar desta vez,
+com a rede conectada e outras redes listadas, e o trace nomeou os pedidos durante a abertura, com oito eventos
+`SCAN_DONE` postados; o congelamento da bt17 não se repetiu e a causa dele segue não sabida. A página de
+Bluetooth reproduziu o quadro conhecido: ligado, detectável como `(null)` e lista vazia com spinner. Os
+contadores novos separaram a descoberta: oito inquiry clássicos completaram (`inquiry cmds 8 done 8`) com
+**zero resultados** (`results 0 rssi 0 extended 0 remote-name 0`), enquanto **809 relatórios LE** foram
+entregues ao `bluetoothd`, 362 conectáveis, 155 scan-rsp e nenhum descartado no cartão (`card-dropped 0`), com
+40 vendor respondidos localmente. O nome foi escrito uma vez pelo daemon (`name write 1`) e nunca lido
+(`read 0`), e mesmo assim a página mostra `(null)`. Ou seja: relatório LE entregue não enche a lista, e o
+inquiry clássico não traz resultado nenhum neste ambiente; qual dos dois a página espera, e por que o nome
+escrito não aparece, segue não sabido.
+
+**AirDrop (240 s, retorno às 20:23:27).** O `wifip2pd` morreu no `Sandbox check failed` 21 vezes no boot, como
+esperado com o bloqueio como está, e nenhum advertising saiu; a abertura do user client e a chamada do
+selector 0 não foram exercitadas porque o daemon não sobrevive ao check. Na página do AirDrop o toque caiu em
+"Contacts Only" e o diálogo de iCloud não respondeu aos toques seguintes, então "Everyone for 10 Minutes" não
+foi ativado nesta sessão; repetir isso depende de novo aviso de Luis, por causa da pausa.
+
+Visto no aparelho nesta sessão: transporte H4 com o ramdisk corrigido, Wi-Fi associando com IP, DNS e HTTP,
+página de Wi-Fi abrindo sem congelar, página de Bluetooth vazia com nome `(null)` e os contadores de
+descoberta acima, e o `wifip2pd` morrendo no check de sandbox na bt20. Só compila: o selector 0 do AirLink e as
+respostas `apple80211` 5, 6 e 18, ainda sem exercício no aparelho. Não sabido: a causa da lista vazia e do nome
+`(null)`, a causa do congelamento da bt17, e todo o caminho do AirDrop além do check de sandbox. WPA3/PMF,
+802.1X, VHT em larguras maiores, roaming, economia de energia e pareamento/áudio com acessório seguem
+pendentes.
