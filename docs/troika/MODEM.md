@@ -940,6 +940,54 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
     Falta descobrir **por que** o MM/NS não recebe o IMSI do USIM (mensagem `NS_SIM_INFO`/SIM read do SIT ao
     NS, `SimState(3)` é qual estado?, `InitCompleted(1)` × `SimState(3)`), e por que `IMEI Certi(2)`; a captura
     `modem38` alcançou os frames 41–515 (o pós-rádio ON já está no log decodificado).
+- **DBT desde o início do `sit_start` + hipóteses dos perfis do operador e do ciclo do SIM (2026-12-30 16:41–21:40,
+  `modem39`–`modem48`; logs [39sdm](logs/2026-12-30-modem39sdm-console.log),
+  [40sdm](logs/2026-12-30-modem40sdm-console.log), [41sdm](logs/2026-12-30-modem41sdm-console.log),
+  [42sdm](logs/2026-12-30-modem42sdm-console.log), [43sdm](logs/2026-12-30-modem43sdm-console.log),
+  [44u1w](logs/2026-12-30-modem44u1w-console.log), [45u1long](logs/2026-12-30-modem45u1long-console.log),
+  [46sim1](logs/2026-12-30-modem46sim1-console.log), [47u0sim1](logs/2026-12-30-modem47u0sim1-console.log),
+  [48profile](logs/2026-12-30-modem48profile-console.log)):** o `troika_modem_sdm=2` passou a abrir o SDM antes do
+  `sit_start` e o dump DBT a cobrir o `sit_start` inteiro (`sdm_dump` só liga no poll 1). O que os DBTs
+  decodificados mostraram:
+  - **`SimState(4)` (SIM Ready, frame 294) → `SimState(2)` (frame ~782/819/867/825)** em todos os fluxos, e logo
+    depois `UICC_DEACTIVATION`, `[USIM_0] SIM Absent ind to NS` e `SIM_ABSENT_IND`; depois o NS volta a
+    `SimState 2=>4`. A queda **não** é do power-cycle do SIM (`SET_SIM_CARD_POWER` OFF/ON): no `modem46`/`modem47`
+    (`troika_modem_sim=1`, sem power-cycle e sem slot map) o `SimState(2)` acontece igual, **antes** do
+    `GET_SIM_STATUS` (frame 932) e durante o settle do rádio OFF (`SET_RADIO_POWER` OFF no frame 257/652).
+  - **`uicc=1` (ACTIVATE) mantém `appState 5 (READY)` após a assinatura**, mas o rádio **não acampa**:
+    `modem42`/`modem44` (RAT 9 e RAT 2) ficam CS 0/RAT 0; no `modem42` o CP inicia busca LTE (banda 28) e falha
+    71× no decode dos SIBs (`LTERRC_ASN_DECODE_FAIL` → `LTE_CELL_BARRED`); no `modem46` (uicc=1, sem
+    power-cycle) o rádio ficou `STOPPED`. **`uicc=0` (DEACTIVATE) acampa** (CS 3, TIM 72402 no `modem47`,
+    LAC 0xcbd1, −93 dBm) mas o `appState` cai para 1 (`detected`).
+  - `uicc=2` (skip) com SDM antecipado (`modem41`): o NS não tem `NS_SIM`/`SimState` nenhum e o rádio não acampa
+    (CS 0).
+  - **Hipótese 1 (perfis de operadora no layout do RIL, como no Pixel 9):** comparado o `libsitril.so` do
+    aparelho (`/tmp/modem-research/ris/lib64/libsitril.so`) com o nosso cliente: `0x0603`
+    (`BuildSetInitialAttachApn`+`FillApnInfo`) confere (cid, 14, APN `internet` em `data[4..]`, auth 0, proto
+    1/1, par attach 1/1, resto zero); o `0x0600` (`SETUP_DATA_CALL`) mandava `setup[3]=1` (tipo de APN) e o RIL
+    manda **0** para APN `default` (`GetProtocolApnType` com profile -1) — corrigido. O **`0x0613`
+    (`SET_DATA_PROFILE`)** — o que o Android manda com os perfis — **não era enviado**; implementado
+    (`troika_modem_profile=1`) no layout do `BuildSetDataProfile`/`prepareSetDataProfileRequest` (234 B de dados:
+    profileId `0..3`, APN 100 em `4..103`, protocolo/roaming/auth `105..107`, user/pass `108..206`, 300/1023,
+    enabled, bitmap de tipos, bearer). **Teste `modem48`** (`troika_modem_profile=1`, uicc=0, profile 1
+    `internet` IP): o CP aceitou o `0x0613` (**cause 0**) e o attach APN (cause 0), mas o resultado não mudou —
+    CS 3/PS 0, TIM 72402, e o DBT repetiu `SimState(4)`→`SimState(2)`/`SIM_ABSENT_IND` sem `LTERRC_ASN_DECODE_FAIL`.
+    Ou seja: um perfil default sozinho **não** destrava; a lista completa de perfis do Android (vários por PLMN,
+    tipos default/ims/mms, ids específicos) ainda é uma hipótese aberta, mas o `SimState` caindo antes do attach
+    aponta para SIM/NS (hipótese 2) e RFS/NV (hipótese 3).
+  - **Hipótese 2 (ordem/tempo do UICC):** só a variante "manter o SIM do boot" (`troika_modem_sim=1`) foi testada
+    no aparelho (`modem46`/`modem47`); as três sequências do plano (assinatura antes do rádio, rádio antes da
+    assinatura, assinatura esperando o evento de SIM pronto) **não** foram testadas.
+  - **Hipótese 3 (NV/RFS):** não testada.
+  - **Offline (2026-12-30 18:31–19:00, não no aparelho):** portados `hakios.cell_pdp.c/.h` (do Scion; `pdp_ip0`
+    ponto-a-ponto, MTU 1400, fila 64, orçamento, `SIOCAIFADDR`/`RTM_ADD`) e ligados no `hakios.troika_cell.c`
+    (o `en1`/ARP/DHCP provisório saiu) e `hakios_troika_cell_drain()` no loop do modem; `celld.c` (adaptação do
+    `scion-celld`, sintaxe MIT-0) lê `kern.hakios.cellular_{data,ip,gateway,dns,mtu,up,registered,bars,dbm,radio}`
+    e publica `State:/Network/Service/<id>/{IPv4,DNS}` no configd (testado no host em modo `SCION_CELLD_FAKE` +
+    `SCION_CELLD_DRY`: publish/withdraw/publish, sem gateway, sem modem; `celld -d`). Kernel compila
+    (`BUILD_EXIT:0`); **nada disso rodou no aparelho** — o parse do `GET_DATA_CALL_LIST` ainda não chama
+    `hakios_troika_cell_session()` nem preenche `cellular_data/ip/gateway/dns/mtu`, e `cellular_sim/roaming/plmn`
+    continuam sem existir.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
@@ -1006,30 +1054,32 @@ o CP acampa em células reais (72411/Vivo, 72402/TIM ou 72405/Claro, conforme o 
   `72411`/RAT 0 antes e depois do camp (`GENERIC_FAILURE`), `SETUP_DATA_CALL` (cause 0, PDP não ativa).
 - Duração total de poll: 40–90 s, sempre CS 3/PS 0. Um único boot (cp3r) acampou em 72411/Vivo — também CS 3.
 - `GET_CS_REG_STATE`/`GET_PS_REG_STATE`: `data[1]` (reject cause) = 0; não é rejeição da rede.
+- `troika_modem_uicc=1` com DBT/SDM (2026-12-30 17:32–18:10, `modem42`/`modem44`): o SIM fica READY (appState 5)
+  após a assinatura, mas o rádio não acampa (CS 0/RAT 0); com RAT 9 o CP tenta LTE na banda 28 e falha 71× no
+  decode dos SIBs (`LTERRC_ASN_DECODE_FAIL` → `LTE_CELL_BARRED`); com RAT 2 (WCDMA) também não acampa.
+  `troika_modem_uicc=1` + `troika_modem_sim=1` (sem power-cycle/slot map, `modem46`): rádio `STOPPED`, CS 0.
+  `troika_modem_uicc=0` + `troika_modem_sim=1` (`modem47`): acampa, CS 3 (TIM 72402). `uicc=2` (skip, SDM
+  antecipado, `modem41`): sem `NS_SIM`/`SimState`, CS 0.
+- `troika_modem_profile=1` (`SET_DATA_PROFILE` 0x0613, perfil default 3GPP `internet` IP, `modem48`, uicc=0): CP
+  aceita (cause 0) mas nada muda — CS 3/PS 0, `SimState(4 → 2)`/`SIM_ABSENT_IND` igual. Um perfil default sozinho
+  não destrava; a lista completa de perfis do Android (vários por PLMN/tipo/id) não foi testada.
 - **RAW RX/CPLOG:** nos testes `modem26`–`modem28` o RAW RX recebeu só 3 quadros (não-PDP/CPLOG) e **nenhum
   CPLOG**. O CP não manda CPLOG sozinho: o `dmd` do Android abre `/dev/umts_dm0` e escreve os comandos de
   sessão SDM (canal RAW 0x51). O driver já drena/valida o RAW e mostra qualquer CPLOG que chegar.
 
 **Ordem sugerida daqui para frente:**
-1. **CPLOG via sessão SDM no canal RAW 0x51** (o caminho mais direto): decodificar no `dmd` (extraído em
-  `/tmp/dmd`, `dmd_modem_write`/`ioctl 0x6f27`, strings `DM_MSG_START_FLAG(0x7F)`/`0x7E`) ou no protocolo SDM
-  (`SCAT`/`samsungparser.py`: `start_magic=0x41414141`, pacote `00 6F 6F 47`) os comandos de start enviados no
-  `umts_dm0` e replicá-los como quadro EXYNOS no canal `0x51` do `raw_tx`. Com o CPLOG vindo, ler
-  `[SIT_0_NET] IMEI Certi OK/fail, start type %d`, `StartFullService`, `SIM Invalid`, `SIM READY`, GMM/PLMN.
-   Alternativa: achar outro log do CP (RFS/ATI/`umts_router`, `SIT_SET_DEBUG_TRACE` `0x090b`, `SET_SELFLOG`
-   `0x093a`/`0x0942`) que indique o mesmo estado.
-2. **Se o CPLOG mostrar `IMEI Certi fail`**: testar `troika_modem_time=1` de novo com CPLOG ligado; se não
-   ajudar, investigar `verify_imei_signature`/`verify_imei_certificate` no CP (`util_imei_verify.c`, itens
-   `CAL.Common.IMEI_CERT_ENC/SIGN`, `CAL.Common.Imei`) e o `SECURE CHECK` (modo 0) — o certificado/assinatura
-   pode estar fora do NV carregado, ou o CP pode estar em *start type* de emergência/limitado.
-3. **Se o CPLOG mostrar `IMEI Certi OK`/SIM válido**: olhar `StartFullService`/`start type` e o que o CP espera
-   do AP (comandos que o RIL manda antes/depois do rádio ON e ainda não enviamos: `SET_RADIO_CAPABILITY`
-   `0x0719`, `SET_UPLMN` `0x0714`, `SET_DS_NTW_TYPE` `0x0716`, `SET_BAND_MODE` `0x0708`, `SET_CDMA...`, etc.);
-   comparar com o comportamento do Android (logs do `libsitril`/dmd).
-4. **Rede/registro de verdade**: com CS 1/5 e PS 1/5, revalidar `SETUP_DATA_CALL`/`GET_DATA_CALL_LIST`, parsear
+1. **Registro (bloqueio nº 1)**: o `SimState(4 → 2)`/`SIM_ABSENT_IND` acontece durante o settle do rádio OFF,
+  **antes** do `GET_SIM_STATUS` e sem relação com o power-cycle do SIM (`modem46`/`modem47`). Próximos testes:
+  as três sequências da hipótese 2 (assinatura antes do rádio, rádio antes da assinatura, espera pelo evento de
+  SIM pronto), depois a hipótese 3 (RFS/NV: quais pedidos o CP faz e o que fica sem resposta) e, se sobrar,
+   a lista completa de perfis do Android no `0x0613` (vários por PLMN/tipo/id). Com DBT já disponível
+   (`troika_modem_sdm=2`), ler no log `IMEI Certi`, `StartFullService`/`start type`, `SIM Invalid`, GMM/PLMN.
+2. **Rede/registro de verdade**: com CS 1/5 e PS 1/5, revalidar `SETUP_DATA_CALL`/`GET_DATA_CALL_LIST`, parsear
    IP/máscara/gateway/DNS/MTU (layout `u8 count` + itens; `count × 132/234/239/246` B; 239 B = `dc_type=3`;
-   parser `0x1b6750`), chamar `hakios_troika_cell_session(...)` para ativar o `en1`/ARP/DHCP e testar o RAW TX
-   do PDP (`hakios_troika_data_transmit`), depois `pdp_ip0`/`configd`.
+   parser `0x1b6750`), chamar `hakios_troika_cell_session(...)` (já portado: `pdp_ip0` do Scion, no lugar do
+   `en1`) e testar o RAW TX do PDP (`hakios_troika_data_transmit`), depois `celld`/configd (já portados, não
+   testados no aparelho) e os sysctls `cellular_data/ip/gateway/dns/mtu` (o driver ainda não os preenche) e
+   `cellular_sim/roaming/plmn`.
 5. **SMS/chamadas**: com registro de pé, testar `troika_modem_sms=<PDU hex>` (SMS PDU em hex; 259 B no
    `SIT_SEND_SMS`), decodificar `SIT_IND_NEW_SMS` (`0x010c`)/status report (`0x010d`), mapear `SIT_DIAL`
    (`BuildDial`: 91 B, número até 82, tipo/CLIR), `SIT_ANSWER` (`0x4`, sem payload), `SIT_HANGUP` (`0x8`, 8 B),
