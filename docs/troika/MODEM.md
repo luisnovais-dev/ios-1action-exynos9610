@@ -1062,6 +1062,49 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
        confirmar que ele registra fora do troika, e outro chip ativo no troika repetindo a linha de base, para
        tirar rede e HLR da equação. Trocar o chip muda uma variável de cada vez: o resultado entra como
        evidência separada, sem misturar com as ordens acima.
+  - **Sessão única executada em parte (2026-12-30/31, visto no aparelho):** a fila parou na primeira
+    mudança de sintoma, como manda o critério, e as ordens 2 e 3 **não** foram testadas. Kernel compilado
+    no desktop a partir de `614386e` (`hakios-kernel` de 15.798.664 bytes, SHA-256
+    `c632ce94183f8b051e2302e77db6aec895052319eb770dbf285dd5b3ffb99947`), imagens com
+    `troika_modem=1 troika_modem_sdm=2 ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=<local>
+    ufs_native_ro=1 usb_gadget=5 restart_to=fastboot`, retorno programado de 160 s, boot só pela RAM, um
+    teste por vez, hash conferido nos dois lados antes de cada boot e captura USB desde o início. As
+    tentativas `modem49`–`modem52` foram inválidas e não contam como teste da fila: faltavam os argumentos
+    de UFS e depois o valor local do `ref_fnv`, o CP não subiu (`modem partition not read`) e a fila foi
+    refeita a partir do `modem53`. Logs sanitizados:
+    [53base](logs/2026-12-31-modem53base-console.log),
+    [54o1u1](logs/2026-12-31-modem54o1u1-console.log),
+    [55o1u0](logs/2026-12-31-modem55o1u0-console.log) e
+    [60o1u0confirm](logs/2026-12-31-modem60o1u0confirm-console.log).
+    - **Linha de base `modem53`** (`order=0 uicc=0`, imagem
+      `c14470cbd1ab049810164e919b92d00c89901075c12d42501fa6365b6eb7798b`): sintoma conhecido reproduzido.
+      `appState 5 (READY)` antes da assinatura e `appState 1 (detected)` em todas as leituras depois dela;
+      polls CS 3/PS 0, RAT 3, TIM `72402`, −97 dBm. Sem registro.
+    - **Ordem 1 com `uicc=1`, `modem54`** (imagem
+      `f728ed86cbd0ffcd482398a1207a3ac27d51493d2d146bdb4c5b1d4aa568b246`): marcadores
+      `subscription-before-radio-begin/done` e `subscription-not-repeated`; `appState 5 (READY)` mantido
+      depois da assinatura, mas CS 0/PS 0 e RAT 0 em todos os polls, sem acampamento, como no `uicc=1` da
+      ordem atual.
+    - **Ordem 1 com `uicc=0`, `modem55`** (imagem
+      `d6224488fe7791906a0b913e728d6c53c25b4428a99a4c1fc70269e9123e8079`): **mudança de sintoma**.
+      `appState 5 (READY)` mantido depois da assinatura, diferente da linha de base, mas CS 0/PS 0 e RAT 0
+      em todos os polls: o rádio deixou de acampar, diferente da linha de base com o mesmo `uicc=0`. A fila
+      parou aqui pelo critério.
+    - **Confirmação `modem60`**, mesma imagem do `modem55`: reproduziu os dois lados da mudança,
+      `appState 5 (READY)` mantido e CS 0/PS 0/RAT 0 em todos os polls.
+    - **Hipótese 3, primeira evidência:** nos quatro testes válidos o CP fez exatamente 3 pedidos no canal
+      RAW `0x29` (RFS), todos sem resposta e idênticos entre configurações: um de 36 bytes na fase
+      `before-radio-off` (cabeçalho `040000001c000000`) e dois na fase `radio-off-settle`, de 12 bytes
+      (`0700010004000000`) e 24 bytes (`0600020010000000`). Nenhum outro canal fora de CPLOG/PDP apareceu;
+      a linha de link fecha em `other channels 3 frames (RFS 0x29: 3)`.
+    - **Leitura:** mandar a assinatura antes de qualquer comando de rádio mantém o SIM em READY com os dois
+      bytes de `uicc`, mas nessa ordem o rádio não acampa com nenhum dos dois. O portão da fase 1 não
+      fechou: não houve CS/PS registrados em nenhum teste, e o `NsStartupFullService` não foi lido do DBT
+      decodificado nesta sessão, portanto continua não sabido. O que isso abre, sem avançar de fase:
+      decodificar o DBT dos `modem55`/`modem60` para ver `SimState` e `NsStartupFullService` com o SIM
+      READY; testar as ordens 2 e 3 que a parada deixou pendentes; e comparar os 3 pedidos RFS acima com o
+      que Scion, ztOS e s21-modem servem, com referência e licença conferida arquivo a arquivo, antes de
+      responder qualquer um. O isolamento de SIM continua item do mantenedor, em paralelo.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
