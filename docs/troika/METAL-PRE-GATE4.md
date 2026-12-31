@@ -495,27 +495,209 @@ erro. Os binários compilados ficam no desktop, fora do git, com SHA-256
 compila; não prova nada no aparelho. O commit de código desta fatia é `bf20a9b`, empurrado em
 `investigacao/metal-nativo`, sem PR.
 
-## Fatia 4: pipeline `nil` do SceneKit
+## Fatia 4 (off-line, final): imagem pronta e fila da sessão única
 
-A instrumentação que separa as hipóteses entrou na Fatia 3, acima, e esta fatia é a prova no
-aparelho: SceneKit desenhando com pipeline válido e snapshot com o meio magenta, ou a hipótese
-vencedora nomeada pelo censo de pedidos, pelas completions cronometradas e pelo journal
-`pipelines.log` recuperado. Só se mexe em família ou perfil com essa evidência, porque afirmar
-uma família sem as linhas da tabela pode trocar `nil` por crash. Esta seção registra o resultado
-quando a sessão fechar.
+A Fatia 4 é só off-line, sem aparelho, sem a bridge nativa do Gate 4, sem PR e sem merge. Ela
+fecha o fechamento pré-Gate 4 no computador: a imagem nova está gerada e conferida, a fila
+completa da sessão única está elencada abaixo, na ordem, e o critério pré-Gate 4 está conferido
+item a item com o que só a sessão prova. A sessão em si não rodou nesta fatia e só roda quando o
+mantenedor disser que o aparelho está livre.
 
-## Fatia 5: imagem, fila e sessão única
+### Imagem `glmetal10`, gerada no desktop pela receita comparável
 
-Não iniciada nesta fatia. Ela deixa a imagem pronta com hash e `restart_to=fastboot` registrados
-e a fila da sessão única elencada, na ordem da direção, com o `metal.perf` medido só com clock e
-temperatura durante a medição e com a recuperação dos dois logs, a captura serial e o journal
-`pipelines.log`. O aparelho só entra quando o mantenedor liberar, e esta seção registra o que a
-sessão provou, separado do que só compilava.
+A imagem foi gerada no desktop, pelo SSH já autorizado, em pasta nova e arquivo novo, sem
+sobrescrever nada e sem tocar o aparelho, pela mesma receita comparável da `glmetal9`: peças da
+pasta do Gate 1 no desktop, ramdisk novo a partir da extração do `glmetal-root8.apfs`, plug-in
+compilado da branch atual, `mkimage.sh` com o boot de fábrica local, o kernel fix7, `-s 1800` e
+os argumentos da `glmetal8`, com o arquivo de argumentos locais fora do git, com permissão
+restrita e sem conteúdo reproduzido aqui. Nenhuma peça faltou no desktop, portanto nada foi
+copiado de outra máquina nesta fatia. O clone da branch no desktop foi atualizado para o commit desta
+fatia, limpo, e o teste de conformidade aprovou lá e neste computador antes da compilação.
+
+O plug-in compilou com o theos, clang 11.1.0, SDK iPhoneOS 16.5 e alvo `arm64-apple-ios16.0`,
+ligando contra a `libmetal2vulkan.dylib` das peças do Gate 1, nas duas cópias, cada uma com 333
+avisos, o mesmo número da Fatia 3, e nenhum erro. Os hashes são idênticos aos da Fatia 3, porque
+o código do frontend não mudou desde lá: a cópia `metal-wip`, que é a que entra na imagem, tem
+916.152 bytes e SHA-256
+`d5de6afb8b097861431262efb56b806d8319778a2f56a36d0c372c544985cb00`, e a cópia `core` tem 895.456
+bytes e SHA-256 `ce4b50658270b84d3d0947001cda268f207fd0f68b4fa72172b1daf96143fc23`, ambas Mach-O
+arm64 bundle, fora do git.
+
+O job de boot que apaga os logs das duas abas entrou no ramdisk no desenho nomeado na Fatia 3,
+com fonte e plist versionados em `core/tools/metal/clean_checklogs.c` e
+`core/tools/metal/com.hakios.cleanchecklogs.plist`, e o teste de conformidade passou a exigir que
+ele apague só esses dois arquivos de log e nada além deles. O binário compilado para arm64 tem
+66.328 bytes e SHA-256 `b7af0d99153f7e2ac105bcd23b5b00326f66cf7e5caf34df08745c5790a10884`, e o
+plist tem SHA-256 `b54bb5c9b7583159b628f86d6deb4d4f7d1e58ba329b13bee9f13d8189950587`. O job roda
+no carregamento, como o `clean_gpucheck` anterior, que continua no ramdisk sem alteração, e
+imprime no console cada arquivo que remover, fechando com a contagem. Ele apaga `gpucheck.log`,
+nome provado pela linha que o próprio aplicativo imprime, e `metalcheck.log`, nome simétrico da
+aba Metal que ainda não está provado off-line, porque a primeira linha da aba Metal imprime a
+execução e o teste marcado, mas não o caminho do log; os dois são apagados no `Documents` de
+cada container de aplicativo e em `/private/var/mobile/Documents`, exatamente os lugares do job
+anterior, e nenhum outro arquivo é tocado. Se o nome da aba Metal estiver errado, a primeira
+abertura da sessão mostra marcador antigo, a fila registra isso como resultado do job e segue
+pelo mecanismo do **Run again** na mesma abertura depois do `done`, sem reiniciar o aparelho só
+por isso.
+
+O manifesto de diferença do ramdisk contra o `glmetal-root8.apfs` nomeia cada arquivo trocado ou
+acrescentado, e são exatamente três: `lib/HakiosMetal.bundle/HakiosMetal` trocado, de
+`c295110c01bd23f8a254ecb2e6008ce6b60317f4f52321c0c495a9a612f57568`, o plug-in da `glmetal8`, para
+`d5de6afb8b097861431262efb56b806d8319778a2f56a36d0c372c544985cb00`, o plug-in desta branch;
+`bin/clean_checklogs` acrescentado, com o hash acima; e
+`LaunchDaemons/com.hakios.cleanchecklogs.plist` acrescentado, com o hash acima. A árvore passa
+de 502 para 504 arquivos, e a reextração do ramdisk remontado devolve manifesto idêntico ao da
+árvore montada, com os três arquivos conferidos pelos mesmos hashes. O ramdisk novo,
+`glmetal-root10.apfs`, tem 22.843.392 bytes e SHA-256
+`24942f9ff2455486a9d061cea1cc7eb785d3dec153a11e3bc3d6b765d9c9ae29`, contra 22.740.992 bytes e
+`21484c520a4c166185d75f1310b7ee3d4cbba6fc7be46824cd3e78285bd6d7e3` do `glmetal-root8.apfs`. O
+kernel continua o fix7, com SHA-256
+`ccba01ada413f0abe8ed6d410da928bb4ea146bd1cbed6695ab0f9c45419374e`.
+
+A imagem `xnu-troika-glmetal10.img` tem 51.812.352 bytes e SHA-256
+`508750530116d93aa597b72ac943d2aec18fab9276bad5f1ce2c37fff3de54d6`. O `restart_to=fastboot` foi
+confirmado na linha de boot-args da montagem e dentro da própria imagem. Ela fica guardada no
+desktop, na pasta nova desta fatia, fora do git, pronta para o `fastboot boot` pela RAM da sessão
+única. Nada dela foi visto no aparelho ainda: o que está provado é compilação, o manifesto de
+três arquivos do ramdisk, a reextração idêntica e a montagem da imagem.
+
+### Fila completa da sessão única, na ordem
+
+Um teste por vez, na ordem abaixo, parando na primeira falha de cada frente e registrando o hash
+da imagem e o log de cada passo. Só `fastboot boot` pela RAM, nunca flash, nunca escrever
+partição e nunca iniciar o Android. A imagem retorna ao fastboot sozinha pelo `-s 1800`, portanto
+a sessão inteira cabe em trinta minutos de aparelho ligado e a captura serial começa antes do
+boot e só termina depois do retorno. Em cada passo, o objetivo, a evidência esperada e o critério
+de parar estão nomeados, e nenhuma frente nova começa com a anterior em falha sem registro.
+
+1. **Pré-voo de hash, slot e `restart_to`.** Objetivo: imagem certa, slot certo e retorno
+   garantido. Evidência: SHA-256 e tamanho da imagem conferidos contra os registrados acima na
+   máquina que vai dar o boot, com cópia em arquivo novo e hash idêntico dos dois lados se ela
+   sair do desktop; `fastboot getvar current-slot` igual a `b`; `restart_to=fastboot` confirmado
+   dentro da imagem que vai subir. Parar se qualquer hash diferir, se o slot não for `b` ou se o
+   `restart_to` não aparecer, sem dar boot.
+2. **Boot e temperatura inicial.** Objetivo: `metal=2` estável com o frontend novo e os dois
+   logs apagados antes da primeira abertura. Evidência: tela inicial desenhada, 0
+   `hakios-guard`, 0 `MESA: error: mmap`, temperatura inicial de GPU e CPU no log, e as linhas
+   `clean_checklogs: removed` com a contagem final no console, nomeando os arquivos apagados.
+   Parar na primeira queda em ciclo ou panic que não seja o retorno programado, guardando o log
+   inteiro; se nenhuma linha do job aparecer, registrar e seguir, porque a conferência dos
+   marcadores no passo seguinte decide se ele funcionou.
+3. **`metal.perf` a frio e a quente, com clock e temperatura durante a medição.** Objetivo:
+   medida comparável, que a base da `glmetal9` não isolou. Evidência a frio: a primeira abertura
+   da aba Metal parte de zero marcadores, o que também prova o job do passo anterior, ou a linha
+   de execução nomeia o marcador que sobreviveu, o que prova o nome do log errado e manda a
+   frente para o mecanismo do **Run again**; as linhas `metal.perf.control`, `metal.perf.arrays`
+   e `metal.perf.toon` com as linhas de clock e temperatura do DVFS imediatamente antes, durante
+   e depois do trecho do `perf` na captura serial, e a temperatura de abertura registrada.
+   Evidência a quente: repetições da aba pelo **Run again** na mesma abertura até a temperatura
+   entrar na faixa quente da base da `glmetal8`, de 69 a 71 °C, ou até três repetições, com as
+   mesmas linhas de clock e temperatura durante a medição em cada repetição e o rótulo honesto da
+   temperatura alcançada, sem chamar de quente o que não chegou lá. Parar a frente se o aplicativo
+   cair antes do `perf` duas aberturas seguidas fora dos quatro testes de MPS conhecidos, se
+   nenhuma linha de clock acompanhar o trecho do `perf`, caso em que o número não vale como
+   medida e não é repetido até valer, ou se a temperatura se aproximar do teto do kernel. Os
+   limiares de tempo do K40 continuam fora do critério e o NaN do `metal.perf.arrays` continua
+   defeito de correção conhecido, registrado com os pixels errados.
+4. **CoreImage e SpriteKit, com grafo, biblioteca composta ou recusa nomeada e pixels.**
+   Objetivo: o CoreImage e o SpriteKit funcionando com `libraryData` respondido e stitching de
+   verdade. Evidência: o bloco inteiro do pedido de biblioteca costurada na captura serial, com
+   as linhas `native-metal: libraryData`, `native-metal: bitcodeData` e `native-metal: stitch`,
+   a linha `stitched library asked` abrindo e `stitched library composed`, com cada nome composto
+   e a função de origem, ou `stitched library refused`, com o motivo exato e o nó nomeado,
+   fechando; o mesmo bloco no journal `pipelines.log` com os prefixos `CENSUS t=` e `STITCH t=`,
+   recolhido junto da captura serial; e os resultados de `coreimage.software`, `coreimage.default`,
+   `spritekit.texture` e `spritekit.view` com pixels conferidos contra o caminho GL e o ritmo de
+   updates registrado. Parar a frente no primeiro crash novo, com o chamador da linha de censo
+   nomeado; recusa nomeando o nó aninhado é a trava da ABI já conhecida, fecha a frente como
+   mecanismo pronto sem stitching pronto e não é contornada na mesma sessão.
+5. **SceneKit desenhando, com censo de pipelines e recuperação do `pipelines.log`.** Objetivo:
+   pipeline válido e pixels, não só updates. Evidência: `metal.scenekit` com o meio magenta e
+   `scenekit.default` sem `foreign render pipeline: nil`, o censo de pedidos de criação de
+   pipeline com label, funções, formatos, resultado e chamador, as completions assíncronas
+   cronometradas, as recusas nomeadas de tile, mesh e biblioteca dinâmica se aparecerem, e o
+   journal `pipelines.log` recuperado do diretório de cache do processo, a pasta `m2v` que a
+   linha de abertura do plug-in imprime como `shaders cached in`, alinhado com a captura serial
+   pela mesma linha do tempo. Parar a frente se o `nil` persistir, com a hipótese vencedora
+   nomeada pelo censo entre nunca pediu, pediu e foi recusado, pediu e foi feito mas descartado,
+   completion fora da janela ou variante herdada; não mexer em família nem em perfil na mesma
+   sessão.
+6. **MPS isolado pelo mecanismo e na aba, com progressão de marcadores.** Objetivo: os quatro
+   testes de MPS, `metal.mps`, `mps.blur`, `mps.scale` e `mps.probe`, realmente executados nesta
+   imagem, isolados pela progressão e depois na aba inteira. Evidência: cada um executando sem
+   marcador antigo, com resultado próprio, junto de `mps.histogram` e `mps.convolution` que já
+   passavam na base; se um cair, a última linha de primeira pergunta de query do device antes do
+   crash, com o chamador dentro do MPSCore, nomeia a query exata, e a progressão segue um crash
+   por abertura: reabrir, rodar até o `done` com o que caiu marcado e pulado, e **Run again** na
+   mesma abertura executa o próximo marcado, na ordem da aba. Parar a frente no primeiro crash
+   novo fora dos quatro conhecidos, ou quando os quatro tiverem executado ou caído cada um com o
+   log de queries imediatamente anterior; repetir o mesmo crash não acrescenta e não é feito.
+7. **Aba Metal até o `done`, contra 98/23/8/8, com MPS executado e classificação conferida.**
+   Objetivo: fechar a aba contra a base medida, com o critério conferido no resultado.
+   Evidência: a linha `done` com PASS, FAIL, CRASHED e SKIP dos 137 testes, sem nenhum CRASHED
+   de marcador antigo, com os quatro testes de MPS executados nesta imagem e os quatro marcadores
+   antigos, `metal.compute.skinning`, `metal.consts.many`, `metal.engine.screen` e
+   `metal.gputime`, também executados e com resultado próprio; cada FAIL restante conferido
+   contra a classificação da Fatia 1, incluindo as bloqueantes nomeadas, o defeito de pixels
+   sRGB/MSAA do `metal.msaa.memory` com a linha de campos de descriptor descartados na janela
+   dele, o `metal.ui.text` intermitente com a mesma linha na janela dele, e qualquer FAIL fora da
+   classificação registrado como bloqueante novo. Parar a frente se a aba não fechar `done`, se
+   houver crash novo ou se aparecer falha fora da classificação, registrando o ponto exato antes
+   de qualquer outra rodada.
+8. **Aba GPU contra 67/4/3/10.** Objetivo: fechar a aba GPU contra a base, com CoreImage,
+   SpriteKit e SceneKit já julgados nas frentes anteriores. Evidência: a linha `done` dos 84
+   testes contra 67 PASS, 4 FAIL, 3 CRASHED e 10 SKIP da `glmetal9`, com `coreimage.software`,
+   `coreimage.default` e `spritekit.texture` sem o crash de `libraryData`, `spritekit.view` e
+   `scenekit.default` com ritmo e pixels, e os SKIP de extensões de OpenGL ES e os FAIL do caminho
+   GL conferidos contra a classificação de conhecidos fora do Metal. Parar a frente no primeiro
+   crash novo ou em regressão de PASS da base sem causa nomeada, com a progressão de marcadores
+   do passo 6 valendo também aqui se o aplicativo cair.
+9. **Retorno ao fastboot, logs filtrados e estado final conferido.** Objetivo: voltar sem
+   escrever nada e deixar a sessão auditável. Evidência: retorno ao fastboot pelo mecanismo da
+   imagem ou pelo mantenedor, sem panic de outra origem, slot `b` conferido de novo, captura
+   serial inteira e journal `pipelines.log` salvos, log filtrado sem identificadores, sem
+   segredos e sem material da Apple ou do fabricante, com SHA-256 do log filtrado e da imagem
+   registrados, e os números das duas abas contra a base em tabela. Parar e registrar se o
+   retorno não for limpo, sem tentar flash, sem escrever partição e sem iniciar o Android em
+   nenhum ponto da sessão.
+
+### Critério pré-Gate 4, item a item, e o que falta provar na sessão
+
+- **Aba Metal fecha `done` com os testes de MPS realmente executados nesta imagem, sem crash
+  novo.** No computador está provado o mecanismo: o job de boot apaga os logs das duas abas, com
+  o nome da aba GPU provado e o da aba Metal simétrico e a confirmar, e o **Run again** na mesma
+  abertura depois do `done` executa os marcados, com a progressão isolando um crash por abertura;
+  as queries do device logam a primeira pergunta com o chamador e as seis sem resposta do runtime
+  são respondidas pelo nome sem inventar capacidade. Falta provar na sessão: os quatro testes de
+  MPS executando nesta imagem, o `done` sem marcador antigo e sem crash novo, e, se um cair, a
+  query nomeada pela última linha de censo antes do crash.
+- **CoreImage e SpriteKit funcionam, com `libraryData` respondido e stitching de verdade.** No
+  computador está provado que o `libraryData` responde os bytes reais guardados nos sete sítios
+  de criação, com recusa nomeada quando não há bytes, que o grafo inteiro é logado na captura
+  serial e no journal, e que o stitching compõe todo grafo de um nó só com entradas em ordem e
+  todo descriptor sem grafos, recusando cada forma fora disso pelo motivo exato, com a trava da
+  forma aninhada nomeada na ABI de stitching que a bridge não implementa. Falta provar na sessão:
+  o chamador aceitando o `NSData`, qual é o grafo real do CoreImage e do SpriteKit, se ele compõe
+  ou trava nomeando o nó, e os pixels e o ritmo dos dois.
+- **SceneKit desenha com pipeline válido.** No computador está provado o censo de cada pedido
+  distinto de pipeline e de cada forma assíncrona, com chamador, resultado e tempo, as recusas
+  nomeadas de tile, mesh e biblioteca dinâmica, e o journal do `nil` com tempo e recuperação.
+  Falta provar na sessão: o SceneKit desenhando com pipeline válido e o meio magenta no snapshot,
+  ou a hipótese vencedora nomeada pelo censo e pelo `pipelines.log` recuperado.
+- **Falhas restantes todas classificadas K40-only ou recurso conhecido que o nativo
+  reimplementa, e falha fora disso bloqueia.** No computador está provada a classificação de
+  todos os FAIL, CRASHED e SKIP da base, com as bloqueantes nomeadas fora dela: o defeito de
+  pixels sRGB/MSAA, o `metal.ui.text` intermitente e os quatro marcadores antigos, com os campos
+  de descriptor descartados nomeados para a sessão ligar ou desligar a causa provável. Falta
+  provar na sessão: a classificação conferida no resultado novo, os quatro marcadores antigos
+  executados, as linhas de campos descartados nas janelas do `metal.msaa.memory` e do
+  `metal.ui.text`, e nenhuma falha fora da classificação.
 
 ## Provado, só compila, não sabido
 
-- **Visto no aparelho:** nada novo nesta fatia; a base continua sendo a sessão da `glmetal9`
-  registrada no [METAL-GATE2.md](METAL-GATE2.md).
+- **Visto no aparelho:** nada novo nas Fatias 1 a 4; a base continua sendo a sessão da
+  `glmetal9` registrada no [METAL-GATE2.md](METAL-GATE2.md), e a imagem `glmetal10` ainda não
+  subiu no aparelho.
 - **Provado no computador:** os marcadores persistem no log da aba no container do aplicativo,
   no `/var` persistente que a imagem não controla, e o mecanismo de execução é o job de boot do
   ramdisk apagando os logs das duas abas, com precedente medido, mais o **Run again** na mesma
@@ -534,11 +716,17 @@ sessão provou, separado do que só compilava.
   são censurados com chamador, resultado e tempo, tile, mesh e biblioteca dinâmica são recusados
   pelo nome, o `nil` é jornalado com tempo e recuperação, e os campos de descriptor descartados
   são nomeados quando fora do padrão, tudo conferido pelo teste de conformidade estendido nas
-  duas cópias neste computador e no desktop.
-- **Só compila:** as duas cópias do frontend compilam no desktop com o SDK 16.5, com os hashes e
-  tamanhos registrados nas seções das Fatias 1, 2 e 3; nenhuma imagem final foi gerada nestas
-  fatias e nada disso rodou no aparelho.
-- **Não sabido:** se o chamador do `libraryData` aceita `NSData`, qual é o grafo real de
+  duas cópias neste computador e no desktop. A imagem `glmetal10` está gerada no desktop pela
+  receita comparável, com o ramdisk diferindo do `glmetal-root8.apfs` em exatamente três arquivos
+  nomeados, o plug-in trocado e o job de boot com o plist acrescentados, a reextração idêntica,
+  o `restart_to=fastboot` confirmado dentro da imagem e os hashes e tamanhos registrados na
+  seção da Fatia 4, e a fila completa da sessão única está elencada na ordem, com objetivo,
+  evidência esperada e critério de parar em cada passo.
+- **Só compila:** as duas cópias do frontend e o job `clean_checklogs` compilam no desktop com o
+  SDK 16.5, com os hashes e tamanhos registrados nas seções das Fatias 1 a 4, e a imagem final
+  `glmetal10` está montada e conferida no computador; nada disso rodou no aparelho.
+- **Não sabido:** se o nome `metalcheck.log` é o arquivo de log da aba Metal e o job de boot
+  parte as duas abas de zero marcadores, se o chamador do `libraryData` aceita `NSData`, qual é o grafo real de
   stitching do CoreImage e do SpriteKit e se ele é da forma que já compõe ou da forma aninhada
   que trava na ABI nomeada, se a biblioteca composta é aceita pelo chamador com pixels, se o MPS
   executa nesta imagem sem crash novo e qual é a query anterior se ele cair, qual é a hipótese
