@@ -357,20 +357,152 @@ Isto prova que compila; não prova nada no aparelho. O commit desta fatia é `f8
 decisão compartilhada, o teste sintético, a conformidade estendida e as duas cópias do
 frontend, empurrado em `investigacao/metal-nativo`, sem PR.
 
-## Fatia 3: MPS isolado e na aba
+## Fatia 3 (off-line): MPS realmente executável e pipeline válido do SceneKit
 
-Não iniciada nesta fatia. Ela executa o `mps.probe` e o `mps.scale` isolados, nomeia a query
-anterior ao crash com o log de respostas do device, e depois executa o MPS dentro da aba Metal
-até o `done`, sem crash novo, porque marcador antigo não é execução. Esta seção registra o
-resultado quando a fatia fechar.
+A Fatia 3 é só off-line, sem aparelho, sem a bridge nativa do Gate 4, sem PR e sem merge. Ela
+não declara o MPS executado nem o SceneKit desenhando, porque isso é prova da sessão. O que ela
+entrega é o mecanismo para os testes marcados executarem nesta imagem, as correções de query que
+a evidência sustenta sem inventar capacidade, e a instrumentação decisiva que nomeia, na sessão,
+a query anterior a um novo crash do MPS e a hipótese vencedora do pipeline `nil` do SceneKit.
+
+### Onde os marcadores persistem e o mecanismo de execução
+
+Os marcadores do System Check persistem no arquivo de log da aba dentro do container do
+aplicativo, em `/var/mobile/Containers/Data/Application/<UUID>/Documents/`, como a linha
+`gpucheck: log ..., 84 tests, N marked from earlier launches` e a linha `resume: the last launch
+died in ...` do log da `glmetal9` provam para a aba GPU, e o `/var` é persistente na partição
+`userdata`, portanto não vem do ramdisk e a imagem não o controla. O que a imagem controla é o
+ramdisk, com os jobs de boot e o `etc/inject.conf`, e há precedente medido: a imagem `glmetal3`
+levava um job de teste que apagava o `gpucheck.log` no boot e a execução seguinte partiu de zero
+marcadores. O mecanismo desta frente é, portanto, duplo e nomeado para a fila da sessão. O
+primeiro é o job de boot do ramdisk da próxima imagem, no mesmo desenho do job anterior,
+apagando os arquivos de log das duas abas no container do System Check antes da primeira
+abertura, para todos os testes, incluindo os quatro marcadores antigos e os quatro do MPS,
+executarem nesta imagem sem marcador antigo contando como resultado; o nome exato do arquivo da
+aba Metal se confirma na primeira linha de execução da sessão, porque o log filtrado da
+`glmetal9` só prova o nome do arquivo da aba GPU, e o job apaga só esses dois arquivos de log de
+teste, nada mais do container. O segundo é a instrução de sessão provada na `fix7`: depois do
+`done`, na mesma abertura e sem sair do aplicativo, o **Run again** limpa os marcadores e
+reexecuta a aba inteira, que foi como o `metal.event` marcado passou e a reexecução parou em
+seguida no `metal.mps`. Se um teste derrubar o aplicativo, a progressão dos marcadores isola o
+seguinte por abertura: reabrir, rodar até o `done` com o teste que caiu marcado e pulado, e
+**Run again** na mesma abertura executa o próximo marcado, um crash por abertura, cada um com o
+log de queries imediatamente anterior. Não há mecanismo conhecido de executar um teste isolado
+fora da aba, e esta fatia não inventa um; o isolamento do MPS é essa progressão, na ordem da
+aba, `metal.mps` antes de `mps.blur`, `mps.scale` e `mps.probe`, com `mps.histogram` e
+`mps.convolution` já passando na base.
+
+### Queries do device: resposta honesta e primeira pergunta nomeada
+
+Nas imagens anteriores o MPS recebia zeros da classe base nas queries sem resposta do runtime, e
+a janela da `glmetal9` só mostrou a escada `supportsFamily:` 1008, 1006 e 1005 respondendo
+zero, o alinhamento linear 16 e `supportsTextureWriteRoundingMode:` respondendo um, sem nomear
+qual query o helper comum de seleção por capacidade consumiu antes do `MPSCore+0x41b9c`. As duas
+cópias do frontend passam a logar a primeira pergunta de cada query do device, com o chamador em
+imagem e offset, na captura serial e no journal `pipelines.log` com o prefixo `CENSUS t=`, e as
+queries com argumento, como `supportsFamily:`, ganham o chamador na linha que já existia. As
+seis queries sem resposta do runtime deixam de ficar sem método instalado, respondendo em
+silêncio zero ou `NO` pela classe base ou sendo puladas por um chamador que testa
+`respondsToSelector:`, e passam a ser respondidas pelo nome, sem inventar família Apple4,
+`gpuCoreCount` ou capacidade: `maxComputeThreadgroupMemory` responde o
+`maxThreadgroupMemoryLength` do próprio runtime, que é a mesma quantidade sob o nome privado, e
+deixa de ser o zero que um helper de seleção pode usar como divisor ou tamanho de tabela;
+`maxVertexAmplificationCount` responde um, que é ausência de amplificação e não capacidade nova;
+`isLargeMRTSupported`, `supportsComputeCompressedTextureWrite` e `supportsConditionalLoadStore`
+respondem `NO`, não oferecidos; e `gpuCoreCount` continua zero, como a classe base respondia,
+até um log de sessão mostrar um chamador dependendo dele. Se o MPS cair de novo, a última linha
+de primeira pergunta antes do crash, com o chamador dentro do MPSCore, nomeia a query exata, e
+se nenhuma pergunta nova aparecer entre a escada de famílias e o crash, a evidência aponta para
+tabela interna do MPS ou para query pulada por guarda, e não para uma resposta nossa. A hipótese
+do helper recebendo zeros continua consistente e não provada; a correção do
+`maxComputeThreadgroupMemory` é a única mudança de valor sustentada por evidência, e o resto é
+observabilidade.
+
+### SceneKit: onde o `nil` trava e a instrumentação que decide
+
+A evidência de código separa o que já se sabe do que falta. A criação de pipeline de render com
+sucesso só ia ao journal, a recusa ia à captura serial, e o log da `glmetal9` não traz recusa
+nenhuma na janela do `scenekit.default`, só os chamadores do `nil`, todos do próprio SceneKit,
+portanto da captura serial sozinha não se separava nunca pediu, pediu e foi recusado, pediu e
+foi feito mas descartado, ou pediu de forma assíncrona e a completion caiu fora da janela de um
+segundo. As duas cópias passam a censurar cada pedido distinto de criação de pipeline, de render
+e de compute, com label, funções, amostras, formatos e resultado, feito ou recusado com o
+motivo, e o chamador, na captura serial e no journal, com teto de linhas por processo para não
+inundar o log. As formas assíncronas são cronometradas do pedido à entrega da completion, uma
+linha por tipo, label e resultado, com o chamador que pediu, para a hipótese assíncrona ter
+tempo medido contra a janela do teste; na cópia `metal-wip`, que é a que rodou, a compilação
+assíncrona passa pela fila serial única do frontend, atrás de qualquer compilação do CoreImage
+ou do SpriteKit enfileirada antes, e na cópia `core` ela é inline no chamador, divergência
+registrada e não unificada nesta fatia. As variantes que a classe base respondia sem o frontend
+ver o pedido, pipeline de tile, pipeline de mesh e biblioteca dinâmica, passam a ser recusadas
+pelo nome com o chamador, com o mesmo `nil` de antes, agora atribuível. Cada pipeline `nil`
+entregue ao encoder é jornalado com o tempo desde a abertura do device, com teto, e a primeira
+entrega de pipeline válido depois de `nil` gera uma linha de recuperação com a contagem e o
+tempo, para a sessão alinhar os desenhos `nil`, os pedidos de criação e as completions na mesma
+linha do tempo do journal. O journal continua sendo o `pipelines.log` do diretório de cache do
+processo, a pasta `m2v` do cache do usuário que a linha de abertura do plug-in imprime como
+`shaders cached in`, e a fila da sessão deve recolhê-lo junto da captura serial, porque na
+sessão do Gate 2 ele não foi recuperado. Com isso, a sessão decide sem chute de família: nenhum
+pedido de criação e nenhuma pergunta de família do SceneKit é gate antes do pedido; pedido de
+tile, mesh ou biblioteca dinâmica nomeia a variante herdada; recusa nomeia a causa nossa,
+incluindo archive estrangeiro; completion depois da janela, com recuperação em seguida, é a
+hipótese assíncrona; e pipeline feito sem recuperação é descarte pelo chamador, que pede
+investigação do objeto entregue e não de família. Nenhuma família nova é afirmada nesta fatia, e
+o SceneKit desenhando continua por provar no aparelho.
+
+### Bloqueantes da Fatia 1: destino off-line
+
+O defeito de pixels sRGB/MSAA do `metal.msaa.memory`, com centenas de milhares de pixels
+errados no passe sRGB, e o `metal.ui.text` intermitente, que passou e falhou no mesmo log com
+pixels sRGB errados no atlas, têm uma causa provável comum nomeada no código e nenhuma correção
+provável dentro do escopo desta fatia. A tradução do descriptor de pipeline de render para a
+bridge não carrega campos que o descriptor do Metal tem: alpha-to-coverage e alpha-to-one,
+funções ligadas de vértice e fragmento, contagem de amplificação, suporte a indirect command
+buffers, validação de shader e tessellation, e o descriptor de passe não carrega tile,
+imageblock nem memória de threadgroup, portanto um pipeline feito sem esse estado pode desenhar
+pixels errados exatamente nos passes MSAA e sRGB, e a intermitência é compatível com o estado
+presente só em algumas execuções ou ordens de criação. Corrigir exige alargar a ABI da bridge, o
+que está fora dos limites desta fatia, então o frontend passa a nomear, uma vez por combinação,
+cada campo fora do padrão que ele descarta, com o chamador, na captura serial e no journal, e as
+store actions postas no encoder e as posições de amostra programáveis, que antes morreriam em
+seletor não reconhecido, são recusadas pelo nome no command buffer com o chamador. A evidência
+que a sessão precisa capturar é a linha de campos descartados na janela do `metal.msaa.memory`
+e do `metal.ui.text`, junto do resultado de cada um: campo nomeado no passe que erra fecha a
+causa provável e pede a ABI alargada na fatia seguinte; nenhum campo nomeado com o erro presente
+aponta para a bridge e o backend, e o defeito continua bloqueante até ser separado. Os quatro
+marcadores antigos, `metal.compute.skinning`, `metal.consts.many`, `metal.engine.screen` e
+`metal.gputime`, têm o mesmo mecanismo de execução do MPS acima, job de boot apagando os logs
+das abas ou **Run again** na mesma abertura depois do `done`, e nenhum deles é dado como
+passado sem executar nesta imagem. Nenhum teste K40-only foi perseguido nesta fatia.
+
+### Testes no computador e compilação provada
+
+O `core/tools/metal/frontend-conformance-check.py` foi estendido para exigir, nas duas cópias, o
+censo de primeira pergunta com chamador, as respostas nomeadas das seis queries sem a tabela
+silenciosa anterior, o censo de criação de pipeline e das formas assíncronas, as recusas de
+tile, mesh e biblioteca dinâmica, o journal do `nil` com recuperação e o censo de campos
+descartados com as recusas do encoder. Rodado neste computador e também no desktop, ele aprovou
+todas as verificações nas duas cópias, incluindo os grafos sintéticos de stitching. A compilação
+foi provada no desktop, pelo SSH já autorizado, no clone da branch `investigacao/metal-nativo`
+já com esta fatia, com o theos, clang 11.1.0, SDK iPhoneOS 16.5 e alvo `arm64-apple-ios16.0`,
+ligando contra a `libmetal2vulkan.dylib` das peças do Gate 1, em pasta nova e sem gerar imagem
+final. As duas cópias compilaram como bundle Mach-O arm64, cada uma com 333 avisos, três a menos
+que nas Fatias 1 e 2 porque métodos de protocolo antes ausentes passaram a existir, e nenhum
+erro. Os binários compilados ficam no desktop, fora do git, com SHA-256
+`d5de6afb8b097861431262efb56b806d8319778a2f56a36d0c372c544985cb00` e
+`ce4b50658270b84d3d0947001cda268f207fd0f68b4fa72172b1daf96143fc23` e tamanhos `916.152` e
+`895.456` bytes, respectivamente para a cópia `metal-wip` e para a cópia `core`. Isto prova que
+compila; não prova nada no aparelho. O commit de código desta fatia é `bf20a9b`, empurrado em
+`investigacao/metal-nativo`, sem PR.
 
 ## Fatia 4: pipeline `nil` do SceneKit
 
-Não iniciada nesta fatia. Ela separa as hipóteses do pipeline `nil` com os chamadores já nomeados
-e o journal `pipelines.log` recuperado na sessão, e só mexe em família ou perfil com essa
-evidência, porque afirmar uma família sem as linhas da tabela pode trocar `nil` por crash. O
-fecho é o SceneKit desenhando com pipeline válido e snapshot com o meio magenta, registrado
-nesta seção quando a fatia fechar.
+A instrumentação que separa as hipóteses entrou na Fatia 3, acima, e esta fatia é a prova no
+aparelho: SceneKit desenhando com pipeline válido e snapshot com o meio magenta, ou a hipótese
+vencedora nomeada pelo censo de pedidos, pelas completions cronometradas e pelo journal
+`pipelines.log` recuperado. Só se mexe em família ou perfil com essa evidência, porque afirmar
+uma família sem as linhas da tabela pode trocar `nil` por crash. Esta seção registra o resultado
+quando a sessão fechar.
 
 ## Fatia 5: imagem, fila e sessão única
 
@@ -384,7 +516,11 @@ sessão provou, separado do que só compilava.
 
 - **Visto no aparelho:** nada novo nesta fatia; a base continua sendo a sessão da `glmetal9`
   registrada no [METAL-GATE2.md](METAL-GATE2.md).
-- **Provado no computador:** o `libraryData` responde os bytes reais guardados nos sete sítios
+- **Provado no computador:** os marcadores persistem no log da aba no container do aplicativo,
+  no `/var` persistente que a imagem não controla, e o mecanismo de execução é o job de boot do
+  ramdisk apagando os logs das duas abas, com precedente medido, mais o **Run again** na mesma
+  abertura depois do `done`, provado na `fix7`, com a progressão de marcadores isolando um crash
+  por abertura. O `libraryData` responde os bytes reais guardados nos sete sítios
   de criação, com recusa nomeada quando não há bytes, o log do grafo cobre descriptor, archives,
   funções, grafos, atributos, nós, argumentos e dependências com linha de fim, e o teste de
   conformidade estendido aprova as duas cópias neste computador e no desktop. A classificação
@@ -392,14 +528,21 @@ sessão provou, separado do que só compilava.
   compõe, pela decisão compartilhada e testada com grafos sintéticos rotulados assim, todo
   grafo de um nó só com entradas em ordem e todo descriptor sem grafos, refazendo a função dos
   bytes da origem sob o nome do grafo, e recusa cada forma fora disso pelo motivo exato, com a
-  trava da forma aninhada nomeada na ABI de stitching que a bridge não implementa.
+  trava da forma aninhada nomeada na ABI de stitching que a bridge não implementa. Cada query do
+  device loga a primeira pergunta com o chamador, as seis sem resposta do runtime são respondidas
+  pelo nome sem inventar capacidade, cada pedido distinto de pipeline e cada forma assíncrona
+  são censurados com chamador, resultado e tempo, tile, mesh e biblioteca dinâmica são recusados
+  pelo nome, o `nil` é jornalado com tempo e recuperação, e os campos de descriptor descartados
+  são nomeados quando fora do padrão, tudo conferido pelo teste de conformidade estendido nas
+  duas cópias neste computador e no desktop.
 - **Só compila:** as duas cópias do frontend compilam no desktop com o SDK 16.5, com os hashes e
-  tamanhos registrados nas seções das Fatias 1 e 2; nenhuma imagem final foi gerada nestas
+  tamanhos registrados nas seções das Fatias 1, 2 e 3; nenhuma imagem final foi gerada nestas
   fatias e nada disso rodou no aparelho.
 - **Não sabido:** se o chamador do `libraryData` aceita `NSData`, qual é o grafo real de
   stitching do CoreImage e do SpriteKit e se ele é da forma que já compõe ou da forma aninhada
-  que trava na ABI nomeada, se a biblioteca composta é aceita pelo chamador com pixels, qual é a
-  query anterior ao crash do MPS, qual é a causa
-  do pipeline `nil` do SceneKit, qual é a causa do defeito sRGB/MSAA e do `metal.ui.text`
-  intermitente, se os quatro marcadores antigos passam nesta imagem e qualquer número do caminho
-  nativo. Tudo isso é prova da sessão única, quando o mantenedor liberar o aparelho.
+  que trava na ABI nomeada, se a biblioteca composta é aceita pelo chamador com pixels, se o MPS
+  executa nesta imagem sem crash novo e qual é a query anterior se ele cair, qual é a hipótese
+  vencedora do pipeline `nil` do SceneKit e se ele desenha, se os campos descartados nomeados
+  explicam o defeito sRGB/MSAA e o `metal.ui.text` intermitente, se os quatro marcadores antigos
+  passam nesta imagem e qualquer número do caminho nativo. Tudo isso é prova da sessão única,
+  quando o mantenedor liberar o aparelho.
