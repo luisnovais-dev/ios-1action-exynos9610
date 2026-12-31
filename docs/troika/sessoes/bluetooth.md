@@ -165,6 +165,32 @@ demais da v24; `fastboot boot` pela RAM em janela de fastboot, leitor único per
   público e testar por HCI antes de prometer. AirDrop também depende de AWDL; ver [airdrop.md](airdrop.md).
   Créditos em [REFERENCIAS.md](../REFERENCIAS.md#wi-fi-bluetooth-e-airdrop-2026-12-29).
 
+## Diagnóstico de 2026-12-30: nome `(null)`, página vazia e o que a bt18 ataca
+
+Três observações do mantenedor na mesma sessão (bt13/bt17full):
+
+- **Nome `(null)` em “discoverable as”**: no boot o `mg_test` responde `DeviceName = iPhone` e
+  `UserAssignedDeviceName = iPhone`, e o `preferences.plist` semeado já tem `System/ComputerName = iPhone`; mas o
+  `bluetoothd` subiu com `Init Core Stack - {localname: iOS, ...}` (nome default do controlador) e nenhum `0x0c13`
+  (Write Local Name) apareceu no TX. Hipóteses: o daemon leu o MobileGestalt antes de o `configd` carregar as
+  preferências e guardou a resposta nula, ou o nome vem de outra chave. A **bt18** traça `0x0c13`/`0x0c14` e roda com
+  `bluetoothd` verboso (root `bt6`) — o log deve dizer de onde vem o nome.
+- **Página Bluetooth sem nenhum aparelho próximo** (ontem via): o rádio está bom — probe do boot com **53 e 93
+  relatórios BLE** nas execuções de hoje e ~1039 eventos LE Meta (0x3e) entregues ao bridge. A página usa `0x200c`
+  com **filtro de duplicados ligado** (`02 01 01`); se o controlador guarda os endereços que o probe do boot já ouviu,
+  tudo é suprimido como duplicado e a lista vem vazia. A **bt18** passa a **limpar esse filtro** (log
+  `duplicate filter cleared`) e a logar o **subevent LE** (`LE subevent %#x`) — A/B na próxima rodada.
+- O **teste manual do Mac** não viu o troika no AirDrop — coerente com a sessão de AirDrop: nenhum comando de
+  advertising foi emitido (ver [airdrop.md](airdrop.md)).
+- **Teste da bt18 (2026-12-30 15:49, automático):** o fix do filtro funcionou no bridge — `LE scan enable:
+  duplicate filter cleared` disparou **3×** (o iOS pede `02 01 01` mesmo), **331 relatórios LE (subevent 0x2)** foram
+  entregues ao `bluetoothd`, a página mandou **Inquiry (`0x401`) repetido** e iniciou **active scan (40/30 ms)** — o
+  pipeline de descoberta roda de ponta a ponta. **Mas a tela não mudou em 14 s** (diff 0 entre as capturas) e não
+  apareceu nenhum `0x0c13`/`0x0c14` (o `bluetoothd` nunca escreve o nome no controlador; `localname: iOS` continua o
+  default). Suspeitas restantes para a lista vazia: o `bluetoothd` acredita nos filtros PCF `BD_VSC` que respondemos
+  localmente (nunca chegam ao firmware), resolução de nome dos relatórios, ou a entrega à sessão da página (contador
+  `N advertisements delivered` da sessão da página não foi capturado antes do `return`). Imagem
+  `xnu-troika-wifi-bt18.img` (SHA-256 `1793aa73…`); log local `troika/bt/bt18bt-20261230-154904/` (privado).
 ## Próximos passos
 
 **bt7 testada no aparelho em 2026-12-30:** o init HCI completou (`Read Local Supported Commands: LE bits set`;
@@ -195,8 +221,18 @@ Após o teste de 2026-12-29 o aparelho passou para outra sessão; não rodar nad
 ## Prompt para abrir a sessão
 
 ```text
-Tópico: Bluetooth, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
-Atualize a main, leia docs/troika/sessoes/README.md e docs/troika/sessoes/bluetooth.md e siga-os:
-branch claude/wifi-bt, commit e push conforme avança, logs anonimizados, documentação em dia.
-Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
+Tópico: Bluetooth (página, nome e descoberta), no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
+Atualize a main, leia docs/troika/sessoes/README.md, docs/troika/sessoes/bluetooth.md e docs/troika/WIFI-BT.md e siga-os:
+branch claude/wifi-bt, commit e push conforme avança, logs anonimizados, documentação em dia (docs-check antes de
+commitar). Não teste no aparelho sem que eu diga que ele está livre.
+Onde parou: init HCI, scan LE, ACL e a UI básica passaram (bt7) e os ganchos do AirDrop (bt_airdrop=2) estão no kernel.
+Três achados abertos na seção "Diagnóstico de 2026-12-30": (1) o nome em "discoverable as" aparece (null) —
+MG DeviceName/ComputerName = iPhone, mas o bluetoothd sobe com localname: iOS e nunca manda 0x0c13; (2) a página
+Bluetooth não lista aparelhos — o fix do filtro de duplicados está no kernel e a bt18 confirmou "duplicate filter
+cleared" + 331 relatórios LE (subevent 0x2) + inquiry 0x401 + active scan, mas a tela não mudou em 14 s; (3)
+pareamento/áudio não testados (precisam de acessório). Imagem: xnu-troika-wifi-bt18.img (1793aa73…), com bluetoothd
+verboso (root bt6).
+Primeiro passo: rodar a bt18, abrir Ajustes → Bluetooth, capturar antes/depois e ler o log (contador "N advertisements
+delivered" da sessão da página, bytes do relatório 0x3e, filtros BD_VSC/PCF, 0x0c13/0x0c14) para decidir entre filtro
+PCF, nome ou dados do relatório. Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```

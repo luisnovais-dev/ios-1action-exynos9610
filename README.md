@@ -71,6 +71,42 @@ Full detail, with logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md) (in Portu
 
 ---
 
+## Area tracker
+
+| Area | State | Evidence |
+|---|---|---|
+| Boot to home screen | ✅ Works | Standalone from `boot_b`, 7 cores, SpringBoard in 13–21 s |
+| Display / GPU compositing | ✅ Works | Mesa/Panfrost on Mali-G72, variable clock up to 1053 MHz |
+| OpenGL ES in apps | ◐ Partial | 69 PASS / 5 FAIL / 10 SKIP / 0 CRASHED in 84 GPU Check tests |
+| Metal | ◐ Partial | Boots stable, device visible; Metal tab did not finish, MPS/CoreImage/SpriteKit open |
+| Touch + buttons | ✅ Works | Physical Himax touch confirmed; power wakes and locks |
+| Brightness | ✅ Works | iOS brightness control, panel off and auto-lock seen |
+| Wi-Fi | ✅ Works | WPA2 2.4/5 GHz, IP/DNS/HTTP 200 in tests |
+| Bluetooth | ◐ Partial | HCI init, LE scan and ACL connection; no pairing UI/audio yet |
+| Battery reporting | ◐ Partial | Level shown; charging icon partial, temperature not watched |
+| Audio / vibration / flashlight | ✕ Not tested | Drivers/images ready, not tested on the phone |
+| Cameras / sensors | ✕ Compile only | New drivers, not seen working |
+| Fingerprint | ✕ Missing | No driver |
+| Modem / cellular | ✕ Missing | Last stage; no registration, data, SMS or calls |
+| Sleep with cores off | ✕ Compile only | Consumption not measured |
+| App Store / Apple ID | ✕ Not working | Store does not connect |
+
+### GPU in numbers (System Check, on the phone)
+
+- **OpenGL ES:** ES1/ES2/ES3 contexts, textures, app shaders and on-screen drawing. GPU Check closed at
+  **69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED** in 84 tests (38.7 s). Remaining failures: one Mesa ES1 FBO case
+  and CoreImage/SpriteKit through Metal; skips are extensions Mesa/Panfrost does not expose (PVRTC, DXT, MSAA).
+- **Metal:** in `main`, system stable with `metal=2`, SceneKit Metal passing at 31 updates/s. The Metal tab
+  has not finished a full run: executions fell in MPS, and CoreImage/SpriteKit wait on `MTLFunctionStitching`
+  in the frontend. Measured hot (69–71 °C): control 2.34 ms PASS, arrays 920.49 ms FAIL, toon 42.97 ms FAIL.
+- **Clock and fluidity:** variable GPU clock seen up to **1053 MHz** with no failed jobs; GPU frame time fell
+  from ~32 ms to ~13 ms between 338 and 1053 MHz, but motion stayed at **20–24 fps** because the drawing
+  thread spends **~31 ms of CPU per frame**. The bottleneck is CPU feeding the GPU, not the GPU itself.
+  Detail: [docs/troika/GPU-RESULTADOS.md](docs/troika/GPU-RESULTADOS.md) and
+  [docs/troika/METAL.md](docs/troika/METAL.md) (in Portuguese).
+
+---
+
 ## Getting started
 
 The detailed documentation lives in [docs/troika/](docs/troika/README.md), in Portuguese. Start here:

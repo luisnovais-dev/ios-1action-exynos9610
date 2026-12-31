@@ -164,6 +164,19 @@ abaixo entram **antes** da resposta genérica e antes do envio ao firmware.
   advertising pode não começar enquanto a parte `wifi` (AWDL/`wifip2pd`) não estiver pronta; a bt15 (sharingd verboso)
   deve dizer qual componente está em 0.
 
+- **Experiência única com ativação pelo mantenedor (2026-12-30 15:16, imagem bt17, `bt17full`):** o mantenedor tocou
+  **Everyone for 10 Minutes** na tela; a análise de pixels prova a seleção (checkmark azul em y=278‰ nas capturas
+  07/08/09, estável por 2+ min) e a janela de espera foi **sem nenhum toque meu** — só leitura de log. Depois do
+  toque: `bluetoothd` reiniciou o stack LE (`Stack Will/Did Start`), o traço `HCI air` capturou o `0x2005` (Set
+  Random Address, novo endereço aleatório `87 3a e2 d6 1e 57`), o subsistema de advertising leu a TX power e
+  declarou **2 instâncias legadas** (connectable + non-connectable) — mas **`updateAdvertisement not doing anything`,
+  `AppleMFG:0` e nenhum comando de advertising em todo o log** (`0x2006/0x2008/0x200a/0x2035–0x2039/0xfe29` nunca
+  apareceram); o `sharingd` só escaneou (central, nível 2) e o `wifip2pd` morreu **20×** no `Sandbox check failed
+  ... Sandbox.swift:109`. O **Mac do mantenedor não viu o aparelho** no AirDrop (teste manual dele) — coerente: não
+  há anúncio no ar. Conclusão: com Everyone ativo, o que falta para o advertising é a prontidão do AWDL/`wifip2pd` (e
+  talvez o nome nulo do BT); a **bt18** (limpa o filtro de duplicados do scan, traça `0x0c13`/`0x0c14` e o subevent
+  LE, roots verbosos para `sharingd`/`bluetoothd`/`wifip2pd`) ataca esses dois pontos. Log bruto local
+  `troika/bt/bt17full-20261230-151521/` (privado).
 ## Estudo de viabilidade do AWDL no MX140 (2026-12-30, leitura; nada testado)
 
 - **Firmware:** o `mx140.bin` de fábrica (1.835.952 bytes, lido do `vendor`) contém strings de `mlme_nan_internal.c`,
@@ -269,8 +282,21 @@ Só o modo "Todos" interessa. Nada de conta, certificado ou identidade Apple cop
 ## Prompt para abrir a sessão
 
 ```text
-Tópico: AirDrop, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
-Atualize a main, leia docs/troika/sessoes/README.md e docs/troika/sessoes/airdrop.md e siga-os:
-branch claude/troika-airdrop, commit e push conforme avança, logs anonimizados, documentação em dia.
+Tópico: AirDrop modo "Todos" ponta a ponta, no fork github.com/luisnovais-dev/ios-a50-exynos9610 (iOS 16.5 no Motorola One Action).
+Atualize a main, leia docs/troika/sessoes/README.md, docs/troika/sessoes/airdrop.md (inteiro) e
+docs/troika/REFERENCIAS.md e siga-os: branch claude/troika-airdrop (criar a partir da main), commit e push conforme
+avança, logs anonimizados, documentação em dia (docs-check antes de commitar). Não teste no aparelho sem que eu diga
+que ele está livre. Só o modo "Todos" — nada de conta, certificado ou identidade Apple; todo código reaproveitado
+(ios-hyper/OneiOS/brunostjohn, driver SCSC) creditado em REFERENCIAS.md.
+Onde parou: eu ativei "Everyone for 10 Minutes" na tela (2026-12-30, confirmado por pixel nas capturas) e o
+bluetoothd reiniciou o stack LE, mas ZERO comandos de advertising saíram (0x2006/0x2008/0x200a/0x203x/0xfe29;
+AppleMFG:0) e o Mac não viu o aparelho. Causa raiz conhecida: o wifip2pd morre 20× por boot com "Sandbox check failed
+... [CoreP2P/Sandbox.swift:109]" (o perfil /System/Library/Sandbox/Profiles não está no system image) e é o bloqueio
+único para o AWDL. O stub AirLink/awdl0 (awdl_stub=1, set_vif 94/95/503, GET/SET do awdl0) já está no kernel, não
+validado. Imagem: xnu-troika-wifi-bt18.img (1793aa73…) com traços HCI air, subevent LE, 0x0c13/0x0c14 e roots
+verbosos (bt6).
+Primeiro passo: resolver o perfil de sandbox do wifip2pd (conferir os .dmg do IPSW e/ou interpretar Sandbox.swift:109),
+montar o ramdisk novo (apfs-extract.py + mkapfs.py já usados) e rodar comigo ativando o Everyone de novo; depois
+validar o stub AirLink e o pedido VIRTUAL_IF_CREATE (94/95/503) e o que o sharingd faz em seguida.
 Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```

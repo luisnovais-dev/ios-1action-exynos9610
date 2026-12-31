@@ -124,6 +124,12 @@ imagem `xnu-troika-metal-guard8.img` (SHA-256 `67223b94…`), montada sobre a `m
 sobre o ramdisk da imagem em uso; e a troca do ramdisk e da linha de comando (`metal=N`,
 `loader_return_after=1800`) numa imagem completa já compilada. Para `metal=2`, restaurar o `etc/rc.jobs` original.
 
+**`metal=2` só com o plugin de Vulkan (30/12):** o ramdisk com o plugin simples de `src/HakiosMetal.m` (90 712
+bytes, sem `libmetal2vulkan.dylib` nem `libhakios.vk.dylib`) fez o SpringBoard e o `WallpaperKit.CollectionsPoster`
+caírem em ciclo com `SIGSEGV` em três execuções da imagem completa, só com a interface em uso; com o plugin de
+Vulkan da `METAL=vk` (377 392 bytes, `libmetal2vulkan.dylib`, `libhakios.vk.dylib`) a mesma linha de comando subiu
+sem nenhum crash do SpringBoard. Ver [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#o-plugin-metal-de-vulkan-3012).
+
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 
 - acrescenta o driver, a biblioteca e o `m2v_test`;
