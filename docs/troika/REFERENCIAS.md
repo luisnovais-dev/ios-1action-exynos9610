@@ -57,3 +57,17 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
+
+## Bateria e medidor S2MU106 (2026-12-31)
+
+Leitura somente, nada copiado; agradecemos aos autores. Os fatos de registrador, escala e comportamento usados em
+[BATERIA.md](BATERIA.md#capacidade-ciclos-e-o-contador-capcc) vêm destes arquivos, com a licença conferida em cada
+um.
+
+| Fonte | Arquivo | Licença vista | Fato usado |
+|---|---|---|---|
+| [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610), branch `twelve` | `include/linux/power/s2mu106_fuelgauge.h` | GPL-2.0 ou posterior, cabeçalho Samsung | CAPCC em `0x3E`, MONOUT em `0x0A`, seletor em `0x0C`, RBATCAP em `0x0E`, BATCAP em `0x10` |
+| O mesmo | `drivers/power/supply/s2mu106_fuelgauge.c` | GPL-2.0 ou posterior, cabeçalho Samsung | Leitura do CAPCC com sinal e divisão por dois, uso no aprendizado, `charge_counter` como capacidade restante, seletores MONOUT `0x16`, `0x17`, `0x18` e `0x27` |
+| O mesmo | `drivers/power/supply/s2mu00x_battery.c` | GPL-2.0 ou posterior, cabeçalho Samsung | Propriedades expostas sem `cycle_count` |
+| O mesmo | `arch/arm64/boot/dts/exynos/exynos9610_battery_data.dtsi` e `exynos9609-robusta2_common.dtsi` | GPL-2.0, cabeçalho Samsung | Tabela que decodifica para 3.500 mAh; medidor em I2C `0x3B` no `i2c_0` |
+| Série mainline do S2MU106 no `s2mu005-battery.c` | `drivers/power/supply/s2mu005-battery.c` | GPL-2.0 | Variante S2MU106 só com propriedades instantâneas, sem CAPCC, e a afirmação de ausência do caminho MONOUT noutro aparelho |

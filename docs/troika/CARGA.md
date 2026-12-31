@@ -26,9 +26,19 @@ copiados. **Os valores são os da árvore publicada; falta conferir com o device
 **Só compila ou não testado:** o ícone de carga no iOS (a captura de tela foi feita ainda no logo), puxar e recolocar o
 cabo, carregador de parede.
 
+O despejo somente leitura dos registradores dos dois carregadores sai no início do boot e de novo quando o cabo
+entra ou sai, com os campos de limite de entrada, tensão final, carga rápida e fim de carga decodificados no log,
+e o S2MCS02 é perguntado registrador a registrador, sem parar no primeiro que não responde. É esse despejo
+repetido sob condições nomeadas, cabo de computador e de parede, depois de desligar por completo e depois do
+TWRP, que vai dizer quem define os valores; uma fotografia só, como a de 28/12, não distingue bootloader, padrão
+do chip e o que o último sistema deixou.
+
 ## Temperatura da bateria: nada é garantido
 
-- O kernel **não lê o termistor** da célula. A fonte de energia não publica a temperatura da bateria.
+- O kernel só lê o termistor da célula com `s2mu106_adc=1`, desligado por padrão e **ainda não visto no
+  aparelho** ([BATERIA.md](BATERIA.md#validação-contra-o-twrp-fila-pronta-em-2026-12-31-ainda-não-rodada)).
+  Numa imagem normal a temperatura da bateria continua desconhecida, e nada vigia nem para sobre a leitura
+  quando ela é pedida.
 - A imagem do troika usa `hakios.a50_tmu.c`, que só olha o SoC. O `tmu_batt_stop` é de `hakios.exynos_tmu.c`, que
   não entra neste kernel: **não há parada por bateria quente**.
 - O que o S2MU106 e o S2MCS02 fazem sozinhos com a bateria fora da faixa **não se sabe**. No kernel da Motorola a
@@ -44,7 +54,8 @@ garante que a carga pare.
    o bootloader, o padrão do chip ou o que o último Android deixou, e se os 4200 mV explicam o `full` com 86%.
    Comparar a leitura depois de desligar por completo, depois do Android, no computador e na parede.
 2. **O que o hardware faz sozinho se a bateria esquentar**, com o watchdog sem ser limpo e com o aparelho dormindo.
-3. **Ler o termistor** (ADC do SoC, canal 1, só leitura) e reagir: avisar acima de 45 °C, encerrar aos 60 °C.
+3. **Ler o termistor** (ADC do SoC, canal 1) e conferir contra o TWRP; só depois reagir, avisar acima de 45 °C
+   e encerrar aos 60 °C. A leitura existe atrás de `s2mu106_adc=1`; a reação, não.
 4. **Reduzir ou cortar a carga** escrevendo no carregador, só com o OK do usuário e os limites ditos antes.
 
 ## As peças
@@ -113,14 +124,19 @@ iOS mudou o ícone com o cabo fora não foi capturado (a porta USB some junto).
 
 ## Pendência: temperatura da bateria (adiada)
 
-Decisão do mantenedor em 2026-12-28: **implementar depois**. Até lá, **nenhum software nosso lê nem vigia a
-temperatura da bateria**, acordado ou dormindo, e não se sabe o que o carregador faz sozinho se ela esquentar.
-Não deixar o aparelho carregando no iOS sem alguém por perto.
+Decisão do mantenedor em 2026-12-28: **implementar depois**. Em 2026-12-31 a leitura entrou atrás de
+`s2mu106_adc=1`, desligada por padrão, reaproveitada do commit pendente `ce683ff` da branch antiga
+`claude/carga-s2mu106`, que não é ancestral da `main` e que ligava leitura, aviso e parada em toda imagem; aqui
+só a leitura foi aproveitada, com código no trilho tratado como sensor quebrado. **Nada vigia a temperatura da
+bateria**, acordado ou dormindo, e não se sabe o que o carregador faz sozinho se ela esquentar. Não deixar o
+aparelho carregando no iOS sem alguém por perto.
 
-Quando for feito, nesta ordem:
+Nesta ordem:
 
-1. Ler o termistor (ADC do SoC, canal 1), só leitura, e conferir no aparelho.
-2. Avisar acima de 45 °C e encerrar a execução do iOS aos 60 °C (isso não garante que a carga pare).
+1. Ler o termistor (ADC do SoC, canal 1) no aparelho e conferir contra o `temp` do TWRP, na fila de
+   [BATERIA.md](BATERIA.md#validação-contra-o-twrp-fila-pronta-em-2026-12-31-ainda-não-rodada).
+2. Avisar acima de 45 °C e encerrar a execução do iOS aos 60 °C (isso não garante que a carga pare), só com a
+   leitura conferida e com confirmações sobre amostras novas.
 3. Só com autorização à parte, e com os valores ditos antes, reduzir ou cortar a carga escrevendo no carregador.
 
 Um vigia por software não roda com o aparelho dormindo.
