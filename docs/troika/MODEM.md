@@ -1230,6 +1230,67 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
       toda configuração, e o isolamento de SIM do mantenedor. `NsStartupFullService` continua não lido,
       porque o DBT segue sem nomes sem a imagem MAIN do CP; o dump espaçado desta sessão preserva os quadros
       para quando houver fonte de layout. Portão da fase 1 não fechou: nenhum CS/PS registrado.
+  - **Análise offline pós-sessão (2026-12-31, sem aparelho): DBT preservado, mas cortado pelo dump.**
+    O hex espaçado sobreviveu inteiro nos seis logs (zero redações), mas o dump tinha dois tetos que a
+    análise achou: cada quadro era cortado em 720 bytes e o dump parava em 900 quadros, antes dos polls.
+    Deduplicando os quadros repetidos da captura serial (135 a 174 por log), cada log tem 900 quadros
+    únicos, 461 a 500 deles truncados, e só cerca de 46% dos bytes de payload chegaram ao log. O
+    analisador `core/tools/troika-dbt.py` passou a deduplicar por número de quadro e a reportar bytes
+    despejados, quadros truncados e duplicatas, com teste sobre os seis logs. Sem a imagem MAIN do CP,
+    nenhum registro ganha nome: a correlação de ponteiros candidatos entre os três testes `uicc=0`
+    acampados e os três `uicc=1` prontos sem acampar não isolou candidato a `SimState` nem a
+    `NsStartupFullService`. São 1.844 ponteiros presentes em todos os seis, nenhum com contagem média
+    acima de 10 diferindo mais de três vezes entre os grupos, e os 35 ponteiros só dos `uicc=0` e 4 só
+    dos `uicc=1` aparecem uma a quatro vezes por log, dentro do ruído de valores que caem na faixa do
+    MAIN sem ser ponteiro, como carimbos de tempo do próprio trace. As strings embutidas nos registros
+    são as mesmas nos dois grupos (`USIM_SUCCESS`, `Default_Init` e afins, contagens parecidas).
+    Portanto `SimState` e `NsStartupFullService` continuam não sabidos, e nenhum campo é nomeado como
+    candidato com essa evidência. Correção para a próxima sessão, só compila: o dump DBT sai com o quadro
+    inteiro e teto de 2.000 quadros, e o kernel completo compilou e linkou com ela e com a forma do
+    corpo RFS (`hakios-kernel` de 15.786.096 bytes, SHA-256
+    `d56fb364c95f6eebfedc39051ac977307601e1f3a803ed8922bb4df8fc8f12b9`).
+  - **Hipótese 3, fonte do formato do canal `0x29`: continua sem fonte, e nenhum código de resposta
+    entrou.** A pesquisa desta rodada não achou formato documentado do canal RAW 41 nem do daemon `rfsd`
+    dos Shannon que case com os três pedidos por tamanho e cabeçalho. O que as fontes públicas provam é o
+    formato clássico de 6 bytes já registrado acima, com comandos `0x01` a `0x17` e respostas de
+    leitura e escrita de NV, abertura com ENOENT e fechamento com EBADF, que não casa com os corpos de
+    28, 4 e 16 bytes daqui. A geração do canal 41 segue sendo a dos Pixel com Shannon, com daemon
+    separado do fabricante e formato interno não documentado nas fontes achadas. No próprio repositório,
+    o canal `0x29` é o `umts_rfs0` RAW do device tree do troika e o `libsitril.so` registrado aqui só
+    cobre o canal FMT. Servir resposta agora seria inventar protocolo. No lugar, a instrumentação passou
+    a logar a forma do corpo sem o conteúdo, só compila: tamanho do corpo, quantos bytes imprimíveis,
+    quantos zeros, maior sequência imprimível e quantos valores distintos, além do cabeçalho de 8 bytes
+    já logado. Um pedido de arquivo com caminho no corpo aparece como quase tudo imprimível com uma
+    sequência longa; um pedido de NV binário aparece como pouco imprimível. Nenhum byte do corpo vai
+    para o log, porque ele pode carregar dado de NV.
+  - **A queda do `appState` já está isolada pela evidência existente, e a fila seguinte a confirma nas
+    mesmas condições.** Com a assinatura pulada (`uicc=2`, `modem41`), o `appState` ficou 5 depois do
+    ponto da assinatura e o rádio não acampou. Com ACTIVATE aceito (`uicc=1`), ficou 5 e não acampou.
+    Com DEACTIVATE aceito (`uicc=0`), caiu para 1 e acampou sem registrar. Ou seja, a queda de 5 para 1
+    é efeito da assinatura DEACTIVATE aceita, não do assentamento do rádio desligado, que é igual nos
+    três casos. O que continua sem explicação é o outro lado: por que o estado que acampa é justamente o
+    que perde o SIM pronto, e por que o estado pronto nunca acampa.
+  - **Fila da próxima sessão curta no aparelho (aguardando a trava, sem adquirir nesta rodada):** um
+    teste por vez, `fastboot boot` só pela RAM, nenhuma partição escrita, nunca Android, imagem com a
+    receita já registrada acima e `restart_to=fastboot`, hash SHA-256 antes de cada boot e conferido
+    nos dois lados, captura desde o início, log sanitizado na sequência a partir de `modem69`, trava
+    adquirida só com a fila pronta e liberada logo após o retorno ao fastboot conferido, e no MacBook só
+    a imagem atual da frente e a anterior imediata. **Critério de parar:** na primeira mudança de
+    sintoma, a fila para, o log é guardado e a mesma configuração é repetida uma vez para confirmar. A
+    ordem da fila é esta:
+    1. **Ordem 0, `uicc=2`, com `troika_modem_sdm=2`:** objetivo, repetir o pulo da assinatura com o
+       dump DBT inteiro e a forma do corpo RFS logada. Evidência esperada: `appState` depois do ponto
+       da assinatura, CS/PS/RAT nos polls, os três pedidos RFS com forma do corpo e DBT sem truncamento
+       até os polls.
+    2. **Ordem 0, `uicc=0`, com `troika_modem_sdm=2`:** objetivo, a linha de base nas mesmas condições
+       do item anterior, para a comparação ser só a assinatura. Evidência esperada: causa 0, queda do
+       `appState`, acampamento CS 3/PS 0, forma do corpo dos três pedidos e DBT inteiro.
+    3. **Ordem 0, `uicc=1`, com `troika_modem_sdm=2`:** objetivo, o ACTIVATE nas mesmas condições.
+       Evidência esperada: causa 0, `appState` mantido, sem acampamento, forma do corpo e DBT inteiro.
+    4. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro
+       chip ativo no troika repetindo a linha de base. É o teste que tira rede e HLR da equação: se o
+       outro chip registrar no troika, o bloqueio segue o chip; se não registrar, o bloqueio está no CP
+       ou na nossa sequência, e a hipótese 3 vira a principal.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
