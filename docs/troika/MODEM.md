@@ -1596,8 +1596,46 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   7. **`modem79`, `troika_modem_nooff=1`, `uicc=1`:** sem o ciclo OFF com ACTIVATE, por último porque o
      `modem72` refutou o sem OFF como destrave com o byte que acampa. Evidência esperada: marcadores
      `nooff-*`, `appState` e se o estado pronto passa a acampar sem o OFF inicial.
-  8. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
+  8. **`modem80`, `uicc=0`, `troika_modem_plmn=vivo`, `troika_modem_plmn_rat=4`,
+     `troika_modem_plmn_late=4`, `troika_modem_netlist=4`:** a seleção manual da rede doméstica com RAT 4
+     repetida no poll 4, depois de acampar fora dela, com a leitura da lista de redes no poll 3. Se acampar
+     na Vivo e registrar, o bloqueio era seleção; se acampar na Vivo e seguir CS 3, seleção não é o
+     bloqueio. Desenho e evidência na seção de PLMN abaixo.
+  9. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
      ativo no troika repetindo a linha de base, para tirar rede e HLR da equação.
+- **PLMN, rede doméstica e seleção manual (2026-12-31, análise offline e variantes que só compilam):** fato
+  do mantenedor, sem identificador: o SIM físico é da Vivo, no slot 1, e a linha foi portada da TIM para a
+  Vivo há mais de cinco anos. A portabilidade antiga não muda o IMSI nem a rede doméstica, definida pelo
+  MCC/MNC do chip, aqui `72411`; acampar em TIM `72402` ou Claro `72405` é serviço limitado fora da rede
+  doméstica, onde não há registro como rede própria, e esses acampamentos não são evidência sobre o
+  bloqueio. O slot 1 confirma que o canal principal é o do chip presente e o segundo canal da variante de
+  dois slots é slot sem chip relatado. Visto no aparelho, pelos logs: acampamentos em `72411` com `uicc=0`,
+  CS 3 e PS 0 sem registro, no `modem5`, `modem39`, `modem43`, `modem63` e `modem67`; nenhum em `72410`; com
+  `uicc=1` nenhum teste acampou. Portanto forçar a rede doméstica não basta como explicação: acampar nela
+  já aconteceu várias vezes sem registro e sem causa de rejeição da rede, o que aponta recusa interna do CP
+  antes de qualquer resposta da rede, compatível com o SIM não chegar ao serviço completo. A seleção manual
+  já existe e já foi testada: `troika_modem_plmn` manda `SET_NTW_MODE_MANUAL` `0x0705`, layout provado de
+  `u32` RAT mais PLMN em cinco dígitos ASCII com `#`, com RAT 0 depois do primeiro poll; no `modem15-vivo` e
+  no `modem16-vivo` respondeu causa `0x2`, falha genérica, sem mudar o acampamento. Nas sondas `cp3s`/`cp3t`,
+  seleções com RAT 4 responderam causa 0, mas já acampado na Vivo. `GET_AVAILABLE_NETWORKS` `0x0706` voltou
+  vazia nas sondas, sem payload e com `u32` RAT, e não estava no driver. `GET_UPLMN` `0x0715` responde causa
+  `0x2` com comprimento zero nos diagnósticos; é a lista de preferidos do usuário, não a de proibidos, para
+  a qual não há comando provado e nenhum layout foi inventado. O que não foi testado é a seleção manual da
+  Vivo com RAT 4 mandada acampado fora da rede doméstica. Variantes implementadas atrás de boot-arg, padrão
+  inalterado: `troika_modem_plmn_rat=<n>` escolhe o RAT do `0x0705`, padrão 0;
+  `troika_modem_plmn_late=<poll>` manda a seleção só nesse poll e só acampado fora do alvo, com marcadores
+  `plmn-late-*` e a causa no log, e já no alvo ou sem acampar loga o caso e não manda nada;
+  `troika_modem_netlist=<rat>` pede o `0x0706` com `u32` RAT uma vez no poll 3, logando causa, comprimento
+  e forma da resposta, imprimíveis, maior sequência, zeros e valores distintos, sem decodificar layout não
+  provado. Catálogo regenerado com 671 argumentos. Kernel completo compilado e linkado com as variantes,
+  `hakios-kernel` de 15.787.008 bytes, SHA-256
+  `cab2f451512305edc4c46e4ce0567f84df9f82256f5f1dfae87eee940d4377bc`, marcadores presentes no artefato.
+  Checks: documentos com 59 páginas e 149 links, boot-args com 671 argumentos, drivers com 130 arquivos e
+  o teste do analisador DBT sem falhas. A fila `modem73`–`79` fica como está e o `modem80` entra ao fim,
+  com o critério de parar de sempre. Visto no aparelho nesta rodada: nada. Só compila: as três variantes e
+  o kernel completo. Não sabido: se a seleção com RAT 4 é aceita fora da rede doméstica, o que a lista de
+  redes devolve pelo driver atual, a lista de PLMN proibidos, `SimState`, `NsStartupFullService` e o
+  formato do RFS. Portão da fase 1 segue aberto.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
