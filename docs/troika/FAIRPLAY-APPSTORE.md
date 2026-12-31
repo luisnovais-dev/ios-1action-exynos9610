@@ -1834,9 +1834,8 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   extracao do ramdisk apfs (apfs.py como API; o census --meta do apfs-tool nao bate com o apfs-extract.py)
   -> overlay do dylib novo + etc/anisette-url -> mkapfs.py -> devices/troika/mkimage.sh (no checkout
   principal; make troika_defconfig antes; -s com o loader_return_after original; args originais do
-  cmdline; saida redirecionada para nao expor o cmdline). fairplay-56 (e7bede28) e fairplay-57
-  (e7bede28... a 57 = e7bede28? ver hash no arquivo) geradas assim. Imagens 41.857.024 bytes, iguais
-  em tamanho.
+  cmdline; saida redirecionada para nao expor o cmdline). fairplay-56 (e2e6af55...) e fairplay-57
+  (e7bede28...) geradas assim. Imagens 41.857.024 bytes, iguais em tamanho.
 - **fairplay-56**: primeira tentativa no aparelho com anisette remote: init ec=0 + desafio i/s/B e
   complete ec=0 com M2 (SENHA VERIFICADA) no contexto AppStore; o 2FA enviou o codigo para o Mac; apos
   digitar, falhou com "Encountered an unrecognized authentication failure" (Unknown dialog: null).
@@ -1853,3 +1852,43 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximo**: rede estavel (trocar para o hotspot S23, que era solido) e repetir — o pipeline de
   login esta provado ate a senha; so falta a troca do 2FA atravessar a rede. Se persistir, investigar
   a resposta do securitycode (hook de resposta em SSAuthenticateRequest).
+
+
+### fairplay-61 (2026-12-31 07:20-07:50, off-line): o bloqueio e o gsas.../postdata; hook de captura
+
+- **Tentativa 2 (App Store, 07:20)**: init ec=0 hsc=200 (desafio) -> complete **ec=0 hsc=200,
+  au=[(none)]** (senha aceita; o codigo nao foi pedido — a verificacao da tentativa anterior pareceu
+  valer) -> akd foi direto para gsas.apple.com/grandslam/GsService2/postdata (SEM lookup/v2) ->
+  0,6 s depois SSAuthenticateRequest: Unknown dialog from error: (null) (AMSErrorDomain 0,
+  "Encountered an unrecognized authentication failure") -> "could not sign in".
+- **Os tres fluxos convergem no postdata e nenhum passou dele**:
+  - fp58 (App Store): complete hsc=409 (2FA) -> codigo digitado -> securitycode (no AppStore) ->
+    gsa.../lookup/v2/<conta> -> postdata -> erro rapido (06:41:54);
+  - fp59-1 (Ajustes): complete hsc=409 au=trustedDeviceSecondaryAuth -> verify/trusteddevice ->
+    securitycode -> lookup/v2/<conta> -> postdata -> 20x "Operation timed out" (Wi-Fi BadLink) ->
+    "could not communicate with the server". O codigo foi aceito: o fluxo avancou alem do
+    securitycode e o Mac recebeu notificacao de iCloud.
+  - fp59-2 (App Store): complete hsc=200 au=(none) -> postdata (sem lookup/v2) -> erro rapido.
+- **Por que ficamos cegos**: o log de resposta do SRP vem dos delegates do AIASSession; postdata e
+  securitycode passam por outro caminho (NSURLSession com completion handler, em akd/Preferences) —
+  so o lado do pedido aparecia no log.
+- **Pesquisa off-line**: GsService2/postdata nao existe em codigo aberto (Sourcegraph global com
+  forks e arquivados: 0 ocorrencias) — e interno do akd. Referencia publica do fluxo: SideStore/AltSign
+  (branch develop), ALTAppleAPI+Authentication.swift: complete -> au=trustedDeviceSecondaryAuth ->
+  GET gsa.apple.com/auth/verify/trusteddevice -> POST GsService2/validate com o codigo ->
+  **relogin SRP inteiro** -> tokens t/<app>/token do spd decifrado; SMS: auth/verify/phone/put?mode=sms
+  + auth/verify/phone/securitycode (isideload two_factor.rs: apos o codigo, NeedsLogin = relogin).
+  O aparelho NAO reloga apos o codigo: akd vai direto para lookup/v2 + postdata.
+- **Hook novo (fairplay-61)**: inject_anisette.mm embrulha os completion handlers do NSURLSession
+  (dataTaskWithRequest:completionHandler:, uploadTaskWithRequest:fromData:completionHandler:) e
+  registra dataTaskWithRequest: para os hosts gsa/gsas/idmsa/appleid/setup.icloud.com. Linhas
+  auth-capture reply: METHOD URL req-keys=... HTTP=N set-cookie=[nomes] body=N top=[...]
+  Status={... ec hsc em ed au} error=.... Pass-through (so le), nomes de cookie sem valores e
+  valores truncados em 160 chars. So compila (dylib 355.216 bytes) — nao testado no aparelho.
+- **Hipoteses para o postdata falhar** (a captura decide): (a) a resposta traz um Status/dialog que o
+  StoreServices nao sabe mapear; (b) falta de estado de sessao (cookie ou o lookup/v2 ausente na
+  tentativa 2); (c) identidade dos headers (CI/serial do servidor) nao bate com o que o gsas espera.
+- **Proximo teste de aparelho**: montar fairplay-62 (dylib novo no pipeline reconstruido, base
+  fairplay-57), login pela App Store com rede estavel (hotspot S23) e ler auth-capture no log.
+- Aparelho devolvido ao fastboot (07:24), fila de testes liberada; log fp-20261231-0712 com hash
+  c34bf1d1... (16.302 linhas).

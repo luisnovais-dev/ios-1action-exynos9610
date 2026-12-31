@@ -1632,6 +1632,188 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 	}
 }
 
+/* fairplay-61: capture of the sign-in responses that do NOT pass through AIASSession's delegate
+ * (gsas.apple.com/grandslam/GsService2/postdata, gsa.apple.com/auth/verify/trusteddevice/securitycode):
+ * until now the log could only show that the request went out and that StoreServices mapped the
+ * answer to "Unknown dialog from error: (null)". The completion handlers of NSURLSession are wrapped
+ * for the auth hosts -- pass-through, the request and the response are only read -- and the plain
+ * (delegate) constructor logs the request body, which is all it can see. */
+static const char kAuthCaptureWrappedKey = 0;
+
+static bool
+auth_capture_want(id request)
+{
+	if (![request isKindOfClass:[NSURLRequest class]]) {
+		return false;
+	}
+	NSString *host = [[(NSURLRequest *)request URL] host].lowercaseString;
+	if (host == nil) {
+		return false;
+	}
+	return [host isEqualToString:@"gsa.apple.com"] || [host isEqualToString:@"gsas.apple.com"] ||
+	       [host isEqualToString:@"idmsa.apple.com"] || [host isEqualToString:@"appleid.apple.com"] ||
+	       [host isEqualToString:@"setup.icloud.com"];
+}
+
+static void
+auth_capture_snippet(NSMutableString *line, NSData *data)
+{
+	const unsigned char *bytes = (const unsigned char *)data.bytes;
+	char snippet[300];
+	size_t n = data.length < sizeof(snippet) - 1 ? data.length : sizeof(snippet) - 1;
+	for (size_t i = 0; i < n; i++) {
+		unsigned char c = bytes[i];
+		snippet[i] = (c >= 32 && c < 127) ? (char)c : (c == '\n' || c == '\r' || c == '\t') ? ' ' : '.';
+	}
+	snippet[n] = 0;
+	[line appendFormat:@" [%s]", snippet];
+}
+
+static void
+auth_capture_value(NSMutableString *line, NSString *key, id value)
+{
+	NSString *text = [value isKindOfClass:[NSData class]]
+	                       ? [NSString stringWithFormat:@"<%luB>", (unsigned long)[(NSData *)value length]]
+	                       : [value description];
+	if (text.length > 160) {
+		text = [[text substringToIndex:160] stringByAppendingString:@"..."];
+	}
+	[line appendFormat:@" %s=%s", key.UTF8String, text.UTF8String];
+}
+
+static void
+auth_capture_status(NSMutableString *line, id dict, const char *where)
+{
+	if (![dict isKindOfClass:[NSDictionary class]]) {
+		return;
+	}
+	[line appendFormat:@" %s={%s}", where, keys_or_dash(dict).UTF8String];
+	for (NSString *key in @[@"ec", @"hsc", @"em", @"ed", @"au", @"rsh"]) {
+		id value = dict_get_ci(dict, key);
+		if (value != nil && ![value isKindOfClass:[NSData class]]) {
+			auth_capture_value(line, key, value);
+		}
+	}
+}
+
+static void
+auth_capture_log(id request, id data, id response, id error, id upload_body, const char *phase)
+{
+	@try {
+		NSURLRequest *req = (NSURLRequest *)request;
+		NSMutableString *line = [NSMutableString stringWithFormat:@"auth-capture %s: %s %s", phase,
+		    (req.HTTPMethod ?: @"?").UTF8String, (req.URL.absoluteString ?: @"?").UTF8String];
+		id reqbody = upload_body != nil ? upload_body : req.HTTPBody;
+		if ([reqbody isKindOfClass:[NSData class]] && [(NSData *)reqbody length] > 0) {
+			id plist = [NSPropertyListSerialization propertyListWithData:reqbody options:0 format:NULL error:NULL];
+			if ([plist isKindOfClass:[NSDictionary class]]) {
+				[line appendFormat:@" req-keys=%s", keys_or_dash(plist).UTF8String];
+			} else {
+				[line appendFormat:@" req=%luB", (unsigned long)[(NSData *)reqbody length]];
+				auth_capture_snippet(line, reqbody);
+			}
+		}
+		if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+			NSHTTPURLResponse *http = response;
+			[line appendFormat:@" HTTP=%ld", (long)http.statusCode];
+			id cookie = http.allHeaderFields[@"Set-Cookie"];
+			if ([cookie isKindOfClass:[NSString class]]) {
+				/* names only: the values are session material */
+				NSMutableString *names = [NSMutableString string];
+				for (NSString *piece in [(NSString *)cookie componentsSeparatedByString:@","]) {
+					NSRange eq = [piece rangeOfString:@"="];
+					if (eq.location == NSNotFound) {
+						continue;
+					}
+					NSString *name = [[piece substringToIndex:eq.location]
+					    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+					if (name.length > 0) {
+						[names appendFormat:@"%@ ", name];
+					}
+				}
+				[line appendFormat:@" set-cookie=[%s]", names.UTF8String];
+			}
+		}
+		if (error != nil) {
+			auth_capture_value(line, @"error", error);
+		}
+		if ([data isKindOfClass:[NSData class]] && [(NSData *)data length] > 0) {
+			NSData *d = data;
+			[line appendFormat:@" body=%lu", (unsigned long)d.length];
+			id plist = [NSPropertyListSerialization propertyListWithData:d options:0 format:NULL error:NULL];
+			if (![plist isKindOfClass:[NSDictionary class]]) {
+				plist = [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL];
+			}
+			if ([plist isKindOfClass:[NSDictionary class]]) {
+				[line appendFormat:@" top=%s", keys_or_dash(plist).UTF8String];
+				id resp = dict_get_ci(plist, @"Response");
+				auth_capture_status(line, dict_get_ci(plist, @"Status"), "Status");
+				if ([resp isKindOfClass:[NSDictionary class]]) {
+					auth_capture_status(line, dict_get_ci(resp, @"Status"), "Response.Status");
+				}
+				for (NSString *key in @[@"dialog", @"user-intervention", @"customerMessage", @"errorMessage",
+				                         @"title", @"message"]) {
+					id value = dict_get_ci(plist, key);
+					if (value != nil) {
+						auth_capture_value(line, key, value);
+					}
+				}
+			} else {
+				auth_capture_snippet(line, d);
+			}
+		}
+		say("%s", line.UTF8String);
+	} @catch (NSException *exception) {
+		say("auth-capture: inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+}
+
+static id (*original_data_task_wrapped)(id, SEL, id, id);
+static id (*original_upload_task_wrapped)(id, SEL, id, id, id);
+static id (*original_data_task_plain)(id, SEL, id);
+
+static id
+our_data_task_wrapped(id self, SEL cmd, id request, id handler)
+{
+	if (handler != nil && auth_capture_want(request)) {
+		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		void (^original)(id, id, id) = (void (^)(id, id, id))handler;
+		id captured = request;
+		handler = [^(id data, id response, id error) {
+			auth_capture_log(captured, data, response, error, nil, "reply");
+			original(data, response, error);
+		} copy];
+	}
+	return ((id (*)(id, SEL, id, id))original_data_task_wrapped)(self, cmd, request, handler);
+}
+
+static id
+our_upload_task_wrapped(id self, SEL cmd, id request, id body, id handler)
+{
+	if (handler != nil && auth_capture_want(request)) {
+		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		void (^original)(id, id, id) = (void (^)(id, id, id))handler;
+		id captured = request;
+		handler = [^(id data, id response, id error) {
+			auth_capture_log(captured, data, response, error, body, "reply");
+			original(data, response, error);
+		} copy];
+	}
+	return ((id (*)(id, SEL, id, id, id))original_upload_task_wrapped)(self, cmd, request, body, handler);
+}
+
+static id
+our_data_task_plain(id self, SEL cmd, id request)
+{
+	if (auth_capture_want(request) &&
+	    objc_getAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey) == nil) {
+		auth_capture_log(request, nil, nil, nil, nil, "sent");
+	}
+	return ((id (*)(id, SEL, id))original_data_task_plain)(self, cmd, request);
+}
+
 #define HAKIOS_AK_HEADER_ADDER(name)                                                           \
 	static void (*original_##name)(id, SEL);                                               \
 	static void our_##name(id self, SEL cmd)                                               \
@@ -1878,6 +2060,21 @@ hakios_anisette_init(void)
 	    "AIASSession", "URLSession:task:didCompleteWithError:", (IMP)our_aias_did_complete);
 	if (original_aias_did_complete != NULL) {
 		say("[AIASSession URLSession:task:didCompleteWithError:] replaced (SRP response diagnostics)");
+	}
+	original_data_task_wrapped = (id (*)(id, SEL, id, id))swizzle(
+	    "NSURLSession", "dataTaskWithRequest:completionHandler:", (IMP)our_data_task_wrapped);
+	if (original_data_task_wrapped != NULL) {
+		say("[NSURLSession dataTaskWithRequest:completionHandler:] replaced (auth response capture)");
+	}
+	original_upload_task_wrapped = (id (*)(id, SEL, id, id, id))swizzle(
+	    "NSURLSession", "uploadTaskWithRequest:fromData:completionHandler:", (IMP)our_upload_task_wrapped);
+	if (original_upload_task_wrapped != NULL) {
+		say("[NSURLSession uploadTaskWithRequest:fromData:completionHandler:] replaced (auth response capture)");
+	}
+	original_data_task_plain = (id (*)(id, SEL, id))swizzle("NSURLSession", "dataTaskWithRequest:",
+	                                                        (IMP)our_data_task_plain);
+	if (original_data_task_plain != NULL) {
+		say("[NSURLSession dataTaskWithRequest:] replaced (auth request capture)");
 	}
 #define HAKIOS_INSTALL_ADDER(name)                                                         \
 	original_##name = (void (*)(id, SEL))swizzle("NSMutableURLRequest", #name, (IMP)our_##name); \
