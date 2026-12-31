@@ -57,6 +57,14 @@ load-bearing, in both copies of the frontend:
   (hazardTrackingMode, isSparse, tail, compressionType, allocatedSize
   zero named, shared handle refused by name, debug markers, a stable
   gpuResourceID) cannot die on an unrecognised selector;
+- render/compute pipelines carry an identity logged at creation, first
+  encoder use and destruction unused, with the descriptor summary and the
+  real function names (foreign functions included), so SceneKit's made
+  pipeline and nil encoder draw separate into made-and-used,
+  made-but-discarded or a variant asked by another path; the pipeline
+  surface the metal.api census named missing (mesh/object widths,
+  imageblock, function tables and additional binary functions refused by
+  name) is answered honestly;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=;
 - the clean_checklogs boot job removes only the two System Check tab logs
@@ -203,6 +211,18 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: makeAliasable and neighbouring resource surface present")
+        for needle in ["pipelineID", "render pipeline object id=%llu made",
+                       "first used in encoder", "discarded unused",
+                       "descriptorSummary", "meshThreadExecutionWidth",
+                       "objectThreadExecutionWidth", "imageblockSampleLength",
+                       "threadgroupSizeMatchesTileSize",
+                       "newVisibleFunctionTable refused:",
+                       "newIntersectionFunctionTable refused:",
+                       "AdditionalBinaryFunctions refused:",
+                       "staticThreadgroupMemoryLength"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: pipeline identity and missing pipeline surface present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

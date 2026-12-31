@@ -947,3 +947,42 @@ alvo `arm64-apple-ios16.0`, aprovou nas duas cópias com 329 avisos cada, quatro
 SHA-256 `9378c384a946c36c1540d3ed7264129f58bc5992778e7be097155526810148c9` e
 `d61710df4f61a44c16e61e84eec9a50614a00d1d20b91d80568efd9b3ddadb88` e tamanhos 917.376 e 913.056
 bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.
+
+### Fatia 3 da rodada: pipeline do SceneKit ligável ao objeto entregue
+
+A evidência da sessão é relida antes de codar, porque ela separa mais do que o resumo. No
+`metal.scenekit`, um pipeline de render foi feito para o SceneKit, com amostras 1, cor 81 e
+profundidade 252, e dez milissegundos depois o snapshot voltou branco. No `scenekit.default`,
+o campo descartado nomeado foi `maxTessellationFactor=16`, um `nil` foi entregue ao encoder com
+chamadores todos do SceneKit e um pipeline válido foi usado em seguida, com a recuperação
+registrada em 477 ms, sem linha de pipeline feito naquela janela do log filtrado e sem o
+snapshot desenhado. As hipóteses de nunca pediu e de recusa nossa seguem desligadas para o
+pedido feito; restam pipeline feito mas descartado, variante herdada pedida por outro caminho
+e o pipeline válido da recuperação ser outro pipeline, de fundo, e não o da caixa. O censo
+anterior não separava essas três porque as linhas eram anônimas e o nome das funções do
+SceneKit saía só como a classe estrangeira delas.
+
+Esta fatia liga o objeto feito ao que o SceneKit espera a partir do censo, sem chute de família
+nem capacidade inventada. Cada pipeline de render e de compute passa a carregar uma identidade
+única no processo, e três momentos geram linha com o mesmo id, na captura serial e no journal,
+com teto por processo: a criação, com label, nomes reais das funções, amostras, formatos e
+chamador; o primeiro uso no encoder, com o mesmo resumo e o chamador; e a destruição sem uso,
+com o resumo, que é a linha que nomeia o descarte. O censo passa a dizer o nome real também de
+função estrangeira, porque a função do SceneKit se nomeia e só a classe dela escondia qual
+shader o pipeline feito carregava. O pipeline de render passa a guardar o label do descriptor,
+como o de compute já guardava. A superfície de pipeline que o censo `metal.api` nomeou faltante
+fica respondida honestamente ou recusada pelo nome nas duas classes: larguras de mesh e object
+zero porque esses estágios não são oferecidos, `imageblock` zero, `threadgroupSizeMatchesTileSize`
+e `supportIndirectCommandBuffers` não oferecidos, `staticThreadgroupMemoryLength` zero, e
+tabelas de função visível e de interseção, handles de função e pipelines com binary functions
+adicionais recusados pelo nome com o chamador, porque function pointers, ray tracing e dynamic
+libraries não são oferecidos neste caminho. Se o SceneKit descartava o objeto por conferir
+essa superfície antes de guardá-lo, ele agora recebe resposta; se descarta por outro motivo, a
+linha de destruição sem uso com o id e o resumo nomeia o objeto exato e a janela, e a variante
+herdada continua recusada pelo nome como na Fatia 3 anterior. Nenhuma família nova é afirmada e
+o SceneKit desenhando continua por provar no aparelho. O teste de conformidade foi estendido
+para exigir a identidade e a superfície nas duas cópias e aprovou neste computador. A
+compilação da Fatia 2 no desktop aprovou nas duas cópias com 315 avisos cada, com SHA-256
+`41a25f39bb5d4ee3e20320445ca4c98f112c30391be97c53b42bf708b289d48e` e
+`b400148d50c1ed63e7d0be7fa10294b40cdbcfceaa1fa1be2be3e50088204471` e tamanhos 918.888 e 914.576
+bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.

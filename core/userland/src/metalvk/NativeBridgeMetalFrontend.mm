@@ -968,23 +968,129 @@ static std::string quartzCoreCallers();
  return (id<MTLFunction>)function;
 }
 @end
+// Pipeline identity, for the SceneKit question glmetal10 left open: a render pipeline was made
+// for SceneKit and, in the same window, nil was handed to the encoder with SceneKit callers,
+// and the snapshot stayed white. Creation, first use in an encoder and destruction without use
+// each log the same id, so the next session separates made-and-used, made-but-discarded and a
+// variant asked by another path, instead of lining up anonymous lines by time alone.
+static std::atomic<uint64_t> gPipelineIDs;
+static uint64_t nbNextPipelineID() {return gPipelineIDs.fetch_add(1)+1;}
+static void nbLogPipelineObject(NSString *line) {
+ static std::atomic<unsigned> lines;
+ if(lines.fetch_add(1)<256)nbCensusLog(line);
+}
 @interface NBComputePipeline : NBObject <MTLComputePipelineState>
 @property(nonatomic) NmbComputePipeline *handle;
+@property(nonatomic) uint64_t pipelineID;
+@property(nonatomic) BOOL usedInEncoder;
 @end
 @implementation NBComputePipeline
-- (void)dealloc {nmb_compute_pipeline_release(_handle);}
+- (void)dealloc {
+ if(_pipelineID && !_usedInEncoder)nbLogPipelineObject([NSString stringWithFormat:
+     @"native-metal: compute pipeline object id=%llu discarded unused label=%@",
+     (unsigned long long)_pipelineID,self.label?:@"-"]);
+ nmb_compute_pipeline_release(_handle);
+}
 - (NSUInteger)maxTotalThreadsPerThreadgroup {return nmb_compute_pipeline_max_threads(_handle);}
 - (NSUInteger)threadExecutionWidth {return nmb_compute_pipeline_execution_width(_handle);}
+// The MTLComputePipelineState surface the metal.api census named missing, answered honestly or
+// refused by name: no imageblock, no static threadgroup memory reported, no indirect command
+// buffers, and no function tables or additional binary functions on this path.
+- (NSUInteger)imageblockMemoryLengthForDimensions:(MTLSize)dimensions {(void)dimensions;return 0;}
+- (NSUInteger)staticThreadgroupMemoryLength {return 0;}
+- (BOOL)supportIndirectCommandBuffers {return NO;}
+- (id)functionHandleWithFunction:(id<MTLFunction>)function {
+ (void)function;
+ if(nbCensusOnce(@"compute function handle"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: compute functionHandleWithFunction refused: function pointers are not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id)newIntersectionFunctionTableWithDescriptor:(id)descriptor {
+ (void)descriptor;
+ if(nbCensusOnce(@"compute intersection table"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: compute newIntersectionFunctionTable refused: ray tracing is not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id)newVisibleFunctionTableWithDescriptor:(id)descriptor {
+ (void)descriptor;
+ if(nbCensusOnce(@"compute visible table"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: compute newVisibleFunctionTable refused: function pointers are not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id)newComputePipelineStateWithAdditionalBinaryFunctions:(NSArray *)functions error:(NSError **)error {
+ (void)functions;
+ if(nbCensusOnce(@"compute additional binary"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: newComputePipelineStateWithAdditionalBinaryFunctions refused: dynamic libraries are not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ if(error)*error=[NSError errorWithDomain:@"HakiosMetal" code:1
+     userInfo:@{NSLocalizedDescriptionKey:@"additional binary functions are not offered on this GPU"}];
+ return nil;
+}
 @end
 @interface NBRenderPipeline : NBObject <MTLRenderPipelineState>
 @property(nonatomic) NmbRenderPipeline *handle;
+@property(nonatomic) uint64_t pipelineID;
+@property(nonatomic) BOOL usedInEncoder;
+@property(nonatomic,copy) NSString *descriptorSummary;
 @end
 @implementation NBRenderPipeline
-- (void)dealloc {nmb_render_pipeline_release(_handle);}
+- (void)dealloc {
+ if(_pipelineID && !_usedInEncoder)nbLogPipelineObject([NSString stringWithFormat:
+     @"native-metal: render pipeline object id=%llu discarded unused %@",
+     (unsigned long long)_pipelineID,_descriptorSummary?:@"label=-"]);
+ nmb_render_pipeline_release(_handle);
+}
 // The threadgroup size a tile dispatch of this pipeline could use: the device's limit (no tile shaders are offered).
 - (NSUInteger)maxTotalThreadsPerThreadgroup {
  uint64_t s[3]={};if(!nmb_device_max_threads_per_threadgroup(gDevice,s))return 0;
  return s[0];
+}
+// The MTLRenderPipelineState surface the metal.api census named missing, answered honestly or
+// refused by name: no mesh or object stage, no imageblock, no tile-size match, no indirect
+// command buffers, and no function tables or additional binary functions on this path. A
+// framework that checks for these before keeping the pipeline (the SceneKit discard
+// hypothesis) now gets an answer instead of an absent selector to drop the object over.
+- (NSUInteger)imageblockMemoryLengthForDimensions:(MTLSize)dimensions {(void)dimensions;return 0;}
+- (NSUInteger)imageblockSampleLength {return 0;}
+- (MTLSize)maxTotalThreadgroupsPerMeshGrid {return MTLSizeMake(0,0,0);}
+- (NSUInteger)maxTotalThreadsPerMeshThreadgroup {return 0;}
+- (NSUInteger)maxTotalThreadsPerObjectThreadgroup {return 0;}
+- (NSUInteger)meshThreadExecutionWidth {return 0;}
+- (NSUInteger)objectThreadExecutionWidth {return 0;}
+- (BOOL)supportIndirectCommandBuffers {return NO;}
+- (BOOL)threadgroupSizeMatchesTileSize {return NO;}
+- (id)functionHandleWithFunction:(id<MTLFunction>)function stage:(MTLRenderStages)stage {
+ (void)function;(void)stage;
+ if(nbCensusOnce(@"render function handle"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: render functionHandleWithFunction refused: function pointers are not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id)newIntersectionFunctionTableWithDescriptor:(id)descriptor stage:(MTLRenderStages)stage {
+ (void)descriptor;(void)stage;
+ if(nbCensusOnce(@"render intersection table"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: render newIntersectionFunctionTable refused: ray tracing is not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id)newVisibleFunctionTableWithDescriptor:(id)descriptor stage:(MTLRenderStages)stage {
+ (void)descriptor;(void)stage;
+ if(nbCensusOnce(@"render visible table"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: render newVisibleFunctionTable refused: function pointers are not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id)newRenderPipelineStateWithAdditionalBinaryFunctions:(NSArray *)functions error:(NSError **)error {
+ (void)functions;
+ if(nbCensusOnce(@"render additional binary"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: newRenderPipelineStateWithAdditionalBinaryFunctions refused: dynamic libraries are not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ if(error)*error=[NSError errorWithDomain:@"HakiosMetal" code:1
+     userInfo:@{NSLocalizedDescriptionKey:@"additional binary functions are not offered on this GPU"}];
+ return nil;
 }
 @end
 @interface NBSampler : NBObject <MTLSamplerState>
@@ -1255,7 +1361,12 @@ static void logForeignPipelineCallers() {
   nbCensusLog([NSString stringWithFormat:@"native-metal: render pipeline valid after %llu nil, t=%llu ms caller %@",
       (unsigned long long)gNilPipelines.load(),
       (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),nbFirstForeignCaller()]);
- [self check:nmb_render_set_pipeline(self.handle,[(NBRenderPipeline *)state handle]) what:"setRenderPipelineState"];
+ NBRenderPipeline *pipeline=(NBRenderPipeline *)state;
+ if(!pipeline.usedInEncoder){pipeline.usedInEncoder=YES;
+  nbLogPipelineObject([NSString stringWithFormat:
+      @"native-metal: render pipeline object id=%llu first used in encoder %@ caller %@",
+      (unsigned long long)pipeline.pipelineID,pipeline.descriptorSummary?:@"label=-",nbFirstForeignCaller()]);}
+ [self check:nmb_render_set_pipeline(self.handle,[pipeline handle]) what:"setRenderPipelineState"];
 }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {[self buffer:b offset:o index:i stage:1];}
 - (void)setFragmentBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {[self buffer:b offset:o index:i stage:2];}
@@ -1986,6 +2097,12 @@ struct NBCost {
 // its caller, whichever way it ends.
 static NSString *nbFunctionName(id function) {
  if([function isKindOfClass:[NBFunction class]])return [(NBFunction *)function name]?:@"?";
+ // A foreign function (SceneKit's _MTLFunctionInternal on glmetal10) still names itself: the
+ // census said only its class, which hid which shader the made pipeline carried.
+ if(function && [function respondsToSelector:@selector(name)]) {
+  NSString *name=[function name];
+  if(name.length)return name;
+ }
  return function?NSStringFromClass([function class]):@"nil";
 }
 static void censusRenderPipeline(MTLRenderPipelineDescriptor *d,bool ok,NSString *refused) {
@@ -2584,7 +2701,10 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbComputePipeline *handle=nmb_compute_pipeline_new_with_options(gDevice,[pipelineFunction handle],&creation);gTimePipeline.add(pipelineBegan);
  censusComputePipeline(nil,function,handle!=nullptr,handle?nil:lastError());
  if(!handle)return failWith<id<MTLComputePipelineState>>(error,@"compute pipeline",nil);
- NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;gPipelines++;if(error)*error=nil;return (id<MTLComputePipelineState>)state;
+ NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;state.pipelineID=nbNextPipelineID();gPipelines++;
+ nbLogPipelineObject([NSString stringWithFormat:@"native-metal: compute pipeline object id=%llu made label=- f=%@ caller %@",
+     (unsigned long long)state.pipelineID,nbFunctionName(function),nbFirstForeignCaller()]);
+ if(error)*error=nil;return (id<MTLComputePipelineState>)state;
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)d options:(MTLPipelineOption)options
                                                        reflection:(MTLAutoreleasedComputePipelineReflection *)reflection error:(NSError **)error {
@@ -2598,7 +2718,9 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbComputePipeline *handle=nmb_compute_pipeline_new_with_descriptor(gDevice,&p,&creation);gTimePipeline.add(pipelineBegan);
  censusComputePipeline(d.label,d.computeFunction,handle!=nullptr,handle?nil:lastError());
  if(!handle)return failWith<id<MTLComputePipelineState>>(error,@"compute pipeline",nil);
- NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;state.label=d.label;gPipelines++;
+ NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
+ nbLogPipelineObject([NSString stringWithFormat:@"native-metal: compute pipeline object id=%llu made label=%@ f=%@ caller %@",
+     (unsigned long long)state.pipelineID,d.label?:@"-",nbFunctionName(d.computeFunction),nbFirstForeignCaller()]);
  if(error)*error=nil;return (id<MTLComputePipelineState>)state;
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error {
@@ -2620,7 +2742,14 @@ static NSString *stitchNodeList(NSArray *nodes) {
   NBLOG(@"native-metal: render pipeline refused: %@ (v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu)",lastError(),NSStringFromClass([(id)d.vertexFunction class]),NSStringFromClass([(id)d.fragmentFunction class]),(unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,(unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat);
   return failWith<id<MTLRenderPipelineState>>(error,@"render pipeline",nil);
  }
- NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;gPipelines++;if(error)*error=nil;return (id<MTLRenderPipelineState>)state;
+ NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
+ state.descriptorSummary=[NSString stringWithFormat:@"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu",
+     d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
+     (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
+     (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat];
+ nbLogPipelineObject([NSString stringWithFormat:@"native-metal: render pipeline object id=%llu made %@ caller %@",
+     (unsigned long long)state.pipelineID,state.descriptorSummary,nbFirstForeignCaller()]);
+ if(error)*error=nil;return (id<MTLRenderPipelineState>)state;
 }
 // The asynchronous forms make the pipeline on the caller's thread and call the handler before returning, as the library's
 // newFunctionWithName:constantValues:completionHandler: does (RenderBox's pipeline loader, Core Image's bilateral solver).
