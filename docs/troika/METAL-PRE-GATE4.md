@@ -249,13 +249,113 @@ classificados, e cada um precisa de suporte, emulação ou recusa nomeada justif
 nativo, com o PVRTC dependendo ainda de saber se há suporte de hardware ou se a emulação por
 descompressão é o caminho.
 
-## Fatia 2: stitching
+## Fatia 2 (off-line): stitching composto onde é provável, trava nomeada onde não é
 
-Não iniciada nesta fatia. Ela compõe o grafo de verdade, em vez de recusá-lo, e depende do grafo
-real observado na sessão com o `libraryData` respondido e o log completo desta fatia, porque sem
-grafo observado o stitcher seria desenho sobre hipótese. O desenho de referência é o do
-[METAL-GATE3.md](METAL-GATE3.md), com a dobra do grafo no frontend AIR, e esta seção registra o
-que for provado no computador, o que só compila e o que só a sessão prova, quando a fatia fechar.
+A Fatia 2 é só off-line, no caminho atual, sem aparelho, sem a bridge nativa do Gate 4, sem PR
+e sem merge. Ela implementa o `newLibraryWithStitchedDescriptor:error:` de verdade nas duas
+cópias do frontend para todo grafo cuja composição é provável no backend atual, e recusa o
+resto pelo motivo exato, com o grafo inteiro logado como na Fatia 1. Ela não declara o
+stitching do CoreImage pronto, porque o grafo real continua não observado e a forma que os
+documentos hipotetizam para ele trava num ponto nomeado abaixo, com evidência de código.
+
+### Como o stitching compõe
+
+A decisão mora num cabeçalho único e compartilhado, `core/tools/metal/bridge/NBStitchGraph.h`,
+escrito para esta fatia, sem código copiado e sem material da Apple ou do fabricante, e as
+duas cópias do frontend o incluem pelo mesmo caminho de include da bridge. O frontend traduz
+o descriptor para dados simples, funções com nome e com ou sem bytes carregados, grafos com
+nós, argumentos, dependências de controle, atributos, `options` e binary archives, e o
+cabeçalho devolve o plano de composição ou a recusa exata. O log completo do grafo da Fatia 1
+continua saindo antes da decisão, na captura serial e no journal, e a linha de abertura passa
+a dizer `native-metal: stitched library asked`, seguida de
+`native-metal: stitched library composed` com cada nome composto e a função de origem, ou de
+`native-metal: stitched library refused` com o motivo exato; a recusa genérica anterior saiu.
+
+Um grafo compõe quando a função composta é provadamente a única função que ele chama: um nó
+de função de saída, cujos argumentos são as entradas do grafo `0, 1, 2, ...` em ordem, sem
+dependências de controle e sem atributos, chamando uma função que o descriptor carrega e que
+carrega os bytes reais de que foi feita. Um descriptor sem grafos compõe como a biblioteca das
+suas funções sob os próprios nomes, e vários grafos, vindos de várias bibliotecas de origem,
+compõem numa biblioteca só. A biblioteca costurada não tem handle próprio na bridge, porque a
+bridge só faz biblioteca de um blob de bytes; ela guarda os nomes compostos na ordem do
+descriptor e a função de origem de cada um, e cada função pedida a ela, simples, especializada
+com constantes ou com constantes zero, é feita de novo a partir dos bytes que a função de
+origem carrega, o metallib da biblioteca dela ou o AIR dela, numa biblioteca nova da bridge
+que a função composta passa a possuir, sob o nome do grafo. O `functionNames` responde os
+nomes compostos, e pedir um nome que a biblioteca costurada não tem é recusado pelo nome. É
+função executável no backend atual, metal2vulkan sobre PanVk pela bridge existente, porque é
+a função de origem feita pelo mesmo caminho que já a fazia, e não um objeto fingido.
+
+Fora desse subconjunto, nada é composto por aproximação. Um nó de função aninhado, entradas
+permutadas, repetidas, faltantes ou não usadas, dependências de controle, atributos do grafo,
+`options` do descriptor, binary archives, um nó desconhecido, uma função que o descriptor não
+carrega, uma função de origem sem bytes e nomes duplicados são recusados um a um, com o grafo
+e o nó nomeados na linha de recusa e no erro devolvido ao chamador.
+
+### Onde a composição completa trava, com evidência de código
+
+A trava é a ABI de stitching das funções visíveis, e ela está provada no código deste
+repositório, não presumida. A bridge atual, em `core/tools/metal/bridge/NativeMetalObjects.h`,
+só faz biblioteca de um blob de bytes de metallib ou de AIR e função de um nome dentro dessa
+biblioteca; não há entrada para biblioteca costurada nem para grafo. A implementação dela, em
+`NativeMetalObjects.rs`, confirma o mesmo limite, porque a biblioteca nasce de
+`Library::from_air` ou de `new_library_with_data` sobre a fatia AIR64 de um metallib, e o
+metal2vulkan linka uma função já costurada, mas não compõe o grafo. Compor um nó aninhado
+exige chamar uma função visível de dentro de outra pela ABI que os metadados dela descrevem,
+o `air.stitching_info` com `load_argument`, `copy_from_buffer`, `store_return_value` e
+`destroy` e o tamanho e o alinhamento de cada argumento, como o `core/docs/air.md` registra
+para os kernels costuráveis do CoreImage; nem a bridge nem o runtime implementam essa ABI, e
+o invólucro de teste do frontend AIR é convenção inventada para medir os corpos, não essa ABI.
+A dobra do grafo em NIR desenhada no [METAL-GATE3.md](METAL-GATE3.md) é peça da bridge nativa
+do Gate 4, que esta fatia não implementa, e sintetizar bitcode AIR na bridge continua a
+alternativa frágil descartada no desenho. Portanto, se o grafo real do CoreImage for a forma
+hipotetizada nos documentos, um `ciKernelMain` com escrita envolvendo leitura aninhada, ele
+será recusado nomeando o nó aninhado exato, e isso é mecanismo pronto com trava nomeada, não
+stitching pronto. Se o grafo real, ou o do SpriteKit, for da forma de um nó só com entradas em
+ordem, ele já compõe nesta fatia e a sessão só precisa provar a aceitação e os pixels.
+
+O que a sessão precisa capturar é o bloco inteiro do pedido, pelos dois caminhos da Fatia 1:
+na captura serial, as linhas `native-metal: libraryData`, `native-metal: bitcodeData` e
+`native-metal: stitch`, com a linha `stitched library asked` abrindo e a linha
+`stitched library composed` ou `stitched library refused` fechando, e no journal
+`pipelines.log`, as mesmas linhas com os prefixos `CENSUS t=` e `STITCH t=`. Do bloco importam
+as funções do descriptor com nome, tipo e bytes carregados, cada grafo com nome, nós,
+argumentos e dependências de controle, os atributos, as `options` e os binary archives, e
+também o que acontece depois: se a biblioteca composta é aceita, se a função do grafo é
+pedida e feita, se o pipeline nasce e se os pixels do CoreImage e do SpriteKit conferem
+contra o caminho GL. Com o grafo capturado em mãos, o passo seguinte depende da forma dele:
+forma de um nó só já está composta e o trabalho passa a ser prova de pixels e de ritmo; forma
+aninhada pede a ABI de stitching implementada onde o desenho a pôs, na dobra do grafo do
+frontend AIR da bridge nativa, usando os nomes, tipos e bytes capturados para localizar os
+módulos e o `air.stitching_info` de cada função, e nenhuma dessas duas conclusões pode ser
+tirada antes da captura.
+
+### Testes sintéticos e compilação provada no computador
+
+Os testes são sintéticos e rotulados assim, em `core/tools/metal/stitch-graph-test.cpp`, sobre
+a decisão compartilhada, sem inventar grafo real. Eles provam, no computador, que funções sem
+grafos compõem sob os próprios nomes, que um grafo de um nó com entradas em ordem compõe sob
+o nome do grafo, que vários grafos sobre funções de várias bibliotecas compõem numa biblioteca
+só, incluindo grafo sem argumentos, e que cada forma fora do subconjunto é recusada pelo nome:
+o nó aninhado da forma hipotetizada do `ciKernelMain`, entradas permutadas e repetidas,
+entrada não usada, dependências de controle, atributos, `options`, binary archives, nó
+desconhecido, função ausente do descriptor, função sem bytes, nome duplicado e descriptor
+vazio. O que o teste sintético prova é a decisão de composição sobre essas formas; ele não
+prova qual é o grafo real do CoreImage ou do SpriteKit, não prova aceitação pelo chamador e
+não prova pixels. O `core/tools/metal/frontend-conformance-check.py` foi estendido para exigir
+a composição e a recusa exata nas duas cópias, sem a recusa genérica, e para compilar e rodar
+os grafos sintéticos; ele aprovou neste computador e no desktop.
+
+A compilação foi provada no desktop, pelo SSH já autorizado, no clone da branch
+`investigacao/metal-nativo` já com esta fatia, com o theos, clang 11.1.0, SDK iPhoneOS 16.5 e
+alvo `arm64-apple-ios16.0`, ligando contra a `libmetal2vulkan.dylib` das peças do Gate 1, em
+pasta nova e sem gerar imagem final. As duas cópias compilaram como bundle Mach-O arm64, cada
+uma com 336 avisos, o mesmo número da Fatia 1, e nenhum erro. Os binários compilados ficam no
+desktop, fora do git, com SHA-256 `40e85884ef33c991c922014846da89181bec0b42e9d152d3530f9fd4c7baaf04` e `7a0f184653e54c33b5d744e5b7610db92ee306530c9e5332cbba08307a4e336f` e tamanhos
+`894.400` e `890.376` bytes, respectivamente para a cópia `metal-wip` e para a cópia `core`.
+Isto prova que compila; não prova nada no aparelho. O commit desta fatia é `f858754`, com a
+decisão compartilhada, o teste sintético, a conformidade estendida e as duas cópias do
+frontend, empurrado em `investigacao/metal-nativo`, sem PR.
 
 ## Fatia 3: MPS isolado e na aba
 
@@ -288,12 +388,18 @@ sessão provou, separado do que só compilava.
   de criação, com recusa nomeada quando não há bytes, o log do grafo cobre descriptor, archives,
   funções, grafos, atributos, nós, argumentos e dependências com linha de fim, e o teste de
   conformidade estendido aprova as duas cópias neste computador e no desktop. A classificação
-  acima cobre todos os FAIL, CRASHED e SKIP da base, com as bloqueantes nomeadas.
+  acima cobre todos os FAIL, CRASHED e SKIP da base, com as bloqueantes nomeadas. O stitching
+  compõe, pela decisão compartilhada e testada com grafos sintéticos rotulados assim, todo
+  grafo de um nó só com entradas em ordem e todo descriptor sem grafos, refazendo a função dos
+  bytes da origem sob o nome do grafo, e recusa cada forma fora disso pelo motivo exato, com a
+  trava da forma aninhada nomeada na ABI de stitching que a bridge não implementa.
 - **Só compila:** as duas cópias do frontend compilam no desktop com o SDK 16.5, com os hashes e
-  tamanhos registrados acima; nenhuma imagem final foi gerada nesta fatia e nada disso rodou no
-  aparelho.
+  tamanhos registrados nas seções das Fatias 1 e 2; nenhuma imagem final foi gerada nestas
+  fatias e nada disso rodou no aparelho.
 - **Não sabido:** se o chamador do `libraryData` aceita `NSData`, qual é o grafo real de
-  stitching do CoreImage e do SpriteKit, qual é a query anterior ao crash do MPS, qual é a causa
+  stitching do CoreImage e do SpriteKit e se ele é da forma que já compõe ou da forma aninhada
+  que trava na ABI nomeada, se a biblioteca composta é aceita pelo chamador com pixels, qual é a
+  query anterior ao crash do MPS, qual é a causa
   do pipeline `nil` do SceneKit, qual é a causa do defeito sRGB/MSAA e do `metal.ui.text`
   intermitente, se os quatro marcadores antigos passam nesta imagem e qualquer número do caminho
   nativo. Tudo isso é prova da sessão única, quando o mantenedor liberar o aparelho.
