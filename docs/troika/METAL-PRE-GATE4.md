@@ -1606,3 +1606,19 @@ O resumo do pipeline ganhou writeMask, blending, rasterização e topologia, e a
 estado de depth-stencil passou a ser censurada com função de comparação e escrita, para o
 draw branco do SceneKit fechar entre cull/winding, depth e descriptor na próxima sessão.
 Conformidade verde nas duas cópias.
+
+Imagem `glmetal14` pronta no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada3-20261230/xnu-troika-glmetal14.img`,
+53.159.936 bytes, SHA-256
+`8bfcc563d4251c49f0b3b3e2a0776d14edf3410db26ae21e19d875fbc1bed624`, com
+`restart_to=fastboot` confirmado dentro dela. O ramdisk `glmetal-root14.apfs` tem
+24.190.976 bytes e SHA-256
+`70bbf45907c8ac336f3bd7e68a6dee490ad698facbe2db3e2538bf904c5c104a`, diferindo da árvore da
+`glmetal13` em exatamente um dos 505 arquivos, o plug-in, com reextração idêntica do plug-in
+e da biblioteca do `MPSMatrix`. O plug-in da cópia `metal-wip` tem 964.784 bytes e SHA-256
+`1e002c1003ec136cb83bbc4a98f673f7ad408bff7e2bb231b50340f969f3b174`; o da cópia `core` tem
+960.480 bytes e SHA-256
+`2635867ba33bdc858994fa655836528ef29ed0c5f2214fc4864c0c9e1eda5b8d`. Fila da sessão: aba GPU
+primeiro para CoreImage e SpriteKit passarem do `bitCodeFileSize` e o grafo aparecer, aba
+Metal com progressão de aberturas, e retorno ao fastboot com slot conferido e trava liberada
+assim que a fila terminar ou travar, sem segurar o aparelho para análise.
