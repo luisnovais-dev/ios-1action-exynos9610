@@ -176,7 +176,7 @@ sentido, LED aceso, e todo o caminho de som e microfone.
 Causa provável dos IDs em `0xff`, por leitura e com confiança alta: o LDO42 estava desligado, porque nada
 neste kernel o ligava e os drivers do fabricante ligam as alimentações antes de soltar o reset
 ([PERIFERICOS.md](PERIFERICOS.md)). Remontar pelo roteiro acima, com o kernel desta branch:
-`xnu-troika-perif-audio3.img` com `restart_to=fastboot usb_gadget=5 troika_snd=3` e
+`xnu-troika-perif-audio3b.img` com `restart_to=fastboot usb_gadget=5 troika_snd=3 troika_pm=2` e
 `xnu-troika-perif-audio4.img` com `restart_to=fastboot usb_gadget=5 troika_snd=4 troika_pm_write=1`,
 registrando o SHA-256 de cada uma ao montar. Um teste por vez, slot `b` conferido antes, log serial desde
 antes do `fastboot boot`, volta por `return` ou pelo teto de 120 s.
@@ -188,13 +188,14 @@ Cada uma tem 27.963.392 bytes. Aguardam a vez na fila do aparelho; nada foi boot
 
 | Imagem | SHA-256 |
 |---|---|
-| `xnu-troika-perif-audio3.img` | `fab23e224b9912ab2edd69dafc09a3ab7b2cf2ea09a79b2140e64f2ea696fea9` |
+| `xnu-troika-perif-audio3.img` | `fab23e224b9912ab2edd69dafc09a3ab7b2cf2ea09a79b2140e64f2ea696fea9` (**não usar**: sem `troika_pm=2`, o ACPM fica passivo e a leitura falha com `ENXIO`; ver o resultado do reteste abaixo) |
+| `xnu-troika-perif-audio3b.img` | `5601dbcbc40c0aab6a2877b6ac28e3507c4c824274254caf8d440b12b900780b` |
 | `xnu-troika-perif-audio4.img` | `8faec96af0055f0962f40b23382f669e75589e0f076d8f8ff222531d48866c6e` |
 
 ### Áudio nível 3: estado do trilho, só leitura
 
 - Objetivo: saber se o LDO42 está ligado e em que tensão, sem escrever nada e sem soltar reset.
-- Ação: `fastboot boot xnu-troika-perif-audio3.img`.
+- Ação: `fastboot boot xnu-troika-perif-audio3b.img`.
 - Sucesso: `troika_snd: LDO42 reads ..: on` ou `NOT on`, com o campo de tensão e os milivolts. Qualquer um
   dos dois é resultado válido: ligado a 1,8 V refuta a causa provável e manda rever SPI/reset; desligado
   ou em outra tensão a confirma o bastante para o nível 4.
@@ -228,8 +229,22 @@ slot `b` e trava liberada com a ausência lida de volta. Log anonimizado em
   ACPM passivo; no troika o ACPM fica passivo sem `troika_pm` de nível 2 ou mais e sem
   `troika_pm_write=1` (`troika_places`), e a imagem do nível 3 não levava nenhum dos dois. A imagem do
   nível 4 leva `troika_pm_write=1`, mas rodá-la sem o nível 3 lido contrariaria este roteiro.
-- Correção seguinte, ainda só desenhada: remontar o nível 3 com `troika_pm=2` (ou abrir a leitura no
-  código) e repetir; só depois de lido o estado do trilho é que o nível 4 roda.
+- Correção preparada em 2026-12-31, sem tocar no aparelho: imagem nova
+  `xnu-troika-perif-audio3b.img` com `restart_to=fastboot usb_gadget=5 troika_snd=3 troika_pm=2`,
+  boot-args conferidos nos impressos do `mkimage.sh`, retorno em 120 s, 27.963.392 bytes, SHA-256
+  `5601dbcbc40c0aab6a2877b6ac28e3507c4c824274254caf8d440b12b900780b`, copiada para a máquina do
+  aparelho com hash idêntico dos dois lados. A `audio3` antiga fica marcada como não usar na tabela
+  acima. Fila repetida: `audio3b` primeiro, só leitura do trilho; só depois de lido, a `audio4` já
+  pronta.
+- O `troika_pm=2` é só leitura, provado por leitura do código: em `hakios.troika_pm.c`,
+  `hakios_troika_pm_start` no nível 2 só chama `pmic_reads`, que lê o registrador 0 dos blocos do PMIC
+  e os registradores de saída dos três bucks por `hakios_acpm_pmic_read` (pedido com a palavra de
+  operação 0, que o bloqueio `hakios_troika_pm_check` deixa passar como leitura), e a tabela DVFS é
+  lida da SRAM do APM; nenhum registrador do PMIC é escrito, só a fila e a caixa de correio do APM
+  recebem o pedido. É esse nível que tira o ACPM do passivo (`troika_places` em
+  `hakios.exynos_acpm.c`: `acpm_passive = level < 2 && allow != 1`). A `audio4` já leva
+  `troika_pm_write=1`, que também tira o ACPM do passivo pela mesma linha, então a leitura interna
+  dela não precisa de `troika_pm=2` junto e a imagem segue a mesma.
 
 Visto no aparelho: a recusa `ENXIO` e o nível 1 repetido. Só compila: o nível 4. Não sabido: o estado
 real do LDO42, que segue sem leitura, e se os chips respondem com o trilho ligado.
