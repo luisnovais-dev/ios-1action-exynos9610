@@ -2117,3 +2117,47 @@ abertura fresca depois de colhidos os demais resultados, MPS, SceneKit e
 slot `b` conferido e liberação imediata da trava ao terminar ou travar, sem
 segurar o aparelho para análise. Critério pré-Gate 4 segue aberto e o Gate 4
 continua fechado.
+
+## Sessão `glmetal19` (2026-12-31, tarde, aparelho pela trava)
+
+Sessão curta na fila orquestrada do mantenedor, Metal primeiro, sem teste que
+dependa de interação dele, com a trava atômica adquirida às 16:17:54 -03
+gravando frente, hora e imagem, e liberada às 16:27 -03 logo após o retorno
+ao fastboot com slot `b` conferido, sem segurar o aparelho para análise. Só
+`fastboot boot` pela RAM, nenhuma partição escrita e nunca Android. A rota
+foi VM ao desktop pelo proxy Tailscale e desktop ao MacBook pelo Tailscale
+com a mesma chave, sem IP de rede local. A imagem foi copiada ao MacBook em
+arquivo novo com 53.164.032 bytes e SHA-256
+`e5887965699fb1d72f6cf15d42fb3838ebad882cc5040d91fdb0eb9b769f73d3`
+idênticos dos dois lados, `restart_to=fastboot` confirmado na linha de
+boot-args da cópia e disco com 4,3 GiB livres; só a `glmetal16` superada foi
+removida do MacBook, mantidas a `glmetal18` e a `glmetal19`. O aparelho
+estava ligado no iOS de uma sessão anterior e foi devolvido ao fastboot pela
+console USB antes do boot. Log filtrado em
+`logs/2026-12-31-pregate4-glmetal19-usb.log`, SHA-256
+`619966285d36a2467b039cb2aebeb5ea1f1cd3ae6dc293c3959e18fed8a89bc1`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`, e a aba GPU partindo de zero marcadores. A aba GPU
+rodou primeiro, mas não fechou `done` nesta sessão: 49 PASS e 7 SKIP até
+parar no `coreimage.software`, sem FAIL até ali. O `libraryData` emulado foi
+entregue para `_ci_early_out`, com `bitCodeOffset` 44.044 e
+`bitCodeFileSize` 6.704 respondidos, mas nenhuma chamada de slot da vtable
+apareceu no log, nenhum grafo de stitching apareceu e o aplicativo ficou
+travado nesse teste por mais de cinco minutos, contra o FAIL preto rápido do
+mesmo teste na `glmetal18`, onde os slots 21 e 22 foram chamados vinte vezes
+cada. A aba Metal não iniciou, porque o aplicativo seguia travado, portanto
+MPS, SceneKit, `metal.perf` e respring não têm número novo nesta sessão. A
+sessão foi encerrada pelo `return` da console USB, com retorno ao fastboot,
+slot `b` conferido e trava liberada para a próxima da fila.
+
+Não sabido: se o travamento está na leitura posicionada do slot 21, no
+retorno dela, ou no log do chamador externo acrescentado nesta iteração, que
+é a outra mudança do stub além da semântica dos slots 21 e 22; o log não
+separa as três hipóteses porque a linha de chamada do slot só é escrita
+depois da cópia. A próxima iteração off-line, com o aparelho livre para o
+restante da fila, é logar a chamada do slot antes de qualquer cópia e sem
+caminhar a pilha no stub, para uma sessão curta nomear onde trava, mantendo
+a semântica provada dos argumentos. Critério pré-Gate 4 segue não fechado,
+porque CoreImage e SpriteKit não funcionaram e a aba Metal não rodou; Gate 4
+continua fechado.
