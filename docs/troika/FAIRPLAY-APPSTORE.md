@@ -2231,3 +2231,16 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximo teste**: bootar fairplay-71 e repetir o login pelos Ajustes — o status-message dira o
   motivo exato do erro de aplicacao (se nao for so a anisette); se o v1 passar, os delegates chegam
   e o Ajustes segue.
+### fairplay-77 (2026-12-31 20:37): v1 reescrito chega ao servidor; erro de credencial (status=1)
+
+- **fairplay-71 (33da229a...), tentativa Ajustes (20:37)**: `mme: v1 request now carries
+  anisette+identity headers` -> `signin/v2/login rewritten` -> `loginDelegates` **HTTP=200**
+  body=348 **status=1 status-message="Your Apple ID or password was entered incorrectly"**.
+  O corpo v1 foi parseado (formato certo), o servidor rejeitou a credencial.
+- **Hipotese**: o v2 nao trazia `X-Apple-I-Client-Time`/`TimeZone`/`Locale`; sem essa ancora o
+  `X-Apple-I-MD` (OTP) e rejeitado como credencial invalida. O host v1 que passou levava os tres.
+  Tambem logamos a ESTRUTURA do Authorization (tamanho do email e do segredo, nunca o valor) para
+  conferir se o segredo e o PET token (140 chars esperado).
+- **fairplay-72 (07c6c999c3f3177a...)**: clock headers agora tambem no request v1 reescrito +
+  log da estrutura do Authorization.
+  Proximo: bootar a 72, repetir login em Ajustes e ler o `mme:` / `status-message`.

@@ -1140,6 +1140,9 @@ mme_v1_rewrite(id request)
 				email = [pair substringToIndex:colon.location];
 				pet = [pair substringFromIndex:colon.location + 1];
 			}
+			/* structure only: never the credential itself */
+			say("mme: v2/login Authorization structure: email %lu chars, secret %lu chars",
+			    (unsigned long)(email.length), (unsigned long)(pet.length));
 		}
 		if (email == nil || pet == nil) {
 			say("mme: v2/login rewrite skipped (no Basic email:PET in Authorization)");
@@ -1179,6 +1182,15 @@ mme_v1_rewrite(id request)
 			set_request_header(rewritten, @(kSerialNumber), @"X-Apple-I-SRL-NO");
 			set_request_header(rewritten, login_user_agent(), @"User-Agent");
 			set_request_header(rewritten, @"com.apple.Preferences", @"X-Apple-Client-App-Name");
+			/* the v2 body only had Device-Configuration-Mode; v1 needs the clock headers that
+			 * anchor the OTP of X-Apple-I-MD (the host request carried them) */
+			NSDateFormatter *clock = [NSDateFormatter new];
+			clock.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";
+			clock.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+			clock.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+			set_request_header(rewritten, [clock stringFromDate:[NSDate date]], @"X-Apple-I-Client-Time");
+			set_request_header(rewritten, @"UTC", @"X-Apple-I-TimeZone");
+			set_request_header(rewritten, @"en_US", @"X-Apple-Locale");
 			say("mme: v1 request now carries anisette+identity headers (MD %lu chars, machine ...%s)",
 			    (unsigned long)md.length, [login_device_id() substringFromIndex:MAX(0, login_device_id().length - 4)].UTF8String);
 		} @catch (NSException *exception) {
