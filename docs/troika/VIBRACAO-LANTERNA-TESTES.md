@@ -171,7 +171,7 @@ fastboot slot `b` entre eles, trava liberada ao fim com a ausência lida de volt
 Visto no aparelho: os marcos de log acima. Só compila: o nível 3 no iOS, que não rodou. Não sabido: toque
 sentido, LED aceso, e todo o caminho de som e microfone.
 
-## Próxima sessão do áudio: o trilho LDO42 (preparada em 2026-12-31, só compila)
+## Próxima sessão do áudio: o trilho LDO42 (preparada em 2026-12-31; nível 3 rodou e falhou na leitura)
 
 Causa provável dos IDs em `0xff`, por leitura e com confiança alta: o LDO42 estava desligado, porque nada
 neste kernel o ligava e os drivers do fabricante ligam as alimentações antes de soltar o reset
@@ -213,3 +213,23 @@ recusa a tocar nele, e a decisão volta ao mantenedor.
 - Falha: IDs ainda em `0xff` com o trilho lido ligado a 1,8 V (a causa passa a ser SPI, pinmux ou reset;
   registrar o log inteiro e parar), escrita recusada pelo bloqueio (`troika_pm: refused`, conferir os dois
   boot-args) ou leitura de volta diferente do escrito. Nada toca em nenhum caso.
+
+
+## Resultado do reteste de 2026-12-31 (nível 3)
+
+Sessão sem o mantenedor, só `fastboot boot` pela RAM, slot `b` conferido antes, retorno ao fastboot
+slot `b` e trava liberada com a ausência lida de volta. Log anonimizado em
+`logs/2026-12-31-perif-audio3.log`; o bruto fica fora do git. O hash da imagem conferiu antes do boot.
+
+- **Áudio nível 3, falhou:** `troika_snd: LDO42's register could not be read (6)`, com o nível 1
+  repetido no mesmo log (`gpg1 CON 10000 DAT 31; gpg3 CON 10011 DAT 13`) e o ACPM dizendo o canal do
+  PMIC utilizável. Pelo roteiro, o áudio parou aqui e o nível 4 não rodou.
+- Causa do erro, provada por leitura: o 6 é `ENXIO` de `hakios_acpm_request`, que recusa pedidos com o
+  ACPM passivo; no troika o ACPM fica passivo sem `troika_pm` de nível 2 ou mais e sem
+  `troika_pm_write=1` (`troika_places`), e a imagem do nível 3 não levava nenhum dos dois. A imagem do
+  nível 4 leva `troika_pm_write=1`, mas rodá-la sem o nível 3 lido contrariaria este roteiro.
+- Correção seguinte, ainda só desenhada: remontar o nível 3 com `troika_pm=2` (ou abrir a leitura no
+  código) e repetir; só depois de lido o estado do trilho é que o nível 4 roda.
+
+Visto no aparelho: a recusa `ENXIO` e o nível 1 repetido. Só compila: o nível 4. Não sabido: o estado
+real do LDO42, que segue sem leitura, e se os chips respondem com o trilho ligado.

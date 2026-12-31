@@ -52,8 +52,12 @@ amplificador. O caminho é ABOX → UAIF0 → CS47L35 (AIF1) → mistura no code
    PMIC), e a sonda só soltava o reset. O `regulator-always-on` do device tree é instrução para o Linux,
    não prova do estado deixado pelo boot. Alternativas abertas, menos prováveis por atingirem os dois
    barramentos SPI ao mesmo tempo: pinmux/clock dos dois SPI e os resets; chip morto não se conclui.
-   Correção só compilada: `troika_snd=3` lê e diz o registrador do LDO42 (S2MPU09 `0x63`, `[7:6]` ligado,
-   `[5:0]` tensão a 0,7 V + 25 mV por passo) sem escrever nada; `troika_snd=4`, só com `troika_pm_write=1`
+   Correção preparada: `troika_snd=3` lê e diz o registrador do LDO42 (S2MPU09 `0x63`, `[7:6]` ligado,
+   `[5:0]` tensão a 0,7 V + 25 mV por passo) sem escrever nada, mas a primeira imagem dele falhou no
+   aparelho em 2026-12-31 com `could not be read (6)`: sem `troika_pm` de nível 2 ou mais e sem
+   `troika_pm_write=1` o ACPM fica passivo e recusa o pedido com `ENXIO`, então o estado do trilho segue
+   não sabido e o nível 4 não rodou, como manda o roteiro. Remontar o nível 3 com `troika_pm=2` é o
+   passo seguinte. `troika_snd=4`, só com `troika_pm_write=1`
    também, põe 1,8 V e liga se estiver desligado, com leitura de volta de cada escrita, espera 15 ms,
    repete a sonda de nível 2 e devolve o trilho ao estado encontrado. Trilho ligado em outra tensão não é
    tocado. O bloqueio do `troika_pm` só abre esse registrador, nessa faixa de tensão, com os dois
