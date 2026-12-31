@@ -17,7 +17,22 @@ main(void)
 	assert(b.voltage_uv == 4000000 && b.current_ua == -500000);
 	assert(b.percent_hundredths == 5000 && b.temperature_hundredths == 2500);
 	assert(b.external == 0 && b.status == 2);
-	assert(b.design_uah == 0 && b.full_uah == 0 && b.cycles == 0);
+	assert(b.design_uah == 0 && b.full_uah == 0 && b.charge_uah == 0 && b.cycles == 0);
+	/* health: RBATCAP shifted by two is the learnt full, BATCAP as it stands is the design;
+	   3500 mAh is the troika table's number and the TWRP's charge_full of 2026-12-31 */
+	r.has_health = 1, r.rbatcap = 3500 << 2, r.batcap = 3500;
+	assert(s2mu106_convert(&r, &b) == 0);
+	assert(b.full_uah == 3500000 && b.design_uah == 3500000 && b.charge_uah == 1750000);
+	r.rbatcap = 2800 << 2;                  /* a worn battery: 80% of the design */
+	assert(s2mu106_convert(&r, &b) == 0);
+	assert(b.full_uah == 2800000 && b.charge_uah == 1400000);
+	r.rbatcap = 0xFFFF, r.batcap = 0xFFFF;  /* a bus reading all ones publishes nothing */
+	assert(s2mu106_convert(&r, &b) == 0);
+	assert(b.full_uah == 0 && b.design_uah == 0 && b.charge_uah == 0);
+	r.rbatcap = 1000 << 2, r.batcap = 3500; /* far below any learning Motorola accepts */
+	assert(s2mu106_convert(&r, &b) == 0 && b.full_uah == 0);
+	r.has_health = 0, r.rbatcap = 3500 << 2, r.batcap = 3500;
+	assert(s2mu106_convert(&r, &b) == 0 && b.full_uah == 0 && b.design_uah == 0);
 
 	r.current = (uint16_t)-4096;            /* 1 A going in */
 	assert(s2mu106_convert(&r, &b) == 0);

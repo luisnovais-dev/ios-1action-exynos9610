@@ -27,6 +27,11 @@
  *   3  the bus set up: master, ack, the clock divided (s2mu106_scale=, default 3)
  *   4  ask the chip once
  *   5  report every 5 s (the default)
+ *
+ * Boot-args:
+ *   s2mu106_health=1  read RBATCAP (0x0E) and BATCAP (0x10) and publish the learnt full and designed
+ *                     capacities for the health page; default 0, not seen on the phone yet, and a pair
+ *                     that cannot be this battery publishes nothing (hakios.s2mu106_conv.h)
  */
 #include <kern/clock.h>
 #include <kern/locks.h>
@@ -109,6 +114,8 @@ say(const char *format, ...)
 #define FG_SOC                  0x08
 #define FG_MONOUT               0x0A
 #define FG_MONOUT_SEL           0x0C
+#define FG_RBATCAP              0x0E    /* learnt full capacity, mAh = raw >> 2 (s2mu106_health=1) */
+#define FG_BATCAP               0x10    /* designed capacity, mAh as it stands */
 #define FG_STATE_1E             0x1E    /* 0x03, and 0x1F 0, when the gauge has not been reset (diagnostic only) */
 #define FG_STATE_1F             0x1F
 #define SEL_TEMPERATURE         0x18
@@ -119,7 +126,7 @@ static lck_mtx_t *bus_lock;
 /* held over a change of `i2c` and the transfers on it: the battery thread and the flashlight (below) */
 static lck_mtx_t *chain_lock;
 static volatile bool i2c1_ready, leaving;
-static uint32_t scale = 3, temperature_asked, cable_asked = 1;
+static uint32_t scale = 3, temperature_asked, cable_asked = 1, health_asked;
 static struct {
 	uint64_t transfers, errors;
 	uint32_t last_error;
@@ -428,6 +435,8 @@ battery_read(struct hakios_battery_state *b, struct s2mu106_raw *r)
 		return false;
 	}
 	temperature_read(r);
+	/* extra, like the cable's type: failing to read them loses the health, not the reading */
+	r->has_health = health_asked && gauge_word(FG_RBATCAP, &r->rbatcap) && gauge_word(FG_BATCAP, &r->batcap);
 	return s2mu106_convert(r, b) == 0;
 }
 
@@ -550,6 +559,11 @@ say_state(const char *when, const struct hakios_battery_state *b, const struct s
 		say("s2mu106: %s: the chip at %s%d.%02d C (raw %#x)\n", when, t < 0 ? "-" : "",
 		    (t < 0 ? -t : t) / 100, (t < 0 ? -t : t) % 100, r->temperature);
 	}
+	if (r->has_health) {
+		say("s2mu106: %s: health raw RBATCAP %#x BATCAP %#x: learnt full %d mAh, designed %d mAh, "
+		    "published %d of %d mAh\n", when, r->rbatcap, r->batcap, r->rbatcap >> 2, r->batcap,
+		    b->full_uah / 1000, b->design_uah / 1000);
+	}
 }
 
 static void
@@ -664,6 +678,7 @@ hakios_s2mu106_init(void)
 	PE_parse_boot_argn("s2mu106_scale", &scale, sizeof(scale));
 	PE_parse_boot_argn("s2mu106_temp", &temperature_asked, sizeof(temperature_asked));
 	PE_parse_boot_argn("s2mu106_cable", &cable_asked, sizeof(cable_asked));
+	PE_parse_boot_argn("s2mu106_health", &health_asked, sizeof(health_asked));
 	if (steps == 0 || scale > 15) {
 		return;
 	}

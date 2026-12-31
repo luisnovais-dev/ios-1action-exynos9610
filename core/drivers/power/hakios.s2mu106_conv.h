@@ -7,6 +7,16 @@
  *   0x06 RCUR    two's complement, mA = r * 1000 / 4096; negative while the battery takes charge
  *   0x08 RSOC    two's complement, percent = r * 100 / 16384
  *   0x0A MONOUT  what 0x0C selects; with 0x18 there, the chip's own temperature, two's complement, degrees = r / 256
+ *   0x0E RBATCAP the learnt full capacity, shifted: mAh = r >> 2
+ *   0x10 BATCAP  the capacity as designed, in mAh as it stands
+ * The last two are Motorola's own reading (s2mu106_get_batcap_ocv() and s2mu106_get_soh() in
+ * drivers/power/supply/s2mu106_fuelgauge.c of vizPilot/kernel_motorola_exynos9610, branch twelve,
+ * GPL-2.0 or later; read, not copied): state of health is RBATCAP's mAh over BATCAP, capped at 100,
+ * and the remaining charge is the level times the full capacity. Motorola also corrects the full
+ * capacity by a temperature compensation of the level before publishing it, which this driver does
+ * not have, so what is published here is the register's own number, uncorrected. The learning that
+ * rewrites RBATCAP is never run here, and cycles stay unknown: reading them writes the MONOUT
+ * selector (0x0C), which also carries the learning's enable bit (docs/troika/BATERIA.md).
  */
 #ifndef HAKIOS_S2MU106_CONV_H
 #define HAKIOS_S2MU106_CONV_H
@@ -101,6 +111,8 @@ s2mu106_cable(const struct s2mu106_cable_raw *c, struct hakios_battery_state *b)
 struct s2mu106_raw {
 	uint16_t vbat, current, soc, temperature;
 	int has_temperature;            /* temperature was read with MONOUT on the sensor */
+	uint16_t rbatcap, batcap;       /* 0x0E and 0x10: learnt full and designed capacity */
+	int has_health;                 /* both were read (s2mu106_health=1; not seen on the phone yet) */
 };
 
 /* 0, or -1 when the numbers cannot be a phone's battery (a bus that reads all ones or all zeros) */
@@ -121,6 +133,22 @@ s2mu106_convert(const struct s2mu106_raw *r, struct hakios_battery_state *b)
 	b->current_ua = (int32_t)(-(int64_t)(int16_t)r->current * 1000000 / 4096);
 	b->temperature_hundredths = r->has_temperature ?
 	    (int32_t)((int64_t)(int16_t)r->temperature * 100 / 256) : S2MU106_TEMP_UNKNOWN;
+	if (r->has_health) {
+		int64_t full_mah = r->rbatcap >> 2, design_mah = r->batcap;
+
+		/*
+		 * Only a pair that can be this phone's battery is published: a designed capacity in a
+		 * phone's range and a learnt full within what Motorola's learning accepts of it. The
+		 * raw pair goes to the log either way, so a session can tell a wrong scale from a
+		 * worn battery instead of the health page quietly showing a made-up number.
+		 */
+		if (design_mah >= 1000 && design_mah <= 6000 &&
+		    full_mah * 10 >= design_mah * 5 && full_mah * 10 <= design_mah * 11) {
+			b->full_uah = (int32_t)(full_mah * 1000);
+			b->design_uah = (int32_t)(design_mah * 1000);
+			b->charge_uah = (int32_t)(full_mah * 1000 * b->percent_hundredths / 10000);
+		}
+	}
 	b->present = 1;
 	/* the cable detector is another part of the chip, not read: only a charging current shows a cable */
 	b->external = b->current_ua > S2MU106_CHARGING_UA;

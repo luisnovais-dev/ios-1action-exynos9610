@@ -392,6 +392,7 @@ RT5665	arg	rt5665	User space	k	hakios.rt5665.c
 RTC_PMIC	arg	rtc_pmic	User space	k	hakios.s2mps18_rtc.c	read the clock at start-up (the kernel's first ask for the time of day), log it, use it when valid
 S2MU106	arg	s2mu106	User space	k	hakios.s2mu106.c	
 S2MU106_CABLE	arg	s2mu106_cable	User space	k	hakios.s2mu106.c	
+S2MU106_HEALTH	arg	s2mu106_health	User space	k	hakios.s2mu106.c	
 S2MU106_SCALE	arg	s2mu106_scale	User space	k	hakios.s2mu106.c	
 S2MU106_STEPS	arg	s2mu106_steps	User space	k	hakios.s2mu106.c	
 S2MU106_TEMP	arg	s2mu106_temp	User space	k	hakios.s2mu106.c	
