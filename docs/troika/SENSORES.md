@@ -1,8 +1,11 @@
 # Sensores (acelerômetro, giroscópio, bússola, proximidade, luz)
 
-**Estado (2026-12-28): driver escrito, nada foi testado no aparelho.** O que está abaixo como ligação vem do device
-tree do aparelho, do log do Android do próprio aparelho e do kernel GPL da Motorola
-([vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610)).
+**Estado (2026-12-31): driver escrito e compilado, conversões provadas na bancada, nada foi testado no aparelho.**
+O que está abaixo como ligação vem do device tree do aparelho, do log do Android do próprio aparelho e do kernel
+GPL da Motorola ([vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610)),
+lido só como fonte de fatos, sem cópia. A fila da primeira sessão no aparelho está em
+[SENSORES-TESTES.md](SENSORES-TESTES.md) e o desenho da impressão digital, com o limite de não haver Touch ID sem
+SEP, em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md).
 
 ## Como estão ligados
 
@@ -16,6 +19,10 @@ conversa por mailbox. O log do hub, visto no Android deste aparelho, nomeia os c
 | MEMSIC MMC5603NJ | bússola | 0x39 = 0x10 | 0x30 |
 | AMS TMD3702 | proximidade e luz | 0x92 = 0x10 | 0x39 |
 | ROHM BH1726 | luz | 0x92 = 0x72 (visto no log do hub) | 0x29, 0x39 |
+
+Não há barômetro: nenhum chip de pressão é nomeado pelo log do hub, então o barômetro que o System Check espera
+fica sem dados neste aparelho, registrado como ausente e não inventado. O lado do iOS não cria serviço de pressão e
+descarta amostra desse tipo se alguma chegar (`inject.c`, caso `HAKIOS_SENSOR_PRESSURE`).
 
 Não há nó desses chips no device tree do Android: os barramentos são do hub. O que há é que as USI 3 e 4 do bloco
 CMGP (`hsi2c@11D60000` a `11D90000`) estão desligadas para o Android, enquanto as USI 0 a 2 têm uso. **Inferência, a
@@ -44,6 +51,22 @@ Outros: `tsens_accel=` e `tsens_mag=` (orientação do chip, três letras com si
 
 Riscos: o acesso a um barramento protegido pelo firmware pode travar o kernel (o aparelho volta ao Android ao
 reiniciar). As escritas são só em registradores voláteis do SoC e dos chips; nada é gravado.
+
+## Provado na bancada, sem aparelho
+
+As conversões moram em `core/drivers/input/hakios.troika_sensors.h`, em C simples, e
+`core/tools/troika-sensors-test.sh` as confere nesta máquina sob os sanitizers: 570 conferências, nenhuma falha em
+2026-12-31. O que isso fecha:
+
+- A escala 8 da amostra do acelerômetro é a faixa em g, não um multiplicador: `sys/hakios.sensors.h` diz que 32768
+  contagens são a escala em g e o `inject.c` multiplica por escala/32768, então 1 g do LSM6DSM a ±8 g (0,244 mg por
+  contagem, 4098 contagens) lê 1,0005 g no iOS.
+- O fator do giroscópio, 1148, é exato: 70 mdps por contagem a 2000 dps são 70/1000 × 16400 das contagens de
+  1/16400 de grau por segundo do lado do iOS, sem transbordar int32 no fundo de escala.
+- O fator da bússola, 6510/1000, está a menos de um décimo por cento do exato 100/1024/0,015 em toda a faixa, e
+  campo zero lê zero.
+- A proximidade tem histerese de um quarto abaixo do limiar para sair de "perto", sem oscilar sobre o limiar. O
+  limiar em si continua sem calibração.
 
 ## Falta medir no aparelho
 
