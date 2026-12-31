@@ -558,6 +558,16 @@ get(struct apple80211req *request)
 	case 15:                                /* the mode: a station (APPLE80211_M_STA) */
 		request->req_val = 1;
 		return 0;
+	case 5:                                 /* POWERSAVE */
+	case 6:                                 /* PROTMODE */
+	case 18: {                              /* INT_MIT: none of the three is done by this station, */
+		struct {                        /* so each is off: the value, and version + value in the buffer */
+			uint32_t version, value;
+		} answer = { .version = 1, .value = 0 };
+
+		request->req_val = 0;
+		return request->req_len >= sizeof(answer) ? give(request, &answer, sizeof(answer)) : 0;
+	}
 	case 106: {				/* the RSSI bounds: version, least, most, auto-join threshold (dBm) */
 		/*
 		 * wifid reads these once as the device opens and refuses to auto-join networks below
