@@ -362,3 +362,60 @@ init HCI, scan LE e conexão ACL, relatórios LE entregues sem a página listar 
 Só compila: o selector 0 do AirLink, as respostas `apple80211` 5, 6 e 18 e o ramdisk com os dois jobs. Não
 sabido: qualquer comportamento novo da bt19 no aparelho, a página de Wi-Fi congelando, a lista de Bluetooth vazia
 com nome `(null)` e todo o resto da lista de pendências.
+
+## Fechamento off-line da bt20 (2026-12-31)
+
+Na branch `claude/wifi-bt`, sobre a bt19 (`147467b`), sem PR e sem aparelho: `0819512` instrumenta a descoberta
+Bluetooth no bridge HCI e `8aec4d2` instrumenta a abertura da página de Wi-Fi no `apple80211`. O diagnóstico que
+sustenta os dois é de evidência, não de formato inventado. No Bluetooth, a página dos Ajustes lista sobretudo
+descoberta clássica BR/EDR e um subconjunto filtrado e connectable de LE, então os 331 relatórios LE entregues na
+bt18 não provam que a lista devia encher; faltava contar comandos e eventos de inquiry (`0x01`, `0x02`, `0x07`,
+`0x22`, `0x2f`), relatórios LE por tipo, comandos vendor respondidos localmente no bridge (os filtros PCF/BD_VSC
+que o `bluetoothd` acredita ter aplicado) e `0x0c13`/`0x0c14` com teto próprio, sem endereço nem nome no log. O
+bridge passa a dizer esses totais no fim de cada inquiry e a cada 256 relatórios LE, na linha
+`scsc-bt: discovery ...`. O nome `(null)` segue sem causa provada: o `ComputerName` semeado e o MobileGestalt
+respondem `iPhone`, mas o `bluetoothd` nunca mandou `0x0c13` nem `0x0c14`; a próxima sessão decide entre nome vindo
+de outro serviço, leitura antes das preferências ou estado guardado, pelo contador novo e pelo log verboso do
+daemon. No Wi-Fi, a varredura é assíncrona e o ioctl não espera, mas o trace geral do `apple80211` parava em 800
+linhas e o resumo só saía na parada, então a sessão da bt17 não nomeava onde o `Preferences` parou; pedidos do
+`Preferences`, o set `SCAN_REQ`, as primeiras recusas de cada tipo e o evento `SCAN_DONE` passam a ser ditos com
+teto próprio, e varredura ou join pendente descartado ao desligar o rádio é registrado. Os pedidos 8 `RATE`, 57
+`MCS`, 346, 386, 387, 423 e o set 422 continuam recusados, sem formato público conferido e sem valor real na
+fronteira da estação para responder.
+
+Achado do ramdisk, conferido por leitura: o `root-wifi-bt19.apfs` trazia o job `com.apple.bluetoothd` sem
+`BT_HCI_TRANSPORT` — pelo `mkjobs.py`, sem a variável o daemon procura `com.apple.uart.sk.bluetooth`, que não
+existe aqui —, sem o inject e os scripts do BlueTool e sem `fw/btmac.info`, diferente dos roots da bt18, e o
+`preferences.plist` só tinha o `System`, sem `Model`, `__VERSION__` nem o serviço de Wi-Fi semeado. O ramdisk novo
+`root-wifi-bt20.apfs` (24.203.264 bytes, SHA-256
+`af458ca0df0a0eb18d425b99629036f00d51fad3288883f8b30c67b1871fbc2c`) sai da árvore da bt19 com exatamente sete
+arquivos diferentes no manifesto: transporte e log verboso no `bluetoothd`, log verboso no `sharingd`, linha do
+BlueTool no `etc/inject.conf`, `lib/libhakios.bluetool.dylib` e os scripts `D22AP.boot`/`D22AP.init` do
+repositório, e o `preferences.plist` completo do template do `build.sh`. A reextração conferiu idêntica arquivo a
+arquivo. O `fw/btmac.info` continua ausente nesta máquina, então o endereço de fábrica do Bluetooth segue no
+fallback de diagnóstico até a peça aparecer; nada foi inventado no lugar dele.
+
+Compilação no clone do desktop: `hakios-kernel` de 15.653.256 bytes, SHA-256
+`cf4b1d04b6ac320a58dc35def238370d0e335b4ac7a336d67c6daeef158af849`, e `loader.efi` de 99.840 bytes, SHA-256
+`eeb2174ecefc3272f6bda9d07219a503f90bf67101a8ee32d8638b87acc07221`, com as strings novas de descoberta e de
+`SCAN_DONE` presentes no kernel. Bancada de host igual à da bt19: `scsc-wpa-reset-test` passou;
+`scsc-hip4-test` falhou numa asserção do próprio teste e `boot-args-test` acusou o catálogo de boot-args
+desatualizado, ambos fora dos arquivos desta rodada e pré-existentes. `docs-check` passou com 59 páginas e 149
+links antes de cada commit.
+
+Imagem `xnu-troika-wifi-bt20.img` (52.156.416 bytes, SHA-256
+`abf38196d3dab1bbe551f439fc1c720b4673bf5e85aebb66f06f72f145c07ba9`), com `scsc=8`, `bt_airdrop=2 awdl_cap=1
+awdl_stub=1` e `restart_to=fastboot` conferido dentro dela, na pasta da frente no desktop e copiada ao MacBook em
+`~/troika-wifi-bt/`, com tamanho e SHA-256 idênticos dos dois lados por leitura de volta; o disco do MacBook tinha
+3,7 GiB livres antes da cópia e 3,6 GiB depois. A bt19 ficou onde estava, como anterior imediata desta frente.
+
+A fila de aparelho passa a apontar para a bt20, na mesma posição atrás de Metal, modem, áudio, sono, bateria e
+estresse, sem furar a trava e sem nada que dependa de Luis: primeiro a fumaça de 180 s (init HCI com o transporte
+corrigido, scan LE, auto-join, DNS e HTTP, retorno ao fastboot), depois Ajustes de Bluetooth e de Wi-Fi por toques
+automáticos com capturas e `msgbuf`, lendo a linha `scsc-bt: discovery` no fim do inquiry, os contadores de nome,
+os pedidos do `Preferences` e o `SCAN_DONE`, e por fim o AirDrop, com o bloqueio de sandbox do `wifip2pd` como
+está e o esperado de ele continuar morrendo. Visto no aparelho continua sendo só o herdado até a bt18. Só
+compila: os contadores, o trace da página e o ramdisk corrigido. Não sabido: a causa da lista vazia, do nome
+`(null)` e do congelamento da página de Wi-Fi, e todo o comportamento novo da bt20 no aparelho. WPA3/PMF,
+802.1X, VHT em larguras maiores, roaming, economia de energia e pareamento/áudio com acessório seguem pendentes,
+sem passo seguro nesta rodada.
