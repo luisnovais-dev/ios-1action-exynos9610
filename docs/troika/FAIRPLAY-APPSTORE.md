@@ -1957,3 +1957,45 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   com GSA_PROBE_POSTDATA=1 — da para ver a resposta do postData e do lookup/v2 SEM o aparelho;
   (2) com o aparelho livre, bootar a fairplay-64 e repetir o login pela App Store com a captura
   de resposta (delegate) ativa — o log dira o corpo e a resposta do postdata do akd.
+
+### fairplay-65 (2026-12-31, off-line): revisao do ehmo/imsg (iMessage Protocol Cookbook)
+
+- **Repo**: github.com/ehmo/imsg —16 capitulos, cada um um servico Apple com localizacao nos
+  binarios, simbolos, desmontagem anotada, wire format e formulas criptograficas, mais a
+  implementacao Rust de referencia (crates apple-adi/apple-nac Apache-2.0, clean-room de
+  open-madrid; resto MITNC). Lidos por inteiro:01 (arquitetura: cadeia de7 etapas, TLS Apple Root
+  CA para gsa/*.ess),02 (ADI/anisette),03 (NAC/Absinthe),04 (SRP/2FA),05 (MME),15 e16
+  (clearadi-server/CLI); varredura integral do repo: **postdata/gsas/AppStore = ZERO ocorrencias**
+  (o GsService2/postdata segue exclusivo do akd — nenhuma fonte publica o implementa).
+- **Aplicado ao probe nesta revisao**:
+  - u = SHA256(pad256(A) + pad256(B)) (A/B em256 bytes) enquanto M1 usa as encodings minimais —
+    imsg validado ao vivo; nosso u anterior so passava porque o byte de topo nao era zero;
+  - X-Apple-PE-Token do header do complete (base64 prefix:pet:expiry) — preferir ao pet do spd;
+  - X-Apple-I-MD-Action: resync|reprovision (header de resposta do GSA) agora impresso no probe.
+- **Codigos de Status do GSA (tabela do cap04)**: -20101 senha errada (nao insistir em loop),
+  -20209 conta travada, -22410 falha temporaria/rate limit, -22411/-29004 anisette invalido ou
+  relogio, -22421 throttling de conta/IP; **-29002** = aparelho ja provisionado com aquele par
+  X-Mme-Device-Id + identificador ADI (vem em HTTP200, no Status.ec).
+- **Cuidado operacional (cap02)**: a Apple queima o MID (MachineId does not exist in DS) quando ha
+  logins repetidos do zero em janela curta — nao fazer runs de probe em rajada (o503 do run3
+  pode ter sido isso ou rate limit); persistir e reutilizar sessao.
+- **Para P5/P6 (iCloud), spec pronta no cap05**: v1 POST setup.icloud.com/setup/iosbuddy/
+  loginDelegates com Authorization: Basic base64(email:PET) e corpo plist {apple-id, client-id,
+  delegates{com.apple.mobileme, com.apple.private.ids(protocol-version4)}, password=PET}; v2
+  POST /setup/signin/v2/login exige o selo NAC v7 (597 B) com o X-MMe-Client-Info IDENTICO ao
+  header (senao ICLOUD_UNSUPPORTED_DEVICE — a regra do AltSign #61 aplicada ao MME). Saidas:
+  ids auth-token/profile-id/realm-user-id e mmeAuthToken/cloudKitToken; depois
+  get_account_settings com Basic dsid:mmeAuthToken. O cap03 da a construcao integral do NAC
+  v5 (517 B) e v7 (597 B): cert DRM Technologies A01, request de338 B, session-info de698 B,
+  propriedades de hardware (serial, platform UUID, disk UUID, ROM, MLB) e layout byte a byte.
+- **Para P3**: o cap02 valida nosso fluxo ADI (midStart com Request vazio -> spim347 -> cpim276 ->
+  midFinish -> ptm487 + tk16 + rinfo) e acrescenta urls.syncAnisette na bag, MD-LU =
+  SHA256(uuid) em hex64 maiusculo, OTP de28 B (akd) /42 B (ClearADI) e MID de60 B.
+- **clearadi-server (cap15)**: servidor anisette v1/v3 em Rust puro — endpoints / (v1 flat JSON
+  com exatamente os headers que nosso provedor remoto serve, confirmando a chave maiuscula
+  X-MMe-Client-Info), /v3/get_headers, /v3/provision (rotacao de identidade, desligada por
+  padrao) e auth por Bearer na porta6969; pode virar provedor local de teste para o probe
+  (substituto de ani.iloader.app em ensaios sem depender de terceiro).
+- Cadeia do cap01 (para orientar o roteiro): ClearADI -> NAC -> GrandSlam -> MME ->
+  authenticateDS/Albert -> IDS register (unico passo com hardware: BAA do SEP a cada ~90 dias)
+  -> APNs. Para nos, o login = etapas1-4; App Store/StoreKit nao aparece no repo.

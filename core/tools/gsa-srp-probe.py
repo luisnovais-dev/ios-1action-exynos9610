@@ -60,7 +60,11 @@ def srp_proof(email, password, salt, B_bytes, iterations, scheme, a, A_bytes):
     n_bytes = N.to_bytes(256, "big")
     g_pad = bytes(255) + b"\x02"
     k = int.from_bytes(_sha(n_bytes + g_pad), "big")
-    u = int.from_bytes(_sha(A_bytes + B_bytes), "big")
+    # ehmo/imsg docs/04 (validated against the live GSA): u hashes A and B PADDED to the256-byte
+    # group size, while M1 hashes their minimal encodings -- identical unless the top byte is zero,
+    # which is why the earlier runs passed with u over the minimal bytes too
+    u = int.from_bytes(_sha(int.from_bytes(A_bytes, "big").to_bytes(256, "big") +
+                            int.from_bytes(B_bytes, "big").to_bytes(256, "big")), "big")
     material = _sha(password.encode())
     if scheme == "s2k_fo":
         material = material.hex().encode()
@@ -160,6 +164,16 @@ def srp_complete_stage(label, gs_url, hdrs, cpd, email, init_R, a, A_bytes, pass
         print("  => M2 mismatch: our proof was not accepted (try GSA_PROBE_BENC=raw|default)")
         return None, au
     print("  M2 verified (our proof was accepted)")
+    pet = next((rh[k] for k in rh if k.lower() == "x-apple-pe-token"), None)
+    if pet:
+        # base64 "prefix:pet_token:expiry": never print the token itself
+        pieces = pet.split(":")
+        print("  X-Apple-PE-Token: present (prefix=%s expiry=%s)" %
+              (pieces[0] if pieces else "?", pieces[-1] if len(pieces) > 2 else "?"))
+    # ehmo/imsg docs/02: the GSA answers resync/reprovision through this response header too
+    action = next((rh[k] for k in rh if k.lower() == "x-apple-i-md-action"), None)
+    if action:
+        print("  X-Apple-I-MD-Action: %s (resync=clock skew, reprovision=stale adi.pb)" % action)
     key = hmac.new(K, b"extra data key:", hashlib.sha256).digest()
     iv = hmac.new(K, b"extra data iv:", hashlib.sha256).digest()[:16]
     try:
