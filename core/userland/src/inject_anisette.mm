@@ -2038,6 +2038,14 @@ our_aic_complete(id self, SEL cmd, id session, id task, id error)
 		if (auth_capture_want(request)) {
 			id buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
 			id response = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
+			if (response == nil) {
+				/* the response property survives even when didReceiveResponse was not ours */
+				@try {
+					response = [(NSURLSessionTask *)task response];
+				} @catch (NSException *exception) {
+					response = nil;
+				}
+			}
 			auth_capture_log(request, buffer, response, error, nil, "reply");
 		}
 	} @catch (NSException *exception) {
