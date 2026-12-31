@@ -298,7 +298,7 @@ SHA-256 idênticos dos dois lados. Nada foi bootado: só compila e está pronto.
 |---|---|---|---|
 | `xnu-troika-sono-a.img` | 1 e 2 | `wdt=0 syssleep=1 sleep_wake_after=90`, retorno em 600 s | `d2e88270925c5c0e49112600e931e20bdfffb34d02e218d9ab5f022a87f1f483` |
 | `xnu-troika-sono-b.img` | 3 | `wdt=0 syssleep=1`, sem `sleep_wake_after`, retorno em 600 s | `24a0b9d31dedaa1c374546da5fe968b243348f78cdc8b3e058005af6fefbdadf` |
-| `xnu-troika-sono-c.img` | 4 | `wdt=progress60 syssleep=1 wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638`, retorno em 900 s | `7be0caaada1c3c4668abcaf1e96019429fac064b0bc206120d7d984ca56b31e7` |
+| `xnu-troika-sono-c.img` (superada pela c2) | 4 | `wdt=progress60 syssleep=1 wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638`, retorno em 900 s | `7be0caaada1c3c4668abcaf1e96019429fac064b0bc206120d7d984ca56b31e7` |
 | `xnu-troika-sono-d.img` | 5, tempos | `wdt=0 troika_cpu_big=1898 troika_cpu_lit=1638 touch_lat=1 cpuload=1000 mali_gov=1`, retorno em 900 s | `f59d2b77723097c9a3b48d864a96e7dc13e4cf0aff9e7d4faba69ec2667dacf7` |
 | `xnu-troika-sono-e.img` | 5, pilhas | a D mais `glprof=500`, retorno em 900 s | `06b6878907ff15742a0b1b3ebac31f9b5a05dd1aafc96598da029493a45e6198` |
 
@@ -348,3 +348,26 @@ Consequência para esta frente: as imagens D e E da cena de fluidez levam teto e
 de 1898/1638 MHz, então a cena como está mede o teto sustentado, não o preferido.
 Decidir se a cena ganha também uma execução a 2314/1950 MHz fica para a próxima sessão;
 nenhuma imagem é regerada sem aprovação do mantenedor.
+
+### Imagem C regerada com `autolock=300` (2026-12-31)
+
+Com aprovação do mantenedor em 2026-12-31 às 19:53 -03, a imagem do passo 4 foi
+regerada com uma única mudança: `autolock=30` virou `autolock=300`, para a tela ficar
+acesa durante o ocioso de mais de 120 s depois de acordar que prova o rearme do
+watchdog. Todo o resto é igual ao da C: `wdt=progress60 syssleep=1
+wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638`,
+retorno em 900 s, `restart_to=fastboot`, sem `metal=2`, mesma base de argumentos,
+mesmo kernel, mesmo loader e mesmo ramdisk das imagens da manhã, conferidos por
+SHA-256 antes de gerar. A linha de boot-args do `mkimage.sh` foi conferida e ficou
+dentro do limite de comprimento. A imagem antiga `xnu-troika-sono-c.img` fica como
+superada, sem ser apagada.
+
+| imagem | passo | argumentos que a distinguem | SHA-256 |
+|---|---|---|---|
+| `xnu-troika-sono-c2.img` | 4 | `wdt=progress60 syssleep=1 wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638 autolock=300`, retorno em 900 s | `5436fb0b29dfeede63df26eb2070ba579243d456bff86285457bc540e8d13dbd` |
+
+A c2 tem 52.142.080 bytes e foi copiada ao MacBook com tamanho e SHA-256 idênticos
+dos dois lados, `restart_to=fastboot` e `autolock=300` conferidos dentro da cópia.
+Nada foi bootado nesta regeração: a pausa do watchdog no sono de 150 s e o rearme
+continuam não exercitados, aguardando a próxima vez na fila com o aparelho partindo
+abaixo de 45 °C.
