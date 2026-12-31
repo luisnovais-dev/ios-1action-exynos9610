@@ -2615,8 +2615,40 @@ static NSString *stitchNodeList(NSArray *nodes) {
  return [(id<MTLDevice>)self newLibraryWithFile:url.path error:error];
 }
 - (id<MTLLibrary>)newDefaultLibraryWithBundle:(NSBundle *)bundle error:(NSError **)error {
+ // A framework that asks for its own default.metallib and gets nil may abort instead of
+ // degrading (MPSMatrix on glmetal11: "Could not find MPSMatrix default.metallib in bundle
+ // com.apple.MetalPerformanceShaders.MPSMatrix"), so the ask is censused once per bundle with
+ // its caller, and the search covers the places a framework library actually sits: the bundle
+ // resource lookup, the bundle root, Resources/, and the same-named sub-framework under
+ // Frameworks/. Nothing outside the given bundle is read and no library is invented: a bundle
+ // whose file the system image does not carry (sysimage/select-system.py decides that) is
+ // refused by name here, with the bundle named, instead of silently.
  NSURL *url=[bundle URLForResource:@"default" withExtension:@"metallib"];
- if(!url){if(error)*error=nbError(@"the bundle has no default.metallib");return nil;}
+ NSString *where=url?@"resource":nil;
+ if(!url && bundle.bundlePath.length) {
+  NSString *leaf=bundle.bundleIdentifier.lastPathComponent;
+  NSMutableArray *candidates=[NSMutableArray arrayWithObjects:
+      [bundle.bundlePath stringByAppendingPathComponent:@"default.metallib"],
+      [bundle.bundlePath stringByAppendingPathComponent:@"Resources/default.metallib"],nil];
+  if(leaf.length) {
+   [candidates addObject:[bundle.bundlePath stringByAppendingPathComponent:
+       [NSString stringWithFormat:@"Frameworks/%@.framework/default.metallib",leaf]]];
+   [candidates addObject:[bundle.bundlePath stringByAppendingPathComponent:
+       [NSString stringWithFormat:@"%@.framework/default.metallib",leaf]]];
+  }
+  for(NSString *path in candidates) {
+   if([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+    url=[NSURL fileURLWithPath:path];where=@"bundle-path";break;
+   }
+  }
+ }
+ if(nbCensusOnce([NSString stringWithFormat:@"default library %@ %d",bundle.bundleIdentifier?:@"-",url!=nil]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: default library %@ for bundle %@ path %@ caller %@",
+      url?[NSString stringWithFormat:@"found (%@)",where]:@"refused: no default.metallib in bundle",
+      bundle.bundleIdentifier?:@"-",bundle.bundlePath?:@"-",nbFirstForeignCaller()]);
+ if(!url){if(error)*error=nbError([NSString stringWithFormat:
+     @"the bundle %@ has no default.metallib",bundle.bundleIdentifier?:@"-"]);return nil;}
  return [(id<MTLDevice>)self newLibraryWithURL:url error:error];
 }
 - (id<MTLLibrary>)newDefaultLibrary {return [(id<MTLDevice>)self newDefaultLibraryWithBundle:[NSBundle mainBundle] error:nil];}

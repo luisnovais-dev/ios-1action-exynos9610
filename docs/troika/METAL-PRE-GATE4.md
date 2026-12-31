@@ -1326,3 +1326,45 @@ alvo dele a partir do censo, separar a pressão de memória que derrubou o Sprin
   `metal.gputime`, o `metal.consts.many` e o `metal.compute.skinning` passam nesta imagem, a
   repetição a frio do `metal.perf`, os números da aba GPU nesta imagem e qualquer número do
   caminho nativo.
+
+## Rodada off-line pós-`glmetal11` (sem aparelho)
+
+Rodada somente no computador, na ordem combinada, cada fatia documentada e commitada, sem
+abrir o Gate 4, sem PR e sem merge. O aparelho não foi usado nesta rodada.
+
+### Fatia 1: metallib do MPSMatrix e caminho Lanczos do `mps.scale`
+
+A causa do SIGABRT do `metal.mps` está no código da imagem de sistema, não no frontend: em
+`core/sysimage/select-system.py`, a lista `KEEP_METALLIB` carregava as bibliotecas do
+`MPSCore` e do `MPSImage` e o comentário registrava que as outras bibliotecas do MPS, entre
+elas a de matriz, somavam mais 47 MB e nada neste port as tinha pedido ainda. Na sessão
+`glmetal11` o `metal.mps` pediu, e o MPS abortou na asserção de que o `default.metallib` do
+`MPSMatrix` não estava no bundle dele. A fatia acrescenta
+`MPSMatrix.framework/default.metallib` à lista, com o comentário atualizado, sem nenhum
+material da Apple no repositório: o arquivo continua vindo da imagem de sistema na hora de
+montá-la. Isso só compila e só seleciona; provar exige reconstruir o `system.apfs` com a
+lista nova e colocá-lo no aparelho antes da próxima sessão, porque a imagem de boot sozinha
+não carrega o `/System`, e esse passo entra na fila da sessão como pré-requisito nomeado,
+com autorização própria, antes de qualquer boot.
+
+No frontend, nas duas cópias, `newDefaultLibraryWithBundle:` deixou de ser silencioso: cada
+pedido é censurado uma vez por bundle, com identificador, caminho e chamador, e a busca cobre
+o recurso do bundle, a raiz do bundle, `Resources/` e o sub-framework de mesmo nome em
+`Frameworks/`, sem ler nada fora do bundle dado e sem inventar biblioteca. Bundle sem o
+arquivo na imagem de sistema é recusado pelo nome do bundle. Assim a próxima sessão separa
+nunca pediu, pediu e achou e pediu e não havia, em vez de só ver a asserção do MPS.
+
+O caminho Lanczos do `mps.scale` não tem recusa tratável no frontend sem fingir capacidade:
+o pipeline `lanczosVerticalFullUpScale` é recusado pelo `TexelOffset` que o metal2vulkan
+sobre PanVk não oferece, a recusa já sai censurada com função, chamador e motivo pelo censo
+de pipeline de compute, e quem aborta é a asserção do MPS sobre o pipeline `nil`, fora do
+nosso código. Um pipeline substituto que fingisse o kernel seria capacidade fingida e fica
+descartado. O aborto continua crash conhecido nomeado, recurso do frontend atual que o
+caminho nativo reimplementa, e não é declarado resolvido nesta fatia.
+
+Verificação da fatia: `python3 core/tools/metal/frontend-conformance-check.py` passou,
+incluindo as checagens novas do censo de biblioteca padrão nas duas cópias e das três
+bibliotecas do MPS na lista de seleção, e `python3 core/tools/docs-check.py` passou antes do
+commit. Visto no aparelho: nada novo. Só compila: a busca e o censo do frontend e a seleção
+da biblioteca do `MPSMatrix`. Não sabido: se o MPS encontra a biblioteca com a imagem de
+sistema reconstruída e se o `metal.mps` então passa ou cai noutro ponto.

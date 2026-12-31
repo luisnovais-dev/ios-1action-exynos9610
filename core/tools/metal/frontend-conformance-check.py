@@ -71,6 +71,12 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- newDefaultLibraryWithBundle censuses the ask once per bundle and searches
+  the bundle root, Resources/ and the same-named sub-framework, refusing by
+  bundle name when the system image carries no such file, and
+  sysimage/select-system.py keeps the MPSMatrix default.metallib whose
+  absence aborted metal.mps on glmetal11, so the next session separates
+  never-asked, asked-and-found and asked-and-absent;
 - while command buffers keep committing, a timestamped perf-bracket line
   every two seconds (commits, passes, hottest thermal sensor) brackets the
   kernel's ten-second DVFS summary, so clock and temperature during a
@@ -244,6 +250,12 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: perf bracket heartbeat present")
+        for needle in ["newDefaultLibraryWithBundle", "default library %@ for bundle",
+                       "no default.metallib in bundle", "Resources/default.metallib",
+                       "Frameworks/%@.framework/default.metallib"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: default-library census and bundle search present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:
@@ -276,6 +288,14 @@ def main():
         if run.returncode != 0:
             return fail("synthetic metallib containers failed")
     print("ok core/tools/metal/metallib-function-test.cpp: synthetic module offsets derived/refused as named")
+
+    select_system = (ROOT / "core/sysimage/select-system.py").read_text()
+    for kept in ["MPSCore.framework/default.metallib",
+                 "MPSImage.framework/default.metallib",
+                 "MPSMatrix.framework/default.metallib"]:
+        if kept not in select_system:
+            return fail(f"select-system.py does not keep {kept}")
+    print("ok core/sysimage/select-system.py: MPSCore/MPSImage/MPSMatrix metallibs kept")
 
     mkimage = (ROOT / "core/devices/troika/mkimage.sh").read_text()
     if 'ARGS="restart_to=fastboot $ARGS"' not in mkimage:
