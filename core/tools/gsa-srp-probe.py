@@ -323,6 +323,11 @@ def probe_mme_stage(hdrs, cpd, session, email):
             print("    top=%s" % type(r).__name__)
             return None
         print("    top=%s" % sorted(r.keys()))
+        # Apple's error dialogs carry the reason in these fields (text, no account data)
+        for k in ("ErrorID", "DialogType", "localizedError", "description", "Body"):
+            v = r.get(k)
+            if v is not None:
+                print("    %s=%s" % (k, str(v)[:300]))
         return r
 
     # v1: Basic email:PET, no NAC required (imsg docs05 table: stamp optional on v1)
