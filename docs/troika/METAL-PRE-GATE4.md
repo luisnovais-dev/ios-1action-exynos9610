@@ -1654,3 +1654,12 @@ Critério depois da sessão: segue não fechado, pelo SIGSEGV do CoreImage e Spr
 SIGABRT do `mps.scale`, pelo respring e pelo SceneKit branco. Gate 4 continua fechado.
 Próxima iteração off-line: `bitCodeFileSize` como comprimento do módulo, identidade do
 depth-stencil posto no censo de draw, imagem nova e sessão curta quando a trava liberar.
+
+## Iteração pós-`glmetal14`: `bitCodeFileSize` é o módulo, não a biblioteca
+
+Só compila até a próxima sessão. O `bitCodeFileSize` passou a responder o comprimento do
+módulo embutido no `bitCodeOffset`, derivado do contêiner pela mesma leitura do
+`bitCodeLength`, com censo de offset e comprimento e recusa nomeada sem módulo, nas duas
+cópias. A evidência é o SIGSEGV da `glmetal14` na instrução seguinte à chamada com o
+tamanho inteiro da biblioteca: offset mais tamanho passava do fim dos bytes carregados.
+Conformidade verde nas duas cópias.

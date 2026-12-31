@@ -936,20 +936,25 @@ static void nbCensusDropped(NSString *what,NSString *fields) {
 // came from is the carried bytes, so its size is their length, answered with a census line;
 // no bytes is refused by name with NSUIntegerMax, never a plausible zero.
 - (NSUInteger)bitCodeFileSize {
- if(!_libraryDataBytes.length) {
+ // The size of the bitcode file embedded at bitCodeOffset, not of the whole library:
+ // glmetal14 answered the whole 1256560-byte metallib and the caller segfaulted on the
+ // next instruction inside Metal, copying offset+size past the end of the bytes. The
+ // module length is the same answer bitCodeLength gives, derived from the container.
+ NSUInteger offset=0,length=NSUIntegerMax;
+ if(![self nb_moduleOffset:&offset length:&length]) {
   if(nbCensusOnce([NSString stringWithFormat:@"bitCodeFileSize refused %@",_name?:@"?"]))
    nbCensusLog([NSString stringWithFormat:
-       @"native-metal: bitCodeFileSize refused: %@ carries no library bytes caller %@",
+       @"native-metal: bitCodeFileSize refused: %@ carries no module caller %@",
        _name?:@"?",nbCallerName(__builtin_return_address(0))]);
   return NSUIntegerMax;
  }
- if(nbCensusOnce([NSString stringWithFormat:@"bitCodeFileSize %@ %lu",_name?:@"?",
-     (unsigned long)_libraryDataBytes.length]))
+ if(nbCensusOnce([NSString stringWithFormat:@"bitCodeFileSize %@ %lu %lu",_name?:@"?",
+     (unsigned long)offset,(unsigned long)length]))
   nbCensusLog([NSString stringWithFormat:
-      @"native-metal: bitCodeFileSize answered: %@ %lu bytes of %@ caller %@",
-      _name?:@"?",(unsigned long)_libraryDataBytes.length,_libraryDataKind?:@"?",
-      nbCallerName(__builtin_return_address(0))]);
- return _libraryDataBytes.length;
+      @"native-metal: bitCodeFileSize answered: %@ %lu bytes at offset %lu of %@ %lu bytes caller %@",
+      _name?:@"?",(unsigned long)length,(unsigned long)offset,_libraryDataKind?:@"?",
+      (unsigned long)_libraryDataBytes.length,nbCallerName(__builtin_return_address(0))]);
+ return length;
 }
 - (NSUInteger)bitcodeFileSize {return [self bitCodeFileSize];}
 // The rest of the MTLFunction surface a stitching caller can ask next, answered honestly or

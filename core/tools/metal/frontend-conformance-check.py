@@ -71,7 +71,8 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
-- bitCodeFileSize answers the carried bytes' length with a census, the
+- bitCodeFileSize answers the embedded module's length at bitCodeOffset
+  (the whole library segfaulted the caller on glmetal14), the
   device memory answers are honest (half the physical memory recommended,
   large-allocation live total allocated), the pipeline summary carries
   writeMask/blending/rasterization/topology and depth-stencil creation is
