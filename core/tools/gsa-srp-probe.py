@@ -126,6 +126,6 @@ if __name__ == "__main__":
     else:
         ident = {"ua": "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0",
                  "ci": "<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
-                 "app": "Setup", "serial": "0", "email": email}
+                 "app": "Setup", "serial": "C02SYNTH0000", "email": email}
         label = "Mac OS X 26.6 identity"
     run_probe(label, ident)
