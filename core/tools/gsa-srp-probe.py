@@ -92,7 +92,10 @@ def parse_spd_session(clear):
 
 
 def describe_session(session):
-    # names, types and sizes only: adsid, tokens and sk are the account's secrets
+    # names, types and sizes only: adsid, tokens and sk are the account's secrets, and every
+    # free-form string is PII (name, e-mail, phone) -- only an allowlist of scalars is shown
+    scalars_ok = {"status-code", "authmode", "duration", "ut", "ageOfMajority", "underAge",
+                  "appleIdSignInEnabled", "primaryEmailVetted", "passkeyPresent", "passkeyEligible"}
     parts = []
     for key in sorted(session):
         v = session[key]
@@ -102,6 +105,8 @@ def describe_session(session):
             parts.append("%s=<%d bytes>" % (key, len(v)))
         elif isinstance(v, dict):
             parts.append("%s={%s}" % (key, ", ".join(sorted(str(k) for k in v))))
+        elif isinstance(v, str) and key not in scalars_ok:
+            parts.append("%s=<str:%d>" % (key, len(v)))
         else:
             text = str(v)
             parts.append("%s=%s" % (key, text if len(text) <= 60 else text[:60] + "..."))
@@ -160,6 +165,10 @@ def srp_complete_stage(label, gs_url, hdrs, cpd, email, init_R, a, A_bytes, pass
     return session, au
 
 
+def jar_names():
+    return sorted({c.name for c in _JAR})
+
+
 def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     adsid, idms = session.get("adsid"), session.get("GsIdmsToken")
     if not (isinstance(adsid, str) and isinstance(idms, str)):
@@ -169,6 +178,17 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     h["Content-Type"] = "text/x-xml-plist"
     h["Accept"] = "*/*"
     h["X-Apple-Identity-Token"] = b64((adsid + ":" + idms).encode())
+    # the device reaches lookup/v2 BEFORE postdata (fp58/fp59/fp62 logs): do the same, and show
+    # what the jar holds -- maybe postdata needs the state lookup leaves behind
+    st, raw, rh = http(gs_url + "/lookup/v2/" + urllib.parse.quote(adsid, safe=""), h, None, "GET")
+    try:
+        r = plistlib.loads(raw)
+        print("  lookup/v2/<adsid> -> HTTP %d (%d bytes) top=%s set-cookie=%s jar=%s" %
+              (st, len(raw), sorted(r.keys()) if isinstance(r, dict) else type(r).__name__,
+               [p.split("=")[0].strip() for p in rh.get("Set-Cookie", "").split(",") if "=" in p],
+               jar_names()))
+    except Exception:
+        print("  lookup/v2/<adsid> -> HTTP %d (%d bytes) not a plist" % (st, len(raw)))
     url = urls.get("postData") or "https://gsas.apple.com/grandslam/GsService2/postdata"
     variants = [
         ("empty Request", {"Header": {"Version": "1.0.1"}, "Request": {}}),
@@ -185,13 +205,18 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
                 line += " Response keys=%s Status={%s}" % (
                     sorted(R.keys()),
                     ", ".join("%s=%r" % (k, St[k]) for k in ("ec", "hsc", "em", "au") if k in St))
+            elif isinstance(r, dict):
+                # a top-level {ec, em} IS the answer: show the code and Apple's message
+                line += " top={%s}" % ", ".join("%s=%r" % (k, r[k]) for k in sorted(r))
             else:
-                line += " top=%s" % (sorted(r.keys()) if isinstance(r, dict) else type(r).__name__)
+                line += " top=%s" % type(r).__name__
         except Exception:
             line += " body=[%s]" % raw[:160].decode("utf-8", "replace").replace("\n", " ")
+        line += " resp-h=[%s]" % ", ".join(sorted(rh))
+        if rh.get("WWW-Authenticate"):
+            line += " www-auth=%r" % rh["WWW-Authenticate"][:200]
         print(line)
-    st, raw, _ = http(gs_url + "/lookup/v2/" + urllib.parse.quote(adsid, safe=""), h, None, "GET")
-    print("  lookup/v2/<adsid> -> HTTP %d (%d bytes)" % (st, len(raw)))
+    print("  jar after postdata: %s" % jar_names())
 
 
 def remote_srp_init(gs_url, hdrs, cpd, email):
@@ -234,6 +259,7 @@ def run_login_stage(gs_url, hdrs, cpd, email, init_R, a, A_bytes):
         pass
     print("[login] bag HTTP %d postData=%s" % (st, "yes" if urls.get("postData") else "no"))
     session, au = srp_complete_stage("[login]", gs_url, hdrs, cpd, email, init_R, a, A_bytes, password)
+    print("[login] jar after complete: %s" % jar_names())
     if (session is not None and au == "trustedDeviceSecondaryAuth" and
             os.environ.get("GSA_PROBE_2FA") == "1"):
         adsid, idms = session.get("adsid"), session.get("GsIdmsToken")
