@@ -1698,3 +1698,14 @@ VM. O bloqueio foi relatado à sessão consolidadora com o link de autenticaçã
 voltar, o estado conhecido é aparelho ligado na `glmetal15` com a trava da frente Metal, sem
 log da sessão recuperado e sem prova do fechamento da aba Metal nesta imagem. Critério
 pré-Gate 4 segue não fechado e Gate 4 continua fechado.
+
+Pesquisa somente leitura posterior apontou a causa provável do SIGSEGV: o `libraryData` real
+não devolve um `NSData`, e sim um ponteiro para um objeto C++ interno do Metal,
+`MTLLibraryData *`, e responder com um `NSData` entrega ao chamador um objeto de outro tipo,
+que ele dereferencia como estrutura interna logo depois de ler offset e tamanho. Isso explica
+o mesmo pc nas duas respostas de `bitCodeFileSize` e desloca a correção: ou construir uma
+estrutura compatível com o layout interno, o que exige o layout provado e não chutado, ou
+recusar o `libraryData` por nome para o chamador cair no caminho de erro em vez de
+dereferenciar tipo errado, registrando que stitching de verdade então depende de emular o
+objeto interno ou de o caminho nativo do Gate 4 compor o grafo sem passar por esse objeto.
+Não sabido até a próxima sessão: o layout interno e qual das duas saídas o chamador aceita.
