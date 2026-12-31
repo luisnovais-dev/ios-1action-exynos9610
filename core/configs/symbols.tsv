@@ -526,6 +526,7 @@ TROIKA_MODEM_SMS	arg	troika_modem_sms	User space	k	hakios.troika_modem.c
 TROIKA_MODEM_TIME	arg	troika_modem_time	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_UICC	arg	troika_modem_uicc	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_UICC2	arg	troika_modem_uicc2	User space	k	hakios.troika_modem.c	also sends SET_UICC_SUBSCRIPTION with this byte on FMT1, the second SIM's channel, right after the FMT0 subscription; absent means nothing is sent on
+TROIKA_MODEM_VIVOAPN	arg	troika_modem_vivoapn	User space	k	hakios.troika_modem.c	the profile carries the home operator's user/password and PAP auth too, in the same fields (user 108..156, password 158..206, auth 107); off keeps
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
 TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_cpu.c,hakios.troika_pm.c	
 TROIKA_SND	arg	troika_snd	User space	k	hakios.troika_snd.c	

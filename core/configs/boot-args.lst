@@ -554,6 +554,7 @@ troika_modem_sms	k
 troika_modem_time	k
 troika_modem_uicc	k
 troika_modem_uicc2	k
+troika_modem_vivoapn	k
 troika_pm	k
 troika_pm_write	k
 troika_snd	k

@@ -25,6 +25,12 @@
  *                  (test switch, after the s21-modem bring-up).
  * troika_modem_nodual=1  skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch).
  * troika_modem_noattach=1  skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch).
+ * troika_modem_vivoapn=1  the initial attach APN (and the data profile, when troika_modem_profile=1) carry the
+ *                  home operator's own APN values (Vivo 72411: zap.vivo.com.br, user/password vivo, PAP,
+ *                  IPV4V6/IP) instead of the generic "internet"/IP/no-auth ones every run so far sent, and the
+ *                  attach message's APN type byte data[3] is 1 (default, as BuildSetInitialAttachApn lays it
+ *                  out in docs/troika/MODEM.md) instead of the 0 the current code sends (test switch; the
+ *                  Scion S9 comparison of 2026-12-31, docs/troika/MODEM.md).
  * troika_modem_autosel=1  sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch).
  * troika_modem_plmn_rat=<n>  RAT (u32) of the manual PLMN selection 0x0705; default 0, the current behaviour.
  *                  RAT 4 is the form the cp3s/cp3t probes had accepted with cause 0 (docs/troika/MODEM.md).
@@ -165,6 +171,7 @@ static int troika_uicc2 = -1;   /* troika_modem_uicc2: byte for SET_UICC_SUBSCRI
 static int troika_reon;         /* troika_modem_reon: max SET_RADIO_POWER ON repeats while no PLMN appears */
 static bool troika_nodual;      /* troika_modem_nodual=1: skip SET_DUAL_NTW_AND_PS_TYPE (ablation) */
 static bool troika_noattach;    /* troika_modem_noattach=1: skip SET_INITIAL_ATTACH_APN (ablation) */
+static bool troika_vivoapn;     /* troika_modem_vivoapn=1: home operator APN values in attach/profile */
 static bool troika_autosel;     /* troika_modem_autosel=1: SET_NTW_MODE_AUTO once after radio ON */
 static int troika_plmn_rat;     /* troika_modem_plmn_rat: RAT u32 of SET_NTW_MODE_MANUAL; 0 = current behaviour */
 static int troika_plmn_late;    /* troika_modem_plmn_late: poll of the late manual selection; 0 = after poll 1 */
@@ -1517,6 +1524,8 @@ sit_send_sms_pdu(const char *pdu)
 static void
 sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uint8_t roaming)
 {
+	/* troika_modem_vivoapn=1: the profile carries the home operator's user/password and PAP auth too,
+	 * in the same fields (user 108..156, password 158..206, auth 107); off keeps the zeros. */
 	uint8_t p[234];
 	uint16_t cause = 0;
 
@@ -1525,14 +1534,19 @@ sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uin
 	strlcpy((char *)p + 4, apn, 100);
 	p[105] = protocol;
 	p[106] = roaming;
-	p[107] = 0;
+	p[107] = troika_vivoapn ? 1 : 0;    /* auth: 1 = PAP (the operator profile's), 0 = none */
+	if (troika_vivoapn) {
+		strlcpy((char *)p + 108, "vivo", 49);
+		strlcpy((char *)p + 158, "vivo", 49);
+	}
 	p[209] = 0x2c; p[210] = 0x01;    /* 300 */
 	p[213] = 0xff; p[214] = 0x03;    /* 1023 */
 	p[221] = 1;                      /* enabled */
 	p[222] = 1;                      /* supported types: default */
 	p[226] = 0;                      /* bearer: unset */
 	if (sit_call(0x0613, p, sizeof(p), &cause, NULL, 0, NULL, 3000) == 0)
-		sit_say("modem: SET_DATA_PROFILE (profile %u, APN %s, IP): cause %#x\n", profile_id, apn, cause);
+		sit_say("modem: SET_DATA_PROFILE (profile %u, APN %s, protocol %u%s): cause %#x\n", profile_id, apn,
+		    protocol, troika_vivoapn ? ", PAP" : "", cause);
 	else
 		sit_say("modem: SET_DATA_PROFILE: no answer\n");
 }
@@ -1849,23 +1863,44 @@ sit_start(void)
 			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
 		if (troika_profile) {
 			/* The Android data profiles go before the attach APN, as TelephonyProvider's SET_DATA_PROFILE list. */
-			sit_send_data_profile(1, "internet", 1, 1);
+			if (troika_vivoapn)
+				variant_marker("vivoapn-data-profile");
+			sit_send_data_profile(1, troika_vivoapn ? "zap.vivo.com.br" : "internet",
+			    troika_vivoapn ? 3 : 1, 1);
 			IOSleep(200);
 		}
 		memset(attach, 0, sizeof(attach));
 		attach[0] = 1;
 		attach[1] = 14;
-		memcpy(attach + 4, "internet", 8);
-		attach[205] = 0;
-		attach[206] = 1;
-		attach[207] = 1;
-		attach[236] = 1;
-		attach[237] = 1;
+		if (troika_vivoapn) {
+			/* The home operator's attach values, in the BuildSetInitialAttachApn fields
+			 * (docs/troika/MODEM.md): data[3] APN type default = 1 (the current code sends 0),
+			 * APN zap.vivo.com.br at 4, user 105..153, password 155..203, auth 205 = 1 (PAP),
+			 * protocol/roaming 206/207 = IPV4V6/IP, attach pair 236/237 the same. */
+			variant_marker("vivoapn-attach-apn");
+			attach[3] = 1;
+			strlcpy((char *)attach + 4, "zap.vivo.com.br", 100);
+			strlcpy((char *)attach + 105, "vivo", 49);
+			strlcpy((char *)attach + 155, "vivo", 49);
+			attach[205] = 1;
+			attach[206] = 3;
+			attach[207] = 1;
+			attach[236] = 3;
+			attach[237] = 1;
+		} else {
+			memcpy(attach + 4, "internet", 8);
+			attach[205] = 0;
+			attach[206] = 1;
+			attach[207] = 1;
+			attach[236] = 1;
+			attach[237] = 1;
+		}
 		if (troika_noattach) {
 			variant_marker("noattach-skip-attach-apn");
 			sit_say("modem: SET_INITIAL_ATTACH_APN skipped (troika_modem_noattach=1)\n");
 		} else if (sit_call(0x0603, attach, sizeof(attach), &cause, NULL, 0, NULL, 2000) == 0)
-			sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x\n", cause);
+			sit_say("modem: SET_INITIAL_ATTACH_APN (%s): cause %#x\n",
+			    troika_vivoapn ? "zap.vivo.com.br, IPV4V6, PAP" : "internet, IP", cause);
 	}
 
 	/* 4. radio ON again, now that the SIM and the settings are ready.  SET_AP_SYSTEM_TIME is a test switch:
@@ -2325,6 +2360,8 @@ hakios_troika_modem_init(void)
 				troika_nodual = t != 0;
 			if (PE_parse_boot_argn("troika_modem_noattach", &t, sizeof(t)))
 				troika_noattach = t != 0;
+			if (PE_parse_boot_argn("troika_modem_vivoapn", &t, sizeof(t)))
+				troika_vivoapn = t != 0;
 			if (PE_parse_boot_argn("troika_modem_autosel", &t, sizeof(t)))
 				troika_autosel = t != 0;
 			if (PE_parse_boot_argn("troika_modem_plmn_rat", &t, sizeof(t)))
