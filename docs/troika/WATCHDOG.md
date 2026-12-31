@@ -349,4 +349,5 @@ resetar. Os 8 núcleos no iOS, com o núcleo de boot em 0 e sem loader residente
 provados junto. A etapa 5 passa na sessão sem o mantenedor. Continua não provado o que esta sessão
 não exercitou: launchd morto de verdade resetando, interface travada com launchd vivo, que por desenho
 não é pega, a parada de alimentação a 85 °C, o sono combinado com `wdt_progress` e a carga longa de
-20 minutos com gestos, que segue sessão própria com o mantenedor no protocolo do [CPU.md](CPU.md).
+20 minutos, que desde 2026-12-31 não depende mais de gestos: ela é o programa `cpustress` no ramdisk,
+em padrão conhecido e com parada segura por temperatura, na fila própria do [CPU.md](CPU.md).

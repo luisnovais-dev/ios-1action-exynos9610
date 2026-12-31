@@ -165,8 +165,10 @@ Para provar clock sustentado, e não só minutos, a execução é uma só por te
 `restart_to=fastboot`, `troika_cpu=4 troika_pm_write=1`, `mali_gov=1`, `fps_log`, `touch_lat=1`,
 `cpuload=1000` e `s2mu106=1`, sem cabo, porque com cabo a corrente da bateria não é o consumo do
 aparelho. Primeiro o teto de 1898/1638 MHz, o candidato de uso diário, e só se ele passar o de
-2314/1950 MHz. O roteiro é o mesmo nos dois: 20 minutos de gestos repetidos nas mesmas telas, com o
-hash da imagem e o log capturado desde o boot, e um teste por vez, parando na primeira falha.
+2314/1950 MHz. O roteiro era 20 minutos de gestos repetidos nas mesmas telas, humanamente
+irreproduzível igual duas vezes; desde 2026-12-31 a carga é o programa `cpustress` no ramdisk, em
+padrão conhecido e sem gestos, descrito na seção do estresse abaixo, com o hash da imagem e o log
+capturado desde o boot, e um teste por vez, parando na primeira falha.
 
 Passa se o sensor mais quente não ficar acima de 83 °C de forma sustentada, se o teto térmico não
 cair aos clocks do boot e deixar de voltar, e se nenhum processo do sistema cair. A parada térmica a
@@ -301,3 +303,87 @@ SHA-256 idênticos dos dois lados. Nada foi bootado: só compila e está pronto.
 | `xnu-troika-sono-c.img` | 4 | `wdt=progress60 syssleep=1 wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638`, retorno em 900 s | `7be0caaada1c3c4668abcaf1e96019429fac064b0bc206120d7d984ca56b31e7` |
 | `xnu-troika-sono-d.img` | 5, tempos | `wdt=0 troika_cpu_big=1898 troika_cpu_lit=1638 touch_lat=1 cpuload=1000 mali_gov=1`, retorno em 900 s | `f59d2b77723097c9a3b48d864a96e7dc13e4cf0aff9e7d4faba69ec2667dacf7` |
 | `xnu-troika-sono-e.img` | 5, pilhas | a D mais `glprof=500`, retorno em 900 s | `06b6878907ff15742a0b1b3ebac31f9b5a05dd1aafc96598da029493a45e6198` |
+
+## Estresse sem gestos: `cpustress` (2026-12-31, fora do aparelho)
+
+A sessão longa do protocolo acima dependia de gestos repetidos do mantenedor por 20 minutos, que
+ninguém repete igual duas vezes. A carga passa a ser um programa nosso no ramdisk,
+`core/userland/src/cpustress.c`, rodado pelo job `com.hakios.cpustress` no padrão dos jobs nossos do
+launchd, como o `com.hakios.wdt` da etapa 5 do watchdog ([WATCHDOG.md](WATCHDOG.md)). Ele está em
+toda imagem e desligado por padrão: sem `cpu_stress=` entre os boot-args, diz isso uma vez no log e
+termina. Com ele, estressa os núcleos ativos, os 8 do iOS da etapa 5, uma thread por núcleo e todas
+na mesma fase, em ciclos de 60 segundos de carga e repouso, sem depender de conta nem de interface:
+
+| Boot-arg | Efeito |
+|---|---|
+| `cpu_stress=1` | moderado, parecido com rolagem contínua: 50 s a 60% de serviço (600 ms de trabalho e 400 ms de repouso a cada segundo) e 10 s de repouso |
+| `cpu_stress=2` | máximo, para ver onde o teto térmico segura: 55 s a 100% e 5 s de repouso |
+| `cpu_stress_s=` | duração da carga em segundos (1200, de 10 a 3600) |
+| `cpu_stress_delay_s=` | tempo quieto antes de começar (60, de 0 a 600), para a tela inicial assentar e o log ter uma base |
+| `cpu_stress_stop_c=` | parada segura por temperatura (83, de 60 a 84): na hora 1 grau acima, ou após 5 s nela |
+
+A parada do programa vem antes da parada térmica do kernel a 85 °C (`tmu_stop=85`), que continua
+anterior a qualquer reset. Sem leitura de temperatura (`kern.hakios.thermal_max_mc`) ele não roda, e
+não começa se o aparelho já estiver na temperatura de parada: estresse às cegas ou partindo quente
+não mede nada e arrisca o aparelho. O trabalho é uma cadeia inteira e uma de ponto flutuante de
+resultado conhecido, conferida em blocos; resultado errado para a execução e entra na conta do log,
+como a escalada confere o próprio cálculo. O processo roda com prioridade rebaixada, para a carga não
+matar de fome o tick do watchdog nem a interface que ela deve deixar vivos. As linhas `cpustress:` do
+log dizem perfil, duração, threads, temperatura de partida, cada fase com a temperatura e os blocos
+conferidos, e o motivo da parada; o `core/tools/cpu-sustained.py` passou a lê-las junto com o
+governador, a temperatura e a bateria do mesmo arquivo, e diz quando elas não estão lá.
+
+Fora do aparelho, em 2026-12-31: compilou para arm64 do iOS com 66.936 bytes e rodou na bancada nos
+dois perfis, com o padrão de fases, a conferência dos blocos e a recusa sem termômetro conferidos; o
+teste do leitor, `python3 core/tools/cpu-sustained-test.py`, passa. Nada disso foi visto no aparelho:
+o padrão nos 8 núcleos, a temperatura que ele levanta e onde o teto segura continuam não sabidos.
+
+### Imagens prontas e fila curta da sessão longa
+
+Cinco imagens geradas no desktop a partir desta branch, com o kernel e o loader compilados dela, o
+ramdisk da etapa 5 mais `bin/cpustress` e `LaunchDaemons/com.hakios.cpustress.plist`, e os argumentos
+da receita completa com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmico, `mali_gov=1`,
+`fps_log`, `touch_lat=1`, `cpuload=1000`, `s2mu106=1`, `usb_gadget=5` e `restart_to=fastboot`
+conferidos na linha de comando de cada uma, sem `troika_cpu_sleep=` e sem `autolock=`, para a tela
+acesa não virar clock de sono no meio da carga. Kernel de 15.653.552 bytes (SHA-256 `3a5616e4…`),
+loader de 101.376 bytes (`45d50e32…`), ramdisk de 24.207.360 bytes (`75292c43…`) e `cpustress` de
+66.936 bytes (`3f9608a3…`). Todas as imagens têm 52.162.560 bytes, estão na pasta da frente no
+desktop e nenhuma foi copiada ao MacBook nem bootada: só compila e está pronto.
+
+| Imagem | Passo | Argumentos que a diferenciam | SHA-256 |
+|---|---|---|---|
+| `xnu-troika-cpu-smoke.img` | 1 | teto 1898/1638, `cpu_stress=1 cpu_stress_s=120`, retorno em 600 s | `5258eaae8934cc5eddb0ca9d973331003b68b7a5106c61d7cab675551d5450c6` |
+| `xnu-troika-cpu-mod1898.img` | 2 | teto 1898/1638, `cpu_stress=1 cpu_stress_s=1200`, retorno em 1800 s | `46f2c03bb315c30f304c7180655fcad7c366d6be582dba3e93442b5de4705a17` |
+| `xnu-troika-cpu-max1898.img` | 3 | teto 1898/1638, `cpu_stress=2 cpu_stress_s=1200`, retorno em 1800 s | `05bd38e7ab63acbaa4c736acdd62597ccba489bd489ada7fe2e99a0e5bcba9a9` |
+| `xnu-troika-cpu-mod2314.img` | 4 | teto 2314/1950, `cpu_stress=1 cpu_stress_s=1200`, retorno em 1800 s | `41493be990fcfd64d17da424250a919acd4decb64f5f1b945fdc565eb89e697d` |
+| `xnu-troika-cpu-max2314.img` | 4 | teto 2314/1950, `cpu_stress=2 cpu_stress_s=1200`, retorno em 1800 s | `1b6aa6528976d6c14893fd51a0d88ff14c5e42ad5a20bc03342d06c37f623f13` |
+
+Um teste por vez, pela RAM, parando na primeira falha, com a trava do aparelho na ordem do dia,
+depois de Metal, modem, watchdog, tela, áudio/vibração/lanterna, sono/fluidez e bateria/medidor,
+salvo reposicionamento, hash igual nos dois lados antes do boot, slot conferido antes e depois,
+bateria acima de metade e sensor mais quente abaixo de 45 °C na partida:
+
+1. **Fumaça curta.** A imagem `smoke`, moderado por 120 segundos no teto de 1898/1638 MHz, com cabo
+   e log desde o boot. Evidência esperada: o job spawnando, a linha do perfil com 8 threads, as
+   fases de carga e repouso no log, os ticks do `com.hakios.wdt` seguindo durante a carga, nenhum
+   reset e a linha de parada por tempo cumprido, sem resultado errado. Para se o job não spawnar, se
+   as threads não forem 8 ou se resetar, porque aí a carga longa mediria outra coisa.
+2. **Moderado longo.** 20 minutos no teto de 1898/1638 MHz. Passa pelos critérios do protocolo:
+   sensor sem ficar acima de 83 °C de forma sustentada, teto térmico sem cair aos clocks do boot e
+   deixar de voltar, nenhum processo do sistema caído e nenhum resultado errado. Para na primeira
+   falha, inclusive na parada por temperatura do próprio programa, que é o teto não segurando.
+3. **Máximo longo.** 20 minutos no mesmo teto, só se o moderado passar, partindo frio de novo.
+   Mesmos critérios; é aqui que se vê onde o teto térmico segura sob carga quase total nos 8
+   núcleos.
+4. **Teto de 2314/1950 MHz.** Moderado e depois máximo, 20 minutos cada, só se o teto de
+   1898/1638 passar nos dois perfis, um por vez e partindo frio. A 2314 MHz o sensor já passou dos
+   85 °C em uso de interface em 2026-12-28, então a parada do programa a 83 °C é esperada como
+   possibilidade, não como surpresa.
+5. **Leitura.** Cada log lido por `core/tools/cpu-sustained.py`, com governador, temperatura,
+   bateria e as linhas do `cpustress` somados do mesmo arquivo, e o resultado registrado aqui
+   separando visto no aparelho, só compila e não sabido.
+
+Com cabo, a corrente da bateria não é o consumo do aparelho, então as sessões acima com log pela USB
+medem clock e temperatura, e o consumo continua sem número até uma execução sem cabo com o log
+recolhido de um jeito provado, que hoje não existe para 20 minutos: o ramoops guardou logs curtos de
+reset, e se ele guarda uma sessão longa inteira é não sabido.
