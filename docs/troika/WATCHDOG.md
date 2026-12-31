@@ -279,14 +279,25 @@ O gancho de sono foi ligado pela frente do sono em 2026-12-31, com `wdt_sleep_pa
 hardware, só compilado: sono e `wdt_progress` só se combinam com esse argumento e depois do teste dele
 no aparelho ([SONO-NUCLEOS.md](SONO-NUCLEOS.md)).
 
-Fila curta da sessão da etapa 5, um teste por vez, parando na primeira falha, com a trava do aparelho,
-hash e log registrados, e sem prender o aparelho esperando análise:
+Imagem pronta fora do aparelho em 2026-12-31, no desktop e sem cópia para o MacBook:
+`xnu-troika-wdt-etapa5-20261231.img`, 52.150.272 bytes, SHA-256 `4c170c66…3e5e`, gerada da receita
+completa atual com kernel de 15.653.400 bytes e ramdisk novo de 24.195.072 bytes, SHA-256
+`7130b3f4…11d`, feito da árvore atual do ramdisk mais `bin/wdttick`, de 65.824 bytes, e
+`LaunchDaemons/com.hakios.wdt.plist`. A prova dentro da imagem pronta: o ramdisk extraído dela tem o
+mesmo hash do ramdisk gerado, e as cadeias `com.hakios.wdt` e `wdttick` estão nele. Linha de comando
+conferida dentro da imagem, com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmico
+(`troika_cpu=4 troika_pm_write=1 troika_cpu_big=1898 troika_cpu_lit=1638`), `mali_gov=1`, `fps_log`,
+`touch_lat=1`, `cpuload=1000`, `s2mu106=1`, `usb_gadget=5`, `restart_to=fastboot` e os demais
+argumentos da receita completa, retorno programado em 1800 segundos. Nada disso foi visto no aparelho
+ainda: é imagem montada e conferida no computador.
 
-1. **Pré-voo.** Imagem iOS pela RAM com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmico
-   (`troika_cpu=4 troika_pm_write=1`, teto 1898/1638), `mali_gov=1`, `fps_log`, `touch_lat=1`,
-   `cpuload=1000`, `s2mu106=1`, `usb_gadget=5` e `restart_to=fastboot` conferidos na linha de comando
-   dentro da imagem, hash igual nos dois lados, aparelho em fastboot e slot conferido, espaço do
-   MacBook conferido antes da cópia. Para se qualquer argumento faltar ou o hash divergir.
+Fila da sessão da etapa 5 sem o mantenedor, um teste por vez, parando na primeira falha, com a trava
+do aparelho, hash e log registrados, e sem prender o aparelho esperando análise. É a sessão que não
+depende de gestos, na ordem do aparelho definida em 2026-12-31, Metal, modem e watchdog em terceiro:
+
+1. **Pré-voo.** Espaço do MacBook conferido antes da cópia, imagem acima copiada em arquivo novo com
+   hash igual nos dois lados, aparelho em fastboot e slot conferido, captura do log de pé. Para se o
+   hash divergir ou faltar espaço, sem apagar nada de outra frente.
 2. **Boot e ocioso de tela acesa.** Um único `fastboot boot` pela RAM até a tela inicial, e deixar o
    aparelho ocioso com a tela acesa por mais de 120 segundos, o dobro do prazo. Evidência esperada:
    linha do loader armando em 60 segundos para o kernel alimentar só com progresso, linha do kernel
@@ -296,10 +307,46 @@ hash e log registrados, e sem prender o aparelho esperando análise:
    linha `wdt_progress: screen off, frames paused, only the launchd tick feeds`, nenhum reset e, ao
    acordar, a linha de tela acesa e a interface respondendo. Para se resetar com a tela apagada ou
    se a linha de tela apagada não aparecer, porque aí o estado da tela não chegou ao alimentador.
-4. **Carga longa com governador.** Roteiro repetido de gestos por 20 minutos sem cabo, como no
-   protocolo de uso sustentado do [CPU.md](CPU.md), com temperatura e consumo no mesmo log e o
-   analisador `core/tools/cpu-sustained.py` ao fim. Para se passar de 83 °C de forma sustentada, se o
-   teto cair aos clocks do boot e não voltar, ou se algum processo do sistema cair.
-5. **Retorno e log.** Retorno ao fastboot pelo mecanismo da imagem, slot conferido, trava liberada
-   logo em seguida e análise off-line do log recolhido, com os ticks, as transições de tela e os
-   períodos do governador separados por fato e interpretação.
+4. **Retorno e trava liberada.** Retorno ao fastboot pelo mecanismo da imagem, slot conferido, trava
+   liberada logo em seguida e análise off-line do log recolhido, com os ticks e as transições de tela
+   separados por fato e interpretação.
+
+A carga longa fica fora dessa sessão, porque depende de gestos: roteiro repetido por 20 minutos sem
+cabo, como no protocolo de uso sustentado do [CPU.md](CPU.md), com temperatura e consumo no mesmo log
+e o analisador `core/tools/cpu-sustained.py` ao fim, continua sessão própria com o mantenedor, primeiro
+no teto de 1898/1638 e só se passar no de 2314/1950. Para se passar de 83 °C de forma sustentada, se
+o teto cair aos clocks do boot e não voltar, ou se algum processo do sistema cair.
+
+## Etapa 5 no aparelho, 2026-12-31
+
+Sessão sem o mantenedor, na ordem do aparelho do dia, Metal, modem e watchdog em terceiro, com a
+trava adquirida às 12:20:00 e liberada às 12:29:45, depois do retorno ao fastboot no slot `b`. Um
+único `fastboot boot` pela RAM da imagem pronta acima, hash igual no desktop e no MacBook, espaço
+livre conferido antes da cópia e nenhuma imagem de outra frente apagada, nenhuma partição escrita e
+Android não iniciado. O log anonimizado, com tempos da sessão e as linhas do watchdog, do job e do
+retorno, é [logs/2026-12-31-wdt-etapa5.log](logs/2026-12-31-wdt-etapa5.log); o bruto da serial,
+2.312.167 bytes, ficou fora do git com o hash registrado no log.
+
+Fatos lidos nos tempos da sessão e na serial: o boot começou às 12:20:47 e a linha do alimentador
+apareceu em 6 segundos; o iOS subiu com `hw.ncpu 8` e `hw.activecpu 8`; o ocioso de tela acesa durou
+302 segundos do boot sem reset; o `button lock` pela console USB apagou a tela e a linha
+`wdt_progress: screen off, frames paused, only the launchd tick feeds` apareceu 2 segundos depois; a
+tela ficou apagada 171 segundos sem reset; o segundo `button lock` acendeu, com a linha de tela acesa
+3 segundos depois; o `return` pela console devolveu o aparelho ao fastboot no mesmo slot `b` às
+12:29:02. O job `com.hakios.wdt` spawnou o `wdttick` 44 vezes no log, a primeira especulativa e as
+demais por intervalo de 10 segundos, do boot até 12:28:48, inclusive com a tela apagada. O governador
+registrou 118 períodos, pico de 70 °C e teto sem queda, e não houve panic nem respring. A linha de
+tela apagada também apareceu uma vez no boot, quando o iOS apagou e acendeu a tela sozinho, com a
+linha de tela acesa em seguida. A leitura do sysctl pela console foi recusada com `EPERM`, porque o
+sysctl não é marcado `CTLFLAG_KERN`; quem escreve é o userland, como desenhado.
+
+Interpretação, separada do fato: sobreviver ao ocioso de tela acesa por 302 segundos e à tela apagada
+por 171 segundos, os dois bem além do prazo de 60 segundos e do dobro dele, com os ticks do launchd
+chegando a cada 10 segundos e os quadros pausados com a tela apagada, prova no iOS real o desenho da
+etapa 5: tela inicial ociosa alimentada pelo launchd sem resetar aparelho saudável, e tela apagada
+alimentada só pelo tick, que é o que faz launchd morto com a tela apagada parar a alimentação e
+resetar. Os 8 núcleos no iOS, com o núcleo de boot em 0 e sem loader residente vigiando, estão
+provados junto. A etapa 5 passa na sessão sem o mantenedor. Continua não provado o que esta sessão
+não exercitou: launchd morto de verdade resetando, interface travada com launchd vivo, que por desenho
+não é pega, a parada de alimentação a 85 °C, o sono combinado com `wdt_progress` e a carga longa de
+20 minutos com gestos, que segue sessão própria com o mantenedor no protocolo do [CPU.md](CPU.md).

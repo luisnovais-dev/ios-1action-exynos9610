@@ -1,0 +1,55 @@
+# Etapa 5 do watchdog, 2026-12-31: iOS com 8 nucleos, launchd respondendo e tela apagada
+# Imagem xnu-troika-wdt-etapa5-20261231.img, 52150272 bytes,
+# SHA-256 4c170c663c8ef6a5ede05fd90a15675d29ce471a9e04033c65e25db4f58c3e5e
+# wdt=progress60 cpus=8 bootcpu=0 troika_cpu=4 troika_pm_write=1 troika_cpu_big=1898
+# troika_cpu_lit=1638 mali_gov=1 fps_log touch_lat=1 cpuload=1000 s2mu106=1 usb_gadget=5
+# restart_to=fastboot, retorno programado em 1800 s; receita completa, demais argumentos omitidos
+# Sessao sem o mantenedor, um unico fastboot boot pela RAM, nenhuma particao escrita,
+# Android nao iniciado. Log bruto da serial: 2312167 bytes, SHA-256
+# 2fd99f755e28582abb89e8b4d2b8c435b022cef056595f91f0fd2bcd1167265f, fora do git;
+# abaixo os tempos da sessao e as linhas do watchdog, do job e do retorno, anonimizados.
+
+## Sessao (tempos no MacBook, -03)
+12:20:00 trava adquirida pela frente watchdog (frente, hora e imagem gravados)
+12:20:47 inicio; aparelho em fastboot, current-slot: b, 7,2 GiB livres no MacBook
+12:20:49 fastboot boot rc=0 (Sending 50928 KB OKAY 1.326s, Booting OKAY 0.174s)
+12:20:53 linha do alimentador vista; primeira linha fps:
+12:25:49 +302 s fim do ocioso de tela acesa, sem reset
+12:25:52 button lock pela console USB
+12:25:54 linha de tela apagada vista
+12:28:43 +476 s fim da tela apagada (171 s apagada), sem reset
+12:28:43 button lock pela console USB
+12:28:46 linha de tela acesa vista
+12:28:52 return pela console USB
+12:29:02 de volta ao fastboot, current-slot: b
+12:29:45 trava liberada
+
+## Linhas da serial
+wdt_progress: feeding the cluster 0 watchdog only while progress advances
+cpu_test: hw.ncpu 8, hw.activecpu 8, hw.physicalcpu 8, hw.logicalcpu 8
+troika_cpu: governor: up to A53 1638 and A73 1898 MHz, the ceiling down from 75 C
+(user/501/com.hakios.wdt) Successfully spawned wdttick because speculative
+(user/501/com.hakios.wdt) Successfully spawned wdttick because interval
+# 44 spawns do wdttick no log, o primeiro especulativo e os demais por intervalo de 10 s,
+# do boot ate 12:28:48, inclusive com a tela apagada
+wdt_progress: screen off, frames paused, only the launchd tick feeds
+# uma vez no boot, quando o iOS apagou a tela e acendeu de novo em seguida, e outra
+# no button lock da sessao; a linha de tela acesa acompanha as duas
+wdt_progress: screen on, ticks or frames feed
+usb> uptime
+usb: up 601.360 s
+usb> button lock
+hx83112a: screen off: backlight off, panel asleep (28, 10)
+wdt_progress: screen off, frames paused, only the launchd tick feeds
+usb> button lock
+hx83112a: screen on: backlight on, panel awake (11, 29)
+wdt_progress: screen on, ticks or frames feed
+usb> uptime
+usb: up 777.819 s
+usb> sysctl kern.hakios_wdt_progress
+usb: sysctl kern.hakios_wdt_progress: EPERM: not marked CTLFLAG_KERN, so the kernel
+     may not reach it (user space may) (1)
+usb> return
+usb: ending the run: the loader will restart the phone
+# governador: 118 linhas troika_cpu: gov, pico hottest 70 C, teto 7 sem queda;
+# bateria SOC=86% com cabo; nenhum panic nem respring no log
