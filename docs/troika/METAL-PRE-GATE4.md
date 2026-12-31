@@ -1663,3 +1663,19 @@ módulo embutido no `bitCodeOffset`, derivado do contêiner pela mesma leitura d
 cópias. A evidência é o SIGSEGV da `glmetal14` na instrução seguinte à chamada com o
 tamanho inteiro da biblioteca: offset mais tamanho passava do fim dos bytes carregados.
 Conformidade verde nas duas cópias.
+
+Imagem `glmetal15` pronta no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada3-20261230/xnu-troika-glmetal15.img`,
+53.159.936 bytes, SHA-256
+`82337225acc68f506b75174de0142ae448965c1bb6c627b3f5c89c1988303c53`, com
+`restart_to=fastboot` confirmado dentro dela. O ramdisk `glmetal-root15.apfs` tem
+24.190.976 bytes e SHA-256
+`1ffcd7ab99ab0ec2c80301d5b7ef4eb47fc5d21ade917e39b30c22f294d47cb4`, diferindo da árvore da
+`glmetal14` em exatamente um dos 505 arquivos, o plug-in, com reextração idêntica. O plug-in
+da cópia `metal-wip` tem 964.784 bytes e SHA-256
+`daa40785ae8f1e09dcd85ef9fc56614f4155eec75e4065c69b3f044330dc5233`; o da cópia `core` tem
+960.480 bytes e SHA-256
+`c4a8df14065fbc7928407609470dc37afc804b5c4167a31db43905b32fa05238`. Fila da sessão: aba GPU
+primeiro para o CoreImage passar do `bitCodeFileSize` e o grafo de stitching aparecer, aba
+Metal com progressão de aberturas, retorno ao fastboot com slot conferido e trava liberada
+assim que a fila terminar ou travar.
