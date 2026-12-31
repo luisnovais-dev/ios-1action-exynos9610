@@ -158,3 +158,22 @@ queda é só do clock acima de 2314 (a imagem que passou também mudou o tempo d
 - Medir bateria e temperatura em uso longo a 1898 / 1638.
 - Saber por que os quadros por segundo não sobem com a CPU mais rápida e por que há carga com a tela apagada.
 - 8º núcleo; prender a thread de desenho aos A73.
+
+## Protocolo de uso sustentado (2026-12-30, ainda não rodado)
+
+Para provar clock sustentado, e não só minutos, a execução é uma só por teto, pela RAM, com
+`restart_to=fastboot`, `troika_cpu=4 troika_pm_write=1`, `mali_gov=1`, `fps_log`, `touch_lat=1`,
+`cpuload=1000` e `s2mu106=1`, sem cabo, porque com cabo a corrente da bateria não é o consumo do
+aparelho. Primeiro o teto de 1898/1638 MHz, o candidato de uso diário, e só se ele passar o de
+2314/1950 MHz. O roteiro é o mesmo nos dois: 20 minutos de gestos repetidos nas mesmas telas, com o
+hash da imagem e o log capturado desde o boot, e um teste por vez, parando na primeira falha.
+
+Passa se o sensor mais quente não ficar acima de 83 °C de forma sustentada, se o teto térmico não
+cair aos clocks do boot e deixar de voltar, e se nenhum processo do sistema cair. A parada térmica a
+85 °C continua anterior a qualquer reset. O log é lido depois por `core/tools/cpu-sustained.py`, que
+soma governador, temperatura, thread de desenho, GPU e bateria do mesmo arquivo e diz o que falta
+quando uma dessas linhas não está lá, e por `core/tools/frames.py`, que separa onde o tempo dos
+quadros lentos foi entre desenho, GPU, espera antes do desenho e cópia. Relido por essa ferramenta,
+o log de 2026-12-28 com teto de 2314/1950 MHz tem 62 períodos do governador, pico de 81 °C, teto
+mínimo no nível 2, A73 a 2314 MHz em 43% do tempo contado e thread de desenho com 20,5 ms de CPU por
+quadro em média, mas nenhuma leitura de bateria, então o consumo daquela execução não foi medido.
