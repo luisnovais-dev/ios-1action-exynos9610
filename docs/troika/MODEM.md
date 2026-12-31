@@ -1005,14 +1005,21 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   `after-subscription`, `after-radio-on`) e os primeiros 8 bytes do payload; a linha periódica de link traz o
   total dos outros canais e o do RFS (`0x29`). Sem fonte conferida para o layout de resposta RFS neste link,
   nenhum protocolo foi inventado e nada é servido ao CP. **Só compila:** o arquivo alterado compilou isolado
-  para objeto arm64 contra os cabeçalhos da árvore montada pelo `xnu/apply.sh`; o kernel completo não compilou
-  neste ambiente (faltam `flex`, `bison`, `m4`, `autoreconf`, `automake` e o theos/SDK do `xnu-deps/setup.sh`) e
-  nenhuma imagem foi gerada aqui (falta o `boot_stock.img` do aparelho). **Não sabido:** tudo o que depende do
+  para objeto arm64 contra os cabeçalhos da árvore montada pelo `xnu/apply.sh` e, em 2026-12-30, o kernel
+  completo compilou e linkou neste ambiente (`make troika_defconfig && LC_ALL=C make kernel`, com
+  `flex`/`bison`/`m4`/`autoconf`/`automake` dos pacotes oficiais do Ubuntu e theos com toolchain Linux e
+  `iPhoneOS16.5.sdk`; `hakios-kernel` de 15.769.712 bytes, SHA-256
+  `e0d34c19ffc3499c03306bec3839fbbd5ef8c52d602b35ecdd9dd5404dc1a7af` já com o padrão `troika_modem_uicc=0`,
+  com o objeto do cliente modem dentro;
+  os checks de conjuntos de símbolos de kext falham como já falhavam nesta configuração). Nenhuma imagem foi
+  gerada aqui (falta o `boot_stock.img` do aparelho). **Não sabido:** tudo o que depende do
   aparelho, a começar por se alguma ordem muda o `SimState(4 → 2)`.
-  - **Divergências código × documento registradas, sem mudança de comportamento:** o padrão de
-    `troika_modem_uicc` no código é `1` (ACTIVATE), embora a seção de testes descartados abaixo diga
-    "Default = 0"; os testes recentes passaram `uicc=0` explícito, então o padrão não foi o que rodou. A decisão
-    sobre o padrão é do mantenedor e segue pendente. E `troika_modem_sdm` é booleano no código: qualquer valor
+  - **Divergência código × documento resolvida (decisão do mantenedor, 2026-12-30):** o padrão de
+    `troika_modem_uicc` no código era `1` (ACTIVATE), embora a seção de testes descartados abaixo dissesse
+    "Default = 0"; os testes recentes passaram `uicc=0` explícito, então o padrão não foi o que rodou. O
+    mantenedor decidiu corrigir o padrão para `0` no código, que é o valor que acampa; `=1` e `=2` continuam
+    disponíveis por boot-arg para comparação. Resta outra divergência, sem mudança de comportamento:
+    `troika_modem_sdm` é booleano no código: qualquer valor
     diferente de zero abre o SDM antes do `sit_start` e liga o dump DBT desde o início, sem a distinção
     `=1`/`=2` que os relatos dos testes `modem39`–`modem48` sugerem; a fila abaixo mantém `=2` só para
     comparar com esses testes.
@@ -1112,9 +1119,9 @@ o CP acampa em células reais (72411/Vivo, 72402/TIM ou 72405/Claro, conforme o 
 
 **Já testado e descartado:**
 - `SET_UICC_SUBSCRIPTION` com `ActivationStatus=1` (ACTIVATE) e skip (2): **não acampa** (CS 0/RAT 0, 23
-  indicações). `0` (DEACTIVATE) é o único que acampa; não é a causa do “SIM inválido”. Default = 0 neste
-  relato; no código o padrão de `troika_modem_uicc` é `1` e a decisão segue pendente (divergência registrada na
-  seção das ordens de ativação acima).
+  indicações). `0` (DEACTIVATE) é o único que acampa; não é a causa do “SIM inválido”. O padrão de
+  `troika_modem_uicc` no código é `0` desde a decisão do mantenedor em 2026-12-30 (antes era `1`, divergência
+  registrada e resolvida na seção das ordens de ativação acima).
 - `SET_AP_SYSTEM_TIME` (`0x0949`): responde `RCM_E_UNDEFINED_CMD` (`0x16`) e não muda o camp; switch
   `troika_modem_time=1` (padrão off).
 - Esperar USIM READY antes do `SET_UICC`, ciclo de energia do SIM (OFF→ON), ciclo de rádio, config antes do

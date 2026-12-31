@@ -119,8 +119,9 @@ static uint8_t raw_ch_seq[16];
 static int troika_pdp_ch = 1;    /* RAW channel of the first PDP context (EXYNOS_CH_ID_PDP_0) */
 static bool verbose;
 static bool irq_attached;
-static int troika_uicc = 1;      /* troika_modem_uicc: ActivationStatus of SET_UICC_SUBSCRIPTION: 1 = ACTIVATE
-				  * (default, as UiccSubActStatus in IRadio 1.0), 0 = DEACTIVATE, 2 = do not send it */
+static int troika_uicc = 0;      /* troika_modem_uicc: ActivationStatus of SET_UICC_SUBSCRIPTION: 0 = DEACTIVATE
+				  * (default, maintainer decision 2026-12-30: 0 is the value that camps, 1 does
+				  * not), 1 = ACTIVATE, 2 = do not send it */
 static int troika_rat = 9;       /* troika_modem_rat: RIL preferred network type (9 = LTE/GSM/WCDMA auto, 4 = LTE only) */
 static char troika_plmn[8];      /* troika_modem_plmn: manual PLMN selection after the radio is on (e.g. "72411") */
 static char troika_sms_pdu[260]; /* troika_modem_sms: PDU hex to send once registered (test path) */
@@ -1336,9 +1337,9 @@ sit_start(void)
 	 * ready, and camped on "any PLMN"; a power cycle makes it re-read the card), wait for its USIM application
 	 * to say READY (appState 5), and only then give the subscription. The byte is ActivationStatus, as the RIL
 	 * builds it (SetUiccHandler logs Slot/AppIndex/SubscriptionType/ActivationStatus and BuildSetUicc sends the
-	 * last one); IRadio's UiccSubActStatus is DEACTIVATE = 0, ACTIVATE = 1.  With 0 (what this driver used by
-	 * mistake) the CP dropped appState to 1 (detected), camped on any PLMN and denied the registration; 1 is
-	 * the default now. troika_modem_uicc=2 skips the message (to compare). */
+	 * last one); IRadio's UiccSubActStatus is DEACTIVATE = 0, ACTIVATE = 1.  On this CP 1 keeps the SIM
+	 * READY but the radio does not camp, and 0 camps (docs/troika/MODEM.md, modem46/modem47), so 0 is the
+	 * default (maintainer decision 2026-12-30). troika_modem_uicc=2 skips the message (to compare). */
 	if (troika_simflow == 0) {
 		uint8_t zero = 0;
 
