@@ -1104,6 +1104,71 @@ our_set_http_body(id self, SEL cmd, id body)
 	}
 }
 
+/* fairplay-75: setup/signin/v2/login demands a REAL NAC v7 stamp (host-proven: no stamp ->
+ * HTTP400/3005, fake597B -> HTTP409 ICLOUD_UNSUPPORTED_DEVICE "Cannot create another iCloud
+ * account with this device") and minting NAC is not available yet. The v1 endpoint
+ * iosbuddy/loginDelegates needs no stamp (host-proven HTTP200, com.apple.mobileme and
+ * com.apple.private.ids both status=0) and authenticates with the very same Authorization
+ * Basic email:PET the device already sends in v2 -- so rewrite the request on the wire: same
+ * headers, URL -> loginDelegates, body -> the v1 shape. The response keeps the delegates/dsid/
+ * status envelope AALoginDelegatesResponse parses. */
+static id
+mme_v1_rewrite(id request)
+{
+	@try {
+		if (![request isKindOfClass:[NSURLRequest class]]) {
+			return request;
+		}
+		NSURLRequest *req = (NSURLRequest *)request;
+		if (![req.URL.host isEqualToString:@"setup.icloud.com"] ||
+		    ![req.URL.path isEqualToString:@"/setup/signin/v2/login"]) {
+			return request;
+		}
+		id body = req.HTTPBody != nil
+		    ? [NSPropertyListSerialization propertyListWithData:req.HTTPBody options:0 format:NULL error:NULL]
+		    : nil;
+		if (![body isKindOfClass:[NSDictionary class]] || dict_get_ci(body, @"protocolVersion") == nil) {
+			return request;
+		}
+		NSString *auth = [req valueForHTTPHeaderField:@"Authorization"];
+		NSString *email = nil, *pet = nil;
+		if ([auth hasPrefix:@"Basic "]) {
+			NSData *decoded = [[NSData alloc] initWithBase64EncodedString:[auth substringFromIndex:6] options:0];
+			NSString *pair = decoded != nil ? [[NSString alloc] initWithData:decoded encoding:NSUTF8StringEncoding] : nil;
+			NSRange colon = [pair rangeOfString:@":"];
+			if (colon.location != NSNotFound) {
+				email = [pair substringToIndex:colon.location];
+				pet = [pair substringFromIndex:colon.location + 1];
+			}
+		}
+		if (email == nil || pet == nil) {
+			say("mme: v2/login rewrite skipped (no Basic email:PET in Authorization)");
+			return request;
+		}
+		id userInfo = dict_get_ci(body, @"userInfo");
+		id delegates = dict_get_ci(body, @"delegates");
+		NSMutableDictionary *v1 = [NSMutableDictionary dictionary];
+		v1[@"apple-id"] = email;
+		v1[@"password"] = pet;
+		v1[@"delegates"] = [delegates isKindOfClass:[NSDictionary class]] ? delegates : @{};
+		id client = [userInfo isKindOfClass:[NSDictionary class]] ? dict_get_ci(userInfo, @"client-id") : nil;
+		v1[@"client-id"] = [client isKindOfClass:[NSString class]] ? client : @"";
+		NSData *v1body = [NSPropertyListSerialization dataWithPropertyList:v1
+		    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+		if (v1body == nil) {
+			return request;
+		}
+		NSMutableURLRequest *rewritten = [req mutableCopy];
+		[rewritten setURL:[NSURL URLWithString:@"https://setup.icloud.com/setup/iosbuddy/loginDelegates"]];
+		[rewritten setHTTPBody:v1body];
+		say("mme: signin/v2/login rewritten to iosbuddy/loginDelegates (v1, no NAC stamp needed)");
+		return rewritten;
+	} @catch (NSException *exception) {
+		say("mme: v2/login rewrite failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		return request;
+	}
+}
+
 /* The SRP ("cpd") sign-in requests in akd go through AppleIDAuthSupport's AIASSession, not through the
  * NSMutableURLRequest adders: -[AIASSession requestWithURL:data:clientInfo:proxiedClientInfo:
  * companionClientInfo:appleITeamId:appleIClientId:additionalHeaders:] (iOS 16.5 signature read from the
@@ -1903,6 +1968,7 @@ our_task_cancel(id self, SEL cmd)
 static id
 our_data_task_wrapped(id self, SEL cmd, id request, id handler)
 {
+	request = mme_v1_rewrite(request);
 	if (handler != nil && auth_capture_want(request)) {
 		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
 		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1919,6 +1985,7 @@ our_data_task_wrapped(id self, SEL cmd, id request, id handler)
 static id
 our_upload_task_wrapped(id self, SEL cmd, id request, id body, id handler)
 {
+	request = mme_v1_rewrite(request);
 	if (handler != nil && auth_capture_want(request)) {
 		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
 		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1935,6 +2002,7 @@ our_upload_task_wrapped(id self, SEL cmd, id request, id body, id handler)
 static id
 our_data_task_plain(id self, SEL cmd, id request)
 {
+	request = mme_v1_rewrite(request);
 	if (auth_capture_want(request) &&
 	    objc_getAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey) == nil) {
 		auth_capture_log(request, nil, nil, nil, nil, "sent");

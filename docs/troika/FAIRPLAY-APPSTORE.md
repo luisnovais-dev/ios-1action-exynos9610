@@ -2188,3 +2188,24 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   conforme ehmo/imsg docs05. PET = spd t[com.apple.gs.idms.pet].token.
 - **Proximo run do host**: GSA_PROBE_MME=1 (sem POSTDATA, e mais rapido) — deve mostrar
   token-keys do mobileme, dsid presente, get_account_settings e o reason do selo falso.
+### fairplay-75 (2026-12-31 noite): v2 exige NAC de verdade; fix = reescrever v2->v1 na fio
+
+- **Run MME com dialogos**: v2 sem selo ->400/3005 (vazio); v2 com selo falso de597 B -> **409
+  ErrorID=ICLOUD_UNSUPPORTED_DEVICE** ("Cannot create another iCloud account with this
+  device"/"This Apple ID is valid but is not an iCloud account") — o servidor PARSEIA o selo e
+  e exatamente o erro que o ehmo/imsg docs05 preve para selo/client-info invalido. **Confirmado:**
+  o v2 so passa com NAC v7 legitimo (client-info embutido identico ao header + anisette coerente).
+- **get_account_settings ->401 UNAUTHORIZED** ("These account credentials are unauthorized") com
+  Basic dsid:mmeAuthToken da spec — probe agora tenta3 formas (dsid:mme, +X-Apple-ADSID,
+  email:pet) para achar a que o servidor aceita.
+- **mmeAuthToken extraido (140 chars)** + cloudKitToken/mapsToken/FMF/FMI/BTMM — v1 continua
+  HTTP200 com os dois delegates status=0.
+- **FIX DO APARELHO (fairplay-70,65fdaea7...)**: reescrita v2->v1 na fio — em mme_v1_rewrite,
+  quando o request e POST setup/signin/v2/login com corpo {protocolVersion...}, troca a URL por
+  iosbuddy/loginDelegates e o corpo pela forma v1 (apple-id/password vem do Authorization Basic
+  email:PET que o proprio dispositivo manda; client-id e delegates mantidos). Sessoes nos tres
+  construtores de task (data wrapped/plain, upload wrapped). Log: "mme: signin/v2/login rewritten
+  to iosbuddy/loginDelegates". A resposta v1 tem o envelope delegates/dsid/status que o
+  AALoginDelegatesResponse parseia.
+- **Risco conhecido**: se o AppleAccount do iOS16.5 so aceitar campos especificos do v2 na
+  resposta, veremos o erro de parse no log; a alternativa e mintar NAC v7 (port do apple-nac).

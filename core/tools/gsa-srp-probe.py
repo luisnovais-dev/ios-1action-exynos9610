@@ -388,14 +388,30 @@ def probe_mme_stage(hdrs, cpd, session, email):
                 dsid = sd.get("dsPrsID") or dsid
     # account settings: Basic dsid:mmeAuthToken (imsg docs05 step4)
     if isinstance(mme_token, str) and dsid is not None:
+        url = "https://setup.icloud.com/setup/get_account_settings"
+        empty = plistlib.dumps({}, fmt=plistlib.FMT_XML)
+        attempts = []
         h = dict(hdrs)
         h["Content-Type"] = "application/x-plist"
         h["Authorization"] = "Basic " + b64((str(dsid) + ":" + mme_token).encode())
-        st, raw, rh = http("https://setup.icloud.com/setup/get_account_settings", h,
-                           plistlib.dumps({}, fmt=plistlib.FMT_XML), "POST")
-        r3 = show("mme get_account_settings", st, raw, rh)
-        if isinstance(r3, dict):
-            print("    settings-keys=%s" % sorted(r3.keys()))
+        attempts.append(("dsid:mmeAuthToken", h))
+        h2 = dict(h)
+        h2["X-Apple-ADSID"] = adsid
+        attempts.append(("dsid:mme + ADSID hdr", h2))
+        h3 = dict(hdrs)
+        h3["Content-Type"] = "application/x-plist"
+        h3["Authorization"] = "Basic " + b64((email + ":" + pet).encode())
+        attempts.append(("email:pet", h3))
+        done = False
+        for name, hh in attempts:
+            st, raw, rh = http(url, hh, empty, "POST")
+            r3 = show("mme get_account_settings [%s]" % name, st, raw, rh)
+            if st == 200 and isinstance(r3, dict):
+                print("    settings-keys=%s" % sorted(r3.keys()))
+                done = True
+                break
+        if not done:
+            print("  mme: get_account_settings rejected all three credential forms")
     else:
         print("  mme: no mmeAuthToken yet -- get_account_settings skipped")
 
