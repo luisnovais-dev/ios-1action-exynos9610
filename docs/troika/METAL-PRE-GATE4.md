@@ -2271,3 +2271,67 @@ contadores distintos ou copiando em blocos logados, para uma sessão curta
 nomear o ponto exato. Critério pré-Gate 4 segue não fechado, porque
 CoreImage e SpriteKit não funcionaram, a aba GPU não fechou `done` e a aba
 Metal não rodou; Gate 4 continua fechado.
+
+## Iteração pós-`glmetal20`: estágios do slot 21 fora dos mutexes do censo e imagem `glmetal21`
+
+Só compila até a próxima sessão, com o aparelho livre para o restante da
+fila, sem trava tomada e sem boot por cima. A sessão da `glmetal20`
+separou o travamento para dentro do slot 21, entre a linha `entered` e a
+linha `returned`, mas esse trecho ainda guardava três pontos que o log não
+separava: os bytes de origem, o destino entregue pelo chamador e o próprio
+log de conclusão. O terceiro ponto é mais plausível do que parecia: o
+`nbCensusLog` escreve por `NSLog` e depois toma os mutexes de problemas e
+do journal, e a linha `entered` fica visível assim que o `NSLog` dela cai,
+antes de qualquer um dos dois mutexes, portanto um bloqueio num deles
+teria exatamente a mesma cara de uma cópia travada.
+
+Implementado nas duas cópias do frontend, sem mudar a semântica provada
+dos argumentos: o stub do `libraryData` loga só por `NSLog`, fora dos dois
+mutexes, e o slot 21 separa os pontos com linhas de estágio distintas, na
+ordem `entered`, uma passada somente de leitura sobre o intervalo de
+origem (`source-ok`, com soma de conferência e primeiro e último byte), a
+cópia em blocos logados de 512 bytes (`copy block i/N`), `copy-done` e só
+então `returned`. A leitura da próxima sessão é direta: `entered` sem
+`source-ok` nomeia a origem; `source-ok` sem o bloco 1 nomeia a escrita no
+destino; blocos parando no meio nomeiam o intervalo do destino;
+`copy-done` sem `returned` nomeia o caminho de retorno; e uma cópia que
+agora completa nomeia os mutexes do censo que o stub não toma mais. O
+intervalo limitado, a posição registrada e o valor devolvido são os
+mesmos da `glmetal20`. A conformidade aprovou neste computador e a ordem
+dos estágios e a ausência de `nbCensusLog` e de caminhada de pilha no stub
+foram conferidas nas duas cópias, com o trecho do stub idêntico entre
+elas. Não sabido até a sessão: qual dos três pontos trava, se o chamador
+aceita os bytes do módulo e monta o grafo de stitching e se CoreImage e
+SpriteKit passam a desenhar.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5, alvo
+`arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da cópia
+`metal-wip`, que é a que sobe na imagem, tem 985.608 bytes e SHA-256
+`de14c7ee769b681770f910523be7e57b83394a7fbbe6da1c0b6c0191b116e569`; o da
+cópia `core`, só compilada, tem 965.096 bytes e SHA-256
+`fda9632bce5a0025cca241bf7e18af04781e039b1c4aa06352e19b9ebfb19779`. O
+ramdisk `glmetal-root21.apfs` tem 24.195.072 bytes e SHA-256
+`489ac4b896b69fd49e19d1c52f38ca5ae093f8a6046ff4a50397e6499a148f2e`,
+diferindo da árvore da `glmetal20` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal21.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada8-20261231/`, arquivo
+novo, 53.164.032 bytes, SHA-256
+`5b7d363e9359714ffc81a0674e637c4fb7e689ba53dfd36908d0d5818832e55e`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de
+boot-args da `glmetal20`.
+
+Fila curta da próxima sessão, só quando a fila, a trava e a liberação do
+mantenedor permitirem, sem teste que dependa de interação dele, com
+`fastboot boot` pela RAM, nenhuma partição escrita e nunca Android:
+pré-voo com cópia em arquivo novo e hash dos dois lados, espaço conferido
+e limpeza só de imagens próprias superadas, `restart_to=fastboot` dentro
+da cópia e slot `b`; aba GPU primeiro e inteira, para o
+`coreimage.software` nomear o ponto do travamento pelas linhas de estágio
+do slot 21, com o grafo de stitching aparecendo se o pedido acontecer, ou
+cair com causa nomeada; aba Metal em seguida, com o `metal.mem.room` por
+último em abertura fresca depois de colhidos os demais resultados, MPS,
+SceneKit e `metal.perf` com clock e temperatura durante a medição;
+retorno ao fastboot, slot `b` conferido e liberação imediata da trava ao
+terminar ou travar, sem segurar o aparelho para análise. Critério
+pré-Gate 4 segue aberto e o Gate 4 continua fechado.

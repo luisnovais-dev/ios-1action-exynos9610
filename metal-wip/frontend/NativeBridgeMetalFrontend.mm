@@ -899,18 +899,46 @@ struct NBLibraryDataObject {
 // 21/22 were called twenty times each, and the only stub changes were the slot 21 copy and
 // the foreign-caller walk in the completion log. Entered-without-returned names the copy or
 // the completion log, returned names the caller after the return, and no entered line names
-// the stretch between libraryData delivery and the first slot call.
+// the stretch between libraryData delivery and the first slot call. glmetal20 separated it
+// that far: entered once (a=44044, b=6704) and no returned in over two minutes, so the hang
+// is inside slot 21, between the entered line and the returned line. That stretch still held
+// three points the log did not separate: the source bytes, the destination the caller handed
+// over, and the completion log itself -- nbCensusLog writes through NSLog and then takes the
+// problem and journal mutexes, and the entered line is visible as soon as its NSLog lands,
+// before either mutex, so a block on one of them would look exactly like a hung copy. The
+// stub therefore logs by NSLog alone now, outside both mutexes, and slot 21 separates its
+// points with distinct stage lines: entered, a read-only pass over the source range
+// (source-ok with its checksum), the copy in logged 512-byte blocks, copy-done, and only
+// then returned. Source-ok without block 1 names the destination write; blocks stopping
+// mid-copy name the destination range; copy-done without returned names the return path;
+// and a copy that now completes names the census-log mutexes the stub no longer takes. The
+// semantics are unchanged: same bounded range, same position, same return value.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
- nbCensusLog([NSString stringWithFormat:
-     @"native-metal: libraryData vtable slot %d (offset 0x%x) entered a=0x%llx b=0x%llx c=0x%llx position %llu of %llu bytes",
+ NSLog(@"native-metal: libraryData vtable slot %d (offset 0x%x) entered a=0x%llx b=0x%llx c=0x%llx position %llu of %llu bytes",
      slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
-     (unsigned long long)before,(unsigned long long)object->bytesLength]);
+     (unsigned long long)before,(unsigned long long)object->bytesLength);
  if(slot==21) {
   uint64_t avail=a<object->bytesLength?object->bytesLength-a:0;
   uint64_t take=b<avail?b:avail;
-  if(c>0x10000 && take) {memcpy((void *)c,object->bytes+a,(size_t)take);object->position=a+take;result=(uintptr_t)take;}
+  if(c>0x10000 && take) {
+   uint64_t sum=0;for(uint64_t i=0;i<take;i++)sum+=object->bytes[a+i];
+   NSLog(@"native-metal: libraryData slot 21 source-ok %llu bytes at %llu sum %llu first 0x%x last 0x%x",
+       (unsigned long long)take,(unsigned long long)a,(unsigned long long)sum,
+       object->bytes[a],object->bytes[a+take-1]);
+   uint64_t blocks=(take+511)/512;
+   for(uint64_t i=0;i<blocks;i++) {
+    uint64_t off=i*512,chunk=take-off<512?take-off:512;
+    memcpy((void *)(c+off),object->bytes+a+off,(size_t)chunk);
+    NSLog(@"native-metal: libraryData slot 21 copy block %llu/%llu copied %llu of %llu bytes",
+        (unsigned long long)(i+1),(unsigned long long)blocks,
+        (unsigned long long)(off+chunk),(unsigned long long)take);
+   }
+   object->position=a+take;result=(uintptr_t)take;
+   NSLog(@"native-metal: libraryData slot 21 copy-done %llu bytes position %llu",
+       (unsigned long long)take,(unsigned long long)object->position);
+  }
  }
  else if(slot==22) {result=0;}
  else if(slot==23) {object->position=a<=object->bytesLength?a:object->bytesLength;}
@@ -920,11 +948,10 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
   if(a>0x10000 && take) {memcpy((void *)a,object->bytes+object->position,(size_t)take);object->position+=take;result=(uintptr_t)take;}
  }
  else if(slot==25) {result=(uintptr_t)object->bytesLength;}
- nbCensusLog([NSString stringWithFormat:
-     @"native-metal: libraryData vtable slot %d (offset 0x%x) returned a=0x%llx b=0x%llx c=0x%llx position %llu->%llu of %llu bytes returned 0x%llx",
+ NSLog(@"native-metal: libraryData vtable slot %d (offset 0x%x) returned a=0x%llx b=0x%llx c=0x%llx position %llu->%llu of %llu bytes returned 0x%llx",
      slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
      (unsigned long long)before,(unsigned long long)object->position,
-     (unsigned long long)object->bytesLength,(unsigned long long)result]);
+     (unsigned long long)object->bytesLength,(unsigned long long)result);
  return result;
 }
 template<int Slot> static uintptr_t nbLibraryDataSlot(void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
