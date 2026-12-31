@@ -1201,3 +1201,128 @@ anterior em falha sem registro.
   durante o `metal.perf` até uma linha de DVFS cair dentro do bracket e qualquer número do
   caminho nativo. Tudo isso é prova da próxima sessão única, quando o mantenedor liberar o
   aparelho, e o critério pré-Gate 4 continua sem fechar até lá.
+
+## Sessão única no aparelho (2026-12-30, imagem `glmetal11`)
+
+A sessão rodou na ordem da fila, só com `fastboot boot` pela RAM, slot `b`, sem flash, sem
+escrever partição e sem iniciar o Android, depois de o mantenedor liberar o aparelho às 23:07.
+O pré-voo conferiu a imagem no desktop e a cópia em arquivo novo no MacBook com tamanho e
+SHA-256 idênticos dos dois lados, 51.824.640 bytes e
+`f5a4a9c8546b55b4eb2def9e518ffc8013ffd48a148b1904460250503aebba5f`, com `restart_to=fastboot`
+confirmado dentro da cópia que subiu e `current-slot` igual a `b`. O boot subiu estável, com a
+tela inicial desenhada, zero `hakios-guard` e zero `MESA: error: mmap`, GPU a 44 °C na primeira
+linha de DVFS e sensor térmico máximo na faixa de 71 a 74 °C no início. O job de boot imprimiu
+a remoção de um único arquivo, o `metalcheck.log` do container do System Check, e a primeira
+abertura da aba Metal anunciou `run: 137 tests` sem marcador, provando de novo o zero da aba
+Metal; o `gpucheck.log` não apareceu entre os removidos nesta sessão, e a aba GPU abriu mostrando
+0 de 84 sem marcador visível, mas não chegou a rodar, como registrado abaixo. O log filtrado é o
+[2026-12-30-pregate4-glmetal11-usb.log](logs/2026-12-30-pregate4-glmetal11-usb.log), com SHA-256
+`469248035942fe71594189f02dd4a1f32f18e77919150a4f1a993192d9dc4230`; o log bruto ficou fora do git. O journal `pipelines.log` continua não recuperável
+pela console USB, e as linhas de censo da captura serial são a cópia da sessão.
+
+A progressão de marcadores executou três aberturas da aba Metal. A primeira partiu de zero e
+caiu no `metal.mps` em SIGABRT, a segunda, com o `metal.mps` marcado e pulado, caiu no
+`mps.scale` também em SIGABRT, e a terceira, com os dois marcados, chegou a 130 dos 137 testes,
+com 102 PASS, 22 FAIL, 2 CRASHED de marcadores desta própria sessão e 4 SKIP, sem fechar o
+`done`: logo depois do `metal.mem.room` passar, com footprint de 2.567 MB, uma onda de jetsam
+derrubou serviços do sistema, o System Check foi terminado pelo backboardd para respawn e o
+SpringBoard terminou, com o novo shell registrado em seguida e a tela parada no spinner de
+loading por minutos, sem recuperação, o que o mantenedor também viu no aparelho às 23:20. A
+frente foi parada nesse ponto conforme o critério de parar, sem forçar reboot nem novo boot, e
+os sete testes que faltaram na terceira abertura são `metal.gputime`, `metal.consts.many`,
+`metal.compute.skinning` e os quatro SKIP de fim de aba, `metal.stress`,
+`metal.compute.skinning.frame`, `gpu.hangs` e `gpu.dropped`. A aba GPU não rodou nesta sessão
+por causa dessa parada, portanto CoreImage e SpriteKit pelo caminho da aba GPU, e os números
+da aba GPU contra 67/4/3/10, ficaram sem prova nova. O retorno ao fastboot ficou pelo mecanismo da imagem, o `-s 1800` do boot das 23:09, sem reboot forçado e sem novo boot, e a conferência do slot depois do retorno ficou para o mantenedor ou para a próxima sessão, porque esta frente foi parada e documentada com o aparelho ainda ocupado na tela de loading.
+
+### O que a sessão provou, frente a frente
+
+O MPS avançou onde a evidência da `glmetal10` apontava e nomeou os dois abortos restantes. O
+`makeAliasable` foi respondido ao MPSCore e o `mps.blur` passou, o `mps.probe` passou na
+terceira abertura, e `mps.histogram` e `mps.convolution` continuaram passando. O `metal.mps`
+caiu em SIGABRT com a causa agora nomeada na asserção do próprio MPS: o `default.metallib` do
+`MPSMatrix` não foi encontrado, depois da escada de famílias 1008, 1006 e 1005 respondendo
+zero e da última pergunta `supportsTextureWriteRoundingMode:(2) = 1` com chamador no MPSCore.
+O `mps.scale` caiu em SIGABRT sobre a recusa já classificada: o pipeline
+`bilinear_scale_r_fp32` foi feito, o `lanczosVerticalFullUpScale` foi recusado pelo
+`TexelOffset` que o metal2vulkan sobre o PanVk não oferece, e a asserção do MPS nomeia esse
+kernel e esse motivo. Nenhum dos dois abortos é crash novo fora dos conhecidos, mas os dois
+continuam crash, e o critério do mantenedor para o Gate 4, nenhum teste crashando, não se
+cumpre.
+
+O CoreImage e o SpriteKit não avançaram nesta sessão, porque a prova deles mora na aba GPU,
+que não rodou: nenhuma linha `libraryData answered`, `bitCodeOffset answered` ou
+`stitched library` apareceu na captura, o grafo real de stitching continua não observado e o
+`metal.spritekit` continuou preto. A aceitação do `bitCodeOffset` pelo chamador continua,
+portanto, não provada, e nada nesta sessão a substitui.
+
+O SceneKit separou a hipótese sem desenhar: o censo de identidade mostra o pipeline de render
+do SceneKit feito e usado em seguida no encoder, com as funções reais
+`commonprofile_vert` e `commonprofile_frag`, amostras 1, cor 81 e profundidade 252, sem
+nenhuma entrega de pipeline `nil` na sessão e sem nenhuma destruição sem uso, e mesmo assim o
+snapshot do `metal.scenekit` voltou branco. As hipóteses de nunca pediu, recusa nossa, descarte
+sem uso e `nil` entregue estão desligadas para esse pedido; o que resta é pipeline feito e
+usado desenhando branco ou vazio, e o próximo passo off-line é ligar o que esse draw escreve,
+ou não escreve, no alvo de 192x192 do passe censurado, sem chute de família.
+
+O `metal.perf` mediu com DVFS dentro do bracket pela primeira vez: o `metal.perf.control`
+passou com 2,31 ms, abaixo do limiar de 3 ms do K40, o `metal.perf.arrays` falhou com NaN em
+238.322 pixels e 1.009,50 ms e o `metal.perf.toon` falhou com 173,01 ms contra o limiar de
+25 ms do K40, e entre duas linhas de bracket do trecho do perf caiu a linha de DVFS com
+1.053 MHz, o clock máximo, GPU a 63 °C e os milissegundos por MHz dela, com o bracket anterior
+registrando sensor térmico de 61 °C. É uma medida só, no clock máximo e com o aparelho já
+quente do trabalho da aba, sem repetição a frio nesta sessão por causa da parada; os limiares
+do K40 continuam fora do critério e o NaN continua defeito de correção conhecido.
+
+As falhas da terceira abertura conferem com a classificação da Fatia 1, K40-only e conhecidos
+que o nativo reimplementa, com as exceções nomeadas: o defeito sRGB/MSAA do
+`metal.msaa.memory` persistiu com 675.395 pixels errados no passe sRGB, o censo de passes
+mostra o passe sRGB e a única linha `pipeline/pass mismatch` da sessão é a do pipeline
+depth-only de sombra entrando no passe de profundidade, que não é o passe sRGB e não explica
+o magenta, portanto o defeito continua bloqueante apontando para a bridge e o backend; o
+`metal.ui.text` passou nesta abertura, sem deixar de ser intermitente entre sessões; e o
+respring por jetsam depois do `metal.mem.room` é evento novo desta sessão, fora da
+classificação, com causa provável na pressão de memória do footprint de 2.567 MB daquele
+teste somada ao trabalho acumulado da aba, e não provada além da onda de jetsam e das
+terminações registradas no log.
+
+### Critério, item a item, depois da sessão
+
+- **Aba Metal `done` com MPS realmente executado, sem crash novo: não fechou.** Os quatro
+  testes de MPS executaram nesta imagem, com `mps.blur` e `mps.probe` passando e os dois
+  SIGABRT conhecidos nomeados, o do `MPSMatrix` sem metallib e o do `TexelOffset`, mas a aba
+  não fechou `done` por causa do respring por jetsam e crash continua havendo.
+- **CoreImage e SpriteKit funcionando, com `libraryData`, `bitCodeOffset` e stitching de
+  verdade: não fechou e não foi provado nesta sessão.** A aba GPU não rodou, nenhuma linha de
+  `libraryData`, `bitCodeOffset` ou stitching apareceu e o `metal.spritekit` continuou preto.
+- **SceneKit desenhando com pipeline válido: não fechou.** O pipeline foi feito e usado, sem
+  `nil` e sem descarte, e o snapshot continuou branco.
+- **Falhas restantes todas classificadas: não fechou.** As falhas conferem com a classificação,
+  com o defeito sRGB/MSAA ainda bloqueante, os dois abortos do MPS nomeados e o respring por
+  jetsam como evento novo fora da classificação.
+
+Portanto o critério pré-Gate 4 não fechou nesta sessão e o Gate 4 continua fechado, também
+pela condição do mantenedor de nenhum teste crashar. O próximo passo off-line, sem aparelho, é
+tratar o metallib do `MPSMatrix` que o `metal.mps` procura, ligar o draw branco do SceneKit ao
+alvo dele a partir do censo, separar a pressão de memória que derrubou o SpringBoard depois do
+`metal.mem.room` e só então repetir a sessão com a aba GPU cedo na fila, para o
+`bitCodeOffset` e o grafo de stitching serem provados antes de qualquer frente longa.
+
+## Provado, só compila, não sabido (depois da sessão `glmetal11`)
+
+- **Visto no aparelho:** a `glmetal11` subiu pela RAM com a aba Metal partindo de zero
+  marcadores, três aberturas executaram a progressão até 130 dos 137 testes com 102 PASS,
+  22 FAIL, 2 CRASHED de marcadores da sessão e 4 SKIP, o `makeAliasable` destravou o
+  `mps.blur` e o `mps.probe` passou, os SIGABRT do `metal.mps` e do `mps.scale` ganharam causa
+  nomeada na asserção do MPS, o pipeline do SceneKit foi feito e usado sem `nil` e o snapshot
+  continuou branco, o `metal.perf` mediu 2,31 ms no controle com DVFS de 1.053 MHz e GPU a
+  63 °C dentro do bracket, o defeito sRGB/MSAA persistiu sem mismatch que o explique e um
+  respring por jetsam depois do `metal.mem.room` parou a sessão antes do `done` e antes da
+  aba GPU.
+- **Só compila:** nada novo nesta sessão; o conjunto das rodadas off-line continua provado só
+  no computador até onde a sessão o exercitou, e o `bitCodeOffset` não foi exercitado.
+- **Não sabido:** a aceitação do `bitCodeOffset` e o grafo real de stitching, por que o draw do
+  SceneKit com pipeline válido volta branco, a causa do defeito sRGB/MSAA, se o
+  `metal.gputime`, o `metal.consts.many` e o `metal.compute.skinning` passam nesta imagem, a
+  repetição a frio do `metal.perf`, os números da aba GPU nesta imagem e qualquer número do
+  caminho nativo.
