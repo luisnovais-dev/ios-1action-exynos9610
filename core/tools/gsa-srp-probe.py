@@ -7,9 +7,16 @@
 # (ec=-1 "Unexpected response from IDMS Server" for a made-up account such as test@example.com).
 # Uses only a clearly made-up account and the synthetic identity below; no real Apple ID or
 # credential is read, stored or sent. Run via core/tools/gsa-srp-probe.sh.
+# fairplay-64: with GSA_PROBE_PASSWORD set (read from the environment, never printed or stored) the
+# remote mode continues into a real o=complete: SRP-6a over the RFC 5054 group, spd decrypted
+# (AES-256-CBC, keys from the SRP session) and the session printed as names/types/sizes only --
+# adsid, tokens and sk are never shown. GSA_PROBE_POSTDATA=1 then exercises gsas.../Gsservice2/
+# postData (the endpoint every public client skips; akd calls it and our device logs stop there)
+# and lookup/v2. GSA_PROBE_2FA=1 drives the trusted-device code (stdin) and re-logins once.
 # Credits: SRP-6a over the RFC 5054 2048-bit group with SHA-256 (the group apple-auth's srp.cpp uses);
 # the request shape follows apple-auth (MIT) and what gsa-probe-adi.hpp documents.
-import os, sys, time, uuid, base64, hashlib, plistlib, urllib.request, urllib.error, subprocess, json
+import os, sys, time, uuid, base64, hashlib, hmac, plistlib, urllib.request, urllib.error, urllib.parse, subprocess, json
+from http import cookiejar
 
 GROUP_PRIME = (
     "AC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050A37329CBB4A099ED8193E0757767A1"
@@ -25,15 +32,247 @@ def now_utc():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 def http(url, headers, body=None, method="POST"):
+    # one cookie jar for the whole probe: the GSA session (postData, lookup/v2) travels in cookies
+    _opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_JAR))
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with _opener.open(req, timeout=30) as r:
             return r.status, r.read(), dict(r.headers)
     except urllib.error.HTTPError as e:
         return e.code, e.read(), dict(e.headers)
 
+_JAR = cookiejar.CookieJar()
+
 def b64(b):
     return base64.b64encode(b).decode()
+
+# fairplay-64: o=complete. The formulas are apple-auth's srp.cpp (MIT; "SRP formulas adapted from
+# ipsw/ipatool"): SRP-6a on the RFC 5054 2048-bit group, x = SHA256(salt | SHA256(":" |
+# PBKDF2-HMAC-SHA256(SHA256(password), salt, i))), K = SHA256(S), M1 = SHA256((SHA256(N) xor
+# SHA256(g padded to N)) | SHA256(user) | salt | A | B | K), M2 = SHA256(A | M1 | K); the spd is
+# AES-256-CBC with HMAC(K, "extra data key:") and IV HMAC(K, "extra data iv:")[:16]. Integers
+# encode minimal big-endian (apple-auth's Number::encode), A as sent, B per GSA_PROBE_BENC.
+def _sha(b):
+    return hashlib.sha256(b).digest()
+
+
+def srp_proof(email, password, salt, B_bytes, iterations, scheme, a, A_bytes):
+    n_bytes = N.to_bytes(256, "big")
+    g_pad = bytes(255) + b"\x02"
+    k = int.from_bytes(_sha(n_bytes + g_pad), "big")
+    u = int.from_bytes(_sha(A_bytes + B_bytes), "big")
+    material = _sha(password.encode())
+    if scheme == "s2k_fo":
+        material = material.hex().encode()
+    derived = hashlib.pbkdf2_hmac("sha256", material, salt, iterations, 32)
+    x = int.from_bytes(_sha(salt + _sha(b":" + derived)), "big")
+    base = (int.from_bytes(B_bytes, "big") - k * pow(G, x, N)) % N
+    S = pow(base, a + u * x, N)
+    K = _sha(S.to_bytes(max(1, (S.bit_length() + 7) // 8), "big"))
+    group_hash = bytes(p ^ q for p, q in zip(_sha(n_bytes), _sha(g_pad)))
+    M1 = _sha(group_hash + _sha(email.encode()) + salt + A_bytes + B_bytes + K)
+    M2 = _sha(A_bytes + M1 + K)
+    return M1, M2, K
+
+
+def aes_cbc_decrypt(key, iv, data):
+    # AES-256-CBC + PKCS7 through the system openssl: no extra Python dependency
+    p = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-K", key.hex(), "-iv", iv.hex()],
+                       input=data, capture_output=True)
+    if p.returncode != 0:
+        raise RuntimeError("openssl decrypt failed: " + p.stderr.decode()[:200])
+    return p.stdout
+
+
+def parse_spd_session(clear):
+    # the SPD is an XML <dict> fragment without a plist root (apple-auth's parse_grandslam_session)
+    if clear.lstrip().startswith(b"<dict>"):
+        clear = b'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0">' + clear + b"</plist>"
+    return plistlib.loads(clear)
+
+
+def describe_session(session):
+    # names, types and sizes only: adsid, tokens and sk are the account's secrets
+    parts = []
+    for key in sorted(session):
+        v = session[key]
+        if key in ("adsid", "DsId", "GsIdmsToken", "idmsToken", "sk"):
+            parts.append("%s=%s" % (key, "present" if v else "missing"))
+        elif isinstance(v, bytes):
+            parts.append("%s=<%d bytes>" % (key, len(v)))
+        elif isinstance(v, dict):
+            parts.append("%s={%s}" % (key, ", ".join(sorted(str(k) for k in v))))
+        else:
+            text = str(v)
+            parts.append("%s=%s" % (key, text if len(text) <= 60 else text[:60] + "..."))
+    return "; ".join(parts)
+
+
+def srp_complete_stage(label, gs_url, hdrs, cpd, email, init_R, a, A_bytes, password):
+    B, salt, iterations = init_R.get("B"), init_R.get("s"), init_R.get("i")
+    scheme = init_R.get("sp", "s2k")
+    if not (isinstance(B, bytes) and isinstance(salt, bytes) and isinstance(iterations, int)):
+        print("  complete: challenge incomplete (i/s/B types %s/%s/%s)" %
+              (type(iterations).__name__, type(salt).__name__, type(B).__name__))
+        return None, None
+    if os.environ.get("GSA_PROBE_BENC") == "raw":
+        B_used = B
+    else:
+        B_used = int.from_bytes(B, "big").to_bytes(max(1, (int.from_bytes(B, "big").bit_length() + 7) // 8), "big")
+    M1, M2, K = srp_proof(email, password, salt, B_used, iterations, scheme, a, A_bytes)
+    cpd2 = dict(cpd)
+    cpd2["X-Apple-I-Client-Time"] = now_utc()
+    h = dict(hdrs)
+    h["Content-Type"] = "text/x-xml-plist"
+    h["Accept"] = "*/*"
+    body = plistlib.dumps({"Header": {"Version": "1.0.1"},
+                           "Request": {"M1": M1, "c": init_R.get("c"), "o": "complete",
+                                       "u": email, "cpd": cpd2}}, fmt=plistlib.FMT_XML)
+    st, raw, rh = http(gs_url, h, body, "POST")
+    cookies = [piece.split("=")[0].strip() for piece in rh.get("Set-Cookie", "").split(",") if "=" in piece]
+    print("  SRP complete POST -> HTTP %d (%d bytes) set-cookie=%s" % (st, len(raw), cookies))
+    try:
+        resp = plistlib.loads(raw)
+    except Exception as e:
+        print("  complete unparseable: %r %r" % (e, raw[:200]))
+        return None, None
+    R = resp.get("Response", {}) or {}
+    Status = R.get("Status", {}) or {}
+    interesting = {k: Status[k] for k in ("ec", "hsc", "em", "au", "ed") if k in Status}
+    print("  complete Response keys: %s" % sorted(R.keys()))
+    print("  complete Status: %s" % interesting)
+    au = Status.get("au")
+    if Status.get("ec") != 0 or not isinstance(R.get("M2"), bytes):
+        print("  => complete refused; nothing decrypted")
+        return None, au
+    if not hmac.compare_digest(R["M2"], M2):
+        print("  => M2 mismatch: our proof was not accepted (try GSA_PROBE_BENC=raw|default)")
+        return None, au
+    print("  M2 verified (our proof was accepted)")
+    key = hmac.new(K, b"extra data key:", hashlib.sha256).digest()
+    iv = hmac.new(K, b"extra data iv:", hashlib.sha256).digest()[:16]
+    try:
+        session = parse_spd_session(aes_cbc_decrypt(key, iv, R["spd"]))
+    except Exception as e:
+        print("  spd decrypt/parse failed: %s" % e)
+        return None, au
+    print("  session: %s" % describe_session(session))
+    return session, au
+
+
+def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
+    adsid, idms = session.get("adsid"), session.get("GsIdmsToken")
+    if not (isinstance(adsid, str) and isinstance(idms, str)):
+        print("  postdata: the session has no adsid/GsIdmsToken")
+        return
+    h = dict(hdrs)
+    h["Content-Type"] = "text/x-xml-plist"
+    h["Accept"] = "*/*"
+    h["X-Apple-Identity-Token"] = b64((adsid + ":" + idms).encode())
+    url = urls.get("postData") or "https://gsas.apple.com/grandslam/GsService2/postdata"
+    variants = [
+        ("empty Request", {"Header": {"Version": "1.0.1"}, "Request": {}}),
+        ("u+cpd", {"Header": {"Version": "1.0.1"}, "Request": {"u": adsid, "cpd": cpd}}),
+    ]
+    for name, payload in variants:
+        st, raw, rh = http(url, h, plistlib.dumps(payload, fmt=plistlib.FMT_XML), "POST")
+        line = "  postdata [%s] -> HTTP %d (%d bytes)" % (name, st, len(raw))
+        try:
+            r = plistlib.loads(raw)
+            R = r.get("Response") if isinstance(r, dict) else None
+            if isinstance(R, dict):
+                St = R.get("Status") or {}
+                line += " Response keys=%s Status={%s}" % (
+                    sorted(R.keys()),
+                    ", ".join("%s=%r" % (k, St[k]) for k in ("ec", "hsc", "em", "au") if k in St))
+            else:
+                line += " top=%s" % (sorted(r.keys()) if isinstance(r, dict) else type(r).__name__)
+        except Exception:
+            line += " body=[%s]" % raw[:160].decode("utf-8", "replace").replace("\n", " ")
+        print(line)
+    st, raw, _ = http(gs_url + "/lookup/v2/" + urllib.parse.quote(adsid, safe=""), h, None, "GET")
+    print("  lookup/v2/<adsid> -> HTTP %d (%d bytes)" % (st, len(raw)))
+
+
+def remote_srp_init(gs_url, hdrs, cpd, email):
+    """A fresh o=init (new ephemeral) for the relogin after a trusted-device code."""
+    a = int.from_bytes(os.urandom(32), "big")
+    A = pow(G, a, N)
+    A_bytes = A.to_bytes((A.bit_length() + 7) // 8, "big")
+    h = dict(hdrs)
+    h["Content-Type"] = "text/x-xml-plist"
+    h["Accept"] = "*/*"
+    cpd2 = dict(cpd)
+    cpd2["X-Apple-I-Client-Time"] = now_utc()
+    req = {"Header": {"Version": "1.0.1"},
+           "Request": {"A2k": A_bytes, "o": "init", "ps": ["s2k", "s2k_fo"], "u": email, "cpd": cpd2}}
+    st, raw, _ = http(gs_url, h, plistlib.dumps(req, fmt=plistlib.FMT_XML), "POST")
+    try:
+        R = (plistlib.loads(raw).get("Response") or {})
+    except Exception as e:
+        print("  relogin init unparseable: %r" % e)
+        return None, None, None
+    print("  relogin init -> HTTP %d Status=%s" % (st, R.get("Status")))
+    return R, a, A_bytes
+
+
+def run_login_stage(gs_url, hdrs, cpd, email, init_R, a, A_bytes):
+    """fairplay-64: o=complete on this host (GSA_PROBE_PASSWORD), then the steps the device takes
+    that no public client implements: GsService2/postData and lookup/v2. GSA_PROBE_2FA=1 drives
+    the trusted-device code (stdin, or GSA_PROBE_2FA_CODE) and re-logins once, as apple-auth does."""
+    password = os.environ.get("GSA_PROBE_PASSWORD", "")
+    if not password:
+        return
+    bag_h = dict(hdrs)
+    bag_h["Content-Type"] = "text/x-xml-plist"
+    bag_h["Accept"] = "*/*"
+    st, raw, _ = http("https://gsa.apple.com/grandslam/GsService2/lookup", bag_h, None, "GET")
+    urls = {}
+    try:
+        urls = plistlib.loads(raw).get("urls") or {}
+    except Exception:
+        pass
+    print("[login] bag HTTP %d postData=%s" % (st, "yes" if urls.get("postData") else "no"))
+    session, au = srp_complete_stage("[login]", gs_url, hdrs, cpd, email, init_R, a, A_bytes, password)
+    if (session is not None and au == "trustedDeviceSecondaryAuth" and
+            os.environ.get("GSA_PROBE_2FA") == "1"):
+        adsid, idms = session.get("adsid"), session.get("GsIdmsToken")
+        if isinstance(adsid, str) and isinstance(idms, str):
+            th = dict(hdrs)
+            th["X-Apple-Identity-Token"] = b64((adsid + ":" + idms).encode())
+            th["Accept"] = "text/x-xml-plist"
+            th.update({"X-Apple-Client-App-Name": "Xcode",
+                       "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+                       "X-Xcode-Version": "27.0 (27A5218g)",
+                       "X-Apple-App-Info": "com.apple.gs.xcode.auth"})
+            trigger = urls.get("trustedDeviceSecondaryAuth") or "https://gsa.apple.com/auth/verify/trusteddevice"
+            st, _, _ = http(trigger, th, None, "GET")
+            print("[login] trusted-device trigger -> HTTP %d" % st)
+            code = input("[login] trusted-device code (6 digits): ").strip() if sys.stdin.isatty() \
+                else os.environ.get("GSA_PROBE_2FA_CODE", "")
+            if len(code) == 6 and code.isdigit():
+                th2 = dict(th)
+                th2["security-code"] = code
+                validate = urls.get("validateCode") or "https://gsa.apple.com/grandslam/GsService2/validate"
+                st, raw, _ = http(validate, th2, None, "GET")
+                accepted = False
+                try:
+                    vs = (plistlib.loads(raw).get("Response") or {}).get("Status") or {}
+                    accepted = vs.get("ec") == 0
+                    print("[login] validateCode -> HTTP %d Status=%s" %
+                          (st, {k: vs[k] for k in ("ec", "hsc", "em") if k in vs}))
+                except Exception as e:
+                    print("[login] validateCode -> HTTP %d unparseable: %r" % (st, e))
+                if accepted:
+                    R2, a2, A2 = remote_srp_init(gs_url, hdrs, cpd, email)
+                    if R2 and "i" in R2:
+                        session, au = srp_complete_stage("[login]", gs_url, hdrs, cpd, email,
+                                                         R2, a2, A2, password)
+            else:
+                print("[login] no code given; skipping the trusted-device step")
+    if session is not None and os.environ.get("GSA_PROBE_POSTDATA") == "1":
+        probe_postdata_stage(hdrs, cpd, urls, session, gs_url)
+
 
 def run_probe(label, identity):
     devid = str(uuid.uuid4()).upper()
@@ -263,6 +502,8 @@ def run_remote(server, email):
         print("        machine from here (keys stay on the server) -- try the other server, or v3.")
     elif isinstance(R, dict) and "i" in R:
         print("  => Apple accepted the request and returned the SRP challenge (ec=0 path).")
+    if os.environ.get("GSA_PROBE_PASSWORD") and isinstance(R, dict) and "i" in R:
+        run_login_stage(gs_url, h, cpd, email, R, a, A_bytes)
 
 
 if __name__ == "__main__":

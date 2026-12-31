@@ -2,7 +2,12 @@
 # Host diagnostic (not part of the test suite): compiles gsa-probe-adi.cpp against the vendored
 # apple-auth ADI module and runs gsa-srp-probe.py, which does a GrandSlam SRP o=init for the made-up
 # account test@example.com with a fresh host-provisioned anisette. Prints the GSA Status.
-# Usage: sh core/tools/gsa-srp-probe.sh [email] [old|new]
+# Usage: sh core/tools/gsa-srp-probe.sh [email] [old|new|remote] [server]
+#   GSA_PROBE_PASSWORD=<pw>   continue into o=complete on this host (the password is read from the
+#                             environment, never printed or stored; the session prints as names only)
+#   GSA_PROBE_POSTDATA=1      after a complete session: exercise gsas.../postData and lookup/v2
+#   GSA_PROBE_2FA=1           trusted-device code from stdin (or GSA_PROBE_2FA_CODE) + relogin
+#   GSA_PROBE_BENC=raw        hash B exactly as the server sent it instead of minimal (fallback)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)

@@ -1703,6 +1703,12 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 		NSURLRequest *req = (NSURLRequest *)request;
 		NSMutableString *line = [NSMutableString stringWithFormat:@"auth-capture %s: %s %s", phase,
 		    (req.HTTPMethod ?: @"?").UTF8String, (req.URL.absoluteString ?: @"?").UTF8String];
+		/* names only: header values carry the identity token and anisette material */
+		NSArray *req_names = [[[req allHTTPHeaderFields] allKeys] sortedArrayUsingSelector:@selector(compare:)];
+		if (req_names.count > 0) {
+			[line appendFormat:@" req-h=[%s]",
+			    [[req_names componentsJoinedByString:@", "] UTF8String]];
+		}
 		id reqbody = upload_body != nil ? upload_body : req.HTTPBody;
 		if ([reqbody isKindOfClass:[NSData class]] && [(NSData *)reqbody length] > 0) {
 			id plist = [NSPropertyListSerialization propertyListWithData:reqbody options:0 format:NULL error:NULL];
@@ -1722,6 +1728,12 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 		if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
 			NSHTTPURLResponse *http = response;
 			[line appendFormat:@" HTTP=%ld", (long)http.statusCode];
+			NSArray *resp_names = [[[http allHeaderFields] allKeys]
+			    sortedArrayUsingSelector:@selector(compare:)];
+			if (resp_names.count > 0) {
+				[line appendFormat:@" resp-h=[%s]",
+				    [[resp_names componentsJoinedByString:@", "] UTF8String]];
+			}
 			id cookie = http.allHeaderFields[@"Set-Cookie"];
 			if ([cookie isKindOfClass:[NSString class]]) {
 				/* names only: the values are session material */

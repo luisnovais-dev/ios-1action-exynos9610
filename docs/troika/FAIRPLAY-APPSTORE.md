@@ -1918,3 +1918,42 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **fairplay-63 pronta para boot**: 41.869.312 bytes, SHA-256 198f40dba074e7cf... (.sha256),
   restart_to=fastboot confirmado. Log da sessao: fp-20261231-1110, 17.826 linhas, hash bf5d6dbd...
 - Aparelho devolvido ao fastboot (11:28), fila liberada; o usuario avisara quando estiver disponivel.
+
+
+### fairplay-64 (2026-12-31 11:28-11:56, off-line): postData e da bag; probe ganha o=complete
+
+- **A bag do GrandSlam foi obtida no host** (GET GsService2/lookup com headers estilo Xcode:
+  X-Mme-Client-Info + UA akd + bundle Xcode + SRL-NO sintetico -> HTTP 200,21672 bytes):123 chaves
+  em urls/, incluindo **postData = https://gsas.apple.com/grandslam/GsService2/postdata** (e
+  validateCode, trustedDeviceSecondaryAuth, midStart/Sync/Finish, fetchAuthMode...), cfgs
+  (UseErrorMsgFromIdMS, gsEndpointIdentifiers,2faUpgradeAccountTypePriority...) e env
+  (apsEnv=production, idmsEnv=IdMS). O endpoint nao e obscuro: e oficial — so que nenhum cliente
+  publico o chama.
+- **Sondagem do postData sem sessao**: POST com dict vazio -> HTTP 200,0 bytes (sem cookie de
+  sessao nao faz nada; a resposta real do akd deve depender da sessao do SRP).
+- **Referencia de fluxo completa encontrada**: apple-auth/apple-auth (C++20, atualizado ontem),
+  src/client/authentication.cpp + src/crypto/srp.cpp — init (A2k, ps s2k/s2k_fo), complete
+  (M1, c, o=complete), verify M2, spd = AES-256-CBC com HMAC(K, "extra data key:") e IV
+  HMAC(K, "extra data iv:")[:16] (iv.resize(16) deles), SPD e fragmento <dict> sem raiz plist;
+  au=trustedDeviceSecondaryAuth -> GET trustedDevice + codigo no header security-code do GET
+  validateCode -> relogin (init+complete de novo); depois o=apptokens com checksum
+  HMAC(sk, "apptokens"+adsid+app) e envelope et (AES-GCM, layout3+16+ct+16, chave=sk).
+  SRP deles (srp.cpp, "adapted from ipsw/ipatool"): grupo RFC5054-2048, x = SHA256(salt |
+  SHA256(":" | PBKDF2(SHA256(pw), salt, i))), s2k_fo usa o hex do digest como material,
+  K = SHA256(S) com encode minimal (Number::encode = mbedtls_mpi_size), M1/M2 na formula classica.
+- **gsa-srp-probe.py estendido (fairplay-64)**: cookie jar unico no probe; srp_proof() em Python
+  (auto-checagem deterministica verde; s2k != s2k_fo; parse do fragmento dict); o=complete com
+  GSA_PROBE_PASSWORD (lida so do ambiente, nunca impressa/armazenada); decrypt do spd via openssl
+  (AES-256-CBC, sem dependencia nova); sessao impressa SO como nomes/tipos/tamanhos (adsid, tokens
+  e sk nunca aparecem); GSA_PROBE_POSTDATA=1 -> variantes do postData com X-Apple-Identity-Token
+  (b64 adsid:GsIdmsToken) + lookup/v2/<adsid>; GSA_PROBE_2FA=1 -> trusted-device (stdin) e relogin;
+  GSA_PROBE_BENC=raw -> fallback da codificacao do B. Smoke com conta falsa: ec=-1 (IDMS alcancado,
+  comportamento documentado). Uso no cabecalho do .sh.
+- **dylib**: auth-capture agora loga TAMBEM os nomes de headers do request e da resposta
+  (req-h=[...] resp-h=[...]; valores nunca — ha identity token/anisette). dylib356.424 bytes;
+  **fairplay-64 pronta**:41.869.312 bytes, SHA-256 c240373860c5986f..., restart_to=fastboot.
+- **Proximos passos**: (1) quando o usuario quiser, rodar no host
+  GSA_PROBE_PASSWORD=<senha> sh core/tools/gsa-srp-probe.sh <email> remote <server>
+  com GSA_PROBE_POSTDATA=1 — da para ver a resposta do postData e do lookup/v2 SEM o aparelho;
+  (2) com o aparelho livre, bootar a fairplay-64 e repetir o login pela App Store com a captura
+  de resposta (delegate) ativa — o log dira o corpo e a resposta do postdata do akd.
