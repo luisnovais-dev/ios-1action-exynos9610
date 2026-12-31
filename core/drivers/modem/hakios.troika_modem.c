@@ -14,6 +14,9 @@
  *                  system (the SpringBoard injection in userland/src/inject_sb.c reads _up, _registered, _bars, _dbm,
  *                  _radio and _operator for the status bar's cellular items).
  * troika_modem=2   the same, with every FMT RX frame logged (the bring-up view).
+ * troika_modem_order=0  chooses the activation order of sit_start() for the registration tests.
+ *                  0 is the current order, 1 subscription first, 2 radio first, 3 wait for the SIM indication
+ *                  before any SIT command (docs/troika/MODEM.md).
  *
  * Nothing happens without the boot-argument. Nothing here writes the flash: NV is read into the CP's memory by the
  * bring-up (read only), and every message goes to the CP over the IPC map.
@@ -33,6 +36,7 @@
 #include <kern/thread.h>
 #include <libkern/libkern.h>
 #include <mach/kern_return.h>
+#include <mach/mach_time.h>
 #include <mach/mach_types.h>
 #include <pexpert/pexpert.h>
 #include <sys/errno.h>
@@ -126,7 +130,49 @@ static bool troika_profile;      /* troika_modem_profile=1: send SET_DATA_PROFIL
 static int troika_simflow;       /* troika_modem_sim: 0 = the power-cycle flow; 1 = keep the SIM the CP brought up
                                   * (skip SET_SIM_CARD_POWER OFF/ON and the slot mapping; test switch) */
 static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
+static int troika_order;         /* troika_modem_order: 0 = the current sit_start() order; 1 = SET_UICC_SUBSCRIPTION
+                                  * before any radio power command; 2 = radio configured and on, subscription after
+                                  * the 3 s wait; 3 = no SIT command before the 0x0210 SIM indication or 10 s */
 static bool sdm_started;
+
+/* Phase 1 registration tests (docs/troika/MODEM.md, hypotheses 2 and 3): where sit_start() is, so a RAW frame on
+ * a channel this driver does not speak (RFS is 0x29) can be logged with the step that was running, and when the
+ * SIM/radio indications arrived, counted from the start of the initial drain. Recording only: nothing is answered
+ * on those RAW channels, and no indication payload is logged. */
+enum sit_phase {
+	SIT_PHASE_BEFORE_RADIO_OFF = 0,
+	SIT_PHASE_RADIO_OFF_SETTLE,
+	SIT_PHASE_AFTER_SUBSCRIPTION,
+	SIT_PHASE_AFTER_RADIO_ON,
+};
+static enum sit_phase sit_phase = SIT_PHASE_BEFORE_RADIO_OFF;
+static const char *const sit_phase_names[] = {
+	"before-radio-off", "radio-off-settle", "after-subscription", "after-radio-on",
+};
+static uint64_t drain_start_abs;        /* mach_absolute_time() when the initial drain began; 0 until then */
+static uint32_t ind_sim_count, ind_radio_count, ind_radio_ready_count;
+static uint32_t raw_other_ch_frames[256];
+static uint32_t raw_other_frames, raw_other_logged;
+
+static uint64_t
+ms_since_drain(void)
+{
+	uint64_t ns = 0;
+
+	if (drain_start_abs == 0)
+		return 0;
+	absolutetime_to_nanoseconds(mach_absolute_time() - drain_start_abs, &ns);
+	return ns / 1000000;
+}
+
+/* A marker line for one activation order, with the RAW frame number and the DBT frame count of this instant, so
+ * the console log and the DBT dump can be aligned offline. Orders 1..3 only: order 0 keeps the current log. */
+static void
+order_marker(const char *what)
+{
+	sit_say("modem: ORDER%d MARKER %s raw_frame %u dbt_frames %u uicc %d at %llu ms since initial drain\n",
+	    troika_order, what, raw_frames, raw_dbt_shown, troika_uicc, (unsigned long long)ms_since_drain());
+}
 static bool sdm_dump;            /* dump DBT frames once radio is on (set at poll 1) */
 static bool sms_sent;
 
@@ -604,6 +650,21 @@ rcm_dispatch(const uint8_t *rcm, uint32_t plen, uint8_t channel)
 			dlen = plen - RCM_HDR_IND;
 		rx_indications++;
 		switch (msg_id) {
+		case 0x0210:            /* SIM indication: counted and timed for troika_modem_order=3; payload not logged */
+			ind_sim_count++;
+			sit_say("modem: indication 0x0210 SIM count %u len %u at %llu ms since initial drain\n",
+			    ind_sim_count, dlen, (unsigned long long)ms_since_drain());
+			break;
+		case 0x0802:            /* radio indication: counted and timed; payload not logged */
+			ind_radio_count++;
+			sit_say("modem: indication 0x0802 radio count %u len %u at %llu ms since initial drain\n",
+			    ind_radio_count, dlen, (unsigned long long)ms_since_drain());
+			break;
+		case 0x0803:            /* radio-ready indication: counted and timed; payload not logged */
+			ind_radio_ready_count++;
+			sit_say("modem: indication 0x0803 radio-ready count %u len %u at %llu ms since initial drain\n",
+			    ind_radio_ready_count, dlen, (unsigned long long)ms_since_drain());
+			break;
 		case 0x0906: {          /* IND_SIGNAL_STRENGTH: logged with the shape of the probe's; the sysctl takes it from GET */
 			if (verbose && sit_signal_len == 0)
 				hexdump("IND 0x906 data", data, dlen > 64 ? 64 : dlen);
@@ -726,15 +787,35 @@ raw_pump_rx(void)
 		plen = len - 12;
 		if (ch == 0x51 || (ch >= 1 && ch <= 10)) {
 			take = plen < sizeof(sample) ? plen : sizeof(sample);
-			if (take != 0)
-				ring_read(sample, raw_rx, RAW_RX_SIZE, ring_next(RAW_RX_SIZE, tail, 12), take);
 		} else {
-			take = 0;
+			/* Hypothesis 3 (NV/RFS) is recording only: the first 8 payload bytes are the frame header
+			 * the log may show; the rest of an unknown channel's payload is never read or logged. */
+			take = plen < 8 ? plen : 8;
 		}
+		if (take != 0)
+			ring_read(sample, raw_rx, RAW_RX_SIZE, ring_next(RAW_RX_SIZE, tail, 12), take);
 		wire = (len + 7) & ~7u;
 		ipc_map[9] = ring_next(RAW_RX_SIZE, tail, wire);
 		__asm__ volatile ("dsb sy" ::: "memory");
 		raw_frames++;
+		if (ch != 0x51 && !(ch >= 1 && ch <= 10)) {
+			raw_other_frames++;
+			raw_other_ch_frames[ch]++;
+			if (raw_other_ch_frames[ch] <= 3 && raw_other_logged < 64) {
+				char head[17];
+				static const char h[] = "0123456789abcdef";
+
+				raw_other_logged++;
+				for (uint32_t i = 0; i < take; i++) {
+					head[2 * i] = h[sample[i] >> 4];
+					head[2 * i + 1] = h[sample[i] & 15];
+				}
+				head[2 * take] = 0;
+				sit_say("modem: RAW other channel %#x frame %u ch_seq %u payload %u phase %s head %s "
+				    "(channel count %u, unanswered)\n", ch, raw_frames, ch_seq, plen,
+				    sit_phase_names[sit_phase], take != 0 ? head : "-", raw_other_ch_frames[ch]);
+			}
+		}
 		if (ch >= 1 && ch <= 10 && take >= 20 && plen <= 1514) {
 			raw_pdp_frames++;
 			raw_pdp_bytes += plen;
@@ -1171,6 +1252,46 @@ sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uin
 		sit_say("modem: SET_DATA_PROFILE: no answer\n");
 }
 
+/* SET_UICC_SUBSCRIPTION (0x0249) with the byte troika_modem_uicc chose, or the skip when it is 2. One place for
+ * every activation order, so the message on the wire is the same wherever in sit_start() it is sent. */
+static void
+sit_send_uicc(void)
+{
+	uint16_t cause = 0;
+
+	if (troika_uicc == 2) {
+		sit_say("modem: UICC subscription skipped (troika_modem_uicc=2)\n");
+	} else {
+		uint8_t u = (uint8_t)troika_uicc;
+
+		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0)
+			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
+	}
+	sit_phase = SIT_PHASE_AFTER_SUBSCRIPTION;
+}
+
+/* troika_modem_order=3: no SIT command before the CP's 0x0210 SIM indication, or 10 s. The SDM diagnostic
+ * session, when asked for, is already open (it is not a SIT command and the DBT has to cover this wait); the
+ * indication may also have arrived during the initial drain, which still counts as before any command. */
+static void
+sit_wait_sim_indication(void)
+{
+	int waited = 0;
+
+	order_marker("wait-sim-indication-begin");
+	while (ind_sim_count == 0 && waited < 10000) {
+		modem_pump_rx();
+		if (ind_sim_count != 0)
+			break;
+		IOSleep(10);
+		waited += 10;
+	}
+	if (ind_sim_count != 0)
+		order_marker("wait-sim-indication-seen");
+	else
+		order_marker("wait-sim-indication-timeout-10s");
+}
+
 static void
 sit_start(void)
 {
@@ -1186,6 +1307,17 @@ sit_start(void)
 	if (troika_sdm)
 		sdm_dump = true;
 
+	/* Activation order (troika_modem_order, hypothesis 2): 0 keeps the sequence below exactly as it was. 1 sends
+	 * the subscription as the first SIT command, before any radio power command, and does not repeat it at its
+	 * usual point. 2 holds it until after the radio is on. 3 waits for the SIM indication first. */
+	if (troika_order == 3)
+		sit_wait_sim_indication();
+	if (troika_order == 1) {
+		order_marker("subscription-before-radio-begin");
+		sit_send_uicc();
+		order_marker("subscription-before-radio-done");
+	}
+
 	/* 1. radio: ask its state and turn it OFF. The CP boots with the radio already on and the SIM not yet
 	 * powered: the network registration it starts then is denied, and it stays denied. A clean OFF -> SIM ->
 	 * ON sequence is what gives the modem a fresh attach with the SIM ready (2026-12-30; SIM Vivo is valid). */
@@ -1197,6 +1329,7 @@ sit_start(void)
 		sit_say("modem: radio power OFF: cause %#x\n", cause);
 	else
 		sit_say("modem: radio power OFF failed\n");
+	sit_phase = SIT_PHASE_RADIO_OFF_SETTLE;
 	IOSleep(800);
 
 	/* 2. SIM: power it OFF and ON again (the CP may have evaluated the SIM as invalid at boot, before it was
@@ -1255,13 +1388,13 @@ sit_start(void)
 		}
 	}
 	IOSleep(200);
-	if (troika_uicc == 2) {
-		sit_say("modem: UICC subscription skipped (troika_modem_uicc=2)\n");
+	if (troika_order == 1) {
+		order_marker("subscription-not-repeated");
+		sit_phase = SIT_PHASE_AFTER_SUBSCRIPTION;
+	} else if (troika_order == 2) {
+		order_marker("subscription-held-until-radio-on");
 	} else {
-		uint8_t u = (uint8_t)troika_uicc;
-
-		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0)
-			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
+		sit_send_uicc();
 	}
 	IOSleep(300);
 	{
@@ -1401,6 +1534,13 @@ sit_start(void)
 	else
 		sit_say("modem: radio power ON failed\n");
 	IOSleep(3000);
+	sit_phase = SIT_PHASE_AFTER_RADIO_ON;
+	if (troika_order == 2) {
+		order_marker("subscription-after-radio-on-begin");
+		sit_send_uicc();
+		sit_phase = SIT_PHASE_AFTER_RADIO_ON;
+		order_marker("subscription-after-radio-on-done");
+	}
 	sit_diag();
 }
 
@@ -1598,6 +1738,7 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 	cellular_up = 1;
 
 	/* drain the initial indications the CP sends on its own (radio state, SIM status changed, ...) */
+	drain_start_abs = mach_absolute_time();
 	while (waited_ms < 1000) {
 		engine_wait_ms(20);
 		waited_ms += 20;
@@ -1646,11 +1787,12 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 				sdm_dump = true;
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
-				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, RAW TX %u (raw rx head %u tail %u)\n",
+				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, other channels %u frames "
+				    "(RFS 0x29: %u), RAW TX %u (raw rx head %u tail %u)\n",
 				    rx_frames, rx_bad,
 				    rx_indications, (unsigned long long)irq_count, irq_attached ? "IRQ attached" : "polling only",
 				    raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_pdp_frames, raw_pdp_bytes,
-				    raw_tx_frames, ipc_map[8], ipc_map[9]);
+				    raw_other_frames, raw_other_ch_frames[0x29], raw_tx_frames, ipc_map[8], ipc_map[9]);
 		}
 		waited_ms += 10;
 	}
@@ -1686,10 +1828,13 @@ hakios_troika_modem_init(void)
 				troika_simflow = t > 2 ? 2 : (int)t;
 			if (PE_parse_boot_argn("troika_modem_profile", &t, sizeof(t)))
 				troika_profile = t != 0;
+			if (PE_parse_boot_argn("troika_modem_order", &t, sizeof(t)))
+				troika_order = t > 3 ? 3 : (int)t;
 		}
 	}
-	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d)\n", level,
-	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat);
+	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d, activation order %d)\n", level,
+	    verbose ? "FMT frames logged" : "quiet", troika_uicc, troika_uicc == 2 ? ", skipped" : "", troika_rat,
+	    troika_order);
 	if (troika_sms_pdu[0] != 0)
 		sit_say("modem: SMS test queued (%u PDU hex chars) for after registration\n", (unsigned)strlen(troika_sms_pdu));
 	if (troika_sdm)
