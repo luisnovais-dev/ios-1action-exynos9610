@@ -301,3 +301,31 @@ SHA-256 idênticos dos dois lados. Nada foi bootado: só compila e está pronto.
 | `xnu-troika-sono-c.img` | 4 | `wdt=progress60 syssleep=1 wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638`, retorno em 900 s | `7be0caaada1c3c4668abcaf1e96019429fac064b0bc206120d7d984ca56b31e7` |
 | `xnu-troika-sono-d.img` | 5, tempos | `wdt=0 troika_cpu_big=1898 troika_cpu_lit=1638 touch_lat=1 cpuload=1000 mali_gov=1`, retorno em 900 s | `f59d2b77723097c9a3b48d864a96e7dc13e4cf0aff9e7d4faba69ec2667dacf7` |
 | `xnu-troika-sono-e.img` | 5, pilhas | a D mais `glprof=500`, retorno em 900 s | `06b6878907ff15742a0b1b3ebac31f9b5a05dd1aafc96598da029493a45e6198` |
+
+
+### Sessão de 2026-12-31: parada no pré-voo por temperatura de partida
+
+Visto no aparelho, só `fastboot boot` pela RAM, slot `b` conferido antes e depois de cada
+boot, trava do aparelho adquirida às 17:11:54 -03 e liberada às 17:12:07 -03 na primeira
+tentativa e adquirida às 17:13:07 -03 e liberada às 17:15:39 -03 na segunda, com ausência
+conferida. As cinco imagens tinham 52.142.080 bytes e SHA-256 iguais aos registrados acima.
+
+A imagem A (`wdt=0 syssleep=1 sleep_wake_after=90`) bootou até a tela inicial
+(`finished startup after 16.17s`), bateria de 86,10% na primeira leitura, mas o sensor
+mais quente na primeira leitura foi 45,0 °C nos dois boots, e o pré-voo desta fila exige
+abaixo de 45 °C. Pelo critério escrito, a sessão parou aí: o aparelho voltou ao fastboot
+pelo `return` da consola USB, slot `b` conferido e trava liberada, sem segurar o aparelho
+esperando arrefecer. No tempo observado após o `autolock: idle for 30 s` e o
+`hx83112a: screen off`, nenhuma linha `hakios: sleep:` apareceu, então o sono sem
+watchdog continua não exercitado. A imagem B não foi exercitada porque acordar pelo
+power depende do dedo do mantenedor. As imagens C, D e E não foram bootadas nesta
+sessão, porque a fila para na primeira falha, que foi o pré-voo. Continua não sabido se o
+sono entra, se acorda pelo `sleep_wake_after`, se a pausa do watchdog segura os 150 s e
+os números da cena de fluidez.
+
+Divergência registrada para a próxima tentativa: a imagem C leva `autolock=30`, e o
+critério do passo 4 pede mais de 120 s ocioso com a tela acesa depois de acordar para
+provar o rearme do watchdog. Sem toque, o bloqueio automático apaga a tela aos 30 s,
+então ou a imagem C é regerada com `autolock` maior, ou o critério muda antes do boot;
+ocioso de tela apagada não prova o mesmo, porque esta branch não tem o job `wdttick` da
+etapa 5 e, sem quadros nem tick, o watchdog venceria legitimamente.
