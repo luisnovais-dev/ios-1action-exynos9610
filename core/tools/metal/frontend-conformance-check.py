@@ -12,6 +12,14 @@ load-bearing, in both copies of the frontend:
 - NBFunction answers the reflection accessors a conforming MTLFunction is
   expected to have, so reading them cannot die on an unrecognised selector;
 - the nil/foreign render pipeline diagnostic logs its callers once;
+- NBFunction answers libraryData with the real bytes it was made from (the
+  selector Core Image and SpriteKit died on in the glmetal9 run), refuses by
+  name when it carries none, and every library/function creation site passes
+  those bytes on, so no path silently loses them;
+- the stitching refusal logs the whole graph (descriptor, archives, functions,
+  graphs, attributes, nodes with arguments and control dependencies) line by
+  line to NSLog and to the pipelines.log journal, ending with a summary line,
+  so the graph is recoverable from a session log without truncation;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=.
 
@@ -79,6 +87,30 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: stitching refusal and capacity answers present")
+        for needle in ["- (NSData *)libraryData", "libraryData answered:",
+                       "libraryData refused:", "- (NSData *)bitcodeData",
+                       "bitcodeData refused:", "libraryDataBytes",
+                       "libraryDataKind", '@"metallib"', '@"air-bitcode"']:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        # Every creation site must hand the bytes on: wrapped foreign function,
+        # specialized, plain and zero-constants functions, and the three library
+        # constructors (data, file, bare AIR). Seven assignments of the bytes
+        # to a library or function, plus the two property declarations.
+        assignments = text.count("libraryDataBytes=")
+        if assignments < 7:
+            return fail(f"{rel}: only {assignments} libraryDataBytes assignments, "
+                        "a creation site drops the bytes")
+        print(f"ok {rel}: libraryData answered from carried bytes "
+              f"({assignments} creation-site assignments)")
+        for needle in ["stitchLogLine", "stitch descriptor", "stitch archive",
+                       "stitch function", "stitch graph", "attribute",
+                       "arguments [", "controlDependencies [",
+                       "input argumentIndex", "stitch graph log end",
+                       '"STITCH "']:
+            if needle not in text:
+                return fail(f"{rel}: stitch graph log lacks {needle}")
+        print(f"ok {rel}: stitch graph log complete and journalled")
 
     mkimage = (ROOT / "core/devices/troika/mkimage.sh").read_text()
     if 'ARGS="restart_to=fastboot $ARGS"' not in mkimage:

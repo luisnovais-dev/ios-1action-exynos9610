@@ -552,16 +552,65 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 // ---- libraries, functions, states ----
 @interface NBLibrary : NBObject <MTLLibrary>
 @property(nonatomic) NmbLibrary *handle;
+@property(nonatomic,strong) NSData *libraryDataBytes;   // the bytes this library was made from, for -[NBFunction libraryData]
+@property(nonatomic,copy) NSString *libraryDataKind;    // @"metallib", @"air" or @"air-bitcode": what those bytes are, said in the log
 @end
 @interface NBFunction : NBObject <MTLFunction>
 @property(nonatomic) NmbFunction *handle;
 @property(nonatomic) NmbLibrary *ownedLibrary;
+@property(nonatomic,strong) NSData *libraryDataBytes;   // the real bytes this function was made from (its library's, or its own AIR)
+@property(nonatomic,copy) NSString *libraryDataKind;
 @property(nonatomic,copy) NSString *name;
 @property(nonatomic) MTLFunctionType functionType;
 @property(nonatomic) std::string constantsText;   // name:type:hex of each constant value it was specialized with (the journal's)
 @end
+static NSString *nbCallerName(void *address) {
+ Dl_info info={};
+ if(!address || !dladdr(address,&info) || !info.dli_fname)return @"?";
+ const char *image=strrchr(info.dli_fname,'/');
+ return [NSString stringWithFormat:@"%s+%llx",image?image+1:info.dli_fname,
+     (unsigned long long)((uintptr_t)address-(uintptr_t)info.dli_fbase)];
+}
+// One census line per distinct answer, so a framework asking every frame does not flood the log and
+// a session still names every function, kind and caller that asked.
+static bool nbCensusOnce(NSString *key) {
+ static NSMutableSet *seen;
+ @synchronized([NBFunction class]) {
+  if(!seen)seen=[NSMutableSet set];
+  if([seen containsObject:key])return false;
+  [seen addObject:key];return true;
+ }
+}
 @implementation NBFunction
 - (void)dealloc {if(_handle)nmb_function_release(_handle);if(_ownedLibrary)nmb_library_release(_ownedLibrary);}
+// The SPI selector Core Image and SpriteKit send before mounting a stitched descriptor (glmetal9:
+// -[NBFunction libraryData] unrecognized selector, after ci_stdlib/ci_filters/ci_filters_stitchable
+// failed to load, so the graph was never observed). The answer is the real data this function was
+// made from -- the metallib bytes of its library, or its own AIR module when it was wrapped from
+// Apple's compiler -- never a faked stitched library. NSData, as bitcodeData answers; whether the
+// caller accepts that type is what the next session proves, and the caller is logged either way. A
+// function carrying no bytes is refused by name (nil, logged), not by exception.
+- (NSData *)libraryData {
+ NSData *data=_libraryDataBytes;
+ NSString *key=[NSString stringWithFormat:@"libraryData %@ %@ %lu",_name?:@"?",_libraryDataKind?:@"none",(unsigned long)data.length];
+ if(nbCensusOnce(key)) {
+  if(data.length)NBLOG(@"native-metal: libraryData answered: %@ %@ %lu bytes caller %@",
+      _name?:@"?",_libraryDataKind?:@"?",(unsigned long)data.length,nbCallerName(__builtin_return_address(0)));
+  else NBLOG(@"native-metal: libraryData refused: %@ carries no library bytes caller %@",
+      _name?:@"?",nbCallerName(__builtin_return_address(0)));
+ }
+ return data.length?data:nil;
+}
+// Only a function wrapped from Apple's compiler carries its own AIR module. A metallib function
+// carries the whole library, which is not its bitcode, so that case is refused by name instead of
+// faked; the bridge does not expose one function's module out of a metallib yet.
+- (NSData *)bitcodeData {
+ if([_libraryDataKind isEqualToString:@"air-bitcode"] && _libraryDataBytes.length)return _libraryDataBytes;
+ NSString *key=[NSString stringWithFormat:@"bitcodeData %@ %@",_name?:@"?",_libraryDataKind?:@"none"];
+ if(nbCensusOnce(key))NBLOG(@"native-metal: bitcodeData refused: %@ carries %@, not its own AIR module, caller %@",
+     _name?:@"?",_libraryDataKind?:@"none",nbCallerName(__builtin_return_address(0)));
+ return nil;
+}
 - (MTLFunctionOptions)options {return MTLFunctionOptionNone;}
 // Reflection the bridge does not expose yet. Empty, not absent: a framework that reads these on a
 // conforming MTLFunction (Core Image, SceneKit, MPS) must not die on an unrecognised selector, and an
@@ -593,6 +642,7 @@ static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **er
  if(!handle){if(error)*error=nbError([NSString stringWithFormat:@"foreign function %@: %@",name?:@"?",lastError()]);NBLOG(@"native-metal: function handle refused: %@ (%@)",lastError(),name?:@"?");nmb_library_release(library);return nil;}
  NBFunction *wrapped=[NBFunction new];wrapped.handle=handle;wrapped.ownedLibrary=library;wrapped.name=name?:@"";
  wrapped.functionType=(MTLFunctionType)nmb_function_type(handle);
+ wrapped.libraryDataBytes=data;wrapped.libraryDataKind=@"air-bitcode";
  keep.push_back(wrapped);
  return wrapped;
 }
@@ -669,6 +719,7 @@ static std::string quartzCoreCallers();
   if(error)*error=nbError([NSString stringWithFormat:@"specialized function: %@",lastError()]);return nil;
  }
  NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
+ function.libraryDataBytes=self.libraryDataBytes;function.libraryDataKind=self.libraryDataKind;
  function.constantsText=text;if(error)*error=nil;return (id<MTLFunction>)function;
 }
 - (void)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values completionHandler:(void (^)(id<MTLFunction>,NSError *))handler {
@@ -699,6 +750,7 @@ static std::string quartzCoreCallers();
  gTimeFunction.add(functionBegan);
  if(!handle){static std::atomic<int> logged;if(logged.fetch_add(1)<32)NBLOG(@"native-metal: function %@ refused: %@",name?:@"?",lastError());return nil;}
  NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
+ function.libraryDataBytes=self.libraryDataBytes;function.libraryDataKind=self.libraryDataKind;
  return (id<MTLFunction>)function;
 }
 // Shader priming (PrimeShaders.h): the function with each of its function constants set to zero, or nil.
@@ -706,6 +758,7 @@ static std::string quartzCoreCallers();
  NmbFunction *handle=name?nmb_function_new_zero_constants(_handle,name.UTF8String):nullptr;
  if(!handle)return nil;
  NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
+ function.libraryDataBytes=self.libraryDataBytes;function.libraryDataKind=self.libraryDataKind;
  return (id<MTLFunction>)function;
 }
 @end
@@ -1856,6 +1909,32 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
  return true;
 }
 
+// The stitching graph log: one line per function, graph, node and attribute, to NSLog (the serial
+// log a session already captures) and to the pipelines.log journal (prefixed STITCH), so the whole
+// graph is recoverable even where a single long line would be truncated. Nothing essential is
+// summarised away: names, types, arguments, control dependencies, options and archives all appear.
+static void stitchLogLine(NSString *line) {
+ NSLog(@"%@",line);
+ journal(std::string("STITCH ")+(line.UTF8String?:"?"));
+}
+static NSString *stitchCapped(NSString *text) {
+ if(!text)return @"?";
+ return text.length>256?[text substringToIndex:256]:text;
+}
+static NSString *stitchNodeSummary(id node) {
+ if(!node)return @"nil";
+ if([node isKindOfClass:[MTLFunctionStitchingFunctionNode class]])
+  return [NSString stringWithFormat:@"fn:%@",[(MTLFunctionStitchingFunctionNode *)node name]?:@"?"];
+ if([node isKindOfClass:[MTLFunctionStitchingInputNode class]])
+  return [NSString stringWithFormat:@"input:%lu",(unsigned long)[(MTLFunctionStitchingInputNode *)node argumentIndex]];
+ return [NSString stringWithFormat:@"%@:%@",NSStringFromClass([node class]),stitchCapped([node description])];
+}
+static NSString *stitchNodeList(NSArray *nodes) {
+ NSMutableArray *parts=[NSMutableArray array];
+ for(id node in nodes)[parts addObject:stitchNodeSummary(node)];
+ return [parts componentsJoinedByString:@","];
+}
+
 @interface NBDeviceMethods : NSObject
 @end
 @implementation NBDeviceMethods
@@ -2006,16 +2085,22 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
 - (id<MTLLibrary>)newLibraryWithData:(dispatch_data_t)data error:(NSError **)error {
  const void *bytes=nullptr;size_t size=0;dispatch_data_t mapped=dispatch_data_create_map(data,&bytes,&size);
  const uint64_t libraryBegan=nowUs();
- NmbLibrary *handle=nmb_library_new(gDevice,bytes,size,false);(void)mapped;gTimeLibrary.add(libraryBegan);
+ NmbLibrary *handle=nmb_library_new(gDevice,bytes,size,false);gTimeLibrary.add(libraryBegan);
  if(!handle)return failWith<id<MTLLibrary>>(error,@"library",nil);
- NBLibrary *library=[NBLibrary new];library.handle=handle;if(error)*error=nil;return (id<MTLLibrary>)library;
+ NBLibrary *library=[NBLibrary new];library.handle=handle;
+ // Keep the caller's bytes without copying them: the mapped dispatch data stays alive in the deallocator.
+ library.libraryDataBytes=size?[NSData dataWithBytesNoCopy:(void *)bytes length:size
+     deallocator:^(void *pointer,NSUInteger length){(void)pointer;(void)length;(void)mapped;}]:nil;
+ library.libraryDataKind=@"metallib";if(error)*error=nil;return (id<MTLLibrary>)library;
 }
 - (id<MTLLibrary>)newLibraryWithFile:(NSString *)path error:(NSError **)error {
  NSData *bytes=path?[NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:error]:nil;if(!bytes)return nil;
  const uint64_t libraryBegan=nowUs();
  NmbLibrary *handle=nmb_library_new(gDevice,bytes.bytes,bytes.length,false);gTimeLibrary.add(libraryBegan);
  if(!handle)return failWith<id<MTLLibrary>>(error,@"library",nil);
- NBLibrary *library=[NBLibrary new];library.handle=handle;if(error)*error=nil;return (id<MTLLibrary>)library;
+ NBLibrary *library=[NBLibrary new];library.handle=handle;
+ library.libraryDataBytes=bytes;library.libraryDataKind=@"metallib";
+ if(error)*error=nil;return (id<MTLLibrary>)library;
 }
 - (id<MTLLibrary>)newLibraryWithURL:(NSURL *)url error:(NSError **)error {
  if(!url.isFileURL){if(error)*error=nbError(@"a file URL is required");return nil;}
@@ -2037,24 +2122,63 @@ static bool pipelineArchives(NSArray *list,std::vector<NmbBinaryArchive *> &arch
  // options/binaryArchives are newer than the 16.5 SDK headers this also builds against: read them by KVC
  // when the running descriptor has them, so the log keeps the values without a compile-time dependency.
  unsigned long stitchOptions=[d respondsToSelector:@selector(options)]?[[d valueForKey:@"options"] unsignedLongValue]:0;
- unsigned long stitchArchives=[d respondsToSelector:@selector(binaryArchives)]?[[d valueForKey:@"binaryArchives"] count]:0;
- NSMutableString *text=[NSMutableString stringWithFormat:@"native-metal: stitched library refused: %lu functions, %lu graphs, options %lu, %lu binary archives",
-     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,stitchOptions,stitchArchives];
- for(id<MTLFunction> f in d.functions)
-  [text appendFormat:@" | fn %@ %@ type %lu",NSStringFromClass([(id)f class]),f.name?:@"?",(unsigned long)f.functionType];
+ NSArray *stitchArchives=[d respondsToSelector:@selector(binaryArchives)]?[d valueForKey:@"binaryArchives"]:nil;
+ NBLOG(@"native-metal: stitched library refused: %lu functions, %lu graphs, options %lu, %lu binary archives",
+     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,stitchOptions,(unsigned long)stitchArchives.count);
+ stitchLogLine([NSString stringWithFormat:@"native-metal: stitch descriptor class %@ options %lu binaryArchives %lu functions %lu graphs %lu",
+     NSStringFromClass([d class]),stitchOptions,(unsigned long)stitchArchives.count,
+     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count]);
+ NSUInteger index=0;
+ for(id archive in stitchArchives)
+  stitchLogLine([NSString stringWithFormat:@"native-metal: stitch archive %lu class %@ label %@",
+      (unsigned long)index++,NSStringFromClass([archive class]),
+      [archive respondsToSelector:@selector(label)]?([archive label]?:@"-"):@"-"]);
+ index=0;
+ for(id<MTLFunction> f in d.functions) {
+  NSString *carried=@"foreign";
+  if([(id)f isKindOfClass:[NBFunction class]]) {
+   NBFunction *ours=(NBFunction *)f;
+   carried=ours.libraryDataBytes.length
+       ?[NSString stringWithFormat:@"%@ %lu bytes",ours.libraryDataKind?:@"?",(unsigned long)ours.libraryDataBytes.length]
+       :@"none";
+  }
+  stitchLogLine([NSString stringWithFormat:@"native-metal: stitch function %lu class %@ name %@ type %lu options %lu libraryData %@",
+      (unsigned long)index++,NSStringFromClass([(id)f class]),f.name?:@"?",(unsigned long)f.functionType,
+      (unsigned long)([(id)f respondsToSelector:@selector(options)]?f.options:0),carried]);
+ }
+ NSUInteger graphIndex=0,totalNodes=0;
  for(MTLFunctionStitchingGraph *g in d.functionGraphs) {
-  [text appendFormat:@" | graph %@ nodes %lu output %@ attrs %lu",g.functionName?:@"?",(unsigned long)g.nodes.count,
-      NSStringFromClass([(id)g.outputNode class]),(unsigned long)g.attributes.count];
+  stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph %lu name %@ nodes %lu output %@ attributes %lu",
+      (unsigned long)graphIndex,g.functionName?:@"?",(unsigned long)g.nodes.count,
+      stitchNodeSummary(g.outputNode),(unsigned long)g.attributes.count]);
+  NSUInteger attributeIndex=0;
+  for(id attribute in g.attributes)
+   stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph %lu attribute %lu class %@ %@",
+       (unsigned long)graphIndex,(unsigned long)attributeIndex++,NSStringFromClass([attribute class]),
+       stitchCapped([attribute description])]);
+  NSUInteger nodeIndex=0;
   for(id<MTLFunctionStitchingNode> node in g.nodes) {
+   totalNodes++;
    if([node isKindOfClass:[MTLFunctionStitchingFunctionNode class]]) {
     MTLFunctionStitchingFunctionNode *fn=(MTLFunctionStitchingFunctionNode *)node;
-    [text appendFormat:@" | node %@ args %lu deps %lu",fn.name?:@"?",(unsigned long)fn.arguments.count,(unsigned long)fn.controlDependencies.count];
+    stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph %lu node %lu function %@ arguments [%@] controlDependencies [%@]",
+        (unsigned long)graphIndex,(unsigned long)nodeIndex++,fn.name?:@"?",
+        stitchNodeList(fn.arguments),stitchNodeList(fn.controlDependencies)]);
    } else if([node isKindOfClass:[MTLFunctionStitchingInputNode class]]) {
-    [text appendFormat:@" | input %lu",(unsigned long)[(MTLFunctionStitchingInputNode *)node argumentIndex]];
-   } else [text appendFormat:@" | node %@",NSStringFromClass([(id)node class])];
+    stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph %lu node %lu input argumentIndex %lu",
+        (unsigned long)graphIndex,(unsigned long)nodeIndex++,
+        (unsigned long)[(MTLFunctionStitchingInputNode *)node argumentIndex]]);
+   } else {
+    stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph %lu node %lu class %@ %@",
+        (unsigned long)graphIndex,(unsigned long)nodeIndex++,NSStringFromClass([(id)node class]),
+        stitchCapped([(id)node description])]);
+   }
   }
+  graphIndex++;
  }
- NBLOG(@"%@",text);
+ stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph log end: %lu functions, %lu graphs, %lu nodes, options %lu, %lu binary archives",
+     (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,(unsigned long)totalNodes,
+     stitchOptions,(unsigned long)stitchArchives.count]);
  if(error)*error=nbError(@"stitched libraries are not composed on this device yet");
  return nil;
 }
@@ -2246,7 +2370,9 @@ extern "C" id native_bridge_metal_open(const char *loader,const char *cache,uint
 // Bare AIR bitcode (no metallib wrapper), which Metal itself refuses: for the bridge's own fixtures only.
 extern "C" id native_bridge_metal_library_with_air(const void *bytes,size_t length) {
  NmbLibrary *handle=gDevice?nmb_library_new(gDevice,bytes,length,true):nullptr;if(!handle)return nil;
- NBLibrary *library=[NBLibrary new];library.handle=handle;return library;
+ NBLibrary *library=[NBLibrary new];library.handle=handle;
+ library.libraryDataBytes=length?[NSData dataWithBytes:bytes length:length]:nil;library.libraryDataKind=@"air";
+ return library;
 }
 extern "C" bool native_bridge_metal_shader_cache_stats(NmbShaderCacheStats *out) {
  return gDevice && nmb_device_shader_cache_stats(gDevice,out);
