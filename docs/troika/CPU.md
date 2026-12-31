@@ -329,3 +329,22 @@ provar o rearme do watchdog. Sem toque, o bloqueio automático apaga a tela aos 
 então ou a imagem C é regerada com `autolock` maior, ou o critério muda antes do boot;
 ocioso de tela apagada não prova o mesmo, porque esta branch não tem o job `wdttick` da
 etapa 5 e, sem quadros nem tick, o watchdog venceria legitimamente.
+
+### Teto de uso preferido: 2314/1950 MHz (decisão de 2026-12-31)
+
+Decisão do mantenedor em 2026-12-31 às 19:51 -03: trabalhar com a possibilidade de
+2314 MHz. O teto de uso preferido passa a ser **2314/1950 MHz**, sabendo que sustentado
+ele só aparece em rajada e o governador segura abaixo do topo.
+
+O contexto medido é o da frente de estresse de CPU no mesmo dia: moderado e máximo de
+20 minutos a 2314/1950 MHz completaram sem parada por temperatura, com picos de 78 e
+77 °C no programa e 81 e 82 °C no governador, mas o A73 ficou no topo em só 2 a 3% do
+tempo contado. Contra 1898/1638 MHz, o moderado rendeu 8% mais blocos por 8 °C a mais
+e o máximo rendeu os mesmos blocos por 7 °C a mais. Ou seja, 1898/1638 MHz continua
+sendo o teto que se sustenta, e 2314/1950 MHz é o teto preferido para rajada, não uma
+promessa de clock contínuo no topo.
+
+Consequência para esta frente: as imagens D e E da cena de fluidez levam teto explícito
+de 1898/1638 MHz, então a cena como está mede o teto sustentado, não o preferido.
+Decidir se a cena ganha também uma execução a 2314/1950 MHz fica para a próxima sessão;
+nenhuma imagem é regerada sem aprovação do mantenedor.
