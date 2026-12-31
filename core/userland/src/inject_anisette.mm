@@ -1836,6 +1836,29 @@ static id (*original_upload_task_wrapped)(id, SEL, id, id, id);
 static id (*original_data_task_plain)(id, SEL, id);
 static void auth_capture_watch(id session, id request); /* defined after our_data_task_plain */
 
+/* fairplay-67: setup.icloud.com/setup/qualify/cert is created ("sent") but its completion never
+ * fires on the device while the same URL answers 200/2385 in0.4 s from a host -- log every resume
+ * of an auth task to tell "never resumed" (caller logic) from "resumed, connection swallowed". */
+static void (*original_task_resume)(id, SEL);
+static void
+our_task_resume(id self, SEL cmd)
+{
+	@try {
+		id req = [(NSURLSessionTask *)self originalRequest];
+		if (auth_capture_want(req)) {
+			NSURLRequest *rq = (NSURLRequest *)req;
+			say("auth-capture resume: %s %s state=%ld",
+			    (rq.HTTPMethod ?: @"?").UTF8String, (rq.URL.absoluteString ?: @"?").UTF8String,
+			    (long)[(NSURLSessionTask *)self state]);
+		}
+	} @catch (NSException *exception) {
+		say("auth-capture resume log failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_task_resume != NULL) {
+		original_task_resume(self, cmd);
+	}
+}
+
 static id
 our_data_task_wrapped(id self, SEL cmd, id request, id handler)
 {
@@ -2330,6 +2353,10 @@ hakios_anisette_init(void)
 	                                                        (IMP)our_data_task_plain);
 	if (original_data_task_plain != NULL) {
 		say("[NSURLSession dataTaskWithRequest:] replaced (auth request capture)");
+	}
+	original_task_resume = (void (*)(id, SEL))swizzle("NSURLSessionTask", "resume", (IMP)our_task_resume);
+	if (original_task_resume != NULL) {
+		say("[NSURLSessionTask resume] replaced (auth task resume log)");
 	}
 #define HAKIOS_INSTALL_ADDER(name)                                                         \
 	original_##name = (void (*)(id, SEL))swizzle("NSMutableURLRequest", #name, (IMP)our_##name); \
