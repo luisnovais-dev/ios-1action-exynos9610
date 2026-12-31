@@ -890,6 +890,27 @@ static void nbCensusDropped(NSString *what,NSString *fields) {
  return [self nb_moduleOffset:&offset length:&length]?length:NSUIntegerMax;
 }
 - (NSUInteger)bitcodeLength {return [self bitCodeLength];}
+// The selector after bitCodeOffset on the same path (glmetal13: offset answered and accepted,
+// then -[NBFunction bitCodeFileSize] killed CoreImage and SpriteKit). The file the function
+// came from is the carried bytes, so its size is their length, answered with a census line;
+// no bytes is refused by name with NSUIntegerMax, never a plausible zero.
+- (NSUInteger)bitCodeFileSize {
+ if(!_libraryDataBytes.length) {
+  if(nbCensusOnce([NSString stringWithFormat:@"bitCodeFileSize refused %@",_name?:@"?"]))
+   nbCensusLog([NSString stringWithFormat:
+       @"native-metal: bitCodeFileSize refused: %@ carries no library bytes caller %@",
+       _name?:@"?",nbCallerName(__builtin_return_address(0))]);
+  return NSUIntegerMax;
+ }
+ if(nbCensusOnce([NSString stringWithFormat:@"bitCodeFileSize %@ %lu",_name?:@"?",
+     (unsigned long)_libraryDataBytes.length]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: bitCodeFileSize answered: %@ %lu bytes of %@ caller %@",
+      _name?:@"?",(unsigned long)_libraryDataBytes.length,_libraryDataKind?:@"?",
+      nbCallerName(__builtin_return_address(0))]);
+ return _libraryDataBytes.length;
+}
+- (NSUInteger)bitcodeFileSize {return [self bitCodeFileSize];}
 // The rest of the MTLFunction surface a stitching caller can ask next, answered honestly or
 // refused by name: no tessellation patch (patchType none, no control points), and no argument
 // encoder, because argument buffers are tier 0 on this device and an encoder object that
@@ -2625,8 +2646,18 @@ static NSString *stitchNodeList(NSArray *nodes) {
 // an unanswered selector raises, a zero from the base class can divide/index by nothing. These are
 // the honest shared-memory answers; alignments are conservative (over-aligning is safe, the runtime
 // binds buffers at any offset), and sparse textures are not offered.
-- (uint64_t)recommendedMaxWorkingSetSize {return [NSProcessInfo processInfo].physicalMemory;}
-- (uint64_t)currentAllocatedSize {return 0;}
+- (uint64_t)recommendedMaxWorkingSetSize {
+ // Half the physical memory, named: the whole of it (the old answer) told frameworks they
+ // could budget the entire device, and metal.mem.room's 2.57 GB footprint jetsammed the
+ // system three sessions running. The system and the window server live in the other half.
+ return [NSProcessInfo processInfo].physicalMemory/2;
+}
+- (uint64_t)currentAllocatedSize {
+ // What this frontend is holding in large allocations, censused live; zero was a lie that
+ // hid the budget from whoever asked. Small allocations are not counted and the census
+ // lines say so by their threshold.
+ return gLargeLiveBytes.load();
+}
 - (MTLSizeAndAlign)heapBufferSizeAndAlignWithLength:(NSUInteger)length options:(MTLResourceOptions)options {
  (void)options;const NSUInteger align=256;return MTLSizeAndAlign{(length+align-1)&~(align-1),align};
 }
@@ -3034,10 +3065,13 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
  state.color0Format=d.colorAttachments[0].pixelFormat;state.sampleCount=d.rasterSampleCount;
  state.depthFormat=d.depthAttachmentPixelFormat;state.stencilFormat=d.stencilAttachmentPixelFormat;
- state.descriptorSummary=[NSString stringWithFormat:@"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu",
+ state.descriptorSummary=[NSString stringWithFormat:
+     @"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu writeMask%lu blend%d raster%d topo%lu",
      d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
      (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
-     (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat];
+     (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat,
+     (unsigned long)d.colorAttachments[0].writeMask,(int)d.colorAttachments[0].blendingEnabled,
+     (int)d.rasterizationEnabled,(unsigned long)d.inputPrimitiveTopology];
  nbLogPipelineObject([NSString stringWithFormat:@"native-metal: render pipeline object id=%llu made %@ caller %@",
      (unsigned long long)state.pipelineID,state.descriptorSummary,nbFirstForeignCaller()]);
  if(error)*error=nil;return (id<MTLRenderPipelineState>)state;
@@ -3159,7 +3193,12 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbDepthStencilDescriptor s={(uint64_t)d.depthCompareFunction,(uint64_t)d.depthWriteEnabled,face(d.frontFaceStencil),face(d.backFaceStencil)};
  NmbDepthStencil *handle=nmb_depth_stencil_new(gDevice,&s);
  if(!handle){NBLOG(@"native-metal: depth/stencil state refused: %@",lastError());return nil;}
- NBDepthStencil *state=[NBDepthStencil new];state.handle=handle;return (id<MTLDepthStencilState>)state;
+ NBDepthStencil *state=[NBDepthStencil new];state.handle=handle;
+ if(nbCensusOnce([NSString stringWithFormat:@"depthStencil %lu %d",(unsigned long)d.depthCompareFunction,(int)d.depthWriteEnabled]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: depthStencil state made compare%lu write%d caller %@",
+      (unsigned long)d.depthCompareFunction,(int)d.depthWriteEnabled,nbFirstForeignCaller()]);
+ return (id<MTLDepthStencilState>)state;
 }
 @end
 

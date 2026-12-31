@@ -1592,3 +1592,17 @@ não desenhou; falhas restantes seguem com o defeito sRGB/MSAA bloqueante e o re
 da classificação. Gate 4 continua fechado. Próxima iteração off-line: responder
 `bitCodeFileSize` dos bytes carregados, respostas honestas de memória do device, resumo de
 descriptor e depth-stencil no censo, imagem nova e sessão curta quando a trava liberar.
+
+## Iteração pós-`glmetal13`: `bitCodeFileSize`, memória honesta e censo do descriptor
+
+Só compila até a próxima sessão. O `bitCodeFileSize` responde o comprimento dos bytes
+carregados, que é o tamanho do arquivo de onde a função veio, com censo da resposta e recusa
+nomeada com `NSUIntegerMax` sem bytes, nas duas cópias, com a grafia `bitcodeFileSize` como
+mesma resposta. As respostas de memória do device deixaram de mentir: o
+`recommendedMaxWorkingSetSize` responde metade da memória física, nomeado no código, em vez
+da memória inteira que dizia aos frameworks que podiam orçar o aparelho todo, e o
+`currentAllocatedSize` responde o total vivo censurado das alocações grandes em vez de zero.
+O resumo do pipeline ganhou writeMask, blending, rasterização e topologia, e a criação de
+estado de depth-stencil passou a ser censurada com função de comparação e escrita, para o
+draw branco do SceneKit fechar entre cull/winding, depth e descriptor na próxima sessão.
+Conformidade verde nas duas cópias.

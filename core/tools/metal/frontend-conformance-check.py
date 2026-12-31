@@ -71,6 +71,11 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- bitCodeFileSize answers the carried bytes' length with a census, the
+  device memory answers are honest (half the physical memory recommended,
+  large-allocation live total allocated), the pipeline summary carries
+  writeMask/blending/rasterization/topology and depth-stencil creation is
+  censused, the glmetal13 session's named gaps;
 - a bundle lookup for default.metallib in the MPSMatrix bundle that the
   system image leaves empty is answered from the boot image's
   /redwood/lib/mpsmatrix copy, nothing else redirected, bridging until a
@@ -298,6 +303,12 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: MPSMatrix library bridge present")
+        for needle in ["bitCodeFileSize answered:", "physicalMemory/2",
+                       "gLargeLiveBytes.load()", "writeMask%lu blend%d raster%d",
+                       "depthStencil state made"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: bitCodeFileSize, honest memory answers and descriptor census present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:
