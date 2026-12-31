@@ -16,7 +16,8 @@
  * troika_modem=2   the same, with every FMT RX frame logged (the bring-up view).
  * troika_modem_order=0  chooses the activation order of sit_start() for the registration tests.
  *                  0 is the current order, 1 subscription first, 2 radio first, 3 wait for the SIM indication
- *                  before any SIT command (docs/troika/MODEM.md).
+ *                  before any SIT command, 4 subscription first and repeated at its usual point when the first
+ *                  one was refused (docs/troika/MODEM.md).
  *
  * Nothing happens without the boot-argument. Nothing here writes the flash: NV is read into the CP's memory by the
  * bring-up (read only), and every message goes to the CP over the IPC map.
@@ -133,7 +134,8 @@ static int troika_simflow;       /* troika_modem_sim: 0 = the power-cycle flow; 
 static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
 static int troika_order;         /* troika_modem_order: 0 = the current sit_start() order; 1 = SET_UICC_SUBSCRIPTION
                                   * before any radio power command; 2 = radio configured and on, subscription after
-                                  * the 3 s wait; 3 = no SIT command before the 0x0210 SIM indication or 10 s */
+                                  * the 3 s wait; 3 = no SIT command before the 0x0210 SIM indication or 10 s;
+                                  * 4 = like 1, but a refused early subscription is repeated at its usual point */
 static bool sdm_started;
 
 /* Phase 1 registration tests (docs/troika/MODEM.md, hypotheses 2 and 3): where sit_start() is, so a RAW frame on
@@ -231,6 +233,30 @@ hexdump(const char *what, const uint8_t *p, uint32_t n)
 			line[2 * i + 1] = h[p[off + i] & 15];
 		}
 		line[2 * len] = 0;
+		sit_say("modem: %s[%u..%u]: %s\n", what, off, off + len - 1, line);
+	}
+}
+
+/* The DBT dump, with a space every four bytes: the sanitiser that prepares a console log for the public
+ * repository replaces runs of ten or more digits, and unspaced hex is full of them, which destroyed the
+ * modem53-60 dumps offline (REDACTED_DIGITS inside the hex, offsets lost). Spaced groups keep every byte. */
+static void
+hexdump_spaced(const char *what, const uint8_t *p, uint32_t n)
+{
+	char line[161];
+
+	for (uint32_t off = 0; off < n; off += 48) {
+		uint32_t len = (n - off) > 48 ? 48 : n - off;
+		static const char h[] = "0123456789abcdef";
+		uint32_t w = 0;
+
+		for (uint32_t i = 0; i < len; i++) {
+			if (i != 0 && (i & 3) == 0)
+				line[w++] = ' ';
+			line[w++] = h[p[off + i] >> 4];
+			line[w++] = h[p[off + i] & 15];
+		}
+		line[w] = 0;
 		sit_say("modem: %s[%u..%u]: %s\n", what, off, off + len - 1, line);
 	}
 }
@@ -832,7 +858,7 @@ raw_pump_rx(void)
 				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame. */
 				raw_dbt_shown++;
 				sit_say("modem: DBT frame %u payload %u\n", raw_frames, plen);
-				hexdump("dbt", sample, take > 720 ? 720 : take);
+				hexdump_spaced("dbt", sample, take > 720 ? 720 : take);
 			} else if (troika_sdm) {
 				/* Non-DBT SDM frames are binary trace; skip. */
 			} else if (raw_cplog_shown < 120) {
@@ -1255,20 +1281,26 @@ sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uin
 
 /* SET_UICC_SUBSCRIPTION (0x0249) with the byte troika_modem_uicc chose, or the skip when it is 2. One place for
  * every activation order, so the message on the wire is the same wherever in sit_start() it is sent. */
-static void
+static int
 sit_send_uicc(void)
 {
 	uint16_t cause = 0;
+	int answered = -1;
 
 	if (troika_uicc == 2) {
 		sit_say("modem: UICC subscription skipped (troika_modem_uicc=2)\n");
 	} else {
 		uint8_t u = (uint8_t)troika_uicc;
 
-		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0)
+		if (sit_call(0x0249, &u, 1, &cause, NULL, 0, NULL, 1500) == 0) {
 			sit_say("modem: UICC subscription (%u): cause %#x\n", u, cause);
+			answered = cause;
+		} else {
+			sit_say("modem: UICC subscription (%u): no answer\n", u);
+		}
 	}
 	sit_phase = SIT_PHASE_AFTER_SUBSCRIPTION;
+	return answered;
 }
 
 /* troika_modem_order=3: no SIT command before the CP's 0x0210 SIM indication, or 10 s. The SDM diagnostic
@@ -1310,12 +1342,17 @@ sit_start(void)
 
 	/* Activation order (troika_modem_order, hypothesis 2): 0 keeps the sequence below exactly as it was. 1 sends
 	 * the subscription as the first SIT command, before any radio power command, and does not repeat it at its
-	 * usual point. 2 holds it until after the radio is on. 3 waits for the SIM indication first. */
+	 * usual point. 2 holds it until after the radio is on. 3 waits for the SIM indication first. 4 is 1 with
+	 * the early refusal repeated at the usual point: in modem54/55/60 the early subscription was refused
+	 * with cause 0xb (RCM_E_SIM_ABSENT) for both uicc bytes and never repeated, so the SIM stayed READY and
+	 * the radio never camped, exactly like skipping the subscription. */
+	int early_uicc_cause = -1;
+
 	if (troika_order == 3)
 		sit_wait_sim_indication();
-	if (troika_order == 1) {
+	if (troika_order == 1 || troika_order == 4) {
 		order_marker("subscription-before-radio-begin");
-		sit_send_uicc();
+		early_uicc_cause = sit_send_uicc();
 		order_marker("subscription-before-radio-done");
 	}
 
@@ -1389,9 +1426,13 @@ sit_start(void)
 		}
 	}
 	IOSleep(200);
-	if (troika_order == 1) {
+	if (troika_order == 1 || (troika_order == 4 && early_uicc_cause == 0)) {
 		order_marker("subscription-not-repeated");
 		sit_phase = SIT_PHASE_AFTER_SUBSCRIPTION;
+	} else if (troika_order == 4) {
+		order_marker("subscription-retry-begin");
+		sit_send_uicc();
+		order_marker("subscription-retry-done");
 	} else if (troika_order == 2) {
 		order_marker("subscription-held-until-radio-on");
 	} else {
