@@ -1894,3 +1894,27 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   login pela App Store com rede estavel (hotspot S23) e ler auth-capture no log.
 - Aparelho devolvido ao fastboot (07:24), fila de testes liberada; log fp-20261231-0712 com hash
   c34bf1d1... (16.302 linhas).
+
+
+### fairplay-62/63 (2026-12-31 11:10-11:28): primeiro uso da captura; o postdata e confirmado
+
+- **fairplay-62** (44a3647d...) bootada 11:10 com captura; hooks instalados em akd, appstored,
+  AppStore, accountsd, Preferences; rede boa (rssi -42); anisette remoto respondendo com a identidade
+  do servidor.
+- **Login App Store (11:15) reproduziu o bloqueio**: init ec=0 hsc=200 -> complete **ec=0 hsc=200
+  au=[(none)]** (senha aceita, sem 2FA) -> gsa.../lookup/v2/<conta> -> gsas.../postdata -> 11:15:31
+  SSAuthenticateRequest "Unknown dialog from error: (null)" -> "could not sign in".
+- **A captura revelou o formato do caminho**: o GET GsService2/lookup (bag) chega pelo construtor com
+  completion handler e foi logado por inteiro (HTTP=200, body=30570, top=cfgs,env,urls); as tarefas do
+  akd (lookup/v2 e postdata) sao criadas pelo construtor BASE (com delegate) — so apareceu
+  "auth-capture sent:", sem "reply": a resposta continua invisivel nessa imagem.
+- **fairplay-63** fecha o buraco: na primeira tarefa de auth de uma sessao o hook identifica o
+  delegate da sessao e embrulha os tres callbacks de URLSession dele (didReceiveResponse,
+  didReceiveData, didCompleteWithError), UMA vez por classe, guardando o buffer na propria task
+  (associated objects) e emitindo o mesmo "auth-capture reply" no fim. So envolve implementacoes
+  reais (uma herdada e sombreada so nesta classe); classe sem metodos de URLSession ou proxy
+  de reencaminhamento fica intocada — nunca quebrar o delegate do akd por causa de uma linha de log.
+  O corpo do request agora mostra o segundo nivel (req-keys + subdicts). dylib 356.424 bytes.
+- **fairplay-63 pronta para boot**: 41.869.312 bytes, SHA-256 198f40dba074e7cf... (.sha256),
+  restart_to=fastboot confirmado. Log da sessao: fp-20261231-1110, 17.826 linhas, hash bf5d6dbd...
+- Aparelho devolvido ao fastboot (11:28), fila liberada; o usuario avisara quando estiver disponivel.
