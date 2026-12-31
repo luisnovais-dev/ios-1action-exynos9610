@@ -70,10 +70,13 @@ driver EXYNOS_M3
 
 driver USB_GADGET
 	file    bsd/dev/hakios.dwc3.c
+	file    bsd/dev/hakios.usb_msc.c
 	default n
 	help    a USB device link for phones with a DesignWare DWC3: the kernel's log streamed to a host over a CDC-ACM serial
 	help    port (/dev/ttyACM0) and a line console back, in steps (usb_gadget=N, 5 for all); the SoC's half is a glue
-	help    driver (EXYNOS_USB). Device-neutral; descriptors and requests in hakios.usb_acm.h
+	help    driver (EXYNOS_USB). Device-neutral; descriptors and requests in hakios.usb_acm.h. With usb_msc=1 a third
+	help    interface is a mass storage file-drop volume in RAM (hakios.usb_msc.c, usb_msc_mb=N, usb_msc_media=1),
+	help    off by default; docs/troika/USB.md
 
 driver EXYNOS_USB
 	file    bsd/dev/hakios.exynos_usb.c

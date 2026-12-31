@@ -480,6 +480,9 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `usb_gadget_soc` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_SOC` |  |
 | `usb_gadget_susphy` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_SUSPHY` |  |
 | `usb_gadget_tx_chunk` | K | `hakios.dwc3.c` | `CONFIG_USB_GADGET_TX_CHUNK` |  |
+| `usb_msc` | K | `hakios.usb_msc.c` | `CONFIG_USB_MSC` |  |
+| `usb_msc_mb` | K | `hakios.usb_msc.c` | `CONFIG_USB_MSC_MB` |  |
+| `usb_msc_media` | K | `hakios.usb_msc.c` | `CONFIG_USB_MSC_MEDIA` |  |
 | `usb_tx` | K | `hakios.dwc3.c` | `CONFIG_USB_TX` |  |
 
 ## Haptics and torch (5)

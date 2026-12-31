@@ -13,6 +13,11 @@
  * Linux binds cdc_acm to it (/dev/ttyACM0), macOS AppleUSBCDCACM (/dev/cu.usbmodem*), Windows 10 and later
  * usbser.sys. Protocol 0 (no AT commands) keeps modem managers from talking to it as a modem.
  *
+ * With msc set (usb_msc=1) the device has a third interface, mass storage Bulk-Only, for the file-drop volume
+ * (hakios.usb_msc.h): bulk OUT 0x03 and bulk IN 0x83. Then the class is each interface's, the serial port's two
+ * are bound together by an interface association, and the product number is another one, so that no host takes
+ * the one device for the other. Those branches are from Scion-Project/scion-kernel PR #1165 (baxino, MIT-0).
+ *
  * The identity is pid.codes' test VID/PID (0x1209/0x0001): for development only, never to be shipped.
  *
  * Sources: the USB 2.0 specification, chapter 9 (requests, descriptors); the USB CDC 1.2 and PSTN 1.2
@@ -30,6 +35,7 @@
 #else
 #include <string.h>
 #endif
+#include "hakios.usb_msc.h"   /* the storage function's descriptors and BOT requests, for the usb_msc=1 branches below */
 
 #define USBACM_VID              0x1209  /* pid.codes */
 #define USBACM_PID              0x0001  /* pid.codes' test PID: development only */
@@ -74,7 +80,8 @@ struct usbacm {
 	uint8_t         config;
 	uint16_t        lines;          /* DTR bit 0, RTS bit 1 */
 	uint8_t         line_coding[7]; /* dwDTERate (LE), bCharFormat, bParityType, bDataBits */
-	uint8_t         halted;         /* bit 0: 0x01, bit 1: 0x81, bit 2: 0x82 */
+	uint8_t         halted;         /* bit 0: 0x01, bit 1: 0x81, bit 2: 0x82, bit 3: 0x03, bit 4: 0x83 */
+	bool            msc;            /* the third interface is a mass storage drop volume (hakios.usb_msc.h) */
 	uint8_t         out_request;    /* the request whose OUT data stage is under way, 0 if none */
 	const char      *strings[USBACM_STRINGS];      /* 1-4 used; ASCII */
 	uint8_t         buf[256];       /* answers are built here */
@@ -149,7 +156,17 @@ usbacm_string_desc(uint8_t *out, size_t cap, const char *ascii)
 static inline uint8_t
 usbacm_ep_bit(uint8_t ep)
 {
-	return ep == USBACM_EP_OUT ? 1 : ep == USBACM_EP_IN ? 2 : ep == USBACM_EP_NOTIFY ? 4 : 0;
+	return ep == USBACM_EP_OUT ? 1 : ep == USBACM_EP_IN ? 2 : ep == USBACM_EP_NOTIFY ? 4 :
+	       ep == USBMSC_EP_OUT ? 8 : ep == USBMSC_EP_IN ? 16 : 0;
+}
+
+/* an endpoint the device has as it is */
+static inline uint8_t
+usbacm_has_ep(const struct usbacm *s, uint8_t ep)
+{
+	uint8_t bit = usbacm_ep_bit(ep);
+
+	return bit >= 8 && !s->msc ? 0 : bit;
 }
 
 static inline void
@@ -188,11 +205,11 @@ usbacm_setup(struct usbacm *s, const uint8_t p[8], struct usbacm_reply *r)
 			if (recipient == 0) {
 				s->buf[0] = 1;  /* self-powered */
 			} else if (recipient == 1) {
-				if (s->config == 0 || index > 1) {
+				if (s->config == 0 || index > (s->msc ? 2 : 1)) {
 					break;
 				}
 			} else if (recipient == 2) {
-				uint8_t bit = usbacm_ep_bit((uint8_t)index);
+				uint8_t bit = usbacm_has_ep(s, (uint8_t)index);
 
 				if ((index & 0x7f) != 0 && (bit == 0 || s->config == 0)) {
 					break;
@@ -211,7 +228,7 @@ usbacm_setup(struct usbacm *s, const uint8_t p[8], struct usbacm_reply *r)
 			if (recipient == 0 && value == 1) {     /* DEVICE_REMOTE_WAKEUP: not offered, accepted as no-op */
 				r->action = USBACM_STATUS;
 			} else if (recipient == 2 && value == 0) {  /* ENDPOINT_HALT */
-				uint8_t bit = usbacm_ep_bit((uint8_t)index);
+				uint8_t bit = usbacm_has_ep(s, (uint8_t)index);
 
 				if ((index & 0x7f) == 0) {
 					r->action = USBACM_STATUS;      /* ep0's halt clears itself */
@@ -249,17 +266,29 @@ usbacm_setup(struct usbacm *s, const uint8_t p[8], struct usbacm_reply *r)
 			}
 			switch (dtype) {
 			case 1:
-				usbacm_in(r, usbacm_device_desc, sizeof(usbacm_device_desc), length);
+				memcpy(s->buf, usbacm_device_desc, sizeof(usbacm_device_desc));
+				if (s->msc) {
+					usbmsc_identity_patch(s->buf, USBMSC_PID);   /* the class is each interface's; another identity */
+				}
+				usbacm_in(r, s->buf, sizeof(usbacm_device_desc), length);
 				break;
 			case 2:
-			case 7:
+			case 7: {
+				uint8_t acm[USBACM_CONFIG_LEN];
+				size_t m;
+
 				if (dindex != 0) {
 					break;
 				}
 				/* 7, other speed: the configuration at the speed this is not running at */
-				n = usbacm_config_desc(s->buf, dtype == 2 ? s->high_speed : !s->high_speed, dtype);
+				m = usbacm_config_desc(acm, dtype == 2 ? s->high_speed : !s->high_speed, dtype);
+				n = s->msc ? usbmsc_config_desc(s->buf, acm, m, dtype == 2 ? s->high_speed : !s->high_speed, dtype) : m;
+				if (!s->msc) {
+					memcpy(s->buf, acm, m);
+				}
 				usbacm_in(r, s->buf, n, length);
 				break;
+			}
 			case 3:
 				if (dindex == 0) {
 					usbacm_in(r, usbacm_lang_desc, sizeof(usbacm_lang_desc), length);
@@ -270,7 +299,11 @@ usbacm_setup(struct usbacm *s, const uint8_t p[8], struct usbacm_reply *r)
 				break;
 			case 6:
 				/* a high-speed capable device answers it at either speed */
-				usbacm_in(r, usbacm_qualifier_desc, sizeof(usbacm_qualifier_desc), length);
+				memcpy(s->buf, usbacm_qualifier_desc, sizeof(usbacm_qualifier_desc));
+				if (s->msc) {
+					usbmsc_identity_patch(s->buf, USBMSC_PID);
+				}
+				usbacm_in(r, s->buf, sizeof(usbacm_qualifier_desc), length);
 				break;
 			default:                        /* BOS (15) and the rest: not had */
 				break;
@@ -295,14 +328,14 @@ usbacm_setup(struct usbacm *s, const uint8_t p[8], struct usbacm_reply *r)
 			r->action = USBACM_STATUS;
 			break;
 		case 0x0a:                      /* GET_INTERFACE */
-			if (!in || recipient != 1 || s->config == 0 || index > 1 || length < 1) {
+			if (!in || recipient != 1 || s->config == 0 || index > (s->msc ? 2 : 1) || length < 1) {
 				break;
 			}
 			s->buf[0] = 0;
 			usbacm_in(r, s->buf, 1, length);
 			break;
 		case 0x0b:                      /* SET_INTERFACE: alternate 0 only */
-			if (in || recipient != 1 || s->config == 0 || index > 1 || value != 0 || length != 0) {
+			if (in || recipient != 1 || s->config == 0 || index > (s->msc ? 2 : 1) || value != 0 || length != 0) {
 				break;
 			}
 			r->action = USBACM_STATUS;
@@ -311,6 +344,28 @@ usbacm_setup(struct usbacm *s, const uint8_t p[8], struct usbacm_reply *r)
 			break;
 		}
 		return r->action;
+	}
+
+	if (s->msc && (type & 0x60) == 0x20 && recipient == 1) {   /* Bulk-Only's own: class, to an interface -- wIndex says 2 */
+		uint8_t lun = 0;
+
+		switch (usbmsc_class_setup(p, &lun)) {
+		case MSC_CLASS_IN:
+			s->buf[0] = lun;
+			usbacm_in(r, s->buf, 1, length);
+			break;
+		case MSC_CLASS_STATUS:
+			r->action = USBACM_STATUS;
+			break;
+		case MSC_CLASS_STALL:
+			r->action = USBACM_STALL;
+			break;
+		default:
+			break;
+		}
+		if (r->action != USBACM_STALL) {
+			return r->action;
+		}
 	}
 
 	if ((type & 0x60) == 0x20 && recipient == 1 && index == 0) {    /* class, to the ACM interface */

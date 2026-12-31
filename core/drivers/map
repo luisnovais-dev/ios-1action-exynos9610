@@ -115,7 +115,10 @@ core     bsd/dev/hakios.troika_cpu.c
 core     bsd/dev/hakios.exynos9610_fvp.h
 core     bsd/dev/hakios.exynos_m3.c
 core     bsd/dev/hakios.dwc3.c
+core     bsd/dev/hakios.dwc3.h
 core     bsd/dev/hakios.usb_acm.h
+core     bsd/dev/hakios.usb_msc.c
+core     bsd/dev/hakios.usb_msc.h
 core     bsd/dev/hakios.usb_glue.h
 core     bsd/dev/hakios.exynos_usb.c
 core     iokit/Kernel/hakios.stubs.cpp

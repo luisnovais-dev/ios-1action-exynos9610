@@ -539,6 +539,9 @@ USB_GADGET_POLL	arg	usb_gadget_poll	USB	k	hakios.dwc3.c	the poll period while a 
 USB_GADGET_SOC	arg	usb_gadget_soc	USB	k	hakios.dwc3.c	
 USB_GADGET_SUSPHY	arg	usb_gadget_susphy	USB	k	hakios.dwc3.c	let the link suspend the 2.0 PHY when idle (GUSB2PHYCFG SUSPHY, as Linux does; off by default)
 USB_GADGET_TX_CHUNK	arg	usb_gadget_tx_chunk	USB	k	hakios.dwc3.c	
+USB_MSC	arg	usb_msc	USB	k	hakios.usb_msc.c	the mass storage file-drop volume beside the console (1; off by default)
+USB_MSC_MB	arg	usb_msc_mb	USB	k	hakios.usb_msc.c	its size in mebibytes (64-2048; 64)
+USB_MSC_MEDIA	arg	usb_msc_media	USB	k	hakios.usb_msc.c	start showing files instead of charging only
 USB_TX	arg	usb_tx	USB	k	hakios.dwc3.c	
 USTACKS	arg	ustacks	Debugging	k	user_exception_trace.c	
 USTACKS_AT	arg	ustacks_at	Debugging	k	user_exception_trace.c	

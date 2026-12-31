@@ -570,6 +570,9 @@ usb_gadget_poll	k
 usb_gadget_soc	k
 usb_gadget_susphy	k
 usb_gadget_tx_chunk	k
+usb_msc	k
+usb_msc_mb	k
+usb_msc_media	k
 usb_tx	k
 ustacks	k
 ustacks_at	k

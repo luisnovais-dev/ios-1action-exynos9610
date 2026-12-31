@@ -125,6 +125,7 @@
 #include <sys/hakios.input.h>
 
 #include "hakios.usb_acm.h"
+#include "hakios.dwc3.h"   /* the storage function (usb_msc=1): hakios.usb_msc.c */
 #include "hakios.usb_glue.h"
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
@@ -276,11 +277,11 @@ SYSCTL_DECL(_kern_hakios);
 #define DEVT_CONNECT_DONE       2u
 #define DEVT_LINK_STATUS_CHANGE 3u
 
-/* physical endpoints: 0 ep0 OUT, 1 ep0 IN, 2 EP1 OUT, 3 EP1 IN, 5 EP2 IN */
+/* physical endpoints: 0 ep0 OUT, 1 ep0 IN, 2 EP1 OUT, 3 EP1 IN, 5 EP2 IN, 6/7 EP3 OUT/IN (usb_msc=1 only) */
 #define PEP_OUT                 2
 #define PEP_IN                  3
 #define PEP_NOTIFY              5
-#define NPEPS                   6
+#define NPEPS                   8
 
 /* memory the controller reaches: one 32 KB block below 4 GB, mapped uncached */
 #define DMA_SIZE                (32 * 1024)
@@ -587,7 +588,8 @@ apply(const struct usbacm_reply *r)
 		}
 	}
 	if (r->effects & (USBACM_EFF_HALT | USBACM_EFF_CLEAR_HALT)) {
-		int p = r->ep == USBACM_EP_OUT ? PEP_OUT : r->ep == USBACM_EP_IN ? PEP_IN : PEP_NOTIFY;
+		int p = r->ep == USBACM_EP_OUT ? PEP_OUT : r->ep == USBACM_EP_IN ? PEP_IN :
+		        r->ep == USBMSC_EP_OUT ? PEP_MSC_OUT : r->ep == USBMSC_EP_IN ? PEP_MSC_IN : PEP_NOTIFY;
 
 		if (r->effects & USBACM_EFF_HALT) {
 			end_xfer(p);
@@ -702,6 +704,7 @@ ep0_notready(int p, uint32_t status)
 static void
 bulk_down(void)
 {
+	usb_msc_down();
 	end_xfer(PEP_OUT);
 	end_xfer(PEP_IN);
 	end_xfer(PEP_NOTIFY);
@@ -721,6 +724,7 @@ bulk_up(void)
 		return;
 	}
 	wr(DALEPENA, rd(DALEPENA) | (1u << PEP_OUT) | (1u << PEP_IN) | (1u << PEP_NOTIFY));
+	usb_msc_up();
 	if (steps >= 5) {
 		con("usb: bulk IN transfer limit %u bytes\n", in_limit);
 		(void)start_xfer(PEP_OUT, dma_pa + OUT_OFF, mps, TRBCTL_NORMAL);
@@ -1057,7 +1061,7 @@ on_reset(void)
 	}
 	bulk_down();
 	for (int p = 2; p < NPEPS; p++) {
-		if (p != 4) {
+		if (p != 4 && (p < PEP_MSC_OUT || usb_msc_on())) {
 			(void)depcmd(p, CMD_CLEARSTALL, 0, 0, 0, NULL);
 		}
 	}
@@ -1111,6 +1115,8 @@ events(void)
 				pep[p].active = false;
 				if (p <= 1) {
 					ep0_complete(p);
+				} else if (p >= PEP_MSC_OUT) {
+					usb_msc_complete(p);
 				} else {
 					bulk_complete(p);
 				}
@@ -1529,21 +1535,22 @@ stop_controller(void)
 static int
 dma_alloc(void)
 {
+	const uint32_t size = usb_msc_on() ? DMA_SIZE_MSC : DMA_SIZE;
 	vm_offset_t va = 0;
 	/* any address: the 9810's DWC3 takes 64-bit TRB and event-buffer pointers, and this kernel's RAM is above 4 GB
 	 * (0x880000000 on, seen 1 November) */
 
-	if (kmem_alloc_contig(kernel_map, &va, round_page(DMA_SIZE), PAGE_MASK, 0, 0,
+	if (kmem_alloc_contig(kernel_map, &va, round_page(size), PAGE_MASK, 0, 0,
 	    KMA_KOBJECT | KMA_ZERO | KMA_DATA, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
 		return ENOMEM;
 	}
-	FlushPoC_DcacheRegion(va, round_page(DMA_SIZE));
+	FlushPoC_DcacheRegion(va, round_page(size));
 	dma_pa = kvtophys(va);
-	dma = (volatile uint8_t *)ml_io_map_unmappable((vm_offset_t)dma_pa, round_page(DMA_SIZE), VM_WIMG_WCOMB);
+	dma = (volatile uint8_t *)ml_io_map_unmappable((vm_offset_t)dma_pa, round_page(size), VM_WIMG_WCOMB);
 	if (dma == NULL) {
 		return ENOMEM;
 	}
-	for (uint32_t i = 0; i < DMA_SIZE; i += 4) {
+	for (uint32_t i = 0; i < size; i += 4) {
 		*(volatile uint32_t *)(dma + i) = 0;
 	}
 	return 0;
@@ -1607,6 +1614,9 @@ core_init(void)
 		return EIO;
 	}
 	for (int p = 0; p < NPEPS; p++) {
+		if (p >= PEP_MSC_OUT && !usb_msc_on()) {
+			continue;       /* the storage endpoints are never touched without usb_msc=1 */
+		}
 		if (depcmd(p, CMD_SETTRANSFRESOURCE, DEPXFERCFG_NUM_XFER_RES(1), 0, 0, NULL) != 0) {
 			return EIO;
 		}
@@ -1616,6 +1626,7 @@ core_init(void)
 	}
 	wr(DALEPENA, 3);
 	usbacm_init(&acm);
+	acm.msc = usb_msc_on();
 	ep0_setup_start();
 	if (ep0_state != EP0_SETUP) {
 		return EIO;
@@ -1736,6 +1747,7 @@ tick(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
 	}
 	events();
 	pump_in();
+	usb_msc_pump();
 	if (!connected && glue->phy_state != NULL) {
 		uint64_t now = mach_absolute_time(), ns;
 
@@ -1792,6 +1804,85 @@ hakios_usb_gadget_quiesce(void)
 		glue->phy_off();
 	}
 	stage = 0;
+}
+
+/* ---- for the storage function (hakios.usb_msc.c, usb_msc=1): the poll's thread alone ---- */
+
+bool
+dwc3_high_speed(void)
+{
+	return high_speed;
+}
+
+volatile uint8_t *
+dwc3_dma(void)
+{
+	return dma;
+}
+
+uint64_t
+dwc3_dma_pa(void)
+{
+	return dma_pa;
+}
+
+bool
+dwc3_pep_active(int p)
+{
+	return pep[p].active;
+}
+
+int
+dwc3_start_xfer(int p, uint64_t buf_pa, uint32_t len, uint32_t trbctl)
+{
+	return start_xfer(p, buf_pa, len, trbctl);
+}
+
+void
+dwc3_end_xfer(int p)
+{
+	end_xfer(p);
+}
+
+int
+dwc3_ep_config(int p, uint32_t type, uint32_t mps, uint32_t action, uint32_t interval_m1)
+{
+	return ep_config(p, type, mps, action, interval_m1);
+}
+
+void
+dwc3_ep_enable(uint32_t mask)
+{
+	wr(DALEPENA, rd(DALEPENA) | mask);
+}
+
+void
+dwc3_ep_disable(uint32_t mask)
+{
+	wr(DALEPENA, rd(DALEPENA) & ~mask);
+}
+
+uint32_t
+dwc3_xfer_done(int p)
+{
+	volatile struct trb *t = trb_of(p);
+	uint32_t left;
+
+	__asm__ volatile ("dmb oshld" ::: "memory");
+	left = t->size & TRB_SIZE_MASK;
+	return pep[p].len > left ? pep[p].len - left : 0;
+}
+
+int
+dwc3_say(const char *format, ...)
+{
+	char line[300];
+	va_list list;
+
+	va_start(list, format);
+	vsnprintf(line, sizeof(line), format, list);
+	va_end(list);
+	return say("%s", line);
 }
 
 __startup_func
