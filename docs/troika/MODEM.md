@@ -1678,6 +1678,58 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   toda configuração, e o isolamento de SIM como item do mantenedor. Só compila: nada novo nesta sessão.
   Não sabido: formato e resposta dos pedidos RFS, `SimState`, `NsStartupFullService` e por que o estado que
   acampa é o que perde o SIM pronto. Portão da fase 1 não fechou: nenhum CS ou PS registrado.
+- **Comparação com a PR 1151 do Scion (offline, 2026-12-31, noite): o comando é outro, o conteúdo do
+  nosso nunca foi o da operadora.** Agradecimento ao Scion e ao autor da PR, baxino:
+  [Scion-Project/scion-kernel#1151](https://github.com/Scion-Project/scion-kernel/pull/1151), mesclada em
+  `4538441`. Arquivos lidos no commit mesclado, licença arquivo a arquivo: `hakios.shannon.c`,
+  `hakios.shannon_data.c`, `hakios.shannon_fmt.c`, `hakios.shannon_load.c`, `hakios.shannon_rfs.c`,
+  `hakios.shannon_internal.h`, `hakios.ext4ro.h` e `tools/starlte-modem-prestage/cppre.c` levam
+  `SPDX-License-Identifier: MIT-0`; `docs/devices/starlte-cellular.md` não leva cabeçalho e o `LICENSE`
+  do repositório põe documentação e ferramentas sob MIT e `drivers/` sob APSL 2.0, com os SPDX MIT-0
+  dos arquivos de driver prevalecendo como declaração do próprio arquivo. Nada foi copiado; só fatos e
+  layouts foram comparados. O `0x0D14` do S9 é o IPC clássico (main `0x0d`, sub `0x14`, SET, 194 B:
+  mode 1, profile 1, IPv4 = 2, APN no byte 3 em 101 B, roaming 2 no byte 192), mandado com `cp_iaa=2`
+  em low power, logo antes do modo normal e só com o SIM pronto, ou com `cp_iaa=1` depois do registro.
+  Não é o nosso comando: aqui o equivalente é o SIT `SET_INITIAL_ATTACH_APN` `0x0603` de 238 B, já
+  mandado com o rádio desligado antes do ON e aceito com causa 0 em toda sessão, mais o
+  `SET_DATA_PROFILE` `0x0613` de 234 B atrás de `troika_modem_profile=1`, também causa 0 no `modem48`.
+  E o sintoma que o `0x0D14` destravou no S9 não é o nosso: lá o aparelho já registrava e quem era
+  recusada com `0x8005` era a ativação do contexto de dados (`0x0D04` SET, `cp_act=2` de 105 B), depois
+  do registro; aqui quem não acontece é o próprio registro CS/PS, e o nosso `SETUP_DATA_CALL` já
+  respondeu causa 0 sem ativar. O pré-estágio também não se aplica: ele existe porque o mundo seguro do
+  S9 recusa a imagem atrás do UEFI e aceita logo após o S-Boot; aqui não há UEFI, o `SECURE CHECK`
+  mode 0 já responde 0, o CP sobe, lê SIM e IMEI e acampa. A leitura de NV/EFS idem: o S9 lê
+  `/nv_data.bin` somente leitura recusando inode cifrado em vez do sistema de arquivos com a feature
+  `encrypt`; aqui `nv_normal.bin` e `nv_protected.bin` já são lidos do EFS somente leitura e o check
+  continua 0. No RFS, o Scion serve o formato clássico do canal 245 (cabeçalho de 6 B: comprimento
+  `u32`, comando, id; NV read = 1 e write = 2 com offset e comprimento, open = `0x11` respondido
+  ENOENT com `cp_rfs=1`, NV respondido da cópia em RAM); os nossos três pedidos são do canal RAW `0x29`
+  com cabeçalho de 8 B e comandos 4, 7 e 6, que não casam com nenhum dos três comandos clássicos nem
+  com o enquadramento, então nenhum deles é um pedido de NV que o Scion sirva de outro jeito com o
+  formato dele. A hipótese 3 segue de pé sem formato documentado que case.
+  A diferença real que a comparação expôs é de conteúdo, e ela diferencia da hipótese 1 já refutada:
+  o Scion manda o APN da operadora do chip (`cp_apn=NAME`), e nós sempre mandamos `internet`, IP, sem
+  autenticação e sem usuário/senha, que não são os valores da Vivo `72411`, cujo perfil público é
+  `zap.vivo.com.br`, usuário e senha `vivo`, PAP, protocolo IPV4V6 e roaming IP, tipos
+  `default,ia,supl`. Além disso o nosso attach manda `data[3] = 0`, quando o layout do
+  `BuildSetInitialAttachApn` registrado acima põe em `data[3]` o tipo de APN com default = 1. Ou seja,
+  a hipótese 1 testou perfil e attach com valores de outra operadora; com os da rede doméstica nunca
+  foi testado. Implementado atrás de `troika_modem_vivoapn=1`, padrão desligado e comportamento atual
+  byte a byte sem ele: attach com `data[3] = 1`, APN, usuário, senha, auth 1 (PAP), protocolo/roaming
+  3/1 e par de attach 3/1 nos mesmos campos provados, e o `0x0613`, quando pedido, com os mesmos
+  valores; marcadores `vivoapn-attach-apn` e `vivoapn-data-profile`. Catálogo regenerado com 672
+  boot-args. Kernel completo compilado e linkado com a variante, 15.787.040 bytes, SHA-256
+  `43284acd137ebd0adf8b112036ed0886a66dd3d4367fc4696f08249db6cf0128`, marcadores presentes no artefato;
+  nenhuma imagem gerada aqui, porque falta o `boot_stock.img`. Checks: documentos 59 páginas e 149
+  links, boot-args 672, drivers 130 arquivos, teste do analisador DBT sem falhas.
+  Fila curta seguinte, um teste por vez, parada na primeira mudança de sintoma com repetição de
+  confirmação, todos com `troika_modem_sdm=2 troika_modem_dbt=0` e o protocolo de trava de sempre:
+  `modem81` ordem 0, `uicc=0`, `troika_modem_vivoapn=1`; `modem82` o mesmo com `uicc=1`; `modem83`
+  `uicc=0` com `troika_modem_profile=1 troika_modem_vivoapn=1`. Se algum registrar CS e PS, o bloqueio
+  era o conteúdo do attach; se acampar igual sem registrar nos três, o conteúdo também fica refutado e
+  sobram a hipótese 3 e o isolamento de SIM. Visto no aparelho nesta rodada: nada. Só compila: a
+  variante e o kernel. Não sabido: se o conteúdo da operadora muda o registro, o formato e a resposta
+  dos pedidos RFS, `SimState` e `NsStartupFullService`. Portão da fase 1 segue aberto.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
