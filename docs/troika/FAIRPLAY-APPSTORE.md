@@ -2068,3 +2068,26 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   (GsIdmsToken), urlswitch so, hb so, ambos com hb, urlswitch=adsid puro, corpo claimed
   (Header vazio + Request{cpd,sn}), kitchen sink com identity token, sn divergente, e controle.
   Se hb+urlswitch passar de -80016, o proximo em (ou200) fecha o formato do check-in.
+### fairplay-69 (2026-12-31): run6 — HB-Token resolve o ADSID; falta o push token
+
+- **run6 (matriz hb/urlswitch)**: com **X-Apple-HB-Token = base64(adsid:hb_token)** presente o
+  erro troca de -80016 (ADSID is invalid) para **-800012 (Push token is invalid.)** — em TODOS os
+  experimentos com hb. Sem hb (urlswitch so, urlswitch=adsid, controle) continua -80016.
+  Conclusoes: (1) o check-in le o adsid do **X-Apple-HB-Token** (UrlSwitch-Info nao importou);
+  (2) o proximo requisito e o **ptkn** (push token de64 hex, presente na captura do hagezi);
+  (3) o identity token e opcional (kitchen sink idem) e o sn divergente ainda nao foi avaliado
+  (o erro para no ptkn antes).
+- **iloader#1203 (fechado, com patch)**: desde2026-11-19 o gsa.apple.com responde **503** para
+  qualquer X-MMe-Client-Info contendo `<macOS;` (tem de dizer `Mac OS X`; AltStore#1875 idem) e
+  503 tambem quando o User-Agent nao casa com o CI (AltStore#1851). Nosso remote server ja serve
+  `Mac OS X;10.12.6;16G29` + UA akd/811.5.4 — as duas linhas validas da tabela dele. Alem disso:
+  identidade **10.12.6 + headers Xcode27 faz a Apple aceitar o codigo mas sempre pedir
+  secondaryAuth de novo** (loop de codigo; AltStore#1772) — a mitigacao e usar identidade de Mac
+  atual (ex.: MacBookAir10,1 macOS27.3 + CFNetwork/3896). Nosso fp59-2 chegou a au=(none),
+  entao nao estamos em loop; observar nos proximos logins. O patch dele tambem desvia
+  secondaryAuth para o fluxo de dispositivo (evita SMS no phone-id errado ->412) — nosso probe
+  ja usa o trusted-device path.
+- **Reddit r/SideStore**: o mesmo fix do `Mac OS X` no client-info — ja aplicado no nosso remote.
+- **Proximo passo**: run7 com ptkn (fake64, fake64+sn, lower+claimed) — se o erro mudar de novo,
+  o formato do corpo esta fechado; se persistir "Push token is invalid", o servidor quer um
+  push token REAL registrado (do apsd do aparelho — a fairplay-64 capturara o que o akd manda).

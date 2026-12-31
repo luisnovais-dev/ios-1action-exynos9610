@@ -246,6 +246,18 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
         ("hb+urlswitch+sn mismatch", no_token,
          {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
          {"Header": {}, "Request": {"sn": "MISMATCH00000"}}),
+        # run6 moved the error to -800012 "Push token is invalid." as soon as X-Apple-HB-Token
+        # was present: the check-in now wants ptkn (the real capture carries a64-hex APNs token).
+        ("hb+ptkn fake64", no_token, {"X-Apple-HB-Token": hb_hdr},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32}}),
+        ("hb+ptkn fake64+sn", no_token, {"X-Apple-HB-Token": hb_hdr},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32,
+                                     "sn": h.get("X-Apple-I-SRL-NO", "")}}),
+        ("hb+ptkn lower+claimed", no_token, {"X-Apple-HB-Token": hb_hdr},
+         {"Header": {}, "Request": {"ptkn": ("ab" * 32),
+                                     "sn": h.get("X-Apple-I-SRL-NO", ""),
+                                     "cpd": {"bootstrap": True, "icscrec": True,
+                                             "pbe": False, "prkgen": True, "svct": "iCloud"}}}),
         ("token control", h, {}, empty),
     ]
     if hb_hdr is None:
