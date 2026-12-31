@@ -3675,6 +3675,9 @@ run_on_other_cpu(uint64_t mpidr, uint64_t entry, uint64_t boot_args_pa, const st
  *   wdt=expireSECONDS  armed for that long and never fed, on purpose: the troika's stage 2, which proves the
  *          reset, where it lands and whether the log survives it (docs/troika/WATCHDOG.md). On a Motorola
  *          platform it is refused without restart_to=fastboot, and outside 10 to 80 s it is refused outright
+ *   wdt=progressSECONDS  armed for that long and fed by the kernel only while real progress advances
+ *          (wdt_progress=1 is passed on; the loader itself never feeds, pauses or re-arms it): the troika's
+ *          stage 4. The same refusals as wdt=expire apply
  */
 #define EXYNOS_WTCON            0x0
 #define EXYNOS_WTDAT            0x4
@@ -3692,7 +3695,8 @@ run_on_other_cpu(uint64_t mpidr, uint64_t entry, uint64_t boot_args_pa, const st
 
 static int exynos_wdt_on;               /* armed, and fed by wdt_pet() */
 static int exynos_wdt_paused;           /* stopped while a kernel runs on this core; wdt_set_ms() arms it again */
-static int exynos_wdt_expire;           /* armed to expire, wdt=expireSECONDS: nothing here feeds, pauses or re-arms it */
+static int exynos_wdt_expire;           /* armed to expire or kernel-fed, wdt=expire/progressSECONDS: nothing here feeds it */
+static int exynos_wdt_progress;         /* wdt=progressSECONDS: the kernel feeds it, only on real progress */
 static uint32_t exynos_wdt_count;
 static int starts_with(const char *s, const char *prefix);
 
@@ -3828,7 +3832,7 @@ exynos_wdt_start(const char *cmdline)
 {
 	uint64_t pmu = PLAT->recovery_pmu, wdt = PLAT->exynos_wdt, other = PLAT->exynos_wdt_other;
 	uint32_t bit = 1u << PLAT->exynos_wdt_pmu_bit, rst;
-	int wanted = 1, expire_asked = 0;
+	int wanted = 1, expire_asked = 0, progress_asked = 0;
 	uint64_t expire_s = 0;
 
 	if (wdt == 0 || pmu == 0) {
@@ -3845,8 +3849,8 @@ exynos_wdt_start(const char *cmdline)
 		if (starts_with(c, "wdt=0") && (c[5] == 0 || c[5] == ' ')) {
 			wanted = 0;
 		}
-		if (starts_with(c, "wdt=expire")) {
-			const char *n = c + 10;
+		if (starts_with(c, "wdt=expire") || starts_with(c, "wdt=progress")) {
+			const char *n = c + (c[4] == 'e' ? 10 : 12);
 
 			expire_s = 0;
 			while (*n >= '0' && *n <= '9') {
@@ -3855,7 +3859,8 @@ exynos_wdt_start(const char *cmdline)
 			if (*n != 0 && *n != ' ') {
 				expire_s = 0;
 			}
-			expire_asked = 1;
+			expire_asked = c[4] == 'e';
+			progress_asked = c[4] != 'e';
 			wanted = 1;
 		}
 	}
@@ -3878,13 +3883,14 @@ exynos_wdt_start(const char *cmdline)
 		print("watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)\n");
 		return;
 	}
-	if (expire_asked && (expire_s < 10 || expire_s > 80)) {
-		print("watchdog: wdt=expire%d refused: the expiry test takes 10 to 80 s, and nothing was armed\n",
-		    expire_s);
+	if ((expire_asked || progress_asked) && (expire_s < 10 || expire_s > 80)) {
+		print("watchdog: wdt=%s%d refused: it takes 10 to 80 s, and nothing was armed\n",
+		    expire_asked ? "expire" : "progress", expire_s);
 		return;
 	}
-	if (expire_asked && PLAT->mot_reboot_reason && mot_reason != 0x77665500u) {
-		print("watchdog: wdt=expire%d refused without restart_to=fastboot, and nothing was armed\n", expire_s);
+	if ((expire_asked || progress_asked) && PLAT->mot_reboot_reason && mot_reason != 0x77665500u) {
+		print("watchdog: wdt=%s%d refused without restart_to=fastboot, and nothing was armed\n",
+		    expire_asked ? "expire" : "progress", expire_s);
 		return;
 	}
 	if (!exynos_page_map(wdt) || !exynos_page_map(other)) {
@@ -3892,7 +3898,7 @@ exynos_wdt_start(const char *cmdline)
 		return;
 	}
 	exynos_wr(other + EXYNOS_WTCON, 0);
-	exynos_wdt_count = exynos_wdt_counts(expire_asked ? expire_s * 1000 : EXYNOS_WDT_MS);
+	exynos_wdt_count = exynos_wdt_counts((expire_asked || progress_asked) ? expire_s * 1000 : EXYNOS_WDT_MS);
 	exynos_wr(wdt + EXYNOS_WTCON, exynos_rd(wdt + EXYNOS_WTCON) & ~EXYNOS_WTCON_RUN);
 	exynos_wr(wdt + EXYNOS_WTDAT, exynos_wdt_count);
 	exynos_wr(wdt + EXYNOS_WTCNT, exynos_wdt_count);
@@ -3901,12 +3907,14 @@ exynos_wdt_start(const char *cmdline)
 	/* then its reset unmasked, and the PMU kept from stopping it */
 	exynos_wr(pmu + EXYNOS_PMU_WDT_DISABLE, exynos_rd(pmu + EXYNOS_PMU_WDT_DISABLE) & ~bit);
 	exynos_wr(pmu + EXYNOS_PMU_WDT_MASK, exynos_rd(pmu + EXYNOS_PMU_WDT_MASK) & ~bit);
-	exynos_wdt_expire = expire_asked;
-	exynos_wdt_on = !expire_asked;
+	exynos_wdt_expire = expire_asked || progress_asked;
+	exynos_wdt_progress = progress_asked;
+	exynos_wdt_on = !(expire_asked || progress_asked);
 	wdt_armed = 1;
 	print("watchdog: armed, %d s%s (WTCON %x, WTDAT %x); DISABLE_WDT %x, MASK_WDT_RESET_REQUEST %x; the other's WTCON %x\n",
-	    expire_asked ? expire_s : (uint64_t)(EXYNOS_WDT_MS / 1000),
-	    expire_asked ? ", to expire: nothing here feeds it" : "",
+	    (expire_asked || progress_asked) ? expire_s : (uint64_t)(EXYNOS_WDT_MS / 1000),
+	    expire_asked ? ", to expire: nothing here feeds it" :
+	    progress_asked ? ", fed by the kernel only on real progress: nothing here feeds it" : "",
 	    (uint64_t)exynos_rd(wdt + EXYNOS_WTCON), (uint64_t)exynos_rd(wdt + EXYNOS_WTDAT),
 	    (uint64_t)exynos_rd(pmu + EXYNOS_PMU_WDT_DISABLE), (uint64_t)exynos_rd(pmu + EXYNOS_PMU_WDT_MASK),
 	    (uint64_t)exynos_rd(other + EXYNOS_WTCON));
@@ -4752,6 +4760,11 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	}
 	if (wdt_armed && !exynos_wdt_owns()) {       /* (the Exynos watchdog is fed by the loader's core, not the kernel) */
 		for (const char *c = "hv_wdt_pet=1 "; *c && n < BOOT_LINE_LENGTH - 1; c++) {
+			ba->commandLine[n++] = *c;
+		}
+	}
+	if (exynos_wdt_progress) {                   /* the kernel feeds this one, only while real progress advances */
+		for (const char *c = "wdt_progress=1 "; *c && n < BOOT_LINE_LENGTH - 1; c++) {
 			ba->commandLine[n++] = *c;
 		}
 	}

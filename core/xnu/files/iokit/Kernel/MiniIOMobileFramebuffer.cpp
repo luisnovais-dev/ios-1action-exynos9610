@@ -342,6 +342,14 @@ static int32_t gRenderCpu = -1;
 static uint32_t gSwapWait = 0;
 /* Profiling identifies the renderer by the thread that actually submits frames. */
 static uint64_t gFrameSubmitThreadID;
+/* Frames actually presented, ever: the watchdog's progress signal (osfmk/arm64/loader_return.c) */
+static uint64_t hakios_frames_presented;
+extern "C" uint64_t hakios_frame_progress(void);
+extern "C" uint64_t
+hakios_frame_progress(void)
+{
+	return __atomic_load_n(&hakios_frames_presented, __ATOMIC_RELAXED);
+}
 extern "C" uint64_t hakios_fb_submit_thread_id(void);
 extern "C" uint64_t
 hakios_fb_submit_thread_id(void)
@@ -2456,6 +2464,7 @@ IOMobileFramebuffer::show(const uint8_t * swap, MiniIOSurface ** surfaces)
 
 	/* every five seconds in which something was drawn: how many frames, and what each cost here */
 	fStatFrames++;
+	__atomic_add_fetch(&hakios_frames_presented, 1, __ATOMIC_RELAXED);
 	fStatDrawing += mach_absolute_time() - began;
 	if (fStatSince == 0) {
 		fStatSince = began;

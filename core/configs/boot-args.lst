@@ -595,6 +595,7 @@ virtio_net_wifi	k
 virtio_poll	k
 virtio_sound	k
 wdt	l
+wdt_progress	k
 wifi	ku
 wifi_again	k
 wifi_ask	k

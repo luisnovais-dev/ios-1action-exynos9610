@@ -1,7 +1,7 @@
 # Watchdog de hardware: vigia sem ocupar um núcleo
 
-Investigação aberta em 2026-12-28, a pedido do mantenedor. Nada aqui foi testado no troika ainda; os
-testes são um por vez, pela RAM, com hash da imagem e log, e nenhum grava no aparelho.
+Investigação aberta em 2026-12-28, a pedido do mantenedor. A etapa 1, só leitura, rodou no troika em
+2026-12-30; os testes são um por vez, pela RAM, com hash da imagem e log, e nenhum grava no aparelho.
 
 ## Por que
 
@@ -68,19 +68,21 @@ Não se sabe, portanto:
 3. **Destino do reset.** A etapa 2 já leva `restart_to=fastboot`, então ela também decide se a volta
    segura cobre o reset que o loader não faz: passa se cair no fastboot, sem troca de slot.
 4. **Travamento com 8 núcleos.** Repetir o `hang_after` com `cpus=8 bootcpu=0` e o watchdog alimentado pelo
-   kernel enquanto houver heartbeat. Passa se o travamento virar reinício sozinho, com log preservado. A
-   entrega tardia do núcleo do loader, como o Scion faz no S9 com o boot do kernel em outro núcleo, é
-   trabalho posterior e separado desta prova, porque o núcleo de boot não pode ser entregue depois.
+   kernel só enquanto houver progresso de verdade, nunca pelo heartbeat de timer sozinho. Passa se o
+   travamento virar reinício sozinho, com log preservado. A entrega tardia do núcleo do loader, como o
+   Scion faz no S9 com o boot do kernel em outro núcleo, é trabalho posterior e separado desta prova,
+   porque o núcleo de boot não pode ser entregue depois.
 5. **iOS com 8 núcleos.** Só depois das etapas anteriores, e com o governador térmico, em carga longa.
 
 ## Cuidados do desenho
 
 - Alimentar só com progresso, não por carimbo automático: se a alimentação ficar numa thread que sobrevive
-  a um travamento da interface, a vigia vira enfeite. O heartbeat atual é o primeiro sinal; outros, como a
-  thread de desenho e o `launchd` respondendo, entram depois, se fizerem falta.
+  a um travamento da interface, a vigia vira enfeite. O heartbeat atual sobe a cada 10 segundos por timer
+  e não prova interface, `launchd` nem thread de desenho vivos, então ele não alimenta nada sozinho. O
+  desenho fechado em 2026-12-30 está na seção da etapa 4 abaixo.
 - No sono do sistema, o watchdog precisa ser pausado ou ter o prazo estendido, senão acorda o aparelho pelo
-  reset. O trabalho de sono já prevê alimentar watchdog e heartbeat durante o sono; as duas frentes se
-  falam e a ordem de integração importa.
+  reset. O alimentador tem o gancho de pausa pronto, mas a frente do sono ainda precisa chamá-lo em volta
+  da suspensão; até lá, `wdt_progress` e sono do sistema não se combinam.
 - A parada por temperatura a 85 °C continua existindo e é anterior ao watchdog: quem esquenta deve sair
   pelo caminho limpo, não pelo reset.
 - Enquanto a etapa 3 não passar, toda imagem de teste continua levando `restart_to=fastboot`, como hoje.
@@ -100,8 +102,116 @@ destino, o slot e o ramoops continuam não vistos no troika. O sono com núcleos
 continua só compilado, sem teste, o que mantém o cuidado com o prazo durante o sono em aberto. Os 8
 núcleos no iOS continuam não iniciados.
 
-Sequência da próxima sessão no aparelho, um teste por vez, parando na primeira etapa que falhar, e só
-quando o mantenedor disser que o aparelho está livre: etapa 1, só leitura dos registradores dos dois
-watchdogs e do PMU, sem escrever nada; se os valores forem coerentes, etapa 2 em sessão própria, imagem
-`hello` pela RAM com `restart_to=fastboot`, hash registrado e log capturado desde o boot. As etapas 4 e
-5 ficam para sessões seguintes, cada uma com autorização própria.
+## Etapa 1 no aparelho, 2026-12-30
+
+Dois boots `hello` pela RAM, um por vez, com retorno sozinho ao fastboot no slot `b` e nenhuma partição
+escrita. O primeiro, imagem de 28.985.344 bytes e SHA-256 `9a90aa12…d595`, teve a captura serial vazia
+porque a linha de comando não levou `usb_gadget=5`. O segundo, mesmo tamanho e SHA-256 `ef03e38a…2280`,
+levou `usb_gadget=5` e o log USB de 56.801 bytes trouxe só kernel e userland, sem as linhas do shim e do
+loader. A leitura veio do ramoops: boot do TWRP pela RAM, imagem `twrp-3.7.0_9-0-troika.img` de
+45.541.376 bytes e SHA-256 `64613dd3…60ac`, recuperação aberta e `console-ramoops-0` lido em
+`/sys/fs/pstore`, com retorno ao fastboot no slot `b` pelo `adb reboot bootloader`. O log anonimizado é
+[logs/2026-12-30-wdt-etapa1-ramoops.log](logs/2026-12-30-wdt-etapa1-ramoops.log).
+
+Valores como encontrados pelo loader, já depois de o shim parar os dois watchdogs na entrada, fato lido
+no log:
+
+    watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+    watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+    watchdog: 10050000 as found: WTCON 8000 WTDAT 8000 WTCNT 160db
+    watchdog: 10060000 as found: WTCON 8000 WTDAT 8000 WTCNT 8000
+    watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)
+
+Interpretação, separada do fato: os dois endereços respondem e o PMU chega com todos os bits em 1 nos
+dois registradores, ou seja, resets mascarados e desligamento automático pelo PMU ligados para todos os
+bits, o que é coerente com o mapa e confirma que armar exige limpar o bit 23 nos dois. O `WTCON 8000`
+dos dois é o estado depois de o shim limpar os bits de run e reset, preservando o campo de prescaler.
+As linhas do shim como encontradas não estão no `console-ramoops-0`, que começa no loader, então qual
+cluster o bootloader deixa armado continua não lido diretamente, e o `WTCNT 160db` do cluster 0, acima
+do `WTDAT 8000`, fica registrado sem explicação. A etapa 1 passa na coerência dos valores e não fecha a
+pergunta do cluster armado; a etapa 2, em sessão própria e com autorização do mantenedor, continua
+armando o cluster 0 pelo mapa de fonte primária, sem trocar de cluster por causa desta leitura. As
+etapas 4 e 5 ficam para sessões seguintes, cada uma com autorização própria.
+
+## Etapa 2 no aparelho, 2026-12-30
+
+Um único boot `hello` pela RAM, imagem de 28.985.344 bytes e SHA-256 `747dbb1a…a566`, linha de comando
+com `wdt=expire60`, `usb_gadget=5` e `restart_to=fastboot`, hash conferido nos dois lados antes do boot,
+aparelho em fastboot no slot `b` antes e depois, nenhuma partição escrita e Android não iniciado. O
+aparelho voltou sozinho ao fastboot 64 segundos depois do início do boot, antes do `hello_wait=90` e do
+retorno programado de 120 segundos. A leitura do ramoops foi pelo TWRP pela RAM, mesma imagem da etapa 1,
+com `console-ramoops-0` de 7.238 bytes lido em `/sys/fs/pstore` e retorno ao fastboot no slot `b` pelo
+`adb reboot bootloader`. O log anonimizado é
+[logs/2026-12-30-wdt-etapa2-ramoops.log](logs/2026-12-30-wdt-etapa2-ramoops.log). A captura serial USB
+desta sessão ficou vazia e não é evidência de nada.
+
+Fatos lidos no log do loader:
+
+    restart_to: PMU +810 fc, +81C 77665500 written now and again before the restart
+    watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 10000
+    watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+    watchdog: 10050000 as found: WTCON 8000 WTDAT 8000 WTCNT 16bfc
+    watchdog: 10060000 as found: WTCON 8000 WTDAT 8000 WTCNT 8000
+    watchdog: armed, 60 s, to expire: nothing here feeds it (WTCON ff39, WTDAT b9f7); DISABLE_WDT ff7fffff, MASK_WDT_RESET_REQUEST ff7fffff; the other's WTCON 0
+
+Interpretação, separada do fato: o cluster 0 foi armado com prazo de 60 segundos, sem nenhuma
+alimentação, com o bit 23 limpo nos dois registradores do PMU (`ff7fffff`) e o watchdog do outro cluster
+parado. O retorno ao fastboot em 64 segundos, antes de qualquer retorno programado da imagem, é o
+vencimento do watchdog resetando o aparelho, e o destino foi o fastboot no mesmo slot `b`, sem troca de
+slot, o que também fecha a etapa 3: o motivo que `restart_to=fastboot` escreve antes vale para o reset
+que o loader não faz. O log sobreviveu no ramoops. O `RST_STAT 10000` acima é o do reset anterior a esta
+execução, lido na entrada; o `RST_STAT` posterior ao vencimento não foi lido, porque isso exigiria outro
+boot do loader, e fica para a próxima sessão que subir o port. A etapa 2 passa. As etapas 4 e 5, o
+travamento com 8 núcleos e o iOS com 8 núcleos, ficam para sessões seguintes, cada uma com autorização
+própria, e a alimentação por progresso continua sendo desenho a fechar antes da etapa 4.
+
+## Desenho da etapa 4, fechado e implementado fora do aparelho em 2026-12-30
+
+Progresso, neste desenho, é a soma de dois sinais reais, e nenhum dos dois é timer: o PID 1 escrevendo
+`kern.hakios_wdt_progress` uma vez por segundo enquanto vive, que é o sinal do `hello` da etapa 4, e os
+quadros efetivamente apresentados pelo driver de framebuffer, que é o sinal da interface no iOS da
+etapa 5. O alimentador do kernel olha a cada 5 segundos e só reescreve `WTCNT` se a soma tiver avançado
+desde a última alimentação, então interface travada, PID 1 morto e kernel girando com interrupções
+mascaradas param todos a alimentação e o vencimento reseta. A 85 °C ou acima a alimentação para também:
+a parada térmica devolve o aparelho pelo caminho limpo primeiro, e o watchdog fica só como reserva se
+esse caminho travar dentro do prazo restante. No sono, o gancho `hakios_wdt_progress_pause()` pausa a
+alimentação, mas quem suspende ainda precisa chamá-lo em volta da suspensão; o `syssleep=1` continua só
+compilado e sem esse chamado, então sono e `wdt_progress` não se combinam até a frente do sono ligar o
+gancho.
+
+Implementado, padrão seguro desligado e só compilado, sem teste no aparelho: o loader ganhou
+`wdt=progressSEGUNDOS`, com as mesmas recusas do `wdt=expire` (fora de 10 a 80 segundos recusa, e no
+Motorola sem `restart_to=fastboot` recusa), arma o cluster 0, não alimenta, não pausa nem rearma nada
+ele mesmo e passa `wdt_progress=1` ao kernel; o `mkimage.sh` continua forçando `restart_to=fastboot` e
+só põe `wdt=0` quando nenhum `wdt=` foi dado. O kernel, com `wdt_progress=1`, confere que o watchdog
+está armado (`WTCON` com run e reset, `WTDAT` não zero) antes de aceitar alimentar, e recusa com linha
+no log se não estiver. A exceção do `hang_after` é estreita: `bootcpu=0` só é aceito com o alimentador
+ativo e o watchdog conferido armado; sem vigia nenhuma, continua recusado. O `hello` escreve o tick a
+cada segundo do `hello_wait`, e o framebuffer conta cada quadro apresentado para o mesmo somador.
+
+Decisão que fica para a etapa 5, registrada com recomendação: na tela inicial parada não há quadro novo,
+então progresso só de quadros resetaria um aparelho ocioso e saudável. As opções são somar um sinal de
+`launchd` respondendo, somar toque e entrada como progresso, ou pausar a alimentação com a tela apagada
+e aceitar o prazo máximo de cerca de 82 segundos como janela de vigia no ocioso. A recomendação é a
+primeira combinada com a terceira, porque `launchd` morto com a tela apagada é exatamente o travamento
+que a vigia existe para pegar, e ela exige um sinal do userland do iOS que hoje não existe; por isso a
+etapa 5 não está implementada nesta fatia.
+
+Fila curta da sessão da etapa 4, um teste por vez e parando na primeira falha, com a trava do aparelho e
+hash e log registrados:
+
+1. **Pré-voo.** Imagem `hello` pela RAM com `wdt=progress60`, `cpus=8 bootcpu=0`, `hang_after=45`,
+   `hello_wait=90`, `usb_gadget=5` e `restart_to=fastboot` conferidos na linha de comando dentro da
+   imagem, hash igual nos dois lados, aparelho em fastboot e slot conferido. Para se qualquer argumento
+   faltar ou o hash divergir.
+2. **Boot e alimentação.** Um único `fastboot boot` pela RAM. Evidência esperada: linha do loader
+   armando em 60 segundos para o kernel alimentar só com progresso, linha do kernel aceitando alimentar,
+   os 8 núcleos de pé e o `hello` tickando, sem reset antes do `hang_after`. Para se resetar antes dos
+   45 segundos, porque isso é alimentação falhando, não travamento provado.
+3. **Travamento e retorno.** Aos 45 segundos o `hang_after` mascara interrupções em todos os núcleos e
+   o progresso para; passa se o aparelho voltar sozinho ao fastboot dentro do prazo restante do
+   watchdog, no mesmo slot, sem power. Se não voltar no dobro do prazo, encerrar pelo power e registrar
+   que não resetou, sem repetir na mesma sessão.
+4. **Log.** Leitura do ramoops pelo TWRP pela RAM, como nas etapas 1 e 2, conferindo a linha do
+   `hang_after`, as linhas do watchdog e o `RST_STAT` da execução seguinte quando houver, com retorno
+   ao fastboot e slot conferido. Para se o log não trouxer a linha do travamento.
