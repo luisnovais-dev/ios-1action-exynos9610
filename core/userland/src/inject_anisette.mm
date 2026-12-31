@@ -1059,6 +1059,51 @@ our_set_all_headers(id self, SEL cmd, id fields)
 	align_auth_request(self, "setAllHTTPHeaderFields");
 }
 
+/* fairplay-71: the IDMS check-in (gsas.../Gsservice2/postdata) dies without a push token in the
+ * body -- proved on the host (fairplay-70): no ptkn -> -800012 "Push token is invalid.", any
+ * well-formed 64-hex ptkn -> HTTP 200 {interval:{liveness:86400000}}. If the device's apsd never
+ * got a token, akd posts an empty ptkn and the login is reported as failed (forums853158,
+ * "Failed to check in with IDMS" -7026). Inject a synthetic ptkn only when the body has none,
+ * keep everything else akd wrote, and log what was there either way. */
+static void (*original_set_http_body)(id, SEL, id);
+static void
+our_set_http_body(id self, SEL cmd, id body)
+{
+	@try {
+		if ([self isKindOfClass:[NSMutableURLRequest class]] && [body isKindOfClass:[NSData class]]) {
+			NSURL *url = [(NSMutableURLRequest *)self URL];
+			if (url != nil && [url.host isEqualToString:@"gsas.apple.com"] &&
+			    [url.path containsString:@"postdata"]) {
+				id plist = [NSPropertyListSerialization propertyListWithData:body options:0 format:NULL error:NULL];
+				id req = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"Request") : nil;
+				id ptkn = [req isKindOfClass:[NSDictionary class]] ? dict_get_ci(req, @"ptkn") : nil;
+				if (ptkn != nil) {
+					say("postdata body: ptkn present (%lu chars)",
+					    (unsigned long)[[ptkn description] length]);
+				} else {
+					NSMutableDictionary *request = [req isKindOfClass:[NSDictionary class]]
+					    ? [req mutableCopy] : [NSMutableDictionary dictionary];
+					request[@"ptkn"] = @"C0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DE";
+					NSMutableDictionary *top = [plist isKindOfClass:[NSDictionary class]]
+					    ? [plist mutableCopy] : [NSMutableDictionary dictionary];
+					top[@"Request"] = request;
+					id rewritten = [NSPropertyListSerialization dataWithPropertyList:top
+					    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+					if (rewritten != nil) {
+						body = rewritten;
+						say("postdata body: ptkn ABSENT -> injected synthetic64-hex (check-in needs it)");
+					}
+				}
+			}
+		}
+	} @catch (NSException *exception) {
+		say("postdata body inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_set_http_body != NULL) {
+		original_set_http_body(self, cmd, body);
+	}
+}
+
 /* The SRP ("cpd") sign-in requests in akd go through AppleIDAuthSupport's AIASSession, not through the
  * NSMutableURLRequest adders: -[AIASSession requestWithURL:data:clientInfo:proxiedClientInfo:
  * companionClientInfo:appleITeamId:appleIClientId:additionalHeaders:] (iOS 16.5 signature read from the
@@ -2241,6 +2286,11 @@ hakios_anisette_init(void)
 	    (void (*)(id, SEL, id))swizzle("NSMutableURLRequest", "setAllHTTPHeaderFields:", (IMP)our_set_all_headers);
 	if (original_set_all_headers != NULL) {
 		say("[NSMutableURLRequest setAllHTTPHeaderFields:] replaced (sign-in identity alignment)");
+	}
+	original_set_http_body =
+	    (void (*)(id, SEL, id))swizzle("NSMutableURLRequest", "setHTTPBody:", (IMP)our_set_http_body);
+	if (original_set_http_body != NULL) {
+		say("[NSMutableURLRequest setHTTPBody:] replaced (postdata ptkn check-in)");
 	}
 	original_aias_request =
 	    (id (*)(id, SEL, id, id, id, id, id, id, id, id))swizzle("AIASSession",

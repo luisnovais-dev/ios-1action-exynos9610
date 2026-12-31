@@ -2111,3 +2111,15 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   complete -> postdata200) — o gsa-srp-probe.py virou a referencia vivente do fluxo.
 - Credito das pistas: hagezi#3255 (captura real), forums853158 (chain do -7026), iloader#1203
   (identidade Mac OS X / loop secondaryAuth).
+### fairplay-71 (2026-12-31): fix preventivo — injecao de ptkn no postdata do aparelho
+
+- **Hook novo**: swizzle de -[NSMutableURLRequest setHTTPBody:] — quando o request e para
+  gsas.../postdata e o corpo nao tem **ptkn**, injeta um sintetico de64 hex (C0DE...), preservando
+  todo o resto do corpo do akd; se ja tem, so loga "postdata body: ptkn present (N chars)".
+  Motivo: no host provamos que sem ptkn o check-in responde -800012 e com qualquer hex64
+  responde200; se o apsd do troika nao registrou token, o akd posta sem ptkn e o login morre em
+  "Failed to check in with IDMS" (forums853158, -7026). A linha do log tambem dira se o akd
+  ja manda ptkn (e entao o problema do aparelho e outro — a captura mostra req-h/req-h/resposta).
+- **fairplay-65 pronta**:41.869.312 bytes, SHA-256 c412704d1469801b..., restart_to=fastboot.
+  Leva captura por delegate (corpo e resposta do postdata) + headers nomes + injecao de ptkn.
+- dylib356.712 bytes; so compila — teste no aparelho na proxima sessao.
