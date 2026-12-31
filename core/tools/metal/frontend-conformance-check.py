@@ -71,6 +71,11 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- the first draw of each pipeline into each pass shape is censused with
+  primitive/count, target identity, encoder state (viewport, scissor,
+  cull/winding/fill, depth-stencil, blend) and last bindings, and the
+  encoder draw total is censused at endEncoding, tying SceneKit's white
+  draw to what it wrote, or did not write, and where;
 - newDefaultLibraryWithBundle censuses the ask once per bundle and searches
   the bundle root, Resources/ and the same-named sub-framework, refusing by
   bundle name when the system image carries no such file, and
@@ -256,6 +261,12 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: default-library census and bundle search present")
+        for needle in ["draw census pipeline id=%llu", "draw total pipeline id=%llu",
+                       "censusDraw:", "currentPipelineID", "passTargetID",
+                       "bindingSummary", "stateSummary"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: draw census present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

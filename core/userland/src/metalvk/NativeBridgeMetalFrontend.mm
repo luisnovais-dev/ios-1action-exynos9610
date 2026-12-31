@@ -1249,6 +1249,7 @@ static void notified(void *context,uint64_t value) {
 @interface NBEncoder : NBObject
 @property(nonatomic) NmbEncoder *handle;
 @property(nonatomic,strong) NBCommandBuffer *commandBuffer;
+@property(nonatomic,copy) NSString *bindingSummary;   // last buffer/texture/sampler bound, for the draw census
 @end
 static void waitForResource(id resource) {
  const uint64_t began=nowUs();
@@ -1282,12 +1283,24 @@ static void waitForResource(id resource) {
 - (void)buffer:(id<MTLBuffer>)buffer offset:(NSUInteger)offset index:(NSUInteger)index stage:(uint32_t)stage {
  if(buffer && ![(id)buffer isKindOfClass:[NBBuffer class]]){[_commandBuffer refuse:@"foreign buffer"];return;}
  if(buffer)[_commandBuffer.resourceOwners addObject:buffer];
+ self.bindingSummary=[NSString stringWithFormat:@"%@ buffer stage%u idx%lu id%llu len%lu off%lu",
+     self.bindingSummary?:@"-",stage,(unsigned long)index,
+     buffer?(unsigned long long)[(NBObject *)buffer gpuResourceID]:0,
+     buffer?(unsigned long)[(id<MTLBuffer>)buffer length]:0,(unsigned long)offset];
  [self check:nmb_encoder_set_buffer(_handle,stage,buffer?[(NBBuffer *)buffer handle]:nullptr,offset,(uint32_t)index) what:"setBuffer"];
 }
 - (void)texture:(id<MTLTexture>)texture index:(NSUInteger)index stage:(uint32_t)stage {
  if(texture && ![(id)texture isKindOfClass:[NBTexture class]]){[_commandBuffer refuse:@"foreign texture"];return;}
  if(texture)[_commandBuffer.resourceOwners addObject:texture];
  if(texture && [(NBTexture *)texture surface])[_commandBuffer.surfaces addObject:texture];
+ self.bindingSummary=[NSString stringWithFormat:@"%@ texture stage%u idx%lu id%llu fmt%lu %lux%lu s%lu usage%lu",
+     self.bindingSummary?:@"-",stage,(unsigned long)index,
+     texture?(unsigned long long)[(NBObject *)texture gpuResourceID]:0,
+     texture?(unsigned long)[(id<MTLTexture>)texture pixelFormat]:0,
+     texture?(unsigned long)[(id<MTLTexture>)texture width]:0,
+     texture?(unsigned long)[(id<MTLTexture>)texture height]:0,
+     texture?(unsigned long)[(id<MTLTexture>)texture sampleCount]:0,
+     texture?(unsigned long)[(id<MTLTexture>)texture usage]:0];
  [self check:nmb_encoder_set_texture(_handle,stage,texture?[(NBTexture *)texture handle]:nullptr,(uint32_t)index) what:"setTexture"];
 }
 - (void)sampler:(id<MTLSamplerState>)sampler index:(NSUInteger)index stage:(uint32_t)stage {
@@ -1358,6 +1371,10 @@ static void waitForResource(id resource) {
 @interface NBRenderEncoder : NBEncoder <MTLRenderCommandEncoder>
 @property(nonatomic,copy) NSString *passSummary;
 @property(nonatomic) NSUInteger passColor0Format,passSampleCount;
+@property(nonatomic) uint64_t currentPipelineID,passTargetID;
+@property(nonatomic,copy) NSString *stateSummary;   // viewport/scissor/raster/depth/blend as last set, for the draw census
+@property(nonatomic) NSUInteger drawCount;
+- (void)censusDraw:(NSString *)what;
 @end
 
 // Who handed the encoder a pipeline that is not ours (SceneKit's nil on glmetal8): the first such
@@ -1389,13 +1406,37 @@ static void logForeignPipelineCallers() {
  NBLOG(@"%s",out.c_str());
 }
 @implementation NBRenderEncoder
+// The white SceneKit draw of glmetal11: pipeline made and used, snapshot white, and nothing in
+// the log tied that pipeline to a draw, its encoder state, its bindings or its target. The
+// first draw of each pipeline into each pass shape is censused with all of that, and the
+// encoder's draw total is censused at endEncoding, so the next session separates never-drew,
+// drew-with-empty-state, drew-into-another-target and drew-and-the-backend-wrote-white.
+- (void)censusDraw:(NSString *)what {
+ self.drawCount++;
+ NSString *key=[NSString stringWithFormat:@"draw %llu %@ %@",(unsigned long long)self.currentPipelineID,
+     self.passSummary?:@"-",what];
+ if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: draw census pipeline id=%llu %@ target id%llu pass %@ state %@ bindings %@ caller %@",
+     (unsigned long long)self.currentPipelineID,what,(unsigned long long)self.passTargetID,
+     self.passSummary?:@"-",self.stateSummary?:@"default",self.bindingSummary?:@"-",
+     nbFirstForeignCaller()]);
+}
+- (void)endEncoding {
+ if(self.drawCount && nbCensusOnce([NSString stringWithFormat:@"draw total %llu %@",
+     (unsigned long long)self.currentPipelineID,self.passSummary?:@"-"]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: draw total pipeline id=%llu draws%lu target id%llu pass %@",
+      (unsigned long long)self.currentPipelineID,(unsigned long)self.drawCount,
+      (unsigned long long)self.passTargetID,self.passSummary?:@"-"]);
+ [super endEncoding];
+}
 - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state {
  if(![(id)state isKindOfClass:[NBRenderPipeline class]]){logForeignPipelineCallers();[self.commandBuffer refuse:[NSString stringWithFormat:@"foreign render pipeline: %s %p",state?object_getClassName(state):"nil",state]];return;}
  if(gNilPipelines.load() && !gNilRecoveryLogged.exchange(true))
   nbCensusLog([NSString stringWithFormat:@"native-metal: render pipeline valid after %llu nil, t=%llu ms caller %@",
       (unsigned long long)gNilPipelines.load(),
       (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),nbFirstForeignCaller()]);
- NBRenderPipeline *pipeline=(NBRenderPipeline *)state;
+ NBRenderPipeline *pipeline=(NBRenderPipeline *)state;self.currentPipelineID=pipeline.pipelineID;
  // The sRGB/MSAA defect glmetal10 left: the sRGB pass drew uniform magenta where the resolved
  // scene belonged, with the dropped-field hypothesis switched off. A pipeline whose colour
  // format or sample count does not match the pass it draws into is named here once per
@@ -1437,19 +1478,26 @@ static void logForeignPipelineCallers() {
 - (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i {[self sampler:s index:i stage:2];}
 - (void)setDepthStencilState:(id<MTLDepthStencilState>)state {
  if(state && ![(id)state isKindOfClass:[NBDepthStencil class]]){[self.commandBuffer refuse:@"foreign depth/stencil state"];return;}
+ self.stateSummary=[NSString stringWithFormat:@"%@ depthStencil=%@",self.stateSummary?:@"-",state?@"set":@"nil"];
  [self check:nmb_render_set_depth_stencil(self.handle,state?[(NBDepthStencil *)state handle]:nullptr) what:"setDepthStencilState"];
 }
 - (void)setViewport:(MTLViewport)v {
  const double values[6]={v.originX,v.originY,v.width,v.height,v.znear,v.zfar};
+ self.stateSummary=[NSString stringWithFormat:@"%@ viewport=%.0f,%.0f %.0fx%.0f z=%.3f..%.3f",
+     self.stateSummary?:@"-",v.originX,v.originY,v.width,v.height,v.znear,v.zfar];
  [self check:nmb_render_set_viewport(self.handle,values) what:"setViewport"];
 }
 - (void)setScissorRect:(MTLScissorRect)r {
  const uint64_t values[4]={r.x,r.y,r.width,r.height};
+ self.stateSummary=[NSString stringWithFormat:@"%@ scissor=%lu,%lu %lux%lu",self.stateSummary?:@"-",
+     (unsigned long)r.x,(unsigned long)r.y,(unsigned long)r.width,(unsigned long)r.height];
  [self check:nmb_render_set_scissor(self.handle,values) what:"setScissorRect"];
 }
 // The runtime takes cull mode, winding and fill mode together; this encoder keeps Metal's defaults until each is set.
 - (void)raster {
  NSNumber *cull=objc_getAssociatedObject(self,"cull"),*winding=objc_getAssociatedObject(self,"winding"),*fill=objc_getAssociatedObject(self,"fill");
+ self.stateSummary=[NSString stringWithFormat:@"%@ cull=%llu winding=%llu fill=%llu",self.stateSummary?:@"-",
+     cull.unsignedLongLongValue,winding.unsignedLongLongValue,fill.unsignedLongLongValue];
  [self check:nmb_render_set_raster(self.handle,cull.unsignedLongLongValue,winding.unsignedLongLongValue,fill.unsignedLongLongValue) what:"raster state"];
 }
 - (void)setCullMode:(MTLCullMode)m {objc_setAssociatedObject(self,"cull",@(m),OBJC_ASSOCIATION_RETAIN);[self raster];}
@@ -1506,10 +1554,14 @@ static void logForeignPipelineCallers() {
  [self check:nmb_render_set_stencil_reference(self.handle,f,b) what:"setStencilReferenceValues"];
 }
 - (void)setBlendColorRed:(float)r green:(float)g blue:(float)b alpha:(float)a {
- const float c[4]={r,g,b,a};[self check:nmb_render_set_blend_color(self.handle,c) what:"setBlendColor"];
+ const float c[4]={r,g,b,a};
+ self.stateSummary=[NSString stringWithFormat:@"%@ blend=%.3f,%.3f,%.3f,%.3f",self.stateSummary?:@"-",r,g,b,a];
+ [self check:nmb_render_set_blend_color(self.handle,c) what:"setBlendColor"];
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)i baseInstance:(NSUInteger)b {
  gDraws++;self.commandBuffer->encodedWork.draws++;
+ [self censusDraw:[NSString stringWithFormat:@"prim%lu start%lu count%lu inst%lu base%lu",
+     (unsigned long)t,(unsigned long)s,(unsigned long)n,(unsigned long)i,(unsigned long)b]];
  [self check:nmb_render_draw(self.handle,t,(uint32_t)s,(uint32_t)n,(uint32_t)i,(uint32_t)b) what:"drawPrimitives"];
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)i {
@@ -1523,6 +1575,9 @@ static void logForeignPipelineCallers() {
  if(![(id)b isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign index buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:b];
  gDraws++;self.commandBuffer->encodedWork.draws++;
+ [self censusDraw:[NSString stringWithFormat:@"indexed prim%lu count%lu type%lu indexBuffer id%llu off%lu inst%lu baseVertex%ld base%lu",
+     (unsigned long)t,(unsigned long)n,(unsigned long)k,
+     (unsigned long long)[(NBObject *)b gpuResourceID],(unsigned long)o,(unsigned long)i,(long)v,(unsigned long)bi]];
  [self check:nmb_render_draw_indexed(self.handle,t,(uint32_t)n,k,[(NBBuffer *)b handle],o,(uint32_t)i,(int32_t)v,(uint32_t)bi) what:"drawIndexedPrimitives"];
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)k indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o
@@ -1536,6 +1591,8 @@ static void logForeignPipelineCallers() {
  if(![(id)indirect isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign indirect buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:indirect];
  gDraws++;self.commandBuffer->encodedWork.draws++;
+ [self censusDraw:[NSString stringWithFormat:@"indirect prim%lu buffer id%llu off%lu",
+     (unsigned long)t,(unsigned long long)[(NBObject *)indirect gpuResourceID],(unsigned long)offset]];
  [self check:nmb_render_draw_indirect(self.handle,t,[(NBBuffer *)indirect handle],offset) what:"drawPrimitives:indirectBuffer:indirectBufferOffset:"];
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexType:(MTLIndexType)k indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o
@@ -1543,6 +1600,9 @@ static void logForeignPipelineCallers() {
  if(![(id)b isKindOfClass:[NBBuffer class]] || ![(id)indirect isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign indirect or index buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:b];[self.commandBuffer.resourceOwners addObject:indirect];
  gDraws++;self.commandBuffer->encodedWork.draws++;
+ [self censusDraw:[NSString stringWithFormat:@"indexed-indirect prim%lu type%lu indexBuffer id%llu off%lu indirect id%llu off%lu",
+     (unsigned long)t,(unsigned long)k,(unsigned long long)[(NBObject *)b gpuResourceID],(unsigned long)o,
+     (unsigned long long)[(NBObject *)indirect gpuResourceID],(unsigned long)io]];
  [self check:nmb_render_draw_indexed_indirect(self.handle,t,k,[(NBBuffer *)b handle],o,[(NBBuffer *)indirect handle],io) what:"drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:"];
 }
 - (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)u stages:(MTLRenderStages)s {(void)r;(void)u;(void)s;}
@@ -1835,6 +1895,8 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
       (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction];
   renderEncoder.passSummary=summary;
   renderEncoder.passColor0Format=d.colorAttachments[0].texture?d.colorAttachments[0].texture.pixelFormat:0;
+  renderEncoder.passTargetID=d.colorAttachments[0].texture?
+      [(NBObject *)d.colorAttachments[0].texture gpuResourceID]:0;
   renderEncoder.passSampleCount=d.colorAttachments[0].texture?d.colorAttachments[0].texture.sampleCount:0;
   if(nbCensusOnce([NSString stringWithFormat:@"render pass %@",summary]))
    nbCensusLog([NSString stringWithFormat:@"native-metal: render pass %@caller %@",summary,nbFirstForeignCaller()]);

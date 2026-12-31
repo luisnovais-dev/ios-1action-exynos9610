@@ -1368,3 +1368,25 @@ bibliotecas do MPS na lista de seleção, e `python3 core/tools/docs-check.py` p
 commit. Visto no aparelho: nada novo. Só compila: a busca e o censo do frontend e a seleção
 da biblioteca do `MPSMatrix`. Não sabido: se o MPS encontra a biblioteca com a imagem de
 sistema reconstruída e se o `metal.mps` então passa ou cai noutro ponto.
+
+### Fatia 2: draw branco do SceneKit ligado ao alvo
+
+Na `glmetal11` o pipeline do SceneKit foi feito e usado, sem `nil` e sem descarte, e o
+snapshot voltou branco, mas nada no log ligava esse pipeline a um draw, ao estado do encoder,
+aos bindings ou ao alvo de 192x192 do passe censurado. Sem essa ligação, qualquer correção
+seria chute entre nunca desenhou, desenhou com estado vazio, desenhou noutro alvo e desenhou
+e o backend escreveu branco. A fatia é a instrumentação que separa esses casos na próxima
+sessão, nas duas cópias do frontend: o encoder de render guarda o pipeline corrente, a
+identidade do alvo do passe pelo `gpuResourceID` estável da textura, o estado como foi posto
+(viewport, scissor, cull, winding, fill, depth-stencil e blend) e os últimos bindings de
+buffer e textura com estágio, índice, identidade, formato, tamanho, amostras e usage. O
+primeiro draw de cada pipeline em cada forma de passe sai censurado com primitiva, contagem,
+instâncias, alvo, passe, estado, bindings e chamador, nos quatro caminhos de draw (direto,
+indexado, indireto e indexado indireto), e o total de draws do encoder sai censurado no
+`endEncoding`. Nenhuma família é chutada e nenhum comportamento de desenho muda.
+
+Verificação da fatia: `python3 core/tools/metal/frontend-conformance-check.py` passou,
+incluindo a checagem nova do censo de draw nas duas cópias, e
+`python3 core/tools/docs-check.py` passou antes do commit. Visto no aparelho: nada novo. Só
+compila: o censo de draw. Não sabido: por que o draw do SceneKit volta branco; a sessão com
+esta imagem é quem separa os casos acima.
