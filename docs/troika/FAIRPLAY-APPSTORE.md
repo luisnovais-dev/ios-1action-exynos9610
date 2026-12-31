@@ -1825,3 +1825,31 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Riscos registrados**: dependencia de terceiro (disponibilidade/confianca — o servidor ve IP+timing,
   nunca username/senha); se cair, fallback local (que volta ao -22421 nesta conta); reversao = escrever
   "local" em /redwood/etc/anisette-url.
+
+
+### fairplay-57/60 (2026-12-31 06:38-07:20): senha VERIFICADA no aparelho; pipeline de imagem reconstruido
+
+- **Limpeza do /private/tmp apagou fpcap.py, mkfpimg_al.py e fairplay-root** (o macOS limpou o diretorio).
+  Pipeline reconstruido com as ferramentas DO REPO: bootimg-parts.py (partes da imagem base) ->
+  extracao do ramdisk apfs (apfs.py como API; o census --meta do apfs-tool nao bate com o apfs-extract.py)
+  -> overlay do dylib novo + etc/anisette-url -> mkapfs.py -> devices/troika/mkimage.sh (no checkout
+  principal; make troika_defconfig antes; -s com o loader_return_after original; args originais do
+  cmdline; saida redirecionada para nao expor o cmdline). fairplay-56 (e7bede28) e fairplay-57
+  (e7bede28... a 57 = e7bede28? ver hash no arquivo) geradas assim. Imagens 41.857.024 bytes, iguais
+  em tamanho.
+- **fairplay-56**: primeira tentativa no aparelho com anisette remote: init ec=0 + desafio i/s/B e
+  complete ec=0 com M2 (SENHA VERIFICADA) no contexto AppStore; o 2FA enviou o codigo para o Mac; apos
+  digitar, falhou com "Encountered an unrecognized authentication failure" (Unknown dialog: null).
+  Bug achado: login_client_info lia a chave errada (X-Mme vs X-MMe — a chave do JSON v1 e X-MMe) e
+  caia no fallback local (Client-Info = 26.6 em vez do do servidor) — provado no log do SRP-REQ.
+- **fairplay-57** (pipeline canonico; hash no .sha256): fix da chave X-MMe-Client-Info + log do campo
+  au. Tentativa no aparelho (Settings): SRP-REQ com identidade 100% remota (UA 811.5.4, CI
+  MacBookPro13,3/10.12.6/16G29, MD-LU e device-id do servidor) ->
+  **init ec=0 hsc=200 com i/s/B** -> **complete ec=0 hsc=409 com M2/np/spd, au=[trustedDeviceSecondaryAuth]**
+  (senha aceita; Apple pede o codigo no dispositivo confiavel) -> codigo digitado ->
+  verify/trusteddevice/securitycode alinhado -> **20x "Operation timed out"** nas conexoes (Wi-Fi
+  rssi -64 BadLink num AP novo) -> "could not communicate with the server". O Mac recebeu notificacao
+  de iCloud ("alguns dados nao estao sendo sincronizados") — possivel sessao parcial no lado Apple.
+- **Proximo**: rede estavel (trocar para o hotspot S23, que era solido) e repetir — o pipeline de
+  login esta provado ate a senha; so falta a troca do 2FA atravessar a rede. Se persistir, investigar
+  a resposta do securitycode (hook de resposta em SSAuthenticateRequest).

@@ -205,7 +205,7 @@ static bool remote_ready(void)
 		g_remote_active = true;
 		g_remote_fetched_ms = now_ms;
 		say("anisette remote: %s answered (client-info %s, ua %s)", base.UTF8String,
-		    [merged[@"X-Mme-Client-Info"] isKindOfClass:[NSString class]] ? [(NSString *)merged[@"X-MMe-Client-Info"] UTF8String] : "(none)",
+		    [merged[@"X-MMe-Client-Info"] isKindOfClass:[NSString class]] ? [(NSString *)merged[@"X-MMe-Client-Info"] UTF8String] : "(none)",
 		    [ua isKindOfClass:[NSString class]] ? ua.UTF8String : "(none)");
 		return true;
 	}
@@ -282,7 +282,7 @@ local_user_hash(void)
 static NSString *login_client_info(void)
 {
 	if (remote_ready()) {
-		id v = g_remote_headers[@"X-Mme-Client-Info"];
+		id v = g_remote_headers[@"X-MMe-Client-Info"]; /* the v1 JSON key is X-MMe (confirmed live) */
 		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
 			return (NSString *)v;
 		}
@@ -1563,7 +1563,9 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 					id ed_v = dict_get_ci(status, @"ed");
 					id rsh_v = dict_get_ci(status, @"rsh");
 					id ptx_v = dict_get_ci(status, @"ptxid");
-					say("AIASSession: SRP response detail ed=[%s] rsh=[%s] ptxid=[%s]",
+					id au_v = dict_get_ci(status, @"au");
+					say("AIASSession: SRP response detail au=[%s] ed=[%s] rsh=[%s] ptxid=[%s]",
+					    au_v != nil ? [[au_v description] UTF8String] : "(none)",
 					    ed_v != nil ? [[ed_v description] UTF8String] : "(none)",
 					    rsh_v != nil ? [[rsh_v description] UTF8String] : "(none)",
 					    ptx_v != nil ? [[ptx_v description] UTF8String] : "(none)");
