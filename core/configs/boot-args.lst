@@ -414,6 +414,7 @@ rtc_pmic	k
 s2mu106	k
 s2mu106_adc	k
 s2mu106_cable	k
+s2mu106_capcc	k
 s2mu106_scale	k
 s2mu106_steps	k
 s2mu106_temp	k

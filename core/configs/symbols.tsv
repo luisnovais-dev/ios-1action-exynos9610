@@ -393,6 +393,7 @@ RTC_PMIC	arg	rtc_pmic	User space	k	hakios.s2mps18_rtc.c	read the clock at start-
 S2MU106	arg	s2mu106	User space	k	hakios.s2mu106.c	
 S2MU106_ADC	arg	s2mu106_adc	User space	k	hakios.s2mu106.c	
 S2MU106_CABLE	arg	s2mu106_cable	User space	k	hakios.s2mu106.c	
+S2MU106_CAPCC	arg	s2mu106_capcc	User space	k	hakios.s2mu106.c	
 S2MU106_SCALE	arg	s2mu106_scale	User space	k	hakios.s2mu106.c	
 S2MU106_STEPS	arg	s2mu106_steps	User space	k	hakios.s2mu106.c	
 S2MU106_TEMP	arg	s2mu106_temp	User space	k	hakios.s2mu106.c	

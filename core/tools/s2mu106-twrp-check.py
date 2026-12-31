@@ -35,6 +35,7 @@ IOS_CHIP_TEMP = re.compile(r"s2mu106: (?:now|changed|every 30 s): the chip at (-
 IOS_CELL_TEMP = re.compile(
     r"s2mu106: (?:now|changed|every 30 s): battery thermistor raw (\d+) = (-?\d+)\.(\d\d) C")
 IOS_CABLE = re.compile(r"s2mu106: cable: (in|out); charger 0x0E (0x[0-9a-fA-F]+) 0x0F (0x[0-9a-fA-F]+)")
+IOS_CAPCC = re.compile(r"s2mu106: (?:now|changed|every 30 s): capcc raw (-?\d+) = (-?\d+) uAh")
 
 
 def parse_twrp(text):
@@ -102,11 +103,13 @@ def ios_readings(text):
     chip = IOS_CHIP_TEMP.search(text)
     cell = IOS_CELL_TEMP.search(text)
     cable = IOS_CABLE.search(text)
+    capcc = IOS_CAPCC.findall(text)
     return readings, {
         "chip_temp_c": (int(chip.group(1)) + int(chip.group(2)) / 100.0) if chip else None,
         "cell_temp_c": (int(cell.group(2)) + int(cell.group(3)) / 100.0) if cell else None,
         "cell_raw": int(cell.group(1)) if cell else None,
         "cable": cable.group(1) if cable else None,
+        "capcc": [(int(a), int(b)) for a, b in capcc],
     }
 
 
@@ -179,6 +182,11 @@ def compare(twrp_text, ios_text, dt_seconds=None, cable=None, ios_index=0,
     elif t["temp_c"] is not None and extra["chip_temp_c"] is not None:
         out.append("temperatura: TWRP %s é a da célula; %s no iOS é a do chip S2MU106, "
                    "não são a mesma coisa" % (fmt(t["temp_c"], " °C", 1), fmt(extra["chip_temp_c"], " °C", 1)))
+    if extra["capcc"]:
+        first, last = extra["capcc"][0], extra["capcc"][-1]
+        out.append("CAPCC no iOS: cru %d (%d µAh) na primeira leitura, cru %d (%d µAh) na última, "
+                   "variação de %+d µAh no boot; se ele acumula carga ou estima a capacidade cheia "
+                   "ainda não se sabe" % (first[0], first[1], last[0], last[1], last[1] - first[1]))
     for key, label in (("charge_counter_uah", "charge_counter (µAh)"),
                        ("charge_full_mah", "capacidade cheia (mAh)"),
                        ("cycle_count", "ciclos")):

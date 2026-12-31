@@ -35,6 +35,8 @@
  *
  * Boot-args:
  *   s2mu106_adc=1  read the pack thermistor (the SoC's ADC, channel 1); default 0, not seen on the phone yet
+ *   s2mu106_capcc=1  read and log CAPCC (0x3E); default 0. Read only, and nothing is published from it: whether
+ *                    it accumulates charge or estimates the full capacity is what a run has to find out
  */
 #include <kern/clock.h>
 #include <kern/locks.h>
@@ -115,6 +117,7 @@ say(const char *format, ...)
 #define FG_MONOUT_SEL           0x0C
 #define FG_STATE_1E             0x1E    /* 0x03, and 0x1F 0, when the gauge has not been reset (diagnostic only) */
 #define FG_STATE_1F             0x1F
+#define FG_CAPCC                0x3E    /* logged only, with s2mu106_capcc=1 (hakios.s2mu106_conv.h) */
 #define SEL_TEMPERATURE         0x18
 #define POLL_MS                 5000
 
@@ -153,7 +156,7 @@ static lck_mtx_t *bus_lock;
 /* held over a change of `i2c` and the transfers on it: the battery thread and the flashlight (below) */
 static lck_mtx_t *chain_lock;
 static volatile bool i2c1_ready, leaving;
-static uint32_t scale = 3, temperature_asked, cable_asked = 1, thermistor_asked;
+static uint32_t scale = 3, temperature_asked, cable_asked = 1, thermistor_asked, capcc_asked;
 static bool thermistor_failing;
 static struct {
 	uint64_t transfers, errors;
@@ -614,6 +617,8 @@ battery_read(struct hakios_battery_state *b, struct s2mu106_raw *r)
 	}
 	temperature_read(r);
 	thermistor_read(r);
+	r->capcc_asked = capcc_asked != 0;
+	r->has_capcc = capcc_asked && gauge_word(FG_CAPCC, &r->capcc);
 	return s2mu106_convert(r, b) == 0;
 }
 
@@ -741,6 +746,11 @@ say_state(const char *when, const struct hakios_battery_state *b, const struct s
 	} else if (r->cell_asked) {
 		say("s2mu106: %s: battery thermistor: not read (raw %u)\n", when, r->thermistor_raw);
 	}
+	if (r->has_capcc) {
+		say("s2mu106: %s: capcc raw %d = %d uAh\n", when, (int)(int16_t)r->capcc, s2mu106_capcc_uah(r->capcc));
+	} else if (r->capcc_asked) {
+		say("s2mu106: %s: capcc: not read\n", when);
+	}
 	if (r->has_temperature) {
 		int32_t t = (int32_t)((int64_t)(int16_t)r->temperature * 100 / 256);
 
@@ -866,6 +876,7 @@ hakios_s2mu106_init(void)
 	PE_parse_boot_argn("s2mu106_temp", &temperature_asked, sizeof(temperature_asked));
 	PE_parse_boot_argn("s2mu106_cable", &cable_asked, sizeof(cable_asked));
 	PE_parse_boot_argn("s2mu106_adc", &thermistor_asked, sizeof(thermistor_asked));
+	PE_parse_boot_argn("s2mu106_capcc", &capcc_asked, sizeof(capcc_asked));
 	if (steps == 0 || scale > 15) {
 		return;
 	}

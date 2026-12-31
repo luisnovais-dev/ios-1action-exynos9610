@@ -8,6 +8,9 @@
  *   0x06 RCUR    two's complement, mA = r * 1000 / 4096; negative while the battery takes charge
  *   0x08 RSOC    two's complement, percent = r * 100 / 16384
  *   0x0A MONOUT  what 0x0C selects; with 0x18 there, the chip's own temperature, two's complement, degrees = r / 256
+ *   0x3E CAPCC   two's complement; Motorola's driver divides it by two and compares it with the learned full
+ *                capacity in mAh, so one count is 0.5 mAh. Whether it accumulates charge or estimates the full
+ *                capacity is not documented: read only, and only logged (s2mu106_capcc=1)
  *
  * The pack's thermistor (Murata NCP15XH103, 10 kOhm at 25 C) is on the SoC's ADC, channel 1: a 100 kOhm pull-up to
  * 1.8 V and the thermistor to ground. Its 12-bit code becomes microvolts, the thermistor's resistance, and then
@@ -104,6 +107,13 @@ s2mu106_cable(const struct s2mu106_cable_raw *c, struct hakios_battery_state *b)
 	}
 }
 
+/* CAPCC in microamp-hours: the raw count at 0.5 mAh each, as Motorola's driver uses it (docs/troika/BATERIA.md) */
+static inline int32_t
+s2mu106_capcc_uah(uint16_t raw)
+{
+	return (int32_t)(int16_t)raw * 500;
+}
+
 struct s2mu106_raw {
 	uint16_t vbat, current, soc;
 	uint16_t temperature;           /* the gauge's own temperature (0x0A), for the log only */
@@ -112,6 +122,9 @@ struct s2mu106_raw {
 	int32_t cell_temperature_hundredths;   /* the pack's temperature from the thermistor */
 	int has_cell_temperature;       /* cell_temperature_hundredths is valid; otherwise the pack's is unknown */
 	int cell_asked;                 /* the thermistor was asked for (s2mu106_adc=1): no falling back to the chip */
+	uint16_t capcc;                 /* CAPCC (0x3E), logged only, never published */
+	int has_capcc;                  /* capcc was read (s2mu106_capcc=1) */
+	int capcc_asked;
 };
 
 /* 0, or -1 when the numbers cannot be a phone's battery (a bus that reads all ones or all zeros) */

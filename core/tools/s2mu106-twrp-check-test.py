@@ -20,13 +20,16 @@ usb/online=0
 """
 IOS = ("[6.4] s2mu106: now: 56.80%, 3880 mV, -210 mA, not charging; raw VBAT 0x1 CURRENT 0x2 SOC 0x3\n"
        "s2mu106: now: battery thermistor raw 330 = 28.40 C\n"
-       "s2mu106: cable: out; charger 0x0E 0x0 0x0F 0x80, MUIC 0x4E 0x0\n")
+       "s2mu106: cable: out; charger 0x0E 0x0 0x0F 0x80, MUIC 0x4E 0x0\n"
+       "s2mu106: now: capcc raw 7000 = 3500000 uAh\n"
+       "s2mu106: every 30 s: capcc raw 6990 = 3495000 uAh\n")
 
 ok, out = c.compare(TWRP, IOS, dt_seconds=180)
 assert ok, out
 assert any("diferença de -0.20 pontos" in line for line in out), out
 assert any("termistor no iOS" in line for line in out), out
 assert any("ciclos: 412" in line for line in out), out
+assert any("CAPCC no iOS" in line and "-5000 µAh" in line for line in out), out
 
 # the level and the voltage far off, and the sign turned round without a cable
 assert not c.compare(TWRP, IOS.replace("56.80", "40.00"))[0]

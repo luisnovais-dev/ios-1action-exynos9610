@@ -683,6 +683,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `s2mu106` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106` |  |
 | `s2mu106_adc` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_ADC` |  |
 | `s2mu106_cable` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_CABLE` |  |
+| `s2mu106_capcc` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_CAPCC` |  |
 | `s2mu106_scale` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_SCALE` |  |
 | `s2mu106_steps` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_STEPS` |  |
 | `s2mu106_temp` | K | `hakios.s2mu106.c` | `CONFIG_S2MU106_TEMP` |  |

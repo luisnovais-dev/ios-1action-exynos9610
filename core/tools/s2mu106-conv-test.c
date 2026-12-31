@@ -97,6 +97,11 @@ main(void)
 			assert(s2mu106_thermistor_hundredths(raw) > s2mu106_thermistor_hundredths(raw + 1));
 		}
 	}
+	/* CAPCC: one count is 0.5 mAh, signed, logged only */
+	assert(s2mu106_capcc_uah(7000) == 3500000);
+	assert(s2mu106_capcc_uah(0) == 0);
+	assert(s2mu106_capcc_uah((uint16_t)-2000) == -1000000);
+	assert(s2mu106_capcc_uah(0x8000) == -16384000);
 	printf("s2mu106-conv-test: all passed\n");
 	return 0;
 }
