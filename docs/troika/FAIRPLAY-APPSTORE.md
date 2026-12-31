@@ -2091,3 +2091,23 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximo passo**: run7 com ptkn (fake64, fake64+sn, lower+claimed) — se o erro mudar de novo,
   o formato do corpo esta fechado; se persistir "Push token is invalid", o servidor quer um
   push token REAL registrado (do apsd do aparelho — a fairplay-64 capturara o que o akd manda).
+### fairplay-70 (2026-12-31): POSTDATA RESOLVIDO NO HOST — HTTP200, receita fechada
+
+- **run7: postdata aceito**. Experimentos com ptkn todos **HTTP200** com resposta
+  `{interval: {liveness: 86400000}}` (=24 h — confirma o heartbeat do hagezi, que via chamadas a
+  cada2-3 dias). Experimentos sem ptkn continuam -800012; sem hb-token, -80016.
+- **Receita completa do check-in IDMS (validada ao vivo)**:
+  1. headers: anisette da MESMA maquina do login (X-Apple-I-MD, MD-M, MD-RINFO, X-Mme-Device-Id,
+     SRL-NO, Client-Time) + **X-Apple-HB-Token = base64(adsid + ":" + spd[t[com.apple.gs.idms.hb].token])**
+     + UA akd (o X-Apple-I-UrlSwitch-Info e o X-Apple-Identity-Token NAO fazem falta);
+  2. corpo plist `{"Header": {}, "Request": {"ptkn": "<64 hex>"}}` — o push token nao precisa ser
+     real (fake AB*32 passou; maiusculo/minusculo, sn e cpd opcionais);
+  3. resposta: HTTP200 `{interval: {liveness: <ms>}}`.
+- **Leitura para o aparelho**: se o akd do troika manda postdata SEM ptkn (apsd sem token de
+  push registrado) o servidor responde -800012 e o login morre em "Failed to check in with IDMS"
+  (-7026) — exatamente a nossa chain. A fairplay-64 captura req-keys (ptkn presente?), req-h e a
+  resposta inteira; se confirmar, o fix e injetar ptkn no corpo do postdata (hook de setHTTPBody)
+  ou registrar o apsd. **Receita pronta para reuso**: o host ja faz login completo (init ->
+  complete -> postdata200) — o gsa-srp-probe.py virou a referencia vivente do fluxo.
+- Credito das pistas: hagezi#3255 (captura real), forums853158 (chain do -7026), iloader#1203
+  (identidade Mac OS X / loop secondaryAuth).
