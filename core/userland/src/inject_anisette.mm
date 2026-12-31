@@ -1198,6 +1198,30 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 	                  ? nil
 	                  : original_aias_request(self, cmd, url, effective_data, effective_client_info, proxied, companion, team,
 	                                          client, effective_headers);
+	/* fairplay-55: AuthKit builds the srp-init URLRequest from its own session configuration and drops
+	 * the User-Agent carried in the additionalHeaders (fairplay-53/54 proved the final request had no
+	 * User-Agent key at all), while our anisette was minted with kUserAgent (device_headers on
+	 * midStart/finishMachineProvisioning and midSyncMachine). Since 2026-10-12 Apple accepts GrandSlam
+	 * only when User-Agent and X-MMe-Client-Info match the client that generated the anisette
+	 * (rileytestut/AltSign PR #61; their PR #47 notes the Mojave-era akd value -- which is exactly what
+	 * OUR mint uses, so consistency with the mint is what matters). Force it on the final request
+	 * object; the final-headers dump below shows whether it stuck. */
+	if (session != nil && effective_headers != headers) {
+		@try {
+			id final_request = [session isKindOfClass:[NSObject class]] ? [session valueForKey:@"URLRequest"] : nil;
+			if ([final_request isKindOfClass:[NSMutableURLRequest class]]) {
+				NSMutableURLRequest *mreq = (NSMutableURLRequest *)final_request;
+				NSString *before = [mreq valueForHTTPHeaderField:@"User-Agent"];
+				[mreq setValue:@(kUserAgent) forHTTPHeaderField:@"User-Agent"];
+				say("AIASSession: final User-Agent set to the mint's (was %s)",
+				    before != nil ? before.UTF8String : "(none)");
+			} else {
+				say("AIASSession: final URLRequest not mutable (%s)", final_request != nil ? "other" : "nil");
+			}
+		} @catch (NSException *exception) {
+			say("AIASSession: final User-Agent set failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		}
+	}
 	if (session != nil && effective_data != data) {
 		@try {
 			id request = [session isKindOfClass:[NSObject class]] ? [session valueForKey:@"URLRequest"] : nil;

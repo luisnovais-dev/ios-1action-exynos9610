@@ -1679,3 +1679,75 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - **Fallback documentado** (Atelier): se hsc 434 persistir com UA correto, a proxima alavanca e a que eles
   usam — **recriar a maquina** (novo provisionamento com identidade nova) e tentar de novo uma unica vez, e
   depois tratar o P3 como bloqueio server-side desta conta.
+
+
+### fairplay-55 e a pesquisa off-line para fechar o P3 (2026-12-30 22:47-23:05)
+
+**Resultado da fairplay-54 (teste das 13:16, log troika/fp-20261230-1312 com .sha256):** o UA entrou nos
+headers montados por nos (SRP-REQ headers: User-Agent=[akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0]) mas o
+**final URLRequest do AuthKit nao continha User-Agent nenhum** — o AuthKit descarta o User-Agent que vem nos
+additionalHeaders e o fornece pela configuracao da sessao (fora de allHTTPHeaderFields). Resposta:
+ec=-22421 de novo (1 init). O ponto de falha ficou mapeado.
+
+**Investigacao (sem aparelho) — o que os clientes que fazem login hoje enviam:**
+- **isideload (nab138) — o motor do iloader e do Atelier**: corpo do init identico ao do akd
+  (Header{Version:1.0.1} + Request{A2k, cpd, o:init, ps:[s2k,s2k_fo], u}); headers: Content-Type e
+  **Accept: text/x-xml-plist**, X-MMe-Client-Info e **User-Agent vindos do provedor de anisette** (o par
+  que mintou os dados), App-Name Xcode / bundle com.apple.dt.Xcode / X-Xcode-Version 27.0 / App-Info
+  com.apple.gs.xcode.auth, SRL-NO C02000000000, Connection: close. Tratamento de hsc 434: extrai o SIM,
+  chama resync do provedor e **repete o init** (igual a nos).
+- **AltSign (a referencia do AltStore)**: PR #61 (aberto) — desde 2026-10-12 a so aceita GrandSlam se
+  User-Agent + X-MMe-Client-Info batem com o cliente que gerou a anisette; PR #47 — o valor
+  akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0 (Darwin 16.7 = macOS Mojave) e "era-Mojave" e ha pressao por
+  um UA AuthKit atual; PR #53 — UA moderno + sessao isolada por tentativa + retries limitados para
+  falhas transitorias (aberto).
+- **apple-auth**: v0.1.7 publicada (2026-12-30 11:27Z) com o recovery de hsc 434 **sem follow-up**; a
+  issue #3 continua aberta sem resposta do mantenedor; ninguem confirmou publicamente que o recovery
+  limpa a exigencia numa conta exigente.
+- **Atelier** (producao): ja documentado acima (linha do tempo 20/11, 22/12, 25/12; -22421 = "maquina
+  recusada, recriar uma vez").
+- **Historico**: -22421 nao e de dez/2026 — o Sideloadly ja reportava ele em 2022-2023
+  (reddit r/sideloadly, stackoverflow 35429801, AltStore #264 de 2020); os fixes historicos foram
+  **reprovisionar/resetar a anisette** ou trocar de servidor de anisette — coerente com "maquina
+  recusada, refazer a maquina" do Atelier.
+
+**fairplay-55 (52b08777, pronta, nao bootada):** forcamos o User-Agent = kUserAgent (o mesmo da mint) no
+objeto URLRequest final devolvido pelo original_aias_request (NSMutableURLRequest), so no caminho de
+sign-in alinhado, com log "final User-Agent set to the mint's (was ...)" — o dump de headers finais
+confirmara se pegou. Compila, testes de host verdes (anisette-http, anisette-adi, inject-store,
+inject-mescal).
+
+**Experimento decisivo off-line (nao precisa do aparelho):** o repo ja tem
+`sh core/tools/gsa-srp-probe.sh <email> new` — provisiona ADI no host e manda um srp-init com o
+formato do apple-auth (so o username, **nenhuma senha**; imprime Status e se veio i/s/B, sem expor o
+email). Rodado com o Apple ID real (no seu terminal, sem colar o email em lugar nenhum):
+- se vier **desafio (i/s/B presente)** → a conta passa com um cliente minimo → o problema e o formato do
+  request do akd → bisectar (UA da fairplay-55, depois cpd rico/Auth-Type);
+- se vier **-22421 de novo** → a recusa e da conta/servidor independente do cliente → opcoes: anisette
+  Mac real remoto (o caminho que o Sideloader #133 adotou para Apple ID) ou tratar como bloqueio
+  server-side desta conta.
+
+**Higiene registrada:** o perfil ADI nao e persistido (memoria so) — cada boot e uma maquina nova
+(MID novo) para a conta; as referencias usam estado persistente. Para a proxima rodada: persistir o
+perfil (export/import do apple-auth) alem do UUID fixo.
+
+
+### fairplay-56 (2026-12-30 23:13-23:35): o probe reproduz o -22421 fora do aparelho (conta, nao formato)
+
+- **Resultado decisivo**: com o Apple ID real, o gsa-srp-probe (cliente minimo do apple-auth: cpd simples,
+  UA/ClientInfo/serial identicos aos do aparelho, maquina recem-mintada no host) recebeu exatamente o
+  mesmo -22421 hsc=434 com o desafio (X-Apple-I-MD-DATA de 32 bytes, Cmd-Target=native) — apos o gate
+  do serial (a primeira execucao mandava serial "0" e caia em -29004; corrigido em e4d6875).
+- **Leitura**: a exigencia de resync nao depende do formato do request do akd (cpd rico, Auth-Type,
+  identidade Preferences, UA faltando no final) — vem da conta/servidor, mesmo com maquina nova mintada
+  minutos antes. O bissect do request do akd perde prioridade; o que decide agora e se o NOSSO resync
+  consegue limpar a exigencia.
+- **fairplay-56 (probe estendido)**: fluxo completo off-line — init -> (se -22421/434) extrai o SIM, o
+  helper gera o SRM da mesma maquina (estado salvo em hw.bin/adi.pb, sem reprovisionar), POST no
+  midSyncMachine e um retry do init (limitado, como apple-auth/isideload). Auto-teste com conta ficticia
+  + GSA_PROBE_FORCE_SYNC=1 validou a canalizacao (SRM de 121 bytes, sync, retry); o -29003 do sync no
+  FORCE e esperado (SIM sintetico que o servidor nunca emitiu — no aparelho, com SIM real, o sync
+  responde ec=0).
+- **Proximo passo**: rodar o probe com a conta real e ler o retry: se vier desafio i/s/B, o resync
+  nosso limpa e o aparelho so precisa do UA da fairplay-55; se repetir -22421, nem um cliente perfeito
+  limpa — ai sim anisette Mac real remoto (caminho do Sideloader #133) ou bloqueio server-side.
