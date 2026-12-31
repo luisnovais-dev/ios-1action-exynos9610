@@ -1141,8 +1141,9 @@ mme_v1_rewrite(id request)
 				pet = [pair substringFromIndex:colon.location + 1];
 			}
 			/* structure only: never the credential itself */
-			say("mme: v2/login Authorization structure: email %lu chars, secret %lu chars",
-			    (unsigned long)(email.length), (unsigned long)(pet.length));
+			say("mme: v2/login Authorization structure: email %lu chars, secret %lu chars (has-colon=%d)",
+			    (unsigned long)(email.length), (unsigned long)(pet.length),
+			    [pet rangeOfString:@":"].location != NSNotFound);
 		}
 		if (email == nil || pet == nil) {
 			say("mme: v2/login rewrite skipped (no Basic email:PET in Authorization)");
@@ -1154,8 +1155,16 @@ mme_v1_rewrite(id request)
 		v1[@"apple-id"] = email;
 		v1[@"password"] = pet;
 		v1[@"delegates"] = [delegates isKindOfClass:[NSDictionary class]] ? delegates : @{};
+		/* fairplay-78: the v2 userInfo client-id is the phone's native UDID, but this request
+		 * goes out as the provisioning identity (X-Mme-Device-Id = login_device_id) -- the host
+		 * v1 that passed sent client-id equal to X-Mme-Device-Id. Align it. */
 		id client = [userInfo isKindOfClass:[NSDictionary class]] ? dict_get_ci(userInfo, @"client-id") : nil;
-		v1[@"client-id"] = [client isKindOfClass:[NSString class]] ? client : @"";
+		id adsid_hdr = [req valueForHTTPHeaderField:@"X-Apple-ADSID"];
+		say("mme: body client-id was %s native (%lu chars); ADSID %lu chars; using the aligned device id",
+		    ([client isKindOfClass:[NSString class]] ? "the" : "no"),
+		    (unsigned long)([client isKindOfClass:[NSString class]] ? [(NSString *)client length] : 0),
+		    (unsigned long)([adsid_hdr isKindOfClass:[NSString class]] ? [(NSString *)adsid_hdr length] : 0));
+		v1[@"client-id"] = login_device_id();
 		NSData *v1body = [NSPropertyListSerialization dataWithPropertyList:v1
 		    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
 		if (v1body == nil) {

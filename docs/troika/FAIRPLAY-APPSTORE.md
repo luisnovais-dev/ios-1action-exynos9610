@@ -2244,3 +2244,16 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **fairplay-72 (07c6c999c3f3177a...)**: clock headers agora tambem no request v1 reescrito +
   log da estrutura do Authorization.
   Proximo: bootar a 72, repetir login em Ajustes e ler o `mme:` / `status-message`.
+### fairplay-78 (2026-12-31 20:44): v1 rejeita credencial; client-id nativo vs identidade alinhada
+
+- **fairplay-72 (07c6c999...), Ajustes (20:43)**: `Authorization structure: email 21 chars,
+  **secret 503 chars**` -> reescrita v1 com todos os headers (inclusive clock) -> loginDelegates
+  HTTP=200 **status=1 "Your Apple ID or password was entered incorrectly"** de novo.
+- **O segredo de 503 chars e o PET** (nao GsIdmsToken de 64 nem os 140 do mmeAuthToken) — a
+  credencial em si e a que o host usou com sucesso. A diferenca restante: o `client-id` do corpo
+  v1, que copiei do `userInfo` do v2, e o **UDID nativo do iPhone**, enquanto os headers foram
+  alinhados para a identidade remota (`X-Mme-Device-Id` = ...7E62); no host `client-id` ==
+  `X-Mme-Device-Id`. Anisette headers alinhados com um device-id e corpo com outro = mismatch.
+- **fairplay-73 (ac38b5ed85814a03...)**: `client-id` do v1 reescrito agora = `login_device_id()`;
+  log de `has-colon` no segredo do Authorization e do client-id nativo (estrutura: tamanhos e
+  presenca de ':', nunca valores). Proximo: bootar a 73 e repetir o login em Ajustes.
