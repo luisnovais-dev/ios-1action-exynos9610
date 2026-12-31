@@ -2209,3 +2209,25 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   AALoginDelegatesResponse parseia.
 - **Risco conhecido**: se o AppleAccount do iOS16.5 so aceitar campos especificos do v2 na
   resposta, veremos o erro de parse no log; a alternativa e mintar NAC v7 (port do apple-nac).
+### fairplay-76 (2026-12-31 20:24-20:33): reescrita v2->v1 dispara no Ajustes; v1 responde 200 com erro de aplicacao
+
+- **fairplay-70 (65fdaea7...) bootada (log fp-20261231-2024)**. Tentativa App Store (20:26):
+  SRP ec=0 -> lookup/v2 200 -> postdata #1 **HTTP=200 Content-Length=0 (corpo vazio)** -> 7 ms depois
+  **SSAuthenticateRequest Unknown dialog (null)** -> "could not sign in". A tentativa seguinte do
+  akd (20:27, corpo com cfuids+noptkn) deu 200 body=299 top=interval. **Mecanismo do could not sign
+  in: o postdata do login devolve 200 SEM corpo e o StoreServices nao sabe mapear isso -> dialog
+  null**. Novidade: sessao de accountsd com AMSURLDelegateProxy (proxy de delegate, nao
+  capturavel) e chamadas auth.itunes.apple.com/auth/v1/native|otp/1.5/*.
+- **Tentativa Ajustes (20:31)**: `mme: signin/v2/login rewritten to iosbuddy/loginDelegates` ->
+  POST loginDelegates **HTTP=200** com **body=348 top=status,status-message** (erro de aplicacao,
+  nao delegates/dsid). O v2 original nao levava headers anisette (sem X-Apple-I-MD/MD-M/MD-RINFO/
+  MD-LU/SRL-NO), logo o v1 reescrito tambem foi sem eles — e no host o v1 que passou levava o
+  conjunto completo.
+- **fairplay-71 (33da229a69ade05a...)**: (1) mme_v1_rewrite injeta os headers de anisette+
+  identidade do provedor in-process no request reescrito (X-Apple-I-MD/MD-M/MD-RINFO/MD-LU,
+  X-Mme-Device-Id, X-Apple-I-Provisioning-Device-Id, X-MMe-Client-Info, X-Apple-I-SRL-NO, UA,
+  X-Apple-Client-App-Name=com.apple.Preferences) + log; (2) auth-capture imprime status/status-message/
+  ErrorID/localizedError/description (o corpo de348 B do loginDelegates e os dialogos).
+- **Proximo teste**: bootar fairplay-71 e repetir o login pelos Ajustes — o status-message dira o
+  motivo exato do erro de aplicacao (se nao for so a anisette); se o v1 passar, os delegates chegam
+  e o Ajustes segue.

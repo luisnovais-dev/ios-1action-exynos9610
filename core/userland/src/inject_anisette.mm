@@ -1161,6 +1161,29 @@ mme_v1_rewrite(id request)
 		NSMutableURLRequest *rewritten = [req mutableCopy];
 		[rewritten setURL:[NSURL URLWithString:@"https://setup.icloud.com/setup/iosbuddy/loginDelegates"]];
 		[rewritten setHTTPBody:v1body];
+		/* the v2 request carried no anisette headers, while v1 wants them (host run: the same
+		 * headers+body login answered with delegates; the rewritten request answered {status,
+		 * status-message}); add the in-process provider's identity+anisette here */
+		@try {
+			const auto ah = AnisetteProvider::shared().headers();
+			NSString *md = ns(ah.one_time_password);
+			NSString *mdm = ns(ah.machine_id);
+			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)ah.routing_info];
+			set_request_header(rewritten, md, @"X-Apple-I-MD");
+			set_request_header(rewritten, mdm, @"X-Apple-I-MD-M");
+			set_request_header(rewritten, rinfo, @"X-Apple-I-MD-RINFO");
+			set_request_header(rewritten, login_device_id(), @"X-Mme-Device-Id");
+			set_request_header(rewritten, login_device_id(), @"X-Apple-I-Provisioning-Device-Id");
+			set_request_header(rewritten, login_lu(), @"X-Apple-I-MD-LU");
+			set_request_header(rewritten, login_client_info(), @"X-MMe-Client-Info");
+			set_request_header(rewritten, @(kSerialNumber), @"X-Apple-I-SRL-NO");
+			set_request_header(rewritten, login_user_agent(), @"User-Agent");
+			set_request_header(rewritten, @"com.apple.Preferences", @"X-Apple-Client-App-Name");
+			say("mme: v1 request now carries anisette+identity headers (MD %lu chars, machine ...%s)",
+			    (unsigned long)md.length, [login_device_id() substringFromIndex:MAX(0, login_device_id().length - 4)].UTF8String);
+		} @catch (NSException *exception) {
+			say("mme: anisette headers for v1 failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		}
 		say("mme: signin/v2/login rewritten to iosbuddy/loginDelegates (v1, no NAC stamp needed)");
 		return rewritten;
 	} @catch (NSException *exception) {
@@ -1901,9 +1924,10 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 					auth_capture_status(line, dict_get_ci(resp, @"Status"), "Response.Status");
 				}
 				for (NSString *key in @[@"dialog", @"user-intervention", @"customerMessage", @"errorMessage",
-				                         @"title", @"message"]) {
+				                         @"title", @"message", @"status", @"status-message", @"ErrorID",
+				                         @"localizedError", @"description"]) {
 					id value = dict_get_ci(plist, key);
-					if (value != nil) {
+					if (value != nil && ![value isKindOfClass:[NSDictionary class]]) {
 						auth_capture_value(line, key, value);
 					}
 				}
