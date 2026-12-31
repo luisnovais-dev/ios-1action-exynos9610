@@ -38,16 +38,23 @@ def b64(b):
 def run_probe(label, identity):
     devid = str(uuid.uuid4()).upper()
     lu = b64(devid.encode())
+    state_dir = os.environ.get("GSA_PROBE_STATE")
     env = dict(os.environ)
     env.update({"PROBE_UA": identity["ua"], "PROBE_CI": identity["ci"], "PROBE_APP": identity["app"],
                 "PROBE_SERIAL": identity.get("serial", ""), "PROBE_DEVID": devid, "PROBE_LU": lu})
-    p = subprocess.run([os.environ.get("GSA_PROBE_HELPER", "/private/tmp/gsa-probe-adi")], env=env, capture_output=True, text=True, timeout=90)
+    if state_dir:
+        env["PROBE_STATE_DIR"] = state_dir
+    helper = os.environ.get("GSA_PROBE_HELPER", "/private/tmp/gsa-probe-adi")
+    p = subprocess.run([helper], env=env, capture_output=True, text=True, timeout=90)
     sys.stderr.write(p.stderr[-1500:])
     if p.returncode != 0:
         print("[%s] adi_provision FAILED rc=%d" % (label, p.returncode)); return
     vals = dict(line.split("=", 1) for line in p.stdout.strip().splitlines() if "=" in line)
     md, mid, rinfo = vals["MD"], vals["MID"], vals["RINFO"]
     print("[%s] provisioned: MD=%d chars MID=%d chars RINFO=%s" % (label, len(md), len(mid), rinfo))
+    state = next((ln.split("=", 1)[1] for ln in p.stdout.splitlines() if ln.startswith("STATE=")), None)
+    if state:
+        print("[%s] state kept at %s" % (label, state))
 
     def hdrs():
         h = {
@@ -115,6 +122,64 @@ def run_probe(label, identity):
         print("  has i:", "i" in R, "has s:", "s" in R, "has B:", "B" in R, "has sp:", "sp" in R, "has c:", "c" in R)
     hdr = resp.get("Header", {}) if isinstance(resp, dict) else {}
     print("  Header:", {k: (v if not isinstance(v, bytes) else "<%d bytes>" % len(v)) for k, v in hdr.items()} if isinstance(hdr, dict) else hdr)
+
+    # fairplay-56: bounded resync flow -- one midSyncMachine with this machine's SRM, then one
+    # retried init (what apple-auth/isideload do; GSA_PROBE_FORCE_SYNC=1 exercises the plumbing
+    # even when the first init did not demand a resync).
+    st = R.get("Status", {}) if isinstance(R, dict) else {}
+    force = os.environ.get("GSA_PROBE_FORCE_SYNC") == "1"
+    wants = isinstance(st, dict) and st.get("hsc") == 434 and st.get("X-Apple-I-MD-DATA")
+    if not (wants or force):
+        return
+    sim_b64 = st.get("X-Apple-I-MD-DATA") if isinstance(st, dict) else None
+    if not sim_b64:
+        if force:
+            # synthetic SIM: version 4, counter = now/30 (exercises the plumbing only)
+            import struct
+            ctr = int(time.time()) // 30
+            sim_b64 = b64(struct.pack(">I", 4) + b"\x00" * 4 + struct.pack(">I", ctr) + b"\x11" * 20)
+        else:
+            print("  no MD-DATA; stopping")
+            return
+    env2 = dict(os.environ)
+    env2.update({"PROBE_UA": identity["ua"], "PROBE_CI": identity["ci"], "PROBE_APP": identity["app"],
+                 "PROBE_SERIAL": identity.get("serial", ""), "PROBE_DEVID": devid, "PROBE_LU": lu,
+                 "PROBE_SIM": sim_b64})
+    if state_dir:
+        env2["PROBE_STATE_DIR"] = state_dir
+    q = subprocess.run([helper], env=env2, capture_output=True, text=True, timeout=90)
+    srm = next((ln.split("=", 1)[1] for ln in q.stdout.splitlines() if ln.startswith("SRM=")), None)
+    if not srm:
+        print("  helper produced no SRM:", q.stderr.strip()[-400:])
+        return
+    print("  SRM built (%d chars); POSTing midSyncMachine" % len(srm))
+    sync_body = plistlib.dumps({"Header": {}, "Request": {
+        "srm": srm, "X-Apple-I-MD-M": mid, "X-Apple-I-MD-RINFO": rinfo}}, fmt=plistlib.FMT_XML)
+    h2 = hdrs()
+    h2["Content-Type"] = "application/x-www-form-urlencoded"
+    st2, body2, _ = http("https://gsa.apple.com/grandslam/MidService/syncMachine", h2, sync_body, "POST")
+    try:
+        r2 = plistlib.loads(body2)
+        stt = (r2.get("Response") or {}).get("Status") or {}
+        print("  syncMachine HTTP %d Status=%r" % (st2, stt))
+    except Exception as e:
+        print("  syncMachine HTTP %d unparseable: %r %r" % (st2, e, body2[:200]))
+    # retry init once
+    print("  retrying srp-init ...")
+    a2 = int.from_bytes(os.urandom(32), "big")
+    A2 = pow(G, a2, N)
+    A_bytes = A2.to_bytes((A2.bit_length() + 7) // 8, "big")
+    req2 = {"Header": {"Version": "1.0.1"},
+            "Request": {"A2k": A_bytes, "o": "init", "ps": ["s2k", "s2k_fo"], "u": identity["email"], "cpd": cpd}}
+    st3, body3, _ = http(gs_url, h, plistlib.dumps(req2, fmt=plistlib.FMT_XML), "POST")
+    try:
+        r3 = plistlib.loads(body3)
+        R3 = r3.get("Response") or {}
+        st3s = R3.get("Status") or {}
+        print("  retry HTTP %d Status=%r keys=%r" % (st3, st3s, list(R3.keys())))
+        print("  retry has i/s/B:", "i" in R3, "s" in R3, "B" in R3)
+    except Exception as e:
+        print("  retry HTTP %d unparseable: %r" % (st3, e))
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "old"

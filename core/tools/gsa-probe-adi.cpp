@@ -131,6 +131,47 @@ int main() {
         fprintf(stderr, "need PROBE_DEVID and PROBE_LU\n");
         return 2;
     }
+    const char *sim_arg = getenv("PROBE_SIM");
+    const char *state_arg = getenv("PROBE_STATE_DIR");
+    if (sim_arg && *sim_arg && state_arg && *state_arg) {
+        /* fairplay-56: PROBE_SIM + saved machine -> build the SRM locally, no provisioning. */
+        std::string hw_path = std::string(state_arg) + "/hw.bin";
+        std::string pb_path = std::string(state_arg) + "/adi.pb";
+        FILE *f = fopen(hw_path.c_str(), "rb");
+        HardwareId hw2{};
+        if (!f || fread(hw2.data(), 1, hw2.size(), f) != hw2.size()) {
+            fprintf(stderr, "cannot read %s\n", hw_path.c_str());
+            return 7;
+        }
+        fclose(f);
+        f = fopen(pb_path.c_str(), "rb");
+        if (!f) {
+            fprintf(stderr, "cannot read %s\n", pb_path.c_str());
+            return 7;
+        }
+        fseek(f, 0, SEEK_END);
+        long sz = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        std::vector<std::uint8_t> pb(sz > 0 ? (size_t)sz : 0);
+        if (sz > 0 && fread(pb.data(), 1, (size_t)sz, f) != (size_t)sz) {
+            fclose(f);
+            fprintf(stderr, "cannot read %s\n", pb_path.c_str());
+            return 7;
+        }
+        fclose(f);
+        Profile prof = Profile::import_file(pb, hw2, "adi.pb");
+        std::vector<std::uint8_t> sim = b64decode(sim_arg);
+        if (sim.size() != 32) {
+            fprintf(stderr, "PROBE_SIM is %zu bytes, need 32\n", sim.size());
+            return 8;
+        }
+        auto srm = prof.synchronize(sim, static_cast<std::uint32_t>(time(nullptr)));
+        printf("SRM=%s\n", base64(srm).c_str());
+        memset(srm.data(), 0, srm.size());
+        fprintf(stderr, "srm built from the saved machine, no provisioning\n");
+        return 0;
+    }
+
     const std::string empty = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
         "<plist version=\"1.0\"><dict><key>Header</key><dict/><key>Request</key><dict/></dict></plist>\n";
@@ -186,5 +227,68 @@ int main() {
     std::string mid = prof.machine_id_header();
     printf("MD=%s\nMID=%s\nRINFO=%s\n", md.c_str(), mid.c_str(), rinfo.c_str());
     fprintf(stderr, "provisioned ok (MD %zu chars, MID %zu chars)\n", md.size(), mid.size());
+
+    /* fairplay-56: keep this machine so a later run can build the resync SRM for the SAME profile
+     * (PROBE_STATE_DIR with hw.bin + adi.pb), and honour PROBE_SIM to print the SRM. */
+    const char *state_dir = getenv("PROBE_STATE_DIR");
+    if (state_dir && *state_dir) {
+        std::string hw_path = std::string(state_dir) + "/hw.bin";
+        std::string pb_path = std::string(state_dir) + "/adi.pb";
+        FILE *f = fopen(hw_path.c_str(), "wb");
+        if (!f || fwrite(hw.data(), 1, hw.size(), f) != hw.size()) {
+            fprintf(stderr, "cannot write %s\n", hw_path.c_str());
+            return 7;
+        }
+        fclose(f);
+        auto encoded = prof.export_file(hw, "adi.pb");
+        f = fopen(pb_path.c_str(), "wb");
+        if (!f || fwrite(encoded.data(), 1, encoded.size(), f) != encoded.size()) {
+            fprintf(stderr, "cannot write %s\n", pb_path.c_str());
+            return 7;
+        }
+        fclose(f);
+        printf("STATE=%s\n", state_dir);
+    }
+
+    const char *sim_b64 = getenv("PROBE_SIM");
+    if (sim_b64 && *sim_b64) {
+        std::vector<std::uint8_t> sim = b64decode(sim_b64);
+        if (sim.size() != 32) {
+            fprintf(stderr, "PROBE_SIM is %zu bytes, need 32\n", sim.size());
+            return 8;
+        }
+        if (state_dir && *state_dir) {
+            /* import the saved machine instead of the fresh one above */
+            std::string hw_path = std::string(state_dir) + "/hw.bin";
+            std::string pb_path = std::string(state_dir) + "/adi.pb";
+            FILE *f = fopen(hw_path.c_str(), "rb");
+            HardwareId hw2{};
+            if (!f || fread(hw2.data(), 1, hw2.size(), f) != hw2.size()) {
+                fprintf(stderr, "cannot read %s\n", hw_path.c_str());
+                return 7;
+            }
+            fclose(f);
+            f = fopen(pb_path.c_str(), "rb");
+            if (!f) {
+                fprintf(stderr, "cannot read %s\n", pb_path.c_str());
+                return 7;
+            }
+            fseek(f, 0, SEEK_END);
+            long sz = ftell(f);
+            fseek(f, 0, SEEK_SET);
+            std::vector<std::uint8_t> pb(sz > 0 ? (size_t)sz : 0);
+            if (sz > 0 && fread(pb.data(), 1, (size_t)sz, f) != (size_t)sz) {
+                fclose(f);
+                fprintf(stderr, "cannot read %s\n", pb_path.c_str());
+                return 7;
+            }
+            fclose(f);
+            prof = Profile::import_file(pb, hw2, "adi.pb");
+        }
+        auto srm = prof.synchronize(sim, now);
+        printf("SRM=%s\n", base64(srm).c_str());
+        memset(srm.data(), 0, srm.size());
+        fprintf(stderr, "srm built (%zu bytes)\n", srm.size());
+    }
     return 0;
 }

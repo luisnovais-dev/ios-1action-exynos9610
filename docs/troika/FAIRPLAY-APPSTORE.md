@@ -1730,3 +1730,24 @@ email). Rodado com o Apple ID real (no seu terminal, sem colar o email em lugar 
 **Higiene registrada:** o perfil ADI nao e persistido (memoria so) — cada boot e uma maquina nova
 (MID novo) para a conta; as referencias usam estado persistente. Para a proxima rodada: persistir o
 perfil (export/import do apple-auth) alem do UUID fixo.
+
+
+### fairplay-56 (2026-12-30 23:13-23:35): o probe reproduz o -22421 fora do aparelho (conta, nao formato)
+
+- **Resultado decisivo**: com o Apple ID real, o gsa-srp-probe (cliente minimo do apple-auth: cpd simples,
+  UA/ClientInfo/serial identicos aos do aparelho, maquina recem-mintada no host) recebeu exatamente o
+  mesmo -22421 hsc=434 com o desafio (X-Apple-I-MD-DATA de 32 bytes, Cmd-Target=native) — apos o gate
+  do serial (a primeira execucao mandava serial "0" e caia em -29004; corrigido em e4d6875).
+- **Leitura**: a exigencia de resync nao depende do formato do request do akd (cpd rico, Auth-Type,
+  identidade Preferences, UA faltando no final) — vem da conta/servidor, mesmo com maquina nova mintada
+  minutos antes. O bissect do request do akd perde prioridade; o que decide agora e se o NOSSO resync
+  consegue limpar a exigencia.
+- **fairplay-56 (probe estendido)**: fluxo completo off-line — init -> (se -22421/434) extrai o SIM, o
+  helper gera o SRM da mesma maquina (estado salvo em hw.bin/adi.pb, sem reprovisionar), POST no
+  midSyncMachine e um retry do init (limitado, como apple-auth/isideload). Auto-teste com conta ficticia
+  + GSA_PROBE_FORCE_SYNC=1 validou a canalizacao (SRM de 121 bytes, sync, retry); o -29003 do sync no
+  FORCE e esperado (SIM sintetico que o servidor nunca emitiu — no aparelho, com SIM real, o sync
+  responde ec=0).
+- **Proximo passo**: rodar o probe com a conta real e ler o retry: se vier desafio i/s/B, o resync
+  nosso limpa e o aparelho so precisa do UA da fairplay-55; se repetir -22421, nem um cliente perfeito
+  limpa — ai sim anisette Mac real remoto (caminho do Sideloader #133) ou bloqueio server-side.
