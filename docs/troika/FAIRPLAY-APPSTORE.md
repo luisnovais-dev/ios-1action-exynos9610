@@ -1888,7 +1888,9 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Hipoteses para o postdata falhar** (a captura decide): (a) a resposta traz um Status/dialog que o
   StoreServices nao sabe mapear; (b) falta de estado de sessao (cookie ou o lookup/v2 ausente na
   tentativa 2); (c) identidade dos headers (CI/serial do servidor) nao bate com o que o gsas espera.
-- **Proximo teste de aparelho**: montar fairplay-62 (dylib novo no pipeline reconstruido, base
-  fairplay-57), login pela App Store com rede estavel (hotspot S23) e ler auth-capture no log.
+- **Proximo teste de aparelho**: fairplay-62 JA MONTADA (dylib 355.216 bytes no pipeline
+  reconstruido, base fairplay-57; 41.865.216 bytes, SHA-256 44a3647db615fc5f... no .sha256,
+  restart_to=fastboot e autolock=600 confirmados no cmdline sem expoe-lo) — so dar fastboot boot,
+  login pela App Store com rede estavel (hotspot S23) e ler auth-capture no log.
 - Aparelho devolvido ao fastboot (07:24), fila de testes liberada; log fp-20261231-0712 com hash
   c34bf1d1... (16.302 linhas).
