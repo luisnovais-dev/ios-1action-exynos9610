@@ -1105,6 +1105,95 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
       READY; testar as ordens 2 e 3 que a parada deixou pendentes; e comparar os 3 pedidos RFS acima com o
       que Scion, ztOS e s21-modem servem, com referência e licença conferida arquivo a arquivo, antes de
       responder qualquer um. O isolamento de SIM continua item do mantenedor, em paralelo.
+  - **Análise offline da sessão (2026-12-31, sem aparelho): a ordem 1 não aplicou assinatura nenhuma.** Nos
+    `modem54`/`55`/`60` a assinatura antecipada foi **recusada com causa `0xb`** nos dois bytes de `uicc`, e
+    `0xb` é `RCM_E_SIM_ABSENT` pela tabela `rcmErrorToString` do `libsitril.so` (a mesma causa dos testes sem
+    chip `cp3j` acima). Como a ordem 1 não repete a assinatura no ponto usual, o efeito líquido foi o de pular
+    a assinatura, igual ao `uicc=2` do `modem41`: SIM em READY porque nada mexeu nele, e rádio sem acampar
+    porque a assinatura nunca foi aceita. Na linha de base `modem53` a assinatura no ponto usual teve causa 0
+    e o `appState` caiu de 5 para 1, com acampamento CS 3/PS 0. Também difere o estado do rádio antes do
+    desligamento: estado 10 nos três testes da ordem 1, estado 1 na linha de base; o significado do estado 10
+    não está documentado aqui e fica não sabido. Portanto a hipótese 2 não foi refutada nem confirmada pela
+    ordem 1: o que ela provou é que mandar a assinatura antes de qualquer comando de rádio é cedo demais para
+    o CP, que ainda vê o SIM como ausente nesse instante.
+  - **DBT dos `modem53`/`54`/`55`/`60`: `SimState` e `NsStartupFullService` continuam não sabidos, com prova
+    do porquê.** Os registros DBT carregam um ponteiro `dbt_addr` para a string de formato dentro da imagem
+    MAIN do CP (`0x40010000`), e essa imagem é material do fabricante e não está neste repositório, portanto
+    sem ela nenhum registro ganha nome. Além disso, a sanitização que preparou os logs para o repositório
+    público substituiu sequências de dez ou mais dígitos por `REDACTED_DIGITS`, e o hex contínuo do dump é
+    cheio delas: dos cerca de 9.600 trechos de hex de cada log, só 99 a 282 sobreviveram inteiros, com cerca
+    de 28 mil redações dentro do hex por log, e os deslocamentos se perderam. O analisador novo
+    `core/tools/troika-dbt.py`, com teste sobre os logs reais em `core/tools/troika-dbt-test.py`, conta quadros
+    e bytes por marco do console e extrai candidatos a ponteiro só dos trechos inteiros, dizendo explicitamente
+    o que não sabe; ele contou 1.052 quadros DBT no `modem53`, 1.058 no `54`, 1.102 no `55` e 1.058 no `60`.
+    Como a sobrevivência de um trecho depende das sequências de dígitos que a sanitização comeu, ponteiro
+    ausente nessa comparação não prova que o CP não registrou. Para a próxima sessão o dump DBT passou a sair
+    com um espaço a cada quatro bytes, que a sanitização não come, e o teste do analisador prova que o hex
+    espaçado sobrevive inteiro.
+  - **Ordem 4 implementada offline (só compila):** `troika_modem_order=4` é a ordem 1 com a assinatura
+    recusada repetida no ponto usual, com marcadores `subscription-retry-begin/done`; se a antecipada for
+    aceita, não repete. É a variante que a análise justifica, porque separa o efeito de tentar cedo do efeito
+    de nunca aplicar. O kernel completo compilou e linkou neste ambiente com a ordem 4 e o dump espaçado
+    (`hakios-kernel` de 15.769.712 bytes, SHA-256
+    `8685e29c818663896b6417af515bf7bedc976e8d919a4f5977acba3e308b8bb5`); nenhuma imagem foi gerada aqui,
+    porque falta o `boot_stock.img`. Nada disso rodou no aparelho.
+  - **Hipótese 3 contra as fontes: nenhuma cobre o formato do canal `0x29`, e nenhum código de resposta
+    entrou.** Os três pedidos se decompõem aritmeticamente como comando `u16`, identificador `u16` crescente
+    (0, 1, 2) e comprimento do corpo `u32`: comando 4 com corpo de 28 bytes em 36, comando 7 com corpo de 4
+    em 12 e comando 6 com corpo de 16 em 24. Essa leitura é hipótese aritmética, não formato documentado. O
+    que as fontes servem, com licença conferida arquivo a arquivo, é outro formato: cabeçalho de 6 bytes com
+    comprimento total `u32`, comando `u8` e identificador `u8`, no canal RFS 245. Nesse formato os pedidos do
+    troika teriam comprimentos totais 4, 65543 e 131078, contra os tamanhos reais 36, 12 e 24, o que prova o
+    não casamento. Scion (Galaxy S9; obrigado ao projeto Scion e ao HakiOS) responde leitura e escrita de NV
+    (`0x01`/`0x02`) e abertura de arquivo com ENOENT (`0x11`) no canal 245, com `SPDX-License-Identifier:
+    MIT-0` nos arquivos do RFS, embora o `LICENSE` do repositório declare `drivers/` sob APSL-2.0 e o
+    `LICENSING.md` diga que as primeiras linhas de cada arquivo mandam. ztOS (Galaxy S9 mainline; obrigado ao
+    tenkuma e a Ometh Abeyrathne) responde escrita de NV, abertura com ENOENT e fechamento com EBADF no canal
+    `0xf5`, com `LICENSE` GPL-3.0 na raiz e o documento do modem sem cabeçalho de licença próprio, portanto
+    ambíguo arquivo a arquivo. s21-modem (Exynos 2100; obrigado ao PhialsBasement e ao SalaniLeo pela issue)
+    responde só leitura e escrita de NV no canal 245, com `LICENSE` GPL-2.0 na raiz e `src/rfsd.py` sem
+    cabeçalho próprio. libsamsung-ipc do Replicant (obrigado ao Replicant e a Paul Kocialkowski) define só
+    leitura e escrita de item de NV sobre o mesmo cabeçalho de 6 bytes, com GPL-2.0-or-later nos cabeçalhos
+    conferidos. A tabela completa de comandos `0x01` a `0x17` desse formato, incluindo comandos sem tratador
+    que não recebem resposta, está documentada publicamente a partir de análise do RIL de fábrica de outra
+    geração, mas os nomes clássicos não combinam com os corpos daqui: fechamento clássico tem pedido de 10
+    bytes, não 24, e envio de arquivo clássico passa de mil bytes, não 12. A geração do canal RAW 41/`0x29`,
+    a mesma numeração do troika, é a dos Pixel com modem Shannon, onde quem serve o `umts_rfs0` é um daemon
+    `rfsd` separado do fabricante e o `libsitril.so` fica só com o canal FMT, segundo a pesquisa pública do
+    omamobile (obrigado ao projeto e a Derek Ross; arquivo de pesquisa MIT, `LICENSE` MIT na raiz); o formato
+    interno dos quadros desse daemon não está documentado nas fontes achadas. Conclusão: servir resposta agora
+    seria inventar protocolo, então nada é respondido; o desenho que falta é a fonte do formato de 8 bytes ou
+    observação própria do corpo dos pedidos, e o corpo continua fora do log por poder carregar dado de NV.
+  - **Fila da próxima sessão curta no aparelho (aguardando a trava, sem adquirir nesta rodada):** um teste
+    por vez, `fastboot boot` só pela RAM, nenhuma partição escrita, nunca Android, imagem gerada onde o
+    `boot_stock.img` existir com
+    `core/devices/troika/mkimage.sh -b boot_stock.img -s 160 -o <imagem> troika_modem=1 troika_modem_sdm=2
+    ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=<local> ufs_native_ro=1 usb_gadget=5
+    restart_to=fastboot troika_modem_order=<n> troika_modem_uicc=<b>`, hash SHA-256 registrado antes de cada
+    boot e conferido nos dois lados, captura desde o início, log sanitizado na sequência a partir de
+    `modem61`, trava `/tmp/troika-device-lock` no MacBook adquirida só com a fila pronta e liberada logo após
+    o retorno ao fastboot conferido, e no MacBook só a imagem atual da frente e a anterior imediata, com hash
+    registrado antes de apagar qualquer outra. **Critério de parar:** na primeira mudança de sintoma em
+    relação ao conhecido daquela configuração, a fila para, o log é guardado e a mesma configuração é repetida
+    uma vez para confirmar antes de qualquer conclusão. A ordem da fila é esta:
+    1. **Ordem 4, `uicc=0`:** objetivo, tentar a assinatura cedo e repeti-la no ponto usual depois da recusa
+       `0xb`. Evidência esperada: causa `0xb` na antecipada, marcadores `subscription-retry-*`, causa da
+       repetição, `appState` depois dela e se acampa mantendo READY, acampa caindo para 1 como a linha de
+       base, ou não acampa.
+    2. **Ordem 4, `uicc=1`:** objetivo, a mesma repetição com ACTIVATE. Evidência esperada: as mesmas causas e
+       marcadores, e se o ACTIVATE aceito no ponto usual acampa desta vez.
+    3. **Ordem 2, `uicc=0`:** objetivo, rádio configurado e ligado sem assinatura, DEACTIVATE só depois dos
+       3 s. Evidência esperada: marcadores `subscription-held-until-radio-on` e
+       `subscription-after-radio-on-*`, causa, e CS/PS antes e depois da assinatura nos polls.
+    4. **Ordem 2, `uicc=1`:** objetivo, a mesma ordem com ACTIVATE tardio. Evidência esperada: os mesmos
+       marcadores e se o ACTIVATE depois do rádio ligado acampa e mantém READY.
+    5. **Ordem 3, `uicc=0`:** objetivo, nenhum comando SIT antes da indicação `0x0210` ou 10 s, depois a
+       sequência atual com DEACTIVATE. Evidência esperada: marcadores `wait-sim-indication-*` com o instante
+       da indicação, causa da assinatura e o comportamento do `appState`.
+    6. **Ordem 3, `uicc=1`:** objetivo, a mesma espera com ACTIVATE. Evidência esperada: os mesmos marcadores
+       e se esperar o evento muda o acampamento com ACTIVATE.
+    7. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
+       ativo no troika repetindo a linha de base, para tirar rede e HLR da equação, como evidência separada.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
