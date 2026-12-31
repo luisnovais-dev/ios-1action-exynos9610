@@ -6,6 +6,8 @@
 #   GSA_PROBE_PASSWORD=<pw>   continue into o=complete on this host (the password is read from the
 #                             environment, never printed or stored; the session prints as names only)
 #   GSA_PROBE_POSTDATA=1      after a complete session: exercise gsas.../postData and lookup/v2
+#   GSA_PROBE_MME=1           MobileMe delegate login on the host (v1 loginDelegates without NAC,
+#                             v2 signin/v2/login reading the400 reason-code, get_account_settings)
 #   GSA_PROBE_2FA=1           trusted-device code from stdin (or GSA_PROBE_2FA_CODE) + relogin
 #   GSA_PROBE_BENC=raw        hash B exactly as the server sent it instead of minimal (fallback)
 set -eu

@@ -289,6 +289,100 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     print("  jar after postdata: %s" % jar_names())
 
 
+def probe_mme_stage(hdrs, cpd, session, email):
+    """fairplay-72 / P5: the MobileMe delegate login on this host (ehmo/imsg docs05).
+    v1 iosbuddy/loginDelegates does NOT need the NAC stamp (optional there); v2 signin/v2/login
+    does (X-Mme-Nas-Qualify, 597B v7) and is expected to 400 without it -- the x-apple-reason-code
+    says exactly what the server wants. Secrets (PET, tokens) are read but never printed."""
+    adsid = session.get("adsid")
+    pet = ((session.get("t") or {}).get("com.apple.gs.idms.pet") or {}).get("token")
+    if not (isinstance(adsid, str) and isinstance(pet, str)):
+        print("  mme: the session has no adsid/com.apple.gs.idms.pet token")
+        return
+    device = hdrs.get("X-Mme-Device-Id", "")
+    delegates = {"com.apple.mobileme": {},
+                 "com.apple.private.ids": {"protocol-version": "4"}}
+
+    def mme_headers(content_type):
+        h = dict(hdrs)
+        h["Content-Type"] = content_type
+        h["Accept"] = "*/*"
+        h["Authorization"] = "Basic " + b64((email + ":" + pet).encode())
+        h["X-Apple-ADSID"] = adsid
+        return h
+
+    def show(label, st, raw, rh):
+        reason = next((rh[k] for k in rh if k.lower() == "x-apple-reason-code"), None)
+        print("  %s -> HTTP %d reason=%s (%d bytes)" % (label, st, reason, len(raw)))
+        try:
+            r = plistlib.loads(raw)
+        except Exception:
+            print("    not a plist: [%s]" % raw[:260].decode("utf-8", "replace").replace("\n", " "))
+            return None
+        if not isinstance(r, dict):
+            print("    top=%s" % type(r).__name__)
+            return None
+        print("    top=%s" % sorted(r.keys()))
+        return r
+
+    # v1: Basic email:PET, no NAC required (imsg docs05 table: stamp optional on v1)
+    v1_url = "https://setup.icloud.com/setup/iosbuddy/loginDelegates"
+    v1_body = plistlib.dumps({"apple-id": email, "client-id": device,
+                              "delegates": delegates, "password": pet},
+                             fmt=plistlib.FMT_XML)
+    st, raw, rh = http(v1_url, mme_headers("application/x-plist"), v1_body, "POST")
+    r = show("mme v1 loginDelegates", st, raw, rh)
+    mme_token = None
+    dsid = None
+    if isinstance(r, dict):
+        dels = r.get("delegates")
+        if isinstance(dels, dict):
+            for name in sorted(dels):
+                d = dels[name]
+                if not isinstance(d, dict):
+                    continue
+                sd = d.get("service-data") or d.get("serviceData") or {}
+                keys = sorted(sd.keys()) if isinstance(sd, dict) else []
+                print("    %s status=%s data-keys=%s" % (name, d.get("status"), keys))
+                if isinstance(sd, dict) and name == "com.apple.mobileme":
+                    tokens = sd.get("tokens") or {}
+                    if isinstance(tokens, dict):
+                        mme_token = tokens.get("mmeAuthToken")
+                    dsid = sd.get("dsPrsID")
+                if isinstance(sd, dict) and name == "com.apple.private.ids":
+                    for k in ("auth-token", "profile-id", "realm-user-id"):
+                        v = sd.get(k)
+                        if v is not None:
+                            print("      %s present (%d chars)" % (k, len(str(v))))
+    # v2: the device's path -- needs X-Mme-Nas-Qualify; expect 400 + reason-code here
+    v2_url = "https://setup.icloud.com/setup/signin/v2/login"
+    v2_body = plistlib.dumps({"protocolVersion": "1.0",
+                              "userInfo": {"client-id": device, "language": "en-US",
+                                           "timezone": "UTC"},
+                              "delegates": delegates}, fmt=plistlib.FMT_XML)
+    st, raw, rh = http(v2_url, mme_headers("application/x-plist"), v2_body, "POST")
+    r2 = show("mme v2 signin/v2/login (no NAC stamp)", st, raw, rh)
+    if isinstance(r2, dict) and mme_token is None:
+        dels = r2.get("delegates")
+        if isinstance(dels, dict):
+            sd = (dels.get("com.apple.mobileme") or {}).get("service-data") or {}
+            if isinstance(sd, dict):
+                mme_token = (sd.get("tokens") or {}).get("mmeAuthToken")
+                dsid = sd.get("dsPrsID") or dsid
+    # account settings: Basic dsid:mmeAuthToken (imsg docs05 step4)
+    if isinstance(mme_token, str) and dsid is not None:
+        h = dict(hdrs)
+        h["Content-Type"] = "application/x-plist"
+        h["Authorization"] = "Basic " + b64((str(dsid) + ":" + mme_token).encode())
+        st, raw, rh = http("https://setup.icloud.com/setup/get_account_settings", h,
+                           plistlib.dumps({}, fmt=plistlib.FMT_XML), "POST")
+        r3 = show("mme get_account_settings", st, raw, rh)
+        if isinstance(r3, dict):
+            print("    settings-keys=%s" % sorted(r3.keys()))
+    else:
+        print("  mme: no mmeAuthToken yet -- get_account_settings skipped")
+
+
 def remote_srp_init(gs_url, hdrs, cpd, email):
     """A fresh o=init (new ephemeral) for the relogin after a trusted-device code."""
     a = int.from_bytes(os.urandom(32), "big")
@@ -368,6 +462,8 @@ def run_login_stage(gs_url, hdrs, cpd, email, init_R, a, A_bytes):
                 print("[login] no code given; skipping the trusted-device step")
     if session is not None and os.environ.get("GSA_PROBE_POSTDATA") == "1":
         probe_postdata_stage(hdrs, cpd, urls, session, gs_url)
+    if session is not None and os.environ.get("GSA_PROBE_MME") == "1":
+        probe_mme_stage(hdrs, cpd, session, email)
 
 
 def run_probe(label, identity):

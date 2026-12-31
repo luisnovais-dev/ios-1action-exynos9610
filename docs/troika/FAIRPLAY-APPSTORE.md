@@ -2123,3 +2123,34 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **fairplay-65 pronta**:41.869.312 bytes, SHA-256 c412704d1469801b..., restart_to=fastboot.
   Leva captura por delegate (corpo e resposta do postdata) + headers nomes + injecao de ptkn.
 - dylib356.712 bytes; so compila — teste no aparelho na proxima sessao.
+### fairplay-72 (2026-12-31 tarde): postdata PASSA no aparelho; o bloqueio virou qualify/cert
+
+- **fairplay-65/66/67 bootadas com captura (logs fp-20261231-1439 e -1520)** — resultados:
+  - **postdata no aparelho: HTTP200 {interval:{liveness}}** com o ptkn injetado (repetido em
+    varias tentativas: linhas "postdata body: ptkn ABSENT -> injected" + reply body=299
+    top=interval). O check-in IDMS passa; o akd envia X-Apple-HB-Token e X-Apple-I-UrlSwitch-Info
+    nativamente, o corpo leva sn/ptkn/circleStatus/cdpStatus/etc., e os headers NAO levam
+    X-Apple-I-MD/-MD-M (mesmo com anisetteDataForURLRequest respondendo).
+  - **App Store**: apos postdata200 -> mescal assina -> ams_addAnisetteHeaders in-process ->
+    SSAuthenticate "Unknown dialog (null)" SEM nenhum HTTP capturado em seguida: a chamada de
+    loja que falha esta num dominio fora do filtro antigo (a fairplay-68 passa a capturar
+    apple.com/itunes/apps/amp-api).
+  - **Ajustes**: configurations/init200 -> **qualify/cert criado mas NUNCA recebe resume**
+    (2x, provado pelo hook de resume da fairplay-67) -> signin/v2/login sai SEM
+    X-Mme-Nas-Qualify e sem X-Apple-I-MD -> **HTTP400** (header x-apple-reason-code presente;
+    completion sem corpo) -> "could not communicate with the server". O signin_host do
+    alinhamento = so gsa/gsas/idmsa: o setup.icloud nao e alinhado (o400 nao e identidade nossa).
+  - **Sem2FA (au=[(none)])** = estado do lado Apple apos a verificacao recente da conta;
+    iloader#1203 relata o caso oposto (loop) com identidade10.12.6 — nao e regressao nossa.
+  - Rede S23 (rssi -23) estabilizou o resto, mas nao resolve o qualify/cert.
+- **Commits da tarde**: fairplay-66 (fallback task.response — HTTP sempre visivel), fairplay-67
+  (hook de resume — isola "nunca retomado" vs "conexao engolida"), fairplay-68 (valor de
+  x-apple-reason-code/Content-Length no log, captura dos dominios da loja SO para log, hook de
+  cancel para fechar o caso do qualify/cert).
+- **Etapa MME no probe (GSA_PROBE_MME=1)**: v1 POST setup/iosbuddy/loginDelegates com Basic
+  base64(email:PET) (PET = spd t[com.apple.gs.idms.pet].token) e SEM selo NAC (opcional no v1),
+  v2 POST setup/signin/v2/login esperado dar400 com reason-code, e get_account_settings com Basic
+  dsid:mmeAuthToken — o P5/P6 testavel no host; PET e tokens nunca impressos (so presenca/tamanho).
+- **Proximos**: rodar o probe com GSA_PROBE_MME=1 (e com POSTDATA); quando o aparelho voltar,
+  bootar a fairplay-68 e repetir os dois logins — o reason-code do400, o cancel/resume do
+  qualify/cert e a chamada de loja da App Store devem cair na mesma rodada.
