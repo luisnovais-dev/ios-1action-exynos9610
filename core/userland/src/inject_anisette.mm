@@ -1695,9 +1695,16 @@ auth_capture_want(id request)
 	if (host == nil) {
 		return false;
 	}
-	return [host isEqualToString:@"gsa.apple.com"] || [host isEqualToString:@"gsas.apple.com"] ||
-	       [host isEqualToString:@"idmsa.apple.com"] || [host isEqualToString:@"appleid.apple.com"] ||
-	       [host isEqualToString:@"setup.icloud.com"];
+	if ([host isEqualToString:@"gsa.apple.com"] || [host isEqualToString:@"gsas.apple.com"] ||
+	    [host isEqualToString:@"idmsa.apple.com"] || [host isEqualToString:@"appleid.apple.com"] ||
+	    [host isEqualToString:@"setup.icloud.com"]) {
+		return true;
+	}
+	/* fairplay-68: capture (never align) the App Store's own call after the IDMS check-in */
+	return [host isEqualToString:@"apple.com"] || [host isEqualToString:@"www.apple.com"] ||
+	       [host isEqualToString:@"itunes.apple.com"] || [host isEqualToString:@"buy.itunes.apple.com"] ||
+	       [host isEqualToString:@"sandbox.itunes.apple.com"] || [host isEqualToString:@"apps.apple.com"] ||
+	       [host isEqualToString:@"amp-api.apps.apple.com"] || [host hasSuffix:@".itunes.apple.com"];
 }
 
 static void
@@ -1779,6 +1786,16 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 				[line appendFormat:@" resp-h=[%s]",
 				    [[resp_names componentsJoinedByString:@", "] UTF8String]];
 			}
+			/* fairplay-68: the edge explains a rejection in these two, not in the body */
+			for (NSString *want in @[@"x-apple-reason-code", @"Content-Length"]) {
+				for (NSString *key in http.allHeaderFields) {
+					if ([key caseInsensitiveCompare:want] == NSOrderedSame) {
+						[line appendFormat:@" %s=%s", want.UTF8String,
+						    [[http.allHeaderFields[key] description] UTF8String]];
+						break;
+					}
+				}
+			}
 			id cookie = http.allHeaderFields[@"Set-Cookie"];
 			if ([cookie isKindOfClass:[NSString class]]) {
 				/* names only: the values are session material */
@@ -1856,6 +1873,26 @@ our_task_resume(id self, SEL cmd)
 	}
 	if (original_task_resume != NULL) {
 		original_task_resume(self, cmd);
+	}
+}
+
+/* fairplay-68: qualify/cert is created but never resumed -- a cancel here means the caller gave up
+ * on it (logic), neither resume nor cancel means the task is stuck suspended. */
+static void (*original_task_cancel)(id, SEL);
+static void
+our_task_cancel(id self, SEL cmd)
+{
+	@try {
+		id req = [(NSURLSessionTask *)self originalRequest];
+		if (auth_capture_want(req)) {
+			say("auth-capture cancel: %s",
+			    ([(NSURLRequest *)req URL].absoluteString ?: @"?").UTF8String);
+		}
+	} @catch (NSException *exception) {
+		say("auth-capture cancel log failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_task_cancel != NULL) {
+		original_task_cancel(self, cmd);
 	}
 }
 
@@ -2357,6 +2394,10 @@ hakios_anisette_init(void)
 	original_task_resume = (void (*)(id, SEL))swizzle("NSURLSessionTask", "resume", (IMP)our_task_resume);
 	if (original_task_resume != NULL) {
 		say("[NSURLSessionTask resume] replaced (auth task resume log)");
+	}
+	original_task_cancel = (void (*)(id, SEL))swizzle("NSURLSessionTask", "cancel", (IMP)our_task_cancel);
+	if (original_task_cancel != NULL) {
+		say("[NSURLSessionTask cancel] replaced (auth task cancel log)");
 	}
 #define HAKIOS_INSTALL_ADDER(name)                                                         \
 	original_##name = (void (*)(id, SEL))swizzle("NSMutableURLRequest", #name, (IMP)our_##name); \
