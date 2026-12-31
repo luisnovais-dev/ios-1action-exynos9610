@@ -988,6 +988,73 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
     (`BUILD_EXIT:0`); **nada disso rodou no aparelho** — o parse do `GET_DATA_CALL_LIST` ainda não chama
     `hakios_troika_cell_session()` nem preenche `cellular_data/ip/gateway/dns/mtu`, e `cellular_sim/roaming/plmn`
     continuam sem existir.
+- **Ordens de ativação e instrumentação RFS implementadas offline (2026-12-30, não no aparelho):** o cliente
+  ganhou `troika_modem_order` (padrão `0` = sequência atual, sem mudança de comandos). `=1` manda o
+  `SET_UICC_SUBSCRIPTION` (`0x0249`) como primeiro comando SIT, antes de qualquer `SET_RADIO_POWER`, e não o
+  repete no ponto usual. `=2` segura a assinatura até depois da ligação do rádio e da espera de 3 s, antes do
+  diagnóstico e dos polls. `=3` não manda comando SIT nenhum antes da indicação `0x0210` do SIM ou de um timeout
+  de 10 s (a sessão SDM de diagnóstico, quando pedida, já está aberta para o DBT cobrir a espera; a indicação
+  pode ter chegado já na drenagem inicial, o que continua sendo antes de qualquer comando). O byte da assinatura
+  continua vindo de `troika_modem_uicc`. Cada ordem emite marcadores distintos no log
+  (`modem: ORDER<n> MARKER ...`) com o número do quadro RAW e o contador de quadros DBT do instante, para
+  alinhar o log do console com o dump DBT offline. As indicações `0x0210` (SIM), `0x0802` (rádio) e `0x0803`
+  (rádio pronto) passaram a ser contadas e logadas com o instante desde o início da drenagem inicial, sem logar
+  o payload. Para a hipótese 3, só registro e nenhuma resposta: quadro RAW fora dos canais `0x51` (CPLOG) e
+  `1..10` (PDP) é contado por canal e logado nas primeiras ocorrências (3 por canal, teto de 64 linhas) com
+  canal, sequência, tamanho do payload, fase atual do `sit_start` (`before-radio-off`, `radio-off-settle`,
+  `after-subscription`, `after-radio-on`) e os primeiros 8 bytes do payload; a linha periódica de link traz o
+  total dos outros canais e o do RFS (`0x29`). Sem fonte conferida para o layout de resposta RFS neste link,
+  nenhum protocolo foi inventado e nada é servido ao CP. **Só compila:** o arquivo alterado compilou isolado
+  para objeto arm64 contra os cabeçalhos da árvore montada pelo `xnu/apply.sh`; o kernel completo não compilou
+  neste ambiente (faltam `flex`, `bison`, `m4`, `autoreconf`, `automake` e o theos/SDK do `xnu-deps/setup.sh`) e
+  nenhuma imagem foi gerada aqui (falta o `boot_stock.img` do aparelho). **Não sabido:** tudo o que depende do
+  aparelho, a começar por se alguma ordem muda o `SimState(4 → 2)`.
+  - **Divergências código × documento registradas, sem mudança de comportamento:** o padrão de
+    `troika_modem_uicc` no código é `1` (ACTIVATE), embora a seção de testes descartados abaixo diga
+    "Default = 0"; os testes recentes passaram `uicc=0` explícito, então o padrão não foi o que rodou. A decisão
+    sobre o padrão é do mantenedor e segue pendente. E `troika_modem_sdm` é booleano no código: qualquer valor
+    diferente de zero abre o SDM antes do `sit_start` e liga o dump DBT desde o início, sem a distinção
+    `=1`/`=2` que os relatos dos testes `modem39`–`modem48` sugerem; a fila abaixo mantém `=2` só para
+    comparar com esses testes.
+  - **Fila da sessão única no aparelho (aguardando o mantenedor liberar o aparelho):** imagens geradas onde o
+    `boot_stock.img` existir, sempre com `restart_to=fastboot`, boot por RAM (`fastboot boot`), um teste por
+    vez, hash SHA-256 da imagem registrado antes de cada boot e log sanitizado guardado em `docs/troika/logs/`
+    na sequência dos nomes `modem49`, `modem50`, ... Argumentos comuns a todos os testes:
+    `troika_modem=1 troika_modem_sdm=2 restart_to=fastboot`, mais a ordem e o `uicc` de cada linha. A
+    instrumentação RFS e o registro das indicações vão ativos em todos, inclusive na linha de base. **Critério
+    de parar:** na primeira mudança de sintoma — `SimState` não cair de 4 para 2, `appState 5` mantido com o
+    rádio acampado, CS/PS diferente de 3/0 ou `NsStartupFullService=1` — a fila para, o log é guardado e a
+    mesma configuração é repetida uma vez para confirmar antes de qualquer conclusão. Se as seis ordens caírem
+    do mesmo jeito, a hipótese 2 fica refutada nas três sequências e o passo seguinte é a hipótese 3 com os
+    pedidos RAW registrados (quais canais, em qual fase, o que ficou sem resposta), comparando com o que Scion,
+    ztOS e s21-modem servem, com referência e licença conferida arquivo a arquivo antes de reaproveitar.
+    1. **Linha de base:** `troika_modem_order=0 troika_modem_uicc=0`. Objetivo: repetir o sintoma conhecido
+       (`modem47`/`modem48`) já com a instrumentação nova. Evidência esperada: marcadores nenhum, indicações
+       `0x0210`/`0x0802`/`0x0803` contadas e cronometradas, linhas `RAW other channel` se o CP pedir algo fora
+       de CPLOG/PDP, `SimState(4 → 2)` no DBT e CS 3/PS 0 nos polls.
+    2. **Ordem 1, `uicc=1`:** `troika_modem_order=1 troika_modem_uicc=1`. Objetivo: assinatura ACTIVATE antes
+       de qualquer comando de rádio. Evidência esperada: marcadores `ORDER1 ... subscription-before-radio-*` e
+       `subscription-not-repeated`, causa da assinatura, `appState` depois dela e se o rádio acampa desta vez.
+    3. **Ordem 1, `uicc=0`:** `troika_modem_order=1 troika_modem_uicc=0`. Objetivo: a mesma ordem com
+       DEACTIVATE, que é o byte que acampa hoje. Evidência esperada: os mesmos marcadores e se o `SimState`
+       ainda cai durante o assentamento do rádio desligado.
+    4. **Ordem 2, `uicc=1`:** `troika_modem_order=2 troika_modem_uicc=1`. Objetivo: rádio configurado e ligado
+       sem assinatura, ACTIVATE só depois dos 3 s. Evidência esperada: marcadores
+       `subscription-held-until-radio-on` e `subscription-after-radio-on-*`, e o estado CS/PS antes e depois
+       da assinatura nos polls.
+    5. **Ordem 2, `uicc=0`:** `troika_modem_order=2 troika_modem_uicc=0`. Objetivo: a mesma ordem com
+       DEACTIVATE tardio. Evidência esperada: os mesmos marcadores e se acampar antes da assinatura muda o
+       registro.
+    6. **Ordem 3, `uicc=1`:** `troika_modem_order=3 troika_modem_uicc=1`. Objetivo: nenhum comando SIT antes
+       da indicação `0x0210` (ou 10 s), depois a sequência atual com ACTIVATE. Evidência esperada: marcadores
+       `wait-sim-indication-begin` e `wait-sim-indication-seen` ou `wait-sim-indication-timeout-10s`, com o
+       instante da indicação desde a drenagem inicial.
+    7. **Ordem 3, `uicc=0`:** `troika_modem_order=3 troika_modem_uicc=0`. Objetivo: a mesma espera com
+       DEACTIVATE. Evidência esperada: os mesmos marcadores e o comportamento do `SimState` depois da espera.
+    8. **Isolamento de SIM (item do mantenedor, em paralelo à fila):** o chip atual em outro aparelho, para
+       confirmar que ele registra fora do troika, e outro chip ativo no troika repetindo a linha de base, para
+       tirar rede e HLR da equação. Trocar o chip muda uma variável de cada vez: o resultado entra como
+       evidência separada, sem misturar com as ordens acima.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
@@ -1045,7 +1112,9 @@ o CP acampa em células reais (72411/Vivo, 72402/TIM ou 72405/Claro, conforme o 
 
 **Já testado e descartado:**
 - `SET_UICC_SUBSCRIPTION` com `ActivationStatus=1` (ACTIVATE) e skip (2): **não acampa** (CS 0/RAT 0, 23
-  indicações). `0` (DEACTIVATE) é o único que acampa; não é a causa do “SIM inválido”. Default = 0.
+  indicações). `0` (DEACTIVATE) é o único que acampa; não é a causa do “SIM inválido”. Default = 0 neste
+  relato; no código o padrão de `troika_modem_uicc` é `1` e a decisão segue pendente (divergência registrada na
+  seção das ordens de ativação acima).
 - `SET_AP_SYSTEM_TIME` (`0x0949`): responde `RCM_E_UNDEFINED_CMD` (`0x16`) e não muda o camp; switch
   `troika_modem_time=1` (padrão off).
 - Esperar USIM READY antes do `SET_UICC`, ciclo de energia do SIM (OFF→ON), ciclo de rádio, config antes do
