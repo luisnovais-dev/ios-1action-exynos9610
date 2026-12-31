@@ -12,8 +12,10 @@
  * Nothing without the boot-argument.
  *
  * troika_pm_write=1 (off by default; no code here writes by itself) lets another driver send: a buck voltage of
- * cpucl0/cpucl1/g3d inside both the device tree's regulator range and the domain's DVFS map, or a DVFS rate that is in
- * the domain's map. Everything else that would change a clock or a voltage is refused.
+ * cpucl0/cpucl1/g3d inside both the device tree's regulator range and the domain's DVFS map, a DVFS rate that is in
+ * the domain's map, or, only with troika_snd=4 as well, the audio rail LDO42's own register (0x63) updated to a
+ * voltage inside its device-tree range or switched on/off (hakios.troika_snd.c). Everything else that would change
+ * a clock or a voltage is refused.
  *
  * Addresses are the ones in this phone's device tree (acpm_ipc, acpm, s2mpu09mfd regulators).
  */
@@ -98,6 +100,22 @@ hakios_troika_pm_check(uint32_t channel, const uint32_t cmd[4])
 	}
 	if (!PE_parse_boot_argn("troika_pm_write", &allow, sizeof(allow)) || allow != 1) {
 		goto refused;
+	}
+	/* the audio rail: LDO42's control register only, and only for the sound probe's level 4 */
+	{
+		uint32_t snd = 0;
+
+		if (channel == HAKIOS_ACPM_CH_PMIC && PE_parse_boot_argn("troika_snd", &snd, sizeof(snd)) && snd >= 4 &&
+		    (cmd[0] >> 8 & 0xf) == HAKIOS_ACPM_PMIC_PMIC && (cmd[0] & 0xff) == 0x63 && (cmd[1] & 0xff) == 2) {
+			uint32_t value = cmd[1] >> 8 & 0xff, mask = cmd[1] >> 16 & 0xff;
+
+			/* on/off, or a voltage select inside the device tree's 0.8-1.95 V (0.7 V + 25 mV a step) */
+			if ((mask == 0xc0 && (value == 0xc0 || value == 0)) ||
+			    (mask == 0x3f && value >= 4 && value <= 50)) {
+				return 0;
+			}
+			goto refused;
+		}
 	}
 	for (uint32_t d = 0; d < NDOMAINS; d++) {
 		const struct domain *dom = &domains[d];

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static uint32_t arg_level, arg_write, pmic_reads_made, maps_made, fvp_calls, attached;
+static uint32_t arg_level, arg_write, arg_snd, pmic_reads_made, maps_made, fvp_calls, attached;
 
 #include "../drivers/core/hakios.troika_pm.c"
 
@@ -14,7 +14,8 @@ static const uint32_t map_khz[] = { 1700000, 1000000, 300000 }, map_uv[] = { 100
 bool
 PE_parse_boot_argn(const char *name, void *out, int size)
 {
-	uint32_t v = !strcmp(name, "troika_pm") ? arg_level : !strcmp(name, "troika_pm_write") ? arg_write : 0;
+	uint32_t v = !strcmp(name, "troika_pm") ? arg_level : !strcmp(name, "troika_pm_write") ? arg_write :
+	    !strcmp(name, "troika_snd") ? arg_snd : 0;
 
 	memcpy(out, &v, (size_t)size);
 	return v != 0;
@@ -95,6 +96,28 @@ main(void)
 	gate("DVFS set, attached, no write", HAKIOS_ACPM_CH_DVFS, 2, 1000000, 0, EPERM);
 	gate("voltage, attached, no write", HAKIOS_ACPM_CH_PMIC, 0x11D, VOLT(800000), 0, EPERM);
 	attached = 0;
+	/* the audio rail LDO42 (register 0x63): updates only, only with both troika_pm_write=1 and troika_snd>=4 */
+#define LDO42(value, mask) (2u | (value) << 8 | (mask) << 16)
+	for (arg_snd = 0; arg_snd <= 5; arg_snd++) {
+		for (arg_write = 0; arg_write <= 1; arg_write++) {
+			int ok = arg_write && arg_snd >= 4 ? 0 : EPERM;
+
+			gate("LDO42 on", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(0xc0, 0xc0), 0, ok);
+			gate("LDO42 off", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(0, 0xc0), 0, ok);
+			gate("LDO42 1.8 V", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(44, 0x3f), 0, ok);
+			gate("LDO42 0.8 V", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(4, 0x3f), 0, ok);
+			gate("LDO42 1.95 V", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(50, 0x3f), 0, ok);
+			/* refused even with both arguments */
+			gate("LDO42 below the range", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(3, 0x3f), 0, EPERM);
+			gate("LDO42 above the range", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(51, 0x3f), 0, EPERM);
+			gate("LDO42 half on", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(0x40, 0xc0), 0, EPERM);
+			gate("LDO42 whole register", HAKIOS_ACPM_CH_PMIC, 0x163, LDO42(0xec, 0xff), 0, EPERM);
+			gate("LDO42 plain write", HAKIOS_ACPM_CH_PMIC, 0x163, 1u | 0xecu << 8, 0, EPERM);
+			gate("LDO43 on", HAKIOS_ACPM_CH_PMIC, 0x164, LDO42(0xc0, 0xc0), 0, EPERM);
+		}
+	}
+	arg_snd = 0;
+	arg_write = 0;
 	/* what each level of the probe touches */
 	static const uint32_t reads[] = { 0, 0, 5, 5, 5 }, maps[] = { 0, 0, 0, 2, 0 };
 
