@@ -363,9 +363,29 @@ is_awdl(const struct apple80211req *request)
 	return strncmp(request->req_if_name, "awdl", 4) == 0;
 }
 
+/*
+ * Where an AWDL answer goes: the caller's buffer for an ioctl, or a kernel buffer for the
+ * AirLink user client's selector 0 (HakiosAWDLGet below), which has no user buffer to copy to.
+ */
+struct awdl_answer {
+	uint8_t *buffer;
+	uint32_t capacity, length;
+};
+
+static int
+give_awdl(const struct apple80211req *request, const void *data, size_t length, struct awdl_answer *answer)
+{
+	if (answer == NULL) {
+		return give(request, data, length);
+	}
+	answer->length = (uint32_t)(length < answer->capacity ? length : answer->capacity);
+	memcpy(answer->buffer, data, answer->length);
+	return 0;
+}
+
 /* The AirDrop/AWDL stub's Apple80211 GETs: enough for wifip2pd to see an AWDL interface. */
 static int
-get_awdl(struct apple80211req *request)
+get_awdl(struct apple80211req *request, struct awdl_answer *answer)
 {
 	uint32_t w[6] = { 0 };
 
@@ -373,45 +393,45 @@ get_awdl(struct apple80211req *request)
 	case 4: {
 		uint32_t ch[4] = { 1, 1, 44, 0x12 };   /* outer version, channel version, channel 44, 20 MHz + 5 GHz */
 
-		return give(request, ch, sizeof(ch));
+		return give_awdl(request, ch, sizeof(ch), answer);
 	}
 	case 9: {
 		static const uint8_t bssid[6] = { 0x00, 0x25, 0x00, 0xff, 0x94, 0x73 };
 
-		return give(request, bssid, sizeof(bssid));
+		return give_awdl(request, bssid, sizeof(bssid), answer);
 	}
 	case 12: {
 		static const uint8_t caps[12] = { 0x4c, 0x46, 0x0a, 0, 0x01, 0, 0, 0, 0, 0, 0, 0 };
 
-		return give(request, caps, sizeof(caps));
+		return give_awdl(request, caps, sizeof(caps), answer);
 	}
 	case 13:
 		w[0] = 1; w[1] = awdl_sync_enabled ? 4 : 0;
 		request->req_val = (int32_t)w[1];
-		return request->req_len >= 8 ? give(request, w, 8) : 0;
+		return request->req_len >= 8 ? give_awdl(request, w, 8, answer) : 0;
 	case 19:
 		w[0] = 1; w[1] = 1; w[2] = 1; w[3] = 0; w[4] = 0; w[5] = 0;
-		return give(request, w, sizeof(w));
+		return give_awdl(request, w, sizeof(w), answer);
 	case 43:
 	case 44: {
 		char name[256] = { 0 };
 
 		strlcpy(name, request->req_type == 43 ? "Hakios AWDL stub 1" : "SCSC S620 (AWDL stub)", sizeof(name));
-		return give(request, name, sizeof(name));
+		return give_awdl(request, name, sizeof(name), answer);
 	}
 	case 96:
 		w[0] = 1; w[1] = 6;                   /* APPLE80211 VIF role: AWDL */
 		request->req_val = 6;
-		return request->req_len >= 8 ? give(request, w, 8) : 0;
+		return request->req_len >= 8 ? give_awdl(request, w, 8, answer) : 0;
 	case 97: {
 		char parent[16] = { 0 };
 
 		strlcpy(parent, "en0", sizeof(parent));
-		return give(request, parent, sizeof(parent));
+		return give_awdl(request, parent, sizeof(parent), answer);
 	}
 	case 117:
 		w[0] = 1; w[1] = awdl_sync_flags; w[2] = awdl_sync_enabled;
-		return give(request, w, 12);
+		return give_awdl(request, w, 12, answer);
 	case 129: {
 		uint32_t seq[100];
 		uint8_t *sb = (uint8_t *)seq;
@@ -422,24 +442,42 @@ get_awdl(struct apple80211req *request)
 			seq[3 + i * 3] = 1; seq[4 + i * 3] = 44; seq[5 + i * 3] = 0x12;
 		}
 		seq[99] = awdl_strategy;
-		return give(request, seq, sizeof(seq));
+		return give_awdl(request, seq, sizeof(seq), answer);
 	}
 	case 148:
 		w[0] = 1; w[1] = awdl_strategy; w[2] = awdl_strategy_param; w[3] = 0; w[4] = 0; w[5] = 0;
-		return give(request, w, 24);
+		return give_awdl(request, w, 24, answer);
 	case 163:
 		w[0] = 1; w[1] = awdl_social;
-		return give(request, w, 8);
+		return give_awdl(request, w, 8, answer);
 	case 217:
 		w[0] = 1; w[1] = awdl_oper_mode;
 		request->req_val = (int32_t)awdl_oper_mode;
-		return request->req_len >= 8 ? give(request, w, 8) : 0;
+		return request->req_len >= 8 ? give_awdl(request, w, 8, answer) : 0;
 	case 244:
 		w[0] = 1; w[1] = (uint32_t)awdl_preferred | ((uint32_t)awdl_master << 16); w[2] = awdl_secondary;
-		return give(request, w, 12);
+		return give_awdl(request, w, 12, answer);
 	default:
 		return EOPNOTSUPP;
 	}
+}
+
+/*
+ * The same GETs for the AirLink user client's selector 0 (drivers/wifi/hakios.wlan.cpp):
+ * the answer lands in a kernel buffer, its length and the request's value go back.
+ */
+int
+HakiosAWDLGet(int32_t type, int32_t *value, uint8_t *buffer, uint32_t *length, uint32_t capacity)
+{
+	struct apple80211req request = { .req_type = type, .req_val = *value, .req_len = capacity };
+	struct awdl_answer answer = { .buffer = buffer, .capacity = capacity };
+	int error;
+
+	strlcpy(request.req_if_name, "awdl0", sizeof(request.req_if_name));
+	error = get_awdl(&request, &answer);
+	*value = request.req_val;
+	*length = answer.length;
+	return error;
 }
 
 static int
@@ -449,7 +487,7 @@ get(struct apple80211req *request)
 	int error = 0;
 
 	if (is_awdl(request)) {
-		return get_awdl(request);
+		return get_awdl(request, NULL);
 	}
 
 	switch (request->req_type) {

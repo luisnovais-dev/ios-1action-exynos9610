@@ -258,6 +258,17 @@ HakiosWLANStart(const char * interface, const uint8_t * address)
 
 /* ---- AirDrop/AWDL stub (boot-arg awdl_stub=1): AirLink service and its user client ---- */
 
+/*
+ * The shape is the ios-hyper's BoardAWDL.cpp (BSD-2-Clause-Patent, from OneiOS/brunostjohn;
+ * docs/troika/REFERENCIAS.md): a service with IO80211InterfaceRole "AirLink", a user client
+ * with a 64 KiB event ring, and selector 0 passing an Apple80211 get through. The class keeps
+ * our own name, as theirs keeps theirs (BoardAWDLUserClient): what lets wifip2pd open it is
+ * the NativeSandboxGrantProcess property below, not the class name -- the classes its
+ * entitlement lists (IO80211AsyncEventUserClient, IO80211P2PDaemonUserClient and kin) are
+ * Apple's own, and no working port is known to borrow one of those names.
+ */
+extern "C" int HakiosAWDLGet(int32_t type, int32_t *value, uint8_t *buffer, uint32_t *length, uint32_t capacity);
+
 #define HAKIOS_AWDL_RING_SIZE   (64 * 1024)
 
 class HakiosAWDLUserClient : public IOUserClient
@@ -273,6 +284,8 @@ public:
 	    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference) APPLE_KEXT_OVERRIDE;
 
 private:
+	IOReturn passthrough(IOExternalMethodArguments *arguments);
+
 	IOBufferMemoryDescriptor *fRing, *fState;
 };
 
@@ -327,6 +340,57 @@ HakiosAWDLUserClient::clientMemoryForType(UInt32 type, IOOptionBits *options, IO
 	return kIOReturnSuccess;
 }
 
+/*
+ * Selector 0: an Apple80211 get passed through, in the form the ios-hyper's BoardAWDL
+ * describes (BSD-2-Clause-Patent): the input begins with the ioctl number (SIOCGA80211)
+ * and ends with a 0x28-byte trailer carrying the request's type at +0x10 and its value at
+ * +0x14; the answer is the output. Answered by get_awdl() in hakios.apple80211.c, the same
+ * answers the awdl0 ioctls get.
+ */
+IOReturn
+HakiosAWDLUserClient::passthrough(IOExternalMethodArguments *arguments)
+{
+	uint32_t size = arguments->structureInputDescriptor != NULL ?
+	    (uint32_t)arguments->structureInputDescriptor->getLength() : arguments->structureInputSize;
+	uint8_t head[8], trailer[0x28], out[512];
+	uint32_t command = 0, length = 0, capacity;
+	int32_t type = 0, value = 0;
+
+	if (size < 0x30 + 8 || size > 0x40000 || arguments->structureOutput == NULL) {
+		return kIOReturnBadArgument;
+	}
+	if (arguments->structureInputDescriptor != NULL) {
+		IOMemoryDescriptor *md = arguments->structureInputDescriptor;
+		bool ok;
+
+		if (md->prepare() != kIOReturnSuccess) {
+			return kIOReturnVMError;
+		}
+		ok = md->readBytes(0, head, 8) == 8 && md->readBytes(size - 0x28, trailer, 0x28) == 0x28;
+		md->complete();
+		if (!ok) {
+			return kIOReturnVMError;
+		}
+	} else {
+		memcpy(head, arguments->structureInput, 8);
+		memcpy(trailer, (const uint8_t *)arguments->structureInput + size - 0x28, 0x28);
+	}
+	memcpy(&command, head, 4);
+	memcpy(&type, trailer + 0x10, 4);
+	memcpy(&value, trailer + 0x14, 4);
+	if (command != 0xc02869c9u) {           /* SIOCGA80211 */
+		return kIOReturnUnsupported;
+	}
+	bzero(out, sizeof(out));
+	capacity = arguments->structureOutputSize < sizeof(out) ? arguments->structureOutputSize : sizeof(out);
+	if (HakiosAWDLGet(type, &value, out, &length, capacity) != 0) {
+		return kIOReturnUnsupported;
+	}
+	memcpy(arguments->structureOutput, out, length);
+	arguments->structureOutputSize = length;
+	return kIOReturnSuccess;
+}
+
 IOReturn
 HakiosAWDLUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *arguments,
     IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
@@ -337,8 +401,8 @@ HakiosAWDLUserClient::externalMethod(uint32_t selector, IOExternalMethodArgument
 		IOLog("HakiosAWDL: selector %u\n", selector);
 	}
 	switch (selector) {
-	case 0:                                 /* Apple80211 get passthrough: not implemented in the stub */
-		return kIOReturnUnsupported;
+	case 0:                                 /* Apple80211 get passthrough */
+		return passthrough(arguments);
 	case 1:
 	case 5:
 	case 7:                                 /* use user client? / events? / DriverKit? */
