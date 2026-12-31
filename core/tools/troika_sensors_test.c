@@ -1,0 +1,120 @@
+/*
+ * The troika sensors' conversions (drivers/input/hakios.troika_sensors.h, what hakios.troika_sensors.c publishes on
+ * /dev/hakios-sensors) checked on this machine:
+ *
+ *   cc -O1 -Wall -Wextra tools/troika_sensors_test.c -o troika_sensors_test && ./troika_sensors_test
+ * (tools/troika-sensors-test.sh does that under the sanitizers.)
+ *
+ * What is checked, against the chips' datasheet sensitivities and the units sys/hakios.sensors.h and
+ * userland/src/inject.c agree on (the numbers are facts restated here, not vendor code):
+ *   - the little-endian pairs, including the sign at the ends of int16;
+ *   - turning the chip's axes into the phone's, for every signed permutation the boot-args can name, and that turning
+ *     twice with the inverse permutation gives the sample back;
+ *   - the accelerometer: scale is the range in g (8), so inject.c's scale / 32768 turns the LSM6DSM's 1 g at +-8 g
+ *     (0.244 mg a count, 4098 counts) into 1.0005 g, and full scale into just under 8 g -- the scale is a range,
+ *     not a multiplier, which is the question this settles off the phone;
+ *   - the gyroscope: 70 mdps a count at 2000 dps is exactly 1148 of iOS's 1/16400-degree-a-second counts, and full
+ *     scale does not overflow int32;
+ *   - the magnetometer: offset 32768, 1024 counts a gauss, 0.015 uT a count on iOS's side; zero field is zero, and
+ *     the 6510/1000 factor is within a tenth of a percent of 100 / 1024 / 0.015 over the whole range;
+ *   - proximity: above the threshold is near, a quarter below it again to leave near, no flapping on the threshold.
+ * What this cannot check, and the phone must: which bus each chip is on, the axes' real orientation, the proximity
+ * threshold and the light scale (docs/troika/SENSORES.md).
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "../drivers/input/hakios.troika_sensors.h"
+
+static int failures, checks;
+
+#define CHECK(cond, ...) do { checks++; if (!(cond)) { if (failures++ < 40) { printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+	printf(__VA_ARGS__); printf("\n"); } } } while (0)
+
+int
+main(void)
+{
+	/* the little-endian pairs */
+	const uint8_t zero[2] = { 0x00, 0x00 }, one[2] = { 0x01, 0x00 }, minus_one[2] = { 0xff, 0xff };
+	const uint8_t top[2] = { 0xff, 0x7f }, bottom[2] = { 0x00, 0x80 }, mixed[2] = { 0x34, 0x12 };
+
+	CHECK(tsens_le16(zero) == 0, "le16 0");
+	CHECK(tsens_le16(one) == 1, "le16 1");
+	CHECK(tsens_le16(minus_one) == -1, "le16 -1");
+	CHECK(tsens_le16(top) == 32767, "le16 top %d", tsens_le16(top));
+	CHECK(tsens_le16(bottom) == -32768, "le16 bottom %d", tsens_le16(bottom));
+	CHECK(tsens_le16(mixed) == 0x1234, "le16 mixed %d", tsens_le16(mixed));
+
+	/* every signed permutation of the axes, and back with its inverse */
+	const int32_t in[3] = { 100, -200, 300 };
+	const int perms[6][3] = { { 1, 2, 3 }, { 1, 3, 2 }, { 2, 1, 3 }, { 2, 3, 1 }, { 3, 1, 2 }, { 3, 2, 1 } };
+
+	for (int p = 0; p < 6; p++) {
+		for (int signs = 0; signs < 8; signs++) {
+			int axes[3], inverse[3];
+			int32_t out[3], back[3];
+
+			for (int i = 0; i < 3; i++) {
+				axes[i] = perms[p][i] * ((signs >> i) & 1 ? -1 : 1);
+				inverse[perms[p][i] - 1] = (i + 1) * ((signs >> i) & 1 ? -1 : 1);
+			}
+			tsens_turn(axes, in, out);
+			for (int i = 0; i < 3; i++) {
+				int32_t want = in[perms[p][i] - 1] * ((signs >> i) & 1 ? -1 : 1);
+
+				CHECK(out[i] == want, "turn p%d s%d axis %d: %d != %d", p, signs, i, out[i], want);
+			}
+			tsens_turn(inverse, out, back);
+			for (int i = 0; i < 3; i++) {
+				CHECK(back[i] == in[i], "turn back p%d s%d axis %d: %d != %d", p, signs, i, back[i], in[i]);
+			}
+		}
+	}
+
+	/* the accelerometer: scale is the range, inject.c multiplies by scale / 32768 */
+	CHECK(TSENS_ACCEL_RANGE_G == 8, "range %d", TSENS_ACCEL_RANGE_G);
+	CHECK(TSENS_ACCEL_COUNTS_PER_G == 4098, "counts per g %d", TSENS_ACCEL_COUNTS_PER_G);
+	double one_g = TSENS_ACCEL_COUNTS_PER_G * (TSENS_ACCEL_RANGE_G / 32768.0);
+	double full = 32767 * (TSENS_ACCEL_RANGE_G / 32768.0);
+
+	CHECK(fabs(one_g - 1.0005) < 0.0001, "1 g reads %f g in iOS", one_g);
+	CHECK(full > 7.99 && full < 8.0, "full scale reads %f g", full);
+	/* the datasheet sensitivity the counts come from: 0.244 mg a count at +-8 g */
+	CHECK(fabs(1000.0 / 0.244 - TSENS_ACCEL_COUNTS_PER_G) < 1.0, "0.244 mg a count is %f counts a g", 1000.0 / 0.244);
+
+	/* the gyroscope: 70 mdps a count, 1/16400 of a degree a second on iOS's side */
+	CHECK(tsens_gyro_counts(0) == 0, "gyro 0");
+	CHECK(tsens_gyro_counts(1) == 1148, "gyro 1 count %d", tsens_gyro_counts(1));
+	CHECK(fabs(70.0 / 1000 * 16400 - 1148) < 1e-9, "70 mdps is %f of iOS's counts", 70.0 / 1000 * 16400);
+	CHECK(tsens_gyro_counts(32767) == 37616516, "gyro full scale %d", tsens_gyro_counts(32767));
+	CHECK(tsens_gyro_counts(-32768) == -37617664, "gyro full scale down %d", tsens_gyro_counts(-32768));
+	/* 2000 dps of chip is 2000 dps on iOS's side: 2000 / 0.070 counts, converted, back to degrees a second */
+	double dps = tsens_gyro_counts(28571) / 16400.0;
+
+	CHECK(fabs(dps - 1999.97) < 0.01, "28571 chip counts read %f dps", dps);
+
+	/* the magnetometer: offset 32768, 1024 counts a gauss, 0.015 uT a count on iOS's side */
+	CHECK(tsens_mag_counts(32768) == 0, "mag zero field %d", tsens_mag_counts(32768));
+	CHECK(tsens_mag_counts(32768 + 1024) == 6666, "mag 1 gauss %d", tsens_mag_counts(32768 + 1024));
+	/* 1 gauss is 100 uT; 6666 counts at 0.015 uT are 99.99 uT */
+	CHECK(fabs(tsens_mag_counts(32768 + 1024) * 0.015 - 100.0) < 0.02, "mag 1 gauss reads %f uT",
+	    tsens_mag_counts(32768 + 1024) * 0.015);
+	for (uint32_t raw = 0; raw <= 65535; raw += 257) {
+		double exact = ((int32_t)raw - 32768) * (100.0 / 1024 / 0.015);
+		double got = tsens_mag_counts(raw);
+
+		CHECK(fabs(got - exact) <= fabs(exact) * 0.001 + 1.0, "mag raw %u: %f against exact %f", raw, got, exact);
+	}
+
+	/* proximity: the threshold, and a quarter below it to leave near again */
+	CHECK(!tsens_near(false, 100, 100), "proximity on the threshold is not near");
+	CHECK(tsens_near(false, 101, 100), "proximity above the threshold is near");
+	CHECK(tsens_near(true, 76, 100), "proximity stays near above three quarters");
+	CHECK(!tsens_near(true, 75, 100), "proximity leaves near at three quarters");
+	CHECK(!tsens_near(false, 0, 100), "proximity zero is far");
+	CHECK(tsens_near(false, 65535, 100), "proximity full scale is near");
+
+	printf("%s: %d checks, %d failures\n", failures ? "FAIL" : "ok", checks, failures);
+	return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

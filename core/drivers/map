@@ -17,6 +17,7 @@ input    bsd/dev/hakios.s6sy761.c
 input    bsd/dev/hakios.melfas_mss100.c
 input    bsd/dev/hakios.himax_tp.c
 input    bsd/dev/hakios.troika_sensors.c
+input    bsd/dev/hakios.troika_sensors.h
 camera   bsd/dev/hakios.troika_cam.c
 input    bsd/dev/hakios.ssp.c
 input    bsd/dev/hakios.bcm_shub.h

@@ -42,6 +42,8 @@
 #include <sys/systm.h>
 #include <sys/uio.h>
 
+#include "hakios.troika_sensors.h"   /* the conversions, checked on the host: tools/troika-sensors-test.sh */
+
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern void loader_log_line(const char *line);
 extern kern_return_t thread_terminate(thread_t thread);
@@ -232,21 +234,6 @@ chip_write(int c, uint8_t reg, uint8_t value)
 	return hakios_hsi2c_message(found[c].bus, found[c].addr, false, w, 2, true) ? EIO : 0;
 }
 
-/* a 16-bit little-endian pair */
-static inline int16_t
-le16(const uint8_t *p)
-{
-	return (int16_t)(p[0] | p[1] << 8);
-}
-
-static void
-turn(const int axes[3], const int32_t in[3], int32_t out[3])
-{
-	for (int i = 0; i < 3; i++) {
-		out[i] = axes[i] < 0 ? -in[-axes[i] - 1] : in[axes[i] - 1];
-	}
-}
-
 static void
 parse_axes(const char *arg, int axes[3])
 {
@@ -368,16 +355,15 @@ read_motion(void)
 		return;
 	}
 	for (int i = 0; i < 3; i++) {
-		in[i] = le16(b + 6 + 2 * i);
+		in[i] = tsens_le16(b + 6 + 2 * i);
 	}
-	turn(axes_accel, in, out);
-	post(HAKIOS_SENSOR_ACCEL, 8, out[0], out[1], out[2]);
+	tsens_turn(axes_accel, in, out);
+	post(HAKIOS_SENSOR_ACCEL, TSENS_ACCEL_RANGE_G, out[0], out[1], out[2]);
 	for (int i = 0; i < 3; i++) {
-		in[i] = le16(b + 2 * i);
+		in[i] = tsens_le16(b + 2 * i);
 	}
-	turn(axes_accel, in, out);
-	/* 70 mdps a count at 2000 dps; iOS's side takes 1/16400 of a degree a second */
-	post(HAKIOS_SENSOR_GYRO, 0, out[0] * 1148, out[1] * 1148, out[2] * 1148);
+	tsens_turn(axes_accel, in, out);
+	post(HAKIOS_SENSOR_GYRO, 0, tsens_gyro_counts(out[0]), tsens_gyro_counts(out[1]), tsens_gyro_counts(out[2]));
 }
 
 static void
@@ -396,11 +382,10 @@ read_compass(int32_t last[3])
 	if (!(status & 0x40) || chip_read(MMC, 0x00, b, sizeof(b))) {
 		return;
 	}
-	/* 16 bits, offset 32768, 1024 counts a gauss; iOS's side takes 0.015 uT a count: 100 / 1024 / 0.015 = 6.510 */
 	for (int i = 0; i < 3; i++) {
-		in[i] = ((int32_t)(b[2 * i] << 8 | b[2 * i + 1]) - 32768) * 6510 / 1000;
+		in[i] = tsens_mag_counts((uint32_t)(b[2 * i] << 8 | b[2 * i + 1]));
 	}
-	turn(axes_mag, in, out);
+	tsens_turn(axes_mag, in, out);
 	memcpy(last, out, sizeof(out));
 	post(HAKIOS_SENSOR_MAG, 0, out[0], out[1], out[2]);
 }
@@ -414,8 +399,7 @@ read_around(int32_t last[2])
 	if (found[TMD].bus && !chip_read(TMD, 0x9c, b, 2)) {
 		uint32_t p = (uint32_t)(b[0] | b[1] << 8);
 
-		/* a quarter below the threshold to leave "near" again */
-		near = near ? p > near_counts * 3 / 4 : p > near_counts;
+		near = tsens_near(near, p, near_counts);
 		last[1] = (int32_t)p;
 		post(HAKIOS_SENSOR_PROXIMITY, 0, near, (int32_t)p, 0);
 	}
@@ -465,7 +449,7 @@ tsens_thread(void *argument, __unused wait_result_t result)
 				(void)chip_read(LSM, 0x28, b, sizeof(b));
 			}
 			say("tsens: accel raw %d %d %d, mag %d %d %d, light %d, proximity %d, queue lost %u, bus errors %llu %llu "
-			    "%llu %llu\n", le16(b), le16(b + 2), le16(b + 4), mag[0], mag[1], mag[2], around[0], around[1], q_lost,
+			    "%llu %llu\n", tsens_le16(b), tsens_le16(b + 2), tsens_le16(b + 4), mag[0], mag[1], mag[2], around[0], around[1], q_lost,
 			    buses[0].errors, buses[1].errors, buses[2].errors, buses[3].errors);
 		}
 		sleep_ms(20);
