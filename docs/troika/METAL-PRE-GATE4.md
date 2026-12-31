@@ -986,3 +986,41 @@ compilação da Fatia 2 no desktop aprovou nas duas cópias com 315 avisos cada,
 `41a25f39bb5d4ee3e20320445ca4c98f112c30391be97c53b42bf708b289d48e` e
 `b400148d50c1ed63e7d0be7fa10294b40cdbcfceaa1fa1be2be3e50088204471` e tamanhos 918.888 e 914.576
 bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.
+
+### Fatia 4 da rodada: defeito sRGB/MSAA e `metal.gputime`, instrumentação que fecha
+
+O defeito sRGB/MSAA continua sem causa provada off-line, e esta fatia não o declara resolvido.
+A evidência nova da sessão estreita o defeito: nas três aberturas registradas, o passe sRGB do
+`metal.msaa.memory` desenhou magenta uniforme, 255, 0, 255, exatamente nos pixels desenhados
+no passe, com zero pixels só carregados errados, e a única linha de campos descartados da
+sessão nomeia `maxTessellationFactor=16`, que não explica o passe. O `metal.ui.text` passou na
+abertura registrada, com atlas e cadeia sRGB certos, portanto o caminho sRGB em si não está
+sempre errado; o que erra é o passe que amostra a cena RG11B10Float 4x resolvida e carregada.
+As hipóteses que restam são o pipeline do passe sRGB não casar com o passe em formato de cor
+ou amostras, o alvo de resolve ou a textura carregada chegarem errados à bridge, ou a bridge e
+o backend resolverem ou amostraram errado essa combinação. Para a próxima sessão fechar entre
+elas, cada forma distinta de passe de render passa a ser censurada uma vez, na captura serial e
+no journal, com formato, tamanho e amostras de cada anexo de cor, load e store, cor de clear,
+formato, tamanho e amostras do alvo de resolve, e profundidade e stencil com load e store, e
+um pipeline cujo formato de cor ou contagem de amostras não casa com o passe em que ele
+desenha é nomeado uma vez por combinação, com o id do pipeline, o resumo dele, o resumo do
+passe e o chamador. Com isso, a janela do `metal.msaa.memory` na sessão mostra o passe sRGB
+inteiro e qualquer mismatch nomeado; mismatch presente fecha a causa no frontend, e passe e
+pipeline casando com o magenta presente apontam para a bridge e o backend, com o defeito
+continuando bloqueante até ser separado. Nenhuma correção de pixel é afirmada sem essa prova.
+
+O `metal.gputime` executou nesta imagem e derrubou o aplicativo, virando marcador, sem linha
+de exceção no log filtrado que nomeie a superfície pedida. A superfície de tempo de GPU que ele
+pode pedir fica respondida honestamente: o `sampleTimestamps:gpuTimestamp:` responde o relógio
+do hospedeiro dos dois lados, nomeado uma vez com o chamador, que é o mesmo relógio que a
+bridge já usa para `GPUStartTime` e `GPUEndTime` porque o driver Mali não escreve timestamps
+de GPU, em vez da resposta da classe base para um driver que não está lá. O `counterSets`
+responde vazio e o `supportsCounterSampling:` responde não pelo nome, porque counter sampling
+não é oferecido neste caminho. Se o `metal.gputime` cair de novo, a última linha de censo antes
+da queda nomeia a superfície, e se ele passar, o resultado é dele na sessão, não desta fatia. O
+teste de conformidade foi estendido para exigir o censo de passe, o mismatch nomeado e a
+superfície de tempo nas duas cópias e aprovou neste computador. A compilação da Fatia 3 no
+desktop aprovou nas duas cópias com 296 avisos cada, com SHA-256
+`5781bcce5e27034285b04934859520f31097ecc170569b6f308bfea35af50cd1` e
+`7519e97cef440a32acb19cdedf72a3a18727f8cffa772b351e895040d9f86ca0` e tamanhos 938.184 e 917.488
+bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.

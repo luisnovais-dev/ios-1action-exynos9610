@@ -65,6 +65,12 @@ load-bearing, in both copies of the frontend:
   surface the metal.api census named missing (mesh/object widths,
   imageblock, function tables and additional binary functions refused by
   name) is answered honestly;
+- every distinct render pass shape is censused (attachment formats, sizes,
+  samples, load/store, clear colour, resolve target) and a pipeline whose
+  colour format or sample count does not match the pass it draws into is
+  named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
+  sampleTimestamps answers the host clock by name and counter sampling is
+  refused by name, the surface metal.gputime can ask;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=;
 - the clean_checklogs boot job removes only the two System Check tab logs
@@ -223,6 +229,12 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: pipeline identity and missing pipeline surface present")
+        for needle in ["render pass %@", "passSummary", "pipeline/pass mismatch:",
+                       "sampleTimestamps answered from the host clock",
+                       "counterSets", "supportsCounterSampling answered NO"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: render-pass census, mismatch naming and GPU-time surface present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

@@ -1073,6 +1073,7 @@ static void nbLogPipelineObject(NSString *line) {
 @property(nonatomic) uint64_t pipelineID;
 @property(nonatomic) BOOL usedInEncoder;
 @property(nonatomic,copy) NSString *descriptorSummary;
+@property(nonatomic) NSUInteger color0Format,sampleCount;
 @end
 @implementation NBRenderPipeline
 - (void)dealloc {
@@ -1362,6 +1363,8 @@ static void waitForResource(id resource) {
 @end
 
 @interface NBRenderEncoder : NBEncoder <MTLRenderCommandEncoder>
+@property(nonatomic,copy) NSString *passSummary;
+@property(nonatomic) NSUInteger passColor0Format,passSampleCount;
 @end
 
 // Who handed the encoder a pipeline that is not ours (SceneKit's nil on glmetal8): the first such
@@ -1400,6 +1403,20 @@ static void logForeignPipelineCallers() {
       (unsigned long long)gNilPipelines.load(),
       (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),nbFirstForeignCaller()]);
  NBRenderPipeline *pipeline=(NBRenderPipeline *)state;
+ // The sRGB/MSAA defect glmetal10 left: the sRGB pass drew uniform magenta where the resolved
+ // scene belonged, with the dropped-field hypothesis switched off. A pipeline whose colour
+ // format or sample count does not match the pass it draws into is named here once per
+ // combination, beside the pass census, so the session ties the wrong pass to a mismatch or
+ // clears that hypothesis too and points at the bridge and backend.
+ if(self.passSummary && (pipeline.color0Format!=self.passColor0Format || pipeline.sampleCount!=self.passSampleCount)) {
+  NSString *key=[NSString stringWithFormat:@"pipeline pass mismatch %lu %lu %lu %lu",
+      (unsigned long)pipeline.color0Format,(unsigned long)pipeline.sampleCount,
+      (unsigned long)self.passColor0Format,(unsigned long)self.passSampleCount];
+  if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: pipeline/pass mismatch: pipeline id=%llu %@ into pass %@ caller %@",
+      (unsigned long long)pipeline.pipelineID,pipeline.descriptorSummary?:@"label=-",
+      self.passSummary,nbFirstForeignCaller()]);
+ }
  if(!pipeline.usedInEncoder){pipeline.usedInEncoder=YES;
   nbLogPipelineObject([NSString stringWithFormat:
       @"native-metal: render pipeline object id=%llu first used in encoder %@ caller %@",
@@ -1802,7 +1819,34 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
   [_resourceOwners addObject:d.visibilityResultBuffer];
   pass.visibility=[(NBBuffer *)d.visibilityResultBuffer handle];
  }
- return [self encoder:[NBRenderEncoder new] handle:self.committed?nullptr:nmb_render_encoder_new(_handle,&pass) what:@"renderCommandEncoder"];
+ NBRenderEncoder *renderEncoder=[NBRenderEncoder new];
+ {
+  NSMutableString *summary=[NSMutableString string];
+  for(unsigned i=0;i<8;i++) {
+   MTLRenderPassColorAttachmentDescriptor *c=d.colorAttachments[i];
+   if(!c.texture)continue;
+   [summary appendFormat:@"c%u=%lu/%lux%lu s%lu load%lu store%lu clear%.3f,%.3f,%.3f,%.3f resolve=%@ ",
+       i,(unsigned long)c.texture.pixelFormat,(unsigned long)c.texture.width,
+       (unsigned long)c.texture.height,(unsigned long)c.texture.sampleCount,
+       (unsigned long)c.loadAction,(unsigned long)c.storeAction,
+       c.clearColor.red,c.clearColor.green,c.clearColor.blue,c.clearColor.alpha,
+       c.resolveTexture?[NSString stringWithFormat:@"%lu/%lux%lu s%lu",
+           (unsigned long)c.resolveTexture.pixelFormat,(unsigned long)c.resolveTexture.width,
+           (unsigned long)c.resolveTexture.height,(unsigned long)c.resolveTexture.sampleCount]:@"-"];
+  }
+  if(d.depthAttachment.texture)[summary appendFormat:@"depth=%lu load%lu store%lu ",
+      (unsigned long)d.depthAttachment.texture.pixelFormat,
+      (unsigned long)d.depthAttachment.loadAction,(unsigned long)d.depthAttachment.storeAction];
+  if(d.stencilAttachment.texture)[summary appendFormat:@"stencil=%lu load%lu store%lu ",
+      (unsigned long)d.stencilAttachment.texture.pixelFormat,
+      (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction];
+  renderEncoder.passSummary=summary;
+  renderEncoder.passColor0Format=d.colorAttachments[0].texture?d.colorAttachments[0].texture.pixelFormat:0;
+  renderEncoder.passSampleCount=d.colorAttachments[0].texture?d.colorAttachments[0].texture.sampleCount:0;
+  if(nbCensusOnce([NSString stringWithFormat:@"render pass %@",summary]))
+   nbCensusLog([NSString stringWithFormat:@"native-metal: render pass %@caller %@",summary,nbFirstForeignCaller()]);
+ }
+ return [self encoder:renderEncoder handle:self.committed?nullptr:nmb_render_encoder_new(_handle,&pass) what:@"renderCommandEncoder"];
 }
 - (void)addScheduledHandler:(MTLCommandBufferHandler)block {if(block)@synchronized(self){[_scheduledHandlers addObject:[block copy]];}}
 - (void)addCompletedHandler:(MTLCommandBufferHandler)block {if(block)@synchronized(self){[_completedHandlers addObject:[block copy]];}}
@@ -2779,6 +2823,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
   return failWith<id<MTLRenderPipelineState>>(error,@"render pipeline",nil);
  }
  NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
+ state.color0Format=d.colorAttachments[0].pixelFormat;state.sampleCount=d.rasterSampleCount;
  state.descriptorSummary=[NSString stringWithFormat:@"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu",
      d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
      (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
@@ -2878,6 +2923,28 @@ static NSString *stitchNodeList(NSArray *nodes) {
  const uint64_t row=nmb_device_linear_bytes_per_row(gDevice,d.pixelFormat,d.width);
  if(!row)NBLOG(@"native-metal: requiredLinearTextureBytesPerRow: %@",lastError());
  return row;
+}
+// GPU time here is the host clock, as the bridge already answers GPUStartTime/GPUEndTime
+// (gpu_times_from_host: the Mali driver writes no GPU timestamps). sampleTimestamps answers
+// the same clock for both sides, named once, instead of the base class's answer into a
+// driver that is not there -- metal.gputime executed on glmetal10 and took the application
+// down, and this is the surface it can ask. Counter sampling is not offered: no counter
+// sets, and supportsCounterSampling answers NO by name.
+- (void)sampleTimestamps:(MTLTimestamp *)cpuTimestamp gpuTimestamp:(MTLTimestamp *)gpuTimestamp {
+ const uint64_t now=clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+ if(cpuTimestamp)*cpuTimestamp=now;
+ if(gpuTimestamp)*gpuTimestamp=now;
+ if(nbCensusOnce(@"sampleTimestamps"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: sampleTimestamps answered from the host clock (no GPU timestamps on this driver) caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+}
+- (NSArray *)counterSets {return @[];}
+- (BOOL)supportsCounterSampling:(MTLCounterSamplingPoint)samplingPoint {
+ (void)samplingPoint;
+ if(nbCensusOnce(@"counter sampling"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: supportsCounterSampling answered NO: counter sampling is not offered caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return NO;
 }
 - (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)d {
  NmbSamplerDescriptor s={(uint64_t)d.minFilter,(uint64_t)d.magFilter,(uint64_t)d.mipFilter,(uint64_t)d.sAddressMode,(uint64_t)d.tAddressMode,(uint64_t)d.rAddressMode,
