@@ -12,6 +12,9 @@
  *   battery_test powerlog   what Darwin's power log (aggregated, CurrentPowerlog.PLSQL) has collected: every
  *                           table with rows, how many and over what time; one row of each of the accounting
  *                           tables Settings > Battery reads (the energy per application comes from them)
+ *   battery_test storage    the volumes Settings > General > iPhone Storage adds up, as statfs sees them,
+ *                           and the largest applications and data containers by allocated bytes, so the
+ *                           page can be checked against the disk instead of believed
  */
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
@@ -21,6 +24,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fts.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <unistd.h>
 
@@ -116,6 +124,9 @@ once(void)
 	    kernel("kern.hakios.battery_temperature_c"), kernel("kern.hakios.battery_present"),
 	    kernel("kern.hakios.battery_charger_present"), kernel("kern.hakios.battery_charging"),
 	    kernel("kern.hakios.battery_from_dsp"));
+	printf("battery_test: the kernel says full %d uAh, designed %d uAh, %d cycles (0 is not known)\n",
+	    kernel("kern.hakios.battery_full_uah"), kernel("kern.hakios.battery_design_uah"),
+	    kernel("kern.hakios.battery_cycles"));
 	if (service != 0) {
 		CFMutableDictionaryRef properties = NULL;
 		io_name_t name = "";
@@ -240,6 +251,168 @@ powerlog(void)
 	return 0;
 }
 
+/* ---- storage: the volumes and the largest applications, read only ---- */
+
+struct sized {
+	char name[256];
+	unsigned long long bytes;       /* allocated, st_blocks * 512 */
+	unsigned long long files;
+};
+
+static int
+by_size(const void *a, const void *b)
+{
+	unsigned long long x = ((const struct sized *)a)->bytes, y = ((const struct sized *)b)->bytes;
+
+	return x < y ? 1 : x > y ? -1 : 0;
+}
+
+/* allocated bytes under a directory, without following links out of it */
+static void
+tree_size(const char *path, unsigned long long *bytes, unsigned long long *files)
+{
+	char *paths[] = { (char *)path, NULL };
+	FTS *fts = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+	FTSENT *entry;
+
+	*bytes = 0;
+	*files = 0;
+	if (fts == NULL) {
+		return;
+	}
+	while ((entry = fts_read(fts)) != NULL) {
+		if (entry->fts_info == FTS_F || entry->fts_info == FTS_SL) {
+			*bytes += (unsigned long long)entry->fts_statp->st_blocks * 512;
+			(*files)++;
+		}
+	}
+	fts_close(fts);
+}
+
+/* the bundle id a data container belongs to, from its metadata; the directory name when unreadable */
+static void
+container_name(const char *dir, char *name, size_t size)
+{
+	char path[1024];
+	FILE *file;
+	long length;
+	void *data;
+	CFDataRef blob;
+	CFPropertyListRef plist;
+
+	snprintf(name, size, "%s", strrchr(dir, '/') ? strrchr(dir, '/') + 1 : dir);
+	snprintf(path, sizeof(path), "%s/.com.apple.mobile_container_manager.metadata.plist", dir);
+	if ((file = fopen(path, "rb")) == NULL) {
+		return;
+	}
+	fseek(file, 0, SEEK_END);
+	length = ftell(file);
+	fseek(file, 0, SEEK_SET);
+	if (length <= 0 || length > 1048576 || (data = malloc((size_t)length)) == NULL) {
+		fclose(file);
+		return;
+	}
+	if (fread(data, 1, (size_t)length, file) != (size_t)length) {
+		free(data);
+		fclose(file);
+		return;
+	}
+	fclose(file);
+	blob = CFDataCreate(NULL, data, length);
+	free(data);
+	plist = blob ? CFPropertyListCreateWithData(NULL, blob, kCFPropertyListImmutable, NULL, NULL) : NULL;
+	if (blob != NULL) {
+		CFRelease(blob);
+	}
+	if (plist != NULL && CFGetTypeID(plist) == CFDictionaryGetTypeID()) {
+		CFTypeRef identifier = CFDictionaryGetValue(plist, CFSTR("MCMMetadataIdentifier"));
+
+		if (identifier != NULL && CFGetTypeID(identifier) == CFStringGetTypeID()) {
+			CFStringGetCString(identifier, name, (CFIndex)size, kCFStringEncodingUTF8);
+		}
+	}
+	if (plist != NULL) {
+		CFRelease(plist);
+	}
+}
+
+/* every child of a directory, sized, the largest first; suffix keeps only names ending in it */
+static void
+largest(const char *what, const char *dir, const char *suffix, int containers)
+{
+	DIR *opened = opendir(dir);
+	struct dirent *entry;
+	struct sized *list = NULL;
+	size_t count = 0, room = 0;
+
+	if (opened == NULL) {
+		printf("battery_test: storage: %s: %s cannot be read (%s)\n", what, dir, strerror(errno));
+		return;
+	}
+	while ((entry = readdir(opened)) != NULL) {
+		char path[1024];
+		struct stat st;
+		size_t length = strlen(entry->d_name), suffix_length = suffix ? strlen(suffix) : 0;
+
+		if (entry->d_name[0] == '.' ||
+		    (suffix && (length < suffix_length || strcmp(entry->d_name + length - suffix_length, suffix) != 0))) {
+			continue;
+		}
+		snprintf(path, sizeof(path), "%s/%s", dir, entry->d_name);
+		if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) {
+			continue;
+		}
+		if (count == room) {
+			room = room ? room * 2 : 64;
+			list = realloc(list, room * sizeof(*list));
+			if (list == NULL) {
+				closedir(opened);
+				return;
+			}
+		}
+		if (containers) {
+			container_name(path, list[count].name, sizeof(list[count].name));
+		} else {
+			snprintf(list[count].name, sizeof(list[count].name), "%s", entry->d_name);
+		}
+		tree_size(path, &list[count].bytes, &list[count].files);
+		count++;
+	}
+	closedir(opened);
+	qsort(list, count, sizeof(*list), by_size);
+	printf("battery_test: storage: %s: %zu under %s, allocated bytes, largest first\n", what, count, dir);
+	for (size_t i = 0; i < count && i < 20; i++) {
+		printf("battery_test: storage:   %12llu  %6llu files  %s\n", list[i].bytes, list[i].files, list[i].name);
+	}
+	free(list);
+}
+
+static int
+storage(void)
+{
+	static const char *volumes[] = { "/", "/private/var", "/Applications", "/private/var/mobile", NULL };
+
+	for (int i = 0; volumes[i] != NULL; i++) {
+		struct statfs fs;
+
+		if (statfs(volumes[i], &fs) != 0) {
+			printf("battery_test: storage: %s: statfs failed (%s)\n", volumes[i], strerror(errno));
+			continue;
+		}
+		printf("battery_test: storage: %s on %s (%s): %llu total, %llu free, %llu available to unprivileged, "
+		    "%llu files, %llu free files, block %u\n", volumes[i], fs.f_mntonname, fs.f_fstypename,
+		    (unsigned long long)fs.f_blocks * fs.f_bsize,
+		    (unsigned long long)fs.f_bfree * fs.f_bsize,
+		    (unsigned long long)fs.f_bavail * fs.f_bsize,
+		    (unsigned long long)fs.f_files, (unsigned long long)fs.f_ffree, fs.f_bsize);
+	}
+	largest("applications", "/Applications", ".app", 0);
+	largest("data containers", "/private/var/mobile/Containers/Data/Application", NULL, 1);
+	largest("shared containers", "/private/var/containers/Shared/SystemGroup", NULL, 1);
+	fflush(stdout);
+	return 0;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -248,6 +421,9 @@ main(int argc, char **argv)
 	}
 	if (argc > 1 && strcmp(argv[1], "powerlog") == 0) {
 		return powerlog();
+	}
+	if (argc > 1 && strcmp(argv[1], "storage") == 0) {
+		return storage();
 	}
 	int times = argc > 1 ? atoi(argv[1]) : 1;
 	int seconds = argc > 2 ? atoi(argv[2]) : 10;

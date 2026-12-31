@@ -1,0 +1,16 @@
+# Commands run by the launchd job com.hakios.demo (see com.hakios.demo.plist).
+# Cable, battery health and storage (RC_JOBS=rc.jobs.cabo, with s2mu106=1 s2mu106_health=1):
+# what the kernel and powerd say, the volumes and largest applications as statfs and the
+# containers see them, what the power log has collected for usage per application, and then
+# the pages themselves for screenshots. No touch and no cable pull: those stay for a session
+# with the maintainer, and the cable's type is read from the log lines s2mu106: cable:.
+/redwood/bin/battery_test 1
+/redwood/bin/battery_test storage
+/redwood/bin/battery_test powerlog
+/redwood/bin/battery_test open prefs:root=BATTERY_USAGE
+/redwood/bin/rwtouch wait 15
+/redwood/bin/battery_test open prefs:root=BATTERY_USAGE&path=BATTERY_HEALTH
+/redwood/bin/rwtouch wait 10
+/redwood/bin/battery_test open prefs:root=General&path=STORAGE_MGMT
+/redwood/bin/rwtouch wait 20
+/redwood/bin/battery_test 1
