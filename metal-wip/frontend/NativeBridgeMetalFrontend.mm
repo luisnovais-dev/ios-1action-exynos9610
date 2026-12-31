@@ -2125,7 +2125,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
  if(!handle)return failWith<id<MTLLibrary>>(error,@"library",nil);
  NBLibrary *library=[NBLibrary new];library.handle=handle;
  // Keep the caller's bytes without copying them: the mapped dispatch data stays alive in the deallocator.
- library.libraryDataBytes=size?[NSData dataWithBytesNoCopy:(void *)bytes length:size
+ library.libraryDataBytes=size?[[NSData alloc] initWithBytesNoCopy:(void *)bytes length:size
      deallocator:^(void *pointer,NSUInteger length){(void)pointer;(void)length;(void)mapped;}]:nil;
  library.libraryDataKind=@"metallib";if(error)*error=nil;return (id<MTLLibrary>)library;
 }
