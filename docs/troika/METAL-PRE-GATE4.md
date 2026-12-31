@@ -833,3 +833,65 @@ commitado.
 - **Não sabido:** o grafo real de stitching e se ele compõe, a superfície seguinte do MPS depois
   de `makeAliasable`, por que o SceneKit descarta o pipeline feito, a causa do defeito sRGB/MSAA,
   o clock exato durante o `metal.perf` e qualquer número do caminho nativo.
+
+## Rodada off-line seguinte (a partir da sessão `glmetal10`)
+
+Esta rodada é só off-line, sem aparelho, sem abrir o Gate 4, sem PR e sem merge. Ela parte do
+resultado provado da sessão com a `glmetal10` acima, em que nenhum dos quatro itens do critério
+fechou, e executa, na ordem, as frentes que a sessão nomeou: `bitCodeOffset` e a superfície
+vizinha do stitching, `makeAliasable` e os SIGABRT do MPS, o pipeline do SceneKit, o defeito
+sRGB/MSAA e o `metal.gputime`, o `metal.perf` com clock e temperatura durante a medição, e por
+último a imagem nova com a fila da próxima sessão única. Em cada fatia se separa o que foi visto
+no aparelho, o que só compila e o que não se sabe, e nada novo é visto no aparelho nesta rodada.
+
+### Fatia 1 da rodada: `bitCodeOffset` derivado dos bytes e superfície vizinha
+
+O `-[NBFunction bitCodeOffset]` passa a responder, nas duas cópias do frontend, o deslocamento
+real do módulo da função dentro dos bytes que ela carrega, derivado dos próprios bytes e sem
+inventar valor. A derivação mora num cabeçalho único e compartilhado,
+`core/tools/metal/bridge/NBMetallibFunction.h`, escrito para esta fatia, sem código copiado e
+sem material da Apple ou do fabricante, com a mesma leitura do contêiner MTLB que
+`core/tools/metallib.py` e `core/userland/src/hakios_metallib.c` já fazem neste repositório:
+cada entrada de função nomeia a função em `NAME`, o deslocamento do módulo desde o início da
+seção de módulos no terceiro campo de `OFFT` e o tamanho do módulo em `MDSZ`, e o cabeçalho
+nomeia onde a seção de módulos começa. Num metallib universal, a fatia AIR64 é a escolhida,
+como o Metal e a bridge já fazem, e o deslocamento respondido é desde o início do blob inteiro
+que o `libraryData` entrega, fatia incluída, de modo que o intervalo
+`libraryData[bitCodeOffset .. bitCodeOffset+bitCodeLength]` é o módulo da função. Cada
+deslocamento e tamanho é conferido contra o tamanho dos bytes antes de ser usado, porque os
+bytes são o que um programa entregou ao device. Uma função que carrega o próprio módulo AIR,
+embrulhada do compilador da Apple ou de AIR puro, responde deslocamento zero e o tamanho dos
+bytes dela, que é o fato desses bytes. Um nome que o contêiner não carrega, um contêiner que
+não se sustenta, um blob universal sem fatia AIR64 e uma função sem bytes são recusados pelo
+nome no censo, com o motivo, e respondidos `NSUIntegerMax`, valor que nenhum deslocamento real
+toma, em vez de um zero plausível apontando para o cabeçalho do contêiner. A função composta do
+stitching carrega os bytes da função de origem sob o nome do grafo, portanto cada função passa
+a guardar também o nome dela dentro dos bytes, nos quatro sítios de criação de função, para a
+busca no contêiner usar o nome de origem e não o nome composto.
+
+A superfície vizinha que o chamador pode pedir em seguida fica respondida honestamente ou
+recusada pelo nome, para o grafo de stitching finalmente ficar observável em vez de a chamada
+morrer no seletor seguinte. O `bitCodeLength` responde o tamanho do mesmo módulo, e
+`bitcodeLength` responde o mesmo sob a outra grafia. O `patchType` responde nenhum e o
+`patchControlPointCount` responde zero, porque nenhuma função daqui é de tessellation. O
+`newArgumentEncoderWithBufferIndex:`, com e sem reflection, é recusado pelo nome com `nil` e
+linha de censo com o chamador, porque argument buffers são tier 0 neste device e um objeto
+encoder que não codifica seria capacidade fingida. O `installName` da biblioteca responde
+`nil` nomeado uma vez, porque nenhum nome de instalação é carregado para biblioteca feita de
+bytes, arquivo ou URL aqui, e um caminho inventado poderia ser reaberto pelo chamador. Cada
+resposta distinta de `bitCodeOffset` gera uma linha de censo com função, deslocamento, tamanho,
+tipo e tamanho dos bytes e chamador, na captura serial e no journal, como o `libraryData` já
+faz, para a sessão provar a aceitação e nomear quem pediu.
+
+Os testes são sintéticos e rotulados assim, em `core/tools/metal/metallib-function-test.cpp`,
+sobre contêineres MTLB montados byte a byte no próprio teste, sem material da Apple. Eles
+provam, no computador, que duas funções de um contêiner fino têm deslocamento e tamanho
+derivados de `NAME`, `OFFT` e `MDSZ` e contíguos até o fim do blob, que o mesmo contêiner como
+fatia AIR64 de um blob universal depois de uma fatia estrangeira responde o deslocamento desde
+o início do blob inteiro, e que nome ausente, bytes ausentes, contêiner truncado e bytes que
+não são MTLB são recusados pelo nome. O teste sintético prova a derivação sobre essas formas;
+ele não prova que o chamador aceita o deslocamento, não prova qual é o grafo real do CoreImage
+ou do SpriteKit e não prova pixels. O `core/tools/metal/frontend-conformance-check.py` foi
+estendido para exigir, nas duas cópias, o `bitCodeOffset` derivado com as linhas de resposta e
+de recusa, o `bitCodeLength`, o nome dentro dos bytes nos sítios de criação e a superfície
+vizinha, e para compilar e rodar os contêineres sintéticos; ele aprovou neste computador.

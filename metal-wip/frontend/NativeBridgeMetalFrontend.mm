@@ -32,6 +32,7 @@
 #include <unistd.h>
 #include "bridge/NativeMetalObjects.h"   // Scion: tools/metal/bridge/ (the build gives -I tools/metal)
 #include "bridge/NBStitchGraph.h"   // the stitching decision, shared by both copies and host-tested
+#include "bridge/NBMetallibFunction.h"   // where a function module sits in its carried bytes, shared and host-tested
 #include "NativeBridgeMetalFrontend.h"
 #include "NativeHostAlias.h"
 
@@ -604,6 +605,7 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 @property(nonatomic) NmbLibrary *ownedLibrary;
 @property(nonatomic,strong) NSData *libraryDataBytes;   // the real bytes this function was made from (its library's, or its own AIR)
 @property(nonatomic,copy) NSString *libraryDataKind;
+@property(nonatomic,copy) NSString *libraryDataFunctionName;   // the name inside those bytes (a composed function carries its source name)
 @property(nonatomic,copy) NSString *name;
 @property(nonatomic) MTLFunctionType functionType;
 @property(nonatomic) std::string constantsText;   // name:type:hex of each constant value it was specialized with (the journal's)
@@ -699,6 +701,69 @@ static void nbCensusDropped(NSString *what,NSString *fields) {
      _name?:@"?",_libraryDataKind?:@"none",nbCallerName(__builtin_return_address(0))]);
  return nil;
 }
+// The selector after libraryData on the stitched-library path (glmetal10: libraryData accepted,
+// then -[NBFunction bitCodeOffset] unrecognized selector killed CoreImage and SpriteKit before
+// any descriptor was mounted). The answer is derived from the carried bytes, never invented:
+// a metallib function's module offset/length come from its NAME/OFFT/MDSZ entry
+// (bridge/NBMetallibFunction.h, host-tested on synthetic containers), and a function carrying
+// its own AIR module (air-bitcode, or bare air) is that module at offset 0. A name the
+// container does not carry, or no bytes at all, is refused by name in the census and answered
+// NSUIntegerMax, a value no real offset takes, instead of a plausible zero pointing at the
+// container header. bitCodeLength answers the same module's size; bitcodeLength is the same
+// answer under the other spelling, so whichever the caller sends next is answered honestly.
+- (BOOL)nb_moduleOffset:(NSUInteger *)offset length:(NSUInteger *)length {
+ if([_libraryDataKind isEqualToString:@"metallib"] && _libraryDataBytes.length) {
+  NSString *inside=_libraryDataFunctionName.length?_libraryDataFunctionName:_name;
+  const nb_metallib::FunctionModule module=nb_metallib::find(
+      (const uint8_t *)_libraryDataBytes.bytes,_libraryDataBytes.length,inside.UTF8String?:"");
+  if(module.found){*offset=(NSUInteger)module.offset;*length=(NSUInteger)module.length;return YES;}
+  NSString *key=[NSString stringWithFormat:@"bitCodeOffset refused %@ %@",_name?:@"?",inside?:@"?"];
+  if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: bitCodeOffset refused: %@ (inside %@) %s caller %@",
+      _name?:@"?",inside?:@"?",module.why,nbCallerName(__builtin_return_address(0))]);
+  return NO;
+ }
+ if(_libraryDataBytes.length){*offset=0;*length=_libraryDataBytes.length;return YES;}
+ NSString *key=[NSString stringWithFormat:@"bitCodeOffset refused %@ none",_name?:@"?"];
+ if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: bitCodeOffset refused: %@ carries no library bytes caller %@",
+     _name?:@"?",nbCallerName(__builtin_return_address(0))]);
+ return NO;
+}
+- (NSUInteger)bitCodeOffset {
+ NSUInteger offset=NSUIntegerMax,length=0;
+ if([self nb_moduleOffset:&offset length:&length]) {
+  NSString *key=[NSString stringWithFormat:@"bitCodeOffset %@ %lu %lu",_name?:@"?",
+      (unsigned long)offset,(unsigned long)length];
+  if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: bitCodeOffset answered: %@ offset %lu length %lu of %@ %lu bytes caller %@",
+      _name?:@"?",(unsigned long)offset,(unsigned long)length,_libraryDataKind?:@"?",
+      (unsigned long)_libraryDataBytes.length,nbCallerName(__builtin_return_address(0))]);
+  return offset;
+ }
+ return NSUIntegerMax;
+}
+- (NSUInteger)bitCodeLength {
+ NSUInteger offset=0,length=NSUIntegerMax;
+ return [self nb_moduleOffset:&offset length:&length]?length:NSUIntegerMax;
+}
+- (NSUInteger)bitcodeLength {return [self bitCodeLength];}
+// The rest of the MTLFunction surface a stitching caller can ask next, answered honestly or
+// refused by name: no tessellation patch (patchType none, no control points), and no argument
+// encoder, because argument buffers are tier 0 on this device and an encoder object that
+// cannot encode would be a faked capability.
+- (MTLPatchType)patchType {return MTLPatchTypeNone;}
+- (NSUInteger)patchControlPointCount {return 0;}
+- (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)index {
+ if(nbCensusOnce(@"argument encoder"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: newArgumentEncoderWithBufferIndex:%lu refused: argument buffers are tier 0 on this device caller %@",
+     (unsigned long)index,nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
+- (id<MTLArgumentEncoder>)newArgumentEncoderWithBufferIndex:(NSUInteger)index reflection:(MTLAutoreleasedArgument *)reflection {
+ if(reflection)*reflection=nil;
+ return [self newArgumentEncoderWithBufferIndex:index];
+}
 - (MTLFunctionOptions)options {return MTLFunctionOptionNone;}
 // Reflection the bridge does not expose yet. Empty, not absent: a framework that reads these on a
 // conforming MTLFunction (Core Image, SceneKit, MPS) must not die on an unrecognised selector, and an
@@ -730,7 +795,7 @@ static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **er
  if(!handle){if(error)*error=nbError([NSString stringWithFormat:@"foreign function %@: %@",name?:@"?",lastError()]);NBLOG(@"native-metal: function handle refused: %@ (%@)",lastError(),name?:@"?");nmb_library_release(library);return nil;}
  NBFunction *wrapped=[NBFunction new];wrapped.handle=handle;wrapped.ownedLibrary=library;wrapped.name=name?:@"";
  wrapped.functionType=(MTLFunctionType)nmb_function_type(handle);
- wrapped.libraryDataBytes=data;wrapped.libraryDataKind=@"air-bitcode";
+ wrapped.libraryDataBytes=data;wrapped.libraryDataKind=@"air-bitcode";wrapped.libraryDataFunctionName=name;
  keep.push_back(wrapped);
  return wrapped;
 }
@@ -817,7 +882,7 @@ static std::string quartzCoreCallers();
   if(error)*error=nbError([NSString stringWithFormat:@"specialized function: %@",lastError()]);return nil;
  }
  NBFunction *function=[NBFunction new];function.handle=handle;function.ownedLibrary=owned;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
- function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;
+ function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;function.libraryDataFunctionName=stitched?(stitched.libraryDataFunctionName.length?stitched.libraryDataFunctionName:stitched.name):name;
  function.constantsText=text;if(error)*error=nil;return (id<MTLFunction>)function;
 }
 - (void)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values completionHandler:(void (^)(id<MTLFunction>,NSError *))handler {
@@ -829,6 +894,14 @@ static std::string quartzCoreCallers();
  });
 }
 - (MTLLibraryType)type {return MTLLibraryTypeExecutable;}
+// No install name is carried for a library made from bytes, a file or a URL here: nil, named
+// once, instead of an invented path a stitching caller might try to reopen.
+- (NSString *)installName {
+ if(nbCensusOnce(@"library installName"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: library installName answered nil: no install name carried caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
 // The descriptor's name and constants; its specialized name only labels Metal's function and its options ask for compile-time work the
 // runtime does when the function is made.
 - (id<MTLFunction>)newFunctionWithDescriptor:(MTLFunctionDescriptor *)d error:(NSError **)error {
@@ -857,7 +930,7 @@ static std::string quartzCoreCallers();
  gTimeFunction.add(functionBegan);
  if(!handle){if(owned)nmb_library_release(owned);static std::atomic<int> logged;if(logged.fetch_add(1)<32)NBLOG(@"native-metal: function %@ refused: %@",name?:@"?",lastError());return nil;}
  NBFunction *function=[NBFunction new];function.handle=handle;function.ownedLibrary=owned;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
- function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;
+ function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;function.libraryDataFunctionName=stitched?(stitched.libraryDataFunctionName.length?stitched.libraryDataFunctionName:stitched.name):name;
  return (id<MTLFunction>)function;
 }
 // Shader priming (PrimeShaders.h): the function with each of its function constants set to zero, or nil.
@@ -868,7 +941,7 @@ static std::string quartzCoreCallers();
  NmbFunction *handle=(name && (!stitched || owned))?nmb_function_new_zero_constants(owned?:_handle,(stitched?stitched.name:name).UTF8String):nullptr;
  if(!handle){if(owned)nmb_library_release(owned);return nil;}
  NBFunction *function=[NBFunction new];function.handle=handle;function.ownedLibrary=owned;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
- function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;
+ function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;function.libraryDataFunctionName=stitched?(stitched.libraryDataFunctionName.length?stitched.libraryDataFunctionName:stitched.name):name;
  return (id<MTLFunction>)function;
 }
 @end

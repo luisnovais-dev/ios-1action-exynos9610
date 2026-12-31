@@ -42,6 +42,14 @@ load-bearing, in both copies of the frontend:
   tessellation, tile/imageblock pass fields) and encoder store actions and
   sample positions are named once when non-default, tying a wrong sRGB/MSAA
   pass to state the bridge never saw;
+- NBFunction answers bitCodeOffset/bitCodeLength from the carried bytes
+  (bridge/NBMetallibFunction.h: NAME/OFFT/MDSZ entry, AIR64 slice of a
+  universal blob, offset from the whole libraryData blob), refusing by name
+  with NSUIntegerMax where the container does not carry the function, and
+  the neighbouring MTLFunction surface (patchType, patchControlPointCount,
+  argument encoder refused by name, library installName nil named) cannot
+  die on an unrecognised selector on the stitching path; the synthetic
+  containers of metallib-function-test.cpp are compiled and run here;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=;
 - the clean_checklogs boot job removes only the two System Check tab logs
@@ -138,6 +146,19 @@ def main():
                         "a creation site drops the bytes")
         print(f"ok {rel}: libraryData answered from carried bytes "
               f"({assignments} creation-site assignments)")
+        for needle in ["NBMetallibFunction.h", "nb_metallib::find",
+                       "- (NSUInteger)bitCodeOffset", "bitCodeOffset answered:",
+                       "bitCodeOffset refused:", "- (NSUInteger)bitCodeLength",
+                       "libraryDataFunctionName", "patchType",
+                       "patchControlPointCount",
+                       "newArgumentEncoderWithBufferIndex:",
+                       "argument buffers are tier 0", "installName"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        if text.count("libraryDataFunctionName=") < 4:
+            return fail(f"{rel}: a creation site drops the name inside the bytes")
+        print(f"ok {rel}: bitCodeOffset derived from carried bytes, "
+              "neighbouring function surface answered or refused by name")
         for needle in ["stitchLogLine", "stitch descriptor", "stitch archive",
                        "stitch function", "stitch graph", "attribute",
                        "arguments [", "controlDependencies [",
@@ -182,6 +203,20 @@ def main():
         if run.returncode != 0:
             return fail("synthetic stitching graphs failed")
     print("ok core/tools/metal/stitch-graph-test.cpp: synthetic graphs composed/refused as named")
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = pathlib.Path(tmp) / "metallib-function-test"
+        build = subprocess.run(
+            [compiler, "-std=c++17", "-Wall", "-Wextra",
+             f"-I{ROOT / 'core/tools/metal'}", "-o", str(binary),
+             str(ROOT / "core/tools/metal/metallib-function-test.cpp")],
+            capture_output=True, text=True)
+        if build.returncode != 0:
+            return fail(f"synthetic metallib containers do not compile: {build.stderr}")
+        run = subprocess.run([str(binary)], capture_output=True, text=True)
+        print(run.stdout, end="")
+        if run.returncode != 0:
+            return fail("synthetic metallib containers failed")
+    print("ok core/tools/metal/metallib-function-test.cpp: synthetic module offsets derived/refused as named")
 
     mkimage = (ROOT / "core/devices/troika/mkimage.sh").read_text()
     if 'ARGS="restart_to=fastboot $ARGS"' not in mkimage:
