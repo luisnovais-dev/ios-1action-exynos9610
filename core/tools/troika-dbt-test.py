@@ -36,10 +36,32 @@ LOGS = {
 for name, rel in LOGS.items():
     with open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace") as f:
         parsed = dbt.parse(f.read())
-    check("modem%s has a DBT dump" % name, len(parsed["frames"]) > 900, len(parsed["frames"]))
+    check("modem%s has a DBT dump" % name, len(parsed["frames"]) == 900 and parsed["duplicates"] > 0,
+          (len(parsed["frames"]), parsed["duplicates"]))
     check("modem%s hex was eaten by the sanitiser" % name,
           parsed["redactions"] > 1000 and parsed["clean_chunks"] < parsed["chunks"] // 4,
           (parsed["redactions"], parsed["clean_chunks"], parsed["chunks"]))
+
+SPACED_LOGS = {
+    "61": "docs/troika/logs/2026-12-31-modem61o3u0-console.log",
+    "63": "docs/troika/logs/2026-12-31-modem63o2u0-console.log",
+    "64": "docs/troika/logs/2026-12-31-modem64o2u1-console.log",
+    "66": "docs/troika/logs/2026-12-31-modem66o3u1-console.log",
+    "67": "docs/troika/logs/2026-12-31-modem67o4u0-console.log",
+    "68": "docs/troika/logs/2026-12-31-modem68o4u1-console.log",
+}
+for name, rel in SPACED_LOGS.items():
+    with open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace") as f:
+        parsed = dbt.parse(f.read())
+    check("modem%s spaced hex survives whole" % name,
+          parsed["redactions"] == 0 and parsed["clean_chunks"] == parsed["chunks"],
+          (parsed["redactions"], parsed["clean_chunks"], parsed["chunks"]))
+    check("modem%s dump cap truncated frames" % name,
+          len(parsed["frames"]) == 900 and parsed["truncated_frames"] > 400
+          and parsed["dumped_bytes"] < sum(p for _, _, p in parsed["frames"]) // 2,
+          (len(parsed["frames"]), parsed["truncated_frames"], parsed["dumped_bytes"]))
+    check("modem%s capture duplicates counted" % name, parsed["duplicates"] > 0,
+          parsed["duplicates"])
 
 spaced = "\n".join([
     "modem: UICC subscription (0): cause 0xb",

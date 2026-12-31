@@ -11,6 +11,8 @@ What it can do with the sanitised logs in docs/troika/logs/:
 
   - count DBT frames and payload bytes, in log order, split by the console
     milestones around them (subscription, radio OFF/ON, SIM status, polls);
+  - count duplicate frames in the serial capture (each raw frame once), how
+    many payload bytes the dump cap kept, and how many frames it truncated;
   - count how much of the hex dump the sanitiser destroyed: it replaced runs
     of ten or more digits with REDACTED_DIGITS, and unspaced hex is full of
     them, so most 48-byte chunks lost their offsets. Chunks that survived
@@ -47,18 +49,33 @@ def parse(text):
     """One log: frames with the milestone they follow, chunk survival, pointers."""
     milestone = "start"
     frames = []
+    seen_raw = set()
+    duplicates = 0
+    dumped = {}
     chunks = clean = redactions = 0
     pointers = collections.Counter()
+    current = None
     for line in text.splitlines():
         for label, needle in MILESTONES:
             if needle in line:
                 milestone = label
         m = FRAME.search(line)
         if m:
-            frames.append((milestone, int(m.group(1)), int(m.group(2))))
+            raw = int(m.group(1))
+            # The serial capture repeats some frames whole; count each raw frame once.
+            if raw in seen_raw:
+                duplicates += 1
+                current = None
+                continue
+            seen_raw.add(raw)
+            current = raw
+            dumped[raw] = 0
+            frames.append((milestone, raw, int(m.group(2))))
             continue
         m = CHUNK.search(line)
         if m:
+            if current is None:
+                continue
             chunks += 1
             body = m.group(3)
             if "REDACTED" in body:
@@ -69,12 +86,17 @@ def parse(text):
                 data = bytes.fromhex(body.replace(" ", ""))
             except ValueError:
                 continue
+            dumped[current] += len(data)
             for i in range(len(data) - 3):
                 value = int.from_bytes(data[i:i + 4], "little")
                 if MAIN_BASE <= value < MAIN_END:
                     pointers[value] += 1
+    truncated = sum(1 for _, raw, payload in frames if dumped.get(raw, 0) < payload)
     return {
         "frames": frames,
+        "duplicates": duplicates,
+        "dumped_bytes": sum(dumped.values()),
+        "truncated_frames": truncated,
         "chunks": chunks,
         "clean_chunks": clean,
         "redactions": redactions,
@@ -97,6 +119,10 @@ def summarise(name, parsed):
             for m, _ in [("start", None)] + MILESTONES if by_milestone[m]),
         "  hex chunks %d, whole %d, sanitiser redactions inside hex %d" % (
             parsed["chunks"], parsed["clean_chunks"], parsed["redactions"]),
+        "  dumped %d of %d payload bytes, %d frames truncated by the dump cap, "
+        "%d duplicate frames in the capture" % (
+            parsed["dumped_bytes"], sum(p for _, _, p in frames),
+            parsed["truncated_frames"], parsed["duplicates"]),
         "  pointer candidates into MAIN from whole chunks: %d (%d distinct)" % (
             sum(parsed["pointers"].values()), len(parsed["pointers"])),
         "  SimState/NsStartupFullService: unknown without modem_b.img "

@@ -812,11 +812,10 @@ raw_pump_rx(void)
 		ch = hdr[8];
 		ch_seq = hdr[9];
 		plen = len - 12;
-		if (ch == 0x51 || (ch >= 1 && ch <= 10)) {
+		if (ch == 0x51 || (ch >= 1 && ch <= 10) || ch == 0x29) {
 			take = plen < sizeof(sample) ? plen : sizeof(sample);
 		} else {
-			/* Hypothesis 3 (NV/RFS) is recording only: the first 8 payload bytes are the frame header
-			 * the log may show; the rest of an unknown channel's payload is never read or logged. */
+			/* An unknown channel other than RFS: only the first 8 payload bytes are read. */
 			take = plen < 8 ? plen : 8;
 		}
 		if (take != 0)
@@ -833,14 +832,44 @@ raw_pump_rx(void)
 				static const char h[] = "0123456789abcdef";
 
 				raw_other_logged++;
-				for (uint32_t i = 0; i < take; i++) {
+				for (uint32_t i = 0; i < (take < 8 ? take : 8); i++) {
 					head[2 * i] = h[sample[i] >> 4];
 					head[2 * i + 1] = h[sample[i] & 15];
 				}
-				head[2 * take] = 0;
-				sit_say("modem: RAW other channel %#x frame %u ch_seq %u payload %u phase %s head %s "
-				    "(channel count %u, unanswered)\n", ch, raw_frames, ch_seq, plen,
-				    sit_phase_names[sit_phase], take != 0 ? head : "-", raw_other_ch_frames[ch]);
+				head[2 * (take < 8 ? take : 8)] = 0;
+				if (ch == 0x29) {
+					/* Hypothesis 3 body shape, never body content: an RFS request body may carry
+					 * NV data, so the log gets only counts that separate a file path (mostly
+					 * printable, one long run) from binary NV (mostly not), plus the header. */
+					uint32_t printable = 0, zeros = 0, run = 0, longest = 0, distinct = 0;
+					bool seen[256] = { false };
+					for (uint32_t i = 8; i < take; i++) {
+						uint8_t b = sample[i];
+						if (!seen[b]) {
+							seen[b] = true;
+							distinct++;
+						}
+						if (b == 0)
+							zeros++;
+						if (b >= 0x20 && b < 0x7f) {
+							printable++;
+							if (++run > longest)
+								longest = run;
+						} else {
+							run = 0;
+						}
+					}
+					sit_say("modem: RAW other channel %#x frame %u ch_seq %u payload %u phase %s head %s "
+					    "body %u printable %u zeros %u longest-printable %u distinct %u "
+					    "(channel count %u, unanswered)\n", ch, raw_frames, ch_seq, plen,
+					    sit_phase_names[sit_phase], take != 0 ? head : "-",
+					    take > 8 ? take - 8 : 0, printable, zeros, longest, distinct,
+					    raw_other_ch_frames[ch]);
+				} else {
+					sit_say("modem: RAW other channel %#x frame %u ch_seq %u payload %u phase %s head %s "
+					    "(channel count %u, unanswered)\n", ch, raw_frames, ch_seq, plen,
+					    sit_phase_names[sit_phase], take != 0 ? head : "-", raw_other_ch_frames[ch]);
+				}
 			}
 		}
 		if (ch >= 1 && ch <= 10 && take >= 20 && plen <= 1514) {
@@ -852,13 +881,15 @@ raw_pump_rx(void)
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
 			if (troika_sdm && sdm_dump && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10 &&
-			    raw_dbt_shown < 900) {
+			    raw_dbt_shown < 2000) {
 				/* A DBT trace record (group 5 = TRACE_DATA, 0x10): after the 15 byte SDM header come
 				 * trace_item_id/level and DBT entries whose dbt_addr points into the CP's MAIN image
-				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame. */
+				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame: the old 720 byte cap
+				 * kept only about half the payload bytes of the modem61-68 logs, and the old 900
+				 * frame cap cut the dump before the polls ended. */
 				raw_dbt_shown++;
 				sit_say("modem: DBT frame %u payload %u\n", raw_frames, plen);
-				hexdump_spaced("dbt", sample, take > 720 ? 720 : take);
+				hexdump_spaced("dbt", sample, take);
 			} else if (troika_sdm) {
 				/* Non-DBT SDM frames are binary trace; skip. */
 			} else if (raw_cplog_shown < 120) {
