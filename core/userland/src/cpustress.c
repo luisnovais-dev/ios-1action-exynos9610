@@ -156,6 +156,13 @@ temp_text(int mc, char *buf, size_t len)
 	return buf;
 }
 
+/*
+ * One thread for every processor the machine has, not only the ones
+ * already online: this job spawns early, and on 2026-12-31 hw.activecpu
+ * still read 5 of 8 then, so the first smoke run stressed five cores.
+ * hw.ncpu read 8 from the start. Threads for processors still coming
+ * online wait in the scheduler and join the load as they arrive.
+ */
 static int
 active_cpus(void)
 {
@@ -164,7 +171,7 @@ active_cpus(void)
 		int n = 0;
 		size_t len = sizeof(n);
 
-		if (sysctlbyname("hw.activecpu", &n, &len, NULL, 0) == 0 && n > 0) {
+		if (sysctlbyname("hw.ncpu", &n, &len, NULL, 0) == 0 && n > 0) {
 			return n > MOST_THREADS ? MOST_THREADS : n;
 		}
 	}
