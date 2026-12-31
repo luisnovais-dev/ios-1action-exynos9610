@@ -181,6 +181,16 @@ neste kernel o ligava e os drivers do fabricante ligam as alimentações antes d
 registrando o SHA-256 de cada uma ao montar. Um teste por vez, slot `b` conferido antes, log serial desde
 antes do `fastboot boot`, volta por `return` ou pelo teto de 120 s.
 
+Imagens montadas em 2026-12-31 a partir desta branch (`1d70b85`), kernel, loader e `hello` compilados na
+mesma máquina do boot de fábrica, `restart_to=fastboot usb_gadget=5` conferidos nos boot-args impressos de
+cada uma, com retorno em 120 s, copiadas para a máquina do aparelho com SHA-256 idêntico dos dois lados.
+Cada uma tem 27.963.392 bytes. Aguardam a vez na fila do aparelho; nada foi bootado na preparação.
+
+| Imagem | SHA-256 |
+|---|---|
+| `xnu-troika-perif-audio3.img` | `fab23e224b9912ab2edd69dafc09a3ab7b2cf2ea09a79b2140e64f2ea696fea9` |
+| `xnu-troika-perif-audio4.img` | `8faec96af0055f0962f40b23382f669e75589e0f076d8f8ff222531d48866c6e` |
+
 ### Áudio nível 3: estado do trilho, só leitura
 
 - Objetivo: saber se o LDO42 está ligado e em que tensão, sem escrever nada e sem soltar reset.
