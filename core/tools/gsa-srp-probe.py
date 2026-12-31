@@ -210,26 +210,38 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     except Exception:
         print("  lookup/v2/<adsid> -> HTTP %d (%d bytes) not a plist" % (st, len(raw)))
     url = urls.get("postData") or "https://gsas.apple.com/grandslam/GsService2/postdata"
-    # fairplay-64 runs2-3: every BODY spelling gives -80016 "ADSID is invalid." while a request
-    # WITHOUT the identity token answered 200/empty -- so the server reads the ADSID from the auth
-    # context, most likely the X-Apple-ADSID header (ehmo/imsg docs05 uses it on MME). Ablation:
-    # which single change flips the answer?
+    # hagezi/dns-blocklists#3255 has the REAL akd capture (gsas CNAMEs to ma-gsa-hb-prod: this is
+    # the periodic device HEARTBEAT, every ~2-3 days -- why no public client implements it). It
+    # shows the server reads the ADSID from two base64 headers, not the body (-80016 when absent):
+    #   X-Apple-I-UrlSwitch-Info: base64(adsid:...)   X-Apple-HB-Token: base64(adsid:hb_token)
+    # with hb_token = spd t[com.apple.gs.idms.hb].token, plus the plain anisette headers and NO
+    # identity token. Body carries device data (sn; imei/iccid/phone on a modem device).
     empty = {"Header": {"Version": "1.0.1"}, "Request": {}}
     no_token = {k: v for k, v in h.items() if k.lower() != "x-apple-identity-token"}
-    xcode = dict(h)
-    xcode.update({"User-Agent": "Xcode", "X-Apple-App-Info": "com.apple.gs.xcode.auth",
-                  "X-Xcode-Version": "27.0 (27A5218g)", "Accept-Language": "en-us"})
+    hb_tok = ((session.get("t") or {}).get("com.apple.gs.idms.hb") or {}).get("token")
+    hb_hdr = b64((adsid + ":" + hb_tok).encode()) if isinstance(hb_tok, str) else None
+    urlswitch_idms = b64((adsid + ":" + idms).encode())
+    urlswitch_hb = hb_hdr
+    urlswitch_plain = b64(adsid.encode())
+    claimed_body = {"Header": {}, "Request": {"cpd": {"bootstrap": True, "icscrec": True,
+                    "pbe": False, "prkgen": True, "svct": "iCloud"},
+                    "sn": h.get("X-Apple-I-SRL-NO", "")}}
     experiments = [
-        ("token+ADSID-hdr", h, {"X-Apple-ADSID": adsid}, empty),
-        ("token+ADSID-hdr+body", h, {"X-Apple-ADSID": adsid},
-         {"Header": {"Version": "1.0.1"}, "Request": {"adsid": adsid}}),
-        ("ADSID-hdr only (no token)", no_token, {"X-Apple-ADSID": adsid}, empty),
+        ("hb+urlswitch(idms)", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms}, empty),
+        ("urlswitch(idms) only", no_token, {"X-Apple-I-UrlSwitch-Info": urlswitch_idms}, empty),
+        ("hb only", no_token,
+         {"X-Apple-HB-Token": hb_hdr} if hb_hdr else {}, empty),
+        ("urlswitch=hb both", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_hb}
+         if hb_hdr else {}, empty),
+        ("urlswitch=adsid plain", no_token, {"X-Apple-I-UrlSwitch-Info": urlswitch_plain}, empty),
+        ("hb+urlswitch+claimed body", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms}, claimed_body),
         ("token control", h, {}, empty),
-        ("token+ADSID+Xcode-hdrs", xcode, {"X-Apple-ADSID": adsid}, empty),
-        # the wiki (GrandSlam page, mitmproxy-observed) spells it X-Apple-I-Identity-Token
-        ("I-Identity-Token spelling", no_token,
-         {"X-Apple-I-Identity-Token": h["X-Apple-Identity-Token"]}, empty),
     ]
+    if hb_hdr is None:
+        print("  WARNING: spd has no com.apple.gs.idms.hb token; hb experiments degraded")
     for name, base_h, extra, payload in experiments:
         hh = dict(base_h)
         hh.update(extra)

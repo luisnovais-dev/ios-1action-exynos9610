@@ -2024,3 +2024,25 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Referencias novas para o repo**: gist JJTech0130 (bag + anisette AOSKit/remote sidestore),
   mwpcheung/gsalogin (Go), ionescu007/Blackwood-4NT (C++ Windows, README com a spec do fluxo),
   rec0de.net/bytewitch (decodificador dos X-Apple-GS-Token).
+### fairplay-67 (2026-12-31, off-line): a captura real do postdata (hagezi#3255) — e um heartbeat
+
+- **Fonte com captura real do akd**: hagezi/dns-blocklists issue #3255 (dados do paper de Douglas
+  Leith, scss.tcd.ie/doug.leith/apple_google.pdf, p7) — POST gsas.apple.com/grandslam/GsService2/
+  postdata de um iPhone, headers: User-Agent akd/1.0 CFNetwork/1128.0.1 Darwin/19.6.0,
+  **X-Apple-I-UrlSwitch-Info** e **X-Apple-HB-Token** (ambos base64 com o adsid no inicio,
+  formato 001029-05-...), X-Mme-Device-Id, X-Apple-I-MD-RINFO=17106176, X-Apple-I-SRL-NO,
+  X-Apple-I-MD-M, X-Apple-I-MD — **sem** X-Apple-Identity-Token. Corpo plist com sn, iccid, imei,
+  number, pn, ptkn (identificadores do aparelho).
+- **O que o postdata E**: o dominio gsas.apple.com da CNAME para **ma-gsa-hb-prod.apple.com**
+  (hb = heartbeat) e o chamado acontece **a cada2-3 dias** quando o aparelho esta ocioso — um
+  check-in periodico que vincula identificadores do aparelho a conta. Por isso nenhum cliente
+  publico o implementa (login nao depende dele) e por isso a wiki/imsg/gsalogin/Blackwood nao o
+  citam. O akd chama no login provavelmente como check-in imediato apos a autenticacao.
+- **-80016 explicado**: o servidor le o adsid dos headers base64 (UrlSwitch-Info/HB-Token), nao do
+  corpo; com apenas X-Apple-Identity-Token a leitura falha e ele responde ADSID is invalid.
+  hb_token = spd[t[com.apple.gs.idms.hb].token]; o par e base64(adsid:token).
+- **Probe atualizado (run6)**: matriz com hb+urlswitch(idms), urlswitch so, hb so, ambos com hb,
+  urlswitch=adsid puro, corpo claimed (Header vazio + Request{cpd, sn}) e controle — todos SEM o
+  identity token (como a captura real). O resto do fluxo (init/complete) permanece.
+- **Para o aparelho**: a fairplay-64 (req-h + resp via delegate) mostrara os headers exatos que o
+  akd manda no postdata e a resposta — confirmando ou corrigindo esta leitura no contexto do login.
