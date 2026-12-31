@@ -751,6 +751,7 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 @property(nonatomic,copy) NSString *name;
 @property(nonatomic) MTLFunctionType functionType;
 @property(nonatomic) std::string constantsText;   // name:type:hex of each constant value it was specialized with (the journal's)
+- (BOOL)nb_moduleOffset:(NSUInteger *)offset length:(NSUInteger *)length;
 @end
 static NSString *nbCallerName(void *address) {
  Dl_info info={};
@@ -822,24 +823,39 @@ static void nbCensusDropped(NSString *what,NSString *fields) {
 // Apple's compiler -- never a faked stitched library. NSData, as bitcodeData answers; whether the
 // caller accepts that type is what the next session proves, and the caller is logged either way. A
 // function carrying no bytes is refused by name (nil, logged), not by exception.
-- (NSData *)libraryData {
- NSData *data=_libraryDataBytes;
- NSString *key=[NSString stringWithFormat:@"libraryData %@ %@ %lu",_name?:@"?",_libraryDataKind?:@"none",(unsigned long)data.length];
- if(nbCensusOnce(key)) {
-  if(data.length)nbCensusLog([NSString stringWithFormat:@"native-metal: libraryData answered: %@ %@ %lu bytes caller %@",
-      _name?:@"?",_libraryDataKind?:@"?",(unsigned long)data.length,nbCallerName(__builtin_return_address(0))]);
-  else nbCensusLog([NSString stringWithFormat:@"native-metal: libraryData refused: %@ carries no library bytes caller %@",
-      _name?:@"?",nbCallerName(__builtin_return_address(0))]);
- }
- return data.length?data:nil;
+- (void *)libraryData {
+ // The real contract is MTLLibraryData*, an internal C++ object with a vtable, not an
+ // NSData: answering the metallib bytes as NSData segfaulted the caller inside Metal on
+ // glmetal14 and glmetal15, at the same pc for both bitCodeFileSize answers, because the
+ // isa word was read as a vtable pointer. Until a compatible object can be built from a
+ // proven layout, refuse with NULL and name it, so the caller takes its error path
+ // instead of dereferencing the wrong type. The AIR slice itself is answered honestly
+ // by bitcodeData below.
+ if(nbCensusOnce([NSString stringWithFormat:@"libraryData refused %@ %@",_name?:@"?",_libraryDataKind?:@"none"]))
+  nbCensusLog([NSString stringWithFormat:
+      @"native-metal: libraryData refused: %@ carries %@ %lu bytes, MTLLibraryData object not emulated, caller %@",
+      _name?:@"?",_libraryDataKind?:@"none",(unsigned long)_libraryDataBytes.length,
+      nbCallerName(__builtin_return_address(0))]);
+ return NULL;
 }
 // Only a function wrapped from Apple's compiler carries its own AIR module. A metallib function
 // carries the whole library, which is not its bitcode, so that case is refused by name instead of
 // faked; the bridge does not expose one function's module out of a metallib yet.
 - (NSData *)bitcodeData {
  if([_libraryDataKind isEqualToString:@"air-bitcode"] && _libraryDataBytes.length)return _libraryDataBytes;
- NSString *key=[NSString stringWithFormat:@"bitcodeData %@ %@",_name?:@"?",_libraryDataKind?:@"none"];
- if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:@"native-metal: bitcodeData refused: %@ carries %@, not its own AIR module, caller %@",
+ NSUInteger offset=0,length=0;
+ if([self nb_moduleOffset:&offset length:&length] && length &&
+    offset+length<=_libraryDataBytes.length) {
+  if(nbCensusOnce([NSString stringWithFormat:@"bitcodeData %@ %lu %lu",_name?:@"?",
+      (unsigned long)offset,(unsigned long)length]))
+   nbCensusLog([NSString stringWithFormat:
+       @"native-metal: bitcodeData answered: %@ %lu bytes at offset %lu caller %@",
+       _name?:@"?",(unsigned long)length,(unsigned long)offset,
+       nbCallerName(__builtin_return_address(0))]);
+  return [_libraryDataBytes subdataWithRange:NSMakeRange(offset,length)];
+ }
+ if(nbCensusOnce([NSString stringWithFormat:@"bitcodeData refused %@ %@",_name?:@"?",_libraryDataKind?:@"none"]))
+  nbCensusLog([NSString stringWithFormat:@"native-metal: bitcodeData refused: %@ carries %@, no module slice, caller %@",
      _name?:@"?",_libraryDataKind?:@"none",nbCallerName(__builtin_return_address(0))]);
  return nil;
 }

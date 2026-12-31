@@ -71,6 +71,9 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- libraryData refuses with NULL naming the unemulated MTLLibraryData object
+  (an NSData segfaulted the caller on glmetal14/15) and bitcodeData answers
+  the module slice of a metallib;
 - bitCodeFileSize answers the embedded module's length at bitCodeOffset
   (the whole library segfaulted the caller on glmetal14), the
   device memory answers are honest (half the physical memory recommended,
@@ -306,7 +309,8 @@ def main():
         print(f"ok {rel}: MPSMatrix library bridge present")
         for needle in ["bitCodeFileSize answered:", "physicalMemory/2",
                        "gLargeLiveBytes.load()", "writeMask%lu blend%d raster%d",
-                       "depthStencil state made"]:
+                       "depthStencil state made", "MTLLibraryData object not emulated",
+                       "bitcodeData answered:"]:
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: bitCodeFileSize, honest memory answers and descriptor census present")

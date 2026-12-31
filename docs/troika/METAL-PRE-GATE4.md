@@ -1709,3 +1709,17 @@ recusar o `libraryData` por nome para o chamador cair no caminho de erro em vez 
 dereferenciar tipo errado, registrando que stitching de verdade então depende de emular o
 objeto interno ou de o caminho nativo do Gate 4 compor o grafo sem passar por esse objeto.
 Não sabido até a próxima sessão: o layout interno e qual das duas saídas o chamador aceita.
+
+## Iteração pós-pesquisa: `libraryData` recusado por nome, `bitcodeData` com a fatia
+
+Só compila até a próxima sessão, que depende da rota SSH voltar. A pesquisa confirmou nos
+cabeçalhos de runtime do iOS 16 que `libraryData` é `MTLLibraryData *`, objeto C++ interno
+com vtable, que `bitCodeOffset` e `bitCodeFileSize` são inteiros de 64 bits com o tamanho
+sendo o do módulo AIR embutido, e que `bitcodeData` é o seletor SPI que devolve `NSData *`
+com a fatia já extraída. O frontend passou a recusar o `libraryData` com `NULL` nomeado no
+censo, em vez de entregar um `NSData` que o chamador dereferencia como vtable, e o
+`bitcodeData` passou a responder a fatia real do módulo dentro do contêiner, derivada do
+offset e comprimento já lidos, com censo. Fica aberto se o offset respondido é absoluto no
+arquivo ou relativo à seção de bitcode do contêiner, segundo defeito possível mascarado pelo
+primeiro, e se o chamador aceita a recusa e cai em erro tratável ou dereferencia o `NULL`.
+Conformidade verde nas duas cópias.
