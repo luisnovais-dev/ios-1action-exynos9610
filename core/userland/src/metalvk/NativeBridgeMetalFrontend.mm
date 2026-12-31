@@ -318,11 +318,23 @@ static void journal(const std::string &line) {
  if(FILE *f=fopen(gJournalPath.c_str(),"a")){fwrite(line.data(),1,line.size(),f);fputc('\n',f);fclose(f);}
 }
 
+static NSString *nbCallerName(void *address);
+static void nbCensusLog(NSString *line);
+static bool nbCensusOnce(NSString *key);
 @interface NBObject : NSObject
 @property(atomic,copy) NSString *label;
+@property(nonatomic) uint64_t resourceIDValue;   // gpuResourceID, assigned once below
 @end
 @implementation NBObject
 - (id<MTLDevice>)device {return gDeviceObject;}
+// A stable identity for this object, assigned from one counter and never reused in the
+// process: frameworks key caches by gpuResourceID, and zero or a changing value would alias
+// distinct resources. It names the object only; it claims no GPU capability.
+- (uint64_t)gpuResourceID {
+ static std::atomic<uint64_t> next{1};
+ if(!_resourceIDValue)_resourceIDValue=next.fetch_add(1);
+ return _resourceIDValue;
+}
 - (void)doesNotRecognizeSelector:(SEL)selector {
  if(gMissing)gMissing(class_getName(object_getClass(self)),sel_getName(selector));
  noteProblem([NSString stringWithFormat:@"missing %s %s",class_getName(object_getClass(self)),sel_getName(selector)]);
@@ -341,10 +353,25 @@ static NSMutableSet *gInFlight;
 static void waitForResource(id resource);
 // Resource SPI the runtime has no state for: no protected content (Metal's default options), and no owner transfer
 // (memory attribution is the kernel driver's, by the importing task), refused as not supported.
+// makeAliasable is the selector MPS sent a temporary texture on glmetal10 (mps.blur and
+// mps.probe died on it as an unrecognized selector). The semantics the backend sustains: the
+// allocation stays the dedicated one the runtime made, and marking it aliasable permits the
+// caller (MPS's temporary-image cache) to reuse this resource's memory for another temporary
+// once it is done with it, which is safe at the object level because reuse goes through the
+// same allocation and the caller's own lifetime tracking. No heap placement aliasing is
+// claimed: isAliasable answers the flag makeAliasable set, and nothing else changes.
 #define NB_RESOURCE_SPI \
 - (uint64_t)protectionOptions {return 0;} \
 - (id<MTLHeap>)heap {return _parentHeap;} \
-- (BOOL)isAliasable {return NO;} \
+- (BOOL)isAliasable {return _aliasableFlag;} \
+- (void)makeAliasable { \
+ _aliasableFlag=YES; \
+ if(nbCensusOnce([NSString stringWithFormat:@"makeAliasable %s",class_getName(object_getClass(self))])) \
+  nbCensusLog([NSString stringWithFormat:@"native-metal: makeAliasable answered: %s marked aliasable, allocation unchanged, caller %@", \
+      class_getName(object_getClass(self)),nbCallerName(__builtin_return_address(0))]); \
+} \
+- (id)rootResource {return self;} \
+- (BOOL)isShareable {return NO;} \
 - (int)setOwnerWithIdentity:(unsigned)identity {(void)identity;return 46; /* KERN_NOT_SUPPORTED */} \
 - (void)waitUntilComplete {waitForResource(self);}
 @interface NBBuffer : NBObject <MTLBuffer>
@@ -353,6 +380,7 @@ static void waitForResource(id resource);
 @property(nonatomic) void *wrapped;
 @property(nonatomic,strong) id<MTLHeap> parentHeap;   // the heap that made the buffer, nil otherwise
 @property(nonatomic) NSUInteger heapOffset;
+@property(nonatomic) BOOL aliasableFlag;
 @end
 @interface NBTexture : NBObject <MTLTexture>
 @property(nonatomic) NmbTexture *handle;
@@ -364,6 +392,7 @@ static void waitForResource(id resource);
 @property(nonatomic) NSUInteger parentLevel,parentSlice;
 @property(nonatomic,strong) id<MTLHeap> parentHeap;
 @property(nonatomic) NSUInteger heapOffset;
+@property(nonatomic) BOOL aliasableFlag;
 @end
 // A no-copy import keeps its pages until the runtime frees it, which can be after the buffer object goes (a command buffer still using
 // it). The owner's release (Metal's deallocator, an IOSurface's mapping) waits for that, as Metal's does: run earlier, the owner could
@@ -393,6 +422,9 @@ static void releaseSurface(void *context,void *,uint64_t) {gSurfaceImportsReleas
 }
 - (NSUInteger)allocatedSize {return nmb_buffer_length(_handle);}
 - (IOSurfaceRef)iosurface {return nullptr;}   // a buffer is never the backing of a surface here (surfaces back textures)
+// Debug markers name ranges for tools; they change nothing the GPU computes here.
+- (void)addDebugMarker:(NSString *)marker range:(NSRange)range {(void)marker;(void)range;}
+- (void)removeAllDebugMarkers {}
 NB_RESOURCE_SPI
 @end
 // Reuse only an import still held by a texture/view or pending command. Weak
@@ -456,6 +488,35 @@ static bool textureDescriptor(MTLTextureDescriptor *d,NmbTextureDescriptor *out)
 - (NSUInteger)parentRelativeLevel {return _parentLevel;}
 - (NSUInteger)parentRelativeSlice {return _parentSlice;}
 - (NSUInteger)rotation {return 0;}
+// The rest of the MTLTexture surface the metal.api census named missing on glmetal10, answered
+// from the descriptor or refused by name, so MPS's next ask after makeAliasable cannot die on
+// an unrecognised selector: hazard tracking from the resource options, no sparse or shareable
+// texture is offered, no tail, lossless compression naming, and no shared handle across
+// processes. allocatedSize is not reported by the bridge, so it answers zero named once
+// instead of an invented tiling size.
+- (MTLHazardTrackingMode)hazardTrackingMode {return (MTLHazardTrackingMode)((_descriptor.options&MTLResourceHazardTrackingModeMask)>>MTLResourceHazardTrackingModeShift);}
+- (BOOL)isSparse {return NO;}
+- (NSUInteger)firstMipmapInTail {return 0;}
+- (NSUInteger)tailSizeInBytes {return 0;}
+- (MTLTextureCompressionType)compressionType {return MTLTextureCompressionTypeLossless;}
+- (BOOL)allowGPUOptimizedContents {return NO;}
+- (void)setAllowGPUOptimizedContents:(BOOL)allow {
+ if(nbCensusOnce(@"allowGPUOptimizedContents"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: setAllowGPUOptimizedContents:%d answered: contents stay as made, caller %@",
+     (int)allow,nbCallerName(__builtin_return_address(0))]);
+}
+- (NSUInteger)allocatedSize {
+ if(nbCensusOnce(@"texture allocatedSize"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: texture allocatedSize answered 0: the bridge does not report it, caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return 0;
+}
+- (id)newSharedTextureHandle {
+ if(nbCensusOnce(@"shared texture handle"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: newSharedTextureHandle refused: no cross-process texture handle on this GPU caller %@",
+     nbCallerName(__builtin_return_address(0))]);
+ return nil;
+}
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state {
  const uint64_t answer=nmb_texture_set_purgeable_state(_handle,state);
  if(!answer)NBLOG(@"native-metal: texture setPurgeableState refused: %@",lastError());

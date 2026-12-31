@@ -50,6 +50,13 @@ load-bearing, in both copies of the frontend:
   argument encoder refused by name, library installName nil named) cannot
   die on an unrecognised selector on the stitching path; the synthetic
   containers of metallib-function-test.cpp are compiled and run here;
+- NBTexture and NBBuffer answer makeAliasable (the selector MPS died on in
+  mps.blur/mps.probe on glmetal10) by marking the resource aliasable with
+  its allocation unchanged, isAliasable answering that flag, and the
+  neighbouring texture/buffer surface the metal.api census named missing
+  (hazardTrackingMode, isSparse, tail, compressionType, allocatedSize
+  zero named, shared handle refused by name, debug markers, a stable
+  gpuResourceID) cannot die on an unrecognised selector;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=;
 - the clean_checklogs boot job removes only the two System Check tab logs
@@ -185,6 +192,17 @@ def main():
         if "gAnswers" in text:
             return fail(f"{rel}: silent gAnswers table is back")
         print(f"ok {rel}: device-query census, pipeline census and dropped-field census present")
+        for needle in ["makeAliasable answered:", "aliasableFlag",
+                       "- (BOOL)isAliasable {return _aliasableFlag;}",
+                       "gpuResourceID", "rootResource", "isShareable",
+                       "hazardTrackingMode", "isSparse", "firstMipmapInTail",
+                       "tailSizeInBytes", "compressionType",
+                       "allowGPUOptimizedContents", "texture allocatedSize answered 0",
+                       "newSharedTextureHandle refused:", "addDebugMarker:",
+                       "removeAllDebugMarkers"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: makeAliasable and neighbouring resource surface present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

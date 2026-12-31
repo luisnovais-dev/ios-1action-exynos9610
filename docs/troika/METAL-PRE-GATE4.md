@@ -895,3 +895,55 @@ ou do SpriteKit e não prova pixels. O `core/tools/metal/frontend-conformance-ch
 estendido para exigir, nas duas cópias, o `bitCodeOffset` derivado com as linhas de resposta e
 de recusa, o `bitCodeLength`, o nome dentro dos bytes nos sítios de criação e a superfície
 vizinha, e para compilar e rodar os contêineres sintéticos; ele aprovou neste computador.
+
+### Fatia 2 da rodada: `makeAliasable`, superfície de recurso e os SIGABRT do MPS
+
+O `makeAliasable` passa a ser respondido nas duas cópias do frontend, em textura e em buffer,
+com a semântica que o backend sustenta e sem inventar capacidade. A alocação continua sendo a
+dedicada que o runtime fez; marcar o recurso como aliasable permite ao chamador, o cache de
+temporários do MPS, reutilizar a memória desse recurso para outro temporário quando terminar
+com ele, o que é seguro no nível do objeto porque a reutilização passa pela mesma alocação e
+pelo rastreamento de vida do próprio chamador. Nenhum aliasing de placement em heap é
+afirmado: o `isAliasable` responde a marca que o `makeAliasable` pôs, que nasce desligada, e
+nada mais muda. Cada classe gera uma linha de censo na primeira marca, com o chamador, para a
+sessão provar que o MPS passou desse ponto. A superfície vizinha que o censo `metal.api` da
+sessão nomeou faltante em textura e buffer fica respondida ou recusada pelo nome, para a
+pergunta seguinte do MPS não morrer em seletor não reconhecido: `hazardTrackingMode` das
+opções do recurso, `isSparse` e `isShareable` não oferecidos, `firstMipmapInTail` e
+`tailSizeInBytes` zero porque não há cauda esparsa, `compressionType` lossless,
+`allowGPUOptimizedContents` respondido sem mudar o conteúdo, `allocatedSize` de textura zero
+nomeado uma vez porque a bridge não o reporta e um tamanho de tiling inventado seria pior,
+`newSharedTextureHandle` recusado pelo nome com `nil` porque não há handle de textura entre
+processos neste caminho, `rootResource` o próprio recurso, marcadores de debug de buffer como
+operações vazias nomeadas no código, e `gpuResourceID` estável por objeto, atribuído de um
+contador único e nunca reutilizado no processo, porque frameworks indexam caches por ele e
+zero ou valor mutável aliasaria recursos distintos; ele nomeia o objeto e não afirma
+capacidade de GPU.
+
+Os SIGABRT de `metal.mps` e `mps.scale` foram investigados a partir do log filtrado commitado
+da sessão, e a evidência separa os dois. No `mps.scale`, o pipeline `bilinear_scale_r_fp32` foi
+feito, o pipeline `lanczosVerticalFullUpScale` foi recusado pelo nome com
+`Unsupported TexelOffset`, recurso que o metal2vulkan sobre o PanVk não oferece, e o aplicativo
+caiu em SIGABRT logo depois, sem linha de exceção: a leitura sustentada é o MPS abortando sobre
+o pipeline `nil` recusado, em vez de degradar para outro kernel. Nenhuma correção de frontend
+cria o `TexelOffset`; ele entra classificado como recurso conhecido do frontend atual que o
+caminho nativo reimplementa no lowering, e a fila da próxima sessão isola o `mps.scale` depois
+de `mps.blur` e `mps.probe` para o abort não esconder o avanço dos outros. No `metal.mps`, a
+última linha antes da queda é a pergunta `supportsTextureWriteRoundingMode:(2) = 1` com
+chamador no MPSCore, numa thread diferente da que fez a escada de famílias 1008, 1006 e 1005
+respondendo zero e as primeiras perguntas nomeadas, e nenhum pedido de pipeline do MPS aparece
+entre as perguntas e a queda: o abort é anterior a qualquer pipeline, dentro da seleção do
+MPS, e nenhuma resposta nossa entre a escada e a queda é um zero novo que a evidência condene,
+porque `supportsSIMDReduction` e `supportsSIMDShuffleAndFill` respondendo zero são respostas
+do runtime e afirmá-las sem prova seria inventar capacidade. O que esta fatia corrige é o que
+a evidência sustenta, o `makeAliasable` que derrubou `mps.blur` e `mps.probe` por exceção
+nomeada, e o que ela não faz é declarar os SIGABRT resolvidos: eles continuam por provar na
+sessão, isolados pela progressão de marcadores, com a última pergunta e o último pipeline
+nomeados imediatamente antes de cada queda. O teste de conformidade foi estendido para exigir
+o `makeAliasable` e a superfície vizinha nas duas cópias e aprovou neste computador. A
+compilação da Fatia 1 no desktop, pelo SSH já autorizado, com o theos, SDK iPhoneOS 16.5 e
+alvo `arm64-apple-ios16.0`, aprovou nas duas cópias com 329 avisos cada, quatro a menos que os
+333 da `glmetal10` porque métodos de protocolo antes ausentes passaram a existir, com
+SHA-256 `9378c384a946c36c1540d3ed7264129f58bc5992778e7be097155526810148c9` e
+`d61710df4f61a44c16e61e84eec9a50614a00d1d20b91d80568efd9b3ddadb88` e tamanhos 917.376 e 913.056
+bytes para as cópias `metal-wip` e `core`; isto prova que compila, não prova nada no aparelho.
