@@ -115,13 +115,22 @@ da tensão, do sinal da corrente e da temperatura da célula, porque é esse err
 medida em 30 minutos é número ou só comparação relativa. Nada disto foi visto no aparelho ainda: é a fila da
 sessão curta, um passo por vez, parando na primeira falha, com a trava do aparelho, hash das imagens e log desde
 o boot registrados, e retorno ao fastboot com o slot conferido antes de liberar a trava. Nenhuma partição é
-escrita e nenhum registrador de carregador é escrito; o aparelho não fica carregando sem alguém por perto.
+escrita e nenhum registrador de carregador é escrito; a sessão é curta, monitorada e com retorno automático, e o
+aparelho não fica carregando além dela.
+
+Na fila orquestrada liberada pelo mantenedor em 2026-12-31 às 16:12, sem testes que dependam dele, a ordem é
+Metal, modem, áudio/vibração/lanterna, sono/fluidez, bateria/medidor e estresse: esta frente é a quinta, depois
+de sono/fluidez e antes de estresse, e só pega a trava na vez, com evidência de que as anteriores passaram.
+Trava livre sozinha não é a vez. A variante orquestrada abaixo não puxa nem recoloca o cabo, não confere ícone a
+olho e não usa toque para julgar temperatura; o trecho com cabo fica como pendência separada para uma sessão com
+o mantenedor, registrada depois do passo 6, sem bloquear o erro do nível.
 
 A sequência cerca a leitura do iOS entre duas leituras do TWRP, para a deriva do nível e da temperatura no
 intervalo aparecer nas próprias leituras, e não virar diferença atribuída ao medidor. O cabo é o mesmo, na mesma
 porta de computador, do começo ao fim, porque o `fastboot boot` precisa dele e porque com o cabo dentro a corrente
-da bateria não é o consumo do aparelho: o sinal da corrente só se decide no trecho sem cabo, e a magnitude da
-corrente não se compara entre boots, que têm cargas diferentes.
+da bateria não é o consumo do aparelho: nesta variante o sinal da corrente só se compara com cabo, contra o
+`current_now` e o `status` do TWRP, e a magnitude da corrente não se compara entre boots, que têm cargas
+diferentes. O sinal de descarga sem cabo só se decide no trecho com o mantenedor.
 
 1. **Pré-voo, fora do aparelho.** Objetivo: nada entrar na sessão sem conferência. A imagem do TWRP já usada é
    `twrp-3.7.0_9-0-troika.img`, com 45.541.376 bytes e SHA-256
@@ -130,41 +139,70 @@ corrente não se compara entre boots, que têm cargas diferentes.
    hash divergente para a sessão em vez de baixar outra imagem. Evidência esperada: tamanho e SHA-256 da imagem
    do TWRP e da imagem do iOS iguais nos dois lados da cópia; na imagem do iOS,
    `s2mu106=1 s2mu106_adc=1 s2mu106_temp=1 s2mu106_capcc=1 restart_to=fastboot` conferidos na linha de comando dentro dela, com
-   retorno automático em 600 s; aparelho em fastboot, slot `b`, bateria entre 30 % e 80 % e fria ao toque.
-   Para se algum argumento faltar, se o hash divergir, se o slot não for `b` ou se a bateria estiver fora da
-   faixa, porque cheia ela não carrega e vazia o nível anda rápido demais para comparar.
+   retorno automático em 600 s; aparelho em fastboot e slot `b`. A faixa da bateria e a temperatura não se julgam
+   no pré-voo: são conferidas na primeira leitura do TWRP, no passo 2. Para se algum argumento faltar, se o hash
+   divergir ou se o slot não for `b`.
 2. **TWRP pela RAM, primeira leitura.** `fastboot boot` na imagem do TWRP, nunca `flash`, e nunca o Android.
    Objetivo: o que o kernel do TWRP enxerga da mesma bateria. Evidência esperada: uma captura com a hora e todos
    os arquivos legíveis de `/sys/class/power_supply/`, um por linha no formato `battery/capacity=57`, incluindo
    `capacity`, `voltage_now`, `current_now`, `temp`, `status` e o que mais existir, como `charge_counter`,
    `charge_full`, `charge_full_design` e `cycle_count`, mais o `online` das fontes USB/AC; a captura se repete
-   60 s depois, para a estabilidade aparecer. Para se o Android iniciar, se nenhum arquivo da bateria existir ou
-   se a temperatura passar de 45 °C.
+   60 s depois, para a estabilidade aparecer. É nesta leitura que se conferem a faixa e a temperatura: bateria
+   entre 30 % e 80 % e `temp` até 45 °C. Para e libera a vez, devolvendo o aparelho ao fastboot no slot `b`, se o
+   Android iniciar, se nenhum arquivo da bateria existir, se a bateria estiver fora da faixa ou se a temperatura
+   passar de 45 °C, porque cheia ela não carrega, vazia o nível anda rápido demais para comparar e quente a
+   comparação nasce torta; não se força uma comparação ruim só porque a vez chegou.
 3. **Retorno ao fastboot.** Reiniciar do TWRP para o bootloader. Evidência esperada: fastboot respondendo e
    `current-slot` em `b`, com a hora anotada. Para se o slot tiver mudado: registrar e devolver a `b` antes de
    qualquer outro boot.
-4. **iOS pela RAM.** `fastboot boot` na imagem do pré-voo, com o log capturado desde o boot. Objetivo: as linhas
-   `s2mu106: now:` com nível, tensão e corrente, a do termistor com o código cru e a temperatura da célula, a do
-   chip, a do cabo e o despejo somente leitura dos registradores dos dois carregadores. Evidência esperada: pelo
-   menos duas leituras com o cabo dentro e o ícone de carregando conferido na tela; depois puxar o cabo, esperar
-   `cable: out` e uma leitura sem cabo com corrente negativa, com o ícone sem o raio conferido a olho, porque a
-   porta USB some junto com o cabo; recolocar o cabo, esperar `cable: in`, o despejo dos carregadores de novo e o
-   ícone de volta. Para se o boot parar depois de `s2mu106: cable: map I2C_1`, se o termistor vier no trilho ou
-   não for lido, se o aparelho reiniciar sozinho ao recolocar o cabo, como aconteceu uma vez em 28/12, ou se
-   passarem 10 minutos: encerrar pelo retorno ao fastboot e registrar a última linha.
-5. **TWRP pela RAM, segunda leitura.** O mesmo do passo 2, para fechar o cerco. Evidência esperada: a segunda
-   captura com hora, e o retorno ao fastboot com o slot `b` conferido antes de liberar a trava. Para nas mesmas
-   condições do passo 2.
+4. **iOS pela RAM, sem puxar o cabo.** `fastboot boot` na imagem do pré-voo, com o log capturado desde o boot.
+   Objetivo: as linhas `s2mu106: now:` com nível, tensão e corrente, a do termistor com o código cru e a
+   temperatura da célula, a do chip, a do CAPCC, a do cabo e o despejo somente leitura dos registradores dos dois
+   carregadores. Evidência esperada: pelo menos duas leituras com o cabo dentro, espaçadas o bastante para a
+   estabilidade aparecer, e, se a receita da imagem permitir, captura de tela pela USB com o cabo dentro mostrando
+   o nível e o ícone, sem depender de olho no aparelho. O cabo não sai em nenhum momento desta variante. Para se o
+   boot parar depois de `s2mu106: cable: map I2C_1`, se o termistor vier no trilho ou não for lido, se o aparelho
+   reiniciar sozinho ou se passarem 10 minutos: encerrar pelo retorno ao fastboot, conferir o slot `b` e registrar
+   a última linha.
+5. **Retorno ao fastboot e TWRP pela RAM, segunda leitura.** Encerrar o iOS pelo retorno ao fastboot, conferir
+   `current-slot` em `b` com a hora anotada e só então repetir o passo 2, para fechar o cerco. Evidência esperada:
+   a segunda captura com hora, e o retorno final ao fastboot com o slot `b` conferido antes de liberar a trava.
+   Para nas mesmas condições do passo 2, sem a exigência de faixa, que aqui só se registra.
 6. **Comparação no computador.** `python3 core/tools/s2mu106-twrp-check.py captura-twrp.txt log-ios.txt --dt N`,
    com `N` em segundos entre a leitura do TWRP e a do iOS, e o mesmo contra a segunda captura. O que se registra
-   é a tabela nível, tensão, corrente e sinal, temperatura da célula e estado nos dois lados, com a diferença de
-   cada um e o que o tempo e o cabo explicam dela: o nível pode andar no intervalo pela corrente média e pela
-   capacidade que o TWRP informar, a tensão anda com a carga de cada boot, e a corrente só decide o sinal sem
-   cabo. Passa para as sessões de sono se o nível do iOS ficar dentro do cerco das duas leituras do TWRP, a
-   menos da deriva que elas mesmas mostrarem, se a tensão ficar a 150 mV e se o sinal sem cabo for negativo; a
-   temperatura da célula do termistor se compara com o `temp` do TWRP, e a do chip não entra nessa comparação,
-   porque não é a mesma coisa. Se o nível ficar fora do cerco, o erro é esse desvio, e é ele que vai acompanhar
-   qualquer economia de sono medida pelo nível.
+   é a tabela nível, tensão, corrente e sinal, temperatura da célula, CAPCC e estado nos dois lados, com a
+   diferença de cada um e o que o tempo e o cabo explicam dela: o nível pode andar no intervalo pela corrente
+   média e pela capacidade que o TWRP informar, a tensão anda com a carga de cada boot, e a corrente com cabo se
+   compara em sinal e estado, não em magnitude. A convenção de sinal de cada lado vai escrita na tabela: no driver,
+   positivo é carregando; no TWRP, o sinal do `current_now` se lê junto do `status`, sem assumir a convenção.
+   Passa para as sessões de sono, nesta variante, se o nível do iOS ficar dentro do cerco das duas leituras do
+   TWRP, a menos da deriva que elas mesmas mostrarem, e se a tensão ficar a 150 mV; a temperatura da célula do
+   termistor se compara com o `temp` do TWRP, e a do chip não entra nessa comparação, porque não é a mesma coisa.
+   Se o nível ficar fora do cerco, o erro é esse desvio, e é ele que vai acompanhar qualquer economia de sono
+   medida pelo nível.
+
+Pendência separada, para uma sessão com o mantenedor e sem bloquear o erro do nível acima: puxar o cabo com o iOS
+rodando, esperar `cable: out` e uma leitura sem cabo com corrente negativa, conferir o ícone sem o raio a olho,
+porque a porta USB some junto com o cabo, recolocar o cabo, esperar `cable: in`, o despejo dos carregadores de
+novo e o ícone de volta, registrando se o aparelho reiniciar sozinho ao recolocar, como aconteceu uma vez em
+28/12. É esse trecho, e só ele, que decide o sinal de descarga sem cabo e o ícone com o cabo fora; na variante
+orquestrada os dois seguem não sabidos.
+
+Preparação da imagem em 2026-12-31, fora do aparelho: a imagem iOS desta branch ainda não foi gerada. As rotas
+para o desktop e dele para o MacBook responderam, não havia compilação de outra frente rodando no desktop no
+momento da conferência, e os insumos conferem: `boot_stock.img` com 67.108.864 bytes e SHA-256
+`ee60b41e4e601968d05f08599e144d2d517a5e838d63c679b8ffe8925f0e5bda`, ramdisk `glmetal-root17.apfs` com 24.186.880
+bytes e SHA-256 `be92f765472679b343d50b6adab8d33f5d1830f6eafc9c5fd9d9f2ad23890c57`, arquivo de identidade do loader
+com 8.274 bytes, o real e não o placeholder de 973 bytes, e a cópia do TWRP no MacBook reconferida somente leitura
+com o tamanho e o SHA-256 do passo 1. A receita pronta é clonar esta branch em pasta própria da frente no desktop,
+compilar kernel e loader dela e montar a imagem com esses insumos, retorno automático em 600 s, argumentos base da
+receita corrente sem `metal=2`, mais `cpus=7 bootcpu=4 troika_cpu=4 troika_pm_write=1 ufs_native_ro=0 autolock=30`
+e os obrigatórios `s2mu106=1 s2mu106_adc=1 s2mu106_temp=1 s2mu106_capcc=1 restart_to=fastboot`, este último
+explícito porque não está no defconfig da branch, conferindo os argumentos dentro da imagem e copiando ao MacBook
+em pasta própria com tamanho e SHA-256 idênticos. O bloqueio é de aprovação: o ambiente exige aprovação explícita
+do mantenedor para clonar a branch no desktop e compilar ou executar conteúdo do checkout. Sem essa aprovação nada
+foi criado, copiado ou bootado nesta preparação, e a imagem não entra na sessão sem nome, tamanho e SHA-256
+registrados aqui.
 
 O erro que sobra mesmo com a validação aprovada: o nível é o cru do medidor, sem a compensação de temperatura e
 o aprendizado de capacidade que o Android aplica, então um desvio constante contra o TWRP não invalida a
