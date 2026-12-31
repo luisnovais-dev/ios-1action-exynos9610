@@ -1751,3 +1751,23 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximo passo**: rodar o probe com a conta real e ler o retry: se vier desafio i/s/B, o resync
   nosso limpa e o aparelho so precisa do UA da fairplay-55; se repetir -22421, nem um cliente perfeito
   limpa — ai sim anisette Mac real remoto (caminho do Sideloader #133) ou bloqueio server-side.
+
+
+### fairplay-57 (2026-12-30 23:36): o resync nosso NAO limpa a exigencia (fora do aparelho, cliente perfeito)
+
+- Execucao do probe com a conta real e o fluxo completo: init -> -22421 (SIM #1) -> SRM da MESMA
+  maquina (estado hw.bin/adi.pb) -> midSyncMachine **HTTP 200 ec=0** (aceito, com desafio real) ->
+  **retry init -> -22421 de novo, com SIM #2 novo** (has i/s/B: False). Reproduz no host, com cliente
+  minimo e UA/ClientInfo/serial coerentes com a mint, exatamente o loop do aparelho (fairplay-48..55).
+- **Decodificacao dos SIMs**: versao 4; [4..8) e [12..32) aleatorios; [8..12) NAO e contador de tempo
+  (3180173003 / 3429654810 / 4260411675 — longe de epoch/30=59956160); sem sinal de deriva de relogio.
+- **Exoneracoes acumuladas**: formato do request (init identico ao isideload), serial, identidade,
+  UA-da-mint, estrutura/chave/flag do SRM (bate com o Appleseum), derivacao do otp() (os controles do
+  apple-auth#3 fazem login com a mesma biblioteca) — tudo igual às referencias que fazem login.
+- **O que resta**: a exigencia e **condicional a conta** (conta inexistente -> ec=-1 no IDMS, sem
+  demanda; esta conta -> demanda sempre; apple-auth#3 tem o mesmo padrao com controles passando e segue
+  sem resposta do mantenedor). Discriminador = **uma segunda Apple ID (controle) no mesmo probe** — se a
+  conta controle passar (i/s/B ou ec=-1), esta conta esta em algum estado do lado da Apple; se tambem
+  exigir, nosso SRM nao verifica (unico suspeito restante). Opcoes com uma unica conta: descanso sem
+  nenhuma maquina nova (cada boot reprovisiona = maquina nova; persistir o perfil vira prioritario),
+  anisette Mac real remoto (Sideloader #133), ou fechar P3 como bloqueio server-side documentado.
