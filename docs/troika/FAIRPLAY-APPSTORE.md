@@ -2154,3 +2154,20 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximos**: rodar o probe com GSA_PROBE_MME=1 (e com POSTDATA); quando o aparelho voltar,
   bootar a fairplay-68 e repetir os dois logins — o reason-code do400, o cancel/resume do
   qualify/cert e a chamada de loja da App Store devem cair na mesma rodada.
+### fairplay-73 (2026-12-31): suspeitos do falho da App Store e do qualify/cert
+
+- **embedded.auth**: `com.apple.identityservicesd.embedded.auth` falha com No such process para
+  ~28 processos no boot (padrao ANTIGO — aparece em logs desde28/12) e para o Preferences as
+  15:22:07, na janela do login. `identityservicesd` nao aparece rodando. Condicao estrutural do
+  port (o `com.apple.private.ids` do v2/login depende de IDS).
+- **fairplayd ausente no momento do login**: as15:23:18 (7 s antes do SSAuthenticate falhar) o
+  AppStore pergunta por `com.apple.fairplayd` e `fairplayd.versioned` — ambos No such process;
+  o ESTADO.md ja registra "fairplayd sem processo" e a peca STORE=1 so compila. **Suspeito**
+  para o "Unknown dialog (null)": o pipeline de authenticate da App Store inclui um passo
+  fairplayd e o XPC morre sem dialog mapeavel.
+- **akd pergunta commcenter** (xpc/coretelephony, flags=0x8) as15:23:21 — sem modem no port;
+  o postdata passou mesmo sem iccid/imei (so nao matou o check-in).
+- **DNS pontual**: nw_resolver sem resposta para gsa.apple.com:443 as15:22:37 (uma vez).
+- **fairplay-69 pronta** (36248f2b...): captura dos hosts **.ess.apple.com** (caminho do NAC/
+  Absinthe — cert-1.0 + initializeValidation do imsg cap03) junto com a captura v3 da68
+  (reason-code, dominios da loja, hook de cancel).

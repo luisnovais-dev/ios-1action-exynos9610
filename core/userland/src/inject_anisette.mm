@@ -1701,10 +1701,14 @@ auth_capture_want(id request)
 		return true;
 	}
 	/* fairplay-68: capture (never align) the App Store's own call after the IDMS check-in */
-	return [host isEqualToString:@"apple.com"] || [host isEqualToString:@"www.apple.com"] ||
-	       [host isEqualToString:@"itunes.apple.com"] || [host isEqualToString:@"buy.itunes.apple.com"] ||
-	       [host isEqualToString:@"sandbox.itunes.apple.com"] || [host isEqualToString:@"apps.apple.com"] ||
-	       [host isEqualToString:@"amp-api.apps.apple.com"] || [host hasSuffix:@".itunes.apple.com"];
+	if ([host isEqualToString:@"apple.com"] || [host isEqualToString:@"www.apple.com"] ||
+	    [host isEqualToString:@"itunes.apple.com"] || [host isEqualToString:@"buy.itunes.apple.com"] ||
+	    [host isEqualToString:@"sandbox.itunes.apple.com"] || [host isEqualToString:@"apps.apple.com"] ||
+	    [host isEqualToString:@"amp-api.apps.apple.com"] || [host hasSuffix:@".itunes.apple.com"]) {
+		return true;
+	}
+	/* fairplay-73: the NAC/Absinthe certificate path (imsg docs03) that may gate qualify/cert */
+	return [host hasSuffix:@".ess.apple.com"];
 }
 
 static void
