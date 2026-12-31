@@ -30,6 +30,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include "bridge/NativeMetalObjects.h"   // Scion: tools/metal/bridge/ (the build gives -I tools/metal)
+#include "bridge/NBStitchGraph.h"   // the stitching decision, shared by both copies and host-tested
 #include "NativeBridgeMetalFrontend.h"
 
 extern "C" void sys_dcache_flush(void *start, size_t length);
@@ -554,6 +555,8 @@ static NBTexture *textureOnSurface(NBBuffer *buffer,MTLTextureDescriptor *d,IOSu
 @property(nonatomic) NmbLibrary *handle;
 @property(nonatomic,strong) NSData *libraryDataBytes;   // the bytes this library was made from, for -[NBFunction libraryData]
 @property(nonatomic,copy) NSString *libraryDataKind;    // @"metallib", @"air" or @"air-bitcode": what those bytes are, said in the log
+@property(nonatomic,strong) NSArray<NSString *> *stitchedNames;      // a stitched library: its composed names, in descriptor order
+@property(nonatomic,strong) NSDictionary *stitchedSources;          // composed name -> the NBFunction it is made again from
 @end
 @interface NBFunction : NBObject <MTLFunction>
 @property(nonatomic) NmbFunction *handle;
@@ -650,6 +653,19 @@ static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **er
  keep.push_back(wrapped);
  return wrapped;
 }
+// A stitched library has no bridge handle of its own: the bridge makes a library from one blob
+// of bytes, so each composed function is made again from the bytes its source function carries
+// (its library's metallib, or its own AIR), in a fresh bridge library the function owns. The
+// composed function is that source function under the graph's name, which is exactly what the
+// graph asks for when NBStitchGraph.h composes it; anything else was refused by name there.
+static NmbLibrary *nbLibraryFromCarriedBytes(NBFunction *source) {
+ if(!source.libraryDataBytes.length)return nullptr;
+ const bool air=![source.libraryDataKind isEqualToString:@"metallib"];
+ return nmb_library_new(gDevice,source.libraryDataBytes.bytes,source.libraryDataBytes.length,air);
+}
+static NBFunction *nbStitchedSource(NBLibrary *library,NSString *name) {
+ return library.stitchedSources?(NBFunction *)library.stitchedSources[name?:@""]:nil;
+}
 // The target's own accessors of MTLFunctionConstantValues (as the offline frontend reads them); their ABI is checked before any call.
 @interface MTLFunctionConstantValues (NBOriginalConstantAccess)
 - (NSArray *)newIndexedConstantArray;
@@ -703,6 +719,8 @@ static std::string quartzCoreCallers();
   if(!bytes || !v.data){if(error)*error=nbError([NSString stringWithFormat:@"constant type %lu is not qualified",(unsigned long)v.dataType]);return nil;}
   constants.push_back({v.dataType,group?0:v.index,group?v.name.UTF8String:nullptr,v.data,bytes});
  }
+ NBFunction *stitched=nbStitchedSource(self,name);
+ if(self.stitchedSources && !stitched){if(error)*error=nbError([NSString stringWithFormat:@"stitched library has no function %@",name?:@"?"]);return nil;}
  std::string text;
  for(const NmbConstant &c:constants) {
   char head[32];if(!c.name)snprintf(head,sizeof head,"#%llu",(unsigned long long)c.index);
@@ -710,7 +728,8 @@ static std::string quartzCoreCallers();
   for(uint64_t i=0;i<c.length;i++){snprintf(head,sizeof head,"%02x",((const uint8_t *)c.bytes)[i]);text+=head;}
  }
  const uint64_t functionBegan=nowUs();
- NmbFunction *handle=nmb_function_new_specialized(_handle,name.UTF8String,constants.data(),(uint32_t)constants.size());gTimeFunction.add(functionBegan);
+ NmbLibrary *owned=stitched?nbLibraryFromCarriedBytes(stitched):nullptr;
+ NmbFunction *handle=(stitched && !owned)?nullptr:nmb_function_new_specialized(owned?:_handle,(stitched?stitched.name:name).UTF8String,constants.data(),(uint32_t)constants.size());gTimeFunction.add(functionBegan);
  // One S line per specialization (int-155: every QuartzCore pipeline was made on its draw, and a refused generic function would leave its
  // generic pipeline unmade without a word): the function, its constants, the time, the refusal and QuartzCore's callers.
  if(!gJournalPath.empty()) {
@@ -720,10 +739,11 @@ static std::string quartzCoreCallers();
  }
  if(!handle){
   noteProblem([NSString stringWithFormat:@"specialized function %@: %@",name,lastError()]);
+  if(owned)nmb_library_release(owned);
   if(error)*error=nbError([NSString stringWithFormat:@"specialized function: %@",lastError()]);return nil;
  }
- NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
- function.libraryDataBytes=self.libraryDataBytes;function.libraryDataKind=self.libraryDataKind;
+ NBFunction *function=[NBFunction new];function.handle=handle;function.ownedLibrary=owned;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
+ function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;
  function.constantsText=text;if(error)*error=nil;return (id<MTLFunction>)function;
 }
 - (void)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values completionHandler:(void (^)(id<MTLFunction>,NSError *))handler {
@@ -741,6 +761,7 @@ static std::string quartzCoreCallers();
  if(error)*error=nil;return function;
 }
 - (NSArray<NSString *> *)functionNames {
+ if(_stitchedNames)return _stitchedNames;
  NSMutableArray *names=[NSMutableArray array];
  for(uint32_t i=0,n=nmb_library_function_count(_handle);i<n;i++) {
   char name[256];nmb_library_function_name(_handle,i,name,sizeof name);[names addObject:[NSString stringWithUTF8String:name]];
@@ -749,20 +770,27 @@ static std::string quartzCoreCallers();
 }
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name {
  const uint64_t functionBegan=nowUs();
- NmbFunction *handle=name?nmb_function_new_zero_constants(_handle,name.UTF8String):nullptr;
- if(!handle && name)handle=nmb_function_new(_handle,name.UTF8String);
+ NBFunction *stitched=nbStitchedSource(self,name);
+ if(self.stitchedSources && !stitched){gTimeFunction.add(functionBegan);NBLOG(@"native-metal: stitched library has no function %@",name?:@"?");return nil;}
+ NmbLibrary *owned=stitched?nbLibraryFromCarriedBytes(stitched):nullptr;
+ const char *sourceName=(stitched?stitched.name:name).UTF8String;
+ NmbFunction *handle=(stitched && !owned)?nullptr:(name?nmb_function_new_zero_constants(owned?:_handle,sourceName):nullptr);
+ if(!handle && name && (!stitched || owned))handle=nmb_function_new(owned?:_handle,sourceName);
  gTimeFunction.add(functionBegan);
- if(!handle){static std::atomic<int> logged;if(logged.fetch_add(1)<32)NBLOG(@"native-metal: function %@ refused: %@",name?:@"?",lastError());return nil;}
- NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
- function.libraryDataBytes=self.libraryDataBytes;function.libraryDataKind=self.libraryDataKind;
+ if(!handle){if(owned)nmb_library_release(owned);static std::atomic<int> logged;if(logged.fetch_add(1)<32)NBLOG(@"native-metal: function %@ refused: %@",name?:@"?",lastError());return nil;}
+ NBFunction *function=[NBFunction new];function.handle=handle;function.ownedLibrary=owned;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
+ function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;
  return (id<MTLFunction>)function;
 }
 // Shader priming (PrimeShaders.h): the function with each of its function constants set to zero, or nil.
 - (id<MTLFunction>)nb_newFunctionWithZeroConstants:(NSString *)name {
- NmbFunction *handle=name?nmb_function_new_zero_constants(_handle,name.UTF8String):nullptr;
- if(!handle)return nil;
- NBFunction *function=[NBFunction new];function.handle=handle;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
- function.libraryDataBytes=self.libraryDataBytes;function.libraryDataKind=self.libraryDataKind;
+ NBFunction *stitched=nbStitchedSource(self,name);
+ if(self.stitchedSources && !stitched)return nil;
+ NmbLibrary *owned=stitched?nbLibraryFromCarriedBytes(stitched):nullptr;
+ NmbFunction *handle=(name && (!stitched || owned))?nmb_function_new_zero_constants(owned?:_handle,(stitched?stitched.name:name).UTF8String):nullptr;
+ if(!handle){if(owned)nmb_library_release(owned);return nil;}
+ NBFunction *function=[NBFunction new];function.handle=handle;function.ownedLibrary=owned;function.name=name;function.functionType=(MTLFunctionType)nmb_function_type(handle);
+ function.libraryDataBytes=stitched?stitched.libraryDataBytes:self.libraryDataBytes;function.libraryDataKind=stitched?stitched.libraryDataKind:self.libraryDataKind;
  return (id<MTLFunction>)function;
 }
 @end
@@ -2116,18 +2144,23 @@ static NSString *stitchNodeList(NSArray *nodes) {
  return [(id<MTLDevice>)self newLibraryWithURL:url error:error];
 }
 - (id<MTLLibrary>)newDefaultLibrary {return [(id<MTLDevice>)self newDefaultLibraryWithBundle:[NSBundle mainBundle] error:nil];}
-// Function stitching is not composed here yet: the bridge has no entry for a stitched library and
-// metal2vulkan links an already-stitched function but does not compose the graph. Refuse with our
-// own error and log the graph Core Image (or SceneKit) actually asks for, instead of letting the
-// inherited _MTLDevice implementation validate our functions and fail opaquely (glmetal8:
-// "descriptor.functions[0] does not conform to MTLFunction", ci_filters_stitchable never loaded).
-// The log is the Gate 2 evidence for the stitcher design: functions, graphs, nodes, options.
+// Function stitching, composed where composition is provable and refused by exact name where it
+// is not (bridge/NBStitchGraph.h, host-tested with synthetic graphs): the bridge has no entry for
+// a stitched library and metal2vulkan links an already-stitched function but does not compose a
+// graph, so a graph composes here when its composed function is the one function it calls, with
+// the graph inputs in order -- made again from that function's carried bytes, under the graph's
+// name, in a library of the graphs' names. A nested function node needs the stitching ABI
+// (air.stitching_info: load_argument, copy_from_buffer, store_return_value, destroy), which
+// neither the bridge nor the runtime implements; that and every other uncomposed shape is
+// refused with the graph and node named, never generically. Either way the whole graph is logged
+// first, instead of letting the inherited _MTLDevice implementation validate our functions and
+// fail opaquely (glmetal8: "descriptor.functions[0] does not conform to MTLFunction").
 - (id<MTLLibrary>)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d error:(NSError **)error {
  // options/binaryArchives are newer than the 16.5 SDK headers this also builds against: read them by KVC
  // when the running descriptor has them, so the log keeps the values without a compile-time dependency.
  unsigned long stitchOptions=[d respondsToSelector:@selector(options)]?[[d valueForKey:@"options"] unsignedLongValue]:0;
  NSArray *stitchArchives=[d respondsToSelector:@selector(binaryArchives)]?[d valueForKey:@"binaryArchives"]:nil;
- NBLOG(@"native-metal: stitched library refused: %lu functions, %lu graphs, options %lu, %lu binary archives",
+ NBLOG(@"native-metal: stitched library asked: %lu functions, %lu graphs, options %lu, %lu binary archives",
      (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,stitchOptions,(unsigned long)stitchArchives.count);
  stitchLogLine([NSString stringWithFormat:@"native-metal: stitch descriptor class %@ options %lu binaryArchives %lu functions %lu graphs %lu",
      NSStringFromClass([d class]),stitchOptions,(unsigned long)stitchArchives.count,
@@ -2183,8 +2216,71 @@ static NSString *stitchNodeList(NSArray *nodes) {
  stitchLogLine([NSString stringWithFormat:@"native-metal: stitch graph log end: %lu functions, %lu graphs, %lu nodes, options %lu, %lu binary archives",
      (unsigned long)d.functions.count,(unsigned long)d.functionGraphs.count,(unsigned long)totalNodes,
      stitchOptions,(unsigned long)stitchArchives.count]);
- if(error)*error=nbError(@"stitched libraries are not composed on this device yet");
- return nil;
+ // The decision, over the descriptor as plain data (NBStitchGraph.h): sources are our functions
+ // or foreign ones wrapped from their AIR, so hasBytes says whether each can be made again.
+ nb_stitch::Descriptor plain;
+ plain.options=stitchOptions;plain.binaryArchiveCount=stitchArchives.count;
+ NSMutableDictionary *sources=[NSMutableDictionary dictionary];
+ std::vector<id> keep;
+ for(id<MTLFunction> f in d.functions) {
+  NBFunction *source=nbFunctionFrom(f,keep,nil);
+  plain.functions.push_back({f.name.UTF8String?:"",source.libraryDataBytes.length>0});
+  if(source && f.name)sources[f.name]=source;
+ }
+ for(MTLFunctionStitchingGraph *g in d.functionGraphs) {
+  nb_stitch::Graph graph;graph.name=g.functionName.UTF8String?:"";graph.attributeCount=g.attributes.count;
+  NSMutableDictionary *indexOf=[NSMutableDictionary dictionary];
+  NSUInteger nodeIndex=0;
+  for(id<MTLFunctionStitchingNode> node in g.nodes) {
+   NSValue *key=[NSValue valueWithPointer:(const void *)node];
+   if(!indexOf[key])indexOf[key]=@(nodeIndex);
+   nodeIndex++;
+  }
+  auto nodeIndexOf=[&](id node)->long{
+   NSNumber *found=node?indexOf[[NSValue valueWithPointer:(const void *)node]]:nil;
+   return found?found.longValue:-1;
+  };
+  graph.outputNode=nodeIndexOf(g.outputNode);
+  for(id<MTLFunctionStitchingNode> node in g.nodes) {
+   nb_stitch::Node plainNode;
+   if([node isKindOfClass:[MTLFunctionStitchingFunctionNode class]]) {
+    MTLFunctionStitchingFunctionNode *fn=(MTLFunctionStitchingFunctionNode *)node;
+    plainNode.kind=nb_stitch::Node::FunctionNode;plainNode.name=fn.name.UTF8String?:"";
+    for(id argument in fn.arguments)plainNode.arguments.push_back(nodeIndexOf(argument));
+    for(id dependency in fn.controlDependencies)plainNode.controlDependencies.push_back(nodeIndexOf(dependency));
+   } else if([node isKindOfClass:[MTLFunctionStitchingInputNode class]]) {
+    plainNode.kind=nb_stitch::Node::Input;
+    plainNode.argumentIndex=(long)[(MTLFunctionStitchingInputNode *)node argumentIndex];
+   } else {
+    plainNode.kind=nb_stitch::Node::Unknown;
+    plainNode.name=NSStringFromClass([(id)node class]).UTF8String?:"?";
+   }
+   graph.nodes.push_back(plainNode);
+  }
+  plain.graphs.push_back(graph);
+ }
+ const nb_stitch::Plan plan=nb_stitch::plan(plain);
+ if(!plan.composed) {
+  NSString *why=[NSString stringWithUTF8String:plan.refusal.c_str()];
+  stitchLogLine([NSString stringWithFormat:@"native-metal: stitched library refused: %@",why]);
+  noteProblem([NSString stringWithFormat:@"stitched library refused: %@",why]);
+  if(error)*error=nbError(why);
+  return nil;
+ }
+ NBLibrary *library=[NBLibrary new];
+ NSMutableArray *names=[NSMutableArray array];
+ NSMutableDictionary *composed=[NSMutableDictionary dictionary];
+ NSMutableArray *made=[NSMutableArray array];
+ for(const nb_stitch::Composed &entry:plan.functions) {
+  NSString *name=[NSString stringWithUTF8String:entry.name.c_str()];
+  NSString *sourceName=[NSString stringWithUTF8String:entry.sourceFunction.c_str()];
+  [names addObject:name];composed[name]=sources[sourceName];
+  [made addObject:[NSString stringWithFormat:@"%@=%@",name,sourceName]];
+ }
+ library.stitchedNames=names;library.stitchedSources=composed;
+ stitchLogLine([NSString stringWithFormat:@"native-metal: stitched library composed: %lu functions [%@]",
+     (unsigned long)names.count,[made componentsJoinedByString:@","]]);
+ if(error)*error=nil;return (id<MTLLibrary>)library;
 }
 - (void)newLibraryWithStitchedDescriptor:(MTLStitchedLibraryDescriptor *)d completionHandler:(void (^)(id<MTLLibrary>,NSError *))handler {
  NSError *error=nil;id<MTLLibrary> library=[(id<MTLDevice>)self newLibraryWithStitchedDescriptor:d error:&error];

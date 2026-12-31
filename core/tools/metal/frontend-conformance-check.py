@@ -20,6 +20,12 @@ load-bearing, in both copies of the frontend:
   graphs, attributes, nodes with arguments and control dependencies) line by
   line to NSLog and to the pipelines.log journal, ending with a summary line,
   so the graph is recoverable from a session log without truncation;
+- stitching composes where composition is provable (bridge/NBStitchGraph.h: one
+  function node, graph inputs in order, made again from the source function's
+  carried bytes under the graph's name) and refuses everything else by exact
+  name, in both copies; the synthetic graphs of stitch-graph-test.cpp are
+  compiled and run here, labelled synthetic, proving the decision and nothing
+  about the real CoreImage or SpriteKit graph;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=.
 
@@ -27,7 +33,10 @@ Exit 0 with one line per check, or exit 1 naming the first failure.
 """
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 FRONTENDS = [
@@ -82,11 +91,16 @@ def main():
             return fail(f"{rel}: foreign pipeline caller diagnostic missing")
         print(f"ok {rel}: foreign pipeline caller diagnostic present")
         for needle in ["newLibraryWithStitchedDescriptor", "stitched library refused",
+                       "stitched library composed", "stitched library asked",
+                       "NBStitchGraph.h", "nb_stitch::plan", "stitchedNames",
+                       "stitchedSources", "nbLibraryFromCarriedBytes",
                        "recommendedMaxWorkingSetSize", "currentAllocatedSize",
                        "heapBufferSizeAndAlignWithLength", "foreign binary archive:"]:
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
-        print(f"ok {rel}: stitching refusal and capacity answers present")
+        if "stitched libraries are not composed on this device yet" in text:
+            return fail(f"{rel}: generic stitching refusal is back")
+        print(f"ok {rel}: stitching composition, exact refusal and capacity answers present")
         for needle in ["- (NSData *)libraryData", "libraryData answered:",
                        "libraryData refused:", "- (NSData *)bitcodeData",
                        "bitcodeData refused:", "libraryDataBytes",
@@ -111,6 +125,24 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: stitch graph log lacks {needle}")
         print(f"ok {rel}: stitch graph log complete and journalled")
+
+    compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
+    if not compiler:
+        return fail("no host C++ compiler for the synthetic stitching graphs")
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = pathlib.Path(tmp) / "stitch-graph-test"
+        build = subprocess.run(
+            [compiler, "-std=c++17", "-Wall", "-Wextra",
+             f"-I{ROOT / 'core/tools/metal'}", "-o", str(binary),
+             str(ROOT / "core/tools/metal/stitch-graph-test.cpp")],
+            capture_output=True, text=True)
+        if build.returncode != 0:
+            return fail(f"synthetic stitching graphs do not compile: {build.stderr}")
+        run = subprocess.run([str(binary)], capture_output=True, text=True)
+        print(run.stdout, end="")
+        if run.returncode != 0:
+            return fail("synthetic stitching graphs failed")
+    print("ok core/tools/metal/stitch-graph-test.cpp: synthetic graphs composed/refused as named")
 
     mkimage = (ROOT / "core/devices/troika/mkimage.sh").read_text()
     if 'ARGS="restart_to=fastboot $ARGS"' not in mkimage:
