@@ -476,14 +476,21 @@ loader_return_timer(__unused thread_call_param_t p0, __unused thread_call_param_
 /*
  * Boot-arg wdt_progress=1 (the loader's wdt=progressSECONDS): the Exynos 9610 cluster 0 watchdog at
  * 0x10050000 is armed and this kernel feeds it, but only while real progress advances. Progress is not
- * the heartbeat timer: it is PID 1 ticking kern.hakios_wdt_progress once a second (the hello of stage 4)
- * plus frames actually presented by the framebuffer driver (the iOS of stage 5). A feeder thread call
- * looks every five seconds and rewrites WTCNT only if the sum moved since the last feed, so a hung
- * interface, a dead PID 1 or a kernel spinning with interrupts masked all stop the feeding and the
- * watchdog resets the phone. At 85 degrees the feeding stops too: the thermal stop hands the phone
- * back cleanly first, and the watchdog is only the backstop if that path itself hangs. Sleep pauses
- * the feeding through hakios_wdt_progress_pause(), which the sleep work must call around suspend;
- * until it does, wdt_progress and system sleep must not be combined. docs/troika/WATCHDOG.md
+ * the heartbeat timer: it is ticks of kern.hakios_wdt_progress plus frames actually presented by the
+ * framebuffer driver. The ticks are PID 1 once a second in the hello of stage 4, and in iOS a periodic
+ * launchd job (com.hakios.wdt, userland/src/wdttick.c) that exits at once, so each tick is launchd
+ * itself scheduling work again; a daemon that stayed alive would prove nothing about launchd. With
+ * the screen on, a tick or a frame feeds, so an idle home screen is fed by launchd alone. With the
+ * screen off (hakios_panel_is_on(), as iOS last asked), frames stop counting and only the launchd
+ * tick feeds: launchd dead on a dark screen is exactly the hang this watch exists to catch, and it
+ * expires. A feeder thread call looks every five seconds and rewrites WTCNT only if the counted
+ * progress moved since the last feed, so a dead PID 1, a dead launchd or a kernel spinning with
+ * interrupts masked all stop the feeding and the watchdog resets the phone; a hung interface with
+ * launchd alive is not caught, and is not claimed. At 85 degrees the feeding stops too: the thermal
+ * stop hands the phone back cleanly first, and the watchdog is only the backstop if that path itself
+ * hangs. Sleep pauses the feeding through hakios_wdt_progress_pause(), which the sleep work must
+ * call around suspend; until it does, wdt_progress and system sleep must not be combined.
+ * docs/troika/WATCHDOG.md
  */
 #define WDT_PROGRESS_PA          0x10050000u
 #define WDT_PROGRESS_WTCON       0x0
@@ -496,12 +503,15 @@ loader_return_timer(__unused thread_call_param_t p0, __unused thread_call_param_
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 extern int hakios_thermal_max_mc(void) __attribute__((weak));
 extern uint64_t hakios_frame_progress(void) __attribute__((weak));
+extern _Bool hakios_panel_is_on(void) __attribute__((weak));    /* drivers/gpu/hakios.backlight.cpp */
 
 static _Atomic uint64_t wdt_progress_ticks;
 static _Atomic int wdt_progress_paused;
 static vm_offset_t wdt_progress_base;
 static uint32_t wdt_progress_count;
-static uint64_t wdt_progress_last;
+static uint64_t wdt_progress_last_ticks;
+static uint64_t wdt_progress_last_frames;
+static int wdt_progress_screen_on = 1;
 static int wdt_progress_active;
 static thread_call_t wdt_progress_call;
 
@@ -518,26 +528,31 @@ hakios_wdt_progress_pause(int paused)
 }
 
 static uint64_t
-wdt_progress_now(void)
+wdt_progress_frames(void)
 {
-	uint64_t now = os_atomic_load(&wdt_progress_ticks, relaxed);
-
-	if (hakios_frame_progress != NULL) {
-		now += hakios_frame_progress();
-	}
-	return now;
+	return hakios_frame_progress != NULL ? hakios_frame_progress() : 0;
 }
 
 static void
 wdt_progress_look(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
 {
-	uint64_t deadline, now = wdt_progress_now();
+	uint64_t deadline, ticks = os_atomic_load(&wdt_progress_ticks, relaxed);
+	uint64_t frames = wdt_progress_frames();
 	int mc = hakios_thermal_max_mc != NULL ? hakios_thermal_max_mc() : -273000;
+	int screen_on = hakios_panel_is_on == NULL || hakios_panel_is_on();
+	int advanced = ticks != wdt_progress_last_ticks ||
+	    (screen_on && frames != wdt_progress_last_frames);
 
-	if (!os_atomic_load(&wdt_progress_paused, relaxed) && now != wdt_progress_last &&
+	if (screen_on != wdt_progress_screen_on) {
+		wdt_progress_screen_on = screen_on;
+		loader_log_printf("wdt_progress: screen %s, %s\n", screen_on ? "on" : "off",
+		    screen_on ? "ticks or frames feed" : "frames paused, only the launchd tick feeds");
+	}
+	if (!os_atomic_load(&wdt_progress_paused, relaxed) && advanced &&
 	    mc < WDT_PROGRESS_STOP_MC) {
 		*(volatile uint32_t *)(wdt_progress_base + WDT_PROGRESS_WTCNT) = wdt_progress_count;
-		wdt_progress_last = now;
+		wdt_progress_last_ticks = ticks;
+		wdt_progress_last_frames = frames;
 	}
 	clock_interval_to_deadline(WDT_PROGRESS_LOOK_S, NSEC_PER_SEC, &deadline);
 	thread_call_enter_delayed(wdt_progress_call, deadline);
@@ -560,7 +575,8 @@ wdt_progress_init(void)
 		    wtcon, wdt_progress_count);
 		return;
 	}
-	wdt_progress_last = wdt_progress_now();
+	wdt_progress_last_ticks = os_atomic_load(&wdt_progress_ticks, relaxed);
+	wdt_progress_last_frames = wdt_progress_frames();
 	wdt_progress_active = 1;
 	wdt_progress_call = thread_call_allocate(wdt_progress_look, NULL);
 	wdt_progress_look(NULL, NULL);

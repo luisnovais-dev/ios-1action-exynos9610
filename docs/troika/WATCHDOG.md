@@ -249,3 +249,56 @@ alimentação, com os 8 núcleos no kernel e o núcleo de boot em 0, sem loader 
 etapa 4 passa. Fica não lido diretamente o instante do travamento, pela captura serial parcial, e o
 `RST_STAT` do vencimento. A etapa 5, iOS com 8 núcleos, continua sessão própria, com a decisão do
 progresso no ocioso registrada acima e o governador térmico em carga longa.
+
+## Etapa 5 fora do aparelho, 2026-12-31: launchd respondendo e tela apagada
+
+Decisão do mantenedor em 2026-12-31: o progresso no ocioso do iOS com 8 núcleos soma um sinal de
+`launchd` respondendo com pausa com a tela apagada, a recomendação registrada na etapa 4. O inventário
+no código achou as duas peças sem inventar capacidade. Jobs nossos do launchd já existem e rodam no
+iOS, como o `com.hakios.thermald`, com programa em `/redwood/bin/` e plist em `root/LaunchDaemons/` do
+ramdisk, que é para onde `/System/Library/LaunchDaemons` aponta. E a tela como o iOS pediu já é
+conhecida pelo kernel em `hakios_panel_is_on()` (`drivers/gpu/hakios.backlight.cpp`, o estado que o
+seletor 12 do `IOMobileFramebuffer` grava, o mesmo que o governador de CPU usa para o sono de tela),
+sem depender de driver de painel registrado no troika.
+
+O sinal de `launchd` respondendo é um job periódico novo, `com.hakios.wdt`, com `StartInterval` de
+10 segundos e programa `wdttick` (`core/userland/src/wdttick.c`) que escreve
+`kern.hakios_wdt_progress` uma vez e sai na hora. Cada tick é o próprio launchd agendando trabalho de
+novo; um daemon que ficasse vivo, como o thermald, continuaria tickando depois de o launchd morrer e
+não provaria nada sobre ele. Sem `wdt_progress`, o tick é um contador inofensivo, então o job pode
+estar sempre instalado e o padrão continua seguro desligado.
+
+O alimentador do kernel separa ticks de quadros e conhece a tela. Com a tela acesa, tick ou quadro
+apresentado alimenta, então a tela inicial ociosa é alimentada só pelo launchd e não reseta um
+aparelho saudável. Com a tela apagada, os quadros param de contar, a pausa registrada no log como
+`frames paused, only the launchd tick feeds`, e só o tick do launchd alimenta: launchd morto com a
+tela apagada para a alimentação e o vencimento de 60 segundos reseta, que é o travamento que a vigia
+existe para pegar. Interface travada com o launchd vivo continua alimentada pelo tick e não é pega
+por esta vigia, e isso fica dito sem fingir o contrário. A parada térmica a 85 °C e o gancho de sono
+seguem como na etapa 4, e sono e `wdt_progress` continuam sem se combinar até a frente do sono
+chamar o gancho.
+
+Fila curta da sessão da etapa 5, um teste por vez, parando na primeira falha, com a trava do aparelho,
+hash e log registrados, e sem prender o aparelho esperando análise:
+
+1. **Pré-voo.** Imagem iOS pela RAM com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmico
+   (`troika_cpu=4 troika_pm_write=1`, teto 1898/1638), `mali_gov=1`, `fps_log`, `touch_lat=1`,
+   `cpuload=1000`, `s2mu106=1`, `usb_gadget=5` e `restart_to=fastboot` conferidos na linha de comando
+   dentro da imagem, hash igual nos dois lados, aparelho em fastboot e slot conferido, espaço do
+   MacBook conferido antes da cópia. Para se qualquer argumento faltar ou o hash divergir.
+2. **Boot e ocioso de tela acesa.** Um único `fastboot boot` pela RAM até a tela inicial, e deixar o
+   aparelho ocioso com a tela acesa por mais de 120 segundos, o dobro do prazo. Evidência esperada:
+   linha do loader armando em 60 segundos para o kernel alimentar só com progresso, linha do kernel
+   aceitando alimentar, os 8 núcleos de pé, ticks do job `com.hakios.wdt` no log e nenhum reset.
+   Para se resetar no ocioso, porque isso é o sinal do launchd não chegando.
+3. **Tela apagada.** Apagar a tela pelo botão e esperar mais de 120 segundos. Evidência esperada:
+   linha `wdt_progress: screen off, frames paused, only the launchd tick feeds`, nenhum reset e, ao
+   acordar, a linha de tela acesa e a interface respondendo. Para se resetar com a tela apagada ou
+   se a linha de tela apagada não aparecer, porque aí o estado da tela não chegou ao alimentador.
+4. **Carga longa com governador.** Roteiro repetido de gestos por 20 minutos sem cabo, como no
+   protocolo de uso sustentado do [CPU.md](CPU.md), com temperatura e consumo no mesmo log e o
+   analisador `core/tools/cpu-sustained.py` ao fim. Para se passar de 83 °C de forma sustentada, se o
+   teto cair aos clocks do boot e não voltar, ou se algum processo do sistema cair.
+5. **Retorno e log.** Retorno ao fastboot pelo mecanismo da imagem, slot conferido, trava liberada
+   logo em seguida e análise off-line do log recolhido, com os ticks, as transições de tela e os
+   períodos do governador separados por fato e interpretação.
