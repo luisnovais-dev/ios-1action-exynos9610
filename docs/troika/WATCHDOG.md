@@ -1,7 +1,7 @@
 # Watchdog de hardware: vigia sem ocupar um núcleo
 
-Investigação aberta em 2026-12-28, a pedido do mantenedor. Nada aqui foi testado no troika ainda; os
-testes são um por vez, pela RAM, com hash da imagem e log, e nenhum grava no aparelho.
+Investigação aberta em 2026-12-28, a pedido do mantenedor. A etapa 1, só leitura, rodou no troika em
+2026-12-30; os testes são um por vez, pela RAM, com hash da imagem e log, e nenhum grava no aparelho.
 
 ## Por que
 
@@ -100,8 +100,33 @@ destino, o slot e o ramoops continuam não vistos no troika. O sono com núcleos
 continua só compilado, sem teste, o que mantém o cuidado com o prazo durante o sono em aberto. Os 8
 núcleos no iOS continuam não iniciados.
 
-Sequência da próxima sessão no aparelho, um teste por vez, parando na primeira etapa que falhar, e só
-quando o mantenedor disser que o aparelho está livre: etapa 1, só leitura dos registradores dos dois
-watchdogs e do PMU, sem escrever nada; se os valores forem coerentes, etapa 2 em sessão própria, imagem
-`hello` pela RAM com `restart_to=fastboot`, hash registrado e log capturado desde o boot. As etapas 4 e
-5 ficam para sessões seguintes, cada uma com autorização própria.
+## Etapa 1 no aparelho, 2026-12-30
+
+Dois boots `hello` pela RAM, um por vez, com retorno sozinho ao fastboot no slot `b` e nenhuma partição
+escrita. O primeiro, imagem de 28.985.344 bytes e SHA-256 `9a90aa12…d595`, teve a captura serial vazia
+porque a linha de comando não levou `usb_gadget=5`. O segundo, mesmo tamanho e SHA-256 `ef03e38a…2280`,
+levou `usb_gadget=5` e o log USB de 56.801 bytes trouxe só kernel e userland, sem as linhas do shim e do
+loader. A leitura veio do ramoops: boot do TWRP pela RAM, imagem `twrp-3.7.0_9-0-troika.img` de
+45.541.376 bytes e SHA-256 `64613dd3…60ac`, recuperação aberta e `console-ramoops-0` lido em
+`/sys/fs/pstore`, com retorno ao fastboot no slot `b` pelo `adb reboot bootloader`. O log anonimizado é
+[logs/2026-12-30-wdt-etapa1-ramoops.log](logs/2026-12-30-wdt-etapa1-ramoops.log).
+
+Valores como encontrados pelo loader, já depois de o shim parar os dois watchdogs na entrada, fato lido
+no log:
+
+    watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 20000000 (a software reset)
+    watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+    watchdog: 10050000 as found: WTCON 8000 WTDAT 8000 WTCNT 160db
+    watchdog: 10060000 as found: WTCON 8000 WTDAT 8000 WTCNT 8000
+    watchdog: wdt=0: not armed (the boot's watchdogs left as they are, their resets masked)
+
+Interpretação, separada do fato: os dois endereços respondem e o PMU chega com todos os bits em 1 nos
+dois registradores, ou seja, resets mascarados e desligamento automático pelo PMU ligados para todos os
+bits, o que é coerente com o mapa e confirma que armar exige limpar o bit 23 nos dois. O `WTCON 8000`
+dos dois é o estado depois de o shim limpar os bits de run e reset, preservando o campo de prescaler.
+As linhas do shim como encontradas não estão no `console-ramoops-0`, que começa no loader, então qual
+cluster o bootloader deixa armado continua não lido diretamente, e o `WTCNT 160db` do cluster 0, acima
+do `WTDAT 8000`, fica registrado sem explicação. A etapa 1 passa na coerência dos valores e não fecha a
+pergunta do cluster armado; a etapa 2, em sessão própria e com autorização do mantenedor, continua
+armando o cluster 0 pelo mapa de fonte primária, sem trocar de cluster por causa desta leitura. As
+etapas 4 e 5 ficam para sessões seguintes, cada uma com autorização própria.
