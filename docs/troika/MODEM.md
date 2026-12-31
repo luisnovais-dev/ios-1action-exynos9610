@@ -1434,6 +1434,79 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
     comando novo entra sem layout provado na fonte. Visto no aparelho nesta rodada: nada. Só compila: nada
     novo. Não sabido: qual diferença, se alguma, explica o bloqueio, o id do `setDataAllowed` e de um
     eventual pronto de SMS no SIT, e o formato do RFS.
+- **Variantes da comparação implementadas offline (2026-12-31, sem aparelho; só compila):** as cinco
+  variantes desenhadas acima entraram atrás de boot-arg próprio, com padrão mantendo a sequência atual e
+  marcadores `VARIANT MARKER` distintos no log, com número do quadro RAW, contador DBT, bytes de assinatura
+  e instante desde a drenagem inicial. Nenhum comando novo sem layout provado entrou.
+  1. **Sem o ciclo OFF inicial, `troika_modem_nooff=1`:** o `SET_RADIO_POWER` OFF e o assentamento de
+     800 ms são pulados, a configuração segue com o rádio como o CP o trouxe e o ON do ponto usual só é
+     mandado se a leitura inicial não disser que o rádio já está ligado. Estado 1 é a leitura vista neste
+     ponto em toda linha de base e estado 10 a vista depois da tentativa antecipada de assinatura; o
+     significado do 10 segue não documentado, então os dois são logados e tratados como já ligado, e
+     qualquer outro valor, ou falta de resposta, ainda recebe o ON. A fase dos pedidos RFS neste desenho
+     sai como `no-off-settle`, para não confundir com o assentamento do rádio desligado.
+  2. **Assinatura nos dois slots, `troika_modem_uicc2=<byte>`:** o mesmo byte único já provado no FMT0 é
+     mandado também no FMT1, canal `0xF6` do segundo SIM, logo depois da assinatura do FMT0, uma única
+     vez; sem o boot-arg, nada é mandado no FMT1, como hoje. O layout é o mesmo `0x0249` de um byte e só
+     muda o canal, como a comparação registrou; a resposta é casada pelo token, como nas demais chamadas.
+     Combinações desenhadas: `uicc=1` com `uicc2=0` e o inverso.
+  3. **Repetição do ON, `troika_modem_reon=<n>`:** com teto de `n` repetições, o `SET_RADIO_POWER` ON é
+     repetido a cada três polls, cerca de 15 s, enquanto nenhum operador tiver sido lido, com marcador e
+     causa por repetição, seguindo o `s21-modem` já citado com licença conferida. Na fila, `reon=3` com
+     `uicc=1`, o estado pronto sem acampar que um ON ignorado explicaria.
+  4. **Ablação, `troika_modem_nodual=1` e `troika_modem_noattach=1`:** cada um pula só o seu comando da
+     configuração de rede, `SET_DUAL_NTW_AND_PS_TYPE` ou `SET_INITIAL_ATTACH_APN`, com marcador do que
+     foi omitido e o restante da sequência igual.
+  5. **Seleção automática explícita, `troika_modem_autosel=1`:** manda `SET_NTW_MODE_AUTO` (`0x0704`) uma
+     vez depois do rádio ON e da espera de 3 s. O layout já estava provado no código e neste documento,
+     sem payload, 12 B com o cabeçalho RCM, e a causa vai para o log; no fluxo antigo, antes do ON, ele
+     respondeu `GENERIC_FAILURE`, que é justamente o que a variante retesta depois do ON.
+  O catálogo de boot-args foi regenerado com os seis argumentos novos, 667 no total. O kernel completo
+  compilou e linkou neste ambiente com as variantes (`hakios-kernel` de 15.786.456 bytes, SHA-256
+  `e6c56f4b002b1fce38a2f32bb7a1956e1fd1fd9a7b37e8756c412829cecc16b3`, cópia do driver na árvore do XNU
+  idêntica ao arquivo editado e marcadores presentes no artefato); nenhuma imagem foi gerada aqui, porque
+  falta o `boot_stock.img`. Checks antes do commit: documentos com 59 páginas e 149 links, boot-args com
+  667 argumentos, drivers com 130 arquivos e o teste do analisador DBT sem falhas. Commit `29cffd9`.
+  Visto no aparelho nesta rodada: nada. Só compila: as cinco variantes e o kernel completo. Não sabido:
+  se alguma muda o sintoma, o significado do estado de rádio 10 e o formato dos pedidos RFS.
+- **Fila única da próxima sessão, `modem69` e variantes por força de evidência (aguardando a trava, sem
+  adquirir nesta rodada):** um teste por vez, `fastboot boot` só pela RAM, nenhuma partição escrita, nunca
+  Android, imagem gerada onde o `boot_stock.img` existir com a receita já registrada acima acrescida dos
+  boot-args de cada item e `restart_to=fastboot`, hash SHA-256 antes de cada boot e conferido nos dois
+  lados, captura desde o início, log sanitizado na sequência a partir de `modem69`, trava
+  `/tmp/troika-device-lock` no MacBook adquirida só com a fila pronta e liberada logo após o retorno ao
+  fastboot conferido, sem deixar o aparelho preso, e no MacBook só a imagem atual da frente e a anterior
+  imediata, com hash registrado antes de apagar qualquer outra da própria frente. **Critério de parar:** na
+  primeira mudança de sintoma em relação ao conhecido daquela configuração, a fila para, o log é guardado,
+  a mesma configuração é repetida uma vez para confirmar e a trava é liberada para a colega antes da
+  análise. A ordem é esta, primeiro o trio diagnóstico que fixa a comparação nas mesmas condições de dump
+  inteiro e forma do corpo RFS, depois as variantes na ordem de força da comparação:
+  1. **`modem69`, ordem 0, `uicc=2`:** pulo da assinatura com dump DBT inteiro e forma do corpo RFS.
+     Evidência esperada: `appState` depois do ponto da assinatura, CS/PS/RAT, forma dos três pedidos.
+  2. **`modem70`, ordem 0, `uicc=0`:** linha de base nas mesmas condições. Evidência esperada: causa 0,
+     queda do `appState`, acampamento CS 3/PS 0, forma dos três pedidos e DBT inteiro.
+  3. **`modem71`, ordem 0, `uicc=1`:** ACTIVATE nas mesmas condições. Evidência esperada: causa 0,
+     `appState` mantido, sem acampamento, forma dos três pedidos e DBT inteiro.
+  4. **`modem72`, `troika_modem_nooff=1`, `uicc=0`:** sem o ciclo OFF com o byte que acampa. Evidência
+     esperada: estado inicial do rádio, marcadores `nooff-*`, se o ON foi pulado, `appState` e se acampa
+     e registra, acampa sem registrar como a linha de base, ou não acampa.
+  5. **`modem73`, `troika_modem_nooff=1`, `uicc=1`:** sem o ciclo OFF com ACTIVATE. Evidência esperada: os
+     mesmos marcadores e se o estado pronto passa a acampar sem o OFF inicial.
+  6. **`modem74`, `uicc=1`, `troika_modem_uicc2=0`:** ativar o primeiro slot e desativar o segundo.
+     Evidência esperada: causas dos dois canais, marcadores `uicc2-*`, `appState` e acampamento.
+  7. **`modem75`, `uicc=0`, `troika_modem_uicc2=1`:** o inverso, desativar o primeiro e ativar o segundo.
+     Evidência esperada: as mesmas causas e marcadores, e se o acampamento muda em relação à linha de base.
+  8. **`modem76`, `troika_modem_reon=3`, `uicc=1`:** repetição do ON a cada cerca de 15 s sem PLMN.
+     Evidência esperada: marcador e causa de cada repetição, e se algum poll passa a mostrar operador,
+     CS ou RAT diferentes de zero.
+  9. **`modem77`, `troika_modem_nodual=1`, `uicc=0`:** ablação do dual com o byte que acampa. Evidência
+     esperada: marcador da omissão, acampamento e se PS ou o registro mudam em relação à linha de base.
+  10. **`modem78`, `troika_modem_noattach=1`, `uicc=0`:** ablação do attach APN com o mesmo byte. Evidência
+      esperada: marcador da omissão, acampamento e se PS ou o registro mudam.
+  11. **`modem79`, `troika_modem_autosel=1`, `uicc=1`:** seleção automática explícita depois do ON com o
+      estado pronto. Evidência esperada: causa do `0x0704` depois do ON e se os polls passam a acampar.
+  12. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
+      ativo no troika repetindo a linha de base, para tirar rede e HLR da equação.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
