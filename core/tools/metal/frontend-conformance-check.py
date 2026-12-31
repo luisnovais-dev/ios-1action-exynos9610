@@ -193,7 +193,8 @@ def main():
         print(f"ok {rel}: stitching composition, exact refusal and capacity answers present")
         for needle in ["- (void *)libraryData",
                        "libraryData answered:", "NBLibraryDataObject",
-                       "libraryData vtable slot", "- (const void *)bitCodeHash",
+                       "libraryData vtable slot", "if(slot==21)", "else if(slot==22)",
+                       "- (const void *)bitCodeHash",
                        "- (NSData *)bitcodeData",
                        "bitcodeData refused:", "libraryDataBytes",
                        "libraryDataKind", '@"metallib"', '@"air-bitcode"']:

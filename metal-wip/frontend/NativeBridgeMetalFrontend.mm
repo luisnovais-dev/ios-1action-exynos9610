@@ -881,15 +881,29 @@ struct NBLibraryDataObject {
  const uint8_t *bytes;
  unsigned char tail[256];
 };
-// Exact semantics for the three slots published reverse engineering names (23 setPosition,
-// 24 readBytes, 25 getFileSize); every other slot is logged and answered 0, never classified
-// by register shape, because registers past a slot's arity are caller garbage and a guessed
-// memcpy can corrupt the caller. Every call is logged with position before/after and the
-// return value, so one session can close the semantics instead of only naming first use.
+// Exact semantics for the slots evidence names, never classified by register shape, because
+// registers past a slot's arity are caller garbage and a guessed memcpy can corrupt the
+// caller. Slots 23/24/25 are setPosition/readBytes/getFileSize in published reverse
+// engineering of the metallib format (YuAo/MetalLibraryArchive, MIT, no code copied).
+// Slot 21 is the positioned read the stitching caller actually uses (glmetal18, twenty
+// calls): a is exactly the bitCodeOffset answered just before, b exactly the
+// bitCodeFileSize, c the destination buffer, so it copies bytes[a..a+b] bounded by the
+// carried length and returns the bytes copied. Slot 22 follows every slot 21 call with
+// zeroed arguments (glmetal18, twenty calls): a close/release-shaped call with no state
+// this emulation must change, since the bytes stay retained by the function; answered 0
+// and logged, its real name still not proven. Every other slot is logged and answered 0.
+// Every call is logged with position before/after, the return value and the first foreign
+// caller, so one session can close the semantics instead of only naming first use.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
- if(slot==23) {object->position=a<=object->bytesLength?a:object->bytesLength;}
+ if(slot==21) {
+  uint64_t avail=a<object->bytesLength?object->bytesLength-a:0;
+  uint64_t take=b<avail?b:avail;
+  if(c>0x10000 && take) {memcpy((void *)c,object->bytes+a,(size_t)take);object->position=a+take;result=(uintptr_t)take;}
+ }
+ else if(slot==22) {result=0;}
+ else if(slot==23) {object->position=a<=object->bytesLength?a:object->bytesLength;}
  else if(slot==24) {
   uint64_t want=b,avail=object->position<object->bytesLength?object->bytesLength-object->position:0;
   uint64_t take=want<avail?want:avail;
@@ -901,7 +915,7 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
      slot,slot*8,(unsigned long long)a,(unsigned long long)b,(unsigned long long)c,
      (unsigned long long)before,(unsigned long long)object->position,
      (unsigned long long)object->bytesLength,(unsigned long long)result,
-     nbCallerName(__builtin_return_address(0))]);
+     nbFirstForeignCaller()]);
  return result;
 }
 template<int Slot> static uintptr_t nbLibraryDataSlot(void *self,uintptr_t a,uintptr_t b,uintptr_t c) {

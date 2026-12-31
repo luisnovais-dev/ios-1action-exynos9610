@@ -2059,3 +2059,61 @@ com o aparelho livre para o modem e o watchdog: semântica provada dos slots
 21 e 22 do `MTLLibraryData` nas duas cópias, sem classificação por forma de
 registrador além do que os argumentos logados provam, imagem nova e sessão
 curta quando a fila permitir.
+
+## Iteração pós-`glmetal18`: slots 21 e 22 do `MTLLibraryData` e imagem `glmetal19`
+
+Só compila até a próxima sessão, com o aparelho livre para o modem, o watchdog
+e o restante da fila, sem trava tomada e sem boot por cima. A semântica do
+slot 21 está provada pelos argumentos logados na `glmetal18`, vinte chamadas
+no log bruto: em cada uma, o primeiro argumento é exatamente o
+`bitCodeOffset` respondido logo antes para aquela função, o segundo é
+exatamente o `bitCodeFileSize` e o terceiro é um ponteiro de destino. É a
+leitura posicionada do módulo: o chamador pede os bytes do módulo da função
+dentro dos 1.256.560 bytes da biblioteca carregada. Implementado nas duas
+cópias do frontend copiando `bytes[a..a+b]` limitado ao comprimento carregado,
+com a posição registrada em `a+b` e retorno igual aos bytes copiados, sem
+classificação por forma de registrador. O slot 22 seguiu cada chamada do 21,
+também vinte vezes, sempre com argumentos zerados: é uma chamada de
+fechamento ou liberação sem estado que esta emulação precise mudar, porque os
+bytes seguem retidos pela função, então é respondida zero e logada, com o nome
+real ainda não provado. Os slots 23, 24 e 25 seguem com a semântica da
+engenharia reversa publicada do formato metallib (`setPosition`, `readBytes`
+e `getFileSize` em `0xb8`, `0xc0` e `0xc8`, YuAo/MetalLibraryArchive, MIT
+conferido, nenhum código copiado). O log de cada chamada passou a nomear o
+primeiro chamador externo, porque o retorno logado na `glmetal18` era só o
+wrapper do próprio stub. Não sabido até a sessão: se o chamador aceita os
+bytes do módulo e monta o grafo de stitching, se o retorno do slot 22 importa
+e se CoreImage e SpriteKit passam a desenhar em vez de HUNG.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5, alvo
+`arm64-apple-ios16.0` e `-O1`, 295 avisos em cada, os mesmos tamanhos da
+`glmetal18` e conformidade verde neste computador, incluindo a presença dos
+slots 21 e 22. O plug-in da cópia `metal-wip`, que é a que sobe na imagem,
+tem 985.640 bytes e SHA-256
+`f627dfd96c4a90dae117e25388d3e0457ef6b7061e54b4fa413a7e9f3f9d38ec`; o da
+cópia `core`, só compilada, tem 965.128 bytes e SHA-256
+`4a1b9bae6cd7db80e122b9886cfad7ca63bee4bd1797128a3bb0a34c50d34660`. O
+ramdisk `glmetal-root19.apfs` tem 24.195.072 bytes e SHA-256
+`4d61cd285abc99683d33d3c05368b1f575d42569a2c6aa7c724567bdfc539437`,
+diferindo da árvore da `glmetal18` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal19.img` está no
+desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada6-20261231/`, arquivo
+novo, 53.164.032 bytes, SHA-256
+`e5887965699fb1d72f6cf15d42fb3838ebad882cc5040d91fdb0eb9b769f73d3`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de boot-args
+da `glmetal18`.
+
+Fila curta da próxima sessão, só quando a fila, a trava e a liberação do
+mantenedor permitirem, com `fastboot boot` pela RAM, nenhuma partição escrita
+e nunca Android: pré-voo com cópia em arquivo novo e hash dos dois lados,
+espaço conferido e limpeza só de imagens próprias superadas,
+`restart_to=fastboot` dentro da cópia e slot `b`; aba GPU primeiro e
+inteira, para o CoreImage e o SpriteKit receberem os bytes do módulo pelo
+slot 21, com o grafo de stitching aparecendo se o pedido acontecer, ou caírem
+com causa nomeada; aba Metal em seguida, com o `metal.mem.room` por último em
+abertura fresca depois de colhidos os demais resultados, MPS, SceneKit e
+`metal.perf` com clock e temperatura durante a medição; retorno ao fastboot,
+slot `b` conferido e liberação imediata da trava ao terminar ou travar, sem
+segurar o aparelho para análise. Critério pré-Gate 4 segue aberto e o Gate 4
+continua fechado.
