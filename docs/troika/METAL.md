@@ -13,7 +13,9 @@ O Gate 1 off-line da frente Metal nativo (conformidade com os protocolos Metal, 
 com log do grafo, testes K40 excluídos do critério e fila do Gate 2) está em
 [METAL-GATE1.md](METAL-GATE1.md). O Gate 2 (sessão no aparelho com a `glmetal9`: aba Metal
 fechando `done` 98/23/8/8, aba GPU 67/4/3/10, crash de `libraryData` no CoreImage/SpriteKit e
-`metal.perf` a frio) está em [METAL-GATE2.md](METAL-GATE2.md).
+`metal.perf` a frio) está em [METAL-GATE2.md](METAL-GATE2.md). O Gate 3 (desenho fechado do
+caminho nativo AIR para NIR para Panfrost na Mali-G72 MP3, referências e licenças conferidas e
+decisões para validação antes de implementar) está em [METAL-GATE3.md](METAL-GATE3.md).
 
 ## O caminho
 
