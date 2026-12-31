@@ -130,3 +130,35 @@ do `WTDAT 8000`, fica registrado sem explicação. A etapa 1 passa na coerência
 pergunta do cluster armado; a etapa 2, em sessão própria e com autorização do mantenedor, continua
 armando o cluster 0 pelo mapa de fonte primária, sem trocar de cluster por causa desta leitura. As
 etapas 4 e 5 ficam para sessões seguintes, cada uma com autorização própria.
+
+## Etapa 2 no aparelho, 2026-12-30
+
+Um único boot `hello` pela RAM, imagem de 28.985.344 bytes e SHA-256 `747dbb1a…a566`, linha de comando
+com `wdt=expire60`, `usb_gadget=5` e `restart_to=fastboot`, hash conferido nos dois lados antes do boot,
+aparelho em fastboot no slot `b` antes e depois, nenhuma partição escrita e Android não iniciado. O
+aparelho voltou sozinho ao fastboot 64 segundos depois do início do boot, antes do `hello_wait=90` e do
+retorno programado de 120 segundos. A leitura do ramoops foi pelo TWRP pela RAM, mesma imagem da etapa 1,
+com `console-ramoops-0` de 7.238 bytes lido em `/sys/fs/pstore` e retorno ao fastboot no slot `b` pelo
+`adb reboot bootloader`. O log anonimizado é
+[logs/2026-12-30-wdt-etapa2-ramoops.log](logs/2026-12-30-wdt-etapa2-ramoops.log). A captura serial USB
+desta sessão ficou vazia e não é evidência de nada.
+
+Fatos lidos no log do loader:
+
+    restart_to: PMU +810 fc, +81C 77665500 written now and again before the restart
+    watchdog: INFORM2 0, INFORM3 4: not written on this phone; the last reset: RST_STAT 10000
+    watchdog: PMU DISABLE_WDT ffffffff, MASK_WDT_RESET_REQUEST ffffffff as found
+    watchdog: 10050000 as found: WTCON 8000 WTDAT 8000 WTCNT 16bfc
+    watchdog: 10060000 as found: WTCON 8000 WTDAT 8000 WTCNT 8000
+    watchdog: armed, 60 s, to expire: nothing here feeds it (WTCON ff39, WTDAT b9f7); DISABLE_WDT ff7fffff, MASK_WDT_RESET_REQUEST ff7fffff; the other's WTCON 0
+
+Interpretação, separada do fato: o cluster 0 foi armado com prazo de 60 segundos, sem nenhuma
+alimentação, com o bit 23 limpo nos dois registradores do PMU (`ff7fffff`) e o watchdog do outro cluster
+parado. O retorno ao fastboot em 64 segundos, antes de qualquer retorno programado da imagem, é o
+vencimento do watchdog resetando o aparelho, e o destino foi o fastboot no mesmo slot `b`, sem troca de
+slot, o que também fecha a etapa 3: o motivo que `restart_to=fastboot` escreve antes vale para o reset
+que o loader não faz. O log sobreviveu no ramoops. O `RST_STAT 10000` acima é o do reset anterior a esta
+execução, lido na entrada; o `RST_STAT` posterior ao vencimento não foi lido, porque isso exigiria outro
+boot do loader, e fica para a próxima sessão que subir o port. A etapa 2 passa. As etapas 4 e 5, o
+travamento com 8 núcleos e o iOS com 8 núcleos, ficam para sessões seguintes, cada uma com autorização
+própria, e a alimentação por progresso continua sendo desenho a fechar antes da etapa 4.
