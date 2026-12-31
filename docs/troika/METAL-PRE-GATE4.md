@@ -1622,3 +1622,35 @@ e da biblioteca do `MPSMatrix`. O plug-in da cópia `metal-wip` tem 964.784 byte
 primeiro para CoreImage e SpriteKit passarem do `bitCodeFileSize` e o grafo aparecer, aba
 Metal com progressão de aberturas, e retorno ao fastboot com slot conferido e trava liberada
 assim que a fila terminar ou travar, sem segurar o aparelho para análise.
+
+## Sessão `glmetal14` (2026-12-31, aparelho pela trava)
+
+Sessão única com a fila, imagem `glmetal14` pela RAM, slot `b` conferido antes e depois,
+nenhuma partição escrita, trava liberada ao fim com o aparelho em fastboot. Log filtrado em
+`logs/2026-12-31-pregate4-glmetal14-usb.log`, SHA-256
+`68556c72fe050fb3476d151dfec265a2ce5ca08bee4e5856a0061b73d6d134f7`.
+
+A aba GPU fechou `done` de novo em 68 PASS, 3 FAIL, 3 CRASHED e 10 SKIP em 84. O
+`bitCodeFileSize` foi respondido com o tamanho inteiro da biblioteca, 1.256.560 bytes, e o
+chamador caiu em SIGSEGV na instrução seguinte dentro do framework Metal, nos três testes
+`coreimage.software`, `coreimage.default` e `spritekit.texture`, sempre com o mesmo pc logo
+após a chamada. A leitura sustentada é que o tamanho pedido é o do arquivo de bitcode
+embutido no offset respondido, não o da biblioteca inteira: offset 44.044 mais 1.256.560
+passa do fim dos bytes, e a cópia do chamador lê fora. O grafo de stitching segue não
+observado, agora um passo depois, e a correção é responder o comprimento do módulo.
+
+Na aba Metal os distintos somaram 103 PASS, 22 FAIL, 1 CRASHED e 4 SKIP, sem `done`: o
+`metal.mps` passou de novo, o `mps.scale` segue no SIGABRT conhecido, o
+`metal.perf.control` passou com 2,30 ms e o respring por jetsam repetiu depois do
+`metal.mem.room` passar com footprint de 2.574 MB, com o SpringBoard terminado e relançado.
+As respostas honestas de memória não mudaram o teste, que aloca os 32 buffers fixos. O
+SceneKit segue branco com o descriptor agora censurado inteiro: writeMask 15, blending
+desligado, rasterização ligada, topologia 3, draw indexado de 36 índices com cull 2 e
+winding 0 e um único buffer ligado no índice 18; os estados de depth-stencil do SceneKit
+censurados foram compare 7 sem escrita e compare 6 com escrita, sem ligar qual estava posto
+no draw. O defeito sRGB/MSAA persiste, com 677.955 pixels errados na variante principal.
+
+Critério depois da sessão: segue não fechado, pelo SIGSEGV do CoreImage e SpriteKit, pelo
+SIGABRT do `mps.scale`, pelo respring e pelo SceneKit branco. Gate 4 continua fechado.
+Próxima iteração off-line: `bitCodeFileSize` como comprimento do módulo, identidade do
+depth-stencil posto no censo de draw, imagem nova e sessão curta quando a trava liberar.
