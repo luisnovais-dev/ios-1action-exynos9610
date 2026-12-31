@@ -507,15 +507,21 @@ TROIKA_CPU_STEP	arg	troika_cpu_step	User space	k	hakios.troika_cpu.c
 TROIKA_CPU_STEP_S	arg	troika_cpu_step_s	User space	k	hakios.troika_cpu.c	
 TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c	
 TROIKA_MODEM	arg	troika_modem	User space	k	hakios.troika_modem.c	the same, with every FMT RX frame logged (the bring-up view)
+TROIKA_MODEM_AUTOSEL	arg	troika_modem_autosel	User space	k	hakios.troika_modem.c	sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch)
+TROIKA_MODEM_NOATTACH	arg	troika_modem_noattach	User space	k	hakios.troika_modem.c	skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch)
+TROIKA_MODEM_NODUAL	arg	troika_modem_nodual	User space	k	hakios.troika_modem.c	skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch)
+TROIKA_MODEM_NOOFF	arg	troika_modem_nooff	User space	k	hakios.troika_modem.c	skips the initial radio OFF cycle (test switch; ON only if not already on)
 TROIKA_MODEM_ORDER	arg	troika_modem_order	User space	k	hakios.troika_modem.c	chooses the activation order of sit_start() for the registration tests
 TROIKA_MODEM_PLMN	arg	troika_modem_plmn	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_PROFILE	arg	troika_modem_profile	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_RAT	arg	troika_modem_rat	User space	k	hakios.troika_modem.c	
+TROIKA_MODEM_REON	arg	troika_modem_reon	User space	k	hakios.troika_modem.c	repeats SET_RADIO_POWER ON every ~15 s while no PLMN has appeared, at most n times (test switch, after the s21-modem bring-up)
 TROIKA_MODEM_SDM	arg	troika_modem_sdm	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_SIM	arg	troika_modem_sim	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_SMS	arg	troika_modem_sms	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_TIME	arg	troika_modem_time	User space	k	hakios.troika_modem.c	
 TROIKA_MODEM_UICC	arg	troika_modem_uicc	User space	k	hakios.troika_modem.c	
+TROIKA_MODEM_UICC2	arg	troika_modem_uicc2	User space	k	hakios.troika_modem.c	also sends SET_UICC_SUBSCRIPTION with this byte on FMT1, the second SIM's channel, right after the FMT0 subscription; absent means nothing is sent on
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
 TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_cpu.c,hakios.troika_pm.c	
 TROIKA_SND	arg	troika_snd	User space	k	hakios.troika_snd.c	

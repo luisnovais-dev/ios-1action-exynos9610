@@ -18,6 +18,14 @@
  *                  0 is the current order, 1 subscription first, 2 radio first, 3 wait for the SIM indication
  *                  before any SIT command, 4 subscription first and repeated at its usual point when the first
  *                  one was refused (docs/troika/MODEM.md).
+ * troika_modem_nooff=1  skips the initial radio OFF cycle (test switch; ON only if not already on).
+ * troika_modem_uicc2=<byte>  also sends SET_UICC_SUBSCRIPTION with this byte on FMT1, the second SIM's channel,
+ *                  right after the FMT0 subscription; absent means nothing is sent on FMT1 (test switch).
+ * troika_modem_reon=<n>  repeats SET_RADIO_POWER ON every ~15 s while no PLMN has appeared, at most n times
+ *                  (test switch, after the s21-modem bring-up).
+ * troika_modem_nodual=1  skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch).
+ * troika_modem_noattach=1  skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch).
+ * troika_modem_autosel=1  sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch).
  *
  * Nothing happens without the boot-argument. Nothing here writes the flash: NV is read into the CP's memory by the
  * bring-up (read only), and every message goes to the CP over the IPC map.
@@ -137,6 +145,16 @@ static int troika_order;         /* troika_modem_order: 0 = the current sit_star
                                   * the 3 s wait; 3 = no SIT command before the 0x0210 SIM indication or 10 s;
                                   * 4 = like 1, but a refused early subscription is repeated at its usual point */
 static bool sdm_started;
+static bool troika_nooff;       /* troika_modem_nooff=1: no initial radio OFF cycle (Android comparison) */
+static int troika_uicc2 = -1;   /* troika_modem_uicc2: byte for SET_UICC_SUBSCRIPTION on FMT1; -1 = send nothing */
+static int troika_reon;         /* troika_modem_reon: max SET_RADIO_POWER ON repeats while no PLMN appears */
+static bool troika_nodual;      /* troika_modem_nodual=1: skip SET_DUAL_NTW_AND_PS_TYPE (ablation) */
+static bool troika_noattach;    /* troika_modem_noattach=1: skip SET_INITIAL_ATTACH_APN (ablation) */
+static bool troika_autosel;     /* troika_modem_autosel=1: SET_NTW_MODE_AUTO once after radio ON */
+static bool uicc2_sent;
+static int reon_done;
+static uint32_t sit_radio_initial_state = 0xffffffffu;
+static bool sit_radio_initial_read;
 
 /* Phase 1 registration tests (docs/troika/MODEM.md, hypotheses 2 and 3): where sit_start() is, so a RAW frame on
  * a channel this driver does not speak (RFS is 0x29) can be logged with the step that was running, and when the
@@ -147,10 +165,11 @@ enum sit_phase {
 	SIT_PHASE_RADIO_OFF_SETTLE,
 	SIT_PHASE_AFTER_SUBSCRIPTION,
 	SIT_PHASE_AFTER_RADIO_ON,
+	SIT_PHASE_NO_OFF_SETTLE,
 };
 static enum sit_phase sit_phase = SIT_PHASE_BEFORE_RADIO_OFF;
 static const char *const sit_phase_names[] = {
-	"before-radio-off", "radio-off-settle", "after-subscription", "after-radio-on",
+	"before-radio-off", "radio-off-settle", "after-subscription", "after-radio-on", "no-off-settle",
 };
 static uint64_t drain_start_abs;        /* mach_absolute_time() when the initial drain began; 0 until then */
 static uint32_t ind_sim_count, ind_radio_count, ind_radio_ready_count;
@@ -175,6 +194,14 @@ order_marker(const char *what)
 {
 	sit_say("modem: ORDER%d MARKER %s raw_frame %u dbt_frames %u uicc %d at %llu ms since initial drain\n",
 	    troika_order, what, raw_frames, raw_dbt_shown, troika_uicc, (unsigned long long)ms_since_drain());
+}
+/* A marker line for one Android-comparison variant, in the same shape as order_marker so the console log and
+ * the DBT dump align offline the same way. Only emitted when the variant's boot-arg is set. */
+static void
+variant_marker(const char *what)
+{
+	sit_say("modem: VARIANT MARKER %s raw_frame %u dbt_frames %u uicc %d uicc2 %d at %llu ms since initial drain\n",
+	    what, raw_frames, raw_dbt_shown, troika_uicc, troika_uicc2, (unsigned long long)ms_since_drain());
 }
 static bool sdm_dump;            /* dump DBT frames once radio is on (set at poll 1) */
 static bool sms_sent;
@@ -992,8 +1019,8 @@ modem_pump_rx(void)
 /* One SIT request, blocking the engine thread until the response with our token arrives or the timeout passes.
  * Pumps RX while waiting so indications are handled in time. Cause 0 is success. */
 static int
-sit_call(uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_out, uint8_t *out, uint32_t out_max,
-    uint32_t *out_len, int timeout_ms)
+sit_call_ch(uint8_t channel, uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_out,
+    uint8_t *out, uint32_t out_max, uint32_t *out_len, int timeout_ms)
 {
 	uint8_t rcm[RCM_HDR_REQ + RCM_MAX_DATA];
 	uint32_t rlen = RCM_HDR_REQ + dlen, token;
@@ -1016,7 +1043,7 @@ sit_call(uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_ou
 	sit_reply.len = 0;
 	sit_reply.cause = 0;
 	sit_reply.msg_id = msg_id;
-	if (fmt_send(sit_channel, rcm, rlen, 200) != 0) {
+	if (fmt_send(channel, rcm, rlen, 200) != 0) {
 		sit_say("modem: could not send id %#x (TX ring)\n", msg_id);
 		return -1;
 	}
@@ -1045,6 +1072,13 @@ sit_call(uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_ou
 	if (verbose)
 		sit_say("modem: SIT id %#x cause %#x len %u (%d ms)\n", msg_id, sit_reply.cause, sit_reply.len, waited);
 	return 0;
+}
+
+static int
+sit_call(uint16_t msg_id, const uint8_t *data, uint32_t dlen, uint16_t *cause_out, uint8_t *out, uint32_t out_max,
+    uint32_t *out_len, int timeout_ms)
+{
+	return sit_call_ch(sit_channel, msg_id, data, dlen, cause_out, out, out_max, out_len, timeout_ms);
 }
 
 /* ---- indications and the state they publish -------------------------------------------------------------------- */
@@ -1330,6 +1364,25 @@ sit_send_uicc(void)
 			sit_say("modem: UICC subscription (%u): no answer\n", u);
 		}
 	}
+	/* Android comparison variant: the subscription configuration reaches both slots, each on its own FMT
+	 * channel with the same one-byte layout already proven on FMT0 (docs/troika/MODEM.md). Sent once, right
+	 * after the FMT0 subscription, only when troika_modem_uicc2 names a byte. */
+	if (troika_uicc2 >= 0 && !uicc2_sent) {
+		uicc2_sent = true;
+		variant_marker("uicc2-second-slot-begin");
+		if (troika_uicc2 == 2) {
+			sit_say("modem: UICC subscription on FMT1 skipped (troika_modem_uicc2=2)\n");
+		} else {
+			uint8_t u2 = (uint8_t)troika_uicc2;
+			uint16_t cause2 = 0;
+
+			if (sit_call_ch(CH_FMT1, 0x0249, &u2, 1, &cause2, NULL, 0, NULL, 1500) == 0)
+				sit_say("modem: UICC subscription on FMT1 (%u): cause %#x\n", u2, cause2);
+			else
+				sit_say("modem: UICC subscription on FMT1 (%u): no answer\n", u2);
+		}
+		variant_marker("uicc2-second-slot-done");
+	}
 	sit_phase = SIT_PHASE_AFTER_SUBSCRIPTION;
 	return answered;
 }
@@ -1390,16 +1443,38 @@ sit_start(void)
 	/* 1. radio: ask its state and turn it OFF. The CP boots with the radio already on and the SIM not yet
 	 * powered: the network registration it starts then is denied, and it stays denied. A clean OFF -> SIM ->
 	 * ON sequence is what gives the modem a fresh attach with the SIM ready (2026-12-30; SIM Vivo is valid). */
-	if (sit_call(0x0801, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0)
-		sit_say("modem: radio power before: cause %#x len %u state %u\n", cause, len, len >= 4 ? get32(d) : 0xffffffffu);
-	memset(d, 0, 6);
-	d[0] = 1;               /* BuildRadioPower: 1 = OFF (2 = ON) */
-	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
-		sit_say("modem: radio power OFF: cause %#x\n", cause);
-	else
-		sit_say("modem: radio power OFF failed\n");
-	sit_phase = SIT_PHASE_RADIO_OFF_SETTLE;
-	IOSleep(800);
+	{
+		uint32_t radio_state = 0xffffffffu;
+		bool radio_read = false;
+
+		if (sit_call(0x0801, NULL, 0, &cause, d, sizeof(d), &len, 2000) == 0) {
+			radio_read = true;
+			radio_state = len >= 4 ? get32(d) : 0xffffffffu;
+			sit_say("modem: radio power before: cause %#x len %u state %u\n", cause, len, radio_state);
+		}
+		if (troika_nooff) {
+			/* Android comparison variant: the CP boots with the radio on and the framework only turns on
+			 * what is off, with no OFF/ON cycle at boot. State 1 is the reading seen at this point in
+			 * every baseline run and state 10 after an early subscription attempt; the meaning of 10 is
+			 * not documented, so both are logged and treated as already on, and anything else, or no
+			 * answer, still gets the ON at the usual point below. */
+			variant_marker("nooff-skip-radio-off");
+			sit_say("modem: radio OFF skipped (troika_modem_nooff=1, initial state %u%s)\n", radio_state,
+			    radio_read ? "" : ", unread");
+			sit_radio_initial_state = radio_state;
+			sit_radio_initial_read = radio_read;
+			sit_phase = SIT_PHASE_NO_OFF_SETTLE;
+		} else {
+			memset(d, 0, 6);
+			d[0] = 1;               /* BuildRadioPower: 1 = OFF (2 = ON) */
+			if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
+				sit_say("modem: radio power OFF: cause %#x\n", cause);
+			else
+				sit_say("modem: radio power OFF failed\n");
+			sit_phase = SIT_PHASE_RADIO_OFF_SETTLE;
+			IOSleep(800);
+		}
+	}
 
 	/* 2. SIM: power it OFF and ON again (the CP may have evaluated the SIM as invalid at boot, before it was
 	 * ready, and camped on "any PLMN"; a power cycle makes it re-read the card), wait for its USIM application
@@ -1574,7 +1649,10 @@ sit_start(void)
 			sit_say("modem: SET_PREFERRED_NTW_TYPE (%d): cause %#x\n", troika_rat, cause);
 		if (sit_call(0x0710, &ps, 1, &cause, NULL, 0, NULL, 1500) == 0)
 			sit_say("modem: SET_PS_SERVICE on: cause %#x\n", cause);
-		if (sit_call(0x072b, dual, sizeof(dual), &cause, NULL, 0, NULL, 1500) == 0)
+		if (troika_nodual) {
+			variant_marker("nodual-skip-dual");
+			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE skipped (troika_modem_nodual=1)\n");
+		} else if (sit_call(0x072b, dual, sizeof(dual), &cause, NULL, 0, NULL, 1500) == 0)
 			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
 		if (troika_profile) {
 			/* The Android data profiles go before the attach APN, as TelephonyProvider's SET_DATA_PROFILE list. */
@@ -1590,7 +1668,10 @@ sit_start(void)
 		attach[207] = 1;
 		attach[236] = 1;
 		attach[237] = 1;
-		if (sit_call(0x0603, attach, sizeof(attach), &cause, NULL, 0, NULL, 2000) == 0)
+		if (troika_noattach) {
+			variant_marker("noattach-skip-attach-apn");
+			sit_say("modem: SET_INITIAL_ATTACH_APN skipped (troika_modem_noattach=1)\n");
+		} else if (sit_call(0x0603, attach, sizeof(attach), &cause, NULL, 0, NULL, 2000) == 0)
 			sit_say("modem: SET_INITIAL_ATTACH_APN (internet, IP): cause %#x\n", cause);
 	}
 
@@ -1600,12 +1681,19 @@ sit_start(void)
 	 * with and without it decides. */
 	if (troika_time)
 		sit_send_time();
-	memset(d, 0, 6);
-	d[0] = 2;               /* ON */
-	if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
-		sit_say("modem: radio power ON: cause %#x\n", cause);
-	else
-		sit_say("modem: radio power ON failed\n");
+	if (troika_nooff && sit_radio_initial_read &&
+	    (sit_radio_initial_state == 1 || sit_radio_initial_state == 10)) {
+		variant_marker("nooff-radio-already-on");
+		sit_say("modem: radio power ON skipped (troika_modem_nooff=1, initial state %u already on)\n",
+		    sit_radio_initial_state);
+	} else {
+		memset(d, 0, 6);
+		d[0] = 2;               /* ON */
+		if (sit_call(0x0800, d, 6, &cause, NULL, 0, NULL, 2000) == 0)
+			sit_say("modem: radio power ON: cause %#x\n", cause);
+		else
+			sit_say("modem: radio power ON failed\n");
+	}
 	IOSleep(3000);
 	sit_phase = SIT_PHASE_AFTER_RADIO_ON;
 	if (troika_order == 2) {
@@ -1613,6 +1701,17 @@ sit_start(void)
 		sit_send_uicc();
 		sit_phase = SIT_PHASE_AFTER_RADIO_ON;
 		order_marker("subscription-after-radio-on-done");
+	}
+	if (troika_autosel) {
+		/* SET_NTW_MODE_AUTO (0x0704): no payload, 12 bytes with the RCM header, as the builder in
+		 * libsitril.so lays it out; it answered GENERIC_FAILURE in the old flow before radio ON, which is
+		 * exactly what this variant retests after ON. */
+		variant_marker("autosel-after-radio-on-begin");
+		if (sit_call(0x0704, NULL, 0, &cause, NULL, 0, NULL, 2000) == 0)
+			sit_say("modem: SET_NTW_MODE_AUTO after radio ON: cause %#x\n", cause);
+		else
+			sit_say("modem: SET_NTW_MODE_AUTO after radio ON: no answer\n");
+		variant_marker("autosel-after-radio-on-done");
 	}
 	sit_diag();
 }
@@ -1842,6 +1941,26 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 				sit_manual();
 				sit_diag();
 			}
+			/* Android comparison variant, after the s21-modem bring-up: the first radio ON after boot is
+			 * sometimes ignored there, so it repeats every 15 s until a PLMN appears. Here the polls run
+			 * every ~5 s, so every third poll is ~15 s; troika_modem_reon caps the repeats and each one
+			 * is marked. Stops for good once an operator is read. */
+			if (troika_reon > 0 && reon_done < troika_reon && (polls % 3) == 0 &&
+			    sit_operator_raw[0] == 0) {
+				uint8_t on[6];
+				uint16_t cause = 0;
+
+				reon_done++;
+				variant_marker("reon-radio-on-repeat");
+				memset(on, 0, sizeof(on));
+				on[0] = 2;      /* ON */
+				if (sit_call(0x0800, on, sizeof(on), &cause, NULL, 0, NULL, 2000) == 0)
+					sit_say("modem: radio power ON repeat %d of %d (no PLMN yet): cause %#x\n",
+					    reon_done, troika_reon, cause);
+				else
+					sit_say("modem: radio power ON repeat %d of %d: no answer\n", reon_done,
+					    troika_reon);
+			}
 			/* Wait for PS service before asking for a PDP context: the first polls can be before registration. */
 			if (!data_tried && (cellular_registered || sit_ps_state == 1 || sit_ps_state == 5))
 				sit_data_probe();
@@ -1903,6 +2022,18 @@ hakios_troika_modem_init(void)
 				troika_profile = t != 0;
 			if (PE_parse_boot_argn("troika_modem_order", &t, sizeof(t)))
 				troika_order = t > 4 ? 4 : (int)t;
+			if (PE_parse_boot_argn("troika_modem_nooff", &t, sizeof(t)))
+				troika_nooff = t != 0;
+			if (PE_parse_boot_argn("troika_modem_uicc2", &t, sizeof(t)))
+				troika_uicc2 = t > 2 ? 2 : (int)t;
+			if (PE_parse_boot_argn("troika_modem_reon", &t, sizeof(t)))
+				troika_reon = t > 10 ? 10 : (int)t;
+			if (PE_parse_boot_argn("troika_modem_nodual", &t, sizeof(t)))
+				troika_nodual = t != 0;
+			if (PE_parse_boot_argn("troika_modem_noattach", &t, sizeof(t)))
+				troika_noattach = t != 0;
+			if (PE_parse_boot_argn("troika_modem_autosel", &t, sizeof(t)))
+				troika_autosel = t != 0;
 		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d, activation order %d)\n", level,
