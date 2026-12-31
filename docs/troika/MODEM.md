@@ -1546,6 +1546,58 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
     o trio diagnóstico sem SDM e a mudança do `modem72` com confirmação. Só compila: nada novo nesta
     sessão. Não sabido: `SimState` e `NsStartupFullService`, o formato do RFS e se alguma variante
     restante muda o sintoma. Portão da fase 1 não fechou: nenhum CS/PS registrado.
+- **Captura DBT redesenhada offline (2026-12-31, sem aparelho): buffer em memória e despejo limitado depois
+  da sequência, padrão seguro.** A causa do desenho é a sessão acima: despejar cada quadro DBT inteiro na
+  serial durante o `sit_start` inundou o console, parou a sequência no `SIM card power OFF` e panicou antes
+  dos polls, duas vezes. O boot-arg novo `troika_modem_dbt` escolhe a captura: `0`, o padrão, guarda os
+  quadros num buffer de 512 KiB em memória com número do quadro RAW, tamanho, fase e instante, sem imprimir
+  nada enquanto o `sit_start` roda, e só despeja depois que ele retorna, no laço dos polls, em fatias de um
+  balde de fichas de 4.096 bytes de payload por segundo com rajada máxima de 1.024 bytes, cerca de 11 KB de
+  texto por segundo no pior segundo simulado. Quadro que não cabe é contado como descartado, nunca impresso
+  depois em rajada; conforme o despejo drena, a compactação libera espaço e quadros novos voltam a ser
+  guardados. `1` só conta quadros e bytes. `2` é o despejo imediato antigo, só explícito, e reproduz a
+  inundação. Os marcadores de ordem e variante e a linha periódica de link passaram a trazer capturados,
+  descartados, na fila e mostrados, e cada quadro despejado traz fase e instante de chegada. Prova offline:
+  `core/tools/troika-dbt-test.py` simula o volume real do `modem67`, 900 quadros e 855.524 bytes de payload
+  chegando todos de uma vez, com as constantes lidas do código do driver: 337 quadros guardados somando
+  524.282 bytes, 563 descartados contados, pior segundo de console com 11.444 bytes e despejo completo
+  dentro da imagem de 160 s contando do fim da sequência. O kernel completo compilou e linkou com o desenho,
+  `hakios-kernel` de 15.786.880 bytes, SHA-256
+  `177e30e6f267e433a4e0a9fe5a13b95a272588d6cd99b7a6b18ade89681d3323`. Checks antes do commit: documentos
+  com 59 páginas e 149 links, boot-args com 668 argumentos, drivers com 130 arquivos e o teste do
+  analisador com a simulação sem falhas. Visto no aparelho nesta rodada: nada. Só compila: a captura em
+  buffer, o despejo limitado e o kernel completo. Não sabido: se o despejo limitado evita o panic no
+  aparelho, quanto do DBT sobrevive aos descartes numa sessão real e o `NsStartupFullService`.
+- **Fila pendente renumerada `modem73`–`79` com o desenho novo, por força de evidência (aguardando a trava,
+  sem adquirir nesta rodada):** os sete testes que a parada do `modem72` deixou pendentes, renumerados na
+  ordem de execução porque nenhum rodou ainda. Todos com `troika_modem_sdm=2 troika_modem_dbt=0` explícitos,
+  mais os boot-args de cada item e `restart_to=fastboot`, um por vez, hash antes de cada boot e conferido
+  nos dois lados, captura desde o início, trava só com a fila pronta e liberada logo após o retorno ao
+  fastboot conferido, no MacBook só a imagem atual e a anterior da frente. O primeiro teste também valida o
+  desenho novo: se a sequência parar ou panicar antes dos polls, o despejo limitado falhou, a fila para e o
+  log é guardado. Critério de parar de sempre: primeira mudança de sintoma em relação ao conhecido daquela
+  configuração, repetição da mesma configuração uma vez para confirmar e trava liberada antes da análise.
+  Evidência de cada item inclui os marcadores da variante, causas, `appState`, CS/PS/RAT e operador nos
+  polls, a forma do corpo dos três pedidos RFS e as linhas de DBT capturado, descartado e drenado.
+  1. **`modem73`, `uicc=1`, `troika_modem_uicc2=0`:** ativar o primeiro slot e desativar o segundo, a
+     assinatura nos dois canais como o Android faz. Evidência esperada: causas dos dois canais, marcadores
+     `uicc2-*`, `appState`, acampamento e os polls alcançados com o DBT em buffer.
+  2. **`modem74`, `uicc=0`, `troika_modem_uicc2=1`:** o inverso, desativar o primeiro e ativar o segundo.
+     Evidência esperada: as mesmas causas e marcadores, e se o acampamento muda em relação à linha de base.
+  3. **`modem75`, `troika_modem_autosel=1`, `uicc=1`:** seleção automática explícita depois do ON com o
+     estado pronto. Evidência esperada: causa do `0x0704` depois do ON e se os polls passam a acampar.
+  4. **`modem76`, `troika_modem_reon=3`, `uicc=1`:** repetição do ON a cada cerca de 15 s sem PLMN.
+     Evidência esperada: marcador e causa de cada repetição, e se algum poll mostra operador, CS ou RAT
+     diferentes de zero.
+  5. **`modem77`, `troika_modem_nodual=1`, `uicc=0`:** ablação do dual com o byte que acampa. Evidência
+     esperada: marcador da omissão, acampamento e se PS ou o registro mudam em relação à linha de base.
+  6. **`modem78`, `troika_modem_noattach=1`, `uicc=0`:** ablação do attach APN com o mesmo byte. Evidência
+     esperada: marcador da omissão, acampamento e se PS ou o registro mudam.
+  7. **`modem79`, `troika_modem_nooff=1`, `uicc=1`:** sem o ciclo OFF com ACTIVATE, por último porque o
+     `modem72` refutou o sem OFF como destrave com o byte que acampa. Evidência esperada: marcadores
+     `nooff-*`, `appState` e se o estado pronto passa a acampar sem o OFF inicial.
+  8. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
+     ativo no troika repetindo a linha de base, para tirar rede e HLR da equação.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
