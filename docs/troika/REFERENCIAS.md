@@ -57,3 +57,12 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
+
+## Impressão digital (2026-12-31)
+
+Referência apontada pelo mantenedor e lida nesta sessão; agradecemos ao autor. Nada foi copiado: o que entra no
+troika é o desenho, registrado em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md).
+
+| Projeto | O que foi usado ou inspirado | Licença vista |
+|---|---|---|
+| [jacobjjcc/s9-ios-fingerprint](https://github.com/jacobjjcc/s9-ios-fingerprint) | o leitor do Galaxy S9 Exynos no iOS 16.5 sobre o kernel do Scion: driver que sobe o sistema seguro (Kinibi), lê os trustlets da partição VENDOR do próprio aparelho, página Touch ID nos Ajustes, tela de bloqueio abrindo com o dedo visto no aparelho e as regras de quando o dedo pode desbloquear, com o custo de segurança declarado (cópia das chaves na memória do kernel, sem Secure Enclave). Serve de arquitetura para a digital do troika; o hardware é outro (ET320 da EgisTec, sistema seguro ainda não identificado) e nenhum arquivo foi copiado | kernel APSL 2.0, restante MIT, conforme o `LICENSE` dele; arquivos da Samsung não incluídos |
