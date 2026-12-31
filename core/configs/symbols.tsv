@@ -508,6 +508,7 @@ TROIKA_CPU_STEP_S	arg	troika_cpu_step_s	User space	k	hakios.troika_cpu.c
 TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c	
 TROIKA_MODEM	arg	troika_modem	User space	k	hakios.troika_modem.c	the same, with every FMT RX frame logged (the bring-up view)
 TROIKA_MODEM_AUTOSEL	arg	troika_modem_autosel	User space	k	hakios.troika_modem.c	sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch)
+TROIKA_MODEM_DBT	arg	troika_modem_dbt	User space	k	hakios.troika_modem.c	how DBT trace frames are captured (default): into a memory buffer while sit_start() runs, nothing printed then, and dumped to the console only after
 TROIKA_MODEM_NOATTACH	arg	troika_modem_noattach	User space	k	hakios.troika_modem.c	skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch)
 TROIKA_MODEM_NODUAL	arg	troika_modem_nodual	User space	k	hakios.troika_modem.c	skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch)
 TROIKA_MODEM_NOOFF	arg	troika_modem_nooff	User space	k	hakios.troika_modem.c	skips the initial radio OFF cycle (test switch; ON only if not already on)

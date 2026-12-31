@@ -26,6 +26,11 @@
  * troika_modem_nodual=1  skips SET_DUAL_NTW_AND_PS_TYPE in the network configuration (ablation test switch).
  * troika_modem_noattach=1  skips SET_INITIAL_ATTACH_APN in the network configuration (ablation test switch).
  * troika_modem_autosel=1  sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch).
+ * troika_modem_dbt=0  how DBT trace frames are captured (default): into a memory buffer while sit_start()
+ *                  runs, nothing printed then, and dumped to the console only after sit_start() returns, at a
+ *                  bounded rate, so the dump cannot flood the serial or stall the sequence. 1 counts frames
+ *                  and bytes only. 2 is the old immediate whole-frame dump, explicit only: with sdm=2 it
+ *                  flooded the serial (422 frames of about 1970 bytes) and the sequence died before the polls.
  *
  * Nothing happens without the boot-argument. Nothing here writes the flash: NV is read into the CP's memory by the
  * bring-up (read only), and every message goes to the CP over the IPC map.
@@ -122,6 +127,7 @@ static volatile uint32_t irq_pending;
 static volatile uint64_t irq_count;
 static uint32_t rx_frames, rx_bad, tx_frames, rx_indications;
 static uint32_t raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_cplog_shown, raw_cplog_printed, raw_dbt_shown;
+static uint32_t dbt_captured, dbt_captured_bytes, dbt_dropped, dbt_dropped_bytes;
 static uint32_t raw_pdp_frames, raw_pdp_bytes, raw_tx_frames;
 static uint16_t raw_frame_seq;
 static uint8_t raw_ch_seq[16];
@@ -140,6 +146,8 @@ static bool troika_profile;      /* troika_modem_profile=1: send SET_DATA_PROFIL
 static int troika_simflow;       /* troika_modem_sim: 0 = the power-cycle flow; 1 = keep the SIM the CP brought up
                                   * (skip SET_SIM_CARD_POWER OFF/ON and the slot mapping; test switch) */
 static bool troika_sdm;          /* troika_modem_sdm=1: start an SDM diagnostic session on RAW channel 0x51 (CPLOG) */
+static int troika_dbt_mode;      /* troika_modem_dbt: 0 = buffered, throttled dump after sit_start() (default);
+                                  * 1 = count only; 2 = immediate whole-frame dump (the flooding old way) */
 static int troika_order;         /* troika_modem_order: 0 = the current sit_start() order; 1 = SET_UICC_SUBSCRIPTION
                                   * before any radio power command; 2 = radio configured and on, subscription after
                                   * the 3 s wait; 3 = no SIT command before the 0x0210 SIM indication or 10 s;
@@ -192,16 +200,18 @@ ms_since_drain(void)
 static void
 order_marker(const char *what)
 {
-	sit_say("modem: ORDER%d MARKER %s raw_frame %u dbt_frames %u uicc %d at %llu ms since initial drain\n",
-	    troika_order, what, raw_frames, raw_dbt_shown, troika_uicc, (unsigned long long)ms_since_drain());
+	sit_say("modem: ORDER%d MARKER %s raw_frame %u dbt_frames %u dbt_captured %u dbt_dropped %u uicc %d "
+	    "at %llu ms since initial drain\n", troika_order, what, raw_frames, raw_dbt_shown, dbt_captured,
+	    dbt_dropped, troika_uicc, (unsigned long long)ms_since_drain());
 }
 /* A marker line for one Android-comparison variant, in the same shape as order_marker so the console log and
  * the DBT dump align offline the same way. Only emitted when the variant's boot-arg is set. */
 static void
 variant_marker(const char *what)
 {
-	sit_say("modem: VARIANT MARKER %s raw_frame %u dbt_frames %u uicc %d uicc2 %d at %llu ms since initial drain\n",
-	    what, raw_frames, raw_dbt_shown, troika_uicc, troika_uicc2, (unsigned long long)ms_since_drain());
+	sit_say("modem: VARIANT MARKER %s raw_frame %u dbt_frames %u dbt_captured %u dbt_dropped %u uicc %d "
+	    "uicc2 %d at %llu ms since initial drain\n", what, raw_frames, raw_dbt_shown, dbt_captured,
+	    dbt_dropped, troika_uicc, troika_uicc2, (unsigned long long)ms_since_drain());
 }
 static bool sdm_dump;            /* dump DBT frames once radio is on (set at poll 1) */
 static bool sms_sent;
@@ -285,6 +295,170 @@ hexdump_spaced(const char *what, const uint8_t *p, uint32_t n)
 		}
 		line[w] = 0;
 		sit_say("modem: %s[%u..%u]: %s\n", what, off, off + len - 1, line);
+	}
+}
+
+/* ---- DBT capture that cannot flood the serial ------------------------------------------------------------------
+ * Seen on the device (docs/troika/MODEM.md, session modem69-72): with troika_modem_sdm=2 and the old immediate
+ * whole-frame dump, 422 DBT frames of about 1970 bytes flooded the console, the sequence stopped at SIM card
+ * power OFF and the kernel panicked in launchd before the polls, twice identically. The whole session is about
+ * 900 frames and 855 KB of payload (modem67 log), which as spaced hex is about 2 MB of console text.
+ *
+ * Default mode (troika_modem_dbt=0) therefore prints nothing while sit_start() runs: frames are copied into this
+ * buffer with their raw frame number, payload size, phase and instant, and the dump starts only after
+ * sit_start() returns, sliced by a token bucket of DBT_DUMP_BYTES_PER_SEC payload bytes a second (about
+ * 9.4 KB/s of spaced hex), at most one slice per pass of the poll loop. Frames that do not fit are counted as
+ * dropped, never printed late in a burst: as the dump drains, compaction frees room and later frames are
+ * captured again, so coverage is the first frames whole plus whatever arrives after room frees, with the drop
+ * count saying exactly what is missing. Mode 1 counts only. Mode 2 is the old immediate dump, explicit only. */
+#define DBT_BUF_BYTES           (512u * 1024u)
+#define DBT_MAX_FRAMES          1024u
+#define DBT_DUMP_BYTES_PER_SEC  4096u
+#define DBT_DUMP_BURST_BYTES    1024u   /* token bucket cap: the largest burst one slice can print */
+
+struct dbt_frame {
+	uint32_t raw;           /* RAW frame number, for offline alignment with the console milestones */
+	uint32_t off;           /* offset of the stored bytes in dbt_buf */
+	uint32_t ms;            /* ms since the initial drain, when the frame arrived */
+	uint16_t plen;          /* payload bytes the CP sent */
+	uint16_t stored;        /* bytes kept here (the sample cap is 2048) */
+	uint8_t phase;          /* enum sit_phase at arrival */
+};
+static uint8_t dbt_buf[DBT_BUF_BYTES];
+static struct dbt_frame dbt_frames[DBT_MAX_FRAMES];
+static uint32_t dbt_used;               /* bytes stored in dbt_buf */
+static uint32_t dbt_count;              /* frames stored, dumped or not */
+static uint32_t dbt_dump_idx;           /* next frame to dump */
+static uint32_t dbt_dump_off;           /* bytes of that frame already printed */
+static bool dbt_dump_allowed;           /* set once sit_start() has returned */
+static bool dbt_drained_said;
+static uint64_t dbt_last_slice_ms;
+static uint32_t dbt_tokens;
+
+/* Make room by dropping the frames already dumped: move what is left to the front. Only called from capture,
+ * which runs in the modem thread, the same thread that dumps, so no locking. */
+static void
+dbt_compact(void)
+{
+	uint32_t keep_from, i;
+
+	if (dbt_dump_idx == 0)
+		return;
+	keep_from = dbt_dump_idx < dbt_count ? dbt_frames[dbt_dump_idx].off : dbt_used;
+	if (keep_from != 0 && keep_from < dbt_used)
+		memmove(dbt_buf, dbt_buf + keep_from, dbt_used - keep_from);
+	dbt_used -= keep_from;
+	for (i = dbt_dump_idx; i < dbt_count; i++) {
+		dbt_frames[i - dbt_dump_idx] = dbt_frames[i];
+		dbt_frames[i - dbt_dump_idx].off -= keep_from;
+	}
+	dbt_count -= dbt_dump_idx;
+	dbt_dump_idx = 0;
+	dbt_dump_off = 0;
+}
+
+/* Capture one DBT frame in the default mode: copy only, print nothing. */
+static void
+dbt_capture(const uint8_t *sample, uint32_t take, uint32_t plen)
+{
+	struct dbt_frame *f;
+
+	if (dbt_count == DBT_MAX_FRAMES || take > DBT_BUF_BYTES - dbt_used)
+		dbt_compact();
+	if (dbt_count == DBT_MAX_FRAMES || take > DBT_BUF_BYTES - dbt_used) {
+		dbt_dropped++;
+		dbt_dropped_bytes += plen;
+		return;
+	}
+	f = &dbt_frames[dbt_count++];
+	f->raw = raw_frames;
+	f->off = dbt_used;
+	f->ms = (uint32_t)ms_since_drain();
+	f->plen = plen > 0xffffu ? 0xffffu : (uint16_t)plen;
+	f->stored = (uint16_t)take;
+	f->phase = (uint8_t)sit_phase;
+	memcpy(dbt_buf + dbt_used, sample, take);
+	dbt_used += take;
+	dbt_captured++;
+	dbt_captured_bytes += plen;
+	dbt_drained_said = false;
+}
+
+/* Print one slice of the buffered dump, bounded by the token bucket. Called from the poll loop after
+ * sit_start() returned; never from the capture path, so the sequence itself cannot be stalled by printing. */
+static void
+dbt_dump_slice(void)
+{
+	uint64_t now;
+	uint32_t budget;
+
+	if (!dbt_dump_allowed || troika_dbt_mode != 0)
+		return;
+	now = ms_since_drain();
+	if (dbt_last_slice_ms != 0 && now > dbt_last_slice_ms) {
+		uint64_t add = (now - dbt_last_slice_ms) * DBT_DUMP_BYTES_PER_SEC / 1000;
+
+		dbt_tokens = add >= DBT_DUMP_BURST_BYTES ? DBT_DUMP_BURST_BYTES :
+		    dbt_tokens + (uint32_t)add > DBT_DUMP_BURST_BYTES ? DBT_DUMP_BURST_BYTES :
+		    dbt_tokens + (uint32_t)add;
+	}
+	dbt_last_slice_ms = now;
+	budget = dbt_tokens;
+	while (budget != 0 && dbt_dump_idx < dbt_count) {
+		struct dbt_frame *f = &dbt_frames[dbt_dump_idx];
+		uint32_t n;
+
+		n = f->stored - dbt_dump_off;
+		if (n > budget)
+			n = budget;
+		if (n < f->stored - dbt_dump_off)
+			n -= n % 48;    /* whole 48 byte lines only, except the frame tail */
+		if (n == 0)
+			break;          /* wait for tokens; the header is not printed yet */
+		if (dbt_dump_off == 0)
+			sit_say("modem: DBT frame %u payload %u stored %u phase %s at %u ms since initial drain\n",
+			    f->raw, f->plen, f->stored, sit_phase_names[f->phase], f->ms);
+		{
+			/* Spaced hex in 48 byte lines, offsets absolute in the frame, as the offline
+			 * analyser (core/tools/troika-dbt.py) reads them. A slice may end mid-line-group;
+			 * lines stay whole because n is rounded down to a line, except the frame tail. */
+			uint32_t done = 0;
+
+			while (done < n) {
+				uint32_t line_n = n - done > 48 ? 48 : n - done;
+				char line[161];
+				uint32_t w = 0;
+				static const char h[] = "0123456789abcdef";
+				const uint8_t *p = dbt_buf + f->off + dbt_dump_off + done;
+
+				for (uint32_t i = 0; i < line_n; i++) {
+					if (i != 0 && (i & 3) == 0)
+						line[w++] = ' ';
+					line[w++] = h[p[i] >> 4];
+					line[w++] = h[p[i] & 15];
+				}
+				line[w] = 0;
+				sit_say("modem: dbt[%u..%u]: %s\n", dbt_dump_off + done,
+				    dbt_dump_off + done + line_n - 1, line);
+				done += line_n;
+			}
+			dbt_dump_off += n;
+			budget -= n;
+		}
+		if (dbt_dump_off >= f->stored) {
+			dbt_dump_idx++;
+			dbt_dump_off = 0;
+			raw_dbt_shown++;
+		} else {
+			break;
+		}
+	}
+	dbt_tokens = budget;
+	if (dbt_dump_idx >= dbt_count && dbt_captured != 0 && !dbt_drained_said) {
+		dbt_drained_said = true;
+		sit_say("modem: DBT dump drained: captured %u frames/%u payload bytes, dropped %u/%u, "
+		    "shown %u\n", dbt_captured, dbt_captured_bytes, dbt_dropped, dbt_dropped_bytes,
+		    raw_dbt_shown);
 	}
 }
 
@@ -907,16 +1081,25 @@ raw_pump_rx(void)
 		if (ch == 0x51) {
 			raw_cplog_frames++;
 			raw_cplog_bytes += plen;
-			if (troika_sdm && sdm_dump && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10 &&
-			    raw_dbt_shown < 2000) {
+			if (troika_sdm && sdm_dump && take >= 16 && sample[0] == 0x7f && sample[9] == 0x05 && sample[10] == 0x10) {
 				/* A DBT trace record (group 5 = TRACE_DATA, 0x10): after the 15 byte SDM header come
 				 * trace_item_id/level and DBT entries whose dbt_addr points into the CP's MAIN image
-				 * (0x40010000..), resolvable offline against modem_b.img.  Dump the whole frame: the old 720 byte cap
-				 * kept only about half the payload bytes of the modem61-68 logs, and the old 900
-				 * frame cap cut the dump before the polls ended. */
-				raw_dbt_shown++;
-				sit_say("modem: DBT frame %u payload %u\n", raw_frames, plen);
-				hexdump_spaced("dbt", sample, take);
+				 * (0x40010000..), resolvable offline against modem_b.img. How it reaches the console is
+				 * troika_modem_dbt: the default buffers it and dumps after sit_start() at a bounded
+				 * rate, because dumping whole frames here flooded the serial and killed the sequence
+				 * before the polls (session modem69-72). */
+				if (troika_dbt_mode == 2) {
+					if (raw_dbt_shown < 2000) {
+						raw_dbt_shown++;
+						sit_say("modem: DBT frame %u payload %u\n", raw_frames, plen);
+						hexdump_spaced("dbt", sample, take);
+					}
+				} else if (troika_dbt_mode == 1) {
+					dbt_captured++;
+					dbt_captured_bytes += plen;
+				} else {
+					dbt_capture(sample, take, plen);
+				}
 			} else if (troika_sdm) {
 				/* Non-DBT SDM frames are binary trace; skip. */
 			} else if (raw_cplog_shown < 120) {
@@ -1928,9 +2111,18 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 
 	sit_start();
 
+	/* The sequence is done: the buffered DBT dump may now reach the console, sliced and rate bounded, from
+	 * this loop, so printing can never stall sit_start() again. */
+	dbt_dump_allowed = true;
+	if (troika_sdm && troika_dbt_mode == 0)
+		sit_say("modem: DBT buffered dump starting: captured %u frames/%u payload bytes, dropped %u/%u, "
+		    "rate %u payload bytes/s\n", dbt_captured, dbt_captured_bytes, dbt_dropped,
+		    dbt_dropped_bytes, DBT_DUMP_BYTES_PER_SEC);
+
 	uint32_t polls = 0;
 	for (;;) {
 		engine_wait_ms(10);
+		dbt_dump_slice();
 		/* pdp_ip0's waiting packets (hakios.troika_cell.c): each one goes to the CP on the RAW PDP channel. */
 		hakios_troika_cell_drain();
 		if (waited_ms >= 5000) {
@@ -1980,11 +2172,14 @@ troika_modem_thread(__unused void *arg, __unused wait_result_t wr)
 			if ((polls % 4) == 0)
 				sit_say("modem: link: %u FMT frames, %u bad, %u indications, %llu IRQ hit(s), %s; RAW %u frames, "
 				    "%u bad, CPLOG %u frames/%u bytes, PDP %u frames/%u bytes, other channels %u frames "
-				    "(RFS 0x29: %u), RAW TX %u (raw rx head %u tail %u)\n",
+				    "(RFS 0x29: %u), RAW TX %u (raw rx head %u tail %u); DBT mode %d captured %u/%u "
+				    "dropped %u/%u queued %u shown %u\n",
 				    rx_frames, rx_bad,
 				    rx_indications, (unsigned long long)irq_count, irq_attached ? "IRQ attached" : "polling only",
 				    raw_frames, raw_bad, raw_cplog_frames, raw_cplog_bytes, raw_pdp_frames, raw_pdp_bytes,
-				    raw_other_frames, raw_other_ch_frames[0x29], raw_tx_frames, ipc_map[8], ipc_map[9]);
+				    raw_other_frames, raw_other_ch_frames[0x29], raw_tx_frames, ipc_map[8], ipc_map[9],
+				    troika_dbt_mode, dbt_captured, dbt_captured_bytes, dbt_dropped, dbt_dropped_bytes,
+				    dbt_count - dbt_dump_idx, raw_dbt_shown);
 		}
 		waited_ms += 10;
 	}
@@ -2016,6 +2211,8 @@ hakios_troika_modem_init(void)
 				troika_time = t != 0;
 			if (PE_parse_boot_argn("troika_modem_sdm", &t, sizeof(t)))
 				troika_sdm = t != 0;
+			if (PE_parse_boot_argn("troika_modem_dbt", &t, sizeof(t)))
+				troika_dbt_mode = t > 2 ? 2 : (int)t;
 			if (PE_parse_boot_argn("troika_modem_sim", &t, sizeof(t)))
 				troika_simflow = t > 2 ? 2 : (int)t;
 			if (PE_parse_boot_argn("troika_modem_profile", &t, sizeof(t)))
@@ -2042,7 +2239,10 @@ hakios_troika_modem_init(void)
 	if (troika_sms_pdu[0] != 0)
 		sit_say("modem: SMS test queued (%u PDU hex chars) for after registration\n", (unsigned)strlen(troika_sms_pdu));
 	if (troika_sdm)
-		sit_say("modem: SDM diagnostic session (RAW ch 0x51/CPLOG) will be started after radio ON\n");
+		sit_say("modem: SDM diagnostic session (RAW ch 0x51/CPLOG) will be started after radio ON; "
+		    "DBT capture mode %d (%s)\n", troika_dbt_mode,
+		    troika_dbt_mode == 0 ? "buffered, throttled dump after sit_start" :
+		    troika_dbt_mode == 1 ? "count only" : "immediate whole-frame dump");
 	if (kernel_thread_start(troika_modem_thread, NULL, &thread) != KERN_SUCCESS) {
 		sit_say("modem: no thread: the modem is not brought up\n");
 		return;
