@@ -300,3 +300,65 @@ montar o ramdisk novo (apfs-extract.py + mkapfs.py já usados) e rodar comigo at
 validar o stub AirLink e o pedido VIRTUAL_IF_CREATE (94/95/503) e o que o sharingd faz em seguida.
 Antes de mexer, diga-me em poucas frases onde o tópico parou e qual o primeiro passo.
 ```
+## Fechamento off-line da bt19 (2026-12-31)
+
+Na branch `claude/wifi-bt`, sobre a main `4e80c14`, sem PR: `2b1a38a` implementa o selector 0 do user client
+AirLink no formato do `BoardAWDL.cpp` do ios-hyper (BSD-2-Clause-Patent conferida arquivo a arquivo, crédito no
+código), com `HakiosAWDLGet()` em `core/drivers/wifi/hakios.apple80211.c` reaproveitando as respostas `get_awdl()`
+do `awdl0`; o nome `HakiosAWDLUserClient` ficou, porque a referência funcionando usa classe própria fora da lista
+do entitlement e publica `NativeSandboxGrantProcess` com `wifip2pd,wifid`, que o stub já publicava. `3c6d31c`
+responde os pedidos `apple80211` 5 `POWERSAVE`, 6 `PROTMODE` e 18 `INT_MIT` como desligados, que é o estado real
+desta estação; seguem recusados 8, 57, 346, 386, 387, 423 e o set 422, sem formato público conferido.
+
+O bloqueio do `wifip2pd` ficou com a causa provada no IPSW local e na desmontagem do binário, e não é perfil
+faltando na seleção da imagem: não há `System/Library/Sandbox/Profiles` no rootfs, o plist stock não tem
+`SandboxProfile`, o entitlement declara `com.apple.private.sandbox.profile:embedded` com o valor `wifip2pd` e os
+perfis vivem compilados no Sandbox.kext do kernelcache da Apple, que este kernel aberto não tem. No lugar dele, o
+stand-in responde permitido a toda consulta, então o `sandbox_check` do daemon retorna zero, ele conclui que não
+está confinado e sai, que é o `Sandbox check failed` repetido por boot. A edição desenhada nesse stand-in foi
+recusada pela política de segurança da ferramenta e não foi feita por outro caminho; sem ela, o `wifip2pd`
+continua morrendo e o advertising do AirDrop segue bloqueado nesse ponto, mesmo com o selector 0 pronto. Se esse
+trecho um dia entrar por mãos de Luis, a frente retoma compilando e testando.
+
+Compilação no desktop, clone próprio da branch: `hakios-kernel` de 15.652.776 bytes, SHA-256
+`ab1eb21d4c612a6633158ba6cee92cc882d0ce24880c2a8bb568092a99271f15`, e `loader.efi` de 99.840 bytes, SHA-256
+`61d729b6cec8ffd77db1288eae0f74b42dfe4009487117b9c0fda84819fe2341`, com a string do selector 0 presente no kernel.
+Bancada de host: `scsc-wpa-reset-test` passou; `scsc-hip4-test` falhou numa asserção do próprio teste e
+`boot-args-test` acusou o catálogo de boot-args desatualizado, ambos fora dos dois arquivos da bt19 e portanto
+pré-existentes a esta rodada. `docs-check` passou com 59 páginas e 149 links.
+
+Ramdisk novo `root-wifi-bt19.apfs` (24.195.072 bytes, SHA-256
+`e00a805f55f282c19a01b4975cf96ee4abf633b29c9d02f1b837802852a40847`), montado a partir do `glmetal-root19.apfs`
+extraído com o `apfs-tool` do próprio kernel e reconstruído com o `mkapfs.py`, com reextração idêntica arquivo a
+arquivo. O `apfs-tool` compilou no desktop com o cabeçalho temporário de SHA-256 do Node
+(`CPATH=/usr/include/node`, ligado à `libcrypto` do sistema, a saída registrada em
+[IMAGENS.md](../IMAGENS.md)), sem instalar pacote; a extração usou cópia local do `apfs-extract.py` com o
+`os.lchmod` protegido, que não existe no Linux. Entraram os jobs `com.apple.wifip2pd` e `com.apple.bluetoothd`,
+que o ramdisk da glmetal19 não trazia, a partir dos plists stock do rootfs local no padrão do `mkjobs.py`
+(saída e erro no console; `OS_ACTIVITY_DT_MODE=YES` no `wifip2pd`), só dentro da imagem local, nada da Apple no
+repositório.
+
+Imagem `xnu-troika-wifi-bt19.img` (52.148.224 bytes, SHA-256
+`16e6da4cf87b38390e32d9b07098c82fd72ac191250f3deb2e5c328a32406ce5`), com os argumentos da glmetal19 trocando
+`scsc=6` por `scsc=8` (o nível que sobe o Bluetooth e também roda a estação Wi-Fi) e acrescentando
+`bt_airdrop=2 awdl_cap=1 awdl_stub=1`, `restart_to=fastboot` conferido dentro da imagem e retorno do loader em
+1800 s. Ficou na máquina de montagem, na pasta da frente, e copiada ao MacBook, com tamanho e SHA-256
+idênticos dos dois lados por leitura de volta; o disco do MacBook tinha 4,0 GiB livres antes da cópia e 3,9 GiB
+depois. Uma primeira montagem com `scsc=6` foi descartada e renomeada, sem ir ao MacBook.
+
+Fila de aparelho registrada, atrás de Metal, modem, áudio, sono, bateria e estresse, sem furar a trava atômica no
+MacBook e sem nada que dependa de Luis. Primeiro, fumaça com timeout de 180 s: init HCI, scan LE, auto-join do
+Wi-Fi, `wifi ip`, DNS e HTTP 200, com retorno ao fastboot e slot `b` conferido; se falhar, o resto fica para
+depois e o aparelho é liberado com o log em pasta privada. Segundo, Ajustes de Wi-Fi e Bluetooth por toques
+automáticos com timeout de 240 s, capturas antes e depois e `msgbuf` antes do `return`, para provar ou refutar o
+congelamento da página de Wi-Fi e a lista vazia do Bluetooth. Terceiro, AirDrop por toque automático com timeout
+de 240 s, lendo sobrevivência do `wifip2pd`, abertura do user client, chamada do selector 0 e comandos de
+advertising; com o bloqueio de sandbox como está, o esperado é o `wifip2pd` continuar morrendo, e o valor do
+passo é confirmar isso na bt19 e provar o resto do caminho. Nenhum nome de rede nem identificador vai para o
+repositório público.
+
+Visto no aparelho continua sendo o de antes: Wi-Fi WPA2 em 2,4 e 5 GHz conectando e navegando, Bluetooth com
+init HCI, scan LE e conexão ACL, relatórios LE entregues sem a página listar aparelhos e AirDrop sem advertising.
+Só compila: o selector 0 do AirLink, as respostas `apple80211` 5, 6 e 18 e o ramdisk com os dois jobs. Não
+sabido: qualquer comportamento novo da bt19 no aparelho, a página de Wi-Fi congelando, a lista de Bluetooth vazia
+com nome `(null)` e todo o resto da lista de pendências.
