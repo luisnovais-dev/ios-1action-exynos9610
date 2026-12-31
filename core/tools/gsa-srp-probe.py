@@ -181,9 +181,97 @@ def run_probe(label, identity):
     except Exception as e:
         print("  retry HTTP %d unparseable: %r" % (st3, e))
 
+def run_remote(server, email):
+    """fairplay-58: Sideloader #133 path -- real Mac anisette headers from a classic v1 server
+    (GET / returns the full set: MD, MD-M, MD-RINFO, MD-LU, device id, client info, time;
+    GET /v3/client_info returns the matching client_info + user_agent). No local provisioning,
+    no machine created. The Apple ID itself is only sent to gsa.apple.com, never to the server."""
+    server = server.rstrip("/")
+    print("[remote] server:", server)
+    # the server 403s the Python-urllib User-Agent (checked live); a normal one is accepted
+    browser = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"}
+    st, body, _ = http(server + "/", browser, None, "GET")
+    if st != 200:
+        print("  anisette GET / -> HTTP", st)
+        return
+    v1 = json.loads(body)
+    st2, body2, _ = http(server + "/v3/client_info", browser, None, "GET")
+    ci = json.loads(body2) if st2 == 200 else {}
+    client_info = ci.get("client_info") or v1.get("X-MMe-Client-Info")
+    ua = ci.get("user_agent") or "akd/1.0"
+    md = v1.get("X-Apple-I-MD")
+    mid = v1.get("X-Apple-I-MD-M")
+    rinfo = v1.get("X-Apple-I-MD-RINFO")
+    lu = v1.get("X-Apple-I-MD-LU", "")
+    devid = v1.get("X-Mme-Device-Id", str(uuid.uuid4()).upper())
+    serial = "C02SYNTH0000"
+    if not (md and mid and rinfo and client_info):
+        print("  incomplete anisette response:", sorted(v1.keys()))
+        return
+    print("[remote] identity:", client_info)
+    print("[remote] ua:", ua, "| machine:", devid[:8] + "... | MD", len(md), "chars | RINFO", rinfo)
+
+    def hdrs():
+        h = {
+            "User-Agent": ua,
+            "X-Mme-Device-Id": devid,
+            "X-Apple-I-MD-LU": lu,
+            "X-MMe-Client-Info": client_info,
+            "X-Apple-Client-App-Name": "Setup",
+            "X-Apple-I-Client-Time": v1.get("X-Apple-I-Client-Time") or now_utc(),
+            "X-Apple-I-TimeZone": v1.get("X-Apple-I-TimeZone", "UTC"),
+            "X-Apple-Locale": v1.get("X-Apple-Locale", "en_US"),
+            "X-Apple-I-MD": md,
+            "X-Apple-I-MD-M": mid,
+            "X-Apple-I-MD-RINFO": rinfo,
+            "X-Apple-I-SRL-NO": serial,
+        }
+        return h
+
+    h = hdrs()
+    cpd = {
+        "bootstrap": True, "icscrec": True, "loc": "en_US", "pbe": False, "prkgen": True,
+        "svct": "iCloud",
+        "X-Apple-I-MD": md, "X-Apple-I-MD-M": mid, "X-Apple-I-MD-RINFO": rinfo,
+        "X-Apple-I-MD-LU": lu, "X-Mme-Device-Id": devid, "X-MMe-Client-Info": client_info,
+        "X-Apple-I-Client-Time": h["X-Apple-I-Client-Time"],
+        "X-Apple-I-TimeZone": h["X-Apple-I-TimeZone"], "X-Apple-Locale": h["X-Apple-Locale"],
+        "X-Apple-I-SRL-NO": serial,
+    }
+    gs_url = "https://gsa.apple.com/grandslam/GsService2"
+    a = int.from_bytes(os.urandom(32), "big")
+    A = pow(G, a, N)
+    A_bytes = A.to_bytes((A.bit_length() + 7) // 8, "big")
+    h2 = dict(h)
+    h2["Content-Type"] = "text/x-xml-plist"
+    h2["Accept"] = "*/*"
+    req = {"Header": {"Version": "1.0.1"},
+           "Request": {"A2k": A_bytes, "o": "init", "ps": ["s2k", "s2k_fo"], "u": email, "cpd": cpd}}
+    st3, body3, _ = http(gs_url, h2, plistlib.dumps(req, fmt=plistlib.FMT_XML), "POST")
+    print("[remote] SRP init -> HTTP", st3, "(%d bytes)" % len(body3))
+    try:
+        resp = plistlib.loads(body3)
+    except Exception:
+        print("  body:", body3[:300])
+        return
+    R = resp.get("Response", {}) if isinstance(resp, dict) else {}
+    Status = R.get("Status", {}) if isinstance(R, dict) else {}
+    print("  Status:", Status)
+    print("  has i:", "i" in R, "has s:", "s" in R, "has B:", "B" in R, "has sp:", "sp" in R, "has c:", "c" in R)
+    if isinstance(Status, dict) and Status.get("ec") == -22421:
+        print("  note: -22421 with remote anisette too; a v1 server cannot build the SRM for ITS")
+        print("        machine from here (keys stay on the server) -- try the other server, or v3.")
+    elif isinstance(R, dict) and "i" in R:
+        print("  => Apple accepted the request and returned the SRP challenge (ec=0 path).")
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "old"
     email = sys.argv[2] if len(sys.argv) > 2 else "test@example.com"
+    server = sys.argv[3] if len(sys.argv) > 3 else ""
+    if mode == "remote":
+        run_remote(server or "https://ani.iloader.app", email)
+        raise SystemExit(0)
     if mode == "old":
         ident = {"ua": "akd/1.0", "ci": "<MacBookPro18,3> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
                  "app": "Setup", "serial": "", "email": email}

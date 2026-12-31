@@ -1751,3 +1751,77 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Proximo passo**: rodar o probe com a conta real e ler o retry: se vier desafio i/s/B, o resync
   nosso limpa e o aparelho so precisa do UA da fairplay-55; se repetir -22421, nem um cliente perfeito
   limpa — ai sim anisette Mac real remoto (caminho do Sideloader #133) ou bloqueio server-side.
+
+
+### fairplay-57 (2026-12-30 23:36): o resync nosso NAO limpa a exigencia (fora do aparelho, cliente perfeito)
+
+- Execucao do probe com a conta real e o fluxo completo: init -> -22421 (SIM #1) -> SRM da MESMA
+  maquina (estado hw.bin/adi.pb) -> midSyncMachine **HTTP 200 ec=0** (aceito, com desafio real) ->
+  **retry init -> -22421 de novo, com SIM #2 novo** (has i/s/B: False). Reproduz no host, com cliente
+  minimo e UA/ClientInfo/serial coerentes com a mint, exatamente o loop do aparelho (fairplay-48..55).
+- **Decodificacao dos SIMs**: versao 4; [4..8) e [12..32) aleatorios; [8..12) NAO e contador de tempo
+  (3180173003 / 3429654810 / 4260411675 — longe de epoch/30=59956160); sem sinal de deriva de relogio.
+- **Exoneracoes acumuladas**: formato do request (init identico ao isideload), serial, identidade,
+  UA-da-mint, estrutura/chave/flag do SRM (bate com o Appleseum), derivacao do otp() (os controles do
+  apple-auth#3 fazem login com a mesma biblioteca) — tudo igual às referencias que fazem login.
+- **O que resta**: a exigencia e **condicional a conta** (conta inexistente -> ec=-1 no IDMS, sem
+  demanda; esta conta -> demanda sempre; apple-auth#3 tem o mesmo padrao com controles passando e segue
+  sem resposta do mantenedor). Discriminador = **uma segunda Apple ID (controle) no mesmo probe** — se a
+  conta controle passar (i/s/B ou ec=-1), esta conta esta em algum estado do lado da Apple; se tambem
+  exigir, nosso SRM nao verifica (unico suspeito restante). Opcoes com uma unica conta: descanso sem
+  nenhuma maquina nova (cada boot reprovisiona = maquina nova; persistir o perfil vira prioritario),
+  anisette Mac real remoto (Sideloader #133), ou fechar P3 como bloqueio server-side documentado.
+
+
+### fairplay-58 (2026-12-30 23:44-23:57): modo remote no probe (caminho do Sideloader #133)
+
+- **Servidores v1 verificados ao vivo**: GET em https://mac-ani.jkcoxson.com/ e https://ani.iloader.app/
+  devolve o conjunto completo (X-Apple-I-MD, MD-M, MD-RINFO, MD-LU, SRL-NO, TimeZone, Locale,
+  X-MMe-Client-Info, X-Mme-Device-Id, Client-Time); /v3/client_info devolve o par client_info+UA
+  (iloader: MacBookPro13,3 / Mac OS X;10.12.6;16G29 + akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0).
+  O servidor 403 o User-Agent Python-urllib (testado ao vivo); Mozilla/curl passam.
+- **gsa-srp-probe.py ganhou o modo "remote"** (sh: ... [email] remote [server]): busca os headers do
+  servidor, NAO provisiona nada local (zero maquinas novas), monta init/cpd com a identidade e a
+  anisette do servidor (serial C02SYNTH0000 nosso, para passar o gate), e imprime Status + i/s/B.
+  Auto-teste com conta ficticia: init -> HTTP 200 ec=-1 (gate de anisette passou) com anisette real
+  de Mac remoto.
+- **O que o Sideloader #133 faz (a referencia)**: (1) platform checks — claim coerente com a origem da
+  ADI (Android quando local; Mac so onde obrigatorio, token Xcode senao -80046; text/xml nos GrandSlam
+  locais); (2) para login de Apple ID, a Apple recusa ADI local nao-Mac -> usa servidor de anisette Mac
+  classico (lista: mac-ani.jkcoxson.com, ani.iloader.app; timeout 10 s; override SIDELOADER_ANISETTE_URL
+  ou arquivo anisette_url; local/none mantem o local): sem provisionamento local, o login usa o
+  client_info do servidor em tudo (login, 2FA, token Xcode, developer). Teste do autor: init responde
+  Status.ec=0 com i/s/B/c/sp — "a parte que a ADI local nao conseguia alcancar". O servidor so fornece
+  headers de anisette; a requisicao do Apple ID vai direto do cliente para a Apple (PR aberto).
+- **Proximo passo decisivo**: rodar o probe remote com a conta real — se vier i/s/B, a linhagem Mac
+  real satisfaz a exigencia e implementamos o modo remote no fork; se repetir -22421, nem anisette real
+  limpa esta conta.
+
+
+### fairplay-59 (2026-12-31 00:06-00:20): modo remote ADOTADO no fork — o login passa a usar anisette Mac real
+
+- **Prova decisiva (probe, sem aparelho)**: com o modo remote (anisette de https://ani.iloader.app),
+  as DUAS contas (principal e controle) receberam do GSA **Status ec=0 com i/s/B/c/sp** — o desafio SRP
+  chegou. Localmente as mesmas contas davam -22421 (principal) / 503-throttle (controle). Conclusao: a
+  exigencia era da **linhagem da anisette** (a nossa mint local nunca satisfazia o resync), nao da conta,
+  nao do formato do request, nao do serial.
+- **Implementacao no fork (inject_anisette.mm)**:
+  - maquina de estado remota: /redwood/etc/anisette-url ("local" força a ADI embutida; URL por linha,
+    testadas em ordem; sem arquivo = lista padrao ani.iloader.app + mac-ani.jkcoxson.com); TTL de 60 s,
+    backoff de 30 s apos falha, User-Agent Mozilla nos GETs (os servidores 403 urllib — testado);
+  - request_json() (GET, 10 s, NSJSONSerialization) + remote_ready()/remote_invalidate();
+  - headers() serve MD/MD-M/RINFO do servidor quando ativo; ensure_provisioned() nao provisiona local
+    quando remoto esta ativo (ZERO maquinas novas por boot/login);
+  - getters de login (login_client_info/login_user_agent/login_device_id/login_lu) usados em
+    align_auth_request, our_set_value, our_aias_request e no force-UA da fairplay-55 — a identidade do
+    request passa a ser a do servidor (regra do AltSign #61 por construcao); serial continua o nosso
+    C02SYNTH0000 (passou o gate no probe remoto);
+  - resync() em modo remoto: apenas refaz o fetch (o SIM e da maquina do servidor; sem SRM nosso);
+  - store AMD e provisionamento local continuam LOCAIS (binding da loja nao muda);
+  - config da imagem: fairplay-root/etc/anisette-url com a lista padrao.
+- **fairplay-56** (imagem pronta, nao bootada): dylib compila, testes de host verdes (anisette-http,
+  anisette-adi, inject-store, inject-mescal). Proximo teste de aparelho: login real com a conta deve
+  seguir para o=complete/2FA com a anisette do servidor.
+- **Riscos registrados**: dependencia de terceiro (disponibilidade/confianca — o servidor ve IP+timing,
+  nunca username/senha); se cair, fallback local (que volta ao -22421 nesta conta); reversao = escrever
+  "local" em /redwood/etc/anisette-url.

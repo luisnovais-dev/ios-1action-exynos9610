@@ -91,6 +91,136 @@ constexpr const char *kClientInfo = "<MacBookPro13,3> <Mac OS X;26.6;25F84> <com
 constexpr const char *kUserAgent = "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0";
 constexpr const char *kAppName = "Setup";
 constexpr const char *kStateDirectory = "/private/var/hakios-anisette";
+/* Config for the login anisette (fairplay-59): "local" forces the built-in ADI; any other non-comment
+ * line is a server URL (tried in order). Missing file -> the default list below. The GSA refused our
+ * locally minted anisette lineage for this account (ec=-22421 / hsc 434, a resync demand no SRM ever
+ * satisfied; apple-auth#3 has the same); with headers from a server that runs on real Mac hardware
+ * (the Sideloader #133 path) the same account's srp-init returns ec=0 + i/s/B -- proved off-device
+ * with core/tools/gsa-srp-probe.py "remote" (2026-12-31). The Apple ID itself is only ever sent to
+ * gsa.apple.com; the anisette server only sees header fetches. */
+static NSString *const kAnisetteUrlConfig = @"/redwood/etc/anisette-url";
+static bool g_remote_resolved = false;
+static bool g_remote_want = false;
+static bool g_remote_active = false;
+static NSDictionary *g_remote_headers = nil; /* v1 response + user_agent from /v3/client_info */
+static std::int64_t g_remote_fetched_ms = 0; /* >0 fresh, <0 last failure (backoff), 0 never */
+static NSArray<NSString *> *g_remote_urls = nil;
+static std::mutex g_remote_mu;
+
+/* GET a JSON object; the classic anisette servers 403 the urllib-style User-Agent (checked live),
+ * so a browser one goes out. 10 s per request, like Sideloader's list timeout. */
+static NSDictionary *request_json(NSString *url)
+{
+	if (![url hasPrefix:@"https://"]) {
+		return nil;
+	}
+	NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
+	[request setValue:@"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"
+	    forHTTPHeaderField:@"User-Agent"];
+	__block NSData *body = nil;
+	__block NSInteger status = 0;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	NSURLSessionDataTask *task =
+	    [[NSURLSession sharedSession] dataTaskWithRequest:request
+	                                     completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+		                                     body = data;
+		                                     if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+			                                     status = ((NSHTTPURLResponse *)response).statusCode;
+		                                     }
+		                                     dispatch_semaphore_signal(done);
+	                                     }];
+	[task resume];
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0) {
+		return nil;
+	}
+	if (status != 200 || body == nil) {
+		return nil;
+	}
+	id json = [NSJSONSerialization JSONObjectWithData:body options:0 error:nil];
+	return [json isKindOfClass:[NSDictionary class]] ? json : nil;
+}
+
+static void remote_resolve_locked(void)
+{
+	if (g_remote_resolved) {
+		return;
+	}
+	g_remote_resolved = true;
+	NSMutableArray<NSString *> *urls = [NSMutableArray array];
+	NSString *cfg = [NSString stringWithContentsOfFile:kAnisetteUrlConfig encoding:NSUTF8StringEncoding error:nil];
+	if (cfg != nil) {
+		for (NSString *raw in [cfg componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+			NSString *line = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+			if (line.length == 0 || [line hasPrefix:@"#"]) {
+				continue;
+			}
+			if ([line caseInsensitiveCompare:@"local"] == NSOrderedSame ||
+			    [line caseInsensitiveCompare:@"none"] == NSOrderedSame) {
+				g_remote_want = false;
+				say("anisette remote: disabled by %s", kAnisetteUrlConfig.UTF8String);
+				return;
+			}
+			[urls addObject:line];
+		}
+	}
+	if (urls.count == 0) {
+		[urls addObject:@"https://ani.iloader.app"];
+		[urls addObject:@"https://mac-ani.jkcoxson.com"];
+	}
+	g_remote_urls = urls;
+	g_remote_want = true;
+}
+
+/* True when remote headers are (or were just) available. Under g_remote_mu; may do HTTP on first use. */
+static bool remote_ready(void)
+{
+	std::lock_guard<std::mutex> lock(g_remote_mu);
+	remote_resolve_locked();
+	if (!g_remote_want) {
+		return false;
+	}
+	const std::int64_t now_ms = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970] * 1000.0);
+	if (g_remote_active && now_ms - g_remote_fetched_ms < 60000) {
+		return true; /* fresh for the length of a login */
+	}
+	if (!g_remote_active && g_remote_fetched_ms < 0 && now_ms + g_remote_fetched_ms < 30000) {
+		return false; /* back off 30 s after a failure */
+	}
+	for (NSString *base in g_remote_urls) {
+		NSDictionary *v1 = request_json([base stringByAppendingString:@"/"]);
+		NSString *md = [v1 isKindOfClass:[NSDictionary class]] ? v1[@"X-Apple-I-MD"] : nil;
+		NSString *mid = [v1 isKindOfClass:[NSDictionary class]] ? v1[@"X-Apple-I-MD-M"] : nil;
+		NSString *rinfo = [v1 isKindOfClass:[NSDictionary class]] ? v1[@"X-Apple-I-MD-RINFO"] : nil;
+		if (![md isKindOfClass:[NSString class]] || ![mid isKindOfClass:[NSString class]] ||
+		    ![rinfo isKindOfClass:[NSString class]]) {
+			continue;
+		}
+		NSMutableDictionary *merged = [v1 mutableCopy];
+		NSDictionary *ci = request_json([base stringByAppendingString:@"/v3/client_info"]);
+		NSString *ua = [ci isKindOfClass:[NSDictionary class]] ? ci[@"user_agent"] : nil;
+		if ([ua isKindOfClass:[NSString class]] && ua.length > 0) {
+			merged[@"user_agent"] = ua;
+		}
+		g_remote_headers = merged;
+		g_remote_active = true;
+		g_remote_fetched_ms = now_ms;
+		say("anisette remote: %s answered (client-info %s, ua %s)", base.UTF8String,
+		    [merged[@"X-Mme-Client-Info"] isKindOfClass:[NSString class]] ? [(NSString *)merged[@"X-MMe-Client-Info"] UTF8String] : "(none)",
+		    [ua isKindOfClass:[NSString class]] ? ua.UTF8String : "(none)");
+		return true;
+	}
+	g_remote_active = false;
+	g_remote_fetched_ms = -now_ms;
+	say("anisette remote: all servers failed; local fallback");
+	return false;
+}
+
+static void remote_invalidate(void)
+{
+	std::lock_guard<std::mutex> lock(g_remote_mu);
+	g_remote_fetched_ms = 0;
+	g_remote_active = false;
+}
 
 NSString *
 ns(const std::string &value)
@@ -143,6 +273,54 @@ local_user_hash(void)
 	 * text of the device ID"); the other platforms send a hex digest. This fork presents a Mac. */
 	NSData *seed = [persistent_device_id() dataUsingEncoding:NSUTF8StringEncoding];
 	return [seed base64EncodedStringWithOptions:0];
+}
+
+/* Identity the LOGIN requests must claim: the one that minted the anisette actually served
+ * (remote server when active -- AltSign PR #61: User-Agent and X-MMe-Client-Info have to match the
+ * client that generated the anisette; the local synthetic pair otherwise). Serial stays ours: the
+ * probe passed the -29004 gate with C02SYNTH0000 next to remote anisette. */
+static NSString *login_client_info(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"X-Mme-Client-Info"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return @(kClientInfo);
+}
+
+static NSString *login_user_agent(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"user_agent"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return @(kUserAgent);
+}
+
+static NSString *login_device_id(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"X-Mme-Device-Id"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return persistent_device_id();
+}
+
+static NSString *login_lu(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"X-Apple-I-MD-LU"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return local_user_hash();
 }
 
 static NSString *
@@ -309,6 +487,13 @@ class AnisetteProvider {
 	Headers headers()
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		if (remote_ready()) {
+			NSString *md = g_remote_headers[@"X-Apple-I-MD"];
+			NSString *mid = g_remote_headers[@"X-Apple-I-MD-M"];
+			NSString *rinfo = g_remote_headers[@"X-Apple-I-MD-RINFO"];
+			return {std::string(md.UTF8String), std::string(mid.UTF8String),
+			        static_cast<std::uint64_t>([rinfo longLongValue])};
+		}
 		ensure_provisioned();
 		const auto seconds = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970]);
 		const auto counter = apple_auth::time_counter(seconds);
@@ -338,6 +523,15 @@ class AnisetteProvider {
 	void resync(NSData *sim)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		if (remote_ready()) {
+			/* The SIM belongs to the remote server's machine; we cannot build its SRM. Refresh the
+			 * headers instead (a fresh MD is what the retried init needs) -- with remote anisette the
+			 * GSA did not demand a resync at all in the probe. */
+			remote_invalidate();
+			(void)remote_ready();
+			say("resync: remote anisette refreshed instead of midSyncMachine");
+			return;
+		}
 		if (sim != nil && last_synced_sim_ != nil && [sim isEqualToData:last_synced_sim_]) {
 			say("resync: skipped, this SIM was already accepted by midSyncMachine");
 			return;
@@ -434,6 +628,9 @@ class AnisetteProvider {
 	{
 		if (profile_.has_value()) {
 			return;
+		}
+		if (remote_ready()) {
+			return; /* login anisette comes from the remote Mac; no local mint (no new machine) */
 		}
 		say("provisioning: starting (no cached profile)");
 		const auto headers = device_headers();
@@ -797,9 +994,9 @@ align_auth_request(id request, const char *hook)
 	if ([oldDevice isKindOfClass:[NSString class]] && [(NSString *)oldDevice length] >= 4) {
 		oldSuffix = [(NSString *)oldDevice substringFromIndex:[(NSString *)oldDevice length] - 4];
 	}
-	set_request_header(mrequest, persistent_device_id(), @"X-Mme-Device-Id");
-	set_request_header(mrequest, local_user_hash(), @"X-Apple-I-MD-LU");
-	set_request_header(mrequest, @(kClientInfo), @"X-MMe-Client-Info");
+	set_request_header(mrequest, login_device_id(), @"X-Mme-Device-Id");
+	set_request_header(mrequest, login_lu(), @"X-Apple-I-MD-LU");
+	set_request_header(mrequest, login_client_info(), @"X-MMe-Client-Info");
 	set_request_header(mrequest, @(kSerialNumber), @"X-Apple-I-SRL-NO");
 	/* User-Agent has to be the one the anisette was minted with (device_headers -> midStart/
 	 * finishMachineProvisioning and midSyncMachine all send kUserAgent). Since 2026-10-12 Apple
@@ -808,8 +1005,8 @@ align_auth_request(id request, const char *hook)
 	 * iloader); akd's own session UA is the iOS-16.5 CFNetwork one, so leaving it unaligned makes
 	 * the srp-init claim a different client than the MD -- the -22421/hsc 434 "environment" family.
 	 * X-Apple-Client-App-Name stays AuthKit's (the references mix it between mint and login). */
-	set_request_header(mrequest, @(kUserAgent), @"User-Agent");
-	set_request_header(mrequest, persistent_device_id(), @"X-Apple-I-Provisioning-Device-Id");
+	set_request_header(mrequest, login_user_agent(), @"User-Agent");
+	set_request_header(mrequest, login_device_id(), @"X-Apple-I-Provisioning-Device-Id");
 	static int logged = 0;
 	if (logged++ < 40) {
 		say("%s: auth request %s%s: aligned (was ...%s) to the provisioning identity", hook, host.UTF8String,
@@ -833,11 +1030,11 @@ our_set_value(id self, SEL cmd, id value, NSString *field)
 	}
 	id ours = nil;
 	if ([field isEqualToString:@"X-Mme-Device-Id"] || [field isEqualToString:@"X-Apple-I-Provisioning-Device-Id"]) {
-		ours = persistent_device_id();
+		ours = login_device_id();
 	} else if ([field isEqualToString:@"X-Apple-I-MD-LU"]) {
-		ours = local_user_hash();
+		ours = login_lu();
 	} else if ([field isEqualToString:@"X-MMe-Client-Info"]) {
-		ours = @(kClientInfo);
+		ours = login_client_info();
 	} else if ([field isEqualToString:@"X-Apple-I-SRL-NO"]) {
 		ours = @(kSerialNumber);
 	} else {
@@ -1073,9 +1270,9 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			    dict_get_ci(cpd_in, @"X-Apple-I-MD") != nil ? "yes" : "no",
 			    c_ri != nil ? [NSStringFromClass([c_ri class]) UTF8String] : "none",
 			    suffix4_or_none(ns(anisette.machine_id)).UTF8String);
-			NSString *ci = @(kClientInfo);
-			NSString *dev = persistent_device_id();
-			NSString *lu = local_user_hash();
+			NSString *ci = login_client_info();
+			NSString *dev = login_device_id();
+			NSString *lu = login_lu();
 			NSString *md = ns(anisette.one_time_password);
 			NSString *mdm = ns(anisette.machine_id);
 			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)anisette.routing_info];
@@ -1099,7 +1296,7 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			 * UA (iOS-16.5 CFNetwork) -- the -22421/hsc 434 "environment" family. fairplay-53 proved
 			 * the UA was absent from the final headers (align_auth_request covers only the ak_add*
 			 * path, not AIASSession). */
-			dict_set_ci(mh, @"User-Agent", @(kUserAgent));
+			dict_set_ci(mh, @"User-Agent", login_user_agent());
 			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
 			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
 			dict_set_ci_if_absent(mh, @"X-Apple-I-MD", md);
@@ -1212,7 +1409,7 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			if ([final_request isKindOfClass:[NSMutableURLRequest class]]) {
 				NSMutableURLRequest *mreq = (NSMutableURLRequest *)final_request;
 				NSString *before = [mreq valueForHTTPHeaderField:@"User-Agent"];
-				[mreq setValue:@(kUserAgent) forHTTPHeaderField:@"User-Agent"];
+				[mreq setValue:login_user_agent() forHTTPHeaderField:@"User-Agent"];
 				say("AIASSession: final User-Agent set to the mint's (was %s)",
 				    before != nil ? before.UTF8String : "(none)");
 			} else {
