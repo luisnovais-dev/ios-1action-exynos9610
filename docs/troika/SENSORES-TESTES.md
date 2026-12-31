@@ -29,6 +29,17 @@ montar, nesta página ou no log da sessão.
 Conferir nos boot-args impressos pelo `mkimage.sh` que `restart_to=fastboot` está lá antes de qualquer
 `fastboot boot`: sem ele, o reinício tenta o slot `b` e o aparelho entra em bootloop ([AGENTS.md](../../AGENTS.md)).
 
+Imagens montadas em 2026-12-31 a partir desta branch (`4a3c0f8`; o commit seguinte é só documentação), kernel,
+loader e `hello` compilados na mesma máquina do boot de fábrica, `restart_to=fastboot` conferido nos boot-args
+impressos de cada uma, copiadas para a máquina do aparelho com SHA-256 idêntico dos dois lados. Cada uma tem
+27.963.392 bytes e retorno em 120 s.
+
+| Imagem | SHA-256 |
+|---|---|
+| `xnu-troika-sensores-tsens1.img` | `f41474d7b7846d688165c41f1d568c9321fb0871017bbfaa5ffa0619d30e7b34` |
+| `xnu-troika-sensores-tsens2.img` | `e156c66430c3b709b1ac35afaeef3abc188f710d6d687a16e1bb4c98537cea85` |
+| `xnu-troika-sensores-tsens3.img` | `78a01430db46f756fc9cf2cb837df6c8228fede074d3f824c13498bed661d381` |
+
 O `tsens=3` com o iOS, para o System Check deixar de esperar dados, é a imagem completa com `tsens=3` nos boot-args,
 montada pelo procedimento de [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md); ela só entra depois que o `tsens=3` com
 `hello` provar os chips, porque sem chip respondendo não há o que o iOS publicar.
