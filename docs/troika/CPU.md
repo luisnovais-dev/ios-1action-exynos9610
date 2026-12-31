@@ -335,8 +335,9 @@ governador, a temperatura e a bateria do mesmo arquivo, e diz quando elas não e
 
 Fora do aparelho, em 2026-12-31: compilou para arm64 do iOS com 66.936 bytes e rodou na bancada nos
 dois perfis, com o padrão de fases, a conferência dos blocos e a recusa sem termômetro conferidos; o
-teste do leitor, `python3 core/tools/cpu-sustained-test.py`, passa. Nada disso foi visto no aparelho:
-o padrão nos 8 núcleos, a temperatura que ele levanta e onde o teto segura continuam não sabidos.
+teste do leitor, `python3 core/tools/cpu-sustained-test.py`, passa. Naquele momento nada disso tinha
+sido visto no aparelho; a sessão do mesmo dia, registrada ao fim desta seção, viu o padrão nos
+8 núcleos, a temperatura que ele levanta e onde o teto segura.
 
 ### Imagens prontas e fila curta da sessão longa
 
@@ -346,17 +347,17 @@ da receita completa com `wdt=progress60`, `cpus=8 bootcpu=0`, governador térmic
 `fps_log`, `touch_lat=1`, `cpuload=1000`, `s2mu106=1`, `usb_gadget=5` e `restart_to=fastboot`
 conferidos na linha de comando de cada uma, sem `troika_cpu_sleep=` e sem `autolock=`, para a tela
 acesa não virar clock de sono no meio da carga. Kernel de 15.653.552 bytes (SHA-256 `3a5616e4…`),
-loader de 101.376 bytes (`45d50e32…`), ramdisk de 24.207.360 bytes (`75292c43…`) e `cpustress` de
-66.936 bytes (`3f9608a3…`). Todas as imagens têm 52.162.560 bytes, estão na pasta da frente no
-desktop e nenhuma foi copiada ao MacBook nem bootada: só compila e está pronto.
+loader de 101.376 bytes (`45d50e32…`), ramdisk de 24.207.360 bytes (`dfa0b757…`) e `cpustress` de
+66.936 bytes (`b01c7e43…`). Todas as imagens têm 52.162.560 bytes e estão na pasta da frente no
+desktop; as longas levam `cpu_stress_delay_s=300`, para partir frio depois da sessão anterior.
 
 | Imagem | Passo | Argumentos que a diferenciam | SHA-256 |
 |---|---|---|---|
-| `xnu-troika-cpu-smoke.img` | 1 | teto 1898/1638, `cpu_stress=1 cpu_stress_s=120`, retorno em 600 s | `5258eaae8934cc5eddb0ca9d973331003b68b7a5106c61d7cab675551d5450c6` |
-| `xnu-troika-cpu-mod1898.img` | 2 | teto 1898/1638, `cpu_stress=1 cpu_stress_s=1200`, retorno em 1800 s | `46f2c03bb315c30f304c7180655fcad7c366d6be582dba3e93442b5de4705a17` |
-| `xnu-troika-cpu-max1898.img` | 3 | teto 1898/1638, `cpu_stress=2 cpu_stress_s=1200`, retorno em 1800 s | `05bd38e7ab63acbaa4c736acdd62597ccba489bd489ada7fe2e99a0e5bcba9a9` |
-| `xnu-troika-cpu-mod2314.img` | 4 | teto 2314/1950, `cpu_stress=1 cpu_stress_s=1200`, retorno em 1800 s | `41493be990fcfd64d17da424250a919acd4decb64f5f1b945fdc565eb89e697d` |
-| `xnu-troika-cpu-max2314.img` | 4 | teto 2314/1950, `cpu_stress=2 cpu_stress_s=1200`, retorno em 1800 s | `1b6aa6528976d6c14893fd51a0d88ff14c5e42ad5a20bc03342d06c37f623f13` |
+| `xnu-troika-cpu-smoke.img` | 1 | teto 1898/1638, `cpu_stress=1 cpu_stress_s=120`, retorno em 600 s | `1ce18d65fa89d364f308ec8df5a2441c87b3d3eb3458a0d4675737c1ce697e0a` |
+| `xnu-troika-cpu-mod1898.img` | 2 | teto 1898/1638, `cpu_stress=1 cpu_stress_s=1200`, retorno em 1800 s | `7fc3573342ee01ee4dea965637fd5ae89746f9d865863c5e132baf6d748b9ea9` |
+| `xnu-troika-cpu-max1898.img` | 3 | teto 1898/1638, `cpu_stress=2 cpu_stress_s=1200`, retorno em 1800 s | `9bc4adf2cbe07758c95c27c7c05d8783c3ee79f290ddcf08a8a9e95b8bb9e901` |
+| `xnu-troika-cpu-mod2314.img` | 4 | teto 2314/1950, `cpu_stress=1 cpu_stress_s=1200`, retorno em 1800 s | `d5bd68b9734e4a016132b29efcd1b9999ea9d6b8a3e08699bff59e1cd994307a` |
+| `xnu-troika-cpu-max2314.img` | 4 | teto 2314/1950, `cpu_stress=2 cpu_stress_s=1200`, retorno em 1800 s | `e65c4a09e648e74b2762245fafff7020db4a0eed84d038e302fc55b39741de6b` |
 
 Um teste por vez, pela RAM, parando na primeira falha, com a trava do aparelho na ordem do dia,
 depois de Metal, modem, watchdog, tela, áudio/vibração/lanterna, sono/fluidez e bateria/medidor,
@@ -387,3 +388,35 @@ Com cabo, a corrente da bateria não é o consumo do aparelho, então as sessõe
 medem clock e temperatura, e o consumo continua sem número até uma execução sem cabo com o log
 recolhido de um jeito provado, que hoje não existe para 20 minutos: o ramoops guardou logs curtos de
 reset, e se ele guarda uma sessão longa inteira é não sabido.
+
+
+### Sessão no aparelho (2026-12-31)
+
+A fila rodou inteira no aparelho em 2026-12-31, na vez do estresse depois de Metal, modem,
+áudio/vibração/lanterna, sono/fluidez e bateria/medidor, um boot pela RAM por vez com log desde o
+boot, trava adquirida às 17:21:17 e liberada às 19:48:30 com ausência conferida e aparelho em
+fastboot no slot `b` ao fim de cada imagem. A primeira fumaça reprovou no critério das threads: o
+job spawnou cedo e `hw.activecpu` ainda lia 5 de 8, então a carga rodou em 5 threads com o padrão
+certo, pico de 60 °C e nenhum resultado errado. A contagem passou a `hw.ncpu`, que lia 8 desde o
+início, as imagens foram remontadas com os hashes da tabela acima e a fumaça corrigida passou com
+8 threads. Todos os testes terminaram por tempo cumprido, sem parada por temperatura, sem reset e
+sem resultado errado; lidos pelo `core/tools/cpu-sustained.py`, com o tempo contado incluindo a
+espera inicial e o retorno:
+
+| Execução | Pico do programa | Pico do governador | Blocos conferidos | A73 no topo permitido | A73 médio |
+|---|---|---|---|---|---|
+| fumaça, moderado 120 s a 1898/1638 | 60 °C | 72 °C | 30.010 | 27% | 1583 MHz |
+| moderado 1200 s a 1898/1638 | 65 °C | 73 °C | 300.836 | 59% | 1723 MHz |
+| máximo 1200 s a 1898/1638 | 75 °C | 75 °C | 552.193 | 64% | 1746 MHz |
+| moderado 1200 s a 2314/1950 | 78 °C | 81 °C | 324.694 | 2% | 1826 MHz |
+| máximo 1200 s a 2314/1950 | 77 °C | 82 °C | 550.892 | 3% | 1786 MHz |
+
+Visto no aparelho: o teto de 1898/1638 MHz sustenta os dois perfis por 20 minutos nos 8 núcleos
+sem o teto térmico cair, com platô de 73 a 74 °C no máximo. O teto de 2314/1950 MHz também
+completa os dois perfis sem parada por temperatura, mas o governador segura o teto abaixo do topo
+quase o tempo todo, com o A73 no topo em 2 a 3% do tempo contado: no moderado ele entrega 8% mais
+blocos que o teto seguro por 8 °C a mais de pico do governador, e no máximo entrega os mesmos
+blocos, 550.892 contra 552.193, por 7 °C a mais. Para uso sustentado, 1898/1638 MHz é o teto que
+se sustenta; 2314/1950 MHz só aparece em rajada. Os ticks do `com.hakios.wdt` seguiram durante as
+cargas e nenhum processo do sistema caiu. Com cabo para o log, a corrente da bateria não é o
+consumo do aparelho, então o consumo segue sem número, como registrado acima.
