@@ -1703,11 +1703,23 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 		NSURLRequest *req = (NSURLRequest *)request;
 		NSMutableString *line = [NSMutableString stringWithFormat:@"auth-capture %s: %s %s", phase,
 		    (req.HTTPMethod ?: @"?").UTF8String, (req.URL.absoluteString ?: @"?").UTF8String];
+		/* names only: header values carry the identity token and anisette material */
+		NSArray *req_names = [[[req allHTTPHeaderFields] allKeys] sortedArrayUsingSelector:@selector(compare:)];
+		if (req_names.count > 0) {
+			[line appendFormat:@" req-h=[%s]",
+			    [[req_names componentsJoinedByString:@", "] UTF8String]];
+		}
 		id reqbody = upload_body != nil ? upload_body : req.HTTPBody;
 		if ([reqbody isKindOfClass:[NSData class]] && [(NSData *)reqbody length] > 0) {
 			id plist = [NSPropertyListSerialization propertyListWithData:reqbody options:0 format:NULL error:NULL];
 			if ([plist isKindOfClass:[NSDictionary class]]) {
 				[line appendFormat:@" req-keys=%s", keys_or_dash(plist).UTF8String];
+				for (NSString *key in (NSDictionary *)plist) { /* second level: what the request carries */
+					id sub = [(NSDictionary *)plist objectForKey:key];
+					if ([sub isKindOfClass:[NSDictionary class]]) {
+						[line appendFormat:@" %s={%s}", key.UTF8String, keys_or_dash(sub).UTF8String];
+					}
+				}
 			} else {
 				[line appendFormat:@" req=%luB", (unsigned long)[(NSData *)reqbody length]];
 				auth_capture_snippet(line, reqbody);
@@ -1716,6 +1728,12 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 		if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
 			NSHTTPURLResponse *http = response;
 			[line appendFormat:@" HTTP=%ld", (long)http.statusCode];
+			NSArray *resp_names = [[[http allHeaderFields] allKeys]
+			    sortedArrayUsingSelector:@selector(compare:)];
+			if (resp_names.count > 0) {
+				[line appendFormat:@" resp-h=[%s]",
+				    [[resp_names componentsJoinedByString:@", "] UTF8String]];
+			}
 			id cookie = http.allHeaderFields[@"Set-Cookie"];
 			if ([cookie isKindOfClass:[NSString class]]) {
 				/* names only: the values are session material */
@@ -1771,6 +1789,7 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 static id (*original_data_task_wrapped)(id, SEL, id, id);
 static id (*original_upload_task_wrapped)(id, SEL, id, id, id);
 static id (*original_data_task_plain)(id, SEL, id);
+static void auth_capture_watch(id session, id request); /* defined after our_data_task_plain */
 
 static id
 our_data_task_wrapped(id self, SEL cmd, id request, id handler)
@@ -1810,8 +1829,186 @@ our_data_task_plain(id self, SEL cmd, id request)
 	if (auth_capture_want(request) &&
 	    objc_getAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey) == nil) {
 		auth_capture_log(request, nil, nil, nil, nil, "sent");
+		auth_capture_watch(self, request);
 	}
 	return ((id (*)(id, SEL, id))original_data_task_plain)(self, cmd, request);
+}
+
+/* fairplay-62: the akd sign-in tasks (lookup/v2, postdata) are built with the plain, delegate-based
+ * constructor, so the completion wrapper never sees the reply (first fairplay-62 run: "sent" with
+ * no "reply"). The first auth task of a session names its delegate; that class's URLSession
+ * callbacks are then wrapped once per class, reading the reply exactly like the completion wrapper
+ * and still calling whatever was there. Only real implementations are wrapped (an inherited one is
+ * shadowed on this class alone); a forwarding proxy or a class with no URLSession methods is left
+ * untouched -- never break akd's own delegate to read a log line. */
+static const char kAuthCaptureDataKey = 0;
+static const char kAuthCaptureResponseKey = 0;
+
+struct auth_capture_class {
+	Class cls;
+	IMP receive_response;
+	IMP receive_data;
+	IMP complete;
+};
+static auth_capture_class auth_capture_classes[8];
+static int auth_capture_class_count = 0;
+static std::mutex auth_capture_mu;
+
+static auth_capture_class *
+auth_capture_find(Class cls)
+{
+	for (int i = 0; i < auth_capture_class_count; i++) {
+		if (auth_capture_classes[i].cls == cls) {
+			return &auth_capture_classes[i];
+		}
+	}
+	return NULL;
+}
+
+static void our_aic_receive_response(id, SEL, id, id, id, void (^)(id, long));
+static void our_aic_receive_data(id, SEL, id, id, id);
+static void our_aic_complete(id, SEL, id, id, id);
+
+/* Put ours in place of the class's own (or inherited) implementation, returning what was there. */
+static IMP
+auth_capture_install(Class cls, SEL sel, IMP ours)
+{
+	Method method = class_getInstanceMethod(cls, sel);
+	IMP inherited = method != NULL ? method_getImplementation(method) : NULL;
+	const char *types = method != NULL ? method_getTypeEncoding(method) : "v@:@@?";
+	if (class_addMethod(cls, sel, ours, types)) {
+		return inherited;
+	}
+	return method_setImplementation(class_getInstanceMethod(cls, sel), ours);
+}
+
+static void
+auth_capture_watch(id session, id request)
+{
+	if (![session isKindOfClass:[NSURLSession class]]) {
+		return;
+	}
+	id delegate = nil;
+	@try {
+		delegate = [(NSURLSession *)session delegate];
+	} @catch (NSException *exception) {
+		return;
+	}
+	if (delegate == nil) {
+		say("auth-capture: no delegate on the session for %s",
+		    ([(NSURLRequest *)request URL].absoluteString ?: @"?").UTF8String);
+		return;
+	}
+	if ([delegate isKindOfClass:[NSProxy class]]) {
+		say("auth-capture: delegate is a forwarding proxy (%s): reply not captured",
+		    class_getName(object_getClass(delegate)));
+		return;
+	}
+	Class cls = object_getClass(delegate);
+	std::lock_guard<std::mutex> guard(auth_capture_mu);
+	if (auth_capture_find(cls) != NULL || auth_capture_class_count >= 8) {
+		return;
+	}
+	SEL sel_resp = sel_registerName("URLSession:dataTask:didReceiveResponse:completionHandler:");
+	SEL sel_data = sel_registerName("URLSession:dataTask:didReceiveData:");
+	SEL sel_done = sel_registerName("URLSession:task:didCompleteWithError:");
+	/* Only wrap selectors the delegate really implements: adding one it does not have would change
+	 * what the session calls (and a pure forwarder has no Method to wrap). */
+	bool any = class_getInstanceMethod(cls, sel_resp) != NULL ||
+	           class_getInstanceMethod(cls, sel_data) != NULL || class_getInstanceMethod(cls, sel_done) != NULL;
+	if (!any) {
+		say("auth-capture: delegate %s has no URLSession methods: reply not captured", class_getName(cls));
+		return;
+	}
+	auth_capture_class *slot = &auth_capture_classes[auth_capture_class_count];
+	slot->cls = cls;
+	slot->receive_response = class_getInstanceMethod(cls, sel_resp) != NULL
+	                             ? auth_capture_install(cls, sel_resp, (IMP)our_aic_receive_response)
+	                             : NULL;
+	slot->receive_data = class_getInstanceMethod(cls, sel_data) != NULL
+	                         ? auth_capture_install(cls, sel_data, (IMP)our_aic_receive_data)
+	                         : NULL;
+	slot->complete = class_getInstanceMethod(cls, sel_done) != NULL
+	                     ? auth_capture_install(cls, sel_done, (IMP)our_aic_complete)
+	                     : NULL;
+	auth_capture_class_count++;
+	say("auth-capture: delegate %s watched (reply capture)", class_getName(cls));
+}
+
+static void
+our_aic_receive_response(id self, SEL cmd, id session, id task, id response, void (^handler)(id, long))
+{
+	if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+		objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, response,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	IMP original = NULL;
+	{
+		std::lock_guard<std::mutex> guard(auth_capture_mu);
+		auth_capture_class *slot = auth_capture_find(object_getClass(self));
+		original = slot != NULL ? slot->receive_response : NULL;
+	}
+	if (original != NULL) {
+		((void (*)(id, SEL, id, id, id, id))original)(self, cmd, session, task, response, handler);
+	} else if (handler != nil) {
+		handler(response, 1); /* NSURLSessionResponseAllow, as the default */
+	}
+}
+
+static void
+our_aic_receive_data(id self, SEL cmd, id session, id task, id data)
+{
+	if ([data isKindOfClass:[NSData class]]) {
+		NSMutableData *buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
+		if (buffer == nil) {
+			buffer = [NSMutableData data];
+			objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, buffer,
+			                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		}
+		if (buffer.length + [(NSData *)data length] <= 262144) {
+			[buffer appendData:(NSData *)data];
+		}
+	}
+	IMP original = NULL;
+	{
+		std::lock_guard<std::mutex> guard(auth_capture_mu);
+		auth_capture_class *slot = auth_capture_find(object_getClass(self));
+		original = slot != NULL ? slot->receive_data : NULL;
+	}
+	if (original != NULL) {
+		((void (*)(id, SEL, id, id, id))original)(self, cmd, session, task, data);
+	}
+}
+
+static void
+our_aic_complete(id self, SEL cmd, id session, id task, id error)
+{
+	@try {
+		id request = nil;
+		@try {
+			request = [(NSURLSessionTask *)task originalRequest];
+		} @catch (NSException *exception) {
+			request = nil;
+		}
+		if (auth_capture_want(request)) {
+			id buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
+			id response = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
+			auth_capture_log(request, buffer, response, error, nil, "reply");
+		}
+	} @catch (NSException *exception) {
+		say("auth-capture: reply inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	IMP original = NULL;
+	{
+		std::lock_guard<std::mutex> guard(auth_capture_mu);
+		auth_capture_class *slot = auth_capture_find(object_getClass(self));
+		original = slot != NULL ? slot->complete : NULL;
+	}
+	if (original != NULL) {
+		((void (*)(id, SEL, id, id, id))original)(self, cmd, session, task, error);
+	}
 }
 
 #define HAKIOS_AK_HEADER_ADDER(name)                                                           \
