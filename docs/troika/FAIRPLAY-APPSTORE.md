@@ -2046,3 +2046,25 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   identity token (como a captura real). O resto do fluxo (init/complete) permanece.
 - **Para o aparelho**: a fairplay-64 (req-h + resp via delegate) mostrara os headers exatos que o
   akd manda no postdata e a resposta — confirmando ou corrigindo esta leitura no contexto do login.
+### fairplay-68 (2026-12-31): postdata = check-in IDMS, bug conhecido da Apple (sem workaround)
+
+- **Thread853158 dos Apple Developer Forums (sem NENHUMA resposta)**: Simulator iOS27.0/26.5
+  (Xcode27.1), login de Apple Account — senha e2FA completam, depois o akd loga
+  **"Will check in with IDMS"** e o POST gsas.apple.com/grandslam/GsService2/postdata volta
+  **HTTP401 ec=-22411 sec=-42023** ("This action cannot be completed at this time") +
+  "Failed to check in with IDMS! AKAuthenticationError Code=-7026"; o Settings passa a dizer que
+  conta/senha estao errados. Feedback **FB25318712**. E exatamente a nossa chain (fp58/59/62): o
+  check-in pos-autenticacao e o destravador do "could not sign in". No Simulator o ec=-22411 e
+  anisette inexistente; no nosso aparelho o ec exato so sai da captura da fairplay-64.
+- **hagezi#3255 completa o quadro**: postdata = heartbeat (gsas da CNAME para ma-gsa-hb-prod,
+  chamado a cada2-3 dias) com headers X-Apple-I-UrlSwitch-Info e X-Apple-HB-Token (base64 com o
+  adsid) e body sn/imei/iccid/number/pn/ptkn — e na captura real **sn == X-Apple-I-SRL-NO**
+  (mesmo serial nos dois lados), tudo do MESMO aparelho.
+- **Hipotese principal para a falha no aparelho**: nosso alinhamento reescreve os headers
+  (SRL-NO, device-id e anisette = identidade da maquina remota) mas o corpo que o akd monta
+  (sn) fica com o valor nativo do aparelho → o cross-check adsid x maquina x sn diverge →401.
+  Teste direto no host: experimento "hb+urlswitch+sn mismatch" da matriz run6.
+- **Matriz run6 (9 experimentos, todos sem o identity token exceto os marcados)**: hb+urlswitch
+  (GsIdmsToken), urlswitch so, hb so, ambos com hb, urlswitch=adsid puro, corpo claimed
+  (Header vazio + Request{cpd,sn}), kitchen sink com identity token, sn divergente, e controle.
+  Se hb+urlswitch passar de -80016, o proximo em (ou200) fecha o formato do check-in.

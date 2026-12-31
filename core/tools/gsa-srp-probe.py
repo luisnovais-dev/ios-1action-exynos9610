@@ -238,6 +238,14 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
         ("urlswitch=adsid plain", no_token, {"X-Apple-I-UrlSwitch-Info": urlswitch_plain}, empty),
         ("hb+urlswitch+claimed body", no_token,
          {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms}, claimed_body),
+        # kitchen sink: the identity token too (in case the check-in wants the whole set)
+        ("hb+urlswitch+idtoken", h,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms}, empty),
+        # mismatch probe: the real capture has sn == X-Apple-I-SRL-NO; a divergent body serial
+        # should be rejected if the server cross-checks them (the suspected device-side failure)
+        ("hb+urlswitch+sn mismatch", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
+         {"Header": {}, "Request": {"sn": "MISMATCH00000"}}),
         ("token control", h, {}, empty),
     ]
     if hb_hdr is None:
