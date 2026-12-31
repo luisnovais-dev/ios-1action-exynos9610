@@ -98,7 +98,8 @@ stage1() {
 	local tools="git curl tar xz make cc clang clang++ flex bison m4 perl python3 autoreconf automake"
 	[ "$XNU_HOST_OS" = Darwin ] && { theos_mac; tools="git curl tar make cc clang clang++ flex bison m4 perl python3"; }
 	for tool in $tools; do
-		command -v $tool >/dev/null || missing="$missing $tool"
+		# clang/clang++ may only carry their version suffix (Debian's clang-23): xnu-clang finds them
+		command -v $tool >/dev/null || ls /usr/bin/$tool-[0-9]* >/dev/null 2>&1 || missing="$missing $tool"
 	done
 	[ -z "$missing" ] || die "not installed:$missing"
 	[ -x "$CCTOOLS/ld" ] || die "no cctools in $CCTOOLS: install theos with its Linux toolchain (or set THEOS)"
@@ -173,7 +174,7 @@ stage1() {
 		cc -O2 -w -o host/bin/unzbm build/lzbitmap/unzbm.c build/lzbitmap/libzbitmap.c
 	fi
 	# the Mach-O linker and its companions come with theos
-	for tool in nm otool strip lipo libtool nmedit ctf_insert codesign_allocate install_name_tool; do
+	for tool in nm otool strip lipo libtool nmedit ctf_insert codesign_allocate install_name_tool dsymutil; do
 		link "$CCTOOLS/$tool" host/bin/$tool
 	done
 	if [ "$XNU_HOST_OS" = Darwin ]; then

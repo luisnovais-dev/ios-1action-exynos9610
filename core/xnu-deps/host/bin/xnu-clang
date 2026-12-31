@@ -14,5 +14,8 @@ for a in "$@"; do
     *) args+=("$a");;
   esac
 done
-exec /usr/bin/$drv -include "$HB/../../hostinc/xnu_clang_compat.h" -target arm64-apple-ios${XNU_SDK_VERSION:-16.5} --ld-path="$HB/ld64" \
+# the host clang may only carry its version suffix (Debian's clang-23, with no plain clang/clang++ in /usr/bin)
+drv_bin=$(command -v "$drv" || ls /usr/bin/"$drv"-[0-9]* 2>/dev/null | sort -V | tail -1)
+[ -n "$drv_bin" ] || { echo "xnu-clang: no host $drv found" >&2; exit 1; }
+exec "$drv_bin" -include "$HB/../../hostinc/xnu_clang_compat.h" -target arm64-apple-ios${XNU_SDK_VERSION:-16.5} --ld-path="$HB/ld64" \
   -w "${extra[@]}" "${args[@]}"
