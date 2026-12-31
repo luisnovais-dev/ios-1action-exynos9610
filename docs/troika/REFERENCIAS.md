@@ -57,3 +57,21 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
+
+## Áudio, vibração e lanterna (2026-12-31)
+
+Revisão off-line dos três drivers de [PERIFERICOS.md](PERIFERICOS.md) antes do primeiro teste no aparelho.
+Agradecemos aos autores dos projetos abaixo; nada foi copiado: os drivers deste fork leem fatos (endereços,
+registradores, sequências e tempos) e são escritos aqui, sob a licença de `core/drivers/` (APSL 2.0, ver
+`core/LICENSE`). As licenças foram conferidas no cabeçalho de cada arquivo consultado, não só na do projeto.
+
+| Projeto | O que foi consultado | Licença vista no arquivo |
+|---|---|---|
+| [vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610) (branch `twelve`, commit `87c931b454c2a17a46a9ed8885aeb3ed5e4d9e3e`) | `drivers/misc/aw8695_haptic/aw8695.c`, `aw8695.h`, `aw8695_reg.h`, `aw8695_config.h`: modo contínuo (DATCTRL, CONT_CTRL, BEMF_NUM, GO), motor compilado LRA_0832 (F0 235 Hz, TD `0x73`), retries do ID; `arch/arm64/boot/dts/exynos/exynos9610-troika-motor.dtsi`: nível 112 do device tree. `drivers/leds/leds-s2mu106.c` e `include/linux/leds-s2mu106.h`: modo SYS/AUTO do `FLED_CTRL0`, máscara de corrente `0x1f`, 10 mA por passo a partir de 10 mA. `sound/soc/codecs/cs35l41.c`/`cs35l41.h`/`cs35l41-spi.c`: ID `0x35a40`, espera do boot OTP (até 100 ms), formato SPI; `sound/soc/codecs/cs47l35.c`: o codec da família Madera | `aw8695.c`: GPL-2.0-or-later (AWINIC); `leds-s2mu106.c` e o cabeçalho: GPL-2.0 (Samsung); `cs35l41.c` e `cs47l35.c`: GPL-2.0 (Cirrus Logic) |
+| Linux mainline, `drivers/mfd/madera-core.c` (blob `2f74a8c`, em `2b6e56b`) | ID de silício do CS47L35 (`0x6360`), janela de boot do codec (poll de 25 ms) e reset mínimo de 2 ms | SPDX GPL-2.0-only (Cirrus Logic) |
+| Este fork, ports irmãos Exynos | A50: `core/drivers/haptic/hakios.gpio_vib.c` (o `/dev/hakios-haptic` por amostras, `ACTIVE_US`, teto de 2 s com descanso) e o ABOX/TFA9872 do áudio; S9: `core/drivers/camera/hakios.s2mpb02_torch.c` (o `/dev/hakios-torch`, nível 0 a 1000, corte por temperatura) e `hakios.cs47l93.c`/`hakios.max98512.c` como base futura do codec/amplificador | `core/drivers/`: APSL 2.0 (ver `core/LICENSE`) |
+| [LineageOS/android_kernel_motorola_exynos9610](https://github.com/LineageOS/android_kernel_motorola_exynos9610) (branch `lineage-20`, commit `5b75715`) | só o remoto e a branch foram conferidos nesta sessão; os arquivos lidos foram os do `vizPilot` acima, que é o kernel citado em [PERIFERICOS.md](PERIFERICOS.md) | kernel GPL; nada lido nem copiado aqui |
+
+O que a leitura mudou está em [PERIFERICOS.md](PERIFERICOS.md): a corrida do `i2c1_ready`, o modo SYS da
+lanterna, o F0 do motor compilado e as esperas da sonda de áudio. Nada disto foi visto no aparelho; a fila de
+testes está em [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md).

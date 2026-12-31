@@ -1,0 +1,137 @@
+# Áudio, vibração e lanterna: fila da primeira sessão no aparelho (2026-12-31)
+
+Nada disto rodou no aparelho ainda. Este roteiro substitui o da branch `claude/troika-vibracao` (2026-12-29),
+que testava vibração e lanterna nas imagens de 2026-12-28: aquelas imagens são anteriores às correções da
+revisão off-line de 2026-12-31 ([PERIFERICOS.md](PERIFERICOS.md)) e **não devem ser usadas**. Regras comuns:
+[sessoes/README.md](sessoes/README.md); hardware, pinos e limites: [PERIFERICOS.md](PERIFERICOS.md). A sessão
+aguarda autorização do mantenedor e o aparelho livre, uma frente por vez.
+
+## Remontar as imagens (antes da sessão, no computador)
+
+Kernel desta branch compilado (`make troika_defconfig && LC_ALL=C make kernel`, mais `make loader-open` e
+`make hello`), imagens com `hello` como PID 1, teto de 120 s, `restart_to=fastboot` e `usb_gadget=5` em todas.
+São imagens privadas (boot de fábrica e `ufs_native_ref_fnv` do aparelho): não publicar nem commitar. Registrar
+o SHA-256 de cada uma ao montar, nesta página ou no log da sessão.
+
+    cd core
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-audio1.img \
+        restart_to=fastboot usb_gadget=5 troika_snd=1
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-vibra1.img \
+        restart_to=fastboot usb_gadget=5 aw8695=1
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-lanterna1.img \
+        restart_to=fastboot usb_gadget=5 s2mu106_torch=1
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-audio2.img \
+        restart_to=fastboot usb_gadget=5 troika_snd=2
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-vibra2.img \
+        restart_to=fastboot usb_gadget=5 aw8695=2
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-lanterna2.img \
+        restart_to=fastboot usb_gadget=5 s2mu106_torch=2
+
+O `s2mu106=1` já vai no defconfig. Conferir nos boot-args impressos pelo `mkimage.sh` que `restart_to=fastboot`
+está lá antes de qualquer `fastboot boot`: sem ele, o reinício tenta o slot `b` e o aparelho entra em bootloop
+([AGENTS.md](../../AGENTS.md)).
+
+## Ordem: um teste por vez, do menor risco para o maior
+
+Antes de cada teste: `fastboot devices`, `fastboot getvar current-slot` deve ser `b` (se não for, parar e avisar
+o mantenedor; não iniciar o Android, porque `userdata` é o `/var` do iOS), e conferir que ninguém lê a serial.
+Capturar o log pela serial desde antes do `fastboot boot`. Volta em todos: `echo return > /dev/cu.usbmodem01`
+assim que o marco aparecer, ou esperar o teto de 120 s, que volta ao fastboot sozinho pelo `restart_to=fastboot`.
+Se um teste falhar, parar a fila naquele periférico, registrar o log e não passar ao nível seguinte dele; os
+outros periféricos podem seguir.
+
+### 1. Áudio nível 1: só leitura, nada escrito
+
+- Objetivo: os blocos SPI mapeiam e os pinos estão como o device tree diz, sem tocar nos chips.
+- Ação: `fastboot boot xnu-troika-perif-audio1.img`.
+- Sucesso: linha `troika_snd: 1: gpg1 CON ... DAT ...; gpg3 CON ... DAT ...` e o `hello` no log.
+- Falha: ausência da linha (driver não subiu) ou panic. Registrar e parar o áudio.
+
+### 2. Vibração nível 1: ID do AW8695
+
+- Objetivo: o chip responde no `hsi2c_6` depois do reset, sem vibrar.
+- Ação: `fastboot boot xnu-troika-perif-vibra1.img`.
+- Sucesso: `aw8695: 1: ID 0x95 (an AW8695)` e nenhum toque sentido.
+- Falha: `no answer` (barramento, pinos ou alimentação) ou ID diferente de `0x95`. Se não responder, o próximo
+  candidato é o `s2mu106-haptic` do device tree ([PERIFERICOS.md](PERIFERICOS.md)); não tentar o nível 2.
+
+### 3. Lanterna nível 1: registradores do bloco de flash, só leitura
+
+- Objetivo: o `i2c_1` da bateria sobe e o bloco de flash responde, sem acender nada. É o primeiro exercício da
+  corrida do `i2c1_ready` corrigida em 2026-12-31: a thread da lanterna espera o barramento ficar pronto.
+- Ação: `fastboot boot xnu-troika-perif-lanterna1.img`.
+- Sucesso: seis linhas `s2mu106 torch: 1: register 0x.. = 0x..` (0x14, 0x54, 0x57, 0x5c, 0x5d e 0x5e), LED
+  apagado o tempo todo, e as linhas da bateria (`s2mu106: cable:`) no mesmo log.
+- Falha: `register ... not read` (conferir `s2mu106=1` e `s2mu106_cable` diferente de 0 nos boot-args) ou
+  travamento logo no começo, que apontaria para a corrida de volta. Registrar o log inteiro.
+
+### 4. Áudio nível 2: IDs dos dois chips
+
+- Objetivo: CS35L41 e CS47L35 respondem fora do reset (dependem do LDO42 do PMIC); nada toca.
+- Ação: `fastboot boot xnu-troika-perif-audio2.img`.
+- Sucesso: `troika_snd: 2: CS35L41 OTP boot done after N ms`, `CS35L41 ID 0x35a40` e `CS47L35 ID 0x6360`.
+- Falha: OTP `not done`, ID `0x0` ou tudo `0xff` (provável trilho desligado, não necessariamente chip morto) ou
+  `the transfer did not finish`. Registrar valores exatos; não concluir morte do chip só por isso.
+
+### 5. Vibração nível 2: um toque de 200 ms
+
+- Objetivo: o motor vibra uma vez, nível 112, boost desviado, e para.
+- Ação: `fastboot boot xnu-troika-perif-vibra2.img`, aparelho na mão ou sobre a mesa.
+- Sucesso: `aw8695: 2: a 200 ms buzz`, um toque curto sentido, `aw8695: 2: stopped (ok)`.
+- Falha: `a write failed`, toque que não para (mandar `return` na hora; o fim da execução segura o chip em
+  reset) ou silêncio com `stopped (ok)`, que apontaria para F0/nível ou motor diferente do LRA_0832 suposto.
+
+### 6. Lanterna nível 2: LED por 2 s a 50 mA por canal
+
+- Objetivo: o LED acende pelo modo SYS e apaga, dentro dos limites de [PERIFERICOS.md](PERIFERICOS.md).
+- Ação: `fastboot boot xnu-troika-perif-lanterna2.img`, olhando o LED do flash.
+- Sucesso: as seis linhas do nível 1, `s2mu106 torch: 2: on for 2 s: written`, LED aceso cerca de 2 s,
+  `s2mu106 torch: 2: off` e LED apagado.
+- Falha: `on for 2 s: failed` ou `did not take` (escrita recusada; o driver para de escrever na execução), LED
+  que não acende com `written` (modo/corrente/canal a rever) ou LED que não apaga (mandar `return`; o
+  quiesce apaga e volta o modo a AUTO).
+
+### 7. iOS nível 3: haptics e lanterna na Central de Controle
+
+Só depois de os testes 5 e 6 serem vistos. Imagem do iOS da receita vigente com `aw8695=3 s2mu106_torch=3`
+acrescentados, `restart_to=fastboot`, teto de 600 s; montar a partir das partes da imagem completa em uso, sem
+trocar kernel, ramdisk ou loader além dos argumentos, e registrar o hash.
+
+- Objetivo: o iOS vibra e acende a lanterna pelos `/dev/hakios-haptic` e `/dev/hakios-torch`.
+- Ação: `fastboot boot` da imagem; no começo do boot o autoteste repete o toque de 200 ms e o LED de 2 s.
+  Na tela inicial, toque longo num ícone (ou o teste de vibração do System Check) e o botão da lanterna na
+  Central de Controle, ligando e desligando.
+- Sucesso: `aw8695: 3: /dev/hakios-haptic` e `s2mu106 torch: 3: /dev/hakios-torch` no log; motor sentido com
+  `hakios: audio: the actuator plays: ...` sem `(no /dev/hakios-haptic: not felt)`; LED aceso e apagado com
+  `hakios: mediaserverd: the flashlight at 1000 of 1000` e depois `at 0 of 1000`, sem
+  `(NOT TAKEN by /dev/hakios-torch)`.
+- Falha: qualquer um dos parênteses acima, ausência das linhas de nível 3 ou do `flashlight at ...`. Registrar
+  o log e parar antes de tentar remédios.
+
+## Captura no Mac
+
+Com o aparelho já no fastboot (porta serial ausente), para os testes de nível 1 e 2:
+
+    LOG=/tmp/perif-teste.log
+    : > "$LOG"
+    ( while [ ! -e /dev/cu.usbmodem01 ]; do sleep 0.2; done; cat /dev/cu.usbmodem01 > "$LOG" ) &
+    fastboot boot IMAGEM
+    until grep -q 'MARCO' "$LOG"; do sleep 0.5; done
+    echo return > /dev/cu.usbmodem01
+
+`MARCO` é a última linha de sucesso de cada teste (`troika_snd: 1:`, `aw8695: 1: ID`, `s2mu106 torch: 1: register
+0x5e`, `CS47L35 ID`, `aw8695: 2: stopped`, `s2mu106 torch: 2: off`). Uma leitura por vez da serial (parar o
+`cat` antes de `usb-shot.py`). Guardar os logs fora do git; depois de anonimizar, ir para
+`docs/troika/logs/` com `git add -f`. Atualizar [PERIFERICOS.md](PERIFERICOS.md), [ESTADO.md](ESTADO.md) e
+esta página com o que foi visto no aparelho, o que só compila e o que não se sabe.
+
+## Aceite
+
+- [ ] teste 1: linha `troika_snd: 1:` vista
+- [ ] teste 2: ID `0x95` visto, sem vibrar
+- [ ] teste 3: seis registradores lidos, LED apagado
+- [ ] teste 4: OTP done e IDs `0x35a40`/`0x6360` vistos
+- [ ] teste 5: toque de 200 ms sentido e parado
+- [ ] teste 6: LED aceso 2 s e apagado
+- [ ] teste 7: haptic e lanterna do iOS sentidos/vistos
+- [ ] logs anonimizados commitados e docs atualizados

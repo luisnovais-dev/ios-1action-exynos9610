@@ -1,8 +1,22 @@
 # Lanterna, vibração e áudio
 
-Estado em 2026-12-28: **só compilado. Nada disto rodou no aparelho.** Os três drivers ficam desligados sem o
+Estado em 2026-12-31: **só compilado. Nada disto rodou no aparelho.** Os três drivers ficam desligados sem o
 boot-arg. Endereços e pinos vêm do device tree e dos drivers GPL do kernel da Motorola
-(`vizPilot/kernel_motorola_exynos9610`, branch `twelve`), lidos como fatos, sem cópia.
+(`vizPilot/kernel_motorola_exynos9610`, branch `twelve`, commit `87c931b`), lidos como fatos, sem cópia; licenças
+conferidas arquivo a arquivo em [REFERENCIAS.md](REFERENCIAS.md#áudio-vibração-e-lanterna-2026-12-31).
+
+Revisão off-line de 2026-12-31 (branch `investigacao/audio-vibracao-lanterna`), antes do primeiro teste, corrigiu
+defeitos provados por leitura: a corrida de publicação do `i2c1_ready` (store sem barreira, lido fora do
+`chain_lock`: em ARM quem visse "pronto" podia ver o barramento ainda não publicado; agora release/acquire, e o
+mesmo par no `leaving` e nos `ready` dos dois drivers); a lanterna sem o modo SYS do `FLED_CTRL0` que o Android
+põe antes de acender por registrador (e volta a AUTO ao apagar) e com a máscara de corrente larga demais
+(`0x3f` mexia no bit do timer de flash; a do chip é `0x1f`); a vibração com o F0 e o tempo de acionamento do
+outro motor do driver do fabricante (170 Hz/`0x9a`, do LRA_0619; o compilado para este aparelho é o LRA_0832,
+235 Hz/`0x73`), sem o filtro passa-baixas do `DATCTRL` e sem os períodos de freio do `BEMF_NUM`; e a sonda de
+áudio lendo os IDs sem as esperas dos drivers do fabricante (boot OTP do amplificador, até 100 ms; janela de
+boot do codec, 25 ms). Uma escrita curta em `/dev/hakios-torch` também lia nível não inicializado: agora
+`EINVAL`. As imagens `perif-*` de 2026-12-28 são anteriores a estas correções: **não usar**; remontar pelo
+roteiro de [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md).
 
 | Periférico | Chip e barramento | Boot-arg | Driver |
 |---|---|---|---|
@@ -12,9 +26,11 @@ boot-arg. Endereços e pinos vêm do device tree e dos drivers GPL do kernel da 
 
 ## Limites de segurança
 
-- Lanterna: no máximo 50 mA por canal (o padrão do Android), 30 s por vez, desliga acima de 45 °C de bateria e no
-  fim da execução. O chip é também o carregador: só os registros 0x54, 0x57, 0x5C, 0x5D e 0x5E são escritos, pelo
-  driver da bateria, que é dono do barramento.
+- Lanterna: no máximo 50 mA por canal (o padrão do Android), 30 s por vez e no fim da execução. Desliga acima
+  de 45 °C **quando a temperatura é conhecida**: hoje ela não é lida neste aparelho ([ESTADO.md](ESTADO.md)),
+  então esse corte não protege ainda. O chip é também o carregador: só os registros 0x54, 0x57, 0x5C, 0x5D e
+  0x5E são escritos, pelo driver da bateria, que é dono do barramento. Precisa de `s2mu106=1` com o barramento
+  do cabo ligado (`s2mu106_cable` diferente de 0): sem ele, o `i2c_1` nunca é montado e a lanterna não lê nada.
 - Vibração: nível de acionamento 112 (o do device tree), boost desviado, 2 s por vez, reset do chip no fim.
 - Alto-falante: **nada toca**. O driver só lê o ID e devolve os chips ao reset. O limite de ganho terá de ser
   aplicado quando houver driver de reprodução.
@@ -36,14 +52,13 @@ O aparelho também tem um `s2mu106-haptic` no device tree. Se o AW8695 não resp
 
 ## Teste no aparelho
 
-Uma imagem por periférico, `hello` como PID 1, por `fastboot boot`, com `restart_to=fastboot` e
-`usb_gadget=5`, 120 s. São geradas com `devices/troika/mkimage.sh` e não são publicadas.
-
-| Imagem | SHA-256 | O que observar |
-|---|---|---|
-| `xnu-troika-perif-lanterna.img` | `b2bbb7d36c22a28979b05233159351c50787113763b56a575542b5399d8d202c` | LED aceso 2 s; linhas `s2mu106 torch:` |
-| `xnu-troika-perif-vibra.img` | `06bb767afb7a256680cd04b6aa763b25d0e5f5a1492f654699f260263103670d` | um toque de 200 ms; linhas `aw8695:` com `ID 0x95` |
-| `xnu-troika-perif-audio.img` | `21ddf93045fada0a0754be7fdb51e3f735c715774c7696cbf8857ee1b421adf1` | linhas `troika_snd:`; IDs `0x35a40` e `0x6360` |
+A fila curta, um teste por vez do menor risco para o maior (só leitura, IDs, toque, LED, iOS), com objetivo,
+ação, sinal de sucesso, sinal de falha e volta ao fastboot, está em
+[VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md). As imagens são remontadas lá com
+`devices/troika/mkimage.sh`, `hello` como PID 1, `restart_to=fastboot` e `usb_gadget=5`, 120 s, e não são
+publicadas (levam o boot de fábrica e o `ufs_native_ref_fnv` do aparelho). Os hashes das imagens de
+2026-12-28 (`perif-lanterna` `b2bbb7d3…`, `perif-vibra` `06bb767a…`, `perif-audio` `21ddf930…`) são do kernel
+anterior às correções de 2026-12-31 e ficam só como registro.
 
 Nível 3 de lanterna e vibração cria `/dev/hakios-torch` e `/dev/hakios-haptic` para o iOS; usar só depois de o
 nível 2 ser visto.
