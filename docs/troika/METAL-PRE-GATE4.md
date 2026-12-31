@@ -1545,3 +1545,50 @@ plug-in `metal-wip` compilado tem 964.656 bytes e SHA-256
 `5c286596ff734d33799735d510875eb723c647fb323931d3ae633e298435a721`; a cópia `core`, só
 compilada, 960.352 bytes e SHA-256
 `364cc0006da04426b4f1d581980826052f68505ba389d596e1962e5741ee53fb`.
+
+## Sessão `glmetal13` (2026-12-30/31, aparelho pela trava)
+
+Sessão única com a fila da Fatia 4, imagem `glmetal13` pela RAM, slot `b` conferido antes e
+depois, nenhuma partição escrita, trava liberada ao fim com o aparelho em fastboot. Log
+filtrado em `logs/2026-12-30-pregate4-glmetal13-usb.log`, SHA-256
+`b59a418df960867ee20ee162f3b01ed703666b6b842a88d8457e328b131186c9`.
+
+A aba GPU rodou primeiro e fechou `done`: 68 PASS, 3 FAIL, 3 CRASHED e 10 SKIP em 84,
+contra 67/4/3/10 da base. O `libraryData` e o `bitCodeOffset` foram respondidos e aceitos
+pelo chamador do CoreImage, com a função `_ci_early_out` em offset 44.044 e comprimento
+6.704 de uma biblioteca de 1.256.560 bytes, e o próximo seletor ausente apareceu nomeado:
+`-[NBFunction bitCodeFileSize]`, que derrubou `coreimage.software`, `coreimage.default` e
+`spritekit.texture`, os três CRASHED da aba, todos desta sessão. O grafo de stitching segue
+não observado, porque a chamada morre antes de montar o descriptor, agora um seletor depois.
+
+Na aba Metal, o `metal.mps` passou pela primeira vez: a ponte respondeu o
+`default.metallib` do `MPSMatrix` pelo `/redwood`, com log nomeando a ponte, e o produto de
+matriz 16x16 saiu certo, junto do blur. `mps.blur`, `mps.probe`, `mps.histogram` e
+`mps.convolution` passaram; `mps.scale` segue no SIGABRT conhecido do `TexelOffset`. Os
+distintos da aba somaram 102 PASS, 22 FAIL, 1 CRASHED e 4 SKIP, sem fechar `done`: o
+respring por jetsam repetiu depois do `metal.mem.room` passar com footprint de 2.573 MB,
+com o SpringBoard terminado e relançado e os testes restantes sem executar. O censo de
+alocações grandes mostra o mecanismo: cada buffer de 48 MB do teste elevou o footprint em
+64 MB, com o vivo censurado em 1.536 MB no pico, ou seja, um terço a mais por buffer além
+do pedido, sistemático entre as sessões. O `metal.perf.control` passou com 2,32 ms;
+`arrays` com 1.009 ms e `toon` com 173 ms seguem FAIL nos limiares do K40, fora do
+critério. O SceneKit segue branco e o SpriteKit preto. O defeito sRGB/MSAA persiste, com
+675.907 pixels errados na variante principal.
+
+O censo de draw ligou o draw branco do SceneKit: pipeline `commonprofile` id 40, draw
+indexado de 36 índices no alvo 192x192 de clear branco, estado com depth-stencil posto,
+cull 2 e winding 0, sem viewport nem scissor postos, e um único binding, buffer de vértice
+no índice 18, sem textura de fragmento. Nunca desenhou está desligado; restam draw eliminado
+por cull/winding, vértices vindos de buffers não ligados no censo, depth rejeitando tudo ou
+backend escrevendo o clear, e a próxima instrumentação precisa do resumo do descriptor com
+writeMask, blending e rasterização e do estado de depth-stencil censurado na criação. No
+passe sRGB, a identidade ligou anexo e resolve, com usage e storage nomeados, e o draw do
+passe não ligou textura de fragmento no censo, o que mantém a amostragem como ponto a fechar
+na leitura do log completo.
+
+Critério depois da sessão: aba Metal `done` sem crash não fechou, pelo respring e pelo
+SIGABRT do `mps.scale`; CoreImage e SpriteKit não fecharam, pelo `bitCodeFileSize`; SceneKit
+não desenhou; falhas restantes seguem com o defeito sRGB/MSAA bloqueante e o respring fora
+da classificação. Gate 4 continua fechado. Próxima iteração off-line: responder
+`bitCodeFileSize` dos bytes carregados, respostas honestas de memória do device, resumo de
+descriptor e depth-stencil no censo, imagem nova e sessão curta quando a trava liberar.
