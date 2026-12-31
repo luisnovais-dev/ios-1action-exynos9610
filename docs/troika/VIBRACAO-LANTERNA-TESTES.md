@@ -31,6 +31,20 @@ O `s2mu106=1` já vai no defconfig. Conferir nos boot-args impressos pelo `mkima
 está lá antes de qualquer `fastboot boot`: sem ele, o reinício tenta o slot `b` e o aparelho entra em bootloop
 ([AGENTS.md](../../AGENTS.md)).
 
+Imagens remontadas em 2026-12-31 a partir desta branch (`09abb8a`), kernel, loader e `hello` compilados na
+mesma máquina do boot de fábrica, `restart_to=fastboot` conferido nos boot-args impressos de cada uma, copiadas
+para a máquina do aparelho com SHA-256 idêntico dos dois lados. Cada uma tem 27.963.392 bytes. A sessão
+aguarda a vez na fila do aparelho (quinta, depois de Metal, modem, watchdog e tela); nada rodou ainda.
+
+| Imagem | SHA-256 |
+|---|---|
+| `xnu-troika-perif-audio1.img` | `2b631f5941d3893d0ead8fdcec218b92bf9cc61b6afea52e8112424a44ded151` |
+| `xnu-troika-perif-vibra1.img` | `6073e30b7895647d327e56b76e2247fd66223fd5bc2d3c6e1ec01783205fcff6` |
+| `xnu-troika-perif-lanterna1.img` | `7824737c46a20abddbdffae562c9751e66bde6d269f96b541c0171d68e06d410` |
+| `xnu-troika-perif-audio2.img` | `5a33d0ff632701bc67d18c083232711ba8914fb8d7c808d67b087dc6a9287ac0` |
+| `xnu-troika-perif-vibra2.img` | `b18281bd545caf2da4a21451d9c11fa8684f7ae2cec7c89621cbee26f32e01e9` |
+| `xnu-troika-perif-lanterna2.img` | `cd559687379a6c461fed3bda6c0da743da8b5eed70eab8f154f8c922bb82e47d` |
+
 ## Ordem: um teste por vez, do menor risco para o maior
 
 Antes de cada teste: `fastboot devices`, `fastboot getvar current-slot` deve ser `b` (se não for, parar e avisar
