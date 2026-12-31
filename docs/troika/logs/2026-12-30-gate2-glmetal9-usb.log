@@ -1,0 +1,569 @@
+# Log filtrado do Gate 2 do Metal nativo em 2026-12-30 (imagem glmetal9)
+# Aparelho: Motorola One Action (troika), fastboot boot pela RAM, kernel fix7, slot b.
+# Imagem: xnu-troika-glmetal9.img sha256 0534c30e9cde9c368d77f374846beb49b20411c6cb025586327f6dd687a9f14e
+# HakiosMetal novo: 016b7e584a210d8a7051210f38aef9cbbe34bfc57bfba28611e6f34fa5f93e01 (SDK 16.5; glmetal8 era SDK 27.3)
+# Log bruto fora do git: 68515 linhas, sha256 b3dd1680c8d24283a4455dd9dcac2b7bfb9658f7138e08c4b1e528e66d61a2b6
+# Linhas de resultado metalcheck:/gpucheck:, evidencia native-metal/HakiosMetal e temperatura;
+# UUIDs e identificadores redigidos. Marcadores >>> separam as execucoes por toque USB.
+# A captura serial teve buracos (o leitor da porta morreu 2 vezes e foi reiniciado em loop);
+# resultados repetidos entre execucoes aparecem uma vez.
+troika_cpu: 76 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2300 MHz 0% cpu1(A73) 2311 MHz 0% cpu2(A73) 2313 MHz 0% cpu3(A73) 2313 MHz 0%
+troika_cpu: 68 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2071 MHz 99% cpu1(A73) 2078 MHz 99% cpu2(A73) 2078 MHz 99% cpu3(A73) 2078 MHz 99%
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 68.0 C, 0 switches (0 up, 0 down, 0 capped, 0 us at most); ms per MHz: 260:12311 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+troika_cpu: 68 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 100% cpu1(A73) 2181 MHz 100% cpu2(A73) 2183 MHz 100% cpu3(A73) 2183 MHz 100%
+troika_cpu: 47 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100%
+troika_cpu: 46 C, PLL A53 403 A73 728 MHz; cpu0(A73) 725 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100%
+troika_cpu: 46 C, PLL A53 403 A73 728 MHz; cpu0(A73) 725 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 0% cpu5(A53) 400 MHz 0% cpu6(A53) 402 MHz 0%
+troika_cpu: 45 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 46.0 C, 2 switches (1 up, 1 down, 0 capped, 1745 us at most); ms per MHz: 260:22309 338:0 385:0 455:0 572:600 683:0 764:0 839:0 949:0 1053:0
+troika_cpu: 72 C, PLL A53 1846 A73 2184 MHz; cpu0(A73) 2161 MHz 100% cpu1(A73) 2181 MHz 100% cpu2(A73) 2181 MHz 100% cpu3(A73) 2183 MHz 100% cpu4(A53) 1837 MHz 100% cpu5(A53) 1843 MHz 100% cpu6(A53) 1841 MHz 100%
+troika_cpu: 73 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2070 MHz 100% cpu1(A73) 2078 MHz 100% cpu2(A73) 2078 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1734 MHz 100% cpu5(A53) 1740 MHz 100% cpu6(A53) 1736 MHz 100%
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 12%, 71.0 C, 21 switches (13 up, 8 down, 0 capped, 1927 us at most); ms per MHz: 260:2995 338:1537 385:535 455:685 572:16 683:505 764:0 839:33 949:256 1053:3358
+troika_cpu: 71 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2073 MHz 100% cpu1(A73) 2073 MHz 100% cpu2(A73) 2076 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1736 MHz 100% cpu5(A53) 1737 MHz 100% cpu6(A53) 1737 MHz 100%
+>>> touch 339 926 (abre SystemCheck)
+troika_cpu: 67 C, PLL A53 1638 A73 2080 MHz; cpu0(A73) 2073 MHz 90% cpu1(A73) 2078 MHz 87% cpu2(A73) 2080 MHz 88% cpu3(A73) 2078 MHz 89% cpu4(A53) 1633 MHz 74% cpu5(A53) 1636 MHz 74% cpu6(A53) 1636 MHz 74%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 20% cpu1(A73) 1454 MHz 15% cpu2(A73) 1454 MHz 10% cpu3(A73) 1454 MHz 9% cpu4(A53) 1050 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1051 MHz 0%
+>>> touch 308 927 (aba Metal)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 5%, 45.0 C, 41 switches (26 up, 15 down, 0 capped, 1927 us at most); ms per MHz: 260:6369 338:4025 385:0 455:388 572:496 683:1123 764:635 839:48 949:618 1053:1273
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 14% cpu1(A73) 1454 MHz 13% cpu2(A73) 1454 MHz 8% cpu3(A73) 1454 MHz 4% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 917 81 (Run Metal 1a execucao)
+metalcheck: run: 137 tests (metal.gputime took the last launch down: marked, skipped until Run again)
+metalcheck: system PASS iOS 16.5 (20F66) on iPhone10,3
+metalcheck: app.no_opengles SKIP the main program links OpenGL ES (the GPU tab needs it): Metal is tested next to the port's GL
+metalcheck: gpu.service SKIP no HakiosGPU service: not the K40 port (or its GPU was not started)
+metalcheck: gpu.params SKIP no HakiosGPU to ask
+metalcheck: gpu.supply SKIP the kernel says nothing of the GPU's speeds and supply levels (kern.hakios.gpu_supply: the K40 port's kernel, 12-23 on)
+metalcheck: metal.services PASS 1 IOAcceleratorES service(s), 1 naming a Metal plug-in
+metalcheck: metal.private PASS 12 classes and initialisers, 3 ivars, 2 protocols: all there
+metalcheck: metal.adddevice PASS MTLAddDevice found by name (not called here)
+native-metal: no device answer: the device has no answer for gpuCoreCount
+native-metal: no device answer: the device has no answer for maxVertexAmplificationCount
+native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory
+native-metal: no device answer: the device has no answer for isLargeMRTSupported
+native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite
+native-metal: no device answer: the device has no answer for supportsConditionalLoadStore
+metalcheck: metal.device PASS "Mali-G72", Apple family 1/4/7 1/0/0
+metalcheck: metal.register PASS "Mali-G72" (NativeBridgeMetalDevice), from Metal's own discovery: nothing registered here
+metalcheck: metal.queue70 PASS 70 command buffers committed and completed, one after the other
+metalcheck: metal.clear.offscreen PASS cleared to blue and read back: B G R A 255 0 0 255
+metalcheck: metal.clear.layer PASS a blue frame presented (top right of the screen), read back B G R A 255 0 0 255
+metalcheck: metal.triangle.offscreen FAIL no pipeline ((null))
+metalcheck: metal.triangle.layer FAIL no pipeline ((null))
+metalcheck: metal.compute PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 RGBA16Float pattern on the GPU: RGBA16Float: 0 of 4096 halves wrong; (5,7) 3100 3300 3200 3c00 -> 3100 3300 3200 3c00
+metalcheck: metal.compute.unorm8 PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 pattern on the GPU: every texel back
+metalcheck: metal.lib PASS alioth-tests.metallib: 18 functions
+metalcheck: metal.vertex PASS every pixel B G R A 191 128 64 255: the vertex function made the triangle, the fragment its colour
+metalcheck: metal.vbuffer PASS 2016 pixels inside interpolated right, 2016 outside left as cleared
+metalcheck: metal.texture PASS 16x16 blocks of the texture's 4x4 texels, every pixel right
+metalcheck: metal.compressed FAIL PVRTC RGBA 4bpp: the command buffer ended with status 5: drawPrimitives: draw: Bind(Unsupported(Unsupported { feature: Format, needs: AnyOf([[Extension(ImgFormatPvrtc), Format { format: VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG, usage: SampledImage }]]), location: None, symbol: None }))
+metalcheck: metal.compressed FAIL PVRTC RGBA 4bpp: the command buffer ended with status 5: drawPrimitives: draw: Bind(Unsupported(Unsupported { feature: Format, needs: AnyOf([[Extension(ImgFormatPvrtc), Format { format: VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG, usage: Sample
+metalcheck: metal.packed32 PASS RGB10A2Unorm, BGR10A2Unorm, RG11B10Float and RGB9E5Float: every field in its channel
+metalcheck: metal.blend PASS half red over blue: every pixel B G R A 128 0 128 255
+metalcheck: metal.viewport PASS green in the top left quarter only
+metalcheck: metal.scissor PASS green in the top left quarter only
+metalcheck: metal.cull PASS back faces culled: the red (counter-clockwise) kept; front faces culled: the green kept
+metalcheck: metal.clip FAIL one distance: no pipeline (v_clip1 + f_solid): render pipeline: render pipeline: Unsupported(Unsupported { feature: ClipDistance, needs: AnyOf([[Feature(ShaderClipDistance)]]), location: Some(Metadata { entry: Some("v_clip1"), arg: None, key: None }), symbol: None })
+metalcheck: metal.clip FAIL one distance: no pipeline (v_clip1 + f_solid): render pipeline: render pipeline: Unsupported(Unsupported { feature: ClipDistance, needs: AnyOf([[Feature(ShaderClipDistance)]]), location: Some(Metadata { entry: Some("v_clip1"), arg: None, key: N
+metalcheck: metal.blendcolor PASS every pixel the blend colour, B G R A 191 128 64 255
+metalcheck: metal.indirect FAIL 4096 pixels wrong; (32,32) 0 0 0 255 (green wanted)
+metalcheck: metal.heap PASS a buffer of a 1024 KB heap written on the GPU, every value right (heap used 1024 bytes)
+metalcheck: metal.indirect.dispatch FAIL 128 and 192 of 256 wrong (d1[0] 0xffffffff, d1[128] 0xffffffff; d2[0] 0xffffffff, d2[191] 0xffffffff, d2[192] 0xffffffff)
+metalcheck: metal.depth PASS the nearer red half kept, the farther blue only where nothing nearer was
+metalcheck: metal.msaa PASS resolved: inside white, outside black, 64 edge pixels grey
+metalcheck: metal.iota PASS 256 values, each 3i + 1
+metalcheck: metal.event PASS set after the commit, heard as 1 in 16.1 ms, the kernel's 256 values already there
+metalcheck: metal.add PASS 1024 sums right
+metalcheck: metal.gradient PASS the gradient, every texel converted to RGBA8 right
+metalcheck: metal.sizes PASS 16x12 every way: write 16x12; read_write 16x12; read 16x12
+metalcheck: metal.gradient.n PASS RGBA8Unorm and RGBA32Float, every texel right
+metalcheck: metal.gradient16 PASS every texel converted from half to RGBA8 right
+metalcheck: metal.store.uint PASS every texel (x, y, 7, 255)
+metalcheck: metal.reduce PASS 1 + 2 + ... + 256 = 32896, in four groups of 64
+metalcheck: metal.constants PASS specialised: every d[i] = 2i + 10
+metalcheck: metal.blit PASS fill, buffer to texture, texture to buffer: every byte 0x5a
+metalcheck: metal.blit.copy PASS buffer to buffer, to a texture, its middle to a second texture, back to a buffer: all 256 bytes
+metalcheck: metal.view.range PASS a pass into mip level 2 (cleared) and level 1 (drawn), six into a cube's faces, views of levels 1-2, of face 3 and of the six as a 2D array, and a kernel from a view of level 2 into a view of level 3: every texel
+metalcheck: metal.mipmaps PASS an RGBA8 chain (the two halves at every level, their average at 1x1), an RGBA16Float one (0.5 throughout) and every face of a cube (face 3 green, face 0 black, down to 1x1)
+metalcheck: metal.spritekit FAIL the middle (32,32) 0 0 0 255, a corner (4,4) 0 0 0 255 (B G R A: magenta and black wanted)
+metalcheck: metal.scenekit FAIL the middle came back R G B A 255 255 255 255 (magenta wanted)
+metalcheck: metal.mtkview PASS 91 frames in 2 s (46 a second), 91 completed, none failed
+troika_cpu: 57 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2296 MHz 64% cpu1(A73) 2313 MHz 48% cpu2(A73) 2311 MHz 45% cpu3(A73) 2311 MHz 43% cpu4(A53) 1026 MHz 15% cpu5(A53) 1027 MHz 13% cpu6(A53) 1028 MHz 9%
+mali: dvfs: 683 MHz (at most 1053), 700000 uV, load 11%, 57.0 C, 56 switches (36 up, 20 down, 0 capped, 1927 us at most); ms per MHz: 260:5337 338:496 385:0 455:1304 572:1497 683:1079 764:218 839:0 949:0 1053:0
+metalcheck: metal.engine PASS 240 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 153 a second, every one completed
+metalcheck: metal.engine.screen CRASHED took the application down at an earlier launch (Run again to try it)
+troika_cpu: 51 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 38% cpu1(A73) 2183 MHz 37% cpu2(A73) 2183 MHz 30% cpu3(A73) 2181 MHz 27% cpu4(A53) 1050 MHz 4% cpu5(A53) 1052 MHz 3% cpu6(A53) 1052 MHz 1%
+metalcheck: metal.engine.screen2 PASS 10 engine frames at 1125x2436 on screen in 3.2 s: 3.2 a second (0 times no drawable), every one completed
+metalcheck: metal.features FAIL framebuffer fetch: the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("f_fetch"), ar
+metalcheck: metal.features FAIL framebuffer fetch: the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Fe
+metalcheck: metal.parallel PASS two sub-encoders, the second encoded first on another thread: red | green, in the order they were made
+metalcheck: metal.swizzle PASS three swizzles (two views, one descriptor's), each through sample() and read(): every texel right
+metalcheck: metal.vertex.texture PASS a vertex function's texture, through sample() with a vertex sampler and read(): every pixel its colour
+metalcheck: metal.mps CRASHED took the application down at an earlier launch (Run again to try it)
+native-metal: device answer supportsFamily:(1008) = 0
+native-metal: device answer supportsFamily:(1006) = 0
+native-metal: device answer supportsFamily:(1005) = 0
+>>> button home (app parado na janela do MPS)
+>>> touch 339 926 (reabre SystemCheck)
+>>> logger reiniciado, comando log
+troika_cpu: 77 C, PLL A53 1950 A73 2314 MHz; cpu0(A73) 2300 MHz 53% cpu1(A73) 2313 MHz 64% cpu2(A73) 2311 MHz 31% cpu3(A73) 2311 MHz 26% cpu4(A53) 1946 MHz 21% cpu5(A53) 1941 MHz 21% cpu6(A53) 1949 MHz 21%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 29% cpu1(A73) 1454 MHz 27% cpu2(A73) 1454 MHz 21% cpu3(A73) 1454 MHz 20% cpu4(A53) 1051 MHz 9% cpu5(A53) 1052 MHz 9% cpu6(A53) 1051 MHz 9%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 7% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.mem.room PASS made 32 buffers of 48 MB (1536 MB) and Maps' 4x depth texture (1125x2436 Depth32Float_Stencil8) in 2.59 s (the slowest buffer 144 ms), every check right: new memory zero (each buffer's first and last 4 KB on the CPU, a word the CPU never touched in a GPU copy), the CPU's words at 0, the middle and the end copied by the GPU, th
+metalcheck: metal.mem.room PASS made 32 buffers of 48 MB (1536 MB) and Maps' 4x depth texture (1125x2436 Depth32Float_Stencil8) in 2.59 s (the slowest buffer 144 ms), every check right: new memory zero (each buffer's first and last 4 KB on the CPU, a word the CPU never to
+metalcheck: metal.gputime CRASHED took the application down at an earlier launch (Run again to try it)
+troika_cpu: 71 C, PLL A53 1846 A73 2184 MHz; cpu0(A73) 2131 MHz 94% cpu1(A73) 2183 MHz 93% cpu2(A73) 2183 MHz 93% cpu3(A73) 2181 MHz 93% cpu4(A53) 1840 MHz 88% cpu5(A53) 1843 MHz 88% cpu6(A53) 1843 MHz 87%
+troika_cpu: 52 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 49 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 726 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 401 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 48 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 53 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1762 MHz 50% cpu1(A73) 1761 MHz 48% cpu2(A73) 1767 MHz 36% cpu3(A73) 1767 MHz 45% cpu4(A53) 1050 MHz 7% cpu5(A53) 1052 MHz 6% cpu6(A53) 1051 MHz 4%
+troika_cpu: 52 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1893 MHz 52% cpu1(A73) 1896 MHz 50% cpu2(A73) 1890 MHz 48% cpu3(A73) 1897 MHz 40% cpu4(A53) 1050 MHz 10% cpu5(A53) 1052 MHz 7% cpu6(A53) 1048 MHz 4%
+troika_cpu: 47 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 38% cpu1(A73) 1454 MHz 34% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 28% cpu4(A53) 1051 MHz 11% cpu5(A53) 1052 MHz 10% cpu6(A53) 1052 MHz 10%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1447 MHz 12% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 2% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 12% cpu1(A73) 1454 MHz 13% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 2% cpu4(A53) 1050 MHz 0% cpu5(A53) 1045 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 11% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 3% cpu3(A73) 1454 MHz 0% cpu4(A53) 1048 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+>>> logger em loop
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 10% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 0% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 2% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 7% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 7% cpu3(A73) 1454 MHz 1% cpu4(A53) 1048 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1447 MHz 10% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 7% cpu3(A73) 1454 MHz 3% cpu4(A53) 1049 MHz 0% cpu5(A53) 1050 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 12% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 3% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1892 MHz 14% cpu1(A73) 1896 MHz 20% cpu2(A73) 1896 MHz 8% cpu3(A73) 1896 MHz 6% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1447 MHz 11% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 11% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 11% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 1% cpu4(A53) 1030 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 10% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 3% cpu3(A73) 1454 MHz 0% cpu4(A53) 1045 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1047 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 0% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 11% cpu1(A73) 1454 MHz 11% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 11% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 0% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 8% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1763 MHz 9% cpu1(A73) 1766 MHz 12% cpu2(A73) 1766 MHz 5% cpu3(A73) 1767 MHz 2% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 0% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 10% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 9% cpu1(A73) 1454 MHz 7% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1051 MHz 0%
+>>> touch 339 926 (reabre SystemCheck 2a vez)
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 2% cpu4(A53) 1050 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 39 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 0% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+>>> touch 308 927 (aba Metal)
+>>> touch 917 81 (Run Metal 2a execucao)
+metalcheck: run: 137 tests (metal.consts.many took the last launch down: marked, skipped until Run again)
+troika_cpu: 42 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 15% cpu1(A73) 2311 MHz 14% cpu2(A73) 2313 MHz 4% cpu3(A73) 2313 MHz 2% cpu4(A53) 1047 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.event PASS set after the commit, heard as 1 in 16.4 ms, the kernel's 256 values already there
+metalcheck: metal.mtkview PASS 82 frames in 2 s (41 a second), 82 completed, none failed
+troika_cpu: 51 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2075 MHz 62% cpu1(A73) 2080 MHz 51% cpu2(A73) 2078 MHz 46% cpu3(A73) 2078 MHz 43% cpu4(A53) 1044 MHz 14% cpu5(A53) 1027 MHz 11% cpu6(A53) 1048 MHz 8%
+metalcheck: metal.engine PASS 206 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 102 a second, every one completed
+troika_cpu: 47 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1763 MHz 34% cpu1(A73) 1767 MHz 29% cpu2(A73) 1766 MHz 23% cpu3(A73) 1766 MHz 17% cpu4(A53) 1047 MHz 3% cpu5(A53) 1048 MHz 1% cpu6(A53) 1048 MHz 1%
+metalcheck: metal.engine.screen2 PASS 8 engine frames at 1125x2436 on screen in 3.7 s: 2.2 a second (0 times no drawable), every one completed
+metalcheck: mps.histogram PASS R8 and BGRA8 histograms (256 bins) right; a clipped quarter added on right (MPSImageHistogram)
+metalcheck: mps.blur CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: mps.convolution PASS a 3 x 3 sharpen of 16 x 12 right, edges clamped (MPSImageConvolution)
+metalcheck: mps.scale CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: mps.probe CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: metal.cvtexture PASS a 4:2:0 frame's two planes through CVMetalTextureCache (R8 64x32, RG8 32x16): every sample right
+metalcheck: metal.msaa.stencil PASS 4x multisampled BGRA8 + 4x Depth32Float_Stencil8 / Stencil8, memoryless, resolved: a clip written into the stencil with no colour, the cover drawn only inside it
+metalcheck: metal.stencil.levels FAIL one memoryless 4x pass cut by an indexed indirect draw (index offset 4) whose arguments the pass wrote: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: 
+metalcheck: metal.stencil.levels FAIL one memoryless 4x pass cut by an indexed indirect draw (index offset 4) whose arguments the pass wrote: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresA
+metalcheck: metal.stencil.ref PASS a stencil reference of 259 written and tested as 255 (clamped), and one descriptor for both faces tested against the front reference by front faces and the back one by back faces
+metalcheck: metal.fresh.contents PASS zeros: 6 new 64x64 RGBA8 textures read with -getBytes: and 6 new 16 KB buffers, each after one of its shape was written and let go, and a fresh render target sampled before it was drawn
+metalcheck: metal.stencil.edges PASS Maps' stencil where its triangles cover pixels in part (a mesh with no gap or overlap, its inner edges slanted across pixels): green and no red inside, red outside, in every way: 4x memoryless, greater-or-equal, the mesh once; 4x memoryless, not-equal, the mesh twice blended; 1x, greater-or-equal, the mesh once; 1x, not-e
+metalcheck: metal.stencil.edges PASS Maps' stencil where its triangles cover pixels in part (a mesh with no gap or overlap, its inner edges slanted across pixels): green and no red inside, red outside, in every way: 4x memoryless, greater-or-equal, the mesh once; 4x memor
+metalcheck: metal.maps.satellite FAIL the pipeline of the framebuffer read (4x, Depth32Float_Stencil8) was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Som
+metalcheck: metal.maps.satellite FAIL the pipeline of the framebuffer read (4x, Depth32Float_Stencil8) was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Fe
+metalcheck: metal.restart FAIL 32-bit indices: the command buffer ended with status 5: endEncoding: end encoding: OutOfMemory(Device)
+metalcheck: metal.enqueue PASS B, committed first, scheduled after the A enqueued before it: its wait lasted 302 ms, A's fill landed
+metalcheck: metal.status PASS Completed by polling after 1.20 ms, 4096 values right; kernel 0.163 ms, GPU 0.094 ms from 0.163 ms after the commit
+metalcheck: metal.mrt.clear PASS each of three attachments got its own clear colour, in a clear-only pass and in a pass with a draw (the loading attachment kept what it held)
+metalcheck: metal.lod.clamp PASS the dispatch ran, and the binding's lod range 0..1 turned level 3 into level 1 (plain: level 3)
+metalcheck: metal.depth.clamp PASS a triangle beyond the far plane: clipped away with Clip, drawn with Clamp
+metalcheck: metal.refused.skip FAIL pixel (8,0) 0 0 0 0: the left half should be the good draw's blue, the right the first pass's red clear
+metalcheck: metal.dontcare PASS a DontCare depth store: the depth test inside the pass held, the colour kept across a second pass
+metalcheck: metal.setbytes.many PASS 2048 points, each with its own bytes, every pixel right (encode 46.1 ms, run 33.0 ms)
+metalcheck: metal.simd PASS 14 SIMD-group and quad functions right over 256 threads in groups of 32
+metalcheck: metal.dispatch.nonuniform PASS non-uniform threadgroups: 100x37 threads in 16x16 groups (edges 4 and 5 wide) each run once with its group's size, and 1000 in groups of 64 (an edge of 40) through a threadgroup barrier
+metalcheck: metal.dispatch.nonuniform.grid PASS the grid's shape in every threadgroup of a non-uniform 100x37 grid in 16x16 groups (7x3 groups, the edge ones 4 and 5 wide) and of 3x2 groups of 8x4: threadgroup_position_in_grid, threadgroups_per_grid, threads_per_grid, threads_per_threadgroup
+metalcheck: metal.dispatch.nonuniform.grid PASS the grid's shape in every threadgroup of a non-uniform 100x37 grid in 16x16 groups (7x3 groups, the edge ones 4 and 5 wide) and of 3x2 groups of 8x4: threadgroup_position_in_grid, threadgroups_per_grid, threads_per_grid, thr
+metalcheck: metal.functions.more PASS atanh, asinh, acosh, sinpi, cospi (within 0.2%), unpack_snorm4x8_to_float, quad_shuffle_down, thread_index_in_quadgroup, rhadd and hadd right over 64 threads
+metalcheck: metal.pointer.loop PASS pointers advanced in loops: 14 floats read through a device pointer, 7 written through another, 4 through threadgroup memory, in each of 64 threads
+metalcheck: metal.bitcast.repack PASS as_type between uint and uchar4, uint2 and ushort4, ushort and uchar2, both ways, lane 0 the low bits, over 64 threads
+metalcheck: metal.cube.write PASS a kernel wrote all six faces of an 8x8 cube texture (texturecube::write with a face), read back face by face
+metalcheck: metal.cube.read PASS a kernel read all six faces of an 8x8 cube texture made for shader reads only (texturecube::read with a face), every texel right
+metalcheck: metal.atomic.cmpxchg PASS compare-exchange: 64 retry-loop increments of one counter, and per thread a failing compare (expected read back) and a succeeding one
+metalcheck: metal.threadgroup.multi PASS two threadgroup buffers sized at dispatch (256 and 512 bytes) and a static threadgroup array, side by side, each thread's neighbour read back right in both groups
+metalcheck: metal.point.coord PASS a 32-pixel point sprite's [[point_coord]] from 0 at its top left to 1 at its bottom right, and clz of 32- and 16-bit values
+metalcheck: metal.const.array PASS program-scope constant arrays of float, uint, float3 and a mixed struct read at run-time indices, and ctz / popcount of 16- and 8-bit values, over 64 threads
+metalcheck: metal.occlusion FAIL results 4096 (want 4096), 2016 (want 0), 1 (want nonzero), 0xeeeeeeeeeeeeeeee (want 0xeeeeeeeeeeeeeeee, untouched)
+metalcheck: metal.msaa.memoryless PASS resolved from a memoryless 4x attachment: 64 edge pixels grey; a clear-only pass resolved its colour
+metalcheck: metal.msaa.drawable PASS a 4x pass resolved into the drawable (360x360): inside white, outside black, the edge grey
+metalcheck: metal.msaa.screen PASS a 1125x2436 drawable, 4x colour + 4x depth/stencil (memoryless) resolved into it: inside white, outside black, the edge grey; left up beside the orange triangle
+metalcheck: metal.msaa.many PASS into a texture: 1125x2436, 1 clip + 400 draws: 0 of 7 points wrong
+metalcheck: metal.msaa.many.screen PASS into a drawable: 1125x2436, 1 clip + 400 draws: 0 of 7 points wrong
+metalcheck: metal.msaa.depth PASS into a texture: 1125x2436, a depth clip + 400 indexed draws (half blended): 0 of 8 points wrong
+troika_cpu: 64 C, PLL A53 1846 A73 2314 MHz; cpu0(A73) 2304 MHz 52% cpu1(A73) 2311 MHz 45% cpu2(A73) 2311 MHz 52% cpu3(A73) 2311 MHz 38% cpu4(A53) 1838 MHz 14% cpu5(A53) 1843 MHz 14% cpu6(A53) 1843 MHz 13%
+metalcheck: metal.msaa.depth.screen PASS into a drawable: 1125x2436, a depth clip + 400 indexed draws (half blended): 0 of 8 points wrong
+metalcheck: metal.msaa.chain PASS into a texture: 1125x2436, a 4x layer then 400 draws sampling it, one command buffer: 0 of 8 points wrong
+metalcheck: metal.msaa.chain.screen PASS into a drawable: 1125x2436, a 4x layer then 400 draws sampling it, one command buffer: 0 of 8 points wrong
+metalcheck: metal.msaa.vsout PASS a quad through a 4x pass resolved in the tiles, each vertex-stage shape: position first: drawn (centre B G R A 64 128 255 255); position last: drawn (centre B G R A 64 128 255 255); position last, invariant: drawn (centre B G R A 64 128 255 255); position last, invariant, stage_in at buffer 30: drawn (centre B G R A 64 128 2
+metalcheck: metal.msaa.vsout PASS a quad through a 4x pass resolved in the tiles, each vertex-stage shape: position first: drawn (centre B G R A 64 128 255 255); position last: drawn (centre B G R A 64 128 255 255); position last, invariant: drawn (centre B G R A 64 128 2
+metalcheck: metal.api PASS 19 of Metal's protocols asked: 538 methods, 170 missing (an application that sends one stops there), 368 answered by Metal's own classes (the notes name them)
+metalcheck: metal.simd2 FAIL simd2_ballot: the pipeline was refused: compute pipeline: compute pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "simd2_ballot", block: Some(2), inst: Some(31) }), symbol: Some("air.simd_vote_all.i64") })
+metalcheck: metal.simd2 FAIL simd2_ballot: the pipeline was refused: compute pipeline: compute pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "simd2_ballot", block: Some(2), inst: Some(31) }), symbol: 
+metalcheck: metal.simdmatrix PASS 8x8 matrices in one SIMD-group of 32: A B + C (B loaded transposed), 2 A, a block loaded at an origin, A stored transposed exactly or within their bounds, and H H + 0.5 in halves
+metalcheck: metal.samplepos FAIL the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "samplepos_f", block: Some(0), inst: Some(0) }), symbol: Some("air.get_sample_position.v2f32") })
+metalcheck: metal.samplepos FAIL the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "samplepos_f", block: Some(0), inst: Some(0) }), symbol: Some("air.get_
+metalcheck: metal.stencil.view PASS a stencil written by three draws (0x11 cleared, 0x5a, 0x5b, 0x12, 0xee) read back exactly through Depth32Float_Stencil8 through an X32_Stencil8 view, Stencil8 itself, Stencil8 through a Stencil8 view, and the Depth32Float_Stencil8's depth (0.25 0.5 0.75 1) beside its view
+metalcheck: metal.stencil.view PASS a stencil written by three draws (0x11 cleared, 0x5a, 0x5b, 0x12, 0xee) read back exactly through Depth32Float_Stencil8 through an X32_Stencil8 view, Stencil8 itself, Stencil8 through a Stencil8 view, and the Depth32Float_Stencil8's dep
+metalcheck: metal.vertex.widen PASS UChar2 Char2 UShort2 Short2 UChar4 Char4 UShort4 Short4 into float2 / float4: the integers themselves, not normalised (UChar2 (255, 7), Char2 (-128, 127), UShort2 (65535, 300), Short2 (-32768, 32767), ...); UChar4Normalized still k / 255
+metalcheck: metal.vertex.widen PASS UChar2 Char2 UShort2 Short2 UChar4 Char4 UShort4 Short4 into float2 / float4: the integers themselves, not normalised (UChar2 (255, 7), Char2 (-128, 127), UShort2 (65535, 300), Short2 (-32768, 32767), ...); UChar4Normalized still k / 25
+metalcheck: metal.local.arrays PASS 1024 threads, seven local arrays each written and read at run-time indices -- float4[12], uint[16], float[80] (arrays of their own), ushort[24], ulong[8], uint[10] x 2 through a chosen pointer (scratch): every digest right
+metalcheck: metal.perf.control FAIL 100 flat draws over 673x1458 took 8.01 ms (7.96..8.04, wall 8.46) of GPU time a frame: over the gate's 3 ms
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 28% cpu1(A73) 1454 MHz 27% cpu2(A73) 1454 MHz 14% cpu3(A73) 1454 MHz 12% cpu4(A53) 1044 MHz 3% cpu5(A53) 1045 MHz 3% cpu6(A53) 1048 MHz 3%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 15% cpu1(A73) 1454 MHz 15% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 15% cpu1(A73) 1454 MHz 14% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 3% cpu4(A53) 1030 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1031 MHz 0%
+metalcheck: metal.perf.arrays FAIL 701394 (local arrays) and 84722 (constant buffers) of 981234 pixels wrong, the first (656,16), tile 9: R G B nan 0.1094 nan, not 0.75 0.6875 0.75; local arrays 1009.49 ms (1009.42..1009.56, wall 1010.18); the same chain from constant buffers 1009.48 ms (1009.32..1010.06, wall 1010.18) = 1.0x; the control 8.01 ms = 126.0x
+metalcheck: metal.perf.arrays FAIL 701394 (local arrays) and 84722 (constant buffers) of 981234 pixels wrong, the first (656,16), tile 9: R G B nan 0.1094 nan, not 0.75 0.6875 0.75; local arrays 1009.49 ms (1009.42..1009.56, wall 1010.18); the same chain from constant buf
+troika_cpu: 47 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 18% cpu1(A73) 2078 MHz 15% cpu2(A73) 2078 MHz 5% cpu3(A73) 2078 MHz 1% cpu4(A53) 1027 MHz 0% cpu5(A53) 1028 MHz 0% cpu6(A53) 1048 MHz 0%
+metalcheck: metal.perf.toon FAIL the toon pass is over 25 ms: 172.79 ms (172.30..180.33, wall 173.33); the control 8.01 ms = 21.6x
+metalcheck: metal.sampler.index PASS 20 samples right: textures 0-2 through samplers 0, 1, 2, 3 and 15 (alone, and with others bound as decoys), two in one function, a bound sampler beside a constexpr one -- each at the raw varying and at a computed coordinate
+metalcheck: metal.varying.matrix PASS 38 right: half..half4, float..float4 flat and smooth (the 4-wide also centroid and without perspective), short/ushort/int/uint flat; RGBA32Float, RGBA16Float, RG11B10Float, RGBA32Sint, RGBA32Uint
+metalcheck: metal.target.float PASS (1.5, -0.5, 3, 2) unclamped into RGBA16Float, RG11B10Float (0 for the -0.5) and RGBA32Float, after the same function into RGBA8Unorm and from a function used with floats alone
+metalcheck: metal.sample.edge PASS 92 linear samples right (texel centres, between, at and past both edges) by clamp-to-edge, clamp-to-zero, repeat and mirrored repeat, in a kernel and in a fragment shader; and a full-viewport pass's 12 pixels at the raw varying, 1:1 and 2x
+metalcheck: metal.sample.edge PASS 92 linear samples right (texel centres, between, at and past both edges) by clamp-to-edge, clamp-to-zero, repeat and mirrored repeat, in a kernel and in a fragment shader; and a full-viewport pass's 12 pixels at the raw varying, 1:1 and 
+metalcheck: metal.texture3d PASS a 4x4x4 RGBA8Unorm uploaded with padded rows and images: all 64 texels read, sampled nearest and linear at their centres in a kernel; 8 linear and 8 nearest samples in a fragment shader; and beside a 2D texture in one function
+metalcheck: metal.packed16 PASS 3 of 4 in Apple's layout (the M4's words read and sampled to their clear colours, clears stored as its words); not made: A1BGR5Unorm
+troika_cpu: 53 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 31% cpu1(A73) 2311 MHz 31% cpu2(A73) 2313 MHz 9% cpu3(A73) 2311 MHz 6% cpu4(A53) 1047 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1045 MHz 0%
+troika_cpu: 55 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 29% cpu1(A73) 2313 MHz 11% cpu2(A73) 2313 MHz 5% cpu3(A73) 2313 MHz 2% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 18% cpu1(A73) 1454 MHz 13% cpu2(A73) 1454 MHz 20% cpu3(A73) 1454 MHz 1% cpu4(A53) 1044 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1045 MHz 0%
+troika_cpu: 49 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2177 MHz 41% cpu1(A73) 2183 MHz 28% cpu2(A73) 2181 MHz 8% cpu3(A73) 2183 MHz 2% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 668227 pixels wrong (668227 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (592,256), drawn in the pass: R G B 255 0 255, not 241 116 188 (sRGB bytes); RG11B10Float 4x kept (StoreAndMultisampleResolve) b
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 668227 pixels wrong (668227 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (592,256), drawn in the pass: R G B 255 
+troika_cpu: 54 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2302 MHz 13% cpu1(A73) 2313 MHz 66% cpu2(A73) 2311 MHz 23% cpu3(A73) 2313 MHz 2% cpu4(A53) 1051 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.ui.text PASS text through UI/Default ((A8 + (1, 1, 1, 0)) x vertex colour, SourceAlpha / OneMinusSourceAlpha) right from 64x64, 512x1024 and 1024x1024 atlases into BGRA8Unorm_sRGB and RG11B10Float; the big atlases' bytes and 16 texels of each by read() and sample() (0, 0, 0, a); the frosted panels' chain (4x RG11B10Float scene, resolved, 44
+metalcheck: metal.ui.text PASS text through UI/Default ((A8 + (1, 1, 1, 0)) x vertex colour, SourceAlpha / OneMinusSourceAlpha) right from 64x64, 512x1024 and 1024x1024 atlases into BGRA8Unorm_sRGB and RG11B10Float; the big atlases' bytes and 16 texels of each by read() a
+metalcheck: metal.apple.stencil.refs PASS the stencil references as Apple's GPU takes them (together, apart, together after apart; the triangle counter-clockwise with y up a back face under the default winding): DD.. .DD. DD.. ....
+metalcheck: metal.apple.stencil.masks PASS Apple's stencil bytes in all 12 rows of read and write masks crossed (with each other, with the slot they choose, with the increments' and decrements' carries), the stencil alone and beside a colour target
+metalcheck: metal.apple.ds.copy PASS as Apple's GPU: each plane of two Depth32Float_Stencil8 textures written through the blit options, a texture-to-texture copy of 5x2 moving both planes, and both planes of both read back
+metalcheck: metal.apple.packed.read FAIL A1BGR5Unorm rgba: the texture was not made; A1BGR5Unorm ar10: the texture was not made; A1BGR5Unorm 0ag1: the texture was not made; A1BGR5Unorm bgra: the texture was not made; A1BGR5Unorm gggg: the texture was not made
+metalcheck: metal.varyings.names PASS every fragment input read the vertex output of its own name: GAP (vertex COLOR0, TEXCOORD0, TEXCOORD1, TEXCOORD2; fragment COLOR0, TEXCOORD0, TEXCOORD2) and ORDER (vertex TEXCOORD0, TEXCOORD5, TEXCOORD1; fragment TEXCOORD0, TEXCOORD1, TEXCOORD5)
+metalcheck: metal.varyings.names PASS every fragment input read the vertex output of its own name: GAP (vertex COLOR0, TEXCOORD0, TEXCOORD1, TEXCOORD2; fragment COLOR0, TEXCOORD0, TEXCOORD2) and ORDER (vertex TEXCOORD0, TEXCOORD5, TEXCOORD1; fragment TEXCOORD0, TEXCOORD1,
+metalcheck: metal.msaa.bins PASS the game's 4x RG11B10Float colour-only pass (cleared, one draw over the whole target, MultisampleResolve into a one-sample RG11B10Float) right in every pixel at 886x1918, 779x1688, 673x1458 (the control): no block out of place at a bin's edge
+metalcheck: metal.msaa.bins PASS the game's 4x RG11B10Float colour-only pass (cleared, one draw over the whole target, MultisampleResolve into a one-sample RG11B10Float) right in every pixel at 886x1918, 779x1688, 673x1458 (the control): no block out of place at a bin's e
+metalcheck: metal.msaa.reload FAIL the game's way (pass B adds (0, 0.125, 0), One/One): frame 1: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.5 0.78125 0.0625, not 0.5 0.875 0.0625 -- none of this case's colours; frame 2: 489888 of 489888 pixels wrong on the left (the quad), 491346 o
+metalcheck: metal.msaa.reload FAIL the game's way (pass B adds (0, 0.125, 0), One/One): frame 1: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.5 0.78125 0.0625, not 0.5 0.875 0.0625 -- none of this
+metalcheck: metal.prog.overlap FAIL a pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None })
+troika_cpu: 72 C, PLL A53 1950 A73 2314 MHz; cpu0(A73) 2304 MHz 52% cpu1(A73) 2313 MHz 39% cpu2(A73) 2313 MHz 33% cpu3(A73) 2311 MHz 21% cpu4(A53) 1934 MHz 11% cpu5(A53) 1935 MHz 10% cpu6(A53) 1949 MHz 11%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 40% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 34% cpu3(A73) 1454 MHz 32% cpu4(A53) 1047 MHz 20% cpu5(A53) 1048 MHz 19% cpu6(A53) 1048 MHz 19%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1454 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.mem.room PASS made 32 buffers of 48 MB (1536 MB) and Maps' 4x depth texture (1125x2436 Depth32Float_Stencil8) in 2.69 s (the slowest buffer 157 ms), every check right: new memory zero (each buffer's first and last 4 KB on the CPU, a word the CPU never touched in a GPU copy), the CPU's words at 0, the middle and the end copied by the GPU, th
+metalcheck: metal.mem.room PASS made 32 buffers of 48 MB (1536 MB) and Maps' 4x depth texture (1125x2436 Depth32Float_Stencil8) in 2.69 s (the slowest buffer 157 ms), every check right: new memory zero (each buffer's first and last 4 KB on the CPU, a word the CPU never to
+metalcheck: metal.consts.many CRASHED took the application down at an earlier launch (Run again to try it)
+troika_cpu: 72 C, PLL A53 1846 A73 2184 MHz; cpu0(A73) 2175 MHz 85% cpu1(A73) 2181 MHz 84% cpu2(A73) 2181 MHz 83% cpu3(A73) 2181 MHz 83% cpu4(A53) 1842 MHz 77% cpu5(A53) 1832 MHz 77% cpu6(A53) 1842 MHz 77%
+troika_cpu: 54 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 400 MHz 100%
+troika_cpu: 47 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 65 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2073 MHz 100% cpu1(A73) 2078 MHz 100% cpu2(A73) 2076 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1736 MHz 100% cpu5(A53) 1740 MHz 100% cpu6(A53) 1740 MHz 100%
+troika_cpu: 71 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2055 MHz 100% cpu1(A73) 2078 MHz 100% cpu2(A73) 2080 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1734 MHz 100% cpu5(A53) 1740 MHz 100% cpu6(A53) 1740 MHz 100%
+troika_cpu: 67 C, PLL A53 1638 A73 2184 MHz; cpu0(A73) 2177 MHz 92% cpu1(A73) 2181 MHz 90% cpu2(A73) 2183 MHz 90% cpu3(A73) 2181 MHz 92% cpu4(A53) 1626 MHz 69% cpu5(A53) 1628 MHz 69% cpu6(A53) 1628 MHz 69%
+troika_cpu: 52 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1763 MHz 62% cpu1(A73) 1767 MHz 53% cpu2(A73) 1762 MHz 53% cpu3(A73) 1766 MHz 46% cpu4(A53) 1051 MHz 16% cpu5(A53) 1051 MHz 15% cpu6(A53) 1030 MHz 13%
+troika_cpu: 48 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 48% cpu1(A73) 1454 MHz 43% cpu2(A73) 1454 MHz 34% cpu3(A73) 1454 MHz 26% cpu4(A53) 1046 MHz 3% cpu5(A53) 1048 MHz 2% cpu6(A53) 1048 MHz 1%
+troika_cpu: 48 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1444 MHz 45% cpu1(A73) 1446 MHz 39% cpu2(A73) 1452 MHz 36% cpu3(A73) 1452 MHz 29% cpu4(A53) 1047 MHz 4% cpu5(A53) 1051 MHz 3% cpu6(A53) 1052 MHz 2%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 30% cpu3(A73) 1454 MHz 24% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 43% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 27% cpu4(A53) 1050 MHz 3% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 1%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 43% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 33% cpu3(A73) 1452 MHz 27% cpu4(A53) 1051 MHz 3% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 36% cpu2(A73) 1452 MHz 30% cpu3(A73) 1454 MHz 25% cpu4(A53) 1051 MHz 1% cpu5(A53) 1051 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 49 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 44% cpu1(A73) 2313 MHz 39% cpu2(A73) 2304 MHz 33% cpu3(A73) 2313 MHz 26% cpu4(A53) 1026 MHz 2% cpu5(A53) 1051 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 39% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 29% cpu3(A73) 1454 MHz 24% cpu4(A53) 1051 MHz 1% cpu5(A53) 1031 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 43% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 29% cpu3(A73) 1454 MHz 27% cpu4(A53) 1045 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 40% cpu1(A73) 1454 MHz 35% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 26% cpu4(A53) 1047 MHz 1% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 49 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2071 MHz 42% cpu1(A73) 2078 MHz 40% cpu2(A73) 2075 MHz 32% cpu3(A73) 2080 MHz 23% cpu4(A53) 1051 MHz 3% cpu5(A53) 1051 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 38% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 22% cpu4(A53) 1047 MHz 1% cpu5(A53) 1045 MHz 0% cpu6(A53) 1047 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 40% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 26% cpu4(A53) 1050 MHz 2% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 30% cpu3(A73) 1454 MHz 24% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 42% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 29% cpu3(A73) 1454 MHz 24% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 39% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 25% cpu4(A53) 1050 MHz 1% cpu5(A53) 1051 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 41% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 26% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 40% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 34% cpu3(A73) 1454 MHz 21% cpu4(A53) 1050 MHz 1% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 47 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 39% cpu1(A73) 1453 MHz 38% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 24% cpu4(A53) 1051 MHz 1% cpu5(A53) 1048 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 40% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 29% cpu3(A73) 1451 MHz 27% cpu4(A53) 1045 MHz 2% cpu5(A53) 1049 MHz 1% cpu6(A53) 1050 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 35% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 26% cpu4(A53) 1030 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1450 MHz 37% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 30% cpu3(A73) 1454 MHz 27% cpu4(A53) 1046 MHz 2% cpu5(A53) 1052 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 42% cpu1(A73) 1452 MHz 34% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 24% cpu4(A53) 1051 MHz 1% cpu5(A53) 1051 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 40% cpu1(A73) 1452 MHz 37% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 23% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1450 MHz 41% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 32% cpu3(A73) 1453 MHz 24% cpu4(A53) 1050 MHz 1% cpu5(A53) 1030 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> captura de tela usb-shot
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 41% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 29% cpu3(A73) 1454 MHz 25% cpu4(A53) 1051 MHz 2% cpu5(A53) 1051 MHz 1% cpu6(A53) 1031 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 40% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 23% cpu4(A53) 1030 MHz 2% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 41% cpu1(A73) 1454 MHz 35% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 27% cpu4(A53) 1050 MHz 1% cpu5(A53) 1051 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1449 MHz 39% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 30% cpu3(A73) 1454 MHz 27% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 339 926 (abre SystemCheck p/ aba GPU)
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 33% cpu1(A73) 1454 MHz 29% cpu2(A73) 1454 MHz 27% cpu3(A73) 1454 MHz 23% cpu4(A53) 1047 MHz 8% cpu5(A53) 1048 MHz 7% cpu6(A53) 1048 MHz 6%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 10% cpu1(A73) 1454 MHz 11% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 0% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 0% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1031 MHz 0%
+>>> touch 917 81 (Run Metal 3a execucao)
+metalcheck: run: 137 tests (metal.compute.skinning took the last launch down: marked, skipped until Run again)
+troika_cpu: 56 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 28% cpu1(A73) 2313 MHz 15% cpu2(A73) 2313 MHz 13% cpu3(A73) 2311 MHz 5% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.event PASS set after the commit, heard as 1 in 16.9 ms, the kernel's 256 values already there
+metalcheck: metal.mtkview PASS 86 frames in 2 s (43 a second), 86 completed, none failed
+metalcheck: metal.engine PASS 203 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 101 a second, every one completed
+troika_cpu: 49 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 52% cpu1(A73) 2078 MHz 53% cpu2(A73) 2078 MHz 43% cpu3(A73) 2078 MHz 42% cpu4(A53) 1050 MHz 14% cpu5(A53) 1051 MHz 11% cpu6(A53) 1048 MHz 6%
+troika_cpu: 53 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 42% cpu1(A73) 2313 MHz 27% cpu2(A73) 2313 MHz 22% cpu3(A73) 2313 MHz 18% cpu4(A53) 1051 MHz 3% cpu5(A53) 1048 MHz 2% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.enqueue PASS B, committed first, scheduled after the A enqueued before it: its wait lasted 306 ms, A's fill landed
+metalcheck: metal.status PASS Completed by polling after 1.28 ms, 4096 values right; kernel 0.186 ms, GPU 0.073 ms from 0.186 ms after the commit
+metalcheck: metal.setbytes.many PASS 2048 points, each with its own bytes, every pixel right (encode 46.8 ms, run 33.5 ms)
+troika_cpu: 57 C, PLL A53 1456 A73 2314 MHz; cpu0(A73) 2304 MHz 65% cpu1(A73) 2311 MHz 44% cpu2(A73) 2311 MHz 36% cpu3(A73) 2313 MHz 29% cpu4(A53) 1452 MHz 14% cpu5(A53) 1454 MHz 14% cpu6(A53) 1454 MHz 14%
+metalcheck: metal.perf.control FAIL 100 flat draws over 673x1458 took 8.00 ms (7.93..8.07, wall 8.44) of GPU time a frame: over the gate's 3 ms
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 21% cpu1(A73) 1454 MHz 16% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 3% cpu4(A53) 1045 MHz 0% cpu5(A53) 1045 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 16% cpu1(A73) 1454 MHz 16% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 16% cpu1(A73) 1454 MHz 15% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 2% cpu4(A53) 1044 MHz 0% cpu5(A53) 1045 MHz 0% cpu6(A53) 1048 MHz 0%
+metalcheck: metal.perf.arrays FAIL 701330 (local arrays) and 84978 (constant buffers) of 981234 pixels wrong, the first (640,32), tile 9: R G B nan 0.1123 nan, not 0.75 0.1875 0.875; local arrays 1009.41 ms (1009.38..1009.53, wall 1010.11); the same chain from constant buffers 1009.43 ms (1009.32..1009.57, wall 1010.13) = 1.0x; the control 8.00 ms = 126.2x
+metalcheck: metal.perf.arrays FAIL 701330 (local arrays) and 84978 (constant buffers) of 981234 pixels wrong, the first (640,32), tile 9: R G B nan 0.1123 nan, not 0.75 0.1875 0.875; local arrays 1009.41 ms (1009.38..1009.53, wall 1010.11); the same chain from constant bu
+metalcheck: metal.perf.toon FAIL the toon pass is over 25 ms: 172.79 ms (172.50..173.58, wall 173.49); the control 8.00 ms = 21.6x
+troika_cpu: 55 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 20% cpu1(A73) 2311 MHz 26% cpu2(A73) 2313 MHz 9% cpu3(A73) 2313 MHz 2% cpu4(A53) 1023 MHz 0% cpu5(A53) 1046 MHz 0% cpu6(A53) 1046 MHz 0%
+troika_cpu: 47 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2071 MHz 13% cpu1(A73) 2078 MHz 22% cpu2(A73) 2078 MHz 23% cpu3(A73) 2078 MHz 1% cpu4(A53) 1027 MHz 0% cpu5(A53) 1028 MHz 0% cpu6(A53) 1045 MHz 0%
+troika_cpu: 47 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2175 MHz 15% cpu1(A73) 2183 MHz 15% cpu2(A73) 2181 MHz 26% cpu3(A73) 2181 MHz 2% cpu4(A53) 1027 MHz 0% cpu5(A53) 1028 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1449 MHz 15% cpu1(A73) 1454 MHz 12% cpu2(A73) 1454 MHz 18% cpu3(A73) 1454 MHz 2% cpu4(A53) 1044 MHz 0% cpu5(A53) 1045 MHz 0% cpu6(A53) 1030 MHz 0%
+troika_cpu: 52 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 63% cpu1(A73) 2313 MHz 11% cpu2(A73) 2311 MHz 8% cpu3(A73) 2311 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 675907 pixels wrong (675907 drawn in the pass, 0 only loaded into it) on 1250 rows: 176-191, 224-1457; the first (656,176), drawn in the pass: R G B 255 0 255, not 252 98 188 (sRGB bytes); RG11B10Float 4x kept (StoreAndMultisampleRe
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 675907 pixels wrong (675907 drawn in the pass, 0 only loaded into it) on 1250 rows: 176-191, 224-1457; the first (656,176), drawn in the pass: R
+troika_cpu: 53 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 59% cpu1(A73) 2313 MHz 45% cpu2(A73) 2311 MHz 9% cpu3(A73) 2311 MHz 4% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 70 C, PLL A53 1950 A73 2314 MHz; cpu0(A73) 2304 MHz 60% cpu1(A73) 2311 MHz 56% cpu2(A73) 2311 MHz 44% cpu3(A73) 2313 MHz 38% cpu4(A53) 1944 MHz 28% cpu5(A53) 1937 MHz 28% cpu6(A53) 1935 MHz 28%
+troika_cpu: 45 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1892 MHz 19% cpu1(A73) 1896 MHz 19% cpu2(A73) 1896 MHz 9% cpu3(A73) 1896 MHz 14% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 64 C, PLL A53 1950 A73 2314 MHz; cpu0(A73) 2304 MHz 18% cpu1(A73) 2313 MHz 16% cpu2(A73) 2313 MHz 13% cpu3(A73) 2313 MHz 9% cpu4(A53) 1941 MHz 6% cpu5(A53) 1949 MHz 6% cpu6(A53) 1947 MHz 6%
+metalcheck: metal.mem.room PASS made 32 buffers of 48 MB (1536 MB) and Maps' 4x depth texture (1125x2436 Depth32Float_Stencil8) in 2.76 s (the slowest buffer 177 ms), every check right: new memory zero (each buffer's first and last 4 KB on the CPU, a word the CPU never touched in a GPU copy), the CPU's words at 0, the middle and the end copied by the GPU, th
+metalcheck: metal.mem.room PASS made 32 buffers of 48 MB (1536 MB) and Maps' 4x depth texture (1125x2436 Depth32Float_Stencil8) in 2.76 s (the slowest buffer 177 ms), every check right: new memory zero (each buffer's first and last 4 KB on the CPU, a word the CPU never to
+metalcheck: metal.compute.skinning CRASHED took the application down at an earlier launch (Run again to try it)
+metalcheck: metal.stress SKIP opt-in, about 30 s: the Stress button (top left), or systemcheck://metal/stress[?seconds=N]
+metalcheck: metal.compute.skinning.frame SKIP opt-in (a GPU that hangs may stay hung until the phone restarts): systemcheck://metal/skinning
+metalcheck: gpu.hangs SKIP the kernel does not count GPU hangs (kern.hakios.gpu_hangs: the K40 port's kernel, 12-23 on)
+metalcheck: gpu.dropped SKIP the kernel does not count dropped GPU submissions (kern.hakios.gpu_dropped: the K40 port's kernel, 2026-12-23 on)
+metalcheck: done 98 pass, 23 fail, 8 crashed, 8 skipped (137 tests, 76.7 s)
+troika_cpu: 71 C, PLL A53 1846 A73 2184 MHz; cpu0(A73) 2175 MHz 98% cpu1(A73) 2181 MHz 98% cpu2(A73) 2183 MHz 98% cpu3(A73) 2183 MHz 98% cpu4(A53) 1838 MHz 97% cpu5(A53) 1842 MHz 97% cpu6(A53) 1843 MHz 97%
+>>> touch 153 928 (aba GPU)
+troika_cpu: 52 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 399 MHz 100% cpu6(A53) 400 MHz 100%
+>>> touch 917 81 (Run GPU)
+troika_cpu: 48 C, PLL A53 403 A73 728 MHz; cpu0(A73) 727 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 402 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 47 C, PLL A53 403 A73 728 MHz; cpu0(A73) 726 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 727 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 401 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 47 C, PLL A53 403 A73 728 MHz; cpu0(A73) 722 MHz 100% cpu1(A73) 727 MHz 100% cpu2(A73) 725 MHz 100% cpu3(A73) 727 MHz 100% cpu4(A53) 401 MHz 100% cpu5(A53) 402 MHz 100% cpu6(A53) 402 MHz 100%
+troika_cpu: 70 C, PLL A53 1846 A73 2184 MHz; cpu0(A73) 2175 MHz 100% cpu1(A73) 2172 MHz 100% cpu2(A73) 2181 MHz 100% cpu3(A73) 2183 MHz 100% cpu4(A53) 1841 MHz 100% cpu5(A53) 1796 MHz 100% cpu6(A53) 1840 MHz 100%
+troika_cpu: 72 C, PLL A53 1742 A73 2080 MHz; cpu0(A73) 2073 MHz 100% cpu1(A73) 2078 MHz 100% cpu2(A73) 2078 MHz 100% cpu3(A73) 2078 MHz 100% cpu4(A53) 1734 MHz 100% cpu5(A53) 1740 MHz 100% cpu6(A53) 1740 MHz 100%
+troika_cpu: 60 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 78% cpu1(A73) 2311 MHz 75% cpu2(A73) 2313 MHz 75% cpu3(A73) 2313 MHz 70% cpu4(A53) 1051 MHz 42% cpu5(A53) 1048 MHz 41% cpu6(A53) 1052 MHz 41%
+troika_cpu: 51 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1763 MHz 48% cpu1(A73) 1767 MHz 41% cpu2(A73) 1766 MHz 34% cpu3(A73) 1766 MHz 26% cpu4(A53) 1051 MHz 3% cpu5(A53) 1031 MHz 2% cpu6(A53) 1051 MHz 1%
+troika_cpu: 52 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 49% cpu1(A73) 2078 MHz 44% cpu2(A73) 2078 MHz 33% cpu3(A73) 2078 MHz 28% cpu4(A53) 1051 MHz 3% cpu5(A53) 1051 MHz 2% cpu6(A53) 1052 MHz 1%
+>>> touch 339 926 (reabre SystemCheck p/ GPU)
+troika_cpu: 49 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2163 MHz 46% cpu1(A73) 2181 MHz 40% cpu2(A73) 2183 MHz 38% cpu3(A73) 2181 MHz 29% cpu4(A53) 1026 MHz 9% cpu5(A53) 1051 MHz 9% cpu6(A53) 1028 MHz 8%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 10% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1051 MHz 0%
+>>> touch 153 910 (aba GPU)
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 26% cpu1(A73) 1454 MHz 20% cpu2(A73) 1454 MHz 17% cpu3(A73) 1454 MHz 11% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 917 81 (Run GPU 2a tentativa)
+gpucheck: start 1.11 iPhone10,3 16.5
+gpucheck: log /var/mobile/Containers/Data/Application/<UUID>/Documents/gpucheck.log, 84 tests, 0 marked from earlier launches
+gpucheck: ctx.es1 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es2 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es3 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.sharegroup PASS glIsTexture YES in the context sharing it, its texels red there; NO in an unshared one
+gpucheck: ctx.bundle PASS all 7 names found in OpenGLES's bundle; through them "OpenGL ES 3.1 Mesa 25.0.7", max texture 16384, as the direct calls
+gpucheck: es1.fbo.d16 SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.fbo.d24s8 FAIL framebuffer (RGBA8, DEPTH24_STENCIL8): GL_INVALID_OPERATION
+gpucheck: es1.depth SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.blend SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, no depth): GL_INVALID_OPERATION)
+gpucheck: es2.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es2.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es2.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es2.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: es3.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es3.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es3.glsl300 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 300 es: centre red, corner blue
+gpucheck: es3.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es3.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: tex.rgba8 PASS RGBA/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.rgb565 PASS RGB/UNSIGNED_SHORT_5_6_5 4x4: upload GL_NO_ERROR, drawn (206,202,49,255) as it should
+gpucheck: tex.rgba4444 PASS RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.rgba5551 PASS RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: upload GL_NO_ERROR, drawn (206,99,49,255) as it should
+gpucheck: tex.luminance PASS LUMINANCE 4x4: upload GL_NO_ERROR, drawn (180,180,180,255) as it should
+gpucheck: tex.alpha PASS ALPHA 4x4: upload GL_NO_ERROR, drawn (0,0,0,120) as it should
+gpucheck: tex.luminance_alpha PASS LUMINANCE_ALPHA 4x4: upload GL_NO_ERROR, drawn (180,180,180,120) as it should
+gpucheck: tex.bgra8 PASS BGRA_EXT/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.half_float PASS RGBA/HALF_FLOAT_OES 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+troika_cpu: 64 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 47% cpu1(A73) 2311 MHz 47% cpu2(A73) 2311 MHz 44% cpu3(A73) 2311 MHz 48% cpu4(A53) 1047 MHz 8% cpu5(A53) 1048 MHz 5% cpu6(A53) 1048 MHz 2%
+gpucheck: tex.float PASS RGBA/FLOAT 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.npot PASS 30x18 RGBA, CLAMP_TO_EDGE, NEAREST: both halves where they should be
+gpucheck: tex.mipmap PASS glGenerateMipmap GL_NO_ERROR; the 1-texel checkerboard at 1/8 size samples level 3: (128,128,128,255)
+gpucheck: tex.max_size PASS GL_MAX_TEXTURE_SIZE 16384: 16384x4, 4x16384, 4096x4096 drawn right; 16385x4 refused (GL_INVALID_VALUE); 16384x16384 (1024 MB) not tried
+gpucheck: tex.pvrtc4.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc4.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.etc1 PASS ETC1_RGB8_OES 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgb PASS COMPRESSED_RGB8_ETC2 (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgba_eac PASS COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,160) as it should
+gpucheck: tex.astc4x4 PASS COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.dxt1 SKIP no GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,255))
+gpucheck: tex.dxt5 SKIP no GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,160))
+gpucheck: es2.rtt PASS drawn into a 16x16 texture, then with it: centre red, corner green
+gpucheck: es2.vao PASS glGen/Bind/IsVertexArrayOES: the vertex array alone drew the triangle
+gpucheck: es3.vao PASS glGen/Bind/IsVertexArray: the vertex array alone drew the triangle
+gpucheck: es2.mapbuffer PASS glMapBufferOES(GL_WRITE_ONLY_OES) gave memory; what was written there drew the triangle
+gpucheck: es3.mapbufferrange PASS written through glMapBufferRange, drawn, and read back the same
+gpucheck: es3.instanced PASS glDrawArraysInstanced, 2 instances: gl_InstanceID placed them, glVertexAttribDivisor coloured them
+gpucheck: es3.mrt PASS one draw wrote red to attachment 0, green to attachment 1 (GL_MAX_DRAW_BUFFERS 8)
+gpucheck: es2.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es3.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es2.fence PASS glClientWaitSyncAPPLE: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es3.fence PASS glClientWaitSync: GL_CONDITION_SATISFIED after 0.14 ms
+gpucheck: es2.finish PASS glFinish idle 0.10 ms; 100 full 512x512 triangles: submitted in 1.62 ms, finished after 12.12 ms
+gpucheck: es2.depth_texture PASS DEPTH_COMPONENT/UNSIGNED_INT texture: written as the depth attachment, sampled back as 0.5
+gpucheck: es2.framebuffer_fetch PASS gl_LastFragData compiles and reads the framebuffer: 1 - (204,102,51,255) came out (51,153,204,0)
+gpucheck: es2.derivatives PASS dFdx, dFdy and fwidth all 1/32 across 32 pixels, as they should
+gpucheck: es2.discard PASS glDiscardFramebufferEXT: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es3.invalidate PASS glInvalidateFramebuffer: the depth discarded, the colour kept; after colour and depth, the next frame whole
+troika_cpu: 66 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2298 MHz 54% cpu1(A73) 2311 MHz 52% cpu2(A73) 2311 MHz 48% cpu3(A73) 2311 MHz 48% cpu4(A53) 1047 MHz 8% cpu5(A53) 1048 MHz 3% cpu6(A53) 1048 MHz 1%
+gpucheck: es1.screen PASS 30 presents at 13.7/s (longest call 81.6 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+troika_cpu: 47 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1763 MHz 43% cpu1(A73) 1767 MHz 40% cpu2(A73) 1766 MHz 35% cpu3(A73) 1766 MHz 30% cpu4(A53) 1050 MHz 7% cpu5(A53) 1031 MHz 4% cpu6(A53) 1051 MHz 2%
+gpucheck: es2.screen PASS 30 presents at 29.3/s (longest call 59.4 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es3.screen PASS 30 presents at 34.9/s (longest call 53.3 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 27% cpu1(A73) 1454 MHz 27% cpu2(A73) 1454 MHz 21% cpu3(A73) 1454 MHz 19% cpu4(A53) 1051 MHz 3% cpu5(A53) 1052 MHz 2% cpu6(A53) 1051 MHz 1%
+gpucheck: es2.screen.msaa SKIP no GL_APPLE_framebuffer_multisample (tried anyway: FAIL resolved: centre (0,0,0,0), want (255,128,0,*); resolved: corner (0,0,0,0), want (26,26,26,*))
+gpucheck: es3.screen.msaa PASS 10 frames 4 x MSAA, resolved through glBlitFramebuffer and presented; centre and corner right, 14 mixed pixels on the edges (8 rows)
+troika_cpu: 47 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 27% cpu1(A73) 2078 MHz 27% cpu2(A73) 2078 MHz 23% cpu3(A73) 2078 MHz 16% cpu4(A53) 1047 MHz 3% cpu5(A53) 1048 MHz 2% cpu6(A53) 1048 MHz 1%
+gpucheck: es2.screen.discard PASS 21 frames, glDiscardFramebufferEXT of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: es3.screen.invalidate PASS 21 frames, glInvalidateFramebuffer of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: glkit.view PASS 30 glkView:drawInRect: calls at 44.4/s; framesDisplayed 29; drawable 1125x2436; frame 30 blue
+gpucheck: glkit.snapshot PASS snapshot 120x120 pt at scale 3 (360x360 px): the quadrants the right way up
+gpucheck: glkit.base_effect PASS GLKBaseEffect (constant colour): centre orange, corner blue
+gpucheck: glkit.texture_loader PASS textureWithContentsOfData:: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+troika_cpu: 60 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2302 MHz 35% cpu1(A73) 2311 MHz 34% cpu2(A73) 2313 MHz 27% cpu3(A73) 2313 MHz 26% cpu4(A53) 1046 MHz 7% cpu5(A53) 1048 MHz 5% cpu6(A53) 1048 MHz 2%
+gpucheck: glkit.texture_loader.async PASS asynchronously, on the sharegroup: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+troika_cpu: 51 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2300 MHz 29% cpu1(A73) 2300 MHz 25% cpu2(A73) 2294 MHz 19% cpu3(A73) 2304 MHz 21% cpu4(A53) 1048 MHz 2% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+gpucheck: coreimage.eagl PASS contextWithEAGLContext:: CIColorInvert of red rendered cyan
+Failed to load 'ci_stdlib' Metal library.
+Failed to load 'ci_filters' Metal library.
+Failed to load 'ci_filters_stitchable' Metal library.
+HakiosMetal: asked and not implemented: -[NBFunction libraryData]
+gpucheck: coreimage.software CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x280c82f30 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x12651c34c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 0x1bb7af780 0x1bb75c830 0x1c2744
+gpucheck: coreimage.software CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x280c82f30 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x12651c34c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x
+gpucheck: coreimage.software CRASHED SIGABRT (the next launch marks it and goes on)
+troika_cpu: 51 C, PLL A53 1053 A73 1898 MHz; cpu0(A73) 1893 MHz 48% cpu1(A73) 1896 MHz 49% cpu2(A73) 1896 MHz 57% cpu3(A73) 1896 MHz 38% cpu4(A53) 1050 MHz 12% cpu5(A53) 1052 MHz 11% cpu6(A53) 1051 MHz 9%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 39% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 24% cpu4(A53) 1047 MHz 1% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 40% cpu1(A73) 1452 MHz 38% cpu2(A73) 1454 MHz 28% cpu3(A73) 1454 MHz 24% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 40% cpu1(A73) 1454 MHz 39% cpu2(A73) 1451 MHz 31% cpu3(A73) 1454 MHz 23% cpu4(A53) 1051 MHz 1% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 339 926 (reabre apos crash coreimage)
+troika_cpu: 62 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 47% cpu1(A73) 2313 MHz 42% cpu2(A73) 2311 MHz 36% cpu3(A73) 2313 MHz 33% cpu4(A53) 1047 MHz 5% cpu5(A53) 1048 MHz 5% cpu6(A53) 1048 MHz 4%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 23% cpu1(A73) 1454 MHz 22% cpu2(A73) 1454 MHz 15% cpu3(A73) 1454 MHz 15% cpu4(A53) 1050 MHz 3% cpu5(A53) 1051 MHz 2% cpu6(A53) 1052 MHz 1%
+>>> touch 153 910 (aba GPU)
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1448 MHz 14% cpu1(A73) 1454 MHz 12% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 3% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+>>> touch 917 81 (Run GPU 2a execucao)
+gpucheck: log /var/mobile/Containers/Data/Application/<UUID>/Documents/gpucheck.log, 84 tests, 1 marked from earlier launches
+gpucheck: resume: the last launch died in coreimage.software: CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x280c82f30 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x12651c34c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4
+gpucheck: resume: the last launch died in coreimage.software: CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x280c82f30 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x12651c34c 0x1b4a22938 0x1b4
+gpucheck: coreimage.software CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x280c82f30 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x12651c34c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 0x1bb7af780 0x1bb75c830 0x1c2744
+gpucheck: coreimage.default CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x282a892c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x1145a834c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 0x1bb7af780 0x1bb75c830 0x1c27448
+gpucheck: coreimage.default CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x282a892c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x1145a834c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1
+gpucheck: coreimage.default CRASHED SIGABRT (the next launch marks it and goes on)
+troika_cpu: 49 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 38% cpu1(A73) 2078 MHz 35% cpu2(A73) 2078 MHz 29% cpu3(A73) 2078 MHz 43% cpu4(A53) 1051 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 40% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 25% cpu4(A53) 1014 MHz 1% cpu5(A53) 1019 MHz 1% cpu6(A53) 1045 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 43% cpu1(A73) 1454 MHz 35% cpu2(A73) 1454 MHz 30% cpu3(A73) 1454 MHz 26% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 28% cpu3(A73) 1454 MHz 26% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 40% cpu1(A73) 1454 MHz 35% cpu2(A73) 1454 MHz 31% cpu3(A73) 1452 MHz 24% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 42% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 31% cpu3(A73) 1452 MHz 27% cpu4(A53) 1050 MHz 2% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 1%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1450 MHz 42% cpu1(A73) 1451 MHz 36% cpu2(A73) 1454 MHz 28% cpu3(A73) 1454 MHz 29% cpu4(A53) 1047 MHz 2% cpu5(A53) 1048 MHz 1% cpu6(A53) 1048 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 39% cpu1(A73) 1454 MHz 37% cpu2(A73) 1453 MHz 30% cpu3(A73) 1454 MHz 26% cpu4(A53) 1050 MHz 1% cpu5(A53) 1048 MHz 1% cpu6(A53) 1048 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1446 MHz 42% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 23% cpu4(A53) 1030 MHz 2% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 43% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 32% cpu3(A73) 1454 MHz 23% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 43% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 27% cpu3(A73) 1454 MHz 25% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+>>> touch 339 926 (reabre apos crash coreimage.default)
+troika_cpu: 48 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2075 MHz 43% cpu1(A73) 2078 MHz 41% cpu2(A73) 2078 MHz 33% cpu3(A73) 2078 MHz 31% cpu4(A53) 1050 MHz 7% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 0% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 153 910 (aba GPU)
+>>> touch 917 81 (Run GPU 3a execucao)
+gpucheck: log /var/mobile/Containers/Data/Application/<UUID>/Documents/gpucheck.log, 84 tests, 2 marked from earlier launches
+gpucheck: resume: the last launch died in coreimage.default: CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x282a892c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x1145a834c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 
+gpucheck: resume: the last launch died in coreimage.default: CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x282a892c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x1145a834c 0x1b4a22938 0x1b4a
+gpucheck: coreimage.default CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x282a892c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x1145a834c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 0x1bb7af780 0x1bb75c830 0x1c27448
+troika_cpu: 48 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 12% cpu1(A73) 2311 MHz 13% cpu2(A73) 2313 MHz 9% cpu3(A73) 2313 MHz 3% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+gpucheck: metal.device PASS Mali-G72
+gpucheck: metal.compute PASS add_one over 64 floats on Mali-G72: all right
+gpucheck: scenekit.gles2 FAIL OpenGL ES 2: 16 renderer:updateAtTime: calls in 1.0 s
+gpucheck: scenekit.gles2.snapshot PASS OpenGL ES 2 snapshot 1125x2436: the magenta box in the middle, black around it
+troika_cpu: 63 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 65% cpu1(A73) 2313 MHz 48% cpu2(A73) 2313 MHz 41% cpu3(A73) 2311 MHz 39% cpu4(A53) 1047 MHz 11% cpu5(A53) 1050 MHz 7% cpu6(A53) 1039 MHz 5%
+gpucheck: spritekit.view FAIL 11 update: calls in 1.0 s
+gpucheck: spritekit.texture CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x2809057c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x113be034c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 0x1bb7af780 0x1bb75c830 0x1c27448
+gpucheck: spritekit.texture CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x2809057c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x113be034c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1
+gpucheck: spritekit.texture CRASHED SIGABRT (the next launch marks it and goes on)
+troika_cpu: 47 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 50% cpu1(A73) 1454 MHz 49% cpu2(A73) 1454 MHz 43% cpu3(A73) 1454 MHz 38% cpu4(A53) 1051 MHz 15% cpu5(A53) 1046 MHz 12% cpu6(A53) 1048 MHz 10%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 39% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 30% cpu3(A73) 1454 MHz 24% cpu4(A53) 1047 MHz 1% cpu5(A53) 1051 MHz 1% cpu6(A53) 1048 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 39% cpu1(A73) 1454 MHz 39% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 26% cpu4(A53) 1050 MHz 2% cpu5(A53) 1051 MHz 1% cpu6(A53) 1051 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 39% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 29% cpu3(A73) 1454 MHz 28% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 34% cpu2(A73) 1454 MHz 30% cpu3(A73) 1452 MHz 26% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1446 MHz 38% cpu1(A73) 1451 MHz 37% cpu2(A73) 1454 MHz 30% cpu3(A73) 1452 MHz 25% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 42% cpu1(A73) 1454 MHz 34% cpu2(A73) 1454 MHz 33% cpu3(A73) 1454 MHz 25% cpu4(A53) 1047 MHz 2% cpu5(A53) 1048 MHz 1% cpu6(A53) 1048 MHz 0%
+troika_cpu: 45 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 41% cpu1(A73) 1454 MHz 37% cpu2(A73) 1454 MHz 34% cpu3(A73) 1454 MHz 25% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 42% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 31% cpu3(A73) 1454 MHz 23% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 42% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 30% cpu3(A73) 1452 MHz 24% cpu4(A53) 1050 MHz 1% cpu5(A53) 1045 MHz 0% cpu6(A53) 1033 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 40% cpu1(A73) 1454 MHz 38% cpu2(A73) 1454 MHz 29% cpu3(A73) 1454 MHz 27% cpu4(A53) 1051 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 0%
+>>> touch 339 926 (reabre apos crash spritekit.texture)
+troika_cpu: 53 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2177 MHz 46% cpu1(A73) 2183 MHz 40% cpu2(A73) 2183 MHz 33% cpu3(A73) 2181 MHz 29% cpu4(A53) 1051 MHz 6% cpu5(A53) 1052 MHz 5% cpu6(A53) 1052 MHz 4%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 11% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 7% cpu3(A73) 1454 MHz 3% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 153 910 (aba GPU)
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1044 MHz 0%
+>>> touch 917 81 (Run GPU 4a execucao)
+gpucheck: log /var/mobile/Containers/Data/Application/<UUID>/Documents/gpucheck.log, 84 tests, 3 marked from earlier launches
+gpucheck: resume: the last launch died in spritekit.texture: CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x2809057c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x113be034c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 
+gpucheck: resume: the last launch died in spritekit.texture: CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x2809057c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x113be034c 0x1b4a22938 0x1b4a
+gpucheck: spritekit.texture CRASHED exception NSInvalidArgumentException: -[NBFunction libraryData]: unrecognized selector sent to instance 0x2809057c0 (slide 0x2dc28000: 0x1b4a0d48c 0x1adcf5050 0x1b4b6e424 0x113be034c 0x1b4a22938 0x1b4a8497c 0x1af653c6c 0x1af716294 0x1af6d35ac 0x1c265ff14 0x1c2660014 0x1c2777c20 0x1c27729b4 0x1bb7af780 0x1bb75c830 0x1c27448
+native-metal: foreign render pipeline callers: SceneKit+10ae08 SceneKit+255304 SceneKit+25b2cc SceneKit+11ab8 SceneKit+5d84 SceneKit+4868 SceneKit+136d0 SceneKit+126e4 SceneKit+125c0 SceneKit+bc80 SceneKit+b898 SceneKit+11c394 SceneKit+1f9394 libdispatch.dylib+64780
+gpucheck: scenekit.default FAIL Metal: 25 renderer:updateAtTime: calls in 1.0 s
+gpucheck: done 67 pass, 4 fail, 3 crashed, 0 hung, 10 skipped (84 tests, 2.3 s)
+troika_cpu: 48 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 57% cpu1(A73) 2313 MHz 36% cpu2(A73) 2313 MHz 32% cpu3(A73) 2311 MHz 33% cpu4(A53) 1051 MHz 9% cpu5(A53) 1052 MHz 6% cpu6(A53) 1045 MHz 4%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 8% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 8% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 0% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 9% cpu1(A73) 1454 MHz 9% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 2% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 11% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 13% cpu1(A73) 1454 MHz 12% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 3% cpu4(A53) 1050 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 9% cpu1(A73) 1454 MHz 7% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 10% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 2% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1453 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 339 926 (reabre p/ MPS isolado)
+troika_cpu: 41 C, PLL A53 1053 A73 1768 MHz; cpu0(A73) 1763 MHz 11% cpu1(A73) 1766 MHz 10% cpu2(A73) 1766 MHz 8% cpu3(A73) 1766 MHz 1% cpu4(A53) 1030 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1030 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 10% cpu1(A73) 1454 MHz 11% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 0% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1052 MHz 0%
+>>> touch 308 927 (aba Metal)
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 12% cpu1(A73) 1454 MHz 11% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 2% cpu4(A53) 1047 MHz 0% cpu5(A53) 1045 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 17% cpu1(A73) 1454 MHz 16% cpu2(A73) 1454 MHz 11% cpu3(A73) 1454 MHz 11% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1052 MHz 1%
+troika_cpu: 41 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 11% cpu1(A73) 1454 MHz 10% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 1% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1051 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1451 MHz 9% cpu1(A73) 1454 MHz 8% cpu2(A73) 1454 MHz 6% cpu3(A73) 1454 MHz 0% cpu4(A53) 1051 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+troika_cpu: 40 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 12% cpu1(A73) 1454 MHz 12% cpu2(A73) 1454 MHz 2% cpu3(A73) 1454 MHz 2% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+>>> touch 917 81 (Run Metal 4a execucao, MPS)
+metalcheck: run: 137 tests
+metalcheck: metal.event PASS set after the commit, heard as 1 in 15.2 ms, the kernel's 256 values already there
+troika_cpu: 60 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 34% cpu1(A73) 2311 MHz 31% cpu2(A73) 2304 MHz 30% cpu3(A73) 2313 MHz 22% cpu4(A53) 1050 MHz 9% cpu5(A53) 1050 MHz 7% cpu6(A53) 1047 MHz 4%
+metalcheck: metal.mtkview PASS 84 frames in 2 s (42 a second), 84 completed, none failed
+troika_cpu: 46 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2073 MHz 37% cpu1(A73) 2078 MHz 37% cpu2(A73) 2078 MHz 27% cpu3(A73) 2078 MHz 29% cpu4(A53) 1051 MHz 5% cpu5(A53) 1052 MHz 4% cpu6(A53) 1052 MHz 2%
+metalcheck: metal.restart FAIL 32-bit indices: 1736 pixels wrong, the first (1,1) BGRA 0 0 0 255 (green quarters left and right, black between)
+troika_cpu: 46 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2071 MHz 26% cpu1(A73) 2078 MHz 31% cpu2(A73) 2078 MHz 17% cpu3(A73) 2078 MHz 13% cpu4(A53) 1050 MHz 1% cpu5(A53) 1052 MHz 1% cpu6(A53) 1051 MHz 0%
+metalcheck: metal.enqueue PASS B, committed first, scheduled after the A enqueued before it: its wait lasted 310 ms, A's fill landed
+metalcheck: metal.status PASS Completed by polling after 1.20 ms, 4096 values right; kernel 0.158 ms, GPU 0.081 ms from 0.158 ms after the commit
+metalcheck: metal.setbytes.many PASS 2048 points, each with its own bytes, every pixel right (encode 51.8 ms, run 34.8 ms)
+metalcheck: metal.perf.control FAIL 100 flat draws over 673x1458 took 7.99 ms (7.92..8.04, wall 8.44) of GPU time a frame: over the gate's 3 ms
+troika_cpu: 44 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 22% cpu1(A73) 1454 MHz 36% cpu2(A73) 1454 MHz 14% cpu3(A73) 1454 MHz 10% cpu4(A53) 1047 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 15% cpu1(A73) 1454 MHz 15% cpu2(A73) 1454 MHz 3% cpu3(A73) 1454 MHz 1% cpu4(A53) 1050 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 42 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 16% cpu1(A73) 1454 MHz 14% cpu2(A73) 1454 MHz 4% cpu3(A73) 1454 MHz 1% cpu4(A53) 1048 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+metalcheck: metal.perf.arrays FAIL 707314 (local arrays) and 86002 (constant buffers) of 981234 pixels wrong, the first (640,0), tile 9: R G B nan 0.1094 nan, not 0.75 0.1875 0.875; local arrays 1009.39 ms (1009.37..1016.67, wall 1010.09); the same chain from constant buffers 1009.43 ms (1009.35..1009.45, wall 1010.11) = 1.0x; the control 7.99 ms = 126.4x
+metalcheck: metal.perf.arrays FAIL 707314 (local arrays) and 86002 (constant buffers) of 981234 pixels wrong, the first (640,0), tile 9: R G B nan 0.1094 nan, not 0.75 0.1875 0.875; local arrays 1009.39 ms (1009.37..1016.67, wall 1010.09); the same chain from constant buf
+troika_cpu: 43 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 15% cpu1(A73) 2311 MHz 15% cpu2(A73) 2313 MHz 5% cpu3(A73) 2313 MHz 1% cpu4(A53) 1045 MHz 0% cpu5(A53) 1045 MHz 0% cpu6(A53) 1048 MHz 0%
+metalcheck: metal.perf.toon FAIL the toon pass is over 25 ms: 172.28 ms (171.72..172.88, wall 172.85); the control 7.99 ms = 21.6x
+troika_cpu: 47 C, PLL A53 1053 A73 2184 MHz; cpu0(A73) 2177 MHz 19% cpu1(A73) 2181 MHz 32% cpu2(A73) 2183 MHz 10% cpu3(A73) 2181 MHz 3% cpu4(A53) 1027 MHz 0% cpu5(A53) 1027 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 43 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1452 MHz 19% cpu1(A73) 1454 MHz 20% cpu2(A73) 1454 MHz 5% cpu3(A73) 1454 MHz 1% cpu4(A53) 1030 MHz 0% cpu5(A53) 1031 MHz 0% cpu6(A53) 1031 MHz 0%
+troika_cpu: 46 C, PLL A53 1053 A73 2080 MHz; cpu0(A73) 2070 MHz 34% cpu1(A73) 2078 MHz 27% cpu2(A73) 2078 MHz 6% cpu3(A73) 2078 MHz 1% cpu4(A53) 1047 MHz 0% cpu5(A53) 1048 MHz 0% cpu6(A53) 1048 MHz 0%
+troika_cpu: 59 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2304 MHz 31% cpu1(A73) 2313 MHz 14% cpu2(A73) 2313 MHz 21% cpu3(A73) 2313 MHz 3% cpu4(A53) 1047 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 672835 pixels wrong (672835 drawn in the pass, 0 only loaded into it) on 1218 rows: 240-1457; the first (640,240), drawn in the pass: R G B 255 0 255, not 250 113 188 (sRGB bytes); RG11B10Float 4x kept (StoreAndMultisampleResolve) b
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 672835 pixels wrong (672835 drawn in the pass, 0 only loaded into it) on 1218 rows: 240-1457; the first (640,240), drawn in the pass: R G B 255 
+troika_cpu: 53 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 54% cpu1(A73) 2313 MHz 23% cpu2(A73) 2313 MHz 16% cpu3(A73) 2313 MHz 3% cpu4(A53) 1048 MHz 0% cpu5(A53) 1052 MHz 0% cpu6(A53) 1052 MHz 0%
+metalcheck: metal.ui.text FAIL BGRA8Unorm_sRGB from the 64x64 atlas (R G B A, sRGB-encoded): 720 glyph pixels (the first (36,4) 0.349 0.584 0.796 1.000, not 0.433 0.937 0.629 1.000), 240 half-coverage pixels (the first (8,40) 0.349 0.584 0.796 1.000, not 0.762 0.822 0.901 0.750) wrong; the frosted panels into the 2048x1536 RGBA8Unorm: 1175552 panel pixels (t
+metalcheck: metal.ui.text FAIL BGRA8Unorm_sRGB from the 64x64 atlas (R G B A, sRGB-encoded): 720 glyph pixels (the first (36,4) 0.349 0.584 0.796 1.000, not 0.433 0.937 0.629 1.000), 240 half-coverage pixels (the first (8,40) 0.349 0.584 0.796 1.000, not 0.762 0.822 0.901
+troika_cpu: 57 C, PLL A53 1053 A73 2314 MHz; cpu0(A73) 2307 MHz 76% cpu1(A73) 2311 MHz 15% cpu2(A73) 2313 MHz 9% cpu3(A73) 2311 MHz 9% cpu4(A53) 1050 MHz 0% cpu5(A53) 1051 MHz 0% cpu6(A53) 1048 MHz 0%

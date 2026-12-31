@@ -11,7 +11,9 @@ Resultados, limites e o que ainda falta estão abaixo. `metal=1` continua como a
 Nova rodada da aba Metal: ver "2026-12-30: frontend, CoreImage por Metal e aba Metal" abaixo.
 O Gate 1 off-line da frente Metal nativo (conformidade com os protocolos Metal, stitching recusado
 com log do grafo, testes K40 excluídos do critério e fila do Gate 2) está em
-[METAL-GATE1.md](METAL-GATE1.md).
+[METAL-GATE1.md](METAL-GATE1.md). O Gate 2 (sessão no aparelho com a `glmetal9`: aba Metal
+fechando `done` 98/23/8/8, aba GPU 67/4/3/10, crash de `libraryData` no CoreImage/SpriteKit e
+`metal.perf` a frio) está em [METAL-GATE2.md](METAL-GATE2.md).
 
 ## O caminho
 
