@@ -6,13 +6,19 @@ Regras comuns: [README.md](README.md).
 
 **Ler antes:** [IMAGENS.md](../IMAGENS.md), [BOOT.md](../BOOT.md), [PORTAR.md](../PORTAR.md), [IMAGEM-COMPLETA.md](../IMAGEM-COMPLETA.md), [DECISOES.md](../DECISOES.md).
 
-## Onde está (2026-12-29)
+## Onde está (2026-12-30)
 
-A imagem completa foi montada à mão (ramdisk do desktop, kernel e loader do Mac). Não há um comando único que a reproduza.
+A receita da imagem completa está em [IMAGEM-COMPLETA.md](../IMAGEM-COMPLETA.md#receita-atual-2026-12-30): os
+boot-args, o ramdisk e o `mkimage.sh` que a montam, com o hash e o tamanho das imagens de 30/12. A de 64 MB com
+rodapé AVB sai como em [Gravação no `boot_b`](../IMAGEM-COMPLETA.md#gravação-no-boot_b). O que continua à mão é o
+ramdisk: ele vem do desktop Linux, e os acréscimos de 30/12 (FairPlay e o plugin Metal de Vulkan) foram feitos
+extraindo a base com `7z` e remontando com `core/tools/apfs/mkapfs.py` (`-z --plain fw`), conferindo modos,
+symlinks e conteúdo por uma extração de ida e volta.
 
 ## Próximos passos
 
-Um roteiro reproduzível da imagem completa (inclusive os 64 MB com rodapé AVB); revisar `PORTAR.md` com o que se aprendeu, separando o que é do SoC, do aparelho e geral.
+Levar o roteiro do ramdisk (que arquivos entram em cada acréscimo e como conferir) para o documento da receita;
+revisar `PORTAR.md` com o que se aprendeu, separando o que é do SoC, do aparelho e geral.
 
 ## Prompt para abrir a sessão
 
