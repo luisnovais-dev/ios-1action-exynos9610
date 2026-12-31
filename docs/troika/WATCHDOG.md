@@ -215,3 +215,37 @@ hash e log registrados:
 4. **Log.** Leitura do ramoops pelo TWRP pela RAM, como nas etapas 1 e 2, conferindo a linha do
    `hang_after`, as linhas do watchdog e o `RST_STAT` da execução seguinte quando houver, com retorno
    ao fastboot e slot conferido. Para se o log não trouxer a linha do travamento.
+
+## Etapa 4 no aparelho, 2026-12-30/31
+
+Um único boot `hello` pela RAM, imagem `xnu-troika-wdt-etapa4-20261230.img` de 27.971.584 bytes e
+SHA-256 `2bfe8da7…f68d`, linha de comando com `wdt=progress60`, `cpus=8 bootcpu=0`, `hang_after=45`,
+`hello_wait=90`, `usb_gadget=5`, `restart_to=fastboot` e `loader_return_after=180` conferidos dentro da
+imagem, hash igual no desktop e no MacBook antes do boot, trava do aparelho adquirida pela frente
+watchdog, aparelho em fastboot no slot `b` antes e depois, nenhuma partição escrita e Android não
+iniciado. O log anonimizado, com tempos da sessão, ramoops do loader e serial parcial do kernel, é
+[logs/2026-12-30-wdt-etapa4.log](logs/2026-12-30-wdt-etapa4.log). A leitura do ramoops foi pelo TWRP
+pela RAM, mesma imagem das etapas 1 e 2, com retorno ao fastboot no slot `b` pelo
+`adb reboot bootloader` e trava liberada logo em seguida.
+
+Fatos lidos nos logs e nos tempos da sessão:
+
+    watchdog: armed, 60 s, fed by the kernel only on real progress: nothing here feeds it (WTCON ff39, WTDAT b9f7); DISABLE_WDT ff7fffff, MASK_WDT_RESET_REQUEST ff7fffff; the other's WTCON 0
+    cores for the kernel, in the order it takes them: 0 1 2 3 100 101 102 103
+    cmdline: ... wdt_progress=1 ... cpus=8 bootcpu=0 ... wdt=progress60 ... hang_after=45 ...
+    wdt_progress: feeding the cluster 0 watchdog only while progress advances
+    Hello from user space on Darwin!
+
+O boot começou às 00:10:59 e o aparelho voltou sozinho ao fastboot às 00:12:47, 109 segundos depois,
+no mesmo slot `b`, sem power e antes do retorno programado de 180 segundos. A captura serial USB trouxe
+só o começo do boot do kernel, 12.234 bytes, sem a linha do `hang_after`; o `RST_STAT` posterior ao
+vencimento também não foi lido, porque isso exigiria outro boot do loader.
+
+Interpretação, separada do fato: o aparelho seguir vivo além dos 60 segundos iniciais do prazo, com o
+`hello` tickando, prova a alimentação por progresso, porque sem ela o vencimento teria resetado por
+volta dos 64 segundos, como na etapa 2. O retorno aos 109 segundos é compatível com o travamento do
+`hang_after` aos 45 segundos parando o progresso e o prazo de 60 segundos vencendo a partir da última
+alimentação, com os 8 núcleos no kernel e o núcleo de boot em 0, sem loader residente vigiando. A
+etapa 4 passa. Fica não lido diretamente o instante do travamento, pela captura serial parcial, e o
+`RST_STAT` do vencimento. A etapa 5, iOS com 8 núcleos, continua sessão própria, com a decisão do
+progresso no ocioso registrada acima e o governador térmico em carga longa.
