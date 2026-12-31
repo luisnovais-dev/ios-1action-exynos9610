@@ -1412,3 +1412,58 @@ incluindo a checagem nova do censo de alocações grandes e do alívio de press�
 cópias, e `python3 core/tools/docs-check.py` passou antes do commit. Visto no aparelho:
 nada novo. Só compila: o censo e o alívio. Não sabido: se a aba fecha `done` sem derrubar o
 SpringBoard com a fila nova; isso é prova da próxima sessão.
+
+### Fatia 4: fila da próxima sessão, aba GPU cedo
+
+A fila abaixo é a da próxima sessão única, quando o mantenedor disser que o aparelho está
+livre. Ela inverte a ordem da `glmetal11`: a aba GPU roda primeiro e inteira, para
+CoreImage, SpriteKit, `bitCodeOffset` e o grafo real de stitching terem prova antes de
+qualquer teste pesado, e o trabalho acumulado da aba Metal não soma no mesmo processo antes
+dessas provas. Cada passo tem objetivo, evidência esperada e critério de parar; falha de uma
+frente para aquela frente, registra e não força reboot nem novo boot.
+
+0. **Pré-requisito da imagem de sistema.** Objetivo: o `default.metallib` do `MPSMatrix`
+   existir no `/System` antes do boot. Evidência esperada: `system.apfs` reconstruído com a
+   lista de seleção da Fatia 1, tamanho e SHA-256 registrados, colocado no aparelho com
+   autorização própria do mantenedor, porque a imagem de boot sozinha não carrega o
+   `/System`. Parar se: a reconstrução não conferir ou a colocação não for autorizada; sem
+   esse passo o `metal.mps` repete o SIGABRT conhecido e a sessão não prova a Fatia 1.
+1. **Pré-voo.** Objetivo: imagem certa, slot certo, retorno garantido. Evidência esperada:
+   tamanho e SHA-256 da imagem nova idênticos no desktop e na cópia do MacBook em arquivo
+   novo, `restart_to=fastboot` dentro da cópia, aparelho em fastboot no slot esperado e
+   nenhuma partição escrita, só `fastboot boot` pela RAM. Parar se: hash divergir, slot
+   divergir ou o retorno não estiver na imagem.
+2. **Boot e estado inicial.** Objetivo: subida estável e abas sem marcador. Evidência
+   esperada: tela inicial desenhada, zero `hakios-guard`, zero `MESA: error: mmap`, job de
+   limpeza imprimindo a remoção dos dois logs das abas e temperatura inicial registrada.
+   Parar se: boot instável ou marcador antigo presente.
+3. **Aba GPU primeiro, inteira.** Objetivo: CoreImage e SpriteKit funcionando ou caindo com
+   causa nomeada, antes de qualquer teste pesado. Evidência esperada: aba fechando `done`,
+   linhas `libraryData answered` e `bitCodeOffset answered` ou a recusa nomeada, grafo de
+   stitching inteiro no log se o pedido acontecer, e os números da aba contra a base.
+   Parar se: crash novo fora dos conhecidos; a frente para e o restante da fila só segue com
+   decisão do mantenedor.
+4. **Aba Metal, progressão de aberturas.** Objetivo: MPS executado de verdade e aba fechando
+   `done` sem crash novo e sem respring. Evidência esperada: `metal.mps` encontrando a
+   biblioteca do `MPSMatrix` pelo censo da Fatia 1, `mps.blur`, `mps.probe`,
+   `mps.histogram` e `mps.convolution` passando, `mps.scale` no máximo na recusa nomeada do
+   `TexelOffset` sem abort novo, censo de draw do SceneKit ligando pipeline, estado, bindings
+   e alvo, censo de identidade do passe sRGB ligando resolve e amostragem, e censo de
+   alocações grandes mostrando o vivo e o pico ao redor do `metal.mem.room`. Parar se:
+   respring, onda de jetsam ou crash fora dos conhecidos; registra, não força reboot e o
+   retorno é pelo mecanismo da imagem.
+5. **`metal.perf` a frio e quente.** Objetivo: medida com clock e temperatura dentro do
+   bracket, nas duas condições. Evidência esperada: linha de DVFS entre duas linhas de
+   bracket no trecho do perf, com MHz e temperatura, na abertura quente da progressão e numa
+   repetição depois de esfriar até a faixa da temperatura inicial registrada no passo 2.
+   Parar se: o bracket não contiver DVFS; a medida não vale e repete só com o bracket
+   completo, sem inferir clock depois.
+6. **Fechamento e retorno.** Objetivo: números finais e aparelho livre. Evidência esperada:
+   aba Metal `done` e aba GPU `done` com os números contra a base, falhas todas classificadas
+   ou nomeadas fora da classificação, retorno ao fastboot pelo mecanismo da imagem, slot
+   conferido igual ao do pré-voo e nenhuma partição escrita. Parar se: o retorno não
+   acontecer no prazo do mecanismo; não forçar reboot sem decisão do mantenedor.
+
+Verificação da fatia: `python3 core/tools/docs-check.py` passou antes do commit; é fatia de
+documento e fila, sem código. Visto no aparelho: nada novo. Só compila: nada. Não sabido:
+tudo o que a fila prova, até a sessão rodar.
