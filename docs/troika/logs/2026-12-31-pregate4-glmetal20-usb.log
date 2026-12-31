@@ -1,0 +1,848 @@
+# Log filtrado da sessao pre-Gate 4 em 2026-12-31 (imagem glmetal20)
+# Aparelho: Motorola One Action (troika), fastboot boot pela RAM, kernel fix7, slot b.
+# Imagem: xnu-troika-glmetal20.img sha256 2818fde37d21e013567ebe8694a6095e6ebe94fedf34ac0c46284b540e822a30
+# Linhas metalcheck:/gpucheck:, evidencia native-metal, job clean_checklogs, DVFS,
+# temperatura, jetsam/respring; UUIDs, enderecos e identificadores redigidos;
+mali: dvfs: level 0: 260 MHz at 581250 uV
+mali: dvfs: level 1: 338 MHz at 581250 uV
+mali: dvfs: level 2: 385 MHz at 587500 uV
+mali: dvfs: level 3: 455 MHz at 612500 uV
+mali: dvfs: level 4: 572 MHz at 656250 uV
+mali: dvfs: level 5: 683 MHz at 700000 uV
+mali: dvfs: level 6: 764 MHz at 743750 uV
+mali: dvfs: level 7: 839 MHz at 781250 uV
+mali: dvfs: level 8: 949 MHz at 856250 uV
+mali: dvfs: level 9: 1053 MHz at 950000 uV
+mali: dvfs: on: 10 levels up to 1053 MHz, floor 260 MHz, 338 MHz while frames come, down from 75 C (48.0 C now)
+  -rwxr-xr-x  1    66328 /redwood/bin/clean_checklogs
+   14 ??         0:00.02 /redwood/bin/clean_checklogs
+clean_checklogs: done, 0 log file(s) removed
+mali: dvfs: 76.0 C: 949 MHz at most now
+2026-12-31 16:33:10.212 mediaserverd[43:422] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:10.216 mediaserverd[43:422] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:10.221 mediaserverd[43:422] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:10.229 mediaserverd[43:422] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:10.238 mediaserverd[43:422] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:10.246 mediaserverd[43:422] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:10.258 mediaserverd[43:422] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:10.267 mediaserverd[43:422] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+mali: dvfs: 260 MHz (at most 949), 581250 uV, load 0%, 73.0 C, 0 switches (0 up, 0 down, 1 capped, 0 us at most); ms per MHz: 260:13325 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+com.apple.xpc.launchd|2026-12-31 16:33:03.987563 (user/501/com.hakios.cleanchecklogs [14]) <Notice>: Successfully spawned clean_checklogs[14] because speculative
+com.apple.xpc.launchd|2026-12-31 16:33:04.393831 (pid/14 [clean_checklogs]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-31 16:33:04.393867 (pid/14 [clean_checklogs]) <Notice>: created
+2026-12-31 16:33:24.333 SpringBoard[8:218] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:24.333 SpringBoard[8:218] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:24.337 SpringBoard[8:218] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:24.337 SpringBoard[8:218] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:24.338 SpringBoard[8:218] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:24.339 SpringBoard[8:218] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:24.339 SpringBoard[8:218] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:24.340 SpringBoard[8:218] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+mali: dvfs: 52.0 C: 1053 MHz at most now
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 52.0 C, 2 switches (1 up, 1 down, 1 capped, 644 us at most); ms per MHz: 260:21440 338:0 385:0 455:0 572:601 683:0 764:0 839:0 949:0 1053:0
+2026-12-31 16:33:37.774 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:33:37.782 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:33:39.463 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:33:39.515 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:33:40.284 chronod[38:368] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:40.284 chronod[38:368] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:40.289 chronod[38:368] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:40.292 chronod[38:368] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:40.293 chronod[38:368] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:40.293 chronod[38:368] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:40.294 chronod[38:368] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:40.295 chronod[38:368] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+2026-12-31 16:33:40.324 chronod[38:368] native-metal: device answer supportsFamily:(1001) = 1 caller RenderBox+73640
+2026-12-31 16:33:40.327 chronod[38:368] native-metal: device answer supportsFamily:(1002) = 1 caller RenderBox+73640
+2026-12-31 16:33:40.331 chronod[38:368] native-metal: device answer supportsFamily:(1003) = 1 caller RenderBox+73640
+2026-12-31 16:33:40.333 chronod[38:368] native-metal: device answer supportsFamily:(1004) = 0 caller RenderBox+73640
+2026-12-31 16:33:40.425 chronod[38:368] native-metal: device answer supportsFamily:(3003) = 0 caller RenderBox+7388c
+2026-12-31 16:33:40.822 chronod[38:368] native-metal: render pass c0=542/465x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id2 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id3 load2 store0 clearDepth0.000 stencil=260 id3 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:33:40.824 chronod[38:368] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:33:40.825 chronod[38:368] native-metal: depthStencil state made compare6 write1 caller RenderBox+8648
+2026-12-31 16:33:40.977 chronod[38:368] native-metal: render pipeline descriptor fields not carried to the bridge: maxTessellationFactor=16  caller RenderBox+b110
+2026-12-31 16:33:41.092 chronod[38:368] native-metal: render pipeline refused label=primitive_gradient v=primitive_gradient_vertex f=primitive_gradient_fragment samples=1 color0=542 depth=260 stencil=260 caller RenderBox+b110 reason=render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None })
+2026-12-31 16:33:41.093 chronod[38:368] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:33:41.095 chronod[38:368] native-metal: depthStencil state made compare7 write0 caller RenderBox+8648
+2026-12-31 16:33:41.908 chronod[38:368] native-metal: render pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:33:42.008 chronod[38:368] native-metal: render pipeline made label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 caller RenderBox+b110
+2026-12-31 16:33:42.009 chronod[38:368] native-metal: render pipeline object id=1 made label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:42.010 chronod[38:368] native-metal: render pipeline object id=1 first used in encoder label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:42.011 chronod[38:368] native-metal: draw census pipeline id=1 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id5 pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0  state - scissor=0,86 209x28 depthStencil=compare6-write1 bindings - buffer stage1 idx0 id4 len65536 off8268 buffer stage2 idx0 id4 len65536 off8268 caller RenderBox+c0c4
+2026-12-31 16:33:42.017 chronod[38:1692] native-metal: perf bracket t=219457 ms commits=1 passes=2 thermal=69.0 C
+2026-12-31 16:33:42.018 chronod[38:368] native-metal: depthStencil state made compare6 write0 caller RenderBox+8648
+2026-12-31 16:33:42.126 chronod[38:368] native-metal: render pipeline made label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 caller RenderBox+b110
+2026-12-31 16:33:42.127 chronod[38:368] native-metal: render pipeline object id=2 made label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:42.127 chronod[38:368] native-metal: render pipeline object id=2 first used in encoder label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:42.128 chronod[38:368] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst14 baseVertex0 base0 target id5 pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0  state - scissor=0,86 209x28 depthStencil=compare6-write1 scissor=209,58 209x28 scissor=0,58 209x28 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id4 len65536 off8268 buffer stage2 idx0 id4 len65536 off8268 buffer stage1 idx1 id4 len65536 off4620 buffer stage2 idx2 id4 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:42.131 chronod[38:368] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id5 pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0  state - scissor=0,86 209x28 depthStencil=compare6-write1 scissor=209,58 209x28 scissor=0,58 209x28 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id4 len65536 off8268 buffer stage2 idx0 id4 len65536 off8268 buffer stage1 idx1 id4 len65536 off4620 buffer stage2 idx2 id4 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:42.133 chronod[38:368] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst9 baseVertex0 base0 target id5 pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0  state - scissor=0,86 209x28 depthStencil=compare6-write1 scissor=209,58 209x28 scissor=0,58 209x28 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 scissor=209,58 209x28 bindings - buffer stage1 idx0 id4 len65536 off8268 buffer stage2 idx0 id4 len65536 off8268 buffer stage1 idx1 id4 len65536 off4620 buffer stage2 idx2 id4 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:42.135 chronod[38:368] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst2 baseVertex0 base0 target id5 pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0  state - scissor=0,86 209x28 depthStencil=compare6-write1 scissor=209,58 209x28 scissor=0,58 209x28 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 scissor=209,58 209x28 bindings - buffer stage1 idx0 id4 len65536 off8268 buffer stage2 idx0 id4 len65536 off8268 buffer stage1 idx1 id4 len65536 off4620 buffer stage2 idx2 id4 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:42.150 chronod[38:368] native-metal: draw total pipeline id=2 draws15 target id5 pass c0=80/512x512 s1 id5 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id6 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id7 load2 store0 clearDepth0.000 stencil=260 id7 load2 store0 clearStencil0 
+2026-12-31 16:33:42.156 chronod[38:368] native-metal: render pass c0=542/465x465 s1 id9 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id2 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id3 load2 store0 clearDepth0.000 stencil=260 id3 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:33:42.156 chronod[38:368] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:33:42.178 chronod[38:368] native-metal: render pipeline refused label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=542 depth=260 stencil=260 caller RenderBox+b110 reason=render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None })
+2026-12-31 16:33:42.179 chronod[38:368] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:33:44.030 chronod[38:1692] native-metal: perf bracket t=221469 ms commits=2 passes=3 thermal=71.0 C
+com.apple.xpc.launchd|2026-12-31 16:33:09.062912 (pid/14 [clean_checklogs]) <Notice>: shutting down
+com.apple.xpc.launchd|2026-12-31 16:33:09.062925 (pid/14 [clean_checklogs]) <Notice>: cleaning up
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 11%, 71.0 C, 23 switches (16 up, 7 down, 1 capped, 914 us at most); ms per MHz: 260:3754 338:630 385:16 455:684 572:537 683:33 764:17 839:0 949:97 1053:4195
+2026-12-31 16:33:47.938 chronod[38:1032] native-metal: render pass c0=542/465x465 s1 id10 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id2 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id3 load2 store0 clearDepth0.000 stencil=260 id3 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:33:47.939 chronod[38:1032] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:33:47.949 chronod[38:1032] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:33:48.045 chronod[38:1692] native-metal: perf bracket t=225485 ms commits=3 passes=5 thermal=71.0 C
+2026-12-31 16:33:48.252 com.apple.MapKit.SnapshotService[192:1867] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:48.253 com.apple.MapKit.SnapshotService[192:1867] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:48.257 com.apple.MapKit.SnapshotService[192:1867] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:48.258 com.apple.MapKit.SnapshotService[192:1867] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:48.259 com.apple.MapKit.SnapshotService[192:1867] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:48.260 com.apple.MapKit.SnapshotService[192:1867] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:48.261 com.apple.MapKit.SnapshotService[192:1867] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:48.261 com.apple.MapKit.SnapshotService[192:1867] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+2026-12-31 16:33:48.397 com.apple.MapKit.SnapshotService[192:1867] native-metal: device answer supportsFamily:(1001) = 1 caller VectorKit+10cc18
+2026-12-31 16:33:48.401 com.apple.MapKit.SnapshotService[192:1867] native-metal: device answer first ask supportsMemorylessRenderTargets = 1 caller VectorKit+10cc90
+2026-12-31 16:33:48.407 com.apple.MapKit.SnapshotService[192:1867] native-metal: device answer supportsFamily:(1004) = 0 caller VectorKit+10cce4
+2026-12-31 16:33:48.416 com.apple.MapKit.SnapshotService[192:1867] native-metal: device answer supportsFamily:(1002) = 1 caller VectorKit+10ccfc
+2026-12-31 16:33:49.056 CollectionsPoster[191:1833] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:49.056 CollectionsPoster[191:1833] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:49.059 CollectionsPoster[191:1833] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:49.059 CollectionsPoster[191:1833] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:49.059 CollectionsPoster[191:1833] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:49.060 CollectionsPoster[191:1833] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:49.060 CollectionsPoster[191:1833] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:49.060 CollectionsPoster[191:1833] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+2026-12-31 16:33:49.074 CollectionsPoster[191:1833] native-metal: device answer first ask iosurfaceTextureAlignmentBytes = 16 caller VideoToolbox+29d94c
+2026-12-31 16:33:49.088 CollectionsPoster[191:1833] native-metal: default library refused: no default.metallib in bundle for bundle com.apple.VideoToolbox path /System/Library/Frameworks/VideoToolbox.framework caller VideoToolbox+2a0a28
+2026-12-31 16:33:49.186 CollectionsPoster[191:1833] native-metal: device answer first ask maxTextureWidth2D = 16384 caller VideoToolbox+2a3660
+2026-12-31 16:33:49.187 CollectionsPoster[191:1833] native-metal: device answer first ask maxTextureHeight2D = 16384 caller VideoToolbox+2a3678
+2026-12-31 16:33:49.208 CollectionsPoster[191:1833] native-metal: device answer supportsFamily:(1001) = 1 caller Metal+d69c
+2026-12-31 16:33:49.213 CollectionsPoster[191:1833] native-metal: device answer supportsFamily:(1008) = 0 caller Metal+d6f0
+2026-12-31 16:33:49.216 CollectionsPoster[191:1833] native-metal: device answer supportsFamily:(1002) = 1 caller Metal+150f8
+2026-12-31 16:33:49.219 CollectionsPoster[191:1833] native-metal: device answer supportsFamily:(1004) = 0 caller Metal+15108
+2026-12-31 16:33:49.636 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pass c0=81/987x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.947,0.913,0.847,1.000 resolve=- depth=260 id2 load2 store0 clearDepth1.000 stencil=260 id2 load2 store0 clearStencil128 caller VectorKit+b2f60
+2026-12-31 16:33:49.644 com.apple.MapKit.SnapshotService[192:2005] native-metal: default library refused: no default.metallib in bundle for bundle com.apple.VectorKit path /System/Library/PrivateFrameworks/VectorKit.framework caller VectorKit+121b74
+2026-12-31 16:33:49.780 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pipeline descriptor fields not carried to the bridge: maxTessellationFactor=16  caller VectorKit+114df0
+2026-12-31 16:33:49.845 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pipeline made label=- v=Clear::clear_vertex f=Clear::clear_fragment samples=1 color0=81 depth=260 stencil=260 caller VectorKit+114df0
+2026-12-31 16:33:49.849 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pipeline object id=1 made label=- v=Clear::clear_vertex f=Clear::clear_fragment samples=1 color0=81 depth=260 stencil=260 writeMask0 blend0 raster1 topo0 options0 reflectionnot-requested attr0 fmt29 off0 buf0 stride8 step1/1 caller VectorKit+114df0
+2026-12-31 16:33:49.851 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pipeline object id=1 first used in encoder label=- v=Clear::clear_vertex f=Clear::clear_fragment samples=1 color0=81 depth=260 stencil=260 writeMask0 blend0 raster1 topo0 options0 reflectionnot-requested attr0 fmt29 off0 buf0 stride8 step1/1 caller VectorKit+f1924
+2026-12-31 16:33:49.854 com.apple.MapKit.SnapshotService[192:2005] native-metal: depthStencil state made compare7 write0 caller VectorKit+11b8a4
+2026-12-31 16:33:49.862 com.apple.MapKit.SnapshotService[192:2005] native-metal: draw census pipeline id=1 indexed prim3 count6 type0 indexBuffer id5 off0 inst1 baseVertex0 base0 target id1 pass c0=81/987x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.947,0.913,0.847,1.000 resolve=- depth=260 id2 load2 store0 clearDepth1.000 stencil=260 id2 load2 store0 clearStencil128  state - viewport=0,0 987x465 z=0.000..1.000 cull=0 winding=1 fill=0 cull=2 winding=1 fill=0 blend=1.000,1.000,1.000,1.000 depthStencil=compare7-write0 scissor=0,0 987x465 cull=0 winding=1 fill=0 cull=0 winding=1 fill=0 bindings - buffer stage1 idx0 id3 len32 off0 buffer stage1 idx1 id4 len96 off32 buffer stage2 idx0 id4 len96 off32 caller VectorKit+f3444
+2026-12-31 16:33:50.131 com.apple.MapKit.SnapshotService[192:2005] native-metal: draw total pipeline id=1 draws1 target id1 pass c0=81/987x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.947,0.913,0.847,1.000 resolve=- depth=260 id2 load2 store0 clearDepth1.000 stencil=260 id2 load2 store0 clearStencil128 
+2026-12-31 16:33:50.143 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pass c0=81/987x465 s1 id6 usage4 storage0 level0 slice0 load1 store1 clear1.000,1.000,1.000,1.000 resolve=- caller VectorKit+b2f60
+2026-12-31 16:33:50.234 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pass c0=81/987x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.024,0.026,0.028,1.000 resolve=- depth=260 id2 load2 store0 clearDepth1.000 stencil=260 id2 load2 store0 clearStencil128 caller VectorKit+b2f60
+2026-12-31 16:33:50.365 com.apple.MapKit.SnapshotService[192:2005] native-metal: draw census pipeline id=1 indexed prim3 count6 type0 indexBuffer id5 off0 inst1 baseVertex0 base0 target id1 pass c0=81/987x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.024,0.026,0.028,1.000 resolve=- depth=260 id2 load2 store0 clearDepth1.000 stencil=260 id2 load2 store0 clearStencil128  state - viewport=0,0 987x465 z=0.000..1.000 cull=0 winding=1 fill=0 cull=2 winding=1 fill=0 blend=1.000,1.000,1.000,1.000 depthStencil=compare7-write0 scissor=0,0 987x465 cull=0 winding=1 fill=0 cull=0 winding=1 fill=0 bindings - buffer stage1 idx0 id3 len32 off0 buffer stage1 idx1 id4 len96 off64 buffer stage2 idx0 id4 len96 off64 caller VectorKit+f3444
+2026-12-31 16:33:50.436 com.apple.MapKit.SnapshotService[192:2005] native-metal: draw total pipeline id=1 draws1 target id1 pass c0=81/987x465 s1 id1 usage5 storage0 level0 slice0 load2 store1 clear0.024,0.026,0.028,1.000 resolve=- depth=260 id2 load2 store0 clearDepth1.000 stencil=260 id2 load2 store0 clearStencil128 
+2026-12-31 16:33:50.444 com.apple.MapKit.SnapshotService[192:2005] native-metal: render pass c0=81/987x465 s1 id7 usage4 storage0 level0 slice0 load1 store1 clear1.000,1.000,1.000,1.000 resolve=- caller VectorKit+b2f60
+2026-12-31 16:33:50.651 com.apple.MapKit.SnapshotService[192:2032] native-metal: perf bracket t=228091 ms commits=6 passes=4 thermal=75.0 C
+2026-12-31 16:33:51.385 chronod[38:1239] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:33:51.404 com.apple.MapKit.SnapshotService[192:2007] native-metal: render pass c0=81/465x465 s1 id8 usage5 storage0 level0 slice0 load2 store1 clear0.947,0.913,0.847,1.000 resolve=- depth=260 id9 load2 store0 clearDepth1.000 stencil=260 id9 load2 store0 clearStencil128 caller VectorKit+b2f60
+2026-12-31 16:33:51.414 chronod[38:1239] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:33:51.485 com.apple.MapKit.SnapshotService[192:2007] native-metal: render pipeline object id=2 made label=- v=Clear::clear_vertex f=Clear::clear_fragment samples=1 color0=81 depth=260 stencil=260 writeMask0 blend0 raster1 topo0 options0 reflectionnot-requested attr0 fmt29 off0 buf0 stride8 step1/1 caller VectorKit+114df0
+2026-12-31 16:33:51.488 com.apple.MapKit.SnapshotService[192:2007] native-metal: render pipeline object id=2 first used in encoder label=- v=Clear::clear_vertex f=Clear::clear_fragment samples=1 color0=81 depth=260 stencil=260 writeMask0 blend0 raster1 topo0 options0 reflectionnot-requested attr0 fmt29 off0 buf0 stride8 step1/1 caller VectorKit+f1924
+2026-12-31 16:33:51.496 com.apple.MapKit.SnapshotService[192:2007] native-metal: draw census pipeline id=2 indexed prim3 count6 type0 indexBuffer id12 off0 inst1 baseVertex0 base0 target id8 pass c0=81/465x465 s1 id8 usage5 storage0 level0 slice0 load2 store1 clear0.947,0.913,0.847,1.000 resolve=- depth=260 id9 load2 store0 clearDepth1.000 stencil=260 id9 load2 store0 clearStencil128  state - viewport=0,0 465x465 z=0.000..1.000 cull=0 winding=1 fill=0 cull=2 winding=1 fill=0 blend=1.000,1.000,1.000,1.000 depthStencil=compare7-write0 scissor=0,0 465x465 cull=0 winding=1 fill=0 cull=0 winding=1 fill=0 bindings - buffer stage1 idx0 id10 len32 off0 buffer stage1 idx1 id11 len96 off32 buffer stage2 idx0 id11 len96 off32 caller VectorKit+f3444
+2026-12-31 16:33:51.555 chronod[38:1692] native-metal: perf bracket t=228995 ms commits=4 passes=6 thermal=71.0 C
+2026-12-31 16:33:51.584 com.apple.MapKit.SnapshotService[192:2007] native-metal: draw total pipeline id=2 draws1 target id8 pass c0=81/465x465 s1 id8 usage5 storage0 level0 slice0 load2 store1 clear0.947,0.913,0.847,1.000 resolve=- depth=260 id9 load2 store0 clearDepth1.000 stencil=260 id9 load2 store0 clearStencil128 
+2026-12-31 16:33:51.592 com.apple.MapKit.SnapshotService[192:2007] native-metal: render pass c0=81/465x465 s1 id13 usage4 storage0 level0 slice0 load1 store1 clear1.000,1.000,1.000,1.000 resolve=- caller VectorKit+b2f60
+2026-12-31 16:33:51.623 com.apple.MapKit.SnapshotService[192:2007] native-metal: render pass c0=81/465x465 s1 id8 usage5 storage0 level0 slice0 load2 store1 clear0.024,0.026,0.028,1.000 resolve=- depth=260 id9 load2 store0 clearDepth1.000 stencil=260 id9 load2 store0 clearStencil128 caller VectorKit+b2f60
+2026-12-31 16:33:51.657 com.apple.MapKit.SnapshotService[192:2007] native-metal: draw census pipeline id=2 indexed prim3 count6 type0 indexBuffer id12 off0 inst1 baseVertex0 base0 target id8 pass c0=81/465x465 s1 id8 usage5 storage0 level0 slice0 load2 store1 clear0.024,0.026,0.028,1.000 resolve=- depth=260 id9 load2 store0 clearDepth1.000 stencil=260 id9 load2 store0 clearStencil128  state - viewport=0,0 465x465 z=0.000..1.000 cull=0 winding=1 fill=0 cull=2 winding=1 fill=0 blend=1.000,1.000,1.000,1.000 depthStencil=compare7-write0 scissor=0,0 465x465 cull=0 winding=1 fill=0 cull=0 winding=1 fill=0 bindings - buffer stage1 idx0 id10 len32 off0 buffer stage1 idx1 id11 len96 off64 buffer stage2 idx0 id11 len96 off64 caller VectorKit+f3444
+2026-12-31 16:33:51.717 com.apple.MapKit.SnapshotService[192:2007] native-metal: draw total pipeline id=2 draws1 target id8 pass c0=81/465x465 s1 id8 usage5 storage0 level0 slice0 load2 store1 clear0.024,0.026,0.028,1.000 resolve=- depth=260 id9 load2 store0 clearDepth1.000 stencil=260 id9 load2 store0 clearStencil128 
+2026-12-31 16:33:51.749 com.apple.MapKit.SnapshotService[192:2007] native-metal: render pass c0=81/465x465 s1 id14 usage4 storage0 level0 slice0 load1 store1 clear1.000,1.000,1.000,1.000 resolve=- caller VectorKit+b2f60
+2026-12-31 16:33:52.651 com.apple.MapKit.SnapshotService[192:2032] native-metal: perf bracket t=230091 ms commits=12 passes=8 thermal=70.0 C
+2026-12-31 16:33:54.593 CollectionsPoster[199:2042] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:54.593 CollectionsPoster[199:2042] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:54.595 CollectionsPoster[199:2042] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:54.595 CollectionsPoster[199:2042] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:54.595 CollectionsPoster[199:2042] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:54.596 CollectionsPoster[199:2042] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:54.596 CollectionsPoster[199:2042] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:54.596 CollectionsPoster[199:2042] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+2026-12-31 16:33:54.599 CollectionsPoster[199:2042] native-metal: device answer first ask iosurfaceTextureAlignmentBytes = 16 caller VideoToolbox+29d94c
+2026-12-31 16:33:54.602 CollectionsPoster[199:2042] native-metal: default library refused: no default.metallib in bundle for bundle com.apple.VideoToolbox path /System/Library/Frameworks/VideoToolbox.framework caller VideoToolbox+2a0a28
+2026-12-31 16:33:54.689 CollectionsPoster[199:2042] native-metal: device answer first ask maxTextureWidth2D = 16384 caller VideoToolbox+2a3660
+2026-12-31 16:33:54.690 CollectionsPoster[199:2042] native-metal: device answer first ask maxTextureHeight2D = 16384 caller VideoToolbox+2a3678
+2026-12-31 16:33:54.696 CollectionsPoster[199:2042] native-metal: device answer supportsFamily:(1001) = 1 caller Metal+d69c
+2026-12-31 16:33:54.699 CollectionsPoster[199:2042] native-metal: device answer supportsFamily:(1008) = 0 caller Metal+d6f0
+2026-12-31 16:33:54.700 CollectionsPoster[199:2042] native-metal: device answer supportsFamily:(1002) = 1 caller Metal+150f8
+2026-12-31 16:33:54.702 CollectionsPoster[199:2042] native-metal: device answer supportsFamily:(1004) = 0 caller Metal+15108
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 10%, 72.0 C, 42 switches (29 up, 13 down, 1 capped, 914 us at most); ms per MHz: 260:3589 338:2996 385:690 455:0 572:595 683:472 764:361 839:525 949:375 1053:359
+2026-12-31 16:33:56.845 chronod[38:978] native-metal: render pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:33:57.056 chronod[38:978] native-metal: render pipeline made label=primitive_gradient v=primitive_gradient_vertex f=primitive_gradient_fragment samples=1 color0=80 depth=260 stencil=260 caller RenderBox+b110
+2026-12-31 16:33:57.058 chronod[38:978] native-metal: render pipeline object id=3 made label=primitive_gradient v=primitive_gradient_vertex f=primitive_gradient_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:57.060 chronod[38:978] native-metal: render pipeline object id=3 first used in encoder label=primitive_gradient v=primitive_gradient_vertex f=primitive_gradient_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:57.063 chronod[38:978] native-metal: draw census pipeline id=3 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 bindings - buffer stage1 idx0 id4 len65536 off120 buffer stage2 idx0 id4 len65536 off120 buffer stage2 idx3 id4 len65536 off36 texture stage2 idx2 id14 fmt80 32x32 s1 usage1 caller RenderBox+c0c4
+2026-12-31 16:33:57.107 chronod[38:978] native-metal: render pipeline object id=4 made label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:57.109 chronod[38:978] native-metal: render pipeline object id=4 first used in encoder label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:57.112 chronod[38:978] native-metal: draw census pipeline id=4 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 bindings - buffer stage1 idx0 id4 len65536 off120 buffer stage2 idx0 id4 len65536 off120 buffer stage2 idx3 id4 len65536 off36 texture stage2 idx2 id14 fmt80 32x32 s1 usage1 caller RenderBox+c0c4
+2026-12-31 16:33:57.187 chronod[38:978] native-metal: render pipeline made label=mask_accumulate v=mask__vertex f=mask_accumulate_fragment samples=1 color0=80 depth=260 stencil=260 caller RenderBox+b110
+2026-12-31 16:33:57.188 chronod[38:978] native-metal: render pipeline object id=5 made label=mask_accumulate v=mask__vertex f=mask_accumulate_fragment samples=1 color0=80 depth=260 stencil=260 writeMask0 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:57.189 chronod[38:978] native-metal: render pipeline object id=5 first used in encoder label=mask_accumulate v=mask__vertex f=mask_accumulate_fragment samples=1 color0=80 depth=260 stencil=260 writeMask0 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:57.190 chronod[38:978] native-metal: draw census pipeline id=5 indexed prim4 count4 type0 indexBuffer id8 off0 inst13 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id4 len65536 off120 buffer stage2 idx0 id4 len65536 off120 buffer stage2 idx3 id4 len65536 off36 texture stage2 idx2 id14 fmt80 32x32 s1 usage1 buffer stage1 idx1 id4 len65536 off1192 buffer stage2 idx2 id4 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.224 chronod[38:978] native-metal: render pipeline object id=6 made label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:57.224 chronod[38:978] native-metal: render pipeline object id=6 first used in encoder label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:57.225 chronod[38:978] native-metal: draw census pipeline id=6 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 depthStencil=compare6-write0 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id4 len65536 off120 buffer stage2 idx0 id4 len65536 off120 buffer stage2 idx3 id4 len65536 off36 texture stage2 idx2 id14 fmt80 32x32 s1 usage1 buffer stage1 idx1 id4 len65536 off1192 buffer stage2 idx2 id4 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.248 chronod[38:978] native-metal: render pipeline refused label=accumulator_color v=plane__vertex f=accumulator_color_fragment samples=1 color0=80 depth=260 stencil=260 caller RenderBox+b110 reason=render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("accumulator_color_fragment"), arg: Some(2), key: None } at Color(1)), symbol: None })
+2026-12-31 16:33:57.249 chronod[38:978] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("accumulator_color_fragment"), arg: Some(2), key: None } at Color(1)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=80 depth=260 stencil=260)
+2026-12-31 16:33:57.250 chronod[38:978] native-metal: draw total pipeline id=6 draws4 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0 
+2026-12-31 16:33:57.251 chronod[38:978] native-metal: render pass c0=10/465x155 s1 id15 usage7 storage0 level0 slice0 load0 store1 clear0.000,0.000,0.000,1.000 resolve=- caller RenderBox+c5d4
+2026-12-31 16:33:57.298 chronod[38:978] native-metal: render pipeline made label=resolve_sample v=plane__vertex f=resolve_sample_fragment samples=1 color0=10 depth=0 stencil=0 caller RenderBox+b110
+2026-12-31 16:33:57.300 chronod[38:978] native-metal: render pipeline object id=7 made label=resolve_sample v=plane__vertex f=resolve_sample_fragment samples=1 color0=10 depth=0 stencil=0 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:33:57.300 chronod[38:978] native-metal: render pipeline object id=7 first used in encoder label=resolve_sample v=plane__vertex f=resolve_sample_fragment samples=1 color0=10 depth=0 stencil=0 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:33:57.301 chronod[38:978] native-metal: draw census pipeline id=7 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id15 pass c0=10/465x155 s1 id15 usage7 storage0 level0 slice0 load0 store1 clear0.000,0.000,0.000,1.000 resolve=-  state default bindings - buffer stage1 idx0 id4 len65536 off1464 buffer stage2 idx0 id4 len65536 off1464 texture stage2 idx0 id11 fmt80 155x155 s1 usage5 caller RenderBox+c0c4
+2026-12-31 16:33:57.303 chronod[38:978] native-metal: draw total pipeline id=7 draws1 target id15 pass c0=10/465x155 s1 id15 usage7 storage0 level0 slice0 load0 store1 clear0.000,0.000,0.000,1.000 resolve=- 
+2026-12-31 16:33:57.317 chronod[38:978] native-metal: render pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:33:57.318 chronod[38:978] native-metal: draw census pipeline id=1 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id16 pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0  state - scissor=0,33 75x11 depthStencil=compare6-write1 bindings - buffer stage1 idx0 id19 len65536 off2308 buffer stage2 idx0 id19 len65536 off2308 caller RenderBox+c0c4
+2026-12-31 16:33:57.320 chronod[38:978] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst14 baseVertex0 base0 target id16 pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0  state - scissor=0,33 75x11 depthStencil=compare6-write1 scissor=75,22 75x11 scissor=0,22 75x11 scissor=0,11 108x11 scissor=0,0 108x11 scissor=0,11 108x11 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id19 len65536 off2308 buffer stage2 idx0 id19 len65536 off2308 buffer stage1 idx1 id19 len65536 off1088 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.321 chronod[38:978] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id16 pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0  state - scissor=0,33 75x11 depthStencil=compare6-write1 scissor=75,22 75x11 scissor=0,22 75x11 scissor=0,11 108x11 scissor=0,0 108x11 scissor=0,11 108x11 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id19 len65536 off2308 buffer stage2 idx0 id19 len65536 off2308 buffer stage1 idx1 id19 len65536 off1088 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.323 chronod[38:978] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst9 baseVertex0 base0 target id16 pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0  state - scissor=0,33 75x11 depthStencil=compare6-write1 scissor=75,22 75x11 scissor=0,22 75x11 scissor=0,11 108x11 scissor=0,0 108x11 scissor=0,11 108x11 depthStencil=compare6-write0 scissor=0,0 108x11 scissor=0,22 75x11 bindings - buffer stage1 idx0 id19 len65536 off2308 buffer stage2 idx0 id19 len65536 off2308 buffer stage1 idx1 id19 len65536 off1088 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.324 chronod[38:978] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst2 baseVertex0 base0 target id16 pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0  state - scissor=0,33 75x11 depthStencil=compare6-write1 scissor=75,22 75x11 scissor=0,22 75x11 scissor=0,11 108x11 scissor=0,0 108x11 scissor=0,11 108x11 depthStencil=compare6-write0 scissor=0,0 108x11 scissor=0,22 75x11 bindings - buffer stage1 idx0 id19 len65536 off2308 buffer stage2 idx0 id19 len65536 off2308 buffer stage1 idx1 id19 len65536 off1088 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.326 chronod[38:978] native-metal: draw total pipeline id=2 draws15 target id16 pass c0=80/192x192 s1 id16 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/192x192 s1 id17 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id18 load2 store0 clearDepth0.000 stencil=260 id18 load2 store0 clearStencil0 
+2026-12-31 16:33:57.334 chronod[38:978] native-metal: draw census pipeline id=5 indexed prim4 count4 type0 indexBuffer id8 off0 inst14 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id19 len65536 off2628 buffer stage2 idx0 id19 len65536 off2628 buffer stage1 idx1 id19 len65536 off4788 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.338 chronod[38:978] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst8 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 depthStencil=compare6-write0 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id19 len65536 off2628 buffer stage2 idx0 id19 len65536 off2628 buffer stage1 idx1 id19 len65536 off4788 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.339 chronod[38:978] native-metal: draw census pipeline id=2 indexed prim4 count4 type0 indexBuffer id8 off0 inst2 baseVertex0 base0 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0  state - depthStencil=compare6-write1 depthStencil=compare6-write0 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id19 len65536 off2628 buffer stage2 idx0 id19 len65536 off2628 buffer stage1 idx1 id19 len65536 off4788 buffer stage2 idx2 id19 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:33:57.356 chronod[38:978] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("accumulator_color_fragment"), arg: Some(2), key: None } at Color(1)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=80 depth=260 stencil=260)
+2026-12-31 16:33:57.357 chronod[38:978] native-metal: draw total pipeline id=2 draws5 target id11 pass c0=80/155x155 s1 id11 usage5 storage2 level0 slice0 load2 store1 clear0.000,0.000,0.000,0.000 resolve=- c1=65/155x155 s1 id12 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id13 load2 store0 clearDepth0.000 stencil=260 id13 load2 store0 clearStencil0 
+2026-12-31 16:33:57.358 chronod[38:978] native-metal: render pass c0=10/465x155 s1 id20 usage7 storage0 level0 slice0 load0 store1 clear0.000,0.000,0.000,1.000 resolve=- caller RenderBox+c5d4
+2026-12-31 16:33:57.359 chronod[38:978] native-metal: draw census pipeline id=7 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id20 pass c0=10/465x155 s1 id20 usage7 storage0 level0 slice0 load0 store1 clear0.000,0.000,0.000,1.000 resolve=-  state default bindings - buffer stage1 idx0 id19 len65536 off8172 buffer stage2 idx0 id19 len65536 off8172 texture stage2 idx0 id11 fmt80 155x155 s1 usage5 caller RenderBox+c0c4
+2026-12-31 16:33:57.360 chronod[38:978] native-metal: draw total pipeline id=7 draws1 target id20 pass c0=10/465x155 s1 id20 usage7 storage0 level0 slice0 load0 store1 clear0.000,0.000,0.000,1.000 resolve=- 
+2026-12-31 16:33:57.561 chronod[38:1692] native-metal: perf bracket t=235001 ms commits=6 passes=11 thermal=70.0 C
+2026-12-31 16:33:58.080 CollectionsPoster[203:2202] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:33:58.080 CollectionsPoster[203:2202] native-metal: frontend build scion-async-live-1
+2026-12-31 16:33:58.081 CollectionsPoster[203:2202] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:33:58.082 CollectionsPoster[203:2202] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:33:58.082 CollectionsPoster[203:2202] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:33:58.082 CollectionsPoster[203:2202] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:33:58.082 CollectionsPoster[203:2202] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:33:58.082 CollectionsPoster[203:2202] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+2026-12-31 16:33:58.085 CollectionsPoster[203:2202] native-metal: device answer first ask iosurfaceTextureAlignmentBytes = 16 caller VideoToolbox+29d94c
+2026-12-31 16:33:58.087 CollectionsPoster[203:2202] native-metal: default library refused: no default.metallib in bundle for bundle com.apple.VideoToolbox path /System/Library/Frameworks/VideoToolbox.framework caller VideoToolbox+2a0a28
+2026-12-31 16:33:58.167 CollectionsPoster[203:2202] native-metal: device answer first ask maxTextureWidth2D = 16384 caller VideoToolbox+2a3660
+2026-12-31 16:33:58.167 CollectionsPoster[203:2202] native-metal: device answer first ask maxTextureHeight2D = 16384 caller VideoToolbox+2a3678
+2026-12-31 16:33:58.170 CollectionsPoster[203:2202] native-metal: device answer supportsFamily:(1001) = 1 caller Metal+d69c
+2026-12-31 16:33:58.171 CollectionsPoster[203:2202] native-metal: device answer supportsFamily:(1008) = 0 caller Metal+d6f0
+2026-12-31 16:33:58.172 CollectionsPoster[203:2202] native-metal: device answer supportsFamily:(1002) = 1 caller Metal+150f8
+2026-12-31 16:33:58.174 CollectionsPoster[203:2202] native-metal: device answer supportsFamily:(1004) = 0 caller Metal+15108
+2026-12-31 16:33:58.965 SpringBoard[8:933] native-metal: device answer first ask iosurfaceTextureAlignmentBytes = 16 caller VideoToolbox+29d94c
+2026-12-31 16:33:58.967 SpringBoard[8:933] native-metal: default library refused: no default.metallib in bundle for bundle com.apple.VideoToolbox path /System/Library/Frameworks/VideoToolbox.framework caller VideoToolbox+2a0a28
+2026-12-31 16:33:59.046 SpringBoard[8:933] native-metal: device answer first ask maxTextureWidth2D = 16384 caller VideoToolbox+2a3660
+2026-12-31 16:33:59.046 SpringBoard[8:933] native-metal: device answer first ask maxTextureHeight2D = 16384 caller VideoToolbox+2a3678
+2026-12-31 16:33:59.048 SpringBoard[8:933] native-metal: device answer supportsFamily:(1001) = 1 caller Metal+e80c
+2026-12-31 16:33:59.050 SpringBoard[8:933] native-metal: device answer supportsFamily:(1008) = 0 caller Metal+e860
+2026-12-31 16:33:59.051 SpringBoard[8:933] native-metal: device answer supportsFamily:(1002) = 1 caller Metal+150f8
+2026-12-31 16:33:59.052 SpringBoard[8:933] native-metal: device answer supportsFamily:(1004) = 0 caller Metal+15108
+2026-12-31 16:33:59.076 SpringBoard[8:933] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:33:59.179 SpringBoard[8:933] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+usb> button home
+usb> button home
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 49.0 C, 53 switches (36 up, 17 down, 1 capped, 914 us at most); ms per MHz: 260:34331 338:895 385:0 455:169 572:49 683:592 764:0 839:0 949:0 1053:1071
+2026-12-31 16:34:33.207 chronod[38:368] native-metal: render pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:34:33.221 chronod[38:368] native-metal: render pipeline object id=8 made label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:34:33.222 chronod[38:368] native-metal: render pipeline object id=8 first used in encoder label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:34:33.223 chronod[38:368] native-metal: draw census pipeline id=8 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id21 pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 bindings - buffer stage1 idx0 id24 len65536 off8008 buffer stage2 idx0 id24 len65536 off8008 caller RenderBox+c0c4
+2026-12-31 16:34:33.231 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:34:33.235 chronod[38:368] native-metal: render pipeline object id=9 made label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:34:33.237 chronod[38:368] native-metal: render pipeline object id=9 first used in encoder label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:34:33.240 chronod[38:368] native-metal: draw census pipeline id=9 indexed prim4 count4 type0 indexBuffer id8 off0 inst14 baseVertex0 base0 target id21 pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id24 len65536 off8008 buffer stage2 idx0 id24 len65536 off8008 buffer stage1 idx1 id24 len65536 off4620 buffer stage2 idx2 id24 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:34:33.245 chronod[38:368] native-metal: draw census pipeline id=9 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id21 pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id24 len65536 off8008 buffer stage2 idx0 id24 len65536 off8008 buffer stage1 idx1 id24 len65536 off4620 buffer stage2 idx2 id24 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:34:33.249 chronod[38:368] native-metal: draw census pipeline id=9 indexed prim4 count4 type0 indexBuffer id8 off0 inst9 baseVertex0 base0 target id21 pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 scissor=0,29 320x29 scissor=0,58 222x29 bindings - buffer stage1 idx0 id24 len65536 off8008 buffer stage2 idx0 id24 len65536 off8008 buffer stage1 idx1 id24 len65536 off4620 buffer stage2 idx2 id24 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:34:33.251 chronod[38:368] native-metal: draw census pipeline id=9 indexed prim4 count4 type0 indexBuffer id8 off0 inst2 baseVertex0 base0 target id21 pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 scissor=0,29 320x29 scissor=0,58 222x29 bindings - buffer stage1 idx0 id24 len65536 off8008 buffer stage2 idx0 id24 len65536 off8008 buffer stage1 idx1 id24 len65536 off4620 buffer stage2 idx2 id24 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:34:33.253 chronod[38:368] native-metal: draw total pipeline id=9 draws15 target id21 pass c0=80/512x512 s1 id21 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id22 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id23 load2 store0 clearDepth0.000 stencil=260 id23 load2 store0 clearStencil0 
+2026-12-31 16:34:33.259 chronod[38:368] native-metal: render pass c0=542/465x465 s1 id25 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id26 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id27 load2 store0 clearDepth0.000 stencil=260 id27 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:34:33.260 chronod[38:368] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:34:33.276 chronod[38:368] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:34:33.320 chronod[38:368] native-metal: render pass c0=542/465x465 s1 id28 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id26 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id27 load2 store0 clearDepth0.000 stencil=260 id27 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:34:33.321 chronod[38:368] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:34:33.347 chronod[38:368] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:34:33.365 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:34:33.565 chronod[38:1692] native-metal: perf bracket t=271005 ms commits=8 passes=14 thermal=61.0 C
+usb> touch 375 935
+usb> touch 375 935
+usb> touch 100 945
+usb> touch 100 945
+usb> touch 925 65
+usb> touch 925 65
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 11%, 49.0 C, 68 switches (46 up, 22 down, 1 capped, 914 us at most); ms per MHz: 260:5247 338:1086 385:781 455:0 572:684 683:34 764:0 839:133 949:0 1053:3673
+2026-12-31 16:34:44.952 SystemCheck[214:2462] gpucheck: start 1.11 iPhone10,3 16.5
+gpucheck: start 1.11 iPhone10,3 16.5
+2026-12-31 16:34:44.952 SystemCheck[214:2462] gpucheck: log /var/mobile/Containers/Data/Application/<uuid>/Documents/gpucheck.log, 84 tests, 0 marked from earlier launches
+gpucheck: log /var/mobile/Containers/Data/Application/<uuid>/Documents/gpucheck.log, 84 tests, 0 marked from earlier launches
+2026-12-31 16:34:45.121 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_VENDOR Mesa
+gpucheck: ctx.es1 + GL_VENDOR Mesa
+2026-12-31 16:34:45.121 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_RENDERER Mali-G72 (Panfrost)
+gpucheck: ctx.es1 + GL_RENDERER Mali-G72 (Panfrost)
+2026-12-31 16:34:45.122 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+gpucheck: ctx.es1 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+2026-12-31 16:34:45.122 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+gpucheck: ctx.es1 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+2026-12-31 16:34:45.123 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_MAX_TEXTURE_UNITS 0
+gpucheck: ctx.es1 + GL_MAX_TEXTURE_UNITS 0
+2026-12-31 16:34:45.123 SystemCheck[214:2462] gpucheck: ctx.es1 + some of these queries gave GL_INVALID_ENUM (a limit this context does not know)
+gpucheck: ctx.es1 + some of these queries gave GL_INVALID_ENUM (a limit this context does not know)
+2026-12-31 16:34:45.123 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+gpucheck: ctx.es1 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+2026-12-31 16:34:45.124 SystemCheck[214:2462] gpucheck: ctx.es1 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+gpucheck: ctx.es1 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+2026-12-31 16:34:45.124 SystemCheck[214:2462] gpucheck: ctx.es1 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+gpucheck: ctx.es1 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+2026-12-31 16:34:45.124 SystemCheck[214:2462] gpucheck: ctx.es1 + GL_EXTENSIONS: 125
+gpucheck: ctx.es1 + GL_EXTENSIONS: 125
+2026-12-31 16:34:45.125 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+gpucheck: ctx.es1 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+2026-12-31 16:34:45.125 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+gpucheck: ctx.es1 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+2026-12-31 16:34:45.125 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+gpucheck: ctx.es1 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+2026-12-31 16:34:45.126 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+gpucheck: ctx.es1 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+2026-12-31 16:34:45.126 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+gpucheck: ctx.es1 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+2026-12-31 16:34:45.126 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+gpucheck: ctx.es1 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+2026-12-31 16:34:45.126 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+gpucheck: ctx.es1 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+2026-12-31 16:34:45.127 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+gpucheck: ctx.es1 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+2026-12-31 16:34:45.127 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+gpucheck: ctx.es1 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+2026-12-31 16:34:45.127 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+gpucheck: ctx.es1 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+2026-12-31 16:34:45.127 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+gpucheck: ctx.es1 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+2026-12-31 16:34:45.128 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+gpucheck: ctx.es1 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+2026-12-31 16:34:45.128 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+gpucheck: ctx.es1 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+2026-12-31 16:34:45.128 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+gpucheck: ctx.es1 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+2026-12-31 16:34:45.128 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+gpucheck: ctx.es1 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+2026-12-31 16:34:45.129 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+gpucheck: ctx.es1 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+2026-12-31 16:34:45.129 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+gpucheck: ctx.es1 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+2026-12-31 16:34:45.129 SystemCheck[214:2462] gpucheck: ctx.es1 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+gpucheck: ctx.es1 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+2026-12-31 16:34:45.130 SystemCheck[214:2462] gpucheck: ctx.es1 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es1 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+2026-12-31 16:34:45.265 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_VENDOR Mesa
+gpucheck: ctx.es2 + GL_VENDOR Mesa
+2026-12-31 16:34:45.266 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_RENDERER Mali-G72 (Panfrost)
+gpucheck: ctx.es2 + GL_RENDERER Mali-G72 (Panfrost)
+2026-12-31 16:34:45.266 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+gpucheck: ctx.es2 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+2026-12-31 16:34:45.266 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+gpucheck: ctx.es2 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+2026-12-31 16:34:45.266 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+gpucheck: ctx.es2 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+2026-12-31 16:34:45.267 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+gpucheck: ctx.es2 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+2026-12-31 16:34:45.267 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+gpucheck: ctx.es2 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+2026-12-31 16:34:45.267 SystemCheck[214:2462] gpucheck: ctx.es2 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+gpucheck: ctx.es2 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+2026-12-31 16:34:45.268 SystemCheck[214:2462] gpucheck: ctx.es2 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+gpucheck: ctx.es2 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+2026-12-31 16:34:45.268 SystemCheck[214:2462] gpucheck: ctx.es2 + GL_EXTENSIONS: 125
+gpucheck: ctx.es2 + GL_EXTENSIONS: 125
+2026-12-31 16:34:45.268 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+gpucheck: ctx.es2 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+2026-12-31 16:34:45.269 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+gpucheck: ctx.es2 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+2026-12-31 16:34:45.269 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+gpucheck: ctx.es2 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+2026-12-31 16:34:45.269 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+gpucheck: ctx.es2 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+2026-12-31 16:34:45.269 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+gpucheck: ctx.es2 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+2026-12-31 16:34:45.270 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+gpucheck: ctx.es2 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+2026-12-31 16:34:45.270 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+gpucheck: ctx.es2 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+2026-12-31 16:34:45.270 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+gpucheck: ctx.es2 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+2026-12-31 16:34:45.271 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+gpucheck: ctx.es2 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+2026-12-31 16:34:45.272 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+gpucheck: ctx.es2 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+2026-12-31 16:34:45.272 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+gpucheck: ctx.es2 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+2026-12-31 16:34:45.273 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+gpucheck: ctx.es2 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+2026-12-31 16:34:45.273 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+gpucheck: ctx.es2 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+2026-12-31 16:34:45.274 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+gpucheck: ctx.es2 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+2026-12-31 16:34:45.274 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+gpucheck: ctx.es2 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+2026-12-31 16:34:45.275 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+gpucheck: ctx.es2 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+2026-12-31 16:34:45.275 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+gpucheck: ctx.es2 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+2026-12-31 16:34:45.275 SystemCheck[214:2462] gpucheck: ctx.es2 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+gpucheck: ctx.es2 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+2026-12-31 16:34:45.277 SystemCheck[214:2462] gpucheck: ctx.es2 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es2 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+2026-12-31 16:34:45.793 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_VENDOR Mesa
+gpucheck: ctx.es3 + GL_VENDOR Mesa
+2026-12-31 16:34:45.793 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_RENDERER Mali-G72 (Panfrost)
+gpucheck: ctx.es3 + GL_RENDERER Mali-G72 (Panfrost)
+2026-12-31 16:34:45.794 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+gpucheck: ctx.es3 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+2026-12-31 16:34:45.794 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+gpucheck: ctx.es3 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+2026-12-31 16:34:45.794 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+gpucheck: ctx.es3 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+2026-12-31 16:34:45.795 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+gpucheck: ctx.es3 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+2026-12-31 16:34:45.795 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_MAJOR/MINOR_VERSION 3.1, GL_NUM_EXTENSIONS 125, GL_MAX_DRAW_BUFFERS 8
+gpucheck: ctx.es3 + GL_MAJOR/MINOR_VERSION 3.1, GL_NUM_EXTENSIONS 125, GL_MAX_DRAW_BUFFERS 8
+2026-12-31 16:34:45.795 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+gpucheck: ctx.es3 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+2026-12-31 16:34:45.796 SystemCheck[214:2462] gpucheck: ctx.es3 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+gpucheck: ctx.es3 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+2026-12-31 16:34:45.797 SystemCheck[214:2462] gpucheck: ctx.es3 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+gpucheck: ctx.es3 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+2026-12-31 16:34:45.798 SystemCheck[214:2462] gpucheck: ctx.es3 + GL_EXTENSIONS: 125
+gpucheck: ctx.es3 + GL_EXTENSIONS: 125
+2026-12-31 16:34:45.798 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+gpucheck: ctx.es3 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+2026-12-31 16:34:45.799 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+gpucheck: ctx.es3 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+2026-12-31 16:34:45.799 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+gpucheck: ctx.es3 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+2026-12-31 16:34:45.800 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+gpucheck: ctx.es3 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+2026-12-31 16:34:45.800 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+gpucheck: ctx.es3 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+2026-12-31 16:34:45.801 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+gpucheck: ctx.es3 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+2026-12-31 16:34:45.801 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+gpucheck: ctx.es3 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+2026-12-31 16:34:45.801 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+gpucheck: ctx.es3 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+2026-12-31 16:34:45.802 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+gpucheck: ctx.es3 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+2026-12-31 16:34:45.802 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+gpucheck: ctx.es3 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+2026-12-31 16:34:45.803 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+gpucheck: ctx.es3 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+2026-12-31 16:34:45.803 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+gpucheck: ctx.es3 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+2026-12-31 16:34:45.804 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+gpucheck: ctx.es3 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+2026-12-31 16:34:45.804 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+gpucheck: ctx.es3 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+2026-12-31 16:34:45.804 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+gpucheck: ctx.es3 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+2026-12-31 16:34:45.805 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+gpucheck: ctx.es3 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+2026-12-31 16:34:45.805 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+gpucheck: ctx.es3 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+2026-12-31 16:34:45.806 SystemCheck[214:2462] gpucheck: ctx.es3 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+gpucheck: ctx.es3 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+2026-12-31 16:34:45.808 SystemCheck[214:2462] gpucheck: ctx.es3 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+gpucheck: ctx.es3 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+2026-12-31 16:34:46.113 SystemCheck[214:2462] gpucheck: ctx.sharegroup + sharegroup <EAGLSharegroup: 0x<addr>> (the second's: <EAGLSharegroup: 0x<addr>>)
+gpucheck: ctx.sharegroup + sharegroup <EAGLSharegroup: 0x<addr>> (the second's: <EAGLSharegroup: 0x<addr>>)
+2026-12-31 16:34:46.114 SystemCheck[214:2462] gpucheck: ctx.sharegroup PASS glIsTexture YES in the context sharing it, its texels red there; NO in an unshared one
+gpucheck: ctx.sharegroup PASS glIsTexture YES in the context sharing it, its texels red there; NO in an unshared one
+2026-12-31 16:34:46.322 SystemCheck[214:2462] gpucheck: ctx.bundle PASS all 7 names found in OpenGLES's bundle; through them "OpenGL ES 3.1 Mesa 25.0.7", max texture 16384, as the direct calls
+gpucheck: ctx.bundle PASS all 7 names found in OpenGLES's bundle; through them "OpenGL ES 3.1 Mesa 25.0.7", max texture 16384, as the direct calls
+2026-12-31 16:34:46.577 SystemCheck[214:2462] gpucheck: es1.fbo.d16 + GL_OES_framebuffer_object is not listed: trying anyway
+gpucheck: es1.fbo.d16 + GL_OES_framebuffer_object is not listed: trying anyway
+2026-12-31 16:34:46.579 SystemCheck[214:2462] gpucheck: es1.fbo.d16 SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.fbo.d16 SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+2026-12-31 16:34:46.809 SystemCheck[214:2462] gpucheck: es1.fbo.d24s8 FAIL framebuffer (RGBA8, DEPTH24_STENCIL8): GL_INVALID_OPERATION
+gpucheck: es1.fbo.d24s8 FAIL framebuffer (RGBA8, DEPTH24_STENCIL8): GL_INVALID_OPERATION
+2026-12-31 16:34:46.938 SystemCheck[214:2462] gpucheck: es1.depth + GL_OES_framebuffer_object is not listed: trying anyway
+gpucheck: es1.depth + GL_OES_framebuffer_object is not listed: trying anyway
+2026-12-31 16:34:46.940 SystemCheck[214:2462] gpucheck: es1.depth SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+gpucheck: es1.depth SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+2026-12-31 16:34:47.058 SystemCheck[214:2462] gpucheck: es1.blend + GL_OES_framebuffer_object is not listed: trying anyway
+gpucheck: es1.blend + GL_OES_framebuffer_object is not listed: trying anyway
+2026-12-31 16:34:47.059 SystemCheck[214:2462] gpucheck: es1.blend SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, no depth): GL_INVALID_OPERATION)
+gpucheck: es1.blend SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, no depth): GL_INVALID_OPERATION)
+2026-12-31 16:34:47.186 SystemCheck[214:2462] gpucheck: es2.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+gpucheck: es2.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+2026-12-31 16:34:47.192 SystemCheck[214:2462] gpucheck: es2.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es2.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+2026-12-31 16:34:47.302 SystemCheck[214:2462] gpucheck: es2.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+gpucheck: es2.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+2026-12-31 16:34:47.309 SystemCheck[214:2462] gpucheck: es2.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es2.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+2026-12-31 16:34:47.419 SystemCheck[214:2462] gpucheck: es2.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es2.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+2026-12-31 16:34:47.536 SystemCheck[214:2462] gpucheck: es2.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: es2.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+2026-12-31 16:34:47.653 SystemCheck[214:2462] gpucheck: es3.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+gpucheck: es3.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+2026-12-31 16:34:47.659 SystemCheck[214:2462] gpucheck: es3.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+gpucheck: es3.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+2026-12-31 16:34:47.772 SystemCheck[214:2462] gpucheck: es3.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+gpucheck: es3.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+2026-12-31 16:34:47.779 SystemCheck[214:2462] gpucheck: es3.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+gpucheck: es3.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+2026-12-31 16:34:47.892 SystemCheck[214:2462] gpucheck: es3.glsl300 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+gpucheck: es3.glsl300 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+2026-12-31 16:34:47.902 SystemCheck[214:2462] gpucheck: es3.glsl300 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 300 es: centre red, corner blue
+gpucheck: es3.glsl300 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 300 es: centre red, corner blue
+2026-12-31 16:34:48.013 SystemCheck[214:2462] gpucheck: es3.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+gpucheck: es3.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+2026-12-31 16:34:48.127 SystemCheck[214:2462] gpucheck: es3.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+gpucheck: es3.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+2026-12-31 16:34:48.234 SystemCheck[214:2462] gpucheck: tex.rgba8 + glTexImage2D RGBA/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+gpucheck: tex.rgba8 + glTexImage2D RGBA/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.241 SystemCheck[214:2462] gpucheck: tex.rgba8 PASS RGBA/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.rgba8 PASS RGBA/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+2026-12-31 16:34:48.362 SystemCheck[214:2462] gpucheck: tex.rgb565 + glTexImage2D RGB/UNSIGNED_SHORT_5_6_5 4x4: GL_NO_ERROR
+gpucheck: tex.rgb565 + glTexImage2D RGB/UNSIGNED_SHORT_5_6_5 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.368 SystemCheck[214:2462] gpucheck: tex.rgb565 PASS RGB/UNSIGNED_SHORT_5_6_5 4x4: upload GL_NO_ERROR, drawn (206,202,49,255) as it should
+gpucheck: tex.rgb565 PASS RGB/UNSIGNED_SHORT_5_6_5 4x4: upload GL_NO_ERROR, drawn (206,202,49,255) as it should
+2026-12-31 16:34:48.489 SystemCheck[214:2462] gpucheck: tex.rgba4444 + glTexImage2D RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: GL_NO_ERROR
+gpucheck: tex.rgba4444 + glTexImage2D RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.495 SystemCheck[214:2462] gpucheck: tex.rgba4444 PASS RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.rgba4444 PASS RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+2026-12-31 16:34:48.616 SystemCheck[214:2462] gpucheck: tex.rgba5551 + glTexImage2D RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: GL_NO_ERROR
+gpucheck: tex.rgba5551 + glTexImage2D RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.622 SystemCheck[214:2462] gpucheck: tex.rgba5551 PASS RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: upload GL_NO_ERROR, drawn (206,99,49,255) as it should
+gpucheck: tex.rgba5551 PASS RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: upload GL_NO_ERROR, drawn (206,99,49,255) as it should
+2026-12-31 16:34:48.741 SystemCheck[214:2462] gpucheck: tex.luminance + glTexImage2D LUMINANCE 4x4: GL_NO_ERROR
+gpucheck: tex.luminance + glTexImage2D LUMINANCE 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.748 SystemCheck[214:2462] gpucheck: tex.luminance PASS LUMINANCE 4x4: upload GL_NO_ERROR, drawn (180,180,180,255) as it should
+gpucheck: tex.luminance PASS LUMINANCE 4x4: upload GL_NO_ERROR, drawn (180,180,180,255) as it should
+2026-12-31 16:34:48.861 SystemCheck[214:2462] gpucheck: tex.alpha + glTexImage2D ALPHA 4x4: GL_NO_ERROR
+gpucheck: tex.alpha + glTexImage2D ALPHA 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.867 SystemCheck[214:2462] gpucheck: tex.alpha PASS ALPHA 4x4: upload GL_NO_ERROR, drawn (0,0,0,120) as it should
+gpucheck: tex.alpha PASS ALPHA 4x4: upload GL_NO_ERROR, drawn (0,0,0,120) as it should
+2026-12-31 16:34:48.969 SystemCheck[214:2462] gpucheck: tex.luminance_alpha + glTexImage2D LUMINANCE_ALPHA 4x4: GL_NO_ERROR
+gpucheck: tex.luminance_alpha + glTexImage2D LUMINANCE_ALPHA 4x4: GL_NO_ERROR
+2026-12-31 16:34:48.976 SystemCheck[214:2462] gpucheck: tex.luminance_alpha PASS LUMINANCE_ALPHA 4x4: upload GL_NO_ERROR, drawn (180,180,180,120) as it should
+gpucheck: tex.luminance_alpha PASS LUMINANCE_ALPHA 4x4: upload GL_NO_ERROR, drawn (180,180,180,120) as it should
+2026-12-31 16:34:49.077 SystemCheck[214:2462] gpucheck: tex.bgra8 + glTexImage2D BGRA_EXT/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+gpucheck: tex.bgra8 + glTexImage2D BGRA_EXT/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+2026-12-31 16:34:49.083 SystemCheck[214:2462] gpucheck: tex.bgra8 PASS BGRA_EXT/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+gpucheck: tex.bgra8 PASS BGRA_EXT/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+2026-12-31 16:34:49.191 SystemCheck[214:2462] gpucheck: tex.half_float + glTexImage2D RGBA/HALF_FLOAT_OES 4x4: GL_NO_ERROR
+gpucheck: tex.half_float + glTexImage2D RGBA/HALF_FLOAT_OES 4x4: GL_NO_ERROR
+2026-12-31 16:34:49.198 SystemCheck[214:2462] gpucheck: tex.half_float PASS RGBA/HALF_FLOAT_OES 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.half_float PASS RGBA/HALF_FLOAT_OES 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+2026-12-31 16:34:49.309 SystemCheck[214:2462] gpucheck: tex.float + glTexImage2D RGBA/FLOAT 4x4: GL_NO_ERROR
+gpucheck: tex.float + glTexImage2D RGBA/FLOAT 4x4: GL_NO_ERROR
+2026-12-31 16:34:49.318 SystemCheck[214:2462] gpucheck: tex.float PASS RGBA/FLOAT 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+gpucheck: tex.float PASS RGBA/FLOAT 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+2026-12-31 16:34:49.447 SystemCheck[214:2462] gpucheck: tex.npot PASS 30x18 RGBA, CLAMP_TO_EDGE, NEAREST: both halves where they should be
+gpucheck: tex.npot PASS 30x18 RGBA, CLAMP_TO_EDGE, NEAREST: both halves where they should be
+2026-12-31 16:34:49.578 SystemCheck[214:2462] gpucheck: tex.mipmap PASS glGenerateMipmap GL_NO_ERROR; the 1-texel checkerboard at 1/8 size samples level 3: (128,128,128,255)
+gpucheck: tex.mipmap PASS glGenerateMipmap GL_NO_ERROR; the 1-texel checkerboard at 1/8 size samples level 3: (128,128,128,255)
+2026-12-31 16:34:50.074 SystemCheck[214:2462] gpucheck: tex.max_size PASS GL_MAX_TEXTURE_SIZE 16384: 16384x4, 4x16384, 4096x4096 drawn right; 16385x4 refused (GL_INVALID_VALUE); 16384x16384 (1024 MB) not tried
+gpucheck: tex.max_size PASS GL_MAX_TEXTURE_SIZE 16384: 16384x4, 4x16384, 4096x4096 drawn right; 16385x4 refused (GL_INVALID_VALUE); 16384x16384 (1024 MB) not tried
+2026-12-31 16:34:50.174 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc4.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 16:34:50.178 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgb + glCompressedTexImage2D PVRTC RGB 4bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc4.rgb + glCompressedTexImage2D PVRTC RGB 4bpp 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.183 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc4.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 16:34:50.185 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc4.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 16:34:50.288 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc4.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 16:34:50.292 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgba + glCompressedTexImage2D PVRTC RGBA 4bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc4.rgba + glCompressedTexImage2D PVRTC RGBA 4bpp 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.298 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc4.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 16:34:50.299 SystemCheck[214:2462] gpucheck: tex.pvrtc4.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc4.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 16:34:50.409 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc2.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 16:34:50.413 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgb + glCompressedTexImage2D PVRTC RGB 2bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc2.rgb + glCompressedTexImage2D PVRTC RGB 2bpp 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.418 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc2.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 16:34:50.420 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 16:34:50.528 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+gpucheck: tex.pvrtc2.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 16:34:50.532 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgba + glCompressedTexImage2D PVRTC RGBA 2bpp 32x32: GL_NO_ERROR
+gpucheck: tex.pvrtc2.rgba + glCompressedTexImage2D PVRTC RGBA 2bpp 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.538 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+gpucheck: tex.pvrtc2.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 16:34:50.539 SystemCheck[214:2462] gpucheck: tex.pvrtc2.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+gpucheck: tex.pvrtc2.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 16:34:50.648 SystemCheck[214:2462] gpucheck: tex.etc1 + glCompressedTexImage2D ETC1_RGB8_OES 32x32: GL_NO_ERROR
+gpucheck: tex.etc1 + glCompressedTexImage2D ETC1_RGB8_OES 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.655 SystemCheck[214:2462] gpucheck: tex.etc1 PASS ETC1_RGB8_OES 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc1 PASS ETC1_RGB8_OES 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+2026-12-31 16:34:50.769 SystemCheck[214:2462] gpucheck: tex.etc2.rgb + glCompressedTexImage2D COMPRESSED_RGB8_ETC2 (ES3) 32x32: GL_NO_ERROR
+gpucheck: tex.etc2.rgb + glCompressedTexImage2D COMPRESSED_RGB8_ETC2 (ES3) 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.776 SystemCheck[214:2462] gpucheck: tex.etc2.rgb PASS COMPRESSED_RGB8_ETC2 (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.etc2.rgb PASS COMPRESSED_RGB8_ETC2 (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+2026-12-31 16:34:50.882 SystemCheck[214:2462] gpucheck: tex.etc2.rgba_eac + glCompressedTexImage2D COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: GL_NO_ERROR
+gpucheck: tex.etc2.rgba_eac + glCompressedTexImage2D COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: GL_NO_ERROR
+2026-12-31 16:34:50.889 SystemCheck[214:2462] gpucheck: tex.etc2.rgba_eac PASS COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,160) as it should
+gpucheck: tex.etc2.rgba_eac PASS COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,160) as it should
+2026-12-31 16:34:51.009 SystemCheck[214:2462] gpucheck: tex.astc4x4 + glCompressedTexImage2D COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: GL_NO_ERROR
+gpucheck: tex.astc4x4 + glCompressedTexImage2D COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: GL_NO_ERROR
+2026-12-31 16:34:51.016 SystemCheck[214:2462] gpucheck: tex.astc4x4 PASS COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+gpucheck: tex.astc4x4 PASS COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+2026-12-31 16:34:51.130 SystemCheck[214:2462] gpucheck: tex.dxt1 + GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 is not listed: trying anyway
+gpucheck: tex.dxt1 + GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 is not listed: trying anyway
+2026-12-31 16:34:51.134 SystemCheck[214:2462] gpucheck: tex.dxt1 + glCompressedTexImage2D COMPRESSED_RGB_S3TC_DXT1 32x32: GL_NO_ERROR
+gpucheck: tex.dxt1 + glCompressedTexImage2D COMPRESSED_RGB_S3TC_DXT1 32x32: GL_NO_ERROR
+2026-12-31 16:34:51.140 SystemCheck[214:2462] gpucheck: tex.dxt1 + also: corner (0,0,0,255), want (206,202,49,255)
+gpucheck: tex.dxt1 + also: corner (0,0,0,255), want (206,202,49,255)
+2026-12-31 16:34:51.142 SystemCheck[214:2462] gpucheck: tex.dxt1 SKIP no GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,255))
+gpucheck: tex.dxt1 SKIP no GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,255))
+2026-12-31 16:34:51.248 SystemCheck[214:2462] gpucheck: tex.dxt5 + GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 is not listed: trying anyway
+gpucheck: tex.dxt5 + GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 is not listed: trying anyway
+2026-12-31 16:34:51.252 SystemCheck[214:2462] gpucheck: tex.dxt5 + glCompressedTexImage2D COMPRESSED_RGBA_S3TC_DXT5 32x32: GL_NO_ERROR
+gpucheck: tex.dxt5 + glCompressedTexImage2D COMPRESSED_RGBA_S3TC_DXT5 32x32: GL_NO_ERROR
+2026-12-31 16:34:51.258 SystemCheck[214:2462] gpucheck: tex.dxt5 + also: corner (0,0,0,255), want (206,202,49,160)
+gpucheck: tex.dxt5 + also: corner (0,0,0,255), want (206,202,49,160)
+2026-12-31 16:34:51.260 SystemCheck[214:2462] gpucheck: tex.dxt5 SKIP no GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,160))
+gpucheck: tex.dxt5 SKIP no GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,160))
+2026-12-31 16:34:51.399 SystemCheck[214:2462] gpucheck: es2.rtt PASS drawn into a 16x16 texture, then with it: centre red, corner green
+gpucheck: es2.rtt PASS drawn into a 16x16 texture, then with it: centre red, corner green
+2026-12-31 16:34:51.523 SystemCheck[214:2462] gpucheck: es2.vao PASS glGen/Bind/IsVertexArrayOES: the vertex array alone drew the triangle
+gpucheck: es2.vao PASS glGen/Bind/IsVertexArrayOES: the vertex array alone drew the triangle
+2026-12-31 16:34:51.631 SystemCheck[214:2462] gpucheck: es3.vao PASS glGen/Bind/IsVertexArray: the vertex array alone drew the triangle
+gpucheck: es3.vao PASS glGen/Bind/IsVertexArray: the vertex array alone drew the triangle
+2026-12-31 16:34:51.737 SystemCheck[214:2462] gpucheck: es2.mapbuffer PASS glMapBufferOES(GL_WRITE_ONLY_OES) gave memory; what was written there drew the triangle
+gpucheck: es2.mapbuffer PASS glMapBufferOES(GL_WRITE_ONLY_OES) gave memory; what was written there drew the triangle
+2026-12-31 16:34:51.853 SystemCheck[214:2462] gpucheck: es3.mapbufferrange PASS written through glMapBufferRange, drawn, and read back the same
+gpucheck: es3.mapbufferrange PASS written through glMapBufferRange, drawn, and read back the same
+2026-12-31 16:34:51.976 SystemCheck[214:2462] gpucheck: es3.instanced PASS glDrawArraysInstanced, 2 instances: gl_InstanceID placed them, glVertexAttribDivisor coloured them
+gpucheck: es3.instanced PASS glDrawArraysInstanced, 2 instances: gl_InstanceID placed them, glVertexAttribDivisor coloured them
+2026-12-31 16:34:52.088 SystemCheck[214:2462] gpucheck: es3.mrt PASS one draw wrote red to attachment 0, green to attachment 1 (GL_MAX_DRAW_BUFFERS 8)
+gpucheck: es3.mrt PASS one draw wrote red to attachment 0, green to attachment 1 (GL_MAX_DRAW_BUFFERS 8)
+2026-12-31 16:34:52.207 SystemCheck[214:2462] gpucheck: es2.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es2.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+2026-12-31 16:34:52.319 SystemCheck[214:2462] gpucheck: es3.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+gpucheck: es3.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+2026-12-31 16:34:52.427 SystemCheck[214:2462] gpucheck: es2.fence PASS glClientWaitSyncAPPLE: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es2.fence PASS glClientWaitSyncAPPLE: GL_ALREADY_SIGNALED after 0.02 ms
+2026-12-31 16:34:52.539 SystemCheck[214:2462] gpucheck: es3.fence PASS glClientWaitSync: GL_ALREADY_SIGNALED after 0.02 ms
+gpucheck: es3.fence PASS glClientWaitSync: GL_ALREADY_SIGNALED after 0.02 ms
+2026-12-31 16:34:52.657 SystemCheck[214:2462] gpucheck: es2.finish PASS glFinish idle 0.09 ms; 100 full 512x512 triangles: submitted in 1.67 ms, finished after 4.48 ms
+gpucheck: es2.finish PASS glFinish idle 0.09 ms; 100 full 512x512 triangles: submitted in 1.67 ms, finished after 4.48 ms
+2026-12-31 16:34:52.783 SystemCheck[214:2462] gpucheck: es2.depth_texture PASS DEPTH_COMPONENT/UNSIGNED_INT texture: written as the depth attachment, sampled back as 0.5
+gpucheck: es2.depth_texture PASS DEPTH_COMPONENT/UNSIGNED_INT texture: written as the depth attachment, sampled back as 0.5
+2026-12-31 16:34:52.890 SystemCheck[214:2462] gpucheck: es2.framebuffer_fetch PASS gl_LastFragData compiles and reads the framebuffer: 1 - (204,102,51,255) came out (51,153,204,0)
+gpucheck: es2.framebuffer_fetch PASS gl_LastFragData compiles and reads the framebuffer: 1 - (204,102,51,255) came out (51,153,204,0)
+2026-12-31 16:34:53.028 SystemCheck[214:2462] gpucheck: es2.derivatives PASS dFdx, dFdy and fwidth all 1/32 across 32 pixels, as they should
+gpucheck: es2.derivatives PASS dFdx, dFdy and fwidth all 1/32 across 32 pixels, as they should
+2026-12-31 16:34:53.148 SystemCheck[214:2462] gpucheck: es2.discard PASS glDiscardFramebufferEXT: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es2.discard PASS glDiscardFramebufferEXT: the depth discarded, the colour kept; after colour and depth, the next frame whole
+2026-12-31 16:34:53.268 SystemCheck[214:2462] gpucheck: es3.invalidate PASS glInvalidateFramebuffer: the depth discarded, the colour kept; after colour and depth, the next frame whole
+gpucheck: es3.invalidate PASS glInvalidateFramebuffer: the depth discarded, the colour kept; after colour and depth, the next frame whole
+2026-12-31 16:34:53.389 SystemCheck[214:2462] gpucheck: es1.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es1.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 12%, 69.0 C, 82 switches (56 up, 26 down, 1 capped, 914 us at most); ms per MHz: 260:16 338:169 385:0 455:165 572:382 683:124 764:163 839:32 949:232 1053:8632
+2026-12-31 16:34:55.486 SystemCheck[214:2462] gpucheck: es1.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+gpucheck: es1.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+2026-12-31 16:34:57.030 SystemCheck[214:2462] gpucheck: es1.screen PASS 30 presents at 15.9/s (longest call 76.7 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es1.screen PASS 30 presents at 15.9/s (longest call 76.7 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+2026-12-31 16:34:57.157 SystemCheck[214:2462] gpucheck: es2.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es2.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 16:34:57.788 SystemCheck[214:2462] gpucheck: es2.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+gpucheck: es2.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+2026-12-31 16:34:59.330 SystemCheck[214:2462] gpucheck: es2.screen PASS 30 presents at 54.3/s (longest call 17.7 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es2.screen PASS 30 presents at 54.3/s (longest call 17.7 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+2026-12-31 16:34:59.448 SystemCheck[214:2462] gpucheck: es3.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es3.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 16:35:00.072 SystemCheck[214:2462] gpucheck: es3.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+gpucheck: es3.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+2026-12-31 16:35:01.644 SystemCheck[214:2462] gpucheck: es3.screen PASS 30 presents at 55.4/s (longest call 12.8 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+gpucheck: es3.screen PASS 30 presents at 55.4/s (longest call 12.8 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+2026-12-31 16:35:01.754 SystemCheck[214:2462] gpucheck: es2.screen.msaa + GL_APPLE_framebuffer_multisample is not listed: trying anyway
+gpucheck: es2.screen.msaa + GL_APPLE_framebuffer_multisample is not listed: trying anyway
+2026-12-31 16:35:01.763 SystemCheck[214:2462] gpucheck: es2.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es2.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 16:35:01.823 SystemCheck[214:2462] gpucheck: es2.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+gpucheck: es2.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+2026-12-31 16:35:02.017 SystemCheck[214:2462] gpucheck: es2.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+gpucheck: es2.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+2026-12-31 16:35:03.583 SystemCheck[214:2462] gpucheck: es2.screen.msaa SKIP no GL_APPLE_framebuffer_multisample (tried anyway: FAIL resolved: centre (0,0,0,0), want (255,128,0,*); resolved: corner (0,0,0,0), want (26,26,26,*))
+gpucheck: es2.screen.msaa SKIP no GL_APPLE_framebuffer_multisample (tried anyway: FAIL resolved: centre (0,0,0,0), want (255,128,0,*); resolved: corner (0,0,0,0), want (26,26,26,*))
+2026-12-31 16:35:03.690 SystemCheck[214:2462] gpucheck: es3.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es3.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 16:35:03.749 SystemCheck[214:2462] gpucheck: es3.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+gpucheck: es3.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+2026-12-31 16:35:04.004 SystemCheck[214:2462] gpucheck: es3.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+gpucheck: es3.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+2026-12-31 16:35:05.509 SystemCheck[214:2462] gpucheck: es3.screen.msaa PASS 10 frames 4 x MSAA, resolved through glBlitFramebuffer and presented; centre and corner right, 14 mixed pixels on the edges (8 rows)
+gpucheck: es3.screen.msaa PASS 10 frames 4 x MSAA, resolved through glBlitFramebuffer and presented; centre and corner right, 14 mixed pixels on the edges (8 rows)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 12%, 52.0 C, 99 switches (68 up, 31 down, 1 capped, 914 us at most); ms per MHz: 260:5205 338:20 385:0 455:36 572:101 683:284 764:102 839:16 949:0 1053:4788
+2026-12-31 16:35:05.625 SystemCheck[214:2462] gpucheck: es2.screen.discard + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es2.screen.discard + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 16:35:06.023 SystemCheck[214:2462] gpucheck: es2.screen.discard + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+gpucheck: es2.screen.discard + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+2026-12-31 16:35:07.539 SystemCheck[214:2462] gpucheck: es2.screen.discard PASS 21 frames, glDiscardFramebufferEXT of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: es2.screen.discard PASS 21 frames, glDiscardFramebufferEXT of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+2026-12-31 16:35:07.660 SystemCheck[214:2462] gpucheck: es3.screen.invalidate + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+gpucheck: es3.screen.invalidate + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 16:35:08.081 SystemCheck[214:2462] gpucheck: es3.screen.invalidate + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+gpucheck: es3.screen.invalidate + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+2026-12-31 16:35:09.657 SystemCheck[214:2462] gpucheck: es3.screen.invalidate PASS 21 frames, glInvalidateFramebuffer of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+gpucheck: es3.screen.invalidate PASS 21 frames, glInvalidateFramebuffer of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+2026-12-31 16:35:09.788 SystemCheck[214:2462] gpucheck: glkit.view + on screen now (about 0.5 s): GLKViewController cycling red, green, blue
+gpucheck: glkit.view + on screen now (about 0.5 s): GLKViewController cycling red, green, blue
+2026-12-31 16:35:10.518 SystemCheck[214:2462] gpucheck: glkit.view PASS 30 glkView:drawInRect: calls at 51.1/s; framesDisplayed 29; drawable 1125x2436; frame 30 blue
+gpucheck: glkit.view PASS 30 glkView:drawInRect: calls at 51.1/s; framesDisplayed 29; drawable 1125x2436; frame 30 blue
+2026-12-31 16:35:10.696 SystemCheck[214:2462] gpucheck: glkit.snapshot PASS snapshot 120x120 pt at scale 3 (360x360 px): the quadrants the right way up
+gpucheck: glkit.snapshot PASS snapshot 120x120 pt at scale 3 (360x360 px): the quadrants the right way up
+2026-12-31 16:35:10.963 SystemCheck[214:2462] gpucheck: glkit.base_effect PASS GLKBaseEffect (constant colour): centre orange, corner blue
+gpucheck: glkit.base_effect PASS GLKBaseEffect (constant colour): centre orange, corner blue
+2026-12-31 16:35:11.205 SystemCheck[214:2462] gpucheck: glkit.texture_loader PASS textureWithContentsOfData:: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+gpucheck: glkit.texture_loader PASS textureWithContentsOfData:: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+2026-12-31 16:35:11.338 SystemCheck[214:2462] gpucheck: glkit.texture_loader.async PASS asynchronously, on the sharegroup: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+gpucheck: glkit.texture_loader.async PASS asynchronously, on the sharegroup: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+2026-12-31 16:35:12.487 SystemCheck[214:2462] gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+2026-12-31 16:35:13.614 SystemCheck[214:2462] gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+2026-12-31 16:35:14.741 SystemCheck[214:2462] gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+2026-12-31 16:35:15.869 SystemCheck[214:2462] gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 11%, 52.0 C, 123 switches (86 up, 37 down, 1 capped, 1349 us at most); ms per MHz: 260:3406 338:596 385:0 455:68 572:144 683:97 764:115 839:652 949:338 1053:4872
+2026-12-31 16:35:17.670 SystemCheck[214:2462] native-metal: _MTLDevice is 528 bytes here
+2026-12-31 16:35:17.670 SystemCheck[214:2462] native-metal: frontend build scion-async-live-1
+2026-12-31 16:35:17.674 SystemCheck[214:2462] native-metal: no device answer: the device has no answer for gpuCoreCount; answering 0 (not offered, zero as the base class answered), first ask logged
+2026-12-31 16:35:17.675 SystemCheck[214:2462] native-metal: no device answer: the device has no answer for maxVertexAmplificationCount; answering 1 (no amplification beyond one), first ask logged
+2026-12-31 16:35:17.683 SystemCheck[214:2462] native-metal: no device answer: the device has no answer for maxComputeThreadgroupMemory; answering 32768 (the runtime's maxThreadgroupMemoryLength), first ask logged
+2026-12-31 16:35:17.686 SystemCheck[214:2462] native-metal: no device answer: the device has no answer for isLargeMRTSupported; answering 0 (not offered), first ask logged
+2026-12-31 16:35:17.686 SystemCheck[214:2462] native-metal: no device answer: the device has no answer for supportsComputeCompressedTextureWrite; answering 0 (not offered), first ask logged
+2026-12-31 16:35:17.686 SystemCheck[214:2462] native-metal: no device answer: the device has no answer for supportsConditionalLoadStore; answering 0 (not offered), first ask logged
+2026-12-31 16:35:17.712 SystemCheck[214:2462] native-metal: device answer supportsFamily:(1003) = 1 caller CoreImage+46438
+2026-12-31 16:35:17.764 SystemCheck[214:2462] gpucheck: coreimage.eagl + <CIContext: 0x<addr> (opengles2 1)>
+gpucheck: coreimage.eagl + <CIContext: 0x<addr> (opengles2 1)>
+2026-12-31 16:35:17.861 SystemCheck[214:2462] gpucheck: coreimage.eagl PASS contextWithEAGLContext:: CIColorInvert of red rendered cyan
+gpucheck: coreimage.eagl PASS contextWithEAGLContext:: CIColorInvert of red rendered cyan
+2026-12-31 16:35:17.970 SystemCheck[214:2462] native-metal: device answer supportsFamily:(1002) = 1 caller CoreImage+70bc
+2026-12-31 16:35:18.069 SystemCheck[214:2462] native-metal: device answer first ask maxTextureWidth2D = 16384 caller CoreImage+bea94
+2026-12-31 16:35:18.070 SystemCheck[214:2462] native-metal: device answer first ask maxTextureHeight2D = 16384 caller CoreImage+beaa0
+2026-12-31 16:35:18.070 SystemCheck[214:2462] native-metal: device answer first ask maxComputeTextures = 32 caller CoreImage+beaec
+2026-12-31 16:35:18.071 SystemCheck[214:2462] native-metal: device answer first ask maxComputeSamplers = 16 caller CoreImage+beaf8
+2026-12-31 16:35:18.072 SystemCheck[214:2462] native-metal: device answer first ask iosurfaceReadOnlyTextureAlignmentBytes = 16 caller CoreImage+beb2c
+2026-12-31 16:35:18.072 SystemCheck[214:2462] native-metal: device answer first ask iosurfaceTextureAlignmentBytes = 16 caller CoreImage+beb38
+2026-12-31 16:35:18.076 SystemCheck[214:2462] native-metal: device answer supportsFamily:(1004) = 0 caller CoreImage+beb94
+2026-12-31 16:35:18.077 SystemCheck[214:2462] native-metal: device answer supportsFamily:(1006) = 0 caller CoreImage+beba4
+2026-12-31 16:35:18.089 SystemCheck[214:2462] gpucheck: coreimage.software + <CIContext: 0x<addr> (metal 2) MTLDevice=0x<addr>>
+gpucheck: coreimage.software + <CIContext: 0x<addr> (metal 2) MTLDevice=0x<addr>>
+2026-12-31 16:35:18.090 SystemCheck[214:2462] native-metal: device answer supportsFamily:(1001) = 1 caller Metal+e8d4
+2026-12-31 16:35:18.092 SystemCheck[214:2462] native-metal: device answer supportsFamily:(1008) = 0 caller Metal+11858
+2026-12-31 16:35:18.135 SystemCheck[214:2488] native-metal: libraryData answered: _ci_early_out carries metallib 1256560 bytes, emulated MTLLibraryData object with logging vtable, caller Metal+19c6c
+2026-12-31 16:35:18.136 SystemCheck[214:2488] native-metal: bitCodeOffset answered: _ci_early_out offset 44044 length 6704 of metallib 1256560 bytes caller Metal+19c7c
+2026-12-31 16:35:18.136 SystemCheck[214:2488] native-metal: bitCodeFileSize answered: _ci_early_out 6704 bytes at offset 44044 of metallib 1256560 bytes caller Metal+19c88
+2026-12-31 16:35:18.137 SystemCheck[214:2488] native-metal: libraryData vtable slot 21 (offset 0xa8) entered a=0xac0c b=0x1a30 c=0x<addr> position 0 of 1256560 bytes
+2026-12-31 16:35:26.037 SystemCheck[214:2484] gpucheck: coreimage.software HUNG still running after 8 s (kill the app: the next launch marks it and goes on)
+gpucheck: coreimage.software HUNG still running after 8 s (kill the app: the next launch marks it and goes on)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 72.0 C, 129 switches (90 up, 39 down, 1 capped, 1349 us at most); ms per MHz: 260:42885 338:0 385:0 455:17 572:17 683:0 764:0 839:0 949:602 1053:600
+mali: dvfs: 80.0 C: 260 MHz at most now
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 73.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:59870 338:0 385:0 455:112 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> button home
+usb> button home
+2026-12-31 16:37:59.108 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+2026-12-31 16:37:59.111 SpringBoard[8:218] native-metal: newTextureLayoutWithDescriptor:isHeapOrBufferBacked: is not implemented (Apple's layout object is not known)
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 76.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:59128 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+2026-12-31 16:37:59.409 chronod[38:368] native-metal: render pass c0=542/465x465 s1 id29 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id30 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id31 load2 store0 clearDepth0.000 stencil=260 id31 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:37:59.411 chronod[38:368] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:37:59.474 chronod[38:368] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+2026-12-31 16:37:59.575 chronod[38:1692] native-metal: perf bracket t=477015 ms commits=9 passes=15 thermal=75.0 C
+2026-12-31 16:37:59.581 chronod[38:368] native-metal: render pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:37:59.594 chronod[38:368] native-metal: render pipeline object id=10 made label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:37:59.596 chronod[38:368] native-metal: render pipeline object id=10 first used in encoder label=plane_color v=plane__vertex f=plane_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend0 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:37:59.598 chronod[38:368] native-metal: draw census pipeline id=10 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id33 pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 bindings - buffer stage1 idx0 id32 len65536 off8008 buffer stage2 idx0 id32 len65536 off8008 caller RenderBox+c0c4
+2026-12-31 16:37:59.617 chronod[38:368] native-metal: render pipeline object id=11 made label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+b110
+2026-12-31 16:37:59.618 chronod[38:368] native-metal: render pipeline object id=11 first used in encoder label=mask_color v=mask__vertex f=mask_color_fragment samples=1 color0=80 depth=260 stencil=260 writeMask15 blend1 raster1 topo0 options0 reflectionnot-requested caller RenderBox+bf00
+2026-12-31 16:37:59.619 chronod[38:368] native-metal: draw census pipeline id=11 indexed prim4 count4 type0 indexBuffer id8 off0 inst14 baseVertex0 base0 target id33 pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id32 len65536 off8008 buffer stage2 idx0 id32 len65536 off8008 buffer stage1 idx1 id32 len65536 off4620 buffer stage2 idx2 id32 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:37:59.621 chronod[38:368] native-metal: draw census pipeline id=11 indexed prim4 count4 type0 indexBuffer id8 off0 inst1 baseVertex0 base0 target id33 pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 bindings - buffer stage1 idx0 id32 len65536 off8008 buffer stage2 idx0 id32 len65536 off8008 buffer stage1 idx1 id32 len65536 off4620 buffer stage2 idx2 id32 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:37:59.623 chronod[38:368] native-metal: draw census pipeline id=11 indexed prim4 count4 type0 indexBuffer id8 off0 inst9 baseVertex0 base0 target id33 pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 scissor=0,29 320x29 scissor=0,58 222x29 bindings - buffer stage1 idx0 id32 len65536 off8008 buffer stage2 idx0 id32 len65536 off8008 buffer stage1 idx1 id32 len65536 off4620 buffer stage2 idx2 id32 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:37:59.624 chronod[38:368] native-metal: draw census pipeline id=11 indexed prim4 count4 type0 indexBuffer id8 off0 inst2 baseVertex0 base0 target id33 pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0  state - scissor=0,87 222x29 depthStencil=compare6-write1 scissor=222,58 222x29 scissor=0,58 222x29 scissor=0,29 320x29 scissor=0,0 320x29 depthStencil=compare6-write0 scissor=0,29 320x29 scissor=0,58 222x29 bindings - buffer stage1 idx0 id32 len65536 off8008 buffer stage2 idx0 id32 len65536 off8008 buffer stage1 idx1 id32 len65536 off4620 buffer stage2 idx2 id32 len65536 off0 caller RenderBox+c0c4
+2026-12-31 16:37:59.626 chronod[38:368] native-metal: draw total pipeline id=11 draws15 target id33 pass c0=80/512x512 s1 id33 usage5 storage2 level0 slice0 load1 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/512x512 s1 id34 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id35 load2 store0 clearDepth0.000 stencil=260 id35 load2 store0 clearStencil0 
+2026-12-31 16:37:59.632 chronod[38:368] native-metal: render pass c0=542/465x465 s1 id36 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id30 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id31 load2 store0 clearDepth0.000 stencil=260 id31 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:37:59.634 chronod[38:368] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:37:59.661 chronod[38:368] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+usb> touch 500 800 500 300 300
+usb> touch 500 800 500 300 300
+2026-12-31 16:38:01.576 chronod[38:1692] native-metal: perf bracket t=479016 ms commits=10 passes=17 thermal=67.0 C
+usb> touch 500 500 500 150 300
+usb> touch 500 500 500 150 300
+usb> button home
+usb> button home
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 31%, 73.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:9906 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> touch 375 935
+usb> touch 375 935
+usb> shot 4
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 1%, 70.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:50828 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> touch 925 65
+usb> touch 925 65
+2026-12-31 16:39:11.592 chronod[38:3152] native-metal: render pass c0=542/465x465 s1 id37 usage5 storage0 level0 slice0 load2 store1 clear0.000,0.000,0.000,1.000 resolve=- c1=65/465x465 s1 id38 usage4 storage3 level0 slice0 load2 store0 clear0.000,0.000,0.000,0.000 resolve=- depth=260 id39 load2 store0 clearDepth0.000 stencil=260 id39 load2 store0 clearStencil0 caller RenderBox+c5d4
+2026-12-31 16:39:11.593 chronod[38:3152] native-metal: command buffer refused: renderCommandEncoder: render encoder: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: None, symbol: Some("MTLPixelFormatRGB8_444_2P") })
+2026-12-31 16:39:11.613 chronod[38:3152] native-metal: render pipeline refused: render pipeline: Unsupported(Unsupported { feature: Format, needs: NotImplemented, location: Some(RenderPipeline at Color(0)), symbol: None }) (v=NBFunction f=NBFunction samples=1 color0=542 depth=260 stencil=260)
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 71.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:11618 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+2026-12-31 16:39:12.082 chronod[38:1692] native-metal: perf bracket t=549522 ms commits=11 passes=18 thermal=66.0 C
+usb> shot 4
+usb> touch 300 945
+usb> touch 300 945
+usb> touch 925 65
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 71.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:48382 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> shot 4
+usb> button home
+mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 78.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:23818 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> touch 500 900 500 400 250
+mali: dvfs: 69.0 C: 338 MHz at most now
+mali: dvfs: 338 MHz (at most 338), 581250 uV, load 24%, 71.0 C, 132 switches (92 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:8701 338:1232 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> shot 4
+mali: dvfs: 67.0 C: 385 MHz at most now
+mali: dvfs: 338 MHz (at most 385), 581250 uV, load 8%, 72.0 C, 132 switches (92 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9940 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 68.0 C: 455 MHz at most now
+mali: dvfs: 66.0 C: 572 MHz at most now
+mali: dvfs: 338 MHz (at most 572), 581250 uV, load 8%, 72.0 C, 132 switches (92 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9946 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 68.0 C: 683 MHz at most now
+usb> touch 375 935
+usb> shot 4
+usb> touch 500 960 500 450 700
+mali: dvfs: 260 MHz (at most 683), 581250 uV, load 2%, 74.0 C, 137 switches (95 up, 42 down, 2 capped, 1349 us at most); ms per MHz: 260:28889 338:3322 385:0 455:600 572:236 683:1294 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 683), 581250 uV, load 27%, 70.0 C, 140 switches (97 up, 43 down, 2 capped, 1349 us at most); ms per MHz: 260:44 338:6977 385:0 455:0 572:16 683:2843 764:0 839:0 949:0 1053:0
+mali: dvfs: 69.0 C: 764 MHz at most now
+usb> shot 4
+mali: dvfs: 68.0 C: 839 MHz at most now
+mali: dvfs: 338 MHz (at most 839), 581250 uV, load 8%, 67.0 C, 140 switches (97 up, 43 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9942 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 68.0 C: 949 MHz at most now
+mali: dvfs: 69.0 C: 1053 MHz at most now
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 8%, 73.0 C, 140 switches (97 up, 43 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9936 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+usb> button home
+usb> button home
+mali: dvfs: 683 MHz (at most 1053), 700000 uV, load 11%, 74.0 C, 152 switches (105 up, 47 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:6890 385:151 455:0 572:386 683:2021 764:0 839:0 949:476 1053:0
+usb> shot 4
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 8%, 70.0 C, 170 switches (114 up, 56 down, 2 capped, 1349 us at most); ms per MHz: 260:2330 338:2415 385:5167 455:0 572:0 683:50 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 8%, 72.0 C, 170 switches (114 up, 56 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9941 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 75.0 C: 949 MHz at most now
+mali: dvfs: 75.0 C: 839 MHz at most now
+usb> return
+[  486.599932]: mali: dvfs: 260 MHz (at most 260), 581250 uV, load 31%, 73.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:9906 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  537.457100]: mali: dvfs: 260 MHz (at most 260), 581250 uV, load 1%, 70.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:50828 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  549.076054]: mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 71.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:11618 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  597.458739]: mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 71.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:48382 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  621.277104]: mali: dvfs: 260 MHz (at most 260), 581250 uV, load 0%, 78.0 C, 131 switches (91 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:23818 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  629.584179]: mali: dvfs: 69.0 C: 338 MHz at most now
+[  631.280359]: mali: dvfs: 338 MHz (at most 338), 581250 uV, load 24%, 71.0 C, 132 switches (92 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:8701 338:1232 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  637.656905]: mali: dvfs: 67.0 C: 385 MHz at most now
+[  641.316677]: mali: dvfs: 338 MHz (at most 385), 581250 uV, load 8%, 72.0 C, 132 switches (92 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9940 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  641.693283]: mali: dvfs: 68.0 C: 455 MHz at most now
+[  647.755223]: mali: dvfs: 66.0 C: 572 MHz at most now
+[  651.352966]: mali: dvfs: 338 MHz (at most 572), 581250 uV, load 8%, 72.0 C, 132 switches (92 up, 40 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9946 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  653.803410]: mali: dvfs: 68.0 C: 683 MHz at most now
+[  685.749072]: mali: dvfs: 260 MHz (at most 683), 581250 uV, load 2%, 74.0 C, 137 switches (95 up, 42 down, 2 capped, 1349 us at most); ms per MHz: 260:28889 338:3322 385:0 455:600 572:236 683:1294 764:0 839:0 949:0 1053:0
+[  695.754892]: mali: dvfs: 338 MHz (at most 683), 581250 uV, load 27%, 70.0 C, 140 switches (97 up, 43 down, 2 capped, 1349 us at most); ms per MHz: 260:44 338:6977 385:0 455:0 572:16 683:2843 764:0 839:0 949:0 1053:0
+[  695.802322]: mali: dvfs: 69.0 C: 764 MHz at most now
+[  699.838765]: mali: dvfs: 68.0 C: 839 MHz at most now
+[  705.789830]: mali: dvfs: 338 MHz (at most 839), 581250 uV, load 8%, 67.0 C, 140 switches (97 up, 43 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9942 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  705.898774]: mali: dvfs: 68.0 C: 949 MHz at most now
+[  713.977083]: mali: dvfs: 69.0 C: 1053 MHz at most now
+[  715.826943]: mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 8%, 73.0 C, 140 switches (97 up, 43 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9936 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  725.860763]: mali: dvfs: 683 MHz (at most 1053), 700000 uV, load 11%, 74.0 C, 152 switches (105 up, 47 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:6890 385:151 455:0 572:386 683:2021 764:0 839:0 949:476 1053:0
+[  735.898392]: mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 8%, 70.0 C, 170 switches (114 up, 56 down, 2 capped, 1349 us at most); ms per MHz: 260:2330 338:2415 385:5167 455:0 572:0 683:50 764:0 839:0 949:0 1053:0
+[  745.936022]: mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 8%, 72.0 C, 170 switches (114 up, 56 down, 2 capped, 1349 us at most); ms per MHz: 260:0 338:9941 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+[  746.371160]: mali: dvfs: 75.0 C: 949 MHz at most now
+[  752.420479]: mali: dvfs: 75.0 C: 839 MHz at most now
