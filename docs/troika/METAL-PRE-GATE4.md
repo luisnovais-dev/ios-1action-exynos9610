@@ -1390,3 +1390,25 @@ incluindo a checagem nova do censo de draw nas duas cópias, e
 `python3 core/tools/docs-check.py` passou antes do commit. Visto no aparelho: nada novo. Só
 compila: o censo de draw. Não sabido: por que o draw do SceneKit volta branco; a sessão com
 esta imagem é quem separa os casos acima.
+
+### Fatia 3: pressão de memória do `metal.mem.room` e o respring
+
+O teste passou na `glmetal11` com footprint de 2.567 MB e a onda de jetsam veio depois,
+derrubando System Check e SpringBoard antes do `done`. Os 32 buffers de 48 MB do próprio
+teste são 1.536 MB desse total; o restante nunca foi separado do trabalho acumulado da aba,
+e sem essa separação não há como dizer se o respring é do teste, do acumulado ou da soma.
+A fatia não esconde footprint nem encolhe alocação nenhuma: nas duas cópias do frontend,
+alocação de buffer de 16 MB ou mais sai censurada com tamanho, total vivo, pico, footprint
+do processo e chamador, a liberação sai censurada com o total vivo depois dela, textura
+grande sai censurada pelo descriptor, sem tamanho em bytes inventado, e uma fonte de pressão
+de memória do sistema devolve as páginas já livres do alocador e loga nível, footprint,
+quanto aliviou e os totais vivo e de pico. A separação do teste do acumulado é da fila da
+sessão, na fatia seguinte: aba GPU cedo, prova pesada por último e abertura fresca para a
+aba Metal, de modo que o `metal.mem.room` rode sem o trabalho das frentes anteriores somado
+no mesmo processo, e o censo desta fatia mostre o que estava vivo quando a pressão chegou.
+
+Verificação da fatia: `python3 core/tools/metal/frontend-conformance-check.py` passou,
+incluindo a checagem nova do censo de alocações grandes e do alívio de pressão nas duas
+cópias, e `python3 core/tools/docs-check.py` passou antes do commit. Visto no aparelho:
+nada novo. Só compila: o censo e o alívio. Não sabido: se a aba fecha `done` sem derrubar o
+SpringBoard com a fila nova; isso é prova da próxima sessão.

@@ -26,6 +26,7 @@
 #include <dlfcn.h>
 #include <execinfo.h>
 #include <mach/mach.h>
+#include <malloc/malloc.h>
 #include <thread>
 #include <fcntl.h>
 #include <sys/sysctl.h>
@@ -311,6 +312,54 @@ static void nbPerfHeartbeatStart() {
   }
  }).detach();
 }
+// Large allocations, censused with the live and peak totals this frontend is holding, and a
+// memory-pressure source that hands the allocator's free pages back and logs the footprint it
+// saw. The glmetal11 respring followed metal.mem.room passing at a 2567 MB footprint: the
+// test's own 32 buffers of 48 MB are 1536 MB of that, and the rest was never separated from
+// the tab's accumulated work. Nothing here hides or shrinks an allocation: the census names
+// what is live when pressure arrives, and the relief only returns pages already free.
+static std::atomic<uint64_t> gLargeLiveBytes,gLargePeakBytes;
+static uint64_t nbFootprintBytes() {
+ task_vm_info_data_t info;mach_msg_type_number_t count=TASK_VM_INFO_COUNT;
+ if(task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&info,&count)!=KERN_SUCCESS)return 0;
+ return info.phys_footprint;
+}
+static void nbNoteLargeAlloc(const char *kind,uint64_t bytes,NSString *caller) {
+ if(bytes<(16ull<<20))return;
+ const uint64_t live=gLargeLiveBytes.fetch_add(bytes)+bytes;
+ uint64_t peak=gLargePeakBytes.load();
+ while(live>peak && !gLargePeakBytes.compare_exchange_weak(peak,live)){}
+ NSLog(@"native-metal: large alloc %s %llu MB live %llu MB peak %llu MB footprint %llu MB caller %@",
+     kind,(unsigned long long)(bytes>>20),(unsigned long long)(live>>20),
+     (unsigned long long)(gLargePeakBytes.load()>>20),
+     (unsigned long long)(nbFootprintBytes()>>20),caller);
+}
+static void nbNoteLargeFree(uint64_t bytes) {
+ if(bytes<(16ull<<20))return;
+ uint64_t live=gLargeLiveBytes.load();
+ while(live && !gLargeLiveBytes.compare_exchange_weak(live,live>bytes?live-bytes:0)){}
+ NSLog(@"native-metal: large free %llu MB live %llu MB footprint %llu MB",
+     (unsigned long long)(bytes>>20),(unsigned long long)(gLargeLiveBytes.load()>>20),
+     (unsigned long long)(nbFootprintBytes()>>20));
+}
+static void nbMemoryPressureStart() {
+ static std::atomic<bool> started;
+ if(started.exchange(true))return;
+ dispatch_source_t source=dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE,0,
+     DISPATCH_MEMORYPRESSURE_WARN|DISPATCH_MEMORYPRESSURE_CRITICAL,
+     dispatch_get_global_queue(QOS_CLASS_UTILITY,0));
+ if(!source)return;
+ dispatch_source_set_event_handler(source,^{
+  const unsigned long level=dispatch_source_get_data(source);
+  const uint64_t before=nbFootprintBytes();
+  const size_t relieved=malloc_zone_pressure_relief(nullptr,0);
+  NSLog(@"native-metal: memory pressure level %lu footprint %llu MB relieved %llu MB large live %llu MB peak %llu MB",
+      level,(unsigned long long)(before>>20),(unsigned long long)(relieved>>20),
+      (unsigned long long)(gLargeLiveBytes.load()>>20),
+      (unsigned long long)(gLargePeakBytes.load()>>20));
+ });
+ dispatch_resume(source);
+}
 // The pixel formats textures were asked for (first eight distinct), with how many were refused: native_bridge_metal_formats.
 static uint32_t gFormats[8];static unsigned gFormatCount;static std::atomic<uint64_t> gTextureRefusals;
 // Textures over IOSurfaces: made, refused, and how many of the requests named a planar surface.
@@ -436,6 +485,7 @@ static void releaseBlock(void *context,void *pointer,uint64_t length) {
 static void releaseSurface(void *context,void *,uint64_t) {gSurfaceImportsReleased++;CFRelease((IOSurfaceRef)context);}
 @implementation NBBuffer
 - (void)dealloc {
+ nbNoteLargeFree(nmb_buffer_length(_handle));
  nmb_buffer_release(_handle);
 }
 - (NSUInteger)length {return nmb_buffer_length(_handle);}
@@ -1972,7 +2022,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  if(self.committed){NBLOG(@"native-metal: commit twice");return;}
  self.committed=YES;
  self.committedUs=nowUs();
- commitCpu=threadCpuUs();commitTid=threadIdLow();sampleWindowClose();nbPerfHeartbeatStart();
+ commitCpu=threadCpuUs();commitTid=threadIdLow();sampleWindowClose();nbPerfHeartbeatStart();nbMemoryPressureStart();
  {
   std::lock_guard<std::mutex> lock(gCommitLock);
   // Assign once under the same lock as publication. A concurrent commit cannot reuse this index.
@@ -2608,13 +2658,15 @@ static NSString *stitchNodeList(NSArray *nodes) {
 - (id<MTLBuffer>)newBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options {
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,nullptr);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
- NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;return (id<MTLBuffer>)buffer;
+ NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
+ nbNoteLargeAlloc("buffer",length,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options {
  if(!bytes)return nil;
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,bytes);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
- NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;return (id<MTLBuffer>)buffer;
+ NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
+ nbNoteLargeAlloc("buffer",length,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytesNoCopy:(void *)pointer length:(NSUInteger)length options:(MTLResourceOptions)options deallocator:(void (^)(void *,NSUInteger))deallocator {
  void *context=deallocator?(__bridge_retained void *)[deallocator copy]:nullptr;
@@ -2625,13 +2677,21 @@ static NSString *stitchNodeList(NSArray *nodes) {
  }
  gNoCopyAll++;if(context)gNoCopyMade++;
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;buffer.wrapped=pointer;
+ nbNoteLargeAlloc("buffer-nocopy",length,nbFirstForeignCaller());
  return (id<MTLBuffer>)buffer;
 }
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d {
  NmbTextureDescriptor descriptor;if(!textureDescriptor(d,&descriptor))return nil;
  NmbTexture *handle=nmb_texture_new(gDevice,&descriptor);noteFormat((uint32_t)descriptor.format,handle!=nullptr);
  if(!handle){NBLOG(@"native-metal: texture refused: %@",lastError());return nil;}
- NBTexture *texture=[NBTexture new];texture.handle=handle;nmb_texture_describe(handle,&descriptor);texture.descriptor=descriptor;return (id<MTLTexture>)texture;
+ NBTexture *texture=[NBTexture new];texture.handle=handle;nmb_texture_describe(handle,&descriptor);texture.descriptor=descriptor;
+ if(descriptor.width*descriptor.height*descriptor.samples>=(4ull<<20))
+  NSLog(@"native-metal: large texture fmt%llu %llux%llu s%llu usage%llu footprint %llu MB caller %@",
+      (unsigned long long)descriptor.format,(unsigned long long)descriptor.width,
+      (unsigned long long)descriptor.height,(unsigned long long)descriptor.samples,
+      (unsigned long long)descriptor.usage,(unsigned long long)(nbFootprintBytes()>>20),
+      nbFirstForeignCaller());
+ return (id<MTLTexture>)texture;
 }
 // The surface's pages are the texels: its mapping in this process is imported without a copy (pinned by the kernel, mapped into the GPU's
 // 4 KiB context by Turnip), so every process that imports the surface renders and samples the same memory.

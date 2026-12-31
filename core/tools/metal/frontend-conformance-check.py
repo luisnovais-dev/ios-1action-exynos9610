@@ -71,6 +71,11 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- large allocations (>=16 MB) are censused with live/peak totals and the
+  process footprint, frees likewise, and a memory-pressure source returns
+  the allocator's free pages and logs level, footprint and relief, so the
+  metal.mem.room pressure separates from the tab's accumulated work
+  without hiding the real footprint;
 - the first draw of each pipeline into each pass shape is censused with
   primitive/count, target identity, encoder state (viewport, scissor,
   cull/winding/fill, depth-stencil, blend) and last bindings, and the
@@ -267,6 +272,12 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: draw census present")
+        for needle in ["large alloc %s", "large free", "memory pressure level",
+                       "malloc_zone_pressure_relief", "nbMemoryPressureStart",
+                       "phys_footprint", "large texture fmt"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: large-allocation census and pressure relief present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:
