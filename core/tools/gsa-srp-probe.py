@@ -134,6 +134,12 @@ def srp_complete_stage(label, gs_url, hdrs, cpd, email, init_R, a, A_bytes, pass
                            "Request": {"M1": M1, "c": init_R.get("c"), "o": "complete",
                                        "u": email, "cpd": cpd2}}, fmt=plistlib.FMT_XML)
     st, raw, rh = http(gs_url, h, body, "POST")
+    if st == 503:
+        # Apple answered the HTML "Service Temporarily Unavailable" (seen live twice in a row after
+        # several logins in minutes): wait and retry the same complete once before giving up
+        print("  complete -> HTTP 503; retrying in 8 s")
+        time.sleep(8)
+        st, raw, rh = http(gs_url, h, body, "POST")
     cookies = [piece.split("=")[0].strip() for piece in rh.get("Set-Cookie", "").split(",") if "=" in piece]
     print("  SRP complete POST -> HTTP %d (%d bytes) set-cookie=%s" % (st, len(raw), cookies))
     try:
