@@ -13,7 +13,7 @@ diff --git a/osfmk/arm64/psci_smp.c b/osfmk/arm64/psci_smp.c
  	__builtin_arm_dsb(DSB_SY);
  
  	(void) psci_call(PSCI_CPU_OFF, 0, 0, 0);
-@@ -825,8 +830,139 @@
+@@ -825,8 +830,142 @@
  		loader_return();        /* stops the rest (psci_smp_stop_others()); back only if no loader listens */
  		for (;;) {
  			__builtin_arm_wfi();
@@ -39,6 +39,7 @@ diff --git a/osfmk/arm64/psci_smp.c b/osfmk/arm64/psci_smp.c
 +extern int hakios_keys_power_down(void);        /* 1 held, 0 not, -1 no key to read */
 +extern void hakios_keys_woke(void);
 +extern bool hakios_sleep_alive(bool feed);
++extern void hakios_wdt_progress_pause(int paused);      /* loader_return.c: no-op without wdt_sleep_pause=1 */
 +extern void gic_v3_irq_sleep_enter(void);
 +extern void gic_v3_irq_sleep_tick(void);
 +extern void gic_v3_irq_sleep_exit(void);
@@ -66,6 +67,7 @@ diff --git a/osfmk/arm64/psci_smp.c b/osfmk/arm64/psci_smp.c
 +	const char *reason = NULL;
 +	char line[200];
 +
++	hakios_wdt_progress_pause(1);   /* the hardware watchdog across sleep, if wdt_sleep_pause=1 asked */
 +	/* the others have marked their token (psci_smp_cpu_off()); the firmware says when they have gone, if it can tell */
 +	for (int cpu = 0; cpu <= ml_get_max_cpu_number(); cpu++) {
 +		cpu_data_t *other = cpu_datap(cpu);
@@ -144,6 +146,7 @@ diff --git a/osfmk/arm64/psci_smp.c b/osfmk/arm64/psci_smp.c
 +		}
 +		released = released || key == 0;        /* the press that locked the screen is not a press to wake */
  	}
++	hakios_wdt_progress_pause(0);   /* re-armed in full before the system comes back */
 +	gic_v3_irq_sleep_exit();
 +	hakios_slept_us += (now - began) * 1000000 / frequency;
 +	snprintf(line, sizeof(line), "hakios: sleep: awake after %llu s: %s", (now - began) / frequency, reason);
