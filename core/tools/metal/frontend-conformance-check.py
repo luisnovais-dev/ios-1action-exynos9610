@@ -71,6 +71,12 @@ load-bearing, in both copies of the frontend:
   named once, tying the sRGB/MSAA wrong pass to a mismatch or clearing it;
   sampleTimestamps answers the host clock by name and counter sampling is
   refused by name, the surface metal.gputime can ask;
+- the render-pass census carries attachment and resolve identity
+  (gpuResourceID, usage, storage, level, slice), the pipeline/pass
+  mismatch compares depth/stencil formats too without the depth-only
+  false positive, and the pipeline census caps (512 creations, 1024
+  objects) name their suppression, tying the sRGB/MSAA magenta to the
+  resolved texture actually sampled;
 - large allocations (>=16 MB) are censused with live/peak totals and the
   process footprint, frees likewise, and a memory-pressure source returns
   the allocator's free pages and logs level, footprint and relief, so the
@@ -278,6 +284,11 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: {needle} missing")
         print(f"ok {rel}: large-allocation census and pressure relief present")
+        for needle in ["passDepthFormat", "depthFormat", "census cap reached",
+                       "usage%lu storage%lu level%lu slice%lu"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        print(f"ok {rel}: pass identity, depth/stencil mismatch and census caps present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:

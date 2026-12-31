@@ -1467,3 +1467,31 @@ frente para aquela frente, registra e não força reboot nem novo boot.
 Verificação da fatia: `python3 core/tools/docs-check.py` passou antes do commit; é fatia de
 documento e fila, sem código. Visto no aparelho: nada novo. Só compila: nada. Não sabido:
 tudo o que a fila prova, até a sessão rodar.
+
+### Fatia 5: defeito sRGB/MSAA, identidade ligando resolve e amostragem
+
+A evidência acumulada estreitou o defeito sem fechá-lo: na `glmetal11` o magenta uniforme
+aparece em todo destino `BGRA8Unorm_sRGB` 4x resolvido para uma amostra, desenhado ou só
+carregado, inclusive no resolve da própria cena quando a cena é sRGB, enquanto destino sRGB
+de uma amostra, resolve `BGRA8Unorm` 4x e resolve `RG11B10Float` 4x funcionam, e o pipeline
+do passe sRGB casava com o passe em formato de cor e amostras. A tradução do passe, do
+resolve, da textura, da view, do swizzle e do usage é fiel no frontend e na bridge, e nenhum
+campo descartado fora do padrão foi nomeado na janela do teste, portanto corrigir pixel agora
+seria chute entre backend, sincronização descartada e identidade não observada. A fatia é a
+instrumentação decisiva, nas duas cópias: o censo de passe carrega, para anexo de cor e alvo
+de resolve, identidade pelo `gpuResourceID`, usage, storage mode, level e slice, e para
+profundidade e stencil a identidade também, de modo que a textura amostrada no passe sRGB,
+que o censo de draw da Fatia 2 nomeia pelos bindings, seja comparável pelo id ao alvo do
+resolve da cena. A verificação de mismatch passa a comparar também os formatos de
+profundidade e stencil do pipeline com os do passe e deixa de disparar o falso positivo do
+pipeline depth-only de sombra entrando em passe só de profundidade, que era o único mismatch
+da sessão. Os tetos do censo de pipelines sobem de 128 criações e 256 objetos para 512 e
+1.024, com a supressão nomeada uma vez quando o teto é atingido, porque na `glmetal11` os
+tetos esgotaram antes do `metal.msaa.memory` e apagaram o pipeline do passe que erra.
+
+Verificação da fatia: `python3 core/tools/metal/frontend-conformance-check.py` passou,
+incluindo a checagem nova de identidade de passe, mismatch de profundidade e stencil e tetos
+do censo nas duas cópias, e `python3 core/tools/docs-check.py` passou antes do commit. Visto
+no aparelho: nada novo. Só compila: a instrumentação. Não sabido: a causa do magenta; a
+sessão separa id amostrado igual ao resolvido, view com formato ou swizzle diferente, usage
+sem leitura por shader e passes em command buffers separados.

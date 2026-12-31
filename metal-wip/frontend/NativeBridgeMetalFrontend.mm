@@ -1096,7 +1096,9 @@ static std::atomic<uint64_t> gPipelineIDs;
 static uint64_t nbNextPipelineID() {return gPipelineIDs.fetch_add(1)+1;}
 static void nbLogPipelineObject(NSString *line) {
  static std::atomic<unsigned> lines;
- if(lines.fetch_add(1)<256)nbCensusLog(line);
+ if(lines.fetch_add(1)<1024)nbCensusLog(line);
+ else if(nbCensusOnce(@"pipeline object census cap"))
+  nbCensusLog(@"native-metal: pipeline object census cap reached, later objects suppressed");
 }
 @interface NBComputePipeline : NBObject <MTLComputePipelineState>
 @property(nonatomic) NmbComputePipeline *handle;
@@ -1154,7 +1156,7 @@ static void nbLogPipelineObject(NSString *line) {
 @property(nonatomic) uint64_t pipelineID;
 @property(nonatomic) BOOL usedInEncoder;
 @property(nonatomic,copy) NSString *descriptorSummary;
-@property(nonatomic) NSUInteger color0Format,sampleCount;
+@property(nonatomic) NSUInteger color0Format,sampleCount,depthFormat,stencilFormat;
 @end
 @implementation NBRenderPipeline
 - (void)dealloc {
@@ -1458,7 +1460,7 @@ static void waitForResource(id resource) {
 
 @interface NBRenderEncoder : NBEncoder <MTLRenderCommandEncoder>
 @property(nonatomic,copy) NSString *passSummary;
-@property(nonatomic) NSUInteger passColor0Format,passSampleCount;
+@property(nonatomic) NSUInteger passColor0Format,passSampleCount,passDepthFormat,passStencilFormat;
 @property(nonatomic) uint64_t currentPipelineID,passTargetID;
 @property(nonatomic,copy) NSString *stateSummary;   // viewport/scissor/raster/depth/blend as last set, for the draw census
 @property(nonatomic) NSUInteger drawCount;
@@ -1530,10 +1532,15 @@ static void logForeignPipelineCallers() {
  // format or sample count does not match the pass it draws into is named here once per
  // combination, beside the pass census, so the session ties the wrong pass to a mismatch or
  // clears that hypothesis too and points at the bridge and backend.
- if(self.passSummary && (pipeline.color0Format!=self.passColor0Format || pipeline.sampleCount!=self.passSampleCount)) {
-  NSString *key=[NSString stringWithFormat:@"pipeline pass mismatch %lu %lu %lu %lu",
+ if(self.passSummary && ((self.passColor0Format && pipeline.color0Format!=self.passColor0Format) ||
+     (self.passColor0Format && pipeline.sampleCount!=self.passSampleCount) ||
+     (self.passDepthFormat && pipeline.depthFormat && pipeline.depthFormat!=self.passDepthFormat) ||
+     (self.passStencilFormat && pipeline.stencilFormat && pipeline.stencilFormat!=self.passStencilFormat))) {
+  NSString *key=[NSString stringWithFormat:@"pipeline pass mismatch %lu %lu %lu %lu %lu %lu %lu %lu",
       (unsigned long)pipeline.color0Format,(unsigned long)pipeline.sampleCount,
-      (unsigned long)self.passColor0Format,(unsigned long)self.passSampleCount];
+      (unsigned long)self.passColor0Format,(unsigned long)self.passSampleCount,
+      (unsigned long)pipeline.depthFormat,(unsigned long)pipeline.stencilFormat,
+      (unsigned long)self.passDepthFormat,(unsigned long)self.passStencilFormat];
   if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
       @"native-metal: pipeline/pass mismatch: pipeline id=%llu %@ into pass %@ caller %@",
       (unsigned long long)pipeline.pipelineID,pipeline.descriptorSummary?:@"label=-",
@@ -1966,25 +1973,35 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
   for(unsigned i=0;i<8;i++) {
    MTLRenderPassColorAttachmentDescriptor *c=d.colorAttachments[i];
    if(!c.texture)continue;
-   [summary appendFormat:@"c%u=%lu/%lux%lu s%lu load%lu store%lu clear%.3f,%.3f,%.3f,%.3f resolve=%@ ",
+   [summary appendFormat:@"c%u=%lu/%lux%lu s%lu id%llu usage%lu storage%lu level%lu slice%lu load%lu store%lu clear%.3f,%.3f,%.3f,%.3f resolve=%@ ",
        i,(unsigned long)c.texture.pixelFormat,(unsigned long)c.texture.width,
        (unsigned long)c.texture.height,(unsigned long)c.texture.sampleCount,
+       (unsigned long long)[(NBObject *)c.texture gpuResourceID],
+       (unsigned long)c.texture.usage,(unsigned long)c.texture.storageMode,
+       (unsigned long)c.level,(unsigned long)c.slice,
        (unsigned long)c.loadAction,(unsigned long)c.storeAction,
        c.clearColor.red,c.clearColor.green,c.clearColor.blue,c.clearColor.alpha,
-       c.resolveTexture?[NSString stringWithFormat:@"%lu/%lux%lu s%lu",
+       c.resolveTexture?[NSString stringWithFormat:@"%lu/%lux%lu s%lu id%llu usage%lu storage%lu level%lu slice%lu",
            (unsigned long)c.resolveTexture.pixelFormat,(unsigned long)c.resolveTexture.width,
-           (unsigned long)c.resolveTexture.height,(unsigned long)c.resolveTexture.sampleCount]:@"-"];
+           (unsigned long)c.resolveTexture.height,(unsigned long)c.resolveTexture.sampleCount,
+           (unsigned long long)[(NBObject *)c.resolveTexture gpuResourceID],
+           (unsigned long)c.resolveTexture.usage,(unsigned long)c.resolveTexture.storageMode,
+           (unsigned long)c.resolveLevel,(unsigned long)c.resolveSlice]:@"-"];
   }
-  if(d.depthAttachment.texture)[summary appendFormat:@"depth=%lu load%lu store%lu ",
+  if(d.depthAttachment.texture)[summary appendFormat:@"depth=%lu id%llu load%lu store%lu ",
       (unsigned long)d.depthAttachment.texture.pixelFormat,
+      (unsigned long long)[(NBObject *)d.depthAttachment.texture gpuResourceID],
       (unsigned long)d.depthAttachment.loadAction,(unsigned long)d.depthAttachment.storeAction];
-  if(d.stencilAttachment.texture)[summary appendFormat:@"stencil=%lu load%lu store%lu ",
+  if(d.stencilAttachment.texture)[summary appendFormat:@"stencil=%lu id%llu load%lu store%lu ",
       (unsigned long)d.stencilAttachment.texture.pixelFormat,
+      (unsigned long long)[(NBObject *)d.stencilAttachment.texture gpuResourceID],
       (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction];
   renderEncoder.passSummary=summary;
   renderEncoder.passColor0Format=d.colorAttachments[0].texture?d.colorAttachments[0].texture.pixelFormat:0;
   renderEncoder.passTargetID=d.colorAttachments[0].texture?
       [(NBObject *)d.colorAttachments[0].texture gpuResourceID]:0;
+  renderEncoder.passDepthFormat=d.depthAttachment.texture?d.depthAttachment.texture.pixelFormat:0;
+  renderEncoder.passStencilFormat=d.stencilAttachment.texture?d.stencilAttachment.texture.pixelFormat:0;
   renderEncoder.passSampleCount=d.colorAttachments[0].texture?d.colorAttachments[0].texture.sampleCount:0;
   if(nbCensusOnce([NSString stringWithFormat:@"render pass %@",summary]))
    nbCensusLog([NSString stringWithFormat:@"native-metal: render pass %@caller %@",summary,nbFirstForeignCaller()]);
@@ -2337,7 +2354,8 @@ static void censusRenderPipeline(MTLRenderPipelineDescriptor *d,bool ok,NSString
      (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
      (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat,(int)ok];
  if(!nbCensusOnce(key))return;
- if(lines.fetch_add(1)>=128)return;
+ if(lines.fetch_add(1)>=512){if(nbCensusOnce(@"render pipeline census cap"))
+  nbCensusLog(@"native-metal: render pipeline census cap reached, later creations suppressed");return;}
  nbCensusLog([NSString stringWithFormat:
      @"native-metal: render pipeline %@ label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu caller %@%@",
      ok?@"made":@"refused",d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
@@ -2349,7 +2367,8 @@ static void censusComputePipeline(NSString *label,id function,bool ok,NSString *
  static std::atomic<unsigned> lines;
  NSString *key=[NSString stringWithFormat:@"compute pipeline %@ %@ %d",label?:@"-",nbFunctionName(function),(int)ok];
  if(!nbCensusOnce(key))return;
- if(lines.fetch_add(1)>=128)return;
+ if(lines.fetch_add(1)>=512){if(nbCensusOnce(@"compute pipeline census cap"))
+  nbCensusLog(@"native-metal: compute pipeline census cap reached, later creations suppressed");return;}
  nbCensusLog([NSString stringWithFormat:@"native-metal: compute pipeline %@ label=%@ f=%@ caller %@%@",
      ok?@"made":@"refused",label?:@"-",nbFunctionName(function),nbFirstForeignCaller(),
      refused?[NSString stringWithFormat:@" reason=%@",refused]:@""]);
@@ -3009,6 +3028,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
  }
  NBRenderPipeline *state=[NBRenderPipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
  state.color0Format=d.colorAttachments[0].pixelFormat;state.sampleCount=d.rasterSampleCount;
+ state.depthFormat=d.depthAttachmentPixelFormat;state.stencilFormat=d.stencilAttachmentPixelFormat;
  state.descriptorSummary=[NSString stringWithFormat:@"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu",
      d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
      (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
