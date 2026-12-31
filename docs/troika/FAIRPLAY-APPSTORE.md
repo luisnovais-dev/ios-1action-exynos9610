@@ -1999,3 +1999,28 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - Cadeia do cap01 (para orientar o roteiro): ClearADI -> NAC -> GrandSlam -> MME ->
   authenticateDS/Albert -> IDS register (unico passo com hardware: BAA do SEP a cada ~90 dias)
   -> APNs. Para nos, o login = etapas1-4; App Store/StoreKit nao aparece no repo.
+
+### fairplay-66 (2026-12-31, off-line): wiki do GrandSlam e mais uma busca por postdata
+
+- **Documento novo (wiki do GrandSlam, observado com mitmproxy + REs publicas)**: fluxo canonico
+  de4 requests — init (cpd completo: at, capp, cou, dc, dec, prtn, ptkn, X-Apple-I-ReAuth,
+  X-Apple-I-Request-UUID, X-Apple-I-Device-Configuration-Mode...), complete (M1/c/o/u), trigger
+  GET /auth/verify/trusteddevice e GET /GsService2/validate com o codigo no header Security-Code.
+  **A resposta do validate devolve os tokens EM HEADERS**: X-Apple-GS-Token (um por servico, ~20),
+  X-Apple-HB-Token, X-Apple-PE-Token, X-Apple-Session-Key, X-Apple-Encrypted-Session-Key,
+  X-Apple-I-EDP-PV, X-Apple-Identity-Token + corpo {ec, em, atxid, idmsdata}. Isso explica como o
+  akd recebe os tokens apos o codigo — e por que o fluxo App Store pode seguir sem relogar.
+  - **Divergencia de grafia a resolver no aparelho**: o wiki mostra o header como
+    X-Apple-I-Identity-Token (com I-), apple-auth e iPhoneMirror usam X-Apple-Identity-Token;
+    a captura de headers da fairplay-64 (req-h) dira qual o akd manda. O probe agora testa as
+    duas grafias.
+  - Lista de tokens da wiki (20) inclui com.apple.gs.tdm.auth, sharedexperiences, gpk,
+    sharedchannels e idms.auth — a nossa sessao trouxe15 (faltam esses; podem vir do validate).
+- **Varredura final do postdata em TUDO que e publico**: imsg (16 caps), gsalogin (mwpcheung),
+  Blackwood-4NT (ionescu007), iPhoneMirror, apple-auth, AltSign, isideload, bytewitch, a propria
+  wiki e o gist do JJTech0130 — **zero ocorrencias**. Nenhum cliente publico chama GsService2/
+  postdata: ou e interno do akd, ou e um passo que so aparece em contextos que ninguem reimplementou.
+  A unica via para o corpo/resposta exatos continua sendo a captura no aparelho (fairplay-64).
+- **Referencias novas para o repo**: gist JJTech0130 (bag + anisette AOSKit/remote sidestore),
+  mwpcheung/gsalogin (Go), ionescu007/Blackwood-4NT (C++ Windows, README com a spec do fluxo),
+  rec0de.net/bytewitch (decodificador dos X-Apple-GS-Token).

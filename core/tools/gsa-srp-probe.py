@@ -226,6 +226,9 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
         ("ADSID-hdr only (no token)", no_token, {"X-Apple-ADSID": adsid}, empty),
         ("token control", h, {}, empty),
         ("token+ADSID+Xcode-hdrs", xcode, {"X-Apple-ADSID": adsid}, empty),
+        # the wiki (GrandSlam page, mitmproxy-observed) spells it X-Apple-I-Identity-Token
+        ("I-Identity-Token spelling", no_token,
+         {"X-Apple-I-Identity-Token": h["X-Apple-Identity-Token"]}, empty),
     ]
     for name, base_h, extra, payload in experiments:
         hh = dict(base_h)
