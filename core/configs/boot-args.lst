@@ -151,6 +151,10 @@ cohtest	k
 cohtest_delay	k
 console_quiet	k
 cpu9610	k
+cpu_stress	u
+cpu_stress_delay_s	u
+cpu_stress_s	u
+cpu_stress_stop_c	u
 cpufreq	k
 cpufreq_gov	k
 cpufreq_gov_big_max	k

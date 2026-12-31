@@ -145,6 +145,10 @@ COHTEST	arg	cohtest	User space	k	hakios.exynos_m3.c	is the big cluster in the sa
 COHTEST_DELAY	arg	cohtest_delay	User space	k	hakios.exynos_m3.c	
 CONSOLE_QUIET	arg	console_quiet	User space	k	1003-avf-console-quiet.patch	
 CPU9610	arg	cpu9610	User space	k	hakios.exynos_acpm.c	
+CPU_STRESS	arg	cpu_stress	User space	u	cpustress.c	moderate, like continuous scrolling: 50 s at 60% duty (600 ms of work, 400 ms of rest, each second), then 10 s of rest
+CPU_STRESS_DELAY_S	arg	cpu_stress_delay_s	User space	u	cpustress.c	quiet time before it starts (60; 0 to 600), so the home screen settles and the log has a baseline
+CPU_STRESS_S	arg	cpu_stress_s	User space	u	cpustress.c	how long the load runs (1200; 10 to 3600)
+CPU_STRESS_STOP_C	arg	cpu_stress_stop_c	User space	u	cpustress.c	
 CPUFREQ_GOV	arg	cpufreq_gov	User space	k	hakios.exynos_cpufreq.c	run it (0, or none: the fixed rates of cpufreq_lit= and cpufreq_big=)
 CPUFREQ_GOV_BIG_MAX	arg	cpufreq_gov_big_max	User space	k	hakios.exynos_cpufreq.c	
 CPUFREQ_GOV_BIG_MIN	arg	cpufreq_gov_big_min	User space	k	hakios.exynos_cpufreq.c	

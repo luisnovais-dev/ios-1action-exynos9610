@@ -3,7 +3,8 @@
 cpu-sustained.py RUN.log: one sustained governor run, read back from its own log.
 
 The run this reads is the one in docs/troika/CPU.md: troika_cpu=4 with a ceiling, fps_log,
-touch_lat=1 and s2mu106=1, the same gestures repeated, off the cable. The log already carries
+touch_lat=1 and s2mu106=1, the load from cpustress in its known pattern (or the same
+gestures repeated), off the cable. The log already carries
 everything in one place -- the governor every 5 s (hottest sensor, thermal ceiling, switches,
 tenths of a second at each level), the meter line after it (temperature, both PLLs, each core's
 measured MHz and busy share), the render thread every second, and the battery every 30 s -- but
@@ -28,6 +29,10 @@ CORE = re.compile(r'cpu(\d+)\((A53|A73)\) (\d+) MHz (\d+)%')
 RENDER = re.compile(r'fps: cpu: the render thread (\d+) us a frame, (\d+) at most, (\d+) frames, '
                     r'on cpus (0x[0-9a-f]+|0)(?: \(fb_rt\))?; gpu (\d+) us a frame')
 BATTERY = re.compile(r's2mu106: (?:now|changed|every 30 s): ([\d.]+)%, (\d+) mV, (-?\d+) mA, ([^;]+);')
+STRESS_START = re.compile(r'cpustress: (moderate|max) profile, (\d+) s of load on (\d+) threads '
+                          r'after (\d+) s quiet, stopping at (\d+) C; hottest sensor (\d+|not read)')
+STRESS_STOP = re.compile(r'cpustress: stopped \(([^)]+)\) after (\d+) s of load, hottest sensor '
+                         r'(\d+|not read)(?: C)?, (\d+) chunks checked, (\d+) wrong results')
 
 
 def median(values):
@@ -39,7 +44,7 @@ def median(values):
 
 
 def read(path):
-    run = dict(ceiling=None, gov=[], meter=[], render=[], battery=[])
+    run = dict(ceiling=None, gov=[], meter=[], render=[], battery=[], stress=None, stress_stop=None)
     with open(path, 'rb') as f:
         for raw in f:
             line = raw.decode('utf-8', 'replace')
@@ -66,6 +71,16 @@ def read(path):
             m = BATTERY.search(line)
             if m:
                 run['battery'].append((float(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4)))
+                continue
+            m = STRESS_START.search(line)
+            if m:
+                run['stress'] = (m.group(1), int(m.group(2)), int(m.group(3)),
+                                 int(m.group(4)), int(m.group(5)), m.group(6))
+                continue
+            m = STRESS_STOP.search(line)
+            if m:
+                run['stress_stop'] = (m.group(1), int(m.group(2)), m.group(3),
+                                      int(m.group(4)), int(m.group(5)))
     return run
 
 
@@ -140,6 +155,28 @@ def report(run):
                            f"from {len(watts)} readings")
     else:
         out.append('battery: no s2mu106 readings in the log, so consumption was not recorded')
+    if run.get('stress'):
+        profile, seconds, threads, delay, stop_c, start_c = run['stress']
+        out.append(f'cpustress: {profile} profile, {seconds} s planned on {threads} threads '
+                   f'after {delay} s quiet, stopping at {stop_c} C, '
+                   f'starting at {start_c} C' if start_c != 'not read' else
+                   f'cpustress: {profile} profile, {seconds} s planned on {threads} threads '
+                   f'after {delay} s quiet, stopping at {stop_c} C, '
+                   f'with no temperature reading at the start')
+        if run.get('stress_stop'):
+            reason, elapsed, hottest, chunks, wrong = run['stress_stop']
+            out.append(f'cpustress: stopped ({reason}) after {elapsed} s, '
+                       f'hottest sensor {hottest} C, {chunks} chunks checked, '
+                       f'{wrong} wrong results' if hottest != 'not read' else
+                       f'cpustress: stopped ({reason}) after {elapsed} s, '
+                       f'with no temperature reading, {chunks} chunks checked, '
+                       f'{wrong} wrong results')
+        else:
+            out.append('cpustress: no stopped line in the log, so the load was still '
+                       'running when the log ended, or it died without saying')
+    else:
+        out.append('cpustress: no cpustress lines in the log, so the load was not the '
+                   'known pattern (gestures, or the program never started)')
     return out
 
 

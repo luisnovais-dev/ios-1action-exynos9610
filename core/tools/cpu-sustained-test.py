@@ -11,6 +11,7 @@ tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
 LOG = """\
+cpustress: moderate profile, 1200 s of load on 8 threads after 60 s quiet, stopping at 83 C; hottest sensor 41 C
 troika_cpu: governor: up to A53 1638 and A73 1898 MHz, the ceiling down from 75 C
 troika_cpu: gov: hottest 70 C, ceiling 2, 3 switches; tenths of a second at A53 0 10 40 0 0 0 0, A73 0 10 40 0 0 0 0 0
 troika_cpu: 70 C, PLL A53 1638 A73 1898 MHz; cpu0(A73) 1898 MHz 90% cpu4(A53) 1638 MHz 50%
@@ -20,6 +21,7 @@ troika_cpu: gov: hottest 81 C, ceiling 1, 5 switches; tenths of a second at A53 
 troika_cpu: 81 C, PLL A53 1053 A73 1456 MHz; cpu0(A73) 1456 MHz 100% cpu4(A53) 1053 MHz 100%
 fps: cpu: the render thread 31000 us a frame, 40000 at most, 10 frames, on cpus 0x7f (fb_rt); gpu 13000 us a frame; zc: 0
 s2mu106: every 30 s: 89.50%, 3900 mV, -1000 mA, not charging; raw VBAT 0x1 CURRENT 0x2 SOC 0x3
+cpustress: stopped (done) after 1200 s of load, hottest sensor 81 C, 123456 chunks checked, 0 wrong results
 """
 
 with tempfile.NamedTemporaryFile('w', suffix='.log', delete=False) as f:
@@ -42,6 +44,8 @@ checks = [
     'GPU 13.0 ms a frame',
     'battery: 2 readings, 90.00% to 89.50%',
     'consumption: 2.95 W on average off the cable',
+    'cpustress: moderate profile, 1200 s planned on 8 threads after 60 s quiet, stopping at 83 C, starting at 41 C',
+    'cpustress: stopped (done) after 1200 s, hottest sensor 81 C, 123456 chunks checked, 0 wrong results',
 ]
 for check in checks:
     if check not in text:
@@ -50,7 +54,8 @@ for check in checks:
 
 # a log with nothing in it says what is missing instead of inventing numbers
 empty = '\n'.join(tool.report(tool.read(os.devnull)))
-for check in ('no governor line', 'no gov lines', 'no frames', 'consumption was not recorded'):
+for check in ('no governor line', 'no gov lines', 'no frames', 'consumption was not recorded',
+              'no cpustress lines'):
     if check not in empty:
         print(f'cpu-sustained-test: an empty log should say {check!r}, got:\n{empty}')
         sys.exit(1)

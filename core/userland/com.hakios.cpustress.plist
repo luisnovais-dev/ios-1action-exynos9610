@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.hakios.cpustress</string>
+	<!-- sustained CPU load in a known pattern (src/cpustress.c), for the run in
+	     docs/troika/CPU.md without repeated gestures: off unless the boot-arguments
+	     say cpu_stress=1 (moderate) or cpu_stress=2 (max), with cpu_stress_s=,
+	     cpu_stress_delay_s= and cpu_stress_stop_c= beside it -->
+	<key>ProgramArguments</key>
+	<array>
+		<string>/redwood/bin/cpustress</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>/dev/console</string>
+	<key>StandardErrorPath</key>
+	<string>/dev/console</string>
+</dict>
+</plist>
