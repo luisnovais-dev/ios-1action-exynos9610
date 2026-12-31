@@ -701,15 +701,39 @@ hip_push(struct hip_control *h, vm_offset_t mbox, unsigned q, uint32_t ref)
 }
 
 
+#define HIP_SCAN_CHANNELS_MOST  40
+
+/*
+ * The channels the firmware may tune to: the Brazilian rules of WIFI-MELHORIAS.md (branch investigacao/wifi;
+ * Ato Anatel 14.448/2017 and wireless-regdb): 2.4 GHz 1-11, 5 GHz 36-48, 52-64 (DFS), 100-140 (DFS) and 149-165.
+ * Non-DFS channels are marked active when fw/scsc_country.bin sets the country; DFS channels are always passive.
+ */
+#define HIP_CHANNEL_DFS         (HAKIOS_STA_CHANNEL_PASSIVE | HAKIOS_STA_CHANNEL_RADAR)
+static const struct {
+	uint16_t frequency;
+	uint8_t flags;
+} hip_channels[] = {
+	{ 2412, 0 }, { 2417, 0 }, { 2422, 0 }, { 2427, 0 }, { 2432, 0 }, { 2437, 0 },
+	{ 2442, 0 }, { 2447, 0 }, { 2452, 0 }, { 2457, 0 }, { 2462, 0 },
+	{ 5180, 0 }, { 5200, 0 }, { 5220, 0 }, { 5240, 0 },
+	{ 5260, HIP_CHANNEL_DFS }, { 5280, HIP_CHANNEL_DFS }, { 5300, HIP_CHANNEL_DFS }, { 5320, HIP_CHANNEL_DFS },
+	{ 5500, HIP_CHANNEL_DFS }, { 5520, HIP_CHANNEL_DFS }, { 5540, HIP_CHANNEL_DFS }, { 5560, HIP_CHANNEL_DFS },
+	{ 5580, HIP_CHANNEL_DFS }, { 5600, HIP_CHANNEL_DFS }, { 5620, HIP_CHANNEL_DFS }, { 5640, HIP_CHANNEL_DFS },
+	{ 5660, HIP_CHANNEL_DFS }, { 5680, HIP_CHANNEL_DFS }, { 5700, HIP_CHANNEL_DFS },
+	{ 5745, 0 }, { 5765, 0 }, { 5785, 0 }, { 5805, 0 }, { 5825, 0 }
+};
+#define HIP_CHANNELS (sizeof(hip_channels) / sizeof(hip_channels[0]))
+
 static bool
 hip_scan_send(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t ref, uint32_t version)
 {
 	const struct hip_cfg_common *c = version == 4 ? &h->v4.c : &h->v5.c;
 	uint8_t *b = (uint8_t *)(mem + ref), *f = b + 24;
-	/* 36-byte FAPI + 4-byte prefix; payload: timing IE + 11 passive channels. */
-	uint16_t payload = 19 + 7 + 11 * 3, head = 40 + c->unidat_headroom;
-	uint16_t dat = payload + c->unidat_headroom + c->unidat_tailroom;
-	if (20u + 40 + dat > 1024) { return false; }
+	unsigned n = (unsigned)HIP_CHANNELS;
+	/* 36-byte FAPI + 4-byte prefix; payload: timing IE + all channels, listened to passively. */
+	uint16_t payload = (uint16_t)(19 + 7 + n * 3), head = (uint16_t)(40 + c->unidat_headroom);
+	uint16_t dat = (uint16_t)(payload + c->unidat_headroom + c->unidat_tailroom);
+	if (n == 0 || n > HIP_SCAN_CHANNELS_MOST || 20u + 40 + dat > 1024) { return false; }
 	memset(b, 0, 1024);
 	b[4] = 5; b[5] = 5; b[6] = 1; b[7] = 1;
 	hip_put16(b + 8, dat); hip_put16(b + 10, 40);
@@ -722,11 +746,11 @@ hip_scan_send(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	const uint8_t timing[19] = {0xdd, 17, 0, 0x16, 0x32, 1, 1};
 	const uint8_t channels[7] = {0xdd, 38, 0, 0x16, 0x32, 1, 2};
 	memcpy(d, timing, sizeof(timing)); memcpy(d + 19, channels, sizeof(channels));
-	for (unsigned i = 0; i < 11; i++) {
-		hip_put16(d + 26 + i * 3, 2 * (2412 + i * 5)); d[28 + i * 3] = 1;
+	for (unsigned i = 0; i < n; i++) {
+		hip_put16(d + 26 + i * 3, (uint16_t)(2 * hip_channels[i].frequency)); d[28 + i * 3] = 1;
 	}
-	say("scsc: MLME_ADD_SCAN_REQ passive channels 1-11, headroom %u tailroom %u\n",
-	    c->unidat_headroom, c->unidat_tailroom);
+	say("scsc: MLME_ADD_SCAN_REQ passive %u channels (2.4 and 5 GHz), headroom %u tailroom %u\n",
+	    n, c->unidat_headroom, c->unidat_tailroom);
 	return hip_push(h, mbox, 0, ref);
 }
 
@@ -871,31 +895,45 @@ hip_probe(vm_offset_t mem, vm_offset_t mbox, bool scan)
 /*
  * scsc=6: one thread owns the HIP4 queues for the rest of the run. The station thread
  * (hakios.sta.c) only posts a request and waits. A join is WPA2-PSK with CCMP, or an open
- * network; anything else is refused. Scan stays passive on 2.4 GHz channels 1-11.
+ * network; anything else is refused. Scans cover the 2.4 GHz channels 1-11 and the 5 GHz channels of the
+ * Brazilian regulatory table in a50-scsc-country.py; DFS channels are scanned passively.
  */
 static void log_dump(vm_offset_t mem, uint32_t panic_off);
 static uint32_t hip_panic_off;          /* for the firmware's log at a failed join */
 
-#define HIP_SLOTS               4
+#define HIP_SLOTS               16      /* 16 x 2 KB in the 64 KB TX control area (8 KB used before; 32 KB now) */
 #define HIP_SLOT_BYTES          2048u
-#define HIP_BSS_MOST            32
+#define HIP_BSS_MOST            64
 #define HIP_SCAN_ID             0x0100u
 #define HIP_EAPOL_MOST          4
+
 
 static uint8_t scsc_mac[6] = { 0x02, 0x50, 0x00, 0x00, 0x00, 0x01 };
 static uint32_t hip_version;
 static uint32_t hip_slot_ref[HIP_SLOTS];
 static uint8_t hip_slot_busy[HIP_SLOTS];
 static uint16_t hip_sender_next = 0xc010;
-static uint16_t hip_scan_ch[11];
+static uint16_t hip_scan_ch[HIP_SCAN_CHANNELS_MOST];
+static uint8_t hip_scan_passive[HIP_SCAN_CHANNELS_MOST];  /* (whether each channel is scanned passively) */
+static uint8_t hip_scan_ssid[32];                        /* (a directed scan: the one name asked for) */
+static unsigned hip_scan_ssid_length;
 static unsigned hip_scan_n;
+static bool hip_country_ok;                               /* (fw/scsc_country.bin was accepted: active scans allowed) */
 static struct hakios_sta_bss hip_bss[HIP_BSS_MOST];
 static unsigned hip_bss_n;
+static uint8_t hip_bss_seen[HIP_BSS_MOST];      /* heard during the scan in flight (partial scans merge) */
 static volatile int hip_phase_v = HAKIOS_STA_OFF;
 static volatile int hip_vif_v;
 static volatile int hip_joined_v;
 static volatile int hip_error_v;
 static unsigned hip_debug_inds, hip_other_log, hip_bad_log;
+
+/* A broad scan of only some channels (wifid's quick scans): keep what other channels heard before. */
+static bool
+hip_scan_partial(void)
+{
+	return hip_scan_ssid_length == 0 && hip_scan_n > 0 && hip_scan_n < HIP_CHANNELS;
+}
 
 static LCK_GRP_DECLARE(hip_lock_group, "scsc-hip");
 static LCK_MTX_DECLARE(hip_lock, &hip_lock_group);
@@ -927,10 +965,26 @@ static unsigned hip_eapol_n;
 static bool hip_ind_seen, hip_lost, hip_m4_armed, hip_m4_tx_back, hip_m4_acked;
 static int hip_ind_code, hip_m4_status;
 static uint16_t hip_m4_tag, hip_tag_next = 1;
+static int hip_ht = -1;                  /* (scsc_noht=1: associate without HT, a diagnostic for an AP's data path) */
 static uint8_t hip_tx_frame[HAKIOS_NET_FRAME_MAX];
 static unsigned hip_tx_len;
 static volatile int hip_tx_busy;
 static unsigned hip_tx_said, hip_rx_said, hip_cfm_said;
+static unsigned hip_txq_said;
+static unsigned hip_txq_head, hip_txq_tail;           /* both under hip_lock */
+
+/*
+ * What the data path did, for the USB console's "wifi stat" (scsc_counts): whether frames failed before the queue,
+ * the queue filled, no HIP slot was free, or the firmware returned a bad transmission status. Written from the
+ * network thread and the HIP thread; a word more or less is fine in a report.
+ */
+static struct {
+	unsigned tx_calls, tx_queued, tx_not_joined, tx_bad, tx_no_alive, tx_qfull, tx_copy_fail;
+	unsigned tx_unicast, tx_multicast;
+	unsigned hip_no_slot, hip_no_fill, hip_push_fail;
+	unsigned qmax, tx_qfull_said;
+	unsigned cfm_ok, cfm_retry, cfm_lifetime, cfm_other;
+} hip_tx_stat;
 
 /* What the command now in flight is waiting to hear. Only the HIP thread touches this. */
 static struct {
@@ -1037,6 +1091,7 @@ hip_bss_note(const uint8_t *sig, unsigned siglen, const uint8_t *data, unsigned 
 		memset(slot, 0, sizeof(*slot));
 		memcpy(slot->bssid, data + 16, 6);
 	}
+	hip_bss_seen[(unsigned)(slot - hip_bss)] = 1;
 	if (!known || rssi > slot->rssi) {
 		slot->rssi = rssi;
 		slot->frequency = freq;
@@ -1172,14 +1227,16 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 {
 	const struct hip_cfg_common *c = hip_version == 4 ? &h->v4.c : &h->v5.c;
 	unsigned n = hip_scan_n;
-	unsigned payload = 19 + 7 + n * 3;
+	unsigned ssid_bytes = hip_scan_ssid_length != 0 ? 2 + hip_scan_ssid_length : 0;
+	unsigned payload = ssid_bytes + 19 + 7 + n * 3;
 	uint16_t head = (uint16_t)(40 + c->unidat_headroom);
 	uint16_t dat = (uint16_t)(payload + c->unidat_headroom + c->unidat_tailroom);
 	uint8_t *b = (uint8_t *)(mem + ref), *f = b + 24, *d;
 	uint8_t timing[19] = { 0xdd, 17, 0, 0x16, 0x32, 1, 1 };
 	uint8_t channels[7];
+	unsigned off = 0, passive = 0;
 
-	if (n == 0 || n > 11 || 20u + 40u + dat > HIP_SLOT_BYTES) {
+	if (n == 0 || n > HIP_SCAN_CHANNELS_MOST || 20u + 40u + dat > HIP_SLOT_BYTES) {
 		return false;
 	}
 	memset(b, 0, HIP_SLOT_BYTES);
@@ -1198,7 +1255,15 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	memcpy(f + 16, scsc_mac, 6);
 	hip_put16(f + 22, 4);
 	d = b + 20 + head;
-	memcpy(d, timing, sizeof(timing));
+	/* as slsi_mlme_add_scan()/slsi_set_scan_params(): named SSID IEs, then timing, then channels */
+	if (ssid_bytes != 0) {
+		d[off++] = 0;                    /* WLAN_EID_SSID */
+		d[off++] = (uint8_t)hip_scan_ssid_length;
+		memcpy(d + off, hip_scan_ssid, hip_scan_ssid_length);
+		off += hip_scan_ssid_length;
+	}
+	memcpy(d + off, timing, sizeof(timing));
+	off += sizeof(timing);
 	channels[0] = 0xdd;
 	channels[1] = (uint8_t)(5 + n * 3);
 	channels[2] = 0;
@@ -1206,12 +1271,17 @@ hip_send_scan(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, uint32_t
 	channels[4] = 0x32;
 	channels[5] = 1;
 	channels[6] = 2;
-	memcpy(d + 19, channels, sizeof(channels));
+	memcpy(d + off, channels, sizeof(channels));
+	off += sizeof(channels);
 	for (unsigned i = 0; i < n; i++) {
-		hip_put16(d + 26 + i * 3, (uint16_t)(2 * hip_scan_ch[i]));
-		d[28 + i * 3] = 0;              /* active: country is set, so the chip may transmit */
+		bool quiet = hip_scan_passive[i] || !hip_country_ok;      /* (no country rule: listen only) */
+
+		hip_put16(d + off + i * 3, (uint16_t)(2 * hip_scan_ch[i]));
+		d[off + 2 + i * 3] = quiet ? 1 : 0;    /* FAPI_SCANPOLICY_PASSIVE (slsi_mlme_append_channel_list) */
+		passive += quiet;
 	}
-	say("scsc: MLME_ADD_SCAN_REQ active, %u channel(s), sender %#x, headroom %u\n", n, sender, c->unidat_headroom);
+	say("scsc: MLME_ADD_SCAN_REQ %s, %u channel(s), %u passive, name %u bytes, sender %#x, headroom %u\n",
+	    passive == n ? "passive" : "active", n, passive, hip_scan_ssid_length, sender, c->unidat_headroom);
 	return hip_push(h, mbox, 0, ref);
 }
 
@@ -1316,8 +1386,13 @@ hip_scan_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	sender = hip_sender();
 	{
 		unsigned kept = hip_bss_n;
+		bool merge = hip_scan_partial();
 
-		hip_bss_n = 0;
+		if (merge) {
+			memset(hip_bss_seen, 0, sizeof(hip_bss_seen));
+		} else {
+			hip_bss_n = 0;
+		}
 		hip_phase_v = HAKIOS_STA_SCANNING;
 		hip_wait.want_cfm = 0x2105;
 		hip_wait.sender = sender;
@@ -1336,7 +1411,32 @@ hip_scan_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 		if (hip_phase_v == HAKIOS_STA_SCANNING) {
 			hip_phase_v = HAKIOS_STA_IDLE;
 		}
-		if (err != 0 && hip_bss_n == 0) {
+		if (err == 0 && merge) {
+			/*
+			 * The scan only tuned to hip_scan_ch[]. Drop previous networks on those channels that were not
+			 * heard now, and keep those on channels this scan did not visit (a 1-channel wifid scan was
+			 * otherwise shrinking the list Settings reads to that channel's networks, losing e.g. 5 GHz).
+			 */
+			unsigned out = 0;
+
+			for (unsigned i = 0; i < hip_bss_n; i++) {
+				bool scanned = false;
+
+				for (unsigned j = 0; j < hip_scan_n; j++) {
+					if (hip_bss[i].frequency == hip_scan_ch[j]) {
+						scanned = true;
+						break;
+					}
+				}
+				if (hip_bss_seen[i] || !scanned) {
+					if (out != i) {
+						hip_bss[out] = hip_bss[i];
+					}
+					out++;
+				}
+			}
+			hip_bss_n = out;
+		} else if (err != 0 && !merge && hip_bss_n == 0) {
 			hip_bss_n = kept;
 		}
 		hip_error_v = err;
@@ -1404,25 +1504,30 @@ scsc_power(bool on)
 static int
 scsc_scan(const struct hakios_sta_scan *what)
 {
-	static const uint16_t all[11] = { 2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462 };
-	uint16_t chosen[11];
-	unsigned n = 0;
+	uint16_t chosen[HIP_SCAN_CHANNELS_MOST];
+	uint8_t passive[HIP_SCAN_CHANNELS_MOST];
+	unsigned n = 0, passive_n = 0;
 
 	if (what != NULL && what->frequency_count != 0) {
 		for (unsigned i = 0; i < what->frequency_count && i < 64; i++) {
-			bool known = false, dup = false;
+			unsigned k;
+			bool dup = false;
 
-			for (unsigned k = 0; k < 11; k++) {
-				known = known || all[k] == what->frequencies[i];
+			for (k = 0; k < HIP_CHANNELS; k++) {
+				if (hip_channels[k].frequency == what->frequencies[i]) {
+					break;
+				}
 			}
-			if (!known) {
+			if (k == HIP_CHANNELS) {
 				continue;
 			}
-			for (unsigned k = 0; k < n; k++) {
-				dup = dup || chosen[k] == what->frequencies[i];
+			for (unsigned j = 0; j < n; j++) {
+				dup = dup || chosen[j] == what->frequencies[i];
 			}
-			if (!dup && n < 11) {
-				chosen[n++] = what->frequencies[i];
+			if (!dup && n < HIP_SCAN_CHANNELS_MOST) {
+				chosen[n] = what->frequencies[i];
+				passive[n] = (hip_channels[k].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
+				n++;
 			}
 		}
 		if (n == 0) {
@@ -1430,18 +1535,32 @@ scsc_scan(const struct hakios_sta_scan *what)
 			return EINVAL;
 		}
 	} else {
-		memcpy(chosen, all, sizeof(all));
-		n = 11;
+		for (unsigned k = 0; k < HIP_CHANNELS && n < HIP_SCAN_CHANNELS_MOST; k++) {
+			chosen[n] = hip_channels[k].frequency;
+			passive[n] = (hip_channels[k].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
+			n++;
+		}
+	}
+	if (what != NULL && what->passive) {
+		memset(passive, 1, n);          /* wifid asked for a passive scan: listen on every channel */
+	}
+	for (unsigned i = 0; i < n; i++) {
+		passive_n += passive[i] != 0;
 	}
 	if (hip_joined_v) {
 		say("scsc: sta scan: already joined, last list kept (%u)\n", hip_bss_n);
 		return 0;
 	}
 	memcpy(hip_scan_ch, chosen, n * sizeof(chosen[0]));
+	memcpy(hip_scan_passive, passive, n * sizeof(passive[0]));
 	hip_scan_n = n;
-	say("scsc: sta scan: %u channel(s), passive%s, a name of %u bytes\n", n,
-	    what != NULL && !what->passive ? " (an active scan was asked)" : "",
-	    what != NULL ? what->ssid_length : 0);
+	hip_scan_ssid_length = 0;
+	if (what != NULL && what->ssid_length != 0 && what->ssid_length <= sizeof(hip_scan_ssid)) {
+		hip_scan_ssid_length = what->ssid_length;
+		memcpy(hip_scan_ssid, what->ssid, hip_scan_ssid_length);
+	}
+	say("scsc: sta scan: %u channel(s), %u passive, a name of %u bytes%s\n", n, passive_n, hip_scan_ssid_length,
+	    hip_scan_partial() ? " (partial: networks on other channels kept)" : "");
 	return hip_call(HIP_REQ_SCAN);
 }
 
@@ -1562,6 +1681,8 @@ hip_ie(const uint8_t *ie, unsigned len, uint8_t id)
 
 /* 802.11g non-HT rates in 500 kbps, the default of UnifiSupportedDataRates (mib.h 0x07F9). */
 static const uint8_t hip_g_rates[12] = { 2, 4, 11, 12, 18, 22, 24, 36, 48, 72, 96, 108 };
+/* 5 GHz has no 802.11b DSSS/CCK rates: only the OFDM set (12 = 6 Mbit/s ... 108 = 54 Mbit/s). */
+static const uint8_t hip_a_rates[8] = { 12, 18, 24, 36, 48, 72, 96, 108 };
 
 static unsigned
 hip_bss_rates(const uint8_t *elements, unsigned elen, uint8_t *out, unsigned max)
@@ -2112,15 +2233,18 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	{
 		uint8_t rates[12], info[128];
 		unsigned nr, infon = 0;
-		const uint8_t *ie;
+		const uint8_t *ie, *ht;
 
 		{
 			uint8_t heard[12];
 			unsigned nh, i, j;
+			bool band5 = hip_target.frequency >= 5000;
+			const uint8_t *station_rates = band5 ? hip_a_rates : hip_g_rates;
+			unsigned station_n = band5 ? 8 : 12;
 
 			nh = hip_bss_rates(hip_target.elements, hip_target.elements_length, heard, 12);
-			nr = 12;
-			memcpy(rates, hip_g_rates, 12);
+			nr = station_n;
+			memcpy(rates, station_rates, station_n);
 			for (i = 0; i < nh && nr < 12; i++) {
 				for (j = 0; j < nr; j++) {
 					if (rates[j] == heard[i]) {
@@ -2142,7 +2266,13 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 			}
 		}
 		(void)hip_set_rates(mem, mbox, h, rates, nr);
-		(void)hip_set_bool(mem, mbox, h, 0x07fe, 1, "UnifiHtActivated");
+		if (hip_ht < 0) {
+			uint32_t noht = 0;
+
+			hip_ht = !(PE_parse_boot_argn("scsc_noht", &noht, sizeof(noht)) && noht != 0);
+		}
+		ht = hip_ht ? hip_ie(hip_target.elements, hip_target.elements_length, 45) : NULL;  /* WLAN_EID_HT_CAPABILITY */
+		(void)hip_set_bool(mem, mbox, h, 0x07fe, ht != NULL, "UnifiHtActivated");
 		ie = hip_ie(hip_target.elements, hip_target.elements_length, 1);
 		if (ie != NULL && infon + 2u + ie[1] <= sizeof(info)) {
 			memcpy(info + infon, ie, 2u + ie[1]);
@@ -2153,10 +2283,9 @@ hip_join_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 			memcpy(info + infon, ie, 2u + ie[1]);
 			infon += 2u + ie[1];
 		}
-		ie = hip_ie(hip_target.elements, hip_target.elements_length, 45);
-		if (ie != NULL && infon + 2u + ie[1] <= sizeof(info)) {
-			memcpy(info + infon, ie, 2u + ie[1]);
-			infon += 2u + ie[1];
+		if (ht != NULL && infon + 2u + ht[1] <= sizeof(info)) {
+			memcpy(info + infon, ht, 2u + ht[1]);
+			infon += 2u + ht[1];
 		}
 		if (hip_target.wpa && infon + 22u <= sizeof(info)) {
 			memcpy(info + infon, hip_target.rsn, 22);
@@ -2395,6 +2524,10 @@ hip_tx_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	}
 	slot = hip_slot_get();
 	if (slot < 0) {
+		hip_tx_stat.hip_no_slot++;
+		if (hip_tx_stat.hip_no_slot <= 8 || (hip_tx_stat.hip_no_slot % 4096) == 0) {
+			say("scsc: data TX waits for a HIP slot (queue %u)\n", hip_txq_tail - hip_txq_head);
+		}
 		err = EAGAIN;
 		goto out;
 	}
@@ -2405,19 +2538,32 @@ hip_tx_cmd(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 		hip_tag_next = 1;
 	}
 	if (!hip_fill(mem, h, ref, 0x1000, sender, 34, hip_tx_frame, len, &f)) {
+		hip_tx_stat.hip_no_fill++;
 		hip_slot_busy[slot] = 0;
 		err = EIO;
 		goto out;
 	}
 	hip_put16(f + 12, tag);
 	hip_put16(f + 14, 0x8000);
-	hip_put16(f + 16, 1);
+	/*
+	 * peer_index 1 is the associated access point, peer_index 0 is the group (multicast/broadcast) queue: Samsung's
+	 * slsi_tx_data() maps the multicast queue to 0, and sap_ma_txdone() calls peer_index 0 the multicast one. A
+	 * broadcast/MAC-multicast frame sent as peer 1 is encrypted with the pairwise key and never acknowledged; it also
+	 * holds a HIP slot for the whole retry lifetime, starving the unicast queue.
+	 */
+	hip_put16(f + 16, (hip_tx_frame[0] & 1) ? 0 : 1);
 	hip_put16(f + 18, 1);
+	if ((hip_tx_frame[0] & 1) != 0) {
+		hip_tx_stat.tx_multicast++;
+	} else {
+		hip_tx_stat.tx_unicast++;
+	}
 	/*
 	 * Do not wait for the TX buffer: that serialized every TCP segment on HIP (scsc31 RTT hundreds of ms).
 	 * The slot is freed when q2 returns the ref in hip_drain.
 	 */
 	if (!hip_push(h, mbox, 0, ref)) {
+		hip_tx_stat.hip_push_fail++;
 		hip_slot_busy[slot] = 0;
 		err = EIO;
 	} else {
@@ -2489,6 +2635,19 @@ hip_rx_other(uint16_t id, const uint8_t *s, unsigned siglen, const uint8_t *data
 		return true;
 	}
 	if (id == 0x1100 || id == 0x2110) {
+		if (id == 0x1100 && siglen >= 14) {
+			uint16_t status = hip_u16(s + 12);
+
+			if (status == 0) {
+				hip_tx_stat.cfm_ok++;
+			} else if (status == 1) {
+				hip_tx_stat.cfm_retry++;
+			} else if (status == 2) {
+				hip_tx_stat.cfm_lifetime++;
+			} else {
+				hip_tx_stat.cfm_other++;
+			}
+		}
 		if (siglen >= 14 && hip_u16(s + 12) != 0 && hip_cfm_said++ < 6) {
 			say("scsc: TX confirm id %#x status %u\n", id, hip_u16(s + 12));
 		}
@@ -2681,6 +2840,8 @@ scsc_state(struct hakios_sta_state *state)
 		state->bss.rssi = hip_target.rssi;
 		state->bss.beacon_interval = hip_target.beacon_interval;
 		state->bss.capability = hip_target.capability;
+		state->bss.elements_length = hip_target.elements_length;
+		memcpy(state->bss.elements, hip_target.elements, hip_target.elements_length);
 	}
 }
 
@@ -2689,8 +2850,8 @@ scsc_channels(struct hakios_sta_channel *channels, unsigned most)
 {
 	unsigned n = 0;
 
-	for (unsigned i = 0; i < 11 && n < most; i++) {
-		channels[n++] = (struct hakios_sta_channel){ .frequency = (uint16_t)(2412 + i * 5), .flags = HAKIOS_STA_CHANNEL_PASSIVE };
+	for (unsigned i = 0; i < HIP_CHANNELS && n < most; i++) {
+		channels[n++] = (struct hakios_sta_channel){ .frequency = hip_channels[i].frequency, .flags = hip_channels[i].flags };
 	}
 	return n;
 }
@@ -2702,14 +2863,20 @@ scsc_channels(struct hakios_sta_channel *channels, unsigned most)
  */
 #define HIP_TXQ 128
 static struct { uint16_t length; uint8_t bytes[HAKIOS_NET_FRAME_MAX]; } hip_txq[HIP_TXQ];
-static unsigned hip_txq_head, hip_txq_tail;           /* both under hip_lock */
 
 static bool
 scsc_transmit(mbuf_t packet, size_t length)
 {
 	bool queued = false;
+	unsigned depth = 0;
 
+	hip_tx_stat.tx_calls++;
 	if (!hip_joined_v || packet == NULL || length < 14 || length > HAKIOS_NET_FRAME_MAX) {
+		if (!hip_joined_v) {
+			hip_tx_stat.tx_not_joined++;
+		} else {
+			hip_tx_stat.tx_bad++;
+		}
 		return false;
 	}
 	lck_mtx_lock(&hip_lock);
@@ -2720,12 +2887,25 @@ scsc_transmit(mbuf_t packet, size_t length)
 			hip_txq[at].length = (uint16_t)length;
 			hip_txq_tail++;
 			queued = true;
+			hip_tx_stat.tx_queued++;
+		} else {
+			hip_tx_stat.tx_copy_fail++;
 		}
+	} else if (!hip_alive) {
+		hip_tx_stat.tx_no_alive++;
+	} else {
+		hip_tx_stat.tx_qfull++;
+	}
+	depth = hip_txq_tail - hip_txq_head;
+	if (depth > hip_tx_stat.qmax) {
+		hip_tx_stat.qmax = depth;
 	}
 	lck_mtx_unlock(&hip_lock);
-	if (!queued && hip_tx_said < 8) {
-		say("scsc: data TX %u bytes not queued\n", (unsigned)length);
-		hip_tx_said++;
+	if (!queued && hip_txq_said < 8) {
+		say("scsc: data TX %u bytes not queued: joined %d alive %d depth %u (qfull %u, copy fails %u, not joined %u)\n",
+		    (unsigned)length, hip_joined_v, hip_alive, depth, hip_tx_stat.tx_qfull, hip_tx_stat.tx_copy_fail,
+		    hip_tx_stat.tx_not_joined);
+		hip_txq_said++;
 	}
 	return queued;
 }
@@ -2759,10 +2939,24 @@ hip_txq_run(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h, unsigned *
 	return true;
 }
 
+/* A few words for "wifi stat": where the data path drops frames, and what the firmware said of its transmissions. */
+static void
+scsc_counts(char *line, size_t room)
+{
+	/* (the console keeps 160 bytes: compact labels, everything before the cut) */
+	snprintf(line, room, "; SCSC c%u q%u u%u m%u qf%u cp%u qx%u now%u ns%u nf%u pf%u cfm%u/%u/%u/%u sl%u%u%u%u",
+	    hip_tx_stat.tx_calls, hip_tx_stat.tx_queued, hip_tx_stat.tx_unicast, hip_tx_stat.tx_multicast, hip_tx_stat.tx_qfull,
+	    hip_tx_stat.tx_copy_fail, hip_tx_stat.qmax, hip_txq_tail - hip_txq_head, hip_tx_stat.hip_no_slot,
+	    hip_tx_stat.hip_no_fill, hip_tx_stat.hip_push_fail, hip_tx_stat.cfm_ok, hip_tx_stat.cfm_retry,
+	    hip_tx_stat.cfm_lifetime, hip_tx_stat.cfm_other, hip_slot_busy[0], hip_slot_busy[1], hip_slot_busy[2],
+	    hip_slot_busy[3]);
+}
+
 static struct hakios_net_link scsc_link = {
 	.name = "the SCSC S620",
 	.wireless = true,
 	.transmit = scsc_transmit,
+	.counts = scsc_counts,
 };
 
 static struct hakios_sta_ops scsc_ops = {
@@ -2830,7 +3024,7 @@ scsc_register(void)
 		say("scsc: en0 did not attach\n");
 	}
 	hakios_sta_attach(&scsc_ops);
-	say("scsc: station registered (en0, 2.4 GHz). A join is WPA2-PSK with CCMP, or an open network.\n");
+	say("scsc: station registered (en0, 2.4 and 5 GHz). A join is WPA2-PSK with CCMP, or an open network.\n");
 }
 
 /*
@@ -2885,6 +3079,7 @@ hip_regulatory(vm_offset_t mem, vm_offset_t mbox, struct hip_control *h)
 	hip_put16(f + 14, c[2]);
 	err = hip_tx_wait(mem, mbox, h, slot, ref, sender, 0x2133, 300);
 	say("scsc: MLME_SET_COUNTRY_REQ %c%c, DFS region %u, %u rules: %d\n", c[0], c[1], c[2], c[3], err);
+	hip_country_ok = err == 0;
 }
 
 static void
@@ -2892,7 +3087,6 @@ hip_station(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off)
 {
 	struct hip_control *h = (struct hip_control *)(mem + hip_ref);
 	uint32_t version = ((volatile struct hip_control *)h)->init.version;
-	static const uint16_t all[11] = { 2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462 };
 	int err;
 
 	if (!wlan_started || (version != 4 && version != 5)) {
@@ -2910,8 +3104,15 @@ hip_station(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off)
 	if (err != 0) {
 		say("scsc: station not registered (ADD_VIF failed); RX is still drained\n");
 	} else {
-		memcpy(hip_scan_ch, all, sizeof(all));
-		hip_scan_n = 11;
+		unsigned n = 0;
+
+		for (unsigned i = 0; i < HIP_CHANNELS && n < HIP_SCAN_CHANNELS_MOST; i++) {
+			hip_scan_ch[n] = hip_channels[i].frequency;
+			hip_scan_passive[n] = (hip_channels[i].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
+			n++;
+		}
+		hip_scan_n = n;
+		hip_scan_ssid_length = 0;
 		(void)hip_scan_cmd(mem, mbox, h);
 		log_dump(mem, panic_off);
 		lck_mtx_lock(&hip_lock);
@@ -3094,6 +3295,60 @@ bt_hci_command(vm_offset_t protocol, vm_offset_t mbox, const uint8_t *cmd, unsig
 	return false;
 }
 
+/* Boot probe (boot-arg bt_adv_probe=1): asks the controller which extended advertising/scanning
+ * commands it accepts, so AirDrop support does not depend on the UI. Each bt_hci_command logs its status. */
+static void
+bt_adv_probe(vm_offset_t protocol, vm_offset_t mbox)
+{
+	static const uint8_t clear[] = {0x3d, 0x20, 0};
+	static const uint8_t scan_params[] = {0x41, 0x20, 8, 0, 0, 1, 0, 0x40, 0, 0x30, 0};
+	static const uint8_t scan_on[] = {0x42, 0x20, 6, 1, 0, 0, 0, 0, 0};
+	static const uint8_t scan_off[] = {0x42, 0x20, 6, 0, 0, 0, 0, 0, 0};
+	static const uint8_t addr[] = {0x35, 0x20, 7, 0, 0xc0, 0, 0, 0, 0, 1};
+	static const uint8_t params[] = {
+		0x36, 0x20, 25,
+		0,
+		0x10, 0x00,
+		0x30, 0x00, 0x00,
+		0x40, 0x00, 0x00,
+		0x07,
+		0,
+		0, 0, 0, 0, 0, 0, 0,
+		0x00,
+		0x7f,
+		0x01, 0x00, 0x01,
+		0,
+		0x00
+	};
+	static const uint8_t data[] = {0x37, 0x20, 5, 0, 3, 0, 1, 0x41};
+	static const uint8_t adv_on[] = {0x39, 0x20, 6, 1, 1, 0, 0, 0, 0};
+	static const uint8_t adv_off[] = {0x39, 0x20, 2, 0, 0};
+	static const uint8_t leg_rand[] = {0x05, 0x20, 6, 0xc0, 0, 0, 0, 0, 1};
+	static const uint8_t leg_params[] = {0x06, 0x20, 15, 0x20, 0x00, 0x40, 0x00, 0x03, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0x07, 0x00};
+	static const uint8_t leg_data[35] = {0x08, 0x20, 32, 1, 0x41};
+	static const uint8_t leg_on[] = {0x0a, 0x20, 1, 1}, leg_off[] = {0x0a, 0x20, 1, 0};
+
+	say("scsc-bt: adv probe: extended scan/adv HCI\n");
+	(void)bt_hci_command(protocol, mbox, clear, sizeof(clear), NULL);
+	(void)bt_hci_command(protocol, mbox, scan_params, sizeof(scan_params), NULL);
+	(void)bt_hci_command(protocol, mbox, scan_on, sizeof(scan_on), NULL);
+	(void)bt_hci_command(protocol, mbox, scan_off, sizeof(scan_off), NULL);
+	(void)bt_hci_command(protocol, mbox, addr, sizeof(addr), NULL);       /* before its set */
+	(void)bt_hci_command(protocol, mbox, params, sizeof(params), NULL);  /* creates set 0 */
+	(void)bt_hci_command(protocol, mbox, addr, sizeof(addr), NULL);       /* after its set */
+	(void)bt_hci_command(protocol, mbox, data, sizeof(data), NULL);
+	(void)bt_hci_command(protocol, mbox, adv_on, sizeof(adv_on), NULL);
+	(void)bt_hci_command(protocol, mbox, adv_off, sizeof(adv_off), NULL);
+	(void)bt_hci_command(protocol, mbox, clear, sizeof(clear), NULL);
+	say("scsc-bt: adv probe: legacy advertising HCI\n");
+	(void)bt_hci_command(protocol, mbox, leg_rand, sizeof(leg_rand), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_params, sizeof(leg_params), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_data, sizeof(leg_data), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_on, sizeof(leg_on), NULL);
+	(void)bt_hci_command(protocol, mbox, leg_off, sizeof(leg_off), NULL);
+	say("scsc-bt: adv probe: done\n");
+}
+
 static bool
 bt_ble_probe(vm_offset_t protocol, vm_offset_t mbox)
 {
@@ -3135,7 +3390,13 @@ bt_ble_probe(vm_offset_t protocol, vm_offset_t mbox)
 		delay(10000);
 	}
 	say("scsc-bt: passive BLE scan received %u reports\n", reports);
-	return bt_hci_command(protocol, mbox, disable, sizeof(disable), NULL);
+	bool ok = bt_hci_command(protocol, mbox, disable, sizeof(disable), NULL);
+	uint32_t advprobe = 0;
+
+	if (PE_parse_boot_argn("bt_adv_probe", &advprobe, sizeof(advprobe)) && advprobe != 0) {
+		bt_adv_probe(protocol, mbox);
+	}
+	return ok;
 }
 
 #ifdef HAKIOS_BCM4361_BT
@@ -3157,13 +3418,382 @@ static struct { uint32_t session; uint16_t handle; bool busy; } bt_buffers[BT_AC
 static struct { uint16_t cid; unsigned left; uint16_t rx_credits; } bt_links[BT_ACL_HANDLES];
 static unsigned bt_host_mtu, bt_host_count, bt_host_used;
 static bool bt_host_flow;
-static uint8_t bt_reply[8], bt_reporting;
+/* Room for the longest synthetic Command Complete: event header + 240 vendor bytes (fe3b/fe47). */
+static uint8_t bt_reply[256], bt_reporting;
 static unsigned bt_reply_len;
 static bool bt_reply_pending;
 static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx_said, bt_acl_rx_said;
-static uint16_t bt_vs_opcode;              /* the vendor command whose completion is forged */
-static uint8_t bt_vs_first;                 /* its first parameter: the subopcode iOS matches */
+static unsigned bt_local_said;
+static unsigned bt_air_trace, bt_air_data;
+static unsigned bt_rx_sub_said;
+static bool bt_scan_60;                   /* diagnostic: probe's 60/30 ms for LE Set Scan Parameters */
+/* AirDrop LE (opt-in, bt_airdrop=1): hyper's BT_Q_LE_SCAN, 0xfe29 -> 0x2042 (bt_airdrop=2: 0x200c). */
+static bool bt_airdrop, bt_airdrop_legacy, bt_adv_legacy;
+static uint8_t bt_scan_held[32];
+static unsigned bt_scan_held_len;
+static uint16_t bt_scan_expect;
+static bool bt_scan_on;
+static unsigned bt_scan_ons, bt_scan_offs, bt_scan_refused;
 
+/* Controller answered our equivalent of Apple's 0xfe29: hand bluetoothd the synthetic reply. */
+static void
+bt_scan_event(uint8_t *h4, int *n)
+{
+	uint16_t op;
+	unsigned status;
+
+	lck_mtx_lock(&scsc_bt_lock);
+	if (bt_scan_held_len == 0 || *n < 7 || h4[1] != 0x0e || (op = hip_u16(h4 + 4)) != bt_scan_expect) {
+		lck_mtx_unlock(&scsc_bt_lock);
+		return;
+	}
+	status = h4[6];
+	if (status != 0) { bt_scan_refused++; }
+	memcpy(h4, bt_scan_held, bt_scan_held_len);
+	*n = (int)bt_scan_held_len - 1;
+	bt_scan_held_len = 0;
+	bt_scan_expect = 0;
+	lck_mtx_unlock(&scsc_bt_lock);
+	say("scsc-bt: AirDrop scan %#x status %#x -> 0xfe29\n", op, status);
+}
+
+/* AirDrop LE announcements (opt-in, bt_airdrop=1): hyper's BT_Q_ADV_ADDR. bluetoothd sets an advertising set
+ * through Apple's vendor commands, gives it an address (0x2035) before making it (0x2036) and then sends its data
+ * (0x2037) and enables it (0x2039). The controller refuses an address for a set it does not have yet, and refuses
+ * the data/enable of a set that was never made. Keep the address and answer done; when the 0x2036 is answered,
+ * send the address and hold its answer until the controller takes it. Before the first 0x2037 or 0x2039 of a set
+ * not made, hold it and make the set here (legacy, non-connectable, 30-40 ms, all three channels, plus the kept
+ * address if any); then send the held command and let its answer be bluetoothd's. */
+#define BT_ADV_SETS 16
+static struct {
+	uint16_t made, pending;
+	uint8_t addr[BT_ADV_SETS][6];
+	int params_set;
+	uint8_t held[32];
+	unsigned held_len;
+	bool ours_out;
+	uint8_t ours_status;
+	unsigned kept, sent;
+	uint8_t chain[4][40];
+	unsigned chain_len[4], chain_count, chain_next;
+	uint8_t host[260];
+	unsigned host_len;
+	uint8_t chain_status[4];
+	unsigned made_here;
+	uint16_t host_op;          /* legacy: host command answered when the legacy chain ends */
+	uint8_t host_status;       /* first failure in the chain, 0 if all answered 0 */
+	uint8_t leg_data[31];
+	unsigned leg_data_len;
+	bool leg_on, leg_target_on;
+} bt_adv;
+
+static void
+bt_adv_reset(void)
+{
+	memset(&bt_adv, 0, sizeof(bt_adv));
+	bt_adv.params_set = -1;
+}
+
+static void
+bt_make_reply(uint16_t op, unsigned data, int first)
+{
+	bt_reply[0] = 4; bt_reply[1] = 0x0e; bt_reply[2] = (uint8_t)(4 + data); bt_reply[3] = 1;
+	bt_reply[4] = (uint8_t)op; bt_reply[5] = (uint8_t)(op >> 8); bt_reply[6] = 0;
+	memset(bt_reply + 7, 0, data);
+	if (data != 0 && first >= 0) { bt_reply[7] = (uint8_t)first; }
+	bt_reply_len = 7 + data;
+	bt_reply_pending = true;
+}
+
+static bool
+bt_adv_before(const uint8_t *c, unsigned n)
+{
+	uint16_t op = hip_u16(c + 1);
+	unsigned set;
+	bool random;
+	static const uint8_t parameters[25] = {
+		0, 0x10, 0x00, 0x30, 0x00, 0x00, 0x40, 0x00, 0x00, 0x07,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7f, 0x01, 0x00, 0x01, 0, 0x00,
+	};
+	uint8_t *p;
+
+	if (bt_adv.chain_count != 0 || n > sizeof(bt_adv.host)) { return false; }
+	if (op == 0x2037 && n >= 5) {
+		set = c[4];
+	} else if (op == 0x2039 && n >= 10 && c[4] == 1 && c[5] == 1) {
+		set = c[6];
+	} else {
+		return false;
+	}
+	if (set >= BT_ADV_SETS || (bt_adv.made & (1u << set))) { return false; }
+	random = (bt_adv.pending & (1u << set)) != 0;
+	p = bt_adv.chain[0];
+	p[0] = 4; p[1] = 0x36; p[2] = 0x20; p[3] = sizeof(parameters);
+	memcpy(p + 4, parameters, sizeof(parameters));
+	p[4] = (uint8_t)set;
+	p[4 + 10] = random ? 1 : 0;
+	p[4 + 23] = (uint8_t)(set & 0x0f);
+	bt_adv.chain_len[0] = 4 + sizeof(parameters);
+	bt_adv.chain_count = 1;
+	if (random) {
+		p = bt_adv.chain[1];
+		p[0] = 4; p[1] = 0x35; p[2] = 0x20; p[3] = 7;
+		p[4] = (uint8_t)set;
+		memcpy(p + 5, bt_adv.addr[set], 6);
+		bt_adv.chain_len[1] = 11;
+		bt_adv.chain_count = 2;
+		bt_adv.pending &= (uint16_t)~(1u << set);
+	}
+	bt_adv.made |= (uint16_t)(1u << set);
+	bt_adv.made_here++;
+	memcpy(bt_adv.host, c, n);
+	bt_adv.host_len = n;
+	bt_adv.host_op = 0;
+	bt_adv.chain_next = 1;
+	if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.chain[0] + 1, bt_adv.chain_len[0] - 1)) {
+		bt_adv.chain_count = 0;
+		bt_adv.host_len = 0;
+		return false;
+	}
+	say("scsc-bt: AirDrop set %u made here (0x2036%s), held command %#x\n", set, random ? "+0x2035" : "", op);
+	return true;
+}
+
+/* Legacy advertising for bt_airdrop=2 (the MX140 refuses extended advertising): 0x2006 params, 0x2008 data,
+ * 0x200a enable. A chain can start by disabling an active advertisement, then set params/data and re-enable. */
+static bool
+bt_adv_legacy_start(bool off_first, bool params, bool data, bool on_after, uint16_t host_op)
+{
+	static const uint8_t off_cmd[] = {4, 0x0a, 0x20, 1, 0};
+	static const uint8_t on_cmd[] = {4, 0x0a, 0x20, 1, 1};
+	static const uint8_t p[19] = {4, 0x06, 0x20, 15, 0x20, 0x00, 0x40, 0x00, 0x03, 0x00, 0x00,
+		0, 0, 0, 0, 0, 0, 0x07, 0x00};
+	unsigned count = 0;
+	uint8_t *q;
+
+	if (off_first || params || data || on_after) {
+		if (off_first) {
+			memcpy(bt_adv.chain[count], off_cmd, sizeof(off_cmd));
+			bt_adv.chain_len[count++] = sizeof(off_cmd);
+		}
+		if (params) {
+			memcpy(bt_adv.chain[count], p, sizeof(p));
+			bt_adv.chain_len[count++] = sizeof(p);
+		}
+		if (data) {
+			q = bt_adv.chain[count];
+			memset(q, 0, 36);
+			q[0] = 4; q[1] = 0x08; q[2] = 0x20; q[3] = 32; q[4] = (uint8_t)bt_adv.leg_data_len;
+			memcpy(q + 5, bt_adv.leg_data, bt_adv.leg_data_len);
+			bt_adv.chain_len[count++] = 36;
+		}
+		if (params || data || on_after) {
+			memcpy(bt_adv.chain[count], on_after ? on_cmd : off_cmd, 5);
+			bt_adv.chain_len[count++] = 5;
+		}
+	}
+	if (count == 0) { return false; }
+	bt_adv.chain_count = count;
+	bt_adv.chain_next = 1;
+	bt_adv.host_op = host_op;
+	bt_adv.host_status = 0;
+	bt_adv.leg_target_on = on_after;
+	if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.chain[0] + 1, bt_adv.chain_len[0] - 1)) {
+		bt_adv.chain_count = 0;
+		bt_adv.host_op = 0;
+		return false;
+	}
+	return true;
+}
+
+/* Called with lock. 1: consumed (synthetic reply or chain), 0: send extended command on, -1: no room. */
+static int
+bt_adv_legacy_command(const uint8_t *c, unsigned n)
+{
+	uint16_t op = hip_u16(c + 1);
+
+	if (bt_reply_pending || bt_adv.chain_count != 0) { return -1; }
+	switch (op) {
+	case 0x2035:
+	case 0x2036:
+	case 0x2038:
+	case 0x203c:
+	case 0x203d:
+		bt_make_reply(op, 0, -1);
+		return 1;
+	case 0x2037: {
+		unsigned dlen = n >= 8 ? n - 8 : 0;
+		uint8_t dop = n >= 8 ? c[5] : 0;
+		unsigned declared = n >= 8 ? c[7] : 0;
+
+		if (n < 8 || c[3] < 4) { bt_make_reply(op, 0, -1); return 1; }
+		if (dlen > declared) { dlen = declared; }
+		if (dop == 0x03 || dop == 0x01) { bt_adv.leg_data_len = 0; }
+		if (bt_adv.leg_data_len + dlen > sizeof(bt_adv.leg_data)) {
+			dlen = sizeof(bt_adv.leg_data) - bt_adv.leg_data_len;
+		}
+		if (dlen != 0) {
+			memcpy(bt_adv.leg_data + bt_adv.leg_data_len, c + 8, dlen);
+			bt_adv.leg_data_len += dlen;
+		}
+		say("scsc-bt: legacy adv data op %#x len %u stored %u%s\n", dop, declared, bt_adv.leg_data_len,
+		    declared > 31 ? " (truncated to 31)" : "");
+		if (!bt_adv.leg_on) { bt_make_reply(op, 0, -1); return 1; }
+		if (!bt_adv_legacy_start(true, true, true, true, op)) { return -1; }
+		say("scsc-bt: legacy adv update while on: 0x200a off, 0x2006, 0x2008, 0x200a on\n");
+		return 1;
+	}
+	case 0x2039: {
+		bool on = n >= 5 && c[4] != 0;
+
+		if (n < 5 || c[3] < 2) { bt_make_reply(op, 0, -1); return 1; }
+		if (on) {
+			if (bt_adv.leg_on) { bt_make_reply(op, 0, -1); return 1; }
+			if (!bt_adv_legacy_start(false, true, true, true, op)) { return -1; }
+			say("scsc-bt: legacy adv enable: 0x2006, 0x2008, 0x200a on\n");
+		} else {
+			if (!bt_adv.leg_on) { bt_make_reply(op, 0, -1); return 1; }
+			if (!bt_adv_legacy_start(true, false, false, false, op)) { return -1; }
+			say("scsc-bt: legacy adv disable: 0x200a off\n");
+		}
+		return 1;
+	}
+	default:
+		return 0;
+	}
+}
+
+/* 1: command consumed (synthetic reply or chain started), 0: send it on, -1: no room. Called with lock. */
+static int
+bt_adv_command(const uint8_t *c, unsigned n)
+{
+	uint16_t op = hip_u16(c + 1);
+	unsigned set = n >= 5 ? c[4] : BT_ADV_SETS;
+
+	if (bt_adv_legacy) { return bt_adv_legacy_command(c, n); }
+	if (bt_reply_pending) { return -1; }
+	switch (op) {
+	case 0x0c03:
+	case 0x203d:
+		bt_adv.made = bt_adv.pending = 0;
+		bt_adv.params_set = -1;
+		return 0;
+	case 0x203c:
+		if (set < BT_ADV_SETS) {
+			bt_adv.made &= (uint16_t)~(1u << set);
+			bt_adv.pending &= (uint16_t)~(1u << set);
+		}
+		return 0;
+	case 0x2036:
+		bt_adv.params_set = set < BT_ADV_SETS ? (int)set : -1;
+		return 0;
+	case 0x2035:
+		if (set >= BT_ADV_SETS || n < 4 + 7 || c[3] < 7 || (bt_adv.made & (1u << set))) { return 0; }
+		memcpy(bt_adv.addr[set], c + 5, 6);
+		bt_adv.pending |= (uint16_t)(1u << set);
+		bt_adv.kept++;
+		bt_make_reply(op, 0, -1);
+		say("scsc-bt: AirDrop set %u address kept (0x2035)\n", set);
+		return 1;
+	case 0x2037:
+	case 0x2039:
+		return bt_adv_before(c, n) ? 1 : 0;
+	default:
+		return 0;
+	}
+}
+
+/* Called from the event thread. Consumed events leave *n at 0; a replaced event keeps its length. */
+static void
+bt_adv_event(uint8_t *h4, int *n)
+{
+	uint16_t op;
+	unsigned set;
+
+	lck_mtx_lock(&scsc_bt_lock);
+	if (*n < 6 || h4[1] != 0x0e) {
+		lck_mtx_unlock(&scsc_bt_lock);
+		return;
+	}
+	op = hip_u16(h4 + 4);
+	if (bt_adv.chain_count != 0) {
+		const uint8_t *now = bt_adv.chain[bt_adv.chain_next - 1];
+		uint16_t nowop = (uint16_t)(now[1] | (now[2] << 8));
+
+		if (op == nowop) {
+			bt_adv.chain_status[bt_adv.chain_next - 1] = h4[6];
+			if (h4[6] != 0 && bt_adv.host_status == 0) { bt_adv.host_status = h4[6]; }
+			if (bt_adv.chain_next < bt_adv.chain_count) {
+				unsigned idx = bt_adv.chain_next;
+				if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.chain[idx] + 1, bt_adv.chain_len[idx] - 1)) {
+					say("scsc-bt: AirDrop chain send failed\n");
+				}
+				bt_adv.chain_next++;
+			} else if (bt_adv.host_op != 0) {
+				uint16_t hop = bt_adv.host_op;
+				unsigned hs = bt_adv.host_status;
+
+				if (hs == 0) { bt_adv.leg_on = bt_adv.leg_target_on; }
+				h4[0] = 4; h4[1] = 0x0e; h4[2] = 4; h4[3] = 1;
+				h4[4] = (uint8_t)hop; h4[5] = (uint8_t)(hop >> 8); h4[6] = (uint8_t)hs;
+				*n = 6;
+				bt_adv.host_op = 0;
+				bt_adv.chain_count = 0;
+				bt_adv.host_len = 0;
+				say("scsc-bt: legacy adv %#x done status %#x (on %d)\n", hop, hs, bt_adv.leg_on);
+				lck_mtx_unlock(&scsc_bt_lock);
+				return;
+			} else {
+				if (!bt_hci_send(bt_protocol, bt_mbox, bt_adv.host + 1, bt_adv.host_len - 1)) {
+					say("scsc-bt: AirDrop held send failed\n");
+				}
+				bt_adv.chain_count = 0;
+				bt_adv.host_len = 0;
+			}
+			*n = 0;
+			lck_mtx_unlock(&scsc_bt_lock);
+			return;
+		}
+	}
+	if (op == 0x2035 && bt_adv.ours_out) {
+		bt_adv.ours_out = false;
+		bt_adv.ours_status = h4[6];
+		if (bt_adv.held_len == 0 || bt_adv.held_len > sizeof(bt_adv.held)) {
+			*n = 0;
+		} else {
+			memcpy(h4, bt_adv.held, bt_adv.held_len);
+			*n = (int)bt_adv.held_len - 1;
+			bt_adv.held_len = 0;
+		}
+		say("scsc-bt: AirDrop address given (0x2035 status %#x)\n", bt_adv.ours_status);
+		lck_mtx_unlock(&scsc_bt_lock);
+		return;
+	}
+	if (op == 0x2036 && bt_adv.params_set >= 0) {
+		set = (unsigned)bt_adv.params_set;
+		bt_adv.params_set = -1;
+		if (h4[6] == 0 && set < BT_ADV_SETS) {
+			bt_adv.made |= (uint16_t)(1u << set);
+			if ((bt_adv.pending & (1u << set)) && !bt_adv.ours_out && *n + 1 <= (int)sizeof(bt_adv.held)) {
+				uint8_t cmd[11] = {4, 0x35, 0x20, 7, 0, 0, 0, 0, 0, 0, 0};
+
+				bt_adv.pending &= (uint16_t)~(1u << set);
+				memcpy(bt_adv.held, h4, (size_t)*n + 1);
+				bt_adv.held_len = (unsigned)*n + 1;
+				cmd[4] = (uint8_t)set;
+				memcpy(cmd + 5, bt_adv.addr[set], 6);
+				if (bt_hci_send(bt_protocol, bt_mbox, cmd + 1, 10)) {
+					bt_adv.ours_out = true;
+					bt_adv.sent++;
+					*n = 0;
+				} else {
+					bt_adv.held_len = 0;
+				}
+			}
+		}
+	}
+	lck_mtx_unlock(&scsc_bt_lock);
+}
 
 /* The kernel control terminates HCI host flow control. The firmware's ACL
  * RX ring is separate, so never forward these host buffer commands to R4. */
@@ -3191,6 +3821,97 @@ bt_host_command(const uint8_t *cmd, unsigned length)
 		return 0;                         /* no completion event on success */
 	}
 	if (bt_reply_pending) { return ENOBUFS; }
+	/* AirDrop (bt_airdrop=1): Apple's scan switch 0xfe29 becomes the standard enable; the host's synthetic
+	 * Command Complete is held until the controller answers ours (hyper's BT_Q_LE_SCAN). */
+	if (bt_airdrop && opcode == 0xfe29 && length >= 4) {
+		uint8_t scan[9] = {0x42, 0x20, 0x06, 0, 0, 0, 0, 0, 0};
+		bool on = cmd[3] != 0;
+		unsigned slen = 9;
+
+		if (bt_scan_held_len != 0) { return ENOBUFS; }
+		if (bt_airdrop_legacy) {
+			scan[0] = 0x0c; scan[1] = 0x20; scan[2] = 2; scan[3] = on ? 1 : 0; scan[4] = 0;
+			slen = 5;
+		} else {
+			scan[3] = on ? 1 : 0;             /* scan enable */
+			scan[4] = 0;                      /* filter duplicates off */
+		}
+		bt_scan_held[0] = 4; bt_scan_held[1] = 0x0e; bt_scan_held[2] = 13; bt_scan_held[3] = 1;
+		bt_scan_held[4] = (uint8_t)opcode; bt_scan_held[5] = (uint8_t)(opcode >> 8); bt_scan_held[6] = 0;
+		memset(bt_scan_held + 7, 0, 9);
+		bt_scan_held[7] = (uint8_t)cmd[3];       /* first parameter, as the generic vendor reply */
+		bt_scan_held_len = 16;
+		bt_scan_expect = (uint16_t)hip_u16(scan);
+		bt_scan_on = on;
+		if (on) { bt_scan_ons++; } else { bt_scan_offs++; }
+		if (!bt_hci_send(bt_protocol, bt_mbox, scan, slen)) {
+			bt_scan_held_len = 0;
+			bt_scan_expect = 0;
+			return ENOBUFS;
+		}
+		if (bt_local_said++ < 120) {
+			say("scsc-bt: AirDrop scan 0xfe29 %s -> HCI %#x\n", on ? "on" : "off", bt_scan_expect);
+		}
+		return 0;
+	}
+	/*
+	 * Broadcom/Apple vendor commands (OGF 0x3f), the LE transmit-power read
+	 * (0x2007, 0 dBm), the LE periodic-advertiser list size (0x204a, 16) and the
+	 * LE commands hyper's BT_Q_QCA_LE quirk answers done (0x2024, 0x2031,
+	 * 0x2074, 0x207d) are answered here and never sent to the SCSC firmware.
+	 * The 0x204a answer follows hyper's BT_Q_LEGACY_LE quirk: after the one
+	 * extended-advertising command of the initialisation, a controller may
+	 * refuse legacy LE scanning (Core 5.x, Vol 4 E 3.1.1).
+	 * The firmware does not implement most of them (it returns Unknown Command
+	 * or Command Disallowed, and iOS's bcm_vsc.c parsers abort or time out; its
+	 * HCI initialisation also restarts bluetoothd when 0x2007 fails). The
+	 * lengths below are what the parsers in bluetoothd read after the status;
+	 * the first byte is the vendor sub-command for the _BCM_SubOpcodeChecker.
+	 * This follows ios-hyper drivers/board/bt_hci.h (bt_answer_here /
+	 * bt_command_complete), which in turn credits HakiOS's MediaTek port, the
+	 * OnePlus Nord 2 port of iOS (APSL 2.0), the iOS 16.5 port on popsicle and
+	 * data-a-live; see docs/troika/REFERENCIAS.md.
+	 */
+	if (opcode == 0x2007 || opcode == 0x204a || opcode == 0x2024 || opcode == 0x2031 || opcode == 0x2074 ||
+	    opcode == 0x207d || (opcode >> 10) == 0x3f) {
+		unsigned data = 9;
+		unsigned first = length >= 4 ? cmd[3] : 0;
+		if (opcode == 0x2007) {
+			data = 1;
+			first = 0;                       /* advertising TX power: 0 dBm */
+		} else if (opcode == 0x204a) {           /* keep legacy LE scanning allowed */
+			data = 1;
+			first = 0x10;                    /* 16 entries */
+		} else if (opcode == 0x2024 || opcode == 0x2031 || opcode == 0x2074 || opcode == 0x207d) {
+			data = 0;                        /* set commands: success, no return parameters */
+			first = 0;
+		} else if (opcode == 0xfd1b) {           /* calibration */
+			data = 64;
+			first = 0x51;
+		} else if (opcode == 0xfce2) {           /* a family selected by sub-command */
+			data = (first == 0x15 || first == 0x36) ? 16 : 9;
+			first = 0;
+		} else if (opcode == 0xfe3b || opcode == 0xfe47) {  /* LowPowerCoreStats (~0xc0 bytes) */
+			data = 240;
+			first = 0;
+		}
+		if (7 + data > sizeof(bt_reply) || 4 + data > 255) { return EINVAL; }
+		bt_reply[0] = 4;                          /* H4 event */
+		bt_reply[1] = 0x0e;                       /* Command Complete */
+		bt_reply[2] = (uint8_t)(4 + data);
+		bt_reply[3] = 1;                          /* one command slot */
+		bt_reply[4] = (uint8_t)opcode;
+		bt_reply[5] = (uint8_t)(opcode >> 8);
+		bt_reply[6] = 0;                          /* success */
+		memset(bt_reply + 7, 0, data);
+		if (data != 0) { bt_reply[7] = (uint8_t)first; }
+		bt_reply_len = 7 + data;
+		bt_reply_pending = true;
+		if (bt_local_said++ < 120) {
+			say("scsc-bt: local HCI %#x status 0 data %u first %#x\n", opcode, data, first);
+		}
+		return 0;
+	}
 	if (opcode == 0x0c33) {                    /* Host Buffer Size */
 		if (length != 10 || hip_u16(cmd + 3) == 0 || hip_u16(cmd + 6) == 0 || bt_host_used != 0) {
 			status = 0x12;
@@ -3367,11 +4088,14 @@ scsc_bt_connect(__unused kern_ctl_ref ref, struct sockaddr_ctl *sa, void **info)
 	bt_session++;
 	bt_used = 0;
 	bt_reply_pending = false;
-	bt_vs_opcode = 0;
-	bt_vs_first = 0;
+	bt_local_said = 0;
 	bt_host_mtu = bt_host_count = bt_host_used = 0;
 	bt_host_flow = false;
 	bt_reporting = 0;
+	bt_scan_held_len = 0;
+	bt_scan_expect = 0;
+	bt_scan_on = false;
+	bt_adv_reset();
 	memset(bt_links, 0, sizeof(bt_links));
 	lck_mtx_unlock(&scsc_bt_lock);
 	say("scsc-bt: iOS H4 client connected, unit %u pid %d\n", sa->sc_unit, proc_pid(current_proc()));
@@ -3382,7 +4106,14 @@ static errno_t
 scsc_bt_disconnect(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info)
 {
 	lck_mtx_lock(&scsc_bt_lock);
-	if (bt_unit == unit) { bt_unit = 0; bt_used = 0; }
+	if (bt_unit == unit) {
+		bt_unit = 0;
+		bt_used = 0;
+		bt_scan_held_len = 0;
+		bt_scan_expect = 0;
+		bt_scan_on = false;
+		bt_adv_reset();
+	}
 	lck_mtx_unlock(&scsc_bt_lock);
 	return 0;
 }
@@ -3414,27 +4145,57 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 			}
 		} else if (type == 1 && bt_used >= 4 && bt_used == 4u + bt_fragment[3]) {
 			uint16_t opcode = hip_u16(bt_fragment + 1);
-			if (opcode == 0xfce2 || opcode == 0xfd1b) {
-				/* These two are synchronous: iOS matches the completion by the subopcode in
-				 * the command's first parameter, so remember it for the forged event. The
-				 * caller already holds scsc_bt_lock (this is not a recursive mutex). */
-				bt_vs_opcode = opcode;
-				bt_vs_first = bt_used >= 5 ? bt_fragment[4] : 0;
-			}
 			if (opcode == 0x200b && bt_used >= 11) {
-				/* The controller refuses LE Set Scan Enable (0x200c) with 0x12 for
-				 * iOS's 300 ms interval; its own probe scans at 60 ms / 30 ms and the
-				 * controller accepts that. Ask for those, from the public address (iOS
-				 * never sends LE Set Random Address for its own type 1). */
-				/* keep iOS's own interval and window (a 30 ms window every 300 ms leaves the antenna to Wi-Fi
-				 * ninety percent of the time; 60/30 took half of it and the firmware faulted 0x2a81) */
+				/* The controller refused LE Set Scan Enable (0x200c) with 0x12 for iOS's 300 ms interval on the
+				 * A50, whose probe scanned at 60 ms / 30 ms; the A50 later kept iOS's own 300/30 because 60/30
+				 * took half the antenna and its firmware faulted 0x2a81. Keep iOS's interval/window by default,
+				 * from the public address (iOS never sends LE Set Random Address for its own type 1). */
 				bt_fragment[9] = 0;
+				if (bt_scan_60) {
+					/* Diagnostic only: the probe's 60/30 ms, in case this controller refuses 300/30 too. */
+					bt_fragment[5] = 0x60;
+					bt_fragment[6] = 0x00;
+					bt_fragment[7] = 0x30;
+					bt_fragment[8] = 0x00;
+					say("scsc-bt: bt_scan_60=1: LE scan interval 0x60 window 0x30\n");
+				}
 				say("scsc-bt: LE scan parameters from the public address, interval %#x window %#x\n", hip_u16(bt_fragment + 5), hip_u16(bt_fragment + 7));
 			}
-			if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b) {
-				error = bt_host_command(bt_fragment + 1, bt_used - 1);
-			} else if (!bt_hci_send(bt_protocol, bt_mbox, bt_fragment + 1, bt_used - 1)) {
+			if (opcode == 0x200c && bt_used >= 6) {
+				/* The Bluetooth settings page scans with filter_duplicates on; the controller then
+				 * suppresses every address the boot probe already heard and the page lists nothing.
+				 * Off, as in the AirDrop scan path (bt_host_command's 0xfe29 translation). */
+				if (bt_fragment[5] != 0) {
+					bt_fragment[5] = 0;
+					say("scsc-bt: LE scan enable: duplicate filter cleared (page would list nothing)\n");
+				}
+			}
+			/* AirDrop diagnostics: log the LE advertising/scanning commands the host sends,
+			 * since the generic iOS TX trace stops after its first 700 commands. */
+			if (((opcode >= 0x2005 && opcode <= 0x200a && opcode != 0x2007) ||
+			    (opcode >= 0x2035 && opcode <= 0x2042) || opcode == 0xfe29 ||
+			    opcode == 0x0c13 || opcode == 0x0c14) && bt_air_trace++ < 400) {
+				unsigned plen = bt_fragment[3];
+				say("scsc-bt: HCI air %#x len %u:", opcode, plen);
+				for (unsigned k = 0; k < plen && k < 8; k++) { say(" %02x", bt_fragment[4 + k]); }
+				say("\n");
+				if ((opcode == 0x2008 || opcode == 0x2037) && bt_air_data++ < 12) {
+					say("scsc-bt: HCI air %#x data:", opcode);
+					for (unsigned k = 0; k < plen && k < 36; k++) { say(" %02x", bt_fragment[4 + k]); }
+					say("\n");
+				}
+			}
+			int adv = bt_airdrop ? bt_adv_command(bt_fragment, bt_used) : 0;
+			if (adv < 0) {
 				error = ENOBUFS;
+			} else if (adv == 0) {
+				if (opcode == 0x0c31 || opcode == 0x0c33 || opcode == 0x0c35 || opcode == 0x0c5a || opcode == 0x0c5b ||
+				    opcode == 0x2007 || opcode == 0x204a || opcode == 0x2024 || opcode == 0x2031 ||
+				    opcode == 0x2074 || opcode == 0x207d || (opcode >> 10) == 0x3f) {
+					error = bt_host_command(bt_fragment + 1, bt_used - 1);
+				} else if (!bt_hci_send(bt_protocol, bt_mbox, bt_fragment + 1, bt_used - 1)) {
+					error = ENOBUFS;
+				}
 			}
 			if (bt_tx_said++ < 700 && opcode != 0x200b && opcode != 0x200c) {
 				say("scsc-bt: iOS TX unit %u HCI %#x len %u errno %d\n", unit, opcode, bt_used - 1, error);
@@ -3456,6 +4217,7 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 }
 
 static unsigned bt_card_said;
+static bool bt_cmds_said, bt_vendor_event_said;
 
 static errno_t
 scsc_bt_getopt(__unused kern_ctl_ref ref, __unused uint32_t unit, __unused void *info, int opt, void *data, size_t *len)
@@ -3516,39 +4278,47 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 			unit = bt_unit;
 			lck_mtx_unlock(&scsc_bt_lock);
 			if (n > 0 && unit != 0) {
-				/* Broadcom vendor commands the SCSC firmware does not know come back as
-				 * Command Status (Unknown Command). iOS's BCM VSC event parser
-				 * (bcm_vsc.c) rejects a completion with fewer than two bytes after the
-				 * status ("Invalid data size %d") and then times the command out, which
-				 * aborts the whole stack. Complete such a command here as a Command
-				 * Complete with the same status and two zero bytes, so its callback
-				 * finishes; the opcode is echoed so the stack matches it. */
-				uint16_t vendor = n == 6 && h4[1] == 0x0f ? hip_u16(h4 + 5) :
-				    n == 7 && h4[1] == 0x0e ? hip_u16(h4 + 4) : 0;
-				if (vendor == 0xfce2 || vendor == 0xfd1b) {
-					uint8_t first;
-					lck_mtx_lock(&scsc_bt_lock);
-					first = bt_vs_opcode == vendor ? bt_vs_first : 0;
-					lck_mtx_unlock(&scsc_bt_lock);
-					if (n == 6 && h4[1] == 0x0f && h4[3] == 1) {
-						uint8_t response[] = {4, 0x0e, 6, 1, h4[5], h4[6], 1, first, 0};
-						memcpy(h4, response, sizeof(response));
-						n = sizeof(response) - 1;
-					} else if (n == 7 && h4[1] == 0x0e && h4[6] != 0) {
-						uint8_t response[] = {4, 0x0e, 6, 1, h4[4], h4[5], h4[6], first, 0};
-						memcpy(h4, response, sizeof(response));
-						n = sizeof(response) - 1;
-					}
+				if (bt_airdrop) {
+					bt_adv_event(h4, &n);
+					if (n <= 0) { bt_hci_pop(bt_protocol, bt_mbox, index); continue; }
 				}
+				bt_scan_event(h4, &n);
+				if (n <= 0) { bt_hci_pop(bt_protocol, bt_mbox, index); continue; }
+				if (n >= 2 && h4[1] == 0xff) {
+					/* hyper's BT_Q_VENDOR_EVENTS: bluetoothd would take a controller's own vendor event for
+					 * Broadcom's. */
+					if (!bt_vendor_event_said) {
+						bt_vendor_event_said = true;
+						say("scsc-bt: controller vendor event 0xff not delivered\n");
+					}
+					bt_hci_pop(bt_protocol, bt_mbox, index);
+					continue;
+				}
+				/* Vendor commands, 0x2007 and 0x204a are answered locally in bt_host_command(). */
 				if (n == 70 && h4[1] == 0x0e && hip_u16(h4 + 4) == 0x1002 && h4[6] == 0) {
-					/* The local H4 layer implements these two configuration commands. */
+					/* hyper's BT_Q_LE_COMMANDS: the LE 4.0-4.2 commands bluetoothd counts on, plus the two local
+					 * erroneous-data-reporting commands answered in bt_host_command(). */
+					static const uint8_t le[4] = { 0xf7, 0xff, 0xff, 0x7f };
+
+					for (unsigned i = 0; i < 4; i++) {
+						h4[7 + 25 + i] |= le[i];
+					}
+					h4[7 + 24] |= 0x60;              /* LE Read Buffer Size, LE Read Local Supported Features */
 					h4[7 + 18] |= 0x0c;
+					if (!bt_cmds_said) {
+						bt_cmds_said = true;
+						say("scsc-bt: Read Local Supported Commands: LE bits set\n");
+					}
 				}
 				if (n == 6 && h4[1] == 0x0e && hip_u16(h4 + 4) == 0x0c03 && h4[6] == 0) {
 					lck_mtx_lock(&scsc_bt_lock);
 					bt_reporting = 0;
 					bt_host_flow = false;
 					bt_host_used = bt_host_mtu = bt_host_count = 0;
+					bt_scan_held_len = 0;
+					bt_scan_expect = 0;
+					bt_scan_on = false;
+					bt_adv_reset();
 					memset(bt_links, 0, sizeof(bt_links));
 					lck_mtx_unlock(&scsc_bt_lock);
 				}
@@ -3580,6 +4350,10 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 					unsigned status = h4[1] == 0x0e && n >= 6 ? h4[6] : h4[1] == 0x0f && n == 6 ? h4[3] : 0;
 					say("scsc-bt: iOS RX unit %u event %#x HCI %#x status %#x\n", unit, h4[1], opcode, status);
 				}
+				if (h4[1] == 0x3e && n >= 4 && bt_rx_sub_said++ < 400) {
+					/* LE Meta: what bluetoothd actually receives (2 = advertising report). */
+					say("scsc-bt: iOS RX unit %u LE subevent %#x len %u\n", unit, h4[3], n);
+				}
 			}
 			bt_hci_pop(bt_protocol, bt_mbox, index);
 		}
@@ -3595,12 +4369,20 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 {
 	struct kern_ctl_reg reg = {0};
 	thread_t worker;
+	uint32_t scan60 = 0, airdrop = 0;
+	bt_scan_60 = PE_parse_boot_argn("bt_scan_60", &scan60, sizeof(scan60)) && scan60 != 0;
+	if (PE_parse_boot_argn("bt_airdrop", &airdrop, sizeof(airdrop)) && airdrop != 0) {
+		bt_airdrop = true;
+		bt_airdrop_legacy = airdrop == 2;
+		bt_adv_legacy = airdrop == 2;
+	}
 	if (r32(protocol, 0x50) & 2u) {
 		say("scsc-bt: ACL transport requires R4 foreground interrupts\n");
 		return false;
 	}
 	bt_protocol = protocol;
 	bt_mbox = mbox;
+	bt_adv_reset();
 	strlcpy(reg.ctl_name, "com.apple.uart.bluetooth", sizeof(reg.ctl_name));
 	reg.ctl_flags = CTL_FLAG_REG_SOCK_STREAM;
 	reg.ctl_recvsize = 64 * 1024;
@@ -3617,10 +4399,51 @@ scsc_bt_publish(vm_offset_t protocol, vm_offset_t mbox, const uint8_t address[6]
 	}
 	thread_deallocate(worker);
 	HakiosBTNodeStart(address, 4000000);
+	if (bt_airdrop) {
+		say("scsc-bt: AirDrop LE hooks enabled (bt_airdrop=%u, 0xfe29 -> %#x%s)\n", airdrop, bt_airdrop_legacy ? 0x200c : 0x2042,
+		    bt_adv_legacy ? ", legacy adv" : "");
+	}
 	say("scsc-bt: iOS H4 command/event/ACL transport published\n");
 	return true;
 }
 #endif
+
+/*
+ * The phone's own Bluetooth address: boot-arg bt_mac or fw/btmac.info (androidboot.btmacaddr, written by
+ * tools/troika-scsc-fw.py --dtb). Kept in HCI's byte order (LAP low byte first), the order Read BD_ADDR gives and
+ * HakiosBTNodeStart() reverses for local-mac-address. False when neither has a valid address.
+ */
+static bool
+scsc_bt_mac_load(uint8_t address[6])
+{
+	char text[32] = "";
+	const uint8_t *file = NULL;
+	uint64_t size = 0;
+	uint8_t addr[6];
+	const char *from = NULL;
+
+	if (PE_parse_boot_arg_str("bt_mac", text, sizeof(text)) && text[0] != 0) {
+		if (hakios_macaddr_parse(text, strlen(text), addr)) {
+			from = "boot-arg bt_mac";
+		} else {
+			say("scsc-bt: bt_mac is not an address\n");
+		}
+	}
+	if (from == NULL) {
+		file = hakios_image_file("fw", "btmac.info", &size, NULL);
+		if (file != NULL && hakios_macaddr_parse((const char *)file, size > 64 ? 64 : (size_t)size, addr)) {
+			from = "fw/btmac.info";
+		}
+	}
+	if (from == NULL) {
+		return false;
+	}
+	for (int i = 0; i < 6; i++) {
+		address[i] = addr[5 - i];
+	}
+	say("scsc-bt: the phone's Bluetooth address, from %s: %02x:%02x:%02x:..:..:..\n", from, addr[0], addr[1], addr[2]);
+	return true;
+}
 
 static void
 scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge)
@@ -3642,6 +4465,9 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	uint32_t conf = heap_alloc(mem, (uint32_t)config_size, 0);
 	uint8_t *b = (uint8_t *)(mem + bhcs), *p = (uint8_t *)(mem + proto);
 	vm_offset_t protocol = mem + proto;
+	uint8_t address[6] = {0}, hci_address[6] = {0};
+	bool have_factory = bridge && scsc_bt_mac_load(address);
+	bool have_address = have_factory;
 	/* BT consumes the complete HCF, unlike the WLAN MIB record area. */
 	memcpy((void *)(mem + conf), config, (size_t)config_size);
 	hip_put32(b, 2);
@@ -3649,9 +4475,16 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	hip_put32(b + 8, BT_PROTOCOL_SIZE);
 	hip_put32(b + 12, conf);
 	hip_put32(b + 16, (uint32_t)config_size);
-	/* Diagnostic local address. The probe neither advertises nor connects. */
-	hip_put32(b + 20, 2);
-	hip_put16(b + 26, 0x0250);
+	if (have_factory) {
+		/* struct BHCS: LAP (24 bits), UAP, NAP (padded to offset 26); the address is in HCI byte order. */
+		hip_put32(b + 20, (uint32_t)address[0] | (uint32_t)address[1] << 8 | (uint32_t)address[2] << 16);
+		b[24] = address[3];
+		hip_put16(b + 26, (uint16_t)(address[4] | (uint16_t)address[5] << 8));
+	} else {
+		/* Diagnostic local address. The probe neither advertises nor connects. */
+		hip_put32(b + 20, 2);
+		hip_put16(b + 26, 0x0250);
+	}
 	hip_put32(p, BT_PROTOCOL_MAGIC);
 	hip_put16(p + 0x04, 2);                /* AP -> M4 foreground */
 	hip_put16(p + 0x14, BT_R4_BG);         /* AP -> R4 background */
@@ -3668,17 +4501,35 @@ scsc_bt_probe(vm_offset_t mem, vm_offset_t mbox, uint32_t panic_off, bool bridge
 	}
 	say("scsc-bt: START_CFM, controller flags %#x, features %#x\n", r32(protocol, 0x4c), r32(protocol, 0x50));
 	static const uint8_t reset[] = {0x03, 0x0c, 0}, read_address[] = {0x09, 0x10, 0};
-	uint8_t address[6] = {0};
 	if (bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL) && bridge) {
-		bool scan_ok = bt_ble_probe(protocol, mbox);
-		if (scan_ok && bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL) &&
-		    bt_hci_command(protocol, mbox, read_address, sizeof(read_address), address) &&
-		    (address[0] || address[1] || address[2] || address[3] || address[4] || address[5])) {
+		bool scan_ok = true;
+		uint32_t probe_scan = 1;
+
+		PE_parse_boot_argn("bt_probe_scan", &probe_scan, sizeof(probe_scan));
+		if (probe_scan != 0) {
+			scan_ok = bt_ble_probe(protocol, mbox);
+		} else {
+			say("scsc-bt: bt_probe_scan=0: skipping the BLE probe scan\n");
+		}
+		if (scan_ok && bt_hci_command(protocol, mbox, reset, sizeof(reset), NULL)) {
+			bool read_ok = bt_hci_command(protocol, mbox, read_address, sizeof(read_address), hci_address);
+			bool hci_set = read_ok && (hci_address[0] || hci_address[1] || hci_address[2] || hci_address[3] ||
+			    hci_address[4] || hci_address[5]);
+
+			if (hci_set && have_factory && memcmp(hci_address, address, 6) != 0) {
+				say("scsc-bt: controller reports another BD_ADDR than fw/btmac.info; keeping the phone's address\n");
+			}
+			if (!have_address && hci_set) {
+				memcpy(address, hci_address, 6);
+				have_address = true;
+			}
+			if (have_address) {
 #ifdef HAKIOS_BCM4361_BT
-			if (scsc_bt_publish(protocol, mbox, address)) { goto out; }
+				if (scsc_bt_publish(protocol, mbox, address)) { goto out; }
 #else
-			say("scsc-bt: iOS bridge requires the existing BT registry helper (HAKIOS_BCM4361_BT)\n");
+				say("scsc-bt: iOS bridge requires the existing BT registry helper (HAKIOS_BCM4361_BT)\n");
 #endif
+			}
 		}
 	}
 	say("scsc-bt: STOP_CFM %s\n", bt_service_request(mem, mbox, 2, 0) ? "received" : "timed out");
@@ -3837,6 +4688,12 @@ scsc_start(uint32_t steps)
 		scsc_bt_probe(mem, mbox, panic_off, steps == 8);
 	}
 	if (steps >= 6) {
+		uint32_t bt_only = 0;
+
+		if (steps == 8 && PE_parse_boot_argn("scsc_bt_only", &bt_only, sizeof(bt_only)) && bt_only != 0) {
+			say("scsc: BT-only diagnostic: the Wi-Fi station is not started\n");
+			return;
+		}
 		hip_station(mem, mbox, panic_off);		/* does not return: it keeps the queues */
 	} else if (steps >= 4) {
 		hip_probe(mem, mbox, steps >= 5);

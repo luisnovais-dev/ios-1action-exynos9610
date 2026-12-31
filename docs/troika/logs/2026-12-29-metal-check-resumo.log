@@ -1,0 +1,53 @@
+# Metal no troika: resumo das execuções de 2026-12-29 (noite)
+# Isto é um resumo das linhas lidas no console. O log bruto ficou em /tmp e foi
+# apagado pela limpeza do /tmp antes de ser copiado; não é uma transcrição literal.
+# Imagens locais (fora do git): xnu-troika-metal-fix1.img, fix2.img, fix3.img.
+# Kernel: 2.1.13-hakios-darwin22.5-exynos9610-g85fb3317-dirty (guard8, patch 1527).
+# Aparelho: fastboot boot (RAM); restart_to=fastboot na linha de comando.
+
+## fix1: só contagem de referências no hakios_drm_map/hakios_drm_unmap
+- boot metal=2: 0 hakios-guard, SpringBoard e mediaserverd estáveis; tela inicial desenhada.
+- MESA: error: mmap(..., size=48/688384/...) failed: ... em buffers de índice (o PanVk mapeia
+  uma faixa cujo tamanho não é o do BO inteiro); corrigido no fix2.
+
+## fix2: libhakios.vk 86ebd738dbc8cded5106faa8ecc22a5ad6fc546f2b86b81d99be533f4b187e43
+- boot metal=2: 0 hakios-guard e 0 MESA: error: mmap; SpringBoard, mediaserverd, backboardd,
+  chronod e outros criam o HakiosMetalDevice (Mali-G72) e o sistema fica navegável.
+- Aba GPU do System Check (gpucheck): done 59 pass, 10 fail, 5 crashed, 0 hung, 10 skipped
+  (84 tests, 108.0 s).
+  metal.device PASS (Mali-G72); metal.compute FAIL (the kernel does not build: foreign function);
+  coreimage.software/default FAIL (preto); scenekit/spritekit CRASHED (marcados de execuções anteriores).
+- Aba Metal do System Check (metalcheck): run: 137 tests.
+  A primeira execução caiu em metal.mps com SIGABRT (MPSMatrix, dentro do Metal.framework).
+  A execução seguinte marcou metal.mps e foi até metal.mem.room PASS (3,18 s; footprint 413 MB antes).
+  Resultados parciais: 67 PASS, 112 FAIL, 8 SKIP, 2 CRASHED (duas execuções somadas);
+  muitas falhas eram 'foreign function' em shaders compilados com newLibraryWithSource:.
+
+## fix3: HakiosMetal 3b12f8ddbad196d5f28e739f4033c570c5459952c3ebcda64ebebd388dc0af04
+# (frontend converte _MTLFunction da Apple em NBFunction pelo bitcodeData/AIR)
+- boot metal=2: 0 hakios-guard e 0 MESA: error: mmap; tela inicial desenhada.
+- Aba Metal: run: 137 tests (metal.gputime marcado de execução anterior).
+- 129 resultados: 65 PASS, 59 FAIL, 4 SKIP, 1 CRASHED (metal.mps marcado de execução anterior).
+- Passaram a funcionar, entre outros: metal.triangle deixou de ser 'foreign function' (agora falha
+  porque a função de vértice é nula; ver abaixo), metal.engine chegou ao draw indireto, metal.features
+  só falhou em framebuffer fetch, metal.view.range chegou às views, metal.compute só falhou por
+  FunctionConstant { index: 0 } em vez de foreign function.
+- Falhas restantes incluem: seletores ausentes no frontend (draw indireto, useHeap, parentRelativeLevel,
+  swizzle, lodMinClamp, depthClip, globalTraceObjectID, parallelRenderCommandEncoder), MSAA
+  (metal.msaa e variantes com pixels a zero/NaN), metal.spritekit/scenekit com pixels errados,
+  metal.event (MTLSharedEventListener initWithDispatchQueue: deu nil), metal.indirect/heap/engine
+  (seletores), metal.compute/compute.unorm8 (FunctionConstant), PVRTC (metal.compressed), ClipDistance
+  (metal.clip), simd/samplepos (UnknownIntrinsic), metal.mps (SIGABRT) e metal.maps.satellite
+  (FramebufferFetch).
+- metal.mem.room: não completou. Antes da alocação o app tinha footprint de 910 MB (413 MB no fix2);
+  o app e vários daemons foram encerrados por OS_REASON_JETSAM logo depois do 'before'.
+- Não testado depois do fix3: correções offline de frontend (constantes zero em newFunctionWithName:,
+  parentRelativeLevel/Slice, useHeap:, globalTraceObjectID) e extensões de bridge para draw indireto etc.
+
+## Observações
+- O SystemCheck é feito para o port do Redmi K40 (xiongnemo/ios-system-check 1.11, MIT). Alguns casos
+  testam peculiaridades do driver do K40; metal.triangle, por exemplo, usa função de vértice nula e
+  espera que o driver forneça um quad de ecrã inteiro (o comentário do metal.m diz que num iPhone o
+  Metal recusa).
+- O log bruto desta noite não foi preservado; os números acima foram lidos no console durante as
+  execuções e estão também resumidos em METAL.md e SYSTEMCHECK.md.

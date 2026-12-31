@@ -1,0 +1,51 @@
+# 2026-12-30 01:51:51: xnu-troika-wifi-bt10.img (SHA-256 6aea5d13... completo em imagens-troika/xnu-troika-wifi-bt10.sha256)
+# Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs e nomes removidos).
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/bt/bt10-20261230-015151/serial-raw.log.
+# bt_adv_probe=1: extended scan/adv continuam 0x0c; legacy 0x2005/0x2006/0x2008/0x200a = status 0; return sem panic.
+
+scsc-bt: HCI 0x2001 Command Complete status 0
+scsc-bt: HCI 0x200b Command Complete status 0
+scsc-bt: HCI 0x200c Command Complete status 0
+scsc-bt: adv probe: extended scan/adv HCI
+scsc-bt: HCI 0x203d Command Complete status 0xc
+scsc-bt: HCI 0x2041 Command Complete status 0xc
+scsc-bt: HCI 0x2042 Command Complete status 0xc
+scsc-bt: HCI 0x2035 Command Complete status 0
+scsc-bt: HCI 0x2036 Command Complete status 0xc
+scsc-bt: HCI 0x2037 Command Complete status 0xc
+scsc-bt: HCI 0x2039 Command Complete status 0xc
+scsc-bt: adv probe: legacy advertising HCI
+scsc-bt: HCI 0x2005 Command Complete status 0
+scsc-bt: HCI 0x2006 Command Complete status 0
+scsc-bt: HCI 0x2008 Command Complete status 0
+scsc-bt: HCI 0x200a Command Complete status 0
+scsc-bt: adv probe: done
+scsc-bt: AirDrop LE hooks enabled (bt_airdrop=1, 0xfe29 -> 0x2042)
+scsc-bt: iOS H4 command/event/ACL transport published
+[   31.328350]: scsc-bt: HCI 0x2001 Command Complete status 0
+[   31.338452]: scsc-bt: HCI 0x200b Command Complete status 0
+[   31.348556]: scsc-bt: HCI 0x200c Command Complete status 0
+[   34.379588]: scsc-bt: HCI 0x200c Command Complete status 0
+[   34.379618]: scsc-bt: adv probe: extended scan/adv HCI
+[   34.389664]: scsc-bt: HCI 0x203d Command Complete status 0xc
+[   34.399727]: scsc-bt: HCI 0x2041 Command Complete status 0xc
+[   34.409840]: scsc-bt: HCI 0x2042 Command Complete status 0xc
+[   34.419944]: scsc-bt: HCI 0x2042 Command Complete status 0xc
+[   34.430006]: scsc-bt: HCI 0x2035 Command Complete status 0
+[   34.440059]: scsc-bt: HCI 0x2036 Command Complete status 0xc
+[   34.450141]: scsc-bt: HCI 0x2035 Command Complete status 0
+[   34.460277]: scsc-bt: HCI 0x2037 Command Complete status 0xc
+[   34.470343]: scsc-bt: HCI 0x2039 Command Complete status 0xc
+[   34.480410]: scsc-bt: HCI 0x2039 Command Complete status 0xc
+[   34.490766]: scsc-bt: HCI 0x203d Command Complete status 0xc
+[   34.490790]: scsc-bt: adv probe: legacy advertising HCI
+[   34.500851]: scsc-bt: HCI 0x2005 Command Complete status 0
+[   34.510953]: scsc-bt: HCI 0x2006 Command Complete status 0
+[   34.521023]: scsc-bt: HCI 0x2008 Command Complete status 0
+[   34.531083]: scsc-bt: HCI 0x200a Command Complete status 0
+[   34.541149]: scsc-bt: HCI 0x200a Command Complete status 0
+[   34.541168]: scsc-bt: adv probe: done
+[   34.672017]: scsc-bt: AirDrop LE hooks enabled (bt_airdrop=1, 0xfe29 -> 0x2042)
+[   34.672026]: scsc-bt: iOS H4 command/event/ACL transport published
+usb> return
+usb: ending the run: the loader will restart the phone

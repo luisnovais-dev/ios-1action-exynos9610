@@ -1,2 +1,5 @@
 # Experiment: hand process 1 over to the real Darwin launchd.
+# Seed the Wi-Fi service in configd's preferences before launchd starts (see net_test wifi-service;
+# adapted from Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh, MIT-0).
+/redwood/bin/net_test wifi-service &
 exec /sbin/launchd.darwin

@@ -133,6 +133,7 @@ extern uint64_t kvtophys(vm_offset_t va);
 extern void FlushPoC_DcacheRegion(vm_offset_t va, size_t length);
 extern void loader_log_line(const char *line);
 extern uint32_t loader_log_tap_set(void (*tap)(char c), void (*history)(const char *text, uint32_t len));
+extern void loader_log_dump_msgbuf(void);
 extern void loader_return(void);
 extern void hakios_var_save_on_return(void);
 extern void hakios_ufs_summary(const char *when, int how);     /* hakios.ufs.c (or the stub): ufs=3's summary */
@@ -1367,7 +1368,8 @@ console(char *line)
 		con("usb> %s%s%s\n", line, *arg ? " " : "", arg);
 	if (strcmp(line, "help") == 0) {
 		con("usb: help, stat, uptime, sysctl NAME, sysctl NAME=N, bl (the panel's brightness), bl N (set it, 0-255), "
-		    "log (the kernel's log again from its start), shot [N] (the panel's picture, binary: tools/usb-shot.py), "
+		    "log (the kernel's log again from its start), msgbuf (the kernel's printf/IOLog buffer now), "
+		    "shot [N] (the panel's picture, binary: tools/usb-shot.py), "
 		    "camshot [N] [tp] (the S9's front camera, cam_s9=6: tools/usb-shot.py --cam), "
 		    "ufs (the storage's ufs=3 summary), "
 		    "abox [tone [S] | rec [S] | r BLOCK OFF [N] | w BLOCK OFF VALUE | set NAME VALUE] (the S9's speaker path, abox=N; "
@@ -1434,6 +1436,10 @@ console(char *line)
 		con("usb: the kernel's log from its start:\n");
 		(void)loader_log_tap_set(tap, history);
 		con("usb: (end of what the kernel keeps; the rest was sent as it came)\n");
+	} else if (strcmp(line, "msgbuf") == 0) {
+		con("usb: the kernel's printf/IOLog buffer now:\n");
+		loader_log_dump_msgbuf();
+		con("usb: (end of the kernel's printf/IOLog buffer)\n");
 	} else if (strcmp(line, "shot") == 0) {
 		shot_begin(arg);
 	} else if (strcmp(line, "camshot") == 0) {

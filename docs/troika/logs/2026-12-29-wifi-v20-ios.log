@@ -1,0 +1,41 @@
+# 2026-12-29: xnu-troika-wifi-v20.img (SHA-256 5e0448a06cd0585acf2b47a9823ee8a76e79cd1cb05271c084140235f554f1f5)
+# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto (removido em 2026-12-30 depois deste trecho) esteve em troika/wifi/v20-20261229-222526/.
+scsc: MLME_SET_COUNTRY_REQ BR, DFS region 1, 5 rules: 0
+scsc: MLME_ADD_SCAN_REQ active, 35 channel(s), 15 passive, name 0 bytes, sender 0xc013, headroom 248
+scsc: scan done, 14 network(s), debug indications 344
+scsc: joined (WPA2), link up
+net_test: wifi: configd has a network service for en0 after 19.4 s: it configures it itself
+net_test: wifi: published AirPort <UUID omitido> inet <IP omitido> router <IP omitido>: ok
+net_test: store: 7 keys match Setup:/Network/.*
+net_test:   Setup:/Network/Global/IPv4 = { ServiceOrder = ( "<UUID omitido>" ); }
+net_test:   Setup:/Network/Interface/en0/AirPort = { JoinMode = Automatic; }
+net_test:   Setup:/Network/Service/<UUID omitido> = { UserDefinedName = "Wi-Fi"; }
+net_test:   Setup:/Network/Service/<UUID omitido>/DNS = { }
+net_test:   Setup:/Network/Service/<UUID omitido>/IPv4 = { ConfigMethod = DHCP; }
+net_test:   Setup:/Network/Service/<UUID omitido>/IPv6 = { ConfigMethod = Automatic; }
+net_test:   Setup:/Network/Service/<UUID omitido>/Interface = { DeviceName = en0; Hardware = AirPort; Type = Ethernet; UserDefinedName = "Wi-Fi"; }
+usb> wifi ip
+usb: wifi ip: en0's link is up; address <IP omitido>, mask <máscara omitida>; the default route's gateway <IP omitido> on en0
+usb> wifi stat
+usb: wifi stat: en0 link up; sent 173 frames (23684 bytes), received 151 (69763 bytes); dropped 0 out, 0 in
+usb: wifi stat: en0 in by size: 64 <= 128, 45 <= 576, 9 <= 1200, 33 <= 1514, 0 bigger (the last 0); the biggest 1454
+usb: wifi stat: en0 out by size: 139 <= 128, 23 <= 576, 7 <= 1200, 4 <= 1514; the biggest 1294
+usb: wifi stat: en0 in by kind: 127 IPv4, 4 IPv6, 20 ARP, 0 other; 80 TCP, 48 UDP, 31 from DNS servers
+usb: wifi stat: the interface's own count: 151 packets in (69763 bytes, 0 errors), 173 out (23684 bytes, 0 errors), 0 dropped, 0 of no protocol
+usb: wifi stat: IP: 141 in, 0 bad checksum, 0 too short or bad length, 0 fragments (0 put together), 140 delivered
+usb: wifi stat: UDP: 78 in, 0 bad checksum, 0 to no socket
+usb: wifi stat: TCP: 9 connections tried, 9 made, 2 dropped; in: 41 packets in order (40797 bytes), 0 bad checksum, 1 duplicate, 3 out of order; out: 90 packets, 0 sent again, 0 retransmit timeouts
+usb: wifi stat: DHCP's DNS server: <IP omitido>; ; SCSC c173 q173 u148 m19 qf0 cp0 qx16 now0 ns18 nf0 pf0 cfm0/0/0/0 sl1100
+usb> wifi ping
+usb: wifi ping <IP omitido>: 1: 64 bytes back in 5.184 ms
+usb: wifi ping <IP omitido>: 2: 64 bytes back in 7.171 ms
+usb: wifi ping <IP omitido>: 3: 64 bytes back in 12.612 ms
+usb: wifi ping <IP omitido>: 4: 64 bytes back in 8.921 ms
+usb: wifi ping <IP omitido>: 4 of 4 answered (64 bytes each)
+usb> wifi dns google.com
+usb: wifi dns google.com: <IP omitido> answers in 12 ms: code 0, 1 answer: <IP omitido>
+usb> wifi tcp example.com 80 /
+usb: wifi tcp example.com: is <IP omitido> (DNS, 8 ms)
+usb: wifi tcp <IP omitido> port 80: connected in 26 ms; GET /
+usb: wifi tcp <IP omitido>: "HTTP/1.1 200 OK": 928 bytes in 59 ms (15 KB/s, 2 reads); the server closed it (0)
+usb: wifi tcp <IP omitido>: meanwhile TCP had 3 packets in order (928 bytes), 0 with a bad checksum, 0 duplicate, 0 out of order; sent 0 again, 0 retransmit timeouts

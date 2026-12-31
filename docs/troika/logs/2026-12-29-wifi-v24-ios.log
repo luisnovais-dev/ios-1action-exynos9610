@@ -1,0 +1,29 @@
+# 2026-12-29: xnu-troika-wifi-v24.img (SHA-256 f4d48eca0c55e03947de6a9583714c7c393014789aff2c1e3c2963268bd1f9f2)
+# Trecho anonimizado (nomes de rede, MACs, IPs e UUIDs omitidos); o log bruto (removido em 2026-12-30 depois deste trecho) esteve em troika/wifi/v24-20261229-225940/.
+scsc: MLME_SET_COUNTRY_REQ BR, DFS region 1, 5 rules: 0
+scsc: MLME_ADD_SCAN_REQ active, 35 channel(s), 15 passive, name 0 bytes, sender 0xc013, headroom 248
+scsc: scan done, 14 network(s), debug indications 315
+scsc: MLME_CONNECT_REQ BSSID <BSSID omitido> WPA2 freq 2412 sender 0xc01b
+scsc: joined (WPA2), link up
+net_test: wifi: configd has no network service for en0 (a kernel without its IOKit objects): DHCP asked for
+net_test: wifi: published AirPort <UUID omitido> inet <IP omitido> router <IP omitido>: ok
+net_test: store: 20 keys match State:/Network/.*
+net_test:   State:/Network/Interface/en0/AirPort = { ... "PHY_MODE" = { "PHYMODE_ACTIVE" = 16; "PHYMODE_SUPPORTED" = 30; }; ... }
+net_test:   Setup:/Network/Service/<UUID omitido>/Interface = { DeviceName = en0; Hardware = AirPort; Type = Ethernet; UserDefinedName = "Wi-Fi"; }
+usb: wifi ip: en0's link is up; address <IP omitido>, mask <máscara omitida>; the default route's gateway <IP omitido> on en0
+usb: wifi ping <IP omitido>: 1: 64 bytes back in 4.688 ms
+usb: wifi ping <IP omitido>: 4 of 4 answered (64 bytes each)
+usb: wifi dns google.com: <IP omitido> answers in 9 ms: code 0, 1 answer: <IP omitido>
+usb: wifi tcp example.com: is <IP omitido> (DNS, 4 ms)
+usb: wifi tcp <IP omitido> port 80: connected in 28 ms; GET /
+usb: wifi tcp <IP omitido>: "HTTP/1.1 200 OK": 928 bytes in 67 ms (13 KB/s, 2 reads); the server closed it (0)
+usb: wifi tcp <IP omitido>: meanwhile TCP had 3 packets in order (928 bytes), 0 with a bad checksum, 0 duplicate, 0 out of order; sent 0 again, 0 retransmit timeouts
+2026-12-29 23:02:52.690 wifid: linkMaxRate for nSS:1 bw:20 phy:11n : 72200
+# -3903: 0 ocorrências no log.
+# Depois de desligar/religar o Wi-Fi (varredura completa), conexão em 5 GHz:
+scsc: MLME_CONNECT_REQ BSSID <BSSID omitido> WPA2 freq 5220 sender 0xc1e9
+scsc: joined (WPA2), link up
+2026-12-29 23:09:02.704 wifid: linkMaxRate for nSS:1 bw:20 phy:11ac : 86700
+# O mesmo teste de ping/DNS/HTTP acima foi executado já conectado em 5 GHz, com as mesmas respostas.
+# Em 2026-12-29, o return com o resumo no loader_return causou panic (Console I/O from interrupt-disabled context @serial_console.c:168); a v25
+# move o resumo para hakios_wifi_stop. O aparelho voltou ao fastboot sozinho.

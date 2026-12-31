@@ -366,6 +366,13 @@ loader_log_append_msgbuf(void)
 	}
 }
 
+/* On demand, for the USB console's "msgbuf": what printf()/IOLog() wrote so far, without ending the run. */
+void
+loader_log_dump_msgbuf(void)
+{
+	loader_log_append_msgbuf();
+}
+
 void
 loader_return(void)
 {

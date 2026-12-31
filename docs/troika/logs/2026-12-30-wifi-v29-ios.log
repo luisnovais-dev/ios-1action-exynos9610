@@ -1,0 +1,62 @@
+# 2026-12-30 01:03:17: xnu-troika-wifi-v29.img (SHA-256 d5c41001d8... completo em imagens-troika/xnu-troika-wifi-v29.img.sha256)
+# Teste no aparelho em janela de fastboot, leitor unico; trecho anonimizado (MACs, IPs, UUIDs e nomes de rede removidos).
+# Log bruto (removido em 2026-12-30 depois de publicar este trecho) esteve em troika/wifi/v29-20261230-010317/serial-raw.log.
+# Resumo: configd aceita o servico semeado e o configura sozinho; published AirPort no UUID semeado;
+# wifi ip com endereco/mascara/roteador; wifi stat com 0 drops; DNS e HTTP/1.1 200 OK; return sem panic.
+# (o resumo apple80211 iniciou como "apple80211: in thi..." e o reset cortou o restante; ver o texto abaixo).
+
+# --- servico, configd e publicacao ---
+net_test: wifi-service: preferences already have a service for en0 (en0): unchanged
+net_test: wifi: en0 is there after 22.8 s
+net_test: wifi: configd has a network service for en0 after 17.3 s: it configures it itself
+net_test: wifi: published AirPort <SEEDED-UUID> inet <IP> router <IP>: ok
+net_test: store: 7 keys match Setup:/Network/.*
+net_test:   Setup:/Network/Global/IPv4 = { ServiceOrder = ( "<SEEDED-UUID>" ); }
+net_test:   Setup:/Network/Interface/en0/AirPort = { JoinMode = Automatic; }
+net_test:   Setup:/Network/Service/<SEEDED-UUID> = { UserDefinedName = "Wi-Fi"; }
+net_test:   Setup:/Network/Service/<SEEDED-UUID>/DNS = { }
+net_test:   Setup:/Network/Service/<SEEDED-UUID>/IPv4 = { ConfigMethod = DHCP; }
+net_test:   Setup:/Network/Service/<SEEDED-UUID>/IPv6 = { ConfigMethod = Automatic; }
+net_test:   Setup:/Network/Service/<SEEDED-UUID>/Interface = { DeviceName = en0; Hardware = AirPort; Type = Ethernet; UserDefinedName = "Wi-Fi"; }
+
+# --- comandos da serial ---
+usb> wifi
+usb> wifi ip
+usb: wifi ip: en0's link is up; address <IP>, mask <IP>; the default route's gateway <IP> on en0
+usb> wifi stat
+usb: wifi stat: en0 link up; sent 225 frames (41216 bytes), received 262 (131024 bytes); dropped 0 out, 0 in
+usb: wifi stat: en0 in by size: 110 <= 128, 66 <= 576, 14 <= 1200, 72 <= 1514, 0 bigger (the last 0); the biggest 1454
+usb: wifi stat: en0 out by size: 176 <= 128, 29 <= 576, 7 <= 1200, 13 <= 1514; the biggest 1294
+usb: wifi stat: en0 in by kind: 223 IPv4, 6 IPv6, 33 ARP, 0 other; 79 TCP, 150 UDP, 32 from DNS servers
+usb: wifi stat: the interface's own count: 262 packets in (131024 bytes, 0 errors), 225 out (41216 bytes, 0 errors), 0 dropped, 0 of no protocol
+usb: wifi stat: IP: 237 in, 0 bad checksum, 0 too short or bad length, 0 fragments (0 put together), 227 delivered
+usb: wifi stat: UDP: 170 in, 0 bad checksum, 0 to no socket
+usb: wifi stat: TCP: 8 connections tried, 8 made, 0 dropped; in: 55 packets in order (48962 bytes), 0 bad checksum, 0 duplicate, 0 out of order; out: 102 packets, 0 sent again, 6 retransmit timeouts
+usb: wifi stat: DHCP's DNS server: <IP>; ; SCSC c225 q225 u201 m19 qf0 cp0 qx6 now0 ns0 nf0 pf0 cfm0/0/0/0 sl1100
+usb> wifi tcp example.com 80 /
+usb: wifi tcp example.com: is <IP> (DNS, 6 ms)
+usb: wifi tcp <IP> port 80: connected in 28 ms; GET /
+usb: wifi tcp <IP>: "HTTP/1.1 200 OK": 928 bytes in 59 ms (15 KB/s, 2 reads); the server closed it (0)
+usb: wifi tcp <IP>: meanwhile TCP had 3 packets in order (928 bytes), 0 with a bad checksum, 0 duplicate, 0 out of order; sent 0 again, 0 retransmit timeouts
+
+# --- apple80211 (amostras) ---
+[  102.514520]: apple80211: wifid gets 12 (CARD_CAPABILITIES), value 0, 13 bytes: answered
+[  102.616872]: apple80211: wifid gets 103 (CURRENT_NETWORK), value 0, 1164 bytes: error 6
+[  102.629487]: apple80211: wifid gets 14 (PHY_MODE), value 0, 12 bytes: answered
+[  102.629518]: apple80211: wifid gets 15 (OP_MODE), value 1, 0 bytes: answered
+[  102.629602]: apple80211: wifid gets 16 (RSSI), value 0, 52 bytes: error 6
+[  102.629632]: apple80211: wifid gets 17 (NOISE), value 0, 52 bytes: error 6
+[  102.629657]: apple80211: wifid gets 4 (CHANNEL), value 0, 16 bytes: error 6
+[  102.629708]: apple80211: wifid gets 2 (AUTH_TYPE), value 0, 16 bytes: error 6
+[  102.629840]: apple80211: wifid gets 1 (SSID), value 0, 32 bytes: error 6
+[  102.629867]: apple80211: wifid gets 9 (BSSID), value 0, 6 bytes: error 6
+[  107.659404]: apple80211: AUTH_TYPE answer: lower 1 upper 8 extended 0, phase 4, capability 0x811, elements 349, RSN yes
+[  107.662805]: apple80211: wifid gets 103 (CURRENT_NETWORK), value 0, 1164 bytes: answered
+[  107.680495]: apple80211: wifid gets 353 (NSS), value 1, 0 bytes: answered
+[  107.680576]: apple80211: wifid gets 14 (PHY_MODE), value 0, 12 bytes: answered
+
+# --- encerramento ---
+usb> return
+usb: ending the run: the loader will restart the phone
+psci: cpu 1 ends the system: the return to the boot loader is the boot processor's to make
+[  138.866031]: apple80211: in thi

@@ -712,29 +712,32 @@ index 1d71c66629fb..a22095ccf5f0 100644
  	ret = persona_proc_adopt(p, persona, cred);
  
  	kauth_cred_unref(&cred);
-@@ -5586,10 +5685,75 @@ bad:
+@@ -5586,10 +5685,87 @@ bad:
   * Note:	The argument and environment vectors are user space pointers
   *		to arrays of user space pointers.
   */
 +/*
 + * Bring-up aid: the sysctl kern.exec_inject holds "LIBRARY NAME NAME ..."; every program
 + * whose file name is one of the NAMEs is started with DYLD_INSERT_LIBRARIES=LIBRARY in its
-+ * environment, so that dyld loads our library into it. Several such groups may follow each
-+ * other, separated by ";". A program named in more than one group gets every one of those
-+ * libraries, joined with ":" in the one DYLD_INSERT_LIBRARIES, so SpringBoard can carry both
-+ * our window-server library and the tweak loader. launchd refuses to pass DYLD_ variables
-+ * from a job description, which is why the kernel adds this one. Set once by our init (from
-+ * etc/inject.conf) before it hands over to launchd.
++ * environment, so that dyld loads our library into it. A NAME that starts with "/" is not a
++ * file name but a prefix of the path the program was executed from: "/Applications/" reaches
++ * every system application and "/private/var/containers/Bundle/Application/" the applications
++ * installed from IPAs, whatever their executables are called. Several such groups may follow
++ * each other, separated by ";". A program named in more than one group gets every one of
++ * those libraries, joined with ":" in the one DYLD_INSERT_LIBRARIES, so SpringBoard can carry
++ * both our window-server library and the tweak loader. launchd refuses to pass DYLD_
++ * variables from a job description, which is why the kernel adds this one. Set once by our
++ * init (from etc/inject.conf) before it hands over to launchd.
 + */
-+static char exec_inject_conf[512];
++static char exec_inject_conf[4096];
 +SYSCTL_STRING(_kern, OID_AUTO, exec_inject, CTLFLAG_RW | CTLFLAG_LOCKED, exec_inject_conf, sizeof(exec_inject_conf),
 +    "LIBRARY NAME... [; LIBRARY NAME...]: programs started with the library inserted");
 +
 +static bool
 +exec_inject_env(struct image_params *imgp, char *env, size_t size)
 +{
-+	const char *name, *p = exec_inject_conf;
-+	size_t namelen, used;
++	const char *name, *path, *p = exec_inject_conf;
++	size_t namelen, pathlen, used;
 +	bool any = false;
 +
 +	if (*p == 0 || imgp->ip_ndp == NULL) {
@@ -742,6 +745,8 @@ index 1d71c66629fb..a22095ccf5f0 100644
 +	}
 +	name = imgp->ip_ndp->ni_cnd.cn_nameptr;
 +	namelen = imgp->ip_ndp->ni_cnd.cn_namelen;
++	path = imgp->ip_ndp->ni_cnd.cn_pnbuf;
++	pathlen = path != NULL ? strlen(path) : 0;
 +	used = strlcpy(env, "DYLD_INSERT_LIBRARIES=", size);
 +	while (*p != 0) {
 +		const char *library;
@@ -762,9 +767,16 @@ index 1d71c66629fb..a22095ccf5f0 100644
 +			while (*p != 0 && *p != ' ' && *p != ';') {
 +				p++;
 +			}
-+			if (!matched && (size_t)(p - word) == namelen && namelen != 0 && liblen != 0 &&
-+			    strncmp(word, name, namelen) == 0) {
-+				matched = true;         /* this group names this program; its library is added once */
++			if (!matched && liblen != 0 && (size_t)(p - word) != 0) {
++				if (word[0] == '/') {
++					/* a path prefix of the executable (.../Applications/NAME.app/NAME) */
++					if (pathlen >= (size_t)(p - word) && strncmp(word, path, (size_t)(p - word)) == 0) {
++						matched = true;
++					}
++				} else if ((size_t)(p - word) == namelen && namelen != 0 &&
++				    strncmp(word, name, namelen) == 0) {
++					matched = true;         /* this group names this program; its library is added once */
++				}
 +			}
 +		}
 +		if (matched && liblen != 0 && used + 1 + liblen < size) {
@@ -784,7 +796,7 @@ index 1d71c66629fb..a22095ccf5f0 100644
  static int
  exec_extract_strings(struct image_params *imgp)
  {
-+	char            inject_env[512];
++	char            inject_env[1024];
  	int error = 0;
  	int     ptr_size = (imgp->ip_flags & IMGPF_WAS_64BIT_ADDR) ? 8 : 4;
  	int new_ptr_size = (imgp->ip_flags & IMGPF_IS_64BIT_ADDR) ? 8 : 4;

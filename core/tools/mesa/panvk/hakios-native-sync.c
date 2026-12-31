@@ -15,6 +15,11 @@
 #include <time.h>
 #include <unistd.h>
 
+/* hakios-native-posix.h is included ahead of every file and turns close() into hakios_native_close(), which takes
+ * sync_lock here again. This file closes only its own pipes, some with the lock held: with the macro, the first
+ * close of a fence's descriptor waited for itself for ever (vkQueueSubmit at the queue's creation). */
+#undef close
+
 struct fence_object { unsigned references; bool available; uint64_t sequence; };
 struct exported_fence {
     int fd, keep_read, write_fd;

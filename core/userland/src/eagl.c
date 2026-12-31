@@ -250,10 +250,39 @@ struct image {
 	size_t bytes;                   /* its surface's size (what the table holds alive: IMAGE_BYTES) */
 };
 
+/*
+ * An application's drawable (-renderbufferStorage:fromDrawable:): the renderbuffer is plain
+ * storage, and at each -presentRenderbuffer: the frame is put into one of a few IOSurfaces of
+ * the same size, which becomes the layer's contents -- what the window server composites. A few,
+ * so that the one on the screen is not the one being written.
+ */
+#define DRAWABLES       8
+#define DRAWABLE_RING   3
+
+struct drawable {
+	GLuint renderbuffer;            /* 0: the place is free */
+	id layer;                       /* retained */
+	GLsizei width, height;
+	IOSurfaceRef surface[DRAWABLE_RING];
+	GLuint texture[DRAWABLE_RING];  /* made of the surface's memory; 0: the frame is read back into it */
+	unsigned next, presented;
+};
+
 struct eagl {
+	/*
+	 * The 0x20 bytes Apple's EAGLContext keeps in front of the function table it hands out
+	 * (-getMacroContextPrivate returns table, i.e. _private + 0x20). OpenGLES.framework's own
+	 * gl* entry points, which GLKit and SceneKit call directly rather than through our
+	 * interposed table, read them from the thread's slot set by +[EAGLContext setCurrentContext:]
+	 * from ctx->_private. [0] is the object +currentContext returns, and bit 0 of byte [0x18]
+	 * keeps Apple's setCurrentContext: from retaining or releasing the context. The table must
+	 * directly follow: [0x20] is table[0].
+	 */
+	void *head[4];
 	void *table[SLOTS];             /* [0] is the context itself: what every entry gets as its first argument */
 	id object;                      /* the EAGLContext */
 	struct hakios_gl *gl;
+	id sharegroup;                  /* the EAGLSharegroup this context belongs to (ours, see below) */
 	unsigned long api;
 	struct image *images;           /* the textures that stand for IOSurfaces (image_new()), image_room of them made room for */
 	unsigned image_count, image_room, image_most;
@@ -280,6 +309,7 @@ struct eagl {
 	GLint unclear_box[4];
 	GLfloat unclear_colour[4];
 	GLboolean unclear_boxed;
+	struct drawable drawables[DRAWABLES];
 	struct group_texture *groups;   /* CoreAnimation's textures: which are groups with a vibrant layer in them (group_draw_begin()) */
 	GLuint group_cover, group_over, group_flat;     /* ... and our programs for them */
 	bool group_failed;
@@ -352,7 +382,101 @@ static int trace_listed;                        /* the draw at hand is one of th
 static int all_shaders;                         /* boot-arg glshaders=1: the text of every shader, not of the first two */
 static struct group_texture *group_of(struct eagl *e, GLuint texture);
 static __thread struct eagl *current;
-static struct eagl *contexts[8];
+/* (applications make contexts on any thread: the table is read and written under a lock) */
+static struct eagl *contexts[64];
+static pthread_mutex_t contexts_lock = PTHREAD_MUTEX_INITIALIZER;
+/*
+ * The sharegroups -[EAGLContext sharegroup] hands out. An Apple EAGLSharegroup carries Apple's own GL state
+ * (none here), so each group is an instance of that class used only as an opaque name. The first context's
+ * Mesa context is what later contexts of the group are created sharing with (hakios_gl_share()); OSMesa
+ * makes a context sharing another's objects (textures, buffers, programs). The contexts of a group are
+ * counted so the name lives while one of them does.
+ */
+#define SHAREGROUPS     32
+struct sharegroup {
+	id object;                      /* the object the application sees (nil: the place is free) */
+	void *share;                    /* hakios_gl_share() of the first context of the group */
+	unsigned contexts;
+};
+static struct sharegroup sharegroups[SHAREGROUPS];
+static pthread_mutex_t sharegroups_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static struct sharegroup *
+sharegroup_of(id object)
+{
+	for (unsigned i = 0; i < SHAREGROUPS; i++) {
+		if (sharegroups[i].object == object) {
+			return &sharegroups[i];
+		}
+	}
+	return NULL;
+}
+
+static struct sharegroup *
+sharegroup_new(void *share, unsigned long api)
+{
+	Class cls = objc_getClass("EAGLSharegroup");
+	id object;
+	struct sharegroup *group = NULL;
+
+	if (cls == Nil) {
+		cls = objc_getClass("NSObject");
+	}
+	if (cls == Nil || (object = class_createInstance(cls, 0)) == nil) {
+		return NULL;
+	}
+	/*
+	 * The class's own ivar _private must hold the struct its methods read (GLKit's
+	 * -[GLKTextureLoader initWithSharegroup:] asks the sharegroup for its API and then makes
+	 * [[EAGLContext alloc] initWithAPI:API sharegroup:sharegroup]). Apple's layout is
+	 * { uint64 api; int state; bool flag; void *pixelFormat; void *shared; }: the first word is
+	 * the API, and a zeroed block is safe for the rest (dealloc frees it with the same free as
+	 * its own calloc'd block).
+	 */
+	if (cls == objc_getClass("EAGLSharegroup")) {
+		Ivar ivar = class_getInstanceVariable(cls, "_private");
+		void *private = calloc(1, 0x20);
+
+		if (ivar != NULL && private != NULL) {
+			*(uint64_t *)private = api;
+			*(void **)((char *)object + ivar_getOffset(ivar)) = private;
+		}
+	}
+	pthread_mutex_lock(&sharegroups_lock);
+	for (unsigned i = 0; i < SHAREGROUPS; i++) {
+		if (sharegroups[i].object == nil) {
+			sharegroups[i].object = object;
+			sharegroups[i].share = share;
+			sharegroups[i].contexts = 0;
+			group = &sharegroups[i];
+			break;
+		}
+	}
+	pthread_mutex_unlock(&sharegroups_lock);
+	if (group == NULL) {
+		((void (*)(id, SEL))objc_msgSend)(object, sel_registerName("release"));
+	}
+	return group;
+}
+
+static void
+sharegroup_drop(struct sharegroup *group)
+{
+	id object = nil;
+
+	pthread_mutex_lock(&sharegroups_lock);
+	if (group != NULL && group->object != nil && group->contexts > 0 && --group->contexts == 0) {
+		object = group->object;
+		group->object = nil;
+		group->share = NULL;
+	}
+	pthread_mutex_unlock(&sharegroups_lock);
+	if (object != nil) {
+		((void (*)(id, SEL))objc_msgSend)(object, sel_registerName("release"));
+	}
+}
+
+static int draw_flip = 1;               /* boot-arg gldrawflip=0: a drawable's surface is filled bottom row first */
 static uint32_t slot_calls[SLOTS];
 /*
  * Boot-arg glerrors=1: ask the library for an error after every call, for the first 600 frames;
@@ -466,12 +590,16 @@ eagl_missing(void *context, unsigned offset)
 static struct eagl *
 context_of(id object)
 {
-	for (unsigned i = 0; i < sizeof(contexts) / sizeof(contexts[0]); i++) {
+	struct eagl *found = NULL;
+
+	pthread_mutex_lock(&contexts_lock);
+	for (unsigned i = 0; i < sizeof(contexts) / sizeof(contexts[0]) && found == NULL; i++) {
 		if (contexts[i] != NULL && contexts[i]->object == object) {
-			return contexts[i];
+			found = contexts[i];
 		}
 	}
-	return NULL;
+	pthread_mutex_unlock(&contexts_lock);
+	return found;
 }
 
 /* ---- what CoreAnimation asks for: kept for the summary ------------------------------------------- */
@@ -4166,7 +4294,17 @@ my_glPopGroupMarkerEXT(void *context)
 static int full_precision = 1;
 static const char all_highp[] =
     "#define lowp highp\n"
-    "#define mediump highp\n";
+    "#define mediump highp\n"
+    /*
+     * A uniform declared without a precision qualifier gets the stage's default: lowp for every sampler
+     * type. With lowp/mediump above defined away as highp, a sampler2D declared plain in one stage and
+     * with a qualifier in the other no longer matches ("declarations for uniform `unit2d` have mismatching
+     * precision qualifiers", GLKBaseEffect's program). Default the opaque types to highp too.
+     */
+    "precision highp sampler2D;\n"
+    "precision highp samplerCube;\n"
+    "precision highp sampler3D;\n"
+    "precision highp sampler2DArray;\n";
 
 static const char fragment_start[] =
     "#define varying in\n"
@@ -4246,6 +4384,19 @@ my_glShaderSource(void *context, GLuint shader, GLsizei count, const GLchar *con
 	}
 	for (GLsizei i = 0; i < count; i++) {
 		strncat(text, strings[i], lengths != NULL && lengths[i] >= 0 ? (size_t)lengths[i] : strlen(strings[i]));
+	}
+	/*
+	 * A shader an application supplies already says which language it is written in ("#version 100",
+	 * "#version 300 es"): it is compiled as it is, with none of the CoreAnimation rewriting below
+	 * (that rewriting adds the #version and turns the 1.00 spellings into 3.00 ones for shaders that
+	 * have none).
+	 */
+	if (strstr(text, "#version") != NULL) {
+		free((void *)e->sources[shader % 256]);
+		e->sources[shader % 256] = text;
+		glShaderSource(shader, count, strings, lengths);
+		EAGL_LEAVE(e, 0x12a0);
+		return;
 	}
 	/* "#extension" lines must stay ahead of everything that is not the preprocessor's: they move to the top */
 	head = text + size;
@@ -4347,34 +4498,476 @@ _Static_assert(EAGL_TABLE_SIZE <= SLOTS * 8, "the table has grown");
 /* ---- EAGLContext ---------------------------------------------------------------------------------- */
 
 static id
-my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
+my_initWithAPI_common(id self, unsigned long api, id sharegroup)
 {
 	struct eagl *e;
+	struct sharegroup *group = NULL;
+	void *share = NULL;
 	unsigned place;
 
-	(void)selector;
-	(void)properties;
-	for (place = 0; place < sizeof(contexts) / sizeof(contexts[0]) && contexts[place] != NULL; place++) {
-	}
-	if (api < 2 || api > 3 || place == sizeof(contexts) / sizeof(contexts[0]) || (e = calloc(1, sizeof(*e))) == NULL) {
+	if (api < 1 || api > 3 || (e = calloc(1, sizeof(*e))) == NULL) {
 		say("hakios-gl: no context of API %lu\n", api);
 		return nil;
 	}
-	if ((e->gl = hakios_gl_create((int)api)) == NULL || !hakios_gl_make_current(e->gl)) {
-		say("hakios-gl: %s gives no OpenGL ES %lu context\n", hakios_gl_library(), api);
+	if (sharegroup != nil) {
+		pthread_mutex_lock(&sharegroups_lock);
+		group = sharegroup_of(sharegroup);
+		if (group != NULL) {
+			share = group->share;
+			group->contexts++;              /* this context's hold on the group */
+		}
+		pthread_mutex_unlock(&sharegroups_lock);
+	}
+	if ((e->gl = share != NULL ? hakios_gl_create_shared((int)api, share) : hakios_gl_create((int)api)) == NULL ||
+	    !hakios_gl_make_current(e->gl)) {
+		say("hakios-gl: %s gives no OpenGL ES %lu context%s\n", hakios_gl_library(), api,
+		    share != NULL ? " sharing the sharegroup" : "");
+		if (group != NULL) {
+			sharegroup_drop(group);
+		}
 		free(e);
 		return nil;
+	}
+	if (group == NULL) {
+		group = sharegroup_new(hakios_gl_share(e->gl), api);
+		if (group != NULL) {
+			pthread_mutex_lock(&sharegroups_lock);
+			group->contexts++;
+			pthread_mutex_unlock(&sharegroups_lock);
+		}
+	}
+	if (group != NULL) {
+		e->sharegroup = group->object;
+	} else {
+		say("hakios-gl: no sharegroup for the context\n");
 	}
 	current = e;
 	e->object = self;
 	e->api = api;
+	/*
+	 * OpenGLES.framework's gl* stubs (what GLKit and SceneKit call; an application's calls are
+	 * interposed by glapp and go through hakios_gl_current_table() instead) dispatch through
+	 * the current context's _private: the first argument is [private + 0x20] and the function
+	 * is [private + 0x20 + offset]. That is table[0] and table[offset / 8] once _private points
+	 * at the head of this structure. Apple's +[EAGLContext setCurrentContext:] stores
+	 * ctx->_private in the thread's slot; without it every stub is a no-op (GLKit's
+	 * glGenRenderbuffers leaves 0, SceneKit dereferences what it did not get).
+	 */
+	e->head[0] = (void *)self;
+	e->head[3] = (void *)1;
+	{
+		Ivar ivar = class_getInstanceVariable(objc_getClass("EAGLContext"), "_private");
+
+		if (ivar != NULL) {
+			*(void **)((char *)self + ivar_getOffset(ivar)) = (void *)e;
+		} else {
+			say("hakios-gl: EAGLContext has no _private ivar: GLKit/SceneKit will not dispatch\n");
+		}
+	}
 	e->table[0] = e;
 	eagl_fill_table(e->table);
-	contexts[place] = e;
+	pthread_mutex_lock(&contexts_lock);
+	for (place = 0; place < sizeof(contexts) / sizeof(contexts[0]) && contexts[place] != NULL; place++) {
+	}
+	if (place < sizeof(contexts) / sizeof(contexts[0])) {
+		contexts[place] = e;
+	}
+	pthread_mutex_unlock(&contexts_lock);
+	if (place == sizeof(contexts) / sizeof(contexts[0])) {
+		say("hakios-gl: no room for another context\n");
+		hakios_gl_make_current(NULL);
+		current = NULL;
+		hakios_gl_destroy(e->gl);
+		if (e->sharegroup != nil) {
+			pthread_mutex_lock(&sharegroups_lock);
+			struct sharegroup *g = sharegroup_of(e->sharegroup);
+			if (g != NULL && g->contexts > 0 && --g->contexts == 0) {
+				id object = g->object;
+				g->object = nil;
+				g->share = NULL;
+				pthread_mutex_unlock(&sharegroups_lock);
+				((void (*)(id, SEL))objc_msgSend)(object, sel_registerName("release"));
+			} else {
+				pthread_mutex_unlock(&sharegroups_lock);
+			}
+		}
+		free(e);
+		return nil;
+	}
 	say("hakios-gl: an OpenGL ES %lu context for CoreAnimation, by %s: %s; %s; shaders %s\n", api, hakios_gl_library(),
 	    (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER),
 	    (const char *)glGetString(GL_SHADING_LANGUAGE_VERSION));
 	return self;
+}
+
+static id
+my_initWithAPI(id self, SEL selector, unsigned long api, id properties)
+{
+	(void)self;
+	(void)selector;
+	(void)properties;
+	return my_initWithAPI_common(self, api, nil);
+}
+
+/* The initializers an application calls (EAGL.h): -initWithAPI: makes a sharegroup of its own, and
+ * -initWithAPI:sharegroup: joins the one given (with its textures, buffers and programs visible in both). */
+static id
+my_initWithAPI_plain(id self, SEL selector, unsigned long api)
+{
+	(void)selector;
+	return my_initWithAPI_common(self, api, nil);
+}
+
+static id
+my_initWithAPI_sharegroup(id self, SEL selector, unsigned long api, id sharegroup)
+{
+	(void)selector;
+	return my_initWithAPI_common(self, api, sharegroup);
+}
+
+/*
+ * An application's drawing goes to an EAGLDrawable (a CAEAGLLayer, a GLKView's layer): the
+ * renderbuffer's storage is a plain one of the size of the layer's bounds, since the drawing
+ * library here is off-screen and there is no window server surface behind the layer to take.
+ * presentRenderbuffer: copies that storage into an IOSurface and makes it the layer's contents
+ * (struct drawable). The three ways of saying it are the same here.
+ */
+typedef struct {
+	double x, y, width, height;
+} hakios_bounds;
+
+static void
+drawable_size(id drawable, int *width, int *height)
+{
+	double scale = 0;
+	id screen = nil;
+	Class uiscreen = objc_getClass("UIScreen");
+
+	*width = 0;
+	*height = 0;
+	if (uiscreen != Nil) {
+		screen = ((id (*)(id, SEL))objc_msgSend)((id)uiscreen, sel_registerName("mainScreen"));
+	}
+	if (drawable != nil && class_respondsToSelector(object_getClass(drawable), sel_registerName("bounds"))) {
+		hakios_bounds b = ((hakios_bounds (*)(id, SEL))objc_msgSend)(drawable, sel_registerName("bounds"));
+
+		if (b.width >= 1 && b.height >= 1) {
+			if (class_respondsToSelector(object_getClass(drawable), sel_registerName("contentsScale"))) {
+				scale = ((double (*)(id, SEL))objc_msgSend)(drawable, sel_registerName("contentsScale"));
+			}
+			if (scale <= 0 && screen != nil && class_respondsToSelector(object_getClass(screen), sel_registerName("scale"))) {
+				scale = ((double (*)(id, SEL))objc_msgSend)(screen, sel_registerName("scale"));
+			}
+			if (scale <= 0) scale = 1;
+			*width = (int)(b.width * scale + 0.5);
+			*height = (int)(b.height * scale + 0.5);
+		}
+	}
+	if (*width < 1 || *height < 1) {
+		/* GLKit asks before its layer has bounds: the display's pixels are what its drawable is. */
+		if (screen != nil && class_respondsToSelector(object_getClass(screen), sel_registerName("nativeBounds"))) {
+			hakios_bounds b = ((hakios_bounds (*)(id, SEL))objc_msgSend)(screen, sel_registerName("nativeBounds"));
+
+			if (b.width >= 1 && b.height >= 1) {
+				*width = (int)(b.width + 0.5);
+				*height = (int)(b.height + 0.5);
+			}
+		}
+	}
+	if (*width < 1 || *height < 1) {
+		*width = 16;
+		*height = 16;
+	}
+	if (*width > 16384) *width = 16384;
+	if (*height > 16384) *height = 16384;
+}
+
+#define GL_RENDERBUFFER                 0x8d41
+#define GL_RENDERBUFFER_BINDING         0x8ca7
+#define GL_PIXEL_PACK_BUFFER            0x88eb
+#define GL_PIXEL_PACK_BUFFER_BINDING    0x88ed
+
+/* The drawable's surfaces and their textures go; the context is the thread's. */
+static void
+drawable_release(struct drawable *d)
+{
+	for (unsigned i = 0; i < DRAWABLE_RING; i++) {
+		if (d->texture[i] != 0) {
+			glDeleteTextures(1, &d->texture[i]);
+		}
+		if (d->surface[i] != NULL) {
+			CFRelease(d->surface[i]);
+		}
+	}
+	if (d->layer != nil) {
+		((void (*)(id, SEL))objc_msgSend)(d->layer, sel_registerName("release"));
+	}
+	memset(d, 0, sizeof(*d));
+}
+
+static IOSurfaceRef
+drawable_surface(GLsizei width, GLsizei height)
+{
+	const void *keys[] = { kIOSurfaceWidth, kIOSurfaceHeight, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow,
+	    kIOSurfacePixelFormat };
+	int numbers[] = { width, height, 4, (width * 4 + 63) & ~63, 'BGRA' };
+	const void *values[5];
+	CFDictionaryRef properties;
+	IOSurfaceRef surface;
+
+	for (unsigned i = 0; i < 5; i++) {
+		values[i] = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &numbers[i]);
+	}
+	properties = CFDictionaryCreate(kCFAllocatorDefault, keys, values, 5, &kCFTypeDictionaryKeyCallBacks,
+	    &kCFTypeDictionaryValueCallBacks);
+	surface = IOSurfaceCreate(properties);
+	CFRelease(properties);
+	for (unsigned i = 0; i < 5; i++) {
+		CFRelease(values[i]);
+	}
+	return surface;
+}
+
+/* A surface of the ring the first time it is needed, with its texture where the GPU's driver can make one. */
+static bool
+drawable_prepare(struct eagl *e, struct drawable *d, unsigned i)
+{
+	GLint bound = 0;
+
+	if (d->surface[i] != NULL) {
+		return true;
+	}
+	if ((d->surface[i] = drawable_surface(d->width, d->height)) == NULL) {
+		return false;
+	}
+	if (e->api >= 2 && share_surfaces) {
+		glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+		glGenTextures(1, &d->texture[i]);
+		glBindTexture(GL_TEXTURE_2D, d->texture[i]);
+		if (!hakios_gl_surface_texture(e->gl, IOSurfaceGetID(d->surface[i]))) {
+			glDeleteTextures(1, &d->texture[i]);
+			d->texture[i] = 0;
+		}
+		glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
+	}
+	return true;
+}
+
+/* The renderbuffer into a surface by the GPU. */
+static void
+drawable_blit(struct eagl *e, struct drawable *d, unsigned i)
+{
+	GLint read = 0, draw = 0;
+	GLboolean scissored = glIsEnabled(GL_SCISSOR_TEST);
+
+	glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+	glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+	if (e->reader == 0) {
+		glGenFramebuffers(1, &e->reader);
+	}
+	if (e->writer == 0) {
+		glGenFramebuffers(1, &e->writer);
+	}
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, e->reader);
+	glFramebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, d->renderbuffer);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, e->writer);
+	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, d->texture[i], 0);
+	if (scissored) {
+		glDisable(GL_SCISSOR_TEST);
+	}
+	glBlitFramebuffer(0, 0, d->width, d->height, 0, draw_flip ? d->height : 0, d->width, draw_flip ? 0 : d->height,
+	    GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	if (scissored) {
+		glEnable(GL_SCISSOR_TEST);
+	}
+	glFramebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, 0);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw);
+}
+
+/*
+ * ... or by the processor, where there is no such texture. ES 1 has no framebuffer of ours to
+ * bind: what is read is the framebuffer bound at -presentRenderbuffer:, which by the usual EAGL
+ * pattern is the one that holds this renderbuffer.
+ */
+static bool
+drawable_read(struct eagl *e, struct drawable *d, unsigned i)
+{
+	size_t row = (size_t)d->width * 4, stride = IOSurfaceGetBytesPerRow(d->surface[i]);
+	uint8_t *pixels = malloc(row * (size_t)d->height), *base;
+	GLint read = 0, alignment = 4, length = 0, packed = 0;
+
+	if (pixels == NULL) {
+		return false;
+	}
+	glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	if (e->api >= 2) {
+		glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+		glGetIntegerv(GL_PACK_ROW_LENGTH, &length);
+		glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packed);
+		glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+		glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+		if (e->reader == 0) {
+			glGenFramebuffers(1, &e->reader);
+		}
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, e->reader);
+		glFramebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, d->renderbuffer);
+	}
+	glReadPixels(0, 0, d->width, d->height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+	if (e->api >= 2) {
+		glFramebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, 0);
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
+		glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)packed);
+		glPixelStorei(GL_PACK_ROW_LENGTH, length);
+	}
+	glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+	if (IOSurfaceLock(d->surface[i], 0, NULL) != 0) {
+		free(pixels);
+		return false;
+	}
+	base = IOSurfaceGetBaseAddress(d->surface[i]);
+	for (GLsizei y = 0; y < d->height; y++) {
+		memcpy(base + stride * (size_t)y, pixels + row * (size_t)(draw_flip ? d->height - 1 - y : y), row);
+	}
+	IOSurfaceUnlock(d->surface[i], 0, NULL);
+	free(pixels);
+	return true;
+}
+
+/* The surface as the layer's contents, committed now: applications present from any thread. */
+static void
+drawable_show(struct drawable *d, unsigned i)
+{
+	id transaction = (id)objc_getClass("CATransaction");
+
+	if (transaction == nil) {
+		return;
+	}
+	((void (*)(id, SEL))objc_msgSend)(transaction, sel_registerName("begin"));
+	((void (*)(id, SEL, BOOL))objc_msgSend)(transaction, sel_registerName("setDisableActions:"), YES);
+	((void (*)(id, SEL, id))objc_msgSend)(d->layer, sel_registerName("setContents:"), (id)d->surface[i]);
+	((void (*)(id, SEL))objc_msgSend)(transaction, sel_registerName("commit"));
+	((void (*)(id, SEL))objc_msgSend)(transaction, sel_registerName("flush"));
+}
+
+static struct drawable *
+drawable_of(struct eagl *e, GLuint renderbuffer)
+{
+	for (unsigned i = 0; i < DRAWABLES; i++) {
+		if (e->drawables[i].renderbuffer == renderbuffer) {
+			return &e->drawables[i];
+		}
+	}
+	return NULL;
+}
+
+static BOOL
+my_renderbufferStorage_fromDrawable(id self, SEL selector, unsigned long target, id drawable)
+{
+	struct eagl *e = context_of(self);
+	struct drawable *d;
+	GLint renderbuffer = 0;
+	int width, height;
+
+	(void)selector;
+	if (e == NULL) {
+		return NO;
+	}
+	if (current != e) {
+		if (!hakios_gl_make_current(e->gl)) {
+			return NO;
+		}
+		current = e;
+	}
+	glGetIntegerv(GL_RENDERBUFFER_BINDING, &renderbuffer);
+	if (renderbuffer != 0 && (d = drawable_of(e, (GLuint)renderbuffer)) != NULL) {
+		drawable_release(d);
+	}
+	if (drawable == nil) {
+		return YES;                     /* (EAGL.h: nil lets go of the storage's drawable) */
+	}
+	drawable_size(drawable, &width, &height);
+	while (glGetError() != 0) {
+	}
+	glRenderbufferStorage((GLenum)target, (GLenum)0x8058, width, height);      /* GL_RGBA8 */
+	if (renderbuffer == 0 || glGetError() != 0) {
+		say("hakios-gl: renderbufferStorage:%#lx fromDrawable: %dx%d: error\n", target, width, height);
+		return NO;
+	}
+	if ((d = drawable_of(e, 0)) != NULL &&
+	    class_respondsToSelector(object_getClass(drawable), sel_registerName("setContents:"))) {
+		d->renderbuffer = (GLuint)renderbuffer;
+		d->layer = ((id (*)(id, SEL))objc_msgSend)(drawable, sel_registerName("retain"));
+		d->width = width;
+		d->height = height;
+	}
+	say("hakios-gl: renderbufferStorage:%#lx fromDrawable: %dx%d (ok)\n", target, width, height);
+	return YES;
+}
+
+static BOOL
+my_presentRenderbuffer(id self, SEL selector, unsigned long target)
+{
+	struct eagl *e = context_of(self);
+	struct drawable *d;
+	GLint renderbuffer = 0;
+	unsigned i;
+	bool filled = true;
+
+	(void)selector;
+	(void)target;
+	if (e == NULL) {
+		return NO;
+	}
+	if (current != e) {
+		if (!hakios_gl_make_current(e->gl)) {
+			return NO;
+		}
+		current = e;
+	}
+	glGetIntegerv(GL_RENDERBUFFER_BINDING, &renderbuffer);
+	if (renderbuffer == 0 || (d = drawable_of(e, (GLuint)renderbuffer)) == NULL) {
+		glFlush();
+		return YES;
+	}
+	i = d->next;
+	if (!drawable_prepare(e, d, i)) {
+		glFlush();
+		return NO;
+	}
+	if (d->texture[i] != 0) {
+		drawable_blit(e, d, i);
+		glFinish();                     /* the window server reads the surface as soon as it has it */
+		if (IOSurfaceLock(d->surface[i], 0, NULL) == 0) {
+			IOSurfaceUnlock(d->surface[i], 0, NULL);        /* (the seed says it has changed) */
+		}
+	} else {
+		filled = drawable_read(e, d, i);
+	}
+	if (filled) {
+		drawable_show(d, i);
+		d->next = (i + 1) % DRAWABLE_RING;
+		if (d->presented++ == 0) {
+			say("hakios-gl: a drawable's first frame, %d x %d, %s\n", d->width, d->height,
+			    d->texture[i] != 0 ? "copied by the GPU" : "read back");
+		}
+	}
+	return YES;
+}
+
+static BOOL
+my_presentRenderbuffer_atTime(id self, SEL selector, unsigned long target, double time)
+{
+	(void)time;
+	return my_presentRenderbuffer(self, selector, target);
+}
+
+static BOOL
+my_presentRenderbuffer_after(id self, SEL selector, unsigned long target, double duration)
+{
+	(void)duration;
+	return my_presentRenderbuffer(self, selector, target);
 }
 
 static unsigned long
@@ -4387,24 +4980,71 @@ my_API(id self, SEL selector)
 }
 
 /*
- * -[EAGLContext sharegroup]. CoreAnimation never asks for it, but CoreImage does: a CIContext made
- * over an EAGLContext goes +[CIContext contextWithEAGLContext:] -> internalContextWithEAGLContext:
- * -> CI::GLContext::GLContext -> wrapEAGLContextCreate -> -[EAGLContext sharegroup], and Darwin's own
- * accessor reads ivars of an EAGLContext that my_initWithAPI never filled in (it keeps its state in
- * `struct eagl` beside the object and does not call through to Apple's init). On the phone that
- * crashed in -[EAGLContext sharegroup]+4 touching address 0x8. Nothing here shares a context with
- * anybody, so the honest answer is none; what CoreImage then does is the next thing to find out.
+ * The context the exported gl* functions of OpenGLES.framework work on. CoreAnimation asks the table
+ * of its own context directly (getMacroContextPrivate); an application makes one current with these
+ * two class methods. Ours keeps the same table in the library's current pointer and still lets the
+ * library do what it does (it may be what gl* looks up, or may not; the log says which).
+ */
+static BOOL (*library_setCurrentContext)(id, SEL, id);
+static id (*library_currentContext)(id, SEL);
+
+static BOOL
+my_setCurrentContext(id self, SEL selector, id context)
+{
+	struct eagl *e = context != NULL ? context_of(context) : NULL;
+	BOOL answer = NO;
+
+	if (e != NULL || context == NULL) {
+		current = e;
+		hakios_gl_make_current(e != NULL ? e->gl : NULL);
+	}
+	if (library_setCurrentContext != NULL) {
+		answer = library_setCurrentContext(self, selector, context);
+	}
+	if (!answer) {
+		say("hakios-gl: +setCurrentContext(%p): ours %d, the library says %d\n", context, e != NULL, answer);
+	}
+	return e != NULL ? YES : answer;
+}
+
+static id
+my_currentContext(id self, SEL selector)
+{
+	id answer = library_currentContext != NULL ? library_currentContext(self, selector) : nil;
+	static int said;
+
+	if (answer == nil && current != NULL && current->object != nil) {
+		if (said++ < 8) {
+			say("hakios-gl: +currentContext: the library has none; ours answers\n");
+		}
+		return current->object;
+	}
+	return answer;
+}
+
+/*
+ * -[EAGLContext sharegroup]: the group this context belongs to (see struct sharegroup above). CoreAnimation
+ * never asks for it, but CoreImage does (a CIContext over an EAGLContext goes through
+ * wrapEAGLContextCreate -> -[EAGLContext sharegroup], and Darwin's own accessor would read ivars our
+ * EAGLContext does not fill in), and GLKTextureLoader does: it loads a PNG in a context of that group and
+ * the texture must be visible in the caller's.
  */
 static id
 my_sharegroup(id self, SEL selector)
 {
+	struct eagl *e = context_of(self);
 	static int said;
 
-	(void)self;
 	(void)selector;
+	if (e != NULL && e->sharegroup != nil) {
+		if (said++ < 8) {
+			say("hakios-gl: -sharegroup asked for: %p\n", e->sharegroup);
+		}
+		return e->sharegroup;
+	}
 	if (!said) {
 		said = 1;
-		say("hakios-gl: -sharegroup asked for: none (nothing here shares a context)\n");
+		say("hakios-gl: -sharegroup asked for: none\n");
 	}
 	return nil;
 }
@@ -4425,6 +5065,19 @@ my_getMacroContextPrivate(id self, SEL selector)
 
 	(void)selector;
 	return e ? e->table : NULL;
+}
+
+/*
+ * The table of the context this thread made current, for the gl* entry points an application calls
+ * (src/glapp.c, which interposes them over OpenGLES.framework): the same table CoreAnimation gets
+ * from -getMacroContextPrivate. NULL when there is no context.
+ */
+void **
+hakios_gl_current_table(void)
+{
+	struct eagl *e = current;
+
+	return e != NULL ? e->table : NULL;
 }
 
 /* (the types are the method's own: the last three arrive on the stack, where sizes matter) */
@@ -4584,16 +5237,62 @@ my_dealloc(id self, SEL selector)
 	struct eagl *e = context_of(self);
 
 	if (e != NULL) {
+		bool own_drawables = false;
 		say("hakios-gl: the context goes\n");
 		summary(e);
+		for (unsigned i = 0; i < DRAWABLES; i++) {
+			if (e->drawables[i].renderbuffer != 0) {
+				own_drawables = true;
+			}
+		}
+		/*
+		 * Only a context that drew into a layer has resources to give back. CoreImage releases its
+		 * own EAGLContext on a libdispatch thread after rendering; making that context current there
+		 * crashed inside OSMesaMakeCurrent (SystemCheck: libOSMesa+0x7cc8a0 from my_dealloc). The
+		 * context is left to the end of the process (hakios_gl_destroy), so there is nothing of its
+		 * to release and no reason to switch it in.
+		 */
+		if (own_drawables && hakios_gl_make_current(e->gl)) {
+			current = e;
+			for (unsigned i = 0; i < DRAWABLES; i++) {
+				if (e->drawables[i].renderbuffer != 0) {
+					drawable_release(&e->drawables[i]);
+				}
+			}
+		}
+		pthread_mutex_lock(&contexts_lock);
 		for (unsigned i = 0; i < sizeof(contexts) / sizeof(contexts[0]); i++) {
 			if (contexts[i] == e) {
 				contexts[i] = NULL;
 			}
 		}
+		pthread_mutex_unlock(&contexts_lock);
+		if (e->sharegroup != nil) {
+			id drop = nil;
+
+			pthread_mutex_lock(&sharegroups_lock);
+			struct sharegroup *group = sharegroup_of(e->sharegroup);
+
+			if (group != NULL && group->contexts > 0 && --group->contexts == 0) {
+				drop = group->object;
+				group->object = nil;
+				group->share = NULL;
+			}
+			pthread_mutex_unlock(&sharegroups_lock);
+			if (drop != nil) {
+				((void (*)(id, SEL))objc_msgSend)(drop, sel_registerName("release"));
+			}
+		}
 		if (current == e) {
-			hakios_gl_make_current(NULL);
-			current = NULL;
+			/*
+			 * Clear the slot +[EAGLContext setCurrentContext:] wrote before the memory of e
+			 * (which its _private pointed at) is freed: Apple's gl stubs read it on every call.
+			 */
+			if (library_setCurrentContext != NULL) {
+				library_setCurrentContext((id)objc_getClass("EAGLContext"), sel_registerName("setCurrentContext:"),
+				    nil);
+			}
+			current = NULL;              /* (the Mesa context is left as it is; see above) */
 		}
 		hakios_gl_destroy(e->gl);
 		for (unsigned i = 0; i < e->image_count; i++) {
@@ -4633,7 +5332,13 @@ install(void)
 		const char *name;
 		IMP ours;
 	} methods[] = {
+		{ "initWithAPI:", (IMP)my_initWithAPI_plain },
+		{ "initWithAPI:sharegroup:", (IMP)my_initWithAPI_sharegroup },
 		{ "initWithAPI:properties:", (IMP)my_initWithAPI },
+		{ "renderbufferStorage:fromDrawable:", (IMP)my_renderbufferStorage_fromDrawable },
+		{ "presentRenderbuffer:", (IMP)my_presentRenderbuffer },
+		{ "presentRenderbuffer:atTime:", (IMP)my_presentRenderbuffer_atTime },
+		{ "presentRenderbuffer:afterMinimumDuration:", (IMP)my_presentRenderbuffer_after },
 		{ "API", (IMP)my_API },
 		{ "sharegroup", (IMP)my_sharegroup },
 		{ "setParameter:to:", (IMP)my_setParameter },
@@ -4743,6 +5448,7 @@ install(void)
 			}
 		}
 		share_surfaces = strstr(arguments, "glcopy=1") == NULL;
+		draw_flip = strstr(arguments, "gldrawflip=0") == NULL;
 		if ((argument = strstr(arguments, "glsurfaces=")) != NULL) {
 			images_most = (unsigned)strtoul(argument + 11, NULL, 10);
 			images_most = images_most < 16 ? 16 : images_most;
@@ -4796,6 +5502,23 @@ install(void)
 			method_setImplementation(method, methods[i].ours);
 		}
 		replaced++;
+	}
+	{
+		SEL selectors[2] = { sel_registerName("setCurrentContext:"), sel_registerName("currentContext") };
+		IMP replacements[2] = { (IMP)my_setCurrentContext, (IMP)my_currentContext };
+		IMP *saved[2] = { (IMP *)&library_setCurrentContext, (IMP *)&library_currentContext };
+
+		for (unsigned i = 0; i < 2; i++) {
+			Method method = class_getClassMethod(class, selectors[i]);
+
+			if (method == NULL) {
+				say("hakios-gl: EAGLContext has no +%s\n", i == 0 ? "setCurrentContext:" : "currentContext");
+				continue;
+			}
+			*saved[i] = method_getImplementation(method);
+			method_setImplementation(method, replacements[i]);
+			say("hakios-gl: +[EAGLContext %s] replaced\n", i == 0 ? "setCurrentContext:" : "currentContext");
+		}
 	}
 	say("hakios-gl: %u of %zu methods of EAGLContext are ours; OpenGL ES by %s\n", replaced,
 	    sizeof(methods) / sizeof(methods[0]), hakios_gl_library());

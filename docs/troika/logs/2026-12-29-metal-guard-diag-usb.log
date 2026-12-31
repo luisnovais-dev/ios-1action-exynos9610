@@ -1,0 +1,415 @@
+# trecho filtrado do log da porta USB de 2026-12-29 (imagem guard7; kernel de diagnostico com os tracos hakios-iomap e hakios-vm)
+# mediaserverd pid 41: mapeamentos IOKit e primeiro guard
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1007d8000-0x1007dc000
+hakios-iomap: map pid 41 tid 410 addr 0x1007d8000 size 0x4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1007e8000-0x1007f8000
+hakios-iomap: map pid 41 tid 410 addr 0x1007e8000 size 0x10000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1007dc000-0x1007e0000
+hakios-iomap: map pid 41 tid 410 addr 0x1007dc000 size 0x4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1007f8000-0x1007fc000
+hakios-iomap: map pid 41 tid 410 addr 0x1007f8000 size 0x4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1007fc000-0x100800000
+hakios-iomap: map pid 41 tid 410 addr 0x1007fc000 size 0x4000
+hakios-iomap: map pid 41 tid 410 addr 0x1007fc000 size 0x4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101400000-0x101404000
+hakios-iomap: map pid 41 tid 410 addr 0x101400000 size 0x4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10140c000-0x101414000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101404000-0x10140c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101404000-0x101414000
+hakios-iomap: map pid 41 tid 410 addr 0x101404000 size 0x10000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015dc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10144c000-0x101454000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101444000-0x10144c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101444000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d8000-0x1015dc000
+hakios-iomap: map pid 41 tid 410 addr 0x1015d8000 size 0x4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101450000-0x101458000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101444000-0x101450000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101444000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10141c000-0x101424000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101414000-0x10141c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101414000-0x101424000
+hakios-iomap: map pid 41 tid 410 addr 0x101414000 size 0x10000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101600000-0x101608000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f8000-0x101600000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101600000-0x101608000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f8000-0x101600000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101450000-0x101458000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101448000-0x101450000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101448000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101450000-0x101458000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101444000-0x101450000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101444000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f0000-0x1015f8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015f0000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101450000-0x101458000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f0000-0x1015f8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e8000-0x1015f0000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101450000-0x101458000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101448000-0x101450000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101448000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101600000-0x101608000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f8000-0x101600000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101600000-0x101608000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f8000-0x101600000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f0000-0x1015f8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015f0000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101450000-0x101458000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101448000-0x101450000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101448000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10160c000-0x101618000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101604000-0x10160c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015fc000-0x101604000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f4000-0x1015fc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f4000-0x1015fc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101644000-0x10164c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10163c000-0x101644000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101634000-0x10163c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101628000-0x101634000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101620000-0x101628000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101618000-0x101620000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10160c000-0x101618000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101604000-0x10160c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015fc000-0x101604000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f4000-0x1015fc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f4000-0x1015fc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10144c000-0x101454000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101444000-0x10144c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101444000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015fc000-0x101608000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f4000-0x1015fc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101634000-0x10163c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10162c000-0x101634000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101624000-0x10162c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101618000-0x101624000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101610000-0x101618000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101608000-0x101610000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015fc000-0x101608000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015f4000-0x1015fc000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015ec000-0x1015f4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015e4000-0x1015ec000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015dc000-0x1015e4000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1015d0000-0x1015d8000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10144c000-0x101454000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101444000-0x10144c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10143c000-0x101444000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101434000-0x10143c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x10142c000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x10142c000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x101434000
+hakios-iomap: map pid 41 tid 410 addr 0x101424000 size 0x10000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101424000-0x101434000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101404000-0x101414000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101414000-0x101424000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x101400000-0x101404000
+hakios-vm: unmap-ok pid 41 tid 410 range 0x1007fc000-0x100800000
+hakios-guard: range 0x1007fc000-0x100800000 gap 0x1007fc000 flags 0x0
+hakios-guard: pid 41 [mediaserverd] gap 0x1007fc000 reason 1
+hakios-guard: pc 0x214060c0c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: lr 0x107730cc4 in [0x10772c000-0x108098000) prot 0x5
+hakios-guard: sp 0x16f746000 fp 0x16f746070
+hakios-guard: frame[0] 0x214060c0c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[1] 0x106667344 in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[2] 0x106a9b870 in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[3] 0x10687e1e0 in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[4] 0x106890838 in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[5] 0x106776544 in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[6] 0x106897c5c in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[7] 0x10675df4c in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[8] 0x106635e34 in [0x10661c000-0x1076d8000) prot 0x5
+hakios-guard: frame[9] 0x10146afa4 in [0x101458000-0x101488000) prot 0x5
+hakios-guard: frame[10] 0x10145c380 in [0x101458000-0x101488000) prot 0x5
+hakios-guard: frame[11] 0x1d431d6a8 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[12] 0x1d423d7d4 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[13] 0x1e0393780 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[14] 0x1e033464c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[15] 0x1d4240c04 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[16] 0x10073ed94 in [0x100738000-0x10074c000) prot 0x5
+hakios-guard: frame[17] 0x1f6dd4014 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[18] 0x1f6dcead4 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[19] 0x1f6e070b8 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[20] 0x10073ec74 in [0x100738000-0x10074c000) prot 0x5
+hakios-guard: frame[21] 0x1f6df342c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[22] 0x1f6e226ec in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[23] 0x1f6dd02d0 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frames 24 truncated err 0
+hakios-guard-thr: code 0xa000000100000000 subcode 0x1007fc000 fatal 1 pid 41
+hakios-guard-thr: kbt[0] 0xfffffff007309360
+hakios-guard-thr: kbt[1] 0xfffffff00737db34
+hakios-guard-thr: kbt[2] 0xfffffff007386188
+hakios-guard-thr: kbt[3] 0xfffffff0073dfd78
+hakios-guard-thr: kbt[4] 0xfffffff0077dfbe0
+hakios-guard-thr: kbt[5] 0xfffffff007928608
+
+# SpringBoard pid 8: mapeamentos IOKit e primeiro guard
+hakios-vm: unmap-ok pid 8 tid 219 range 0x10533c000-0x105340000
+hakios-iomap: map pid 8 tid 219 addr 0x10533c000 size 0x4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x10534c000-0x10535c000
+hakios-iomap: map pid 8 tid 219 addr 0x10534c000 size 0x10000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105340000-0x105344000
+hakios-iomap: map pid 8 tid 219 addr 0x105340000 size 0x4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x10535c000-0x105360000
+hakios-iomap: map pid 8 tid 219 addr 0x10535c000 size 0x4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105360000-0x105364000
+hakios-iomap: map pid 8 tid 219 addr 0x105360000 size 0x4000
+hakios-iomap: map pid 8 tid 219 addr 0x105360000 size 0x4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105364000-0x105368000
+hakios-iomap: map pid 8 tid 219 addr 0x105364000 size 0x4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105368000-0x105378000
+hakios-iomap: map pid 8 tid 219 addr 0x105368000 size 0x10000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b8000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b0000-0x1053b8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a8000-0x1053b0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053a8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c4000-0x1053c8000
+hakios-iomap: map pid 8 tid 219 addr 0x1053c4000 size 0x4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b4000-0x1053bc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a8000-0x1053b4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053a8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105380000-0x105388000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105378000-0x105380000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105378000-0x105388000
+hakios-iomap: map pid 8 tid 219 addr 0x105378000 size 0x10000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ec000-0x1053f4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e4000-0x1053ec000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ec000-0x1053f4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e4000-0x1053ec000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b4000-0x1053bc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ac000-0x1053b4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053ac000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b4000-0x1053bc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a8000-0x1053b4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053a8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053dc000-0x1053e4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053dc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b4000-0x1053bc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053dc000-0x1053e4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d4000-0x1053dc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b4000-0x1053bc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ac000-0x1053b4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053ac000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ec000-0x1053f4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e4000-0x1053ec000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ec000-0x1053f4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e4000-0x1053ec000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053dc000-0x1053e4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053dc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053bc000-0x1053c4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b4000-0x1053bc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053ac000-0x1053b4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053ac000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053f8000-0x105404000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053f0000-0x1053f8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e8000-0x1053f0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e0000-0x1053e8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e0000-0x1053e8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105430000-0x105438000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105428000-0x105430000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105420000-0x105428000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105414000-0x105420000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x10540c000-0x105414000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105404000-0x10540c000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053f8000-0x105404000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053f0000-0x1053f8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e8000-0x1053f0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e0000-0x1053e8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e0000-0x1053e8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b8000-0x1053c0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b0000-0x1053b8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a8000-0x1053b0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053a8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e8000-0x1053f4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e0000-0x1053e8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b8000-0x1053c0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b8000-0x1053c0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105420000-0x105428000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105418000-0x105420000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105410000-0x105418000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105404000-0x105410000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053fc000-0x105404000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053f4000-0x1053fc000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e8000-0x1053f4000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053e0000-0x1053e8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d8000-0x1053e0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053d0000-0x1053d8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053c8000-0x1053d0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b8000-0x1053c0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b8000-0x1053c0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053b0000-0x1053b8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a8000-0x1053b0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x1053a0000-0x1053a8000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105398000-0x1053a0000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105390000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105390000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105398000
+hakios-iomap: map pid 8 tid 219 addr 0x105388000 size 0x10000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105388000-0x105398000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105368000-0x105378000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105378000-0x105388000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105364000-0x105368000
+hakios-vm: unmap-ok pid 8 tid 219 range 0x105360000-0x105364000
+hakios-guard: range 0x105360000-0x105364000 gap 0x105360000 flags 0x0
+hakios-guard: pid 8 [SpringBoard] gap 0x105360000 reason 1
+hakios-guard: pc 0x214060c0c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: lr 0x10839ccc4 in [0x108398000-0x108d04000) prot 0x5
+hakios-guard: sp 0x16f1f4fe0 fp 0x16f1f5050
+hakios-guard: frame[0] 0x214060c0c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[1] 0x1072d3344 in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[2] 0x107707870 in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[3] 0x1074ea1e0 in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[4] 0x1074fc838 in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[5] 0x1073e2544 in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[6] 0x107503c5c in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[7] 0x1073c9f4c in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[8] 0x1072a1e34 in [0x107288000-0x108344000) prot 0x5
+hakios-guard: frame[9] 0x106012fa4 in [0x106000000-0x106030000) prot 0x5
+hakios-guard: frame[10] 0x106004380 in [0x106000000-0x106030000) prot 0x5
+hakios-guard: frame[11] 0x1d431d6a8 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[12] 0x1d423d7d4 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[13] 0x1e0393780 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[14] 0x1e033464c in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[15] 0x1d4240c04 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[16] 0x100c88430 in [0x100c7c000-0x100c90000) prot 0x5
+hakios-guard: frame[17] 0x2429533a8 in [0x235600000-0x263c00000) prot 0x1 submap
+hakios-guard: frame[18] 0x21764e750 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[19] 0x217289aa8 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[20] 0x2177e4af4 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[21] 0x2172c2ac8 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[22] 0x2172c4690 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frame[23] 0x2172c3d70 in [0x180000000-0x22f600000) prot 0x1 submap
+hakios-guard: frames 24 truncated err 0
+hakios-guard-thr: code 0xa000000100000000 subcode 0x105360000 fatal 1 pid 8
+hakios-guard-thr: kbt[0] 0xfffffff007309360
+hakios-guard-thr: kbt[1] 0xfffffff00737db34
+hakios-guard-thr: kbt[2] 0xfffffff007386188
+hakios-guard-thr: kbt[3] 0xfffffff0073dfd78
+hakios-guard-thr: kbt[4] 0xfffffff0077dfbe0
+hakios-guard-thr: kbt[5] 0xfffffff007928608
+hakios-guard-thr: kbt[6] 0xfffffff007aac344
+hakios-guard-thr: kbt[7] 0xfffffff0074295a4
+hakios-guard: range 0x105360000-0x105364000 gap 0x105360000 flags 0x0
+hakios-guard: range 0x105364000-0x105368000 gap 0x105364000 flags 0x0
+hakios-guard: range 0x105368000-0x105378000 gap 0x105368000 flags 0x0
+hakios-guard: range 0x105378000-0x105388000 gap 0x105378000 flags 0x0
+hakios-guard: range 0x105388000-0x105398000 gap 0x105388000 flags 0x0

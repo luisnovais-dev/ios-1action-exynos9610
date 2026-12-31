@@ -11,9 +11,9 @@ use metal2vulkan::bind::SamplerDescriptor;
 use metal2vulkan::metal::state::{DepthStencilDescriptor, StencilDescriptor};
 use metal2vulkan::library::{FunctionConstantValue, FunctionConstantValues};
 use metal2vulkan::metal::{
-    BlendFactor, BlendOperation, ColorWriteMask, CompareFunction, CullMode, DataType, IndexType, PixelFormat, PrimitiveTopologyClass,
+    BlendFactor, BlendOperation, ColorWriteMask, CompareFunction, CullMode, DataType, DepthClipMode, IndexType, PixelFormat, PrimitiveTopologyClass,
     PrimitiveType, RenderStages, SamplerAddressMode, SamplerBorderColor, SamplerMinMagFilter, SamplerMipFilter, StencilOperation, TextureType,
-    TextureUsage, TriangleFillMode, VertexFormat, VertexStepFunction, Winding,
+    TextureSwizzle, TextureSwizzleChannels, TextureUsage, TriangleFillMode, VertexFormat, VertexStepFunction, Winding,
 };
 use metal2vulkan::pipeline::{
     ColorAttachmentDescriptor, ComputePipelineDescriptor, LinkedFunction, LinkedFunctions, RenderPipelineDescriptor, StageSource, VertexAttributeDescriptor, VertexBufferLayoutDescriptor,
@@ -108,6 +108,16 @@ fn options(value: u64) -> Result<ResourceOptions, String> {
     ResourceOptions::from_raw(value).map_err(e("resource options"))
 }
 
+fn blit_option(value: u64) -> Result<BlitOption, String> {
+    match value {
+        0 => Ok(BlitOption::None),
+        1 => Ok(BlitOption::DepthFromDepthStencil),
+        2 => Ok(BlitOption::StencilFromDepthStencil),
+        4 => Ok(BlitOption::RowLinearPVRTC),
+        other => Err(format!("blit option {other} is not supported")),
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn nmb_last_error() -> *const c_char {
     LAST.with(|last| {
@@ -180,6 +190,9 @@ pub unsafe extern "C" fn nmb_device_open(loader: *const c_char, cache: *const c_
         // Scion: `loader` is a Vulkan driver (an ICD) by path; the runtime opens this library in its place (icd.rs).
         options.loader = Some(crate::icd::select(loader)?);
         options.metal_level = Some(MetalLevel::NEWEST);
+        // The Mali driver writes no GPU timestamps: answer GPUStartTime/GPUEndTime from the host clock and let the
+        // runtime's kernelStart/kernelEnd (host time the scheduler submitted the buffer) place the times in order.
+        options.gpu_times_from_host = true;
         options.shader_cache = metal2vulkan_runtime::ShaderCacheOptions::in_directory(cache.to_string_lossy().into_owned());
         options.messages = Some(MessageSink::new(observe_message));
         // A texture over a buffer whose rows lie apart is an image over the bytes, rendered or written too: the window server's padded
@@ -772,6 +785,7 @@ pub struct NmbTextureDescriptor {
     pub array_length: u64,
     pub usage: u64,
     pub options: u64,
+    pub swizzle: [u32; 4],
 }
 
 pub struct NmbTexture(Texture);
@@ -789,6 +803,12 @@ fn texture_descriptor(d: *const NmbTextureDescriptor) -> Result<TextureDescripto
     out.array_length = d.array_length;
     out.usage = raw::<TextureUsage>(d.usage, "texture usage")?;
     out.resource_options = options(d.options)?;
+    out.swizzle = TextureSwizzleChannels::new(
+        raw::<TextureSwizzle>(d.swizzle[0] as u64, "swizzle red")?,
+        raw::<TextureSwizzle>(d.swizzle[1] as u64, "swizzle green")?,
+        raw::<TextureSwizzle>(d.swizzle[2] as u64, "swizzle blue")?,
+        raw::<TextureSwizzle>(d.swizzle[3] as u64, "swizzle alpha")?,
+    );
     Ok(out)
 }
 
@@ -869,6 +889,29 @@ pub extern "C" fn nmb_texture_new_view(texture: *mut NmbTexture, format: u64, ki
 
 /// `setPurgeableState:` on a texture: the runtime's answer as Metal's raw state, 0 where it fails.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn nmb_texture_new_view_swizzle(texture: *mut NmbTexture, format: u64, kind: u64, levels: *const u64, slices: *const u64, swizzle: *const u32) -> *mut NmbTexture {
+    guard(std::ptr::null_mut(), || {
+        let t = &get(texture)?.0;
+        let format = raw::<PixelFormat>(format, "pixel format")?;
+        if levels.is_null() || slices.is_null() || swizzle.is_null() {
+            return Err("null levels, slices or swizzle".into());
+        }
+        // SAFETY: the header's two words for levels and slices, four for the swizzle.
+        let (l, s) = unsafe { (std::slice::from_raw_parts(levels, 2), std::slice::from_raw_parts(slices, 2)) };
+        let w = unsafe { std::slice::from_raw_parts(swizzle, 4) };
+        let channels = TextureSwizzleChannels::new(
+            raw::<TextureSwizzle>(w[0] as u64, "swizzle red")?,
+            raw::<TextureSwizzle>(w[1] as u64, "swizzle green")?,
+            raw::<TextureSwizzle>(w[2] as u64, "swizzle blue")?,
+            raw::<TextureSwizzle>(w[3] as u64, "swizzle alpha")?,
+        );
+        let ranges = (l[0]..l[0].checked_add(l[1]).ok_or("levels overflow")?, s[0]..s[0].checked_add(s[1]).ok_or("slices overflow")?);
+        let view = t.new_texture_view_with_swizzle(format, raw::<TextureType>(kind, "texture type")?, ranges.0, ranges.1, channels);
+        Ok(boxed(NmbTexture(view.map_err(e("texture view swizzle"))?)))
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn nmb_texture_set_purgeable_state(texture: *const NmbTexture, state: u64) -> u64 {
     guard(0, || {
         let state = PurgeableState::from_raw(state).map_err(e("purgeable state"))?;
@@ -906,6 +949,10 @@ pub extern "C" fn nmb_texture_describe(texture: *const NmbTexture, out: *mut Nmb
             array_length: t.array_length(),
             usage: t.usage().as_raw() as u64,
             options: t.resource_options().raw(),
+            swizzle: {
+                let s = t.swizzle();
+                [s.red.as_raw(), s.green.as_raw(), s.blue.as_raw(), s.alpha.as_raw()]
+            },
         };
         Ok(())
     })
@@ -1640,6 +1687,14 @@ pub extern "C" fn nmb_command_buffer_gpu_time(command_buffer: *const NmbCommandB
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn nmb_command_buffer_kernel_time(command_buffer: *const NmbCommandBuffer, end: bool) -> f64 {
+    guard(0.0, || {
+        let command_buffer = &get(command_buffer)?.0;
+        Ok(if end { command_buffer.kernel_end_time() } else { command_buffer.kernel_start_time() })
+    })
+}
+
 // ---- events and fences ----
 
 pub enum NmbEvent {
@@ -1803,6 +1858,10 @@ pub struct NmbPassAttachment {
     pub load: u64,
     pub store: u64,
     pub clear: [f64; 4],
+    pub resolve_texture: *mut NmbTexture,
+    pub resolve_level: u64,
+    pub resolve_slice: u64,
+    pub resolve_depth_plane: u64,
 }
 
 #[repr(C)]
@@ -1821,6 +1880,10 @@ fn texture_of(a: &NmbPassAttachment) -> Result<Option<Texture>, String> {
     if a.texture.is_null() { Ok(None) } else { Ok(Some(get(a.texture)?.0.clone())) }
 }
 
+fn resolve_texture_of(a: &NmbPassAttachment) -> Result<Option<Texture>, String> {
+    if a.resolve_texture.is_null() { Ok(None) } else { Ok(Some(get(a.resolve_texture)?.0.clone())) }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn nmb_render_encoder_new(command_buffer: *mut NmbCommandBuffer, descriptor: *const NmbRenderPassDescriptor)
                                          -> *mut NmbEncoder {
@@ -1835,6 +1898,10 @@ pub extern "C" fn nmb_render_encoder_new(command_buffer: *mut NmbCommandBuffer, 
             slot.load_action = LoadAction::from_raw(a.load).map_err(e("load action"))?;
             slot.store_action = StoreAction::from_raw(a.store).map_err(e("store action"))?;
             slot.clear_color = ClearColor::new(a.clear[0], a.clear[1], a.clear[2], a.clear[3]);
+            slot.resolve_texture = resolve_texture_of(a)?;
+            slot.resolve_level = a.resolve_level;
+            slot.resolve_slice = a.resolve_slice;
+            slot.resolve_depth_plane = a.resolve_depth_plane;
         }
         let depth = &mut pass.depth_attachment;
         depth.texture = texture_of(&d.depth)?;
@@ -1844,6 +1911,10 @@ pub extern "C" fn nmb_render_encoder_new(command_buffer: *mut NmbCommandBuffer, 
         depth.load_action = LoadAction::from_raw(d.depth.load).map_err(e("load action"))?;
         depth.store_action = StoreAction::from_raw(d.depth.store).map_err(e("store action"))?;
         depth.clear_depth = d.depth.clear[0];
+        depth.resolve_texture = resolve_texture_of(&d.depth)?;
+        depth.resolve_level = d.depth.resolve_level;
+        depth.resolve_slice = d.depth.resolve_slice;
+        depth.resolve_depth_plane = d.depth.resolve_depth_plane;
         let stencil = &mut pass.stencil_attachment;
         stencil.texture = texture_of(&d.stencil)?;
         stencil.level = d.stencil.level;
@@ -1852,6 +1923,10 @@ pub extern "C" fn nmb_render_encoder_new(command_buffer: *mut NmbCommandBuffer, 
         stencil.load_action = LoadAction::from_raw(d.stencil.load).map_err(e("load action"))?;
         stencil.store_action = StoreAction::from_raw(d.stencil.store).map_err(e("store action"))?;
         stencil.clear_stencil = d.stencil.clear[0] as u32;
+        stencil.resolve_texture = resolve_texture_of(&d.stencil)?;
+        stencil.resolve_level = d.stencil.resolve_level;
+        stencil.resolve_slice = d.stencil.resolve_slice;
+        stencil.resolve_depth_plane = d.stencil.resolve_depth_plane;
         pass.render_target_width = d.width;
         pass.render_target_height = d.height;
         pass.render_target_array_length = d.array_length;
@@ -2029,6 +2104,26 @@ pub extern "C" fn nmb_compute_dispatch(encoder: *mut NmbEncoder, size: *const u6
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn nmb_compute_dispatch_indirect(encoder: *mut NmbEncoder, indirect: *mut NmbBuffer, offset: u64, per_group: *const u64) -> bool {
+    guard(false, || {
+        let g = triple(per_group)?;
+        compute(encoder)?.dispatch_threadgroups_indirect(&get(indirect)?.0, offset, Size::new(g[0], g[1], g[2]))
+            .map_err(e("indirect dispatch"))?;
+        Ok(true)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nmb_compute_set_sampler_lod_clamps(encoder: *mut NmbEncoder, sampler: *mut NmbSampler, lod_min: f32, lod_max: f32, index: u32) -> bool {
+    guard(false, || {
+        let sampler = optional(sampler)?.map(|s| &s.0);
+        compute(encoder)?.set_sampler_state_with_lod_clamps(sampler, lod_min, lod_max, index)
+            .map_err(e("sampler lod clamps"))?;
+        Ok(true)
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn nmb_render_set_pipeline(encoder: *mut NmbEncoder, pipeline: *mut NmbRenderPipeline) -> bool {
     guard(false, || {
         render(encoder)?.set_render_pipeline_state(&get(pipeline)?.0).map_err(e("render pipeline"))?;
@@ -2077,6 +2172,16 @@ pub extern "C" fn nmb_render_set_raster(encoder: *mut NmbEncoder, cull_mode: u64
         r.set_cull_mode(raw::<CullMode>(cull_mode, "cull mode")?);
         r.set_front_facing_winding(raw::<Winding>(winding, "winding")?);
         r.set_triangle_fill_mode(raw::<TriangleFillMode>(fill_mode, "fill mode")?).map_err(e("fill mode"))?;
+        Ok(true)
+    })
+}
+
+
+#[unsafe(no_mangle)]
+pub extern "C" fn nmb_render_set_depth_clip_mode(encoder: *mut NmbEncoder, mode: u64) -> bool {
+    guard(false, || {
+        render(encoder)?.set_depth_clip_mode(raw::<DepthClipMode>(mode, "depth clip mode")?)
+            .map_err(e("depth clip mode"))?;
         Ok(true)
     })
 }
@@ -2151,6 +2256,32 @@ pub extern "C" fn nmb_render_draw_indexed(encoder: *mut NmbEncoder, primitive: u
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn nmb_render_draw_indirect(encoder: *mut NmbEncoder, primitive: u64, indirect: *mut NmbBuffer, offset: u64) -> bool {
+    guard(false, || {
+        render(encoder)?.draw_primitives_indirect(raw::<PrimitiveType>(primitive, "primitive")?, &get(indirect)?.0, offset)
+            .map_err(e("indirect draw"))?;
+        Ok(true)
+    })
+}
+
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn nmb_render_draw_indexed_indirect(encoder: *mut NmbEncoder, primitive: u64, index_type: u64, indices: *mut NmbBuffer,
+                                                  index_offset: u64, indirect: *mut NmbBuffer, indirect_offset: u64) -> bool {
+    guard(false, || {
+        render(encoder)?.draw_indexed_primitives_indirect(
+            raw::<PrimitiveType>(primitive, "primitive")?,
+            raw::<IndexType>(index_type, "index type")?,
+            &get(indices)?.0,
+            index_offset,
+            &get(indirect)?.0,
+            indirect_offset,
+        ).map_err(e("indexed indirect draw"))?;
+        Ok(true)
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn nmb_blit_copy_buffer(encoder: *mut NmbEncoder, source: *mut NmbBuffer, source_offset: u64, destination: *mut NmbBuffer,
                                        destination_offset: u64, size: u64) -> bool {
     guard(false, || {
@@ -2195,10 +2326,10 @@ pub extern "C" fn nmb_blit_copy_texture(encoder: *mut NmbEncoder, source: *mut N
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn nmb_blit_buffer_to_texture(encoder: *mut NmbEncoder, source: *mut NmbBuffer, offset: u64, bytes_per_row: u64,
                                              bytes_per_image: u64, extent: *const u64, destination: *mut NmbTexture, slice: u64,
-                                             level: u64, destination_origin: *const u64) -> bool {
+                                             level: u64, destination_origin: *const u64, blit_options: u64) -> bool {
     guard(false, || {
         blit(encoder)?.copy_from_buffer_to_texture(&get(source)?.0, offset, bytes_per_row, bytes_per_image, size(extent)?,
-                                                   &get(destination)?.0, slice, level, origin(destination_origin)?, BlitOption::None)
+                                                   &get(destination)?.0, slice, level, origin(destination_origin)?, blit_option(blit_options)?)
             .map_err(e("buffer to texture"))?;
         Ok(true)
     })
@@ -2208,10 +2339,10 @@ pub extern "C" fn nmb_blit_buffer_to_texture(encoder: *mut NmbEncoder, source: *
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn nmb_blit_texture_to_buffer(encoder: *mut NmbEncoder, source: *mut NmbTexture, slice: u64, level: u64,
                                              source_origin: *const u64, extent: *const u64, destination: *mut NmbBuffer, offset: u64,
-                                             bytes_per_row: u64, bytes_per_image: u64) -> bool {
+                                             bytes_per_row: u64, bytes_per_image: u64, blit_options: u64) -> bool {
     guard(false, || {
         blit(encoder)?.copy_from_texture_to_buffer(&get(source)?.0, slice, level, origin(source_origin)?, size(extent)?,
-                                                   &get(destination)?.0, offset, bytes_per_row, bytes_per_image, BlitOption::None)
+                                                   &get(destination)?.0, offset, bytes_per_row, bytes_per_image, blit_option(blit_options)?)
             .map_err(e("texture to buffer"))?;
         Ok(true)
     })

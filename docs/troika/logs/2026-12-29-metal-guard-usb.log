@@ -1,0 +1,69 @@
+# mediaserverd: primeiro guard (linhas 1957-1991 do log da imagem guard8)
+hakios-guard: range 0x1008f4000-0x1008f8000 gap 0x1008f4000 flags 0x0
+hakios-guard: pid 45 [mediaserverd] gap 0x1008f4000 reason 1
+hakios-guard: pc 0x216e6cc0c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: lr 0x105100cc4 in [0x1050fc000-0x105a68000) prot 0x5
+hakios-guard: sp 0x16f632000 fp 0x16f632070
+hakios-guard: frame[0] 0x216e6cc0c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[1] 0x104037344 in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[2] 0x10446b870 in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[3] 0x10424e1e0 in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[4] 0x104260838 in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[5] 0x104146544 in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[6] 0x104267c5c in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[7] 0x10412df4c in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[8] 0x104005e34 in [0x103fec000-0x1050a8000) prot 0x5
+hakios-guard: frame[9] 0x102d76fa4 in [0x102d64000-0x102d94000) prot 0x5
+hakios-guard: frame[10] 0x102d68380 in [0x102d64000-0x102d94000) prot 0x5
+hakios-guard: frame[11] 0x1d71296a8 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[12] 0x1d70497d4 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[13] 0x1e319f780 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[14] 0x1e314064c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[15] 0x1d704cc04 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[16] 0x100852d94 in [0x10084c000-0x100860000) prot 0x5
+hakios-guard: frame[17] 0x1f9be0014 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[18] 0x1f9bdaad4 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[19] 0x1f9c130b8 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[20] 0x100852c74 in [0x10084c000-0x100860000) prot 0x5
+hakios-guard: frame[21] 0x1f9bff42c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[22] 0x1f9c2e6ec in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[23] 0x1f9bdc2d0 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frames 24 truncated err 0
+hakios-guard: range 0x1008f4000-0x1008f8000 gap 0x1008f4000 flags 0x0
+hakios-guard: range 0x1008f8000-0x1008fc000 gap 0x1008f8000 flags 0x0
+hakios-guard: range 0x102d0c000-0x102d1c000 gap 0x102d0c000 flags 0x0
+hakios-guard: range 0x102d1c000-0x102d2c000 gap 0x102d1c000 flags 0x0
+hakios-guard: range 0x102d2c000-0x102d3c000 gap 0x102d2c000 flags 0x0
+
+# SpringBoard: primeiro guard (linhas 4119-4148 do log da imagem guard8)
+hakios-guard: range 0x102d5c000-0x102d60000 gap 0x102d5c000 flags 0x0
+hakios-guard: pid 8 [SpringBoard] gap 0x102d5c000 reason 1
+hakios-guard: pc 0x216e6cc0c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: lr 0x105644cc4 in [0x105640000-0x105fac000) prot 0x5
+hakios-guard: sp 0x16ef98fe0 fp 0x16ef99050
+hakios-guard: frame[0] 0x216e6cc0c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[1] 0x10457b344 in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[2] 0x1049af870 in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[3] 0x1047921e0 in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[4] 0x1047a4838 in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[5] 0x10468a544 in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[6] 0x1047abc5c in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[7] 0x104671f4c in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[8] 0x104549e34 in [0x104530000-0x1055ec000) prot 0x5
+hakios-guard: frame[9] 0x102daafa4 in [0x102d98000-0x102dc8000) prot 0x5
+hakios-guard: frame[10] 0x102d9c380 in [0x102d98000-0x102dc8000) prot 0x5
+hakios-guard: frame[11] 0x1d71296a8 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[12] 0x1d70497d4 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[13] 0x1e319f780 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[14] 0x1e314064c in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[15] 0x1d704cc04 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[16] 0x100ee4430 in [0x100ed8000-0x100eec000) prot 0x5
+hakios-guard: frame[17] 0x24575f3a8 in [0x238400000-0x266a00000) prot 0x1 submap
+hakios-guard: frame[18] 0x21a45a750 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[19] 0x21a095aa8 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[20] 0x21a5f0af4 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[21] 0x21a0ceac8 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[22] 0x21a0d0690 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frame[23] 0x21a0cfd70 in [0x180000000-0x232400000) prot 0x1 submap
+hakios-guard: frames 24 truncated err 0
+

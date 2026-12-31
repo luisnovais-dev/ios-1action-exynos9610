@@ -1,0 +1,57 @@
+# 2026-12-29: xnu-troika-wifi-bt1.img (SHA-256 86cf8227bde1567ef9627ab762898f23ed06f11718c5b7550f7b103e8aec7326)
+#           e xnu-troika-wifi-bt2.img (SHA-256 55f486d1f0e9e6cc7bca418d4026811e885a779d565e7b9bd76e61d9b7f67854)
+# Trecho anonimizado (MACs, IPs, UUIDs e caminhos da máquina omitidos); logs brutos nas pastas locais privadas troika/bt/.
+
+# --- bt1: bluetoothd rodando como root (root-wifi-v8-bt, plist sem UserName) ---
+HakiosBluetooth: our "bluetooth": local-mac-address <MAC omitido>, transport-speed 4000000
+scsc-bt: iOS H4 command/event/ACL transport published
+panic(cpu 2): assertion failed: nxctl->nxctl_cred != proc_ucred(kernproc), file: bsd/skywalk/nexus/nexus.c, line: 1453
+Panicked task ... pid 164: bluetoothd
+# backtrace: unix_syscall -> __nexus_register -> nxprov_create -> ASSERT
+
+# --- bt2: bluetoothd como mobile (root-wifi-v8-bt2, plist stock do IPSW) ---
+scsc-bt: the phone's Bluetooth address, from fw/btmac.info: <MAC omitido>
+scsc-bt: START_CFM, controller flags 0x1, features 0xc
+HakiosBluetooth: our "bluetooth": local-mac-address <MAC omitido>, transport-speed 4000000
+scsc-bt: iOS H4 command/event/ACL transport published
+libhakios.bluetool: in BlueTool (pid 171): ReleaseType Vendor, /etc/bluetool/ -> /redwood/etc/bluetool/
+Opening com.apple.uart.bluetooth @ 4000000 baud.
+scsc-bt: iOS H4 client connected, unit 1 pid 171
+scsc-bt: iOS TX unit 1 HCI 0x1001 len 3 errno 0
+scsc-bt: iOS RX unit 1 event 0xe HCI 0x1001 status 0
+Bluetooth HCI Specification:   NULL
+Bluetooth HCI Revision:        0x0000
+Bluetooth LMP Version:         0x09
+Bluetooth LMP Subversion:      0x0000
+scsc-bt: iOS TX unit 1 HCI 0x1009 len 3 errno 0
+scsc-bt: iOS RX unit 1 event 0xe HCI 0x1009 status 0
+Bluetooth Address:             <MAC omitido>
+scsc-bt: iOS H4 client connected, unit 2 pid 169
+scsc-bt: iOS TX unit 2 HCI 0xc03 len 3 errno 0
+scsc-bt: iOS RX unit 2 event 0xe HCI 0xc03 status 0
+scsc-bt: iOS TX unit 2 HCI 0x1001 len 3 errno 0
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x1001 status 0
+scsc-bt: iOS TX unit 2 HCI 0x1009 len 3 errno 0
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x1009 status 0
+scsc-bt: iOS TX unit 2 HCI 0x2003 len 3 errno 0
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x2003 status 0
+scsc-bt: host ACL buffers 1 x 1025 bytes
+scsc-bt: local HCI 0xc33 status 0
+scsc-bt: iOS TX unit 2 HCI 0xc33 len 10 errno 0
+scsc-bt: local HCI 0xc31 status 0
+scsc-bt: iOS TX unit 2 HCI 0xc31 len 4 errno 0
+scsc-bt: local HCI 0xc5b status 0
+scsc-bt: iOS TX unit 2 HCI 0xc5b len 4 errno 0
+scsc-bt: iOS RX unit 2 event 0xf HCI 0xc2c status 0x11
+scsc-bt: iOS RX unit 2 event 0xf HCI 0xfce9 status 0x1
+scsc-bt: iOS RX unit 2 event 0xe HCI 0xfce2 status 0x1
+scsc-bt: iOS RX unit 2 event 0xf HCI 0xfd48 status 0x1
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x2007 status 0xc
+scsc-bt: iOS RX unit 2 event 0xf HCI 0xfd47 status 0x1
+scsc-bt: iOS RX unit 2 event 0xe HCI 0xfd1b status 0x1
+scsc-bt: iOS RX unit 2 event 0xf HCI 0xfdd1 status 0x1
+scsc-bt: LE scan parameters from the public address, interval 0x1e0 window 0x30
+scsc-bt: LE cmd 0x200b: 07 00 e0 01 30 00 00 00
+scsc-bt: iOS RX unit 2 event 0xe HCI 0x200b status 0xc
+com.apple.xpc.launchd ... exited due to exit(1)
+# repetiu com bluetoothd 207 e 210 (e 211 conectou antes do fim do teste), todas as vezes parando em 0x200b status 0xc

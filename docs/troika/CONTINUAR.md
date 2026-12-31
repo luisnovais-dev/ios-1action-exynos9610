@@ -18,11 +18,11 @@ Depois de copiar, dentro de `troika/`:
 - IPSW iPhone10,3/10,6, iOS 16.5 (20F66): cada um baixa o seu; como as imagens foram geradas: [IMAGENS.md](IMAGENS.md).
 - Os fontes da Apple/Mesa são obtidos pelos scripts citados no README da raiz.
 
-## 3. Estado do aparelho (registrado em 2026-12-27)
-Depois disso `system_b` foi regravado com o sistema do iOS, então não há Android no slot b ([IOS-BOOT.md](IOS-BOOT.md)).
-
-Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b; vbmeta_b sem verificação.
-`adb reboot recovery` abre o TWRP.
+## 3. Estado do aparelho (2026-12-28)
+`system_b` tem o sistema do iOS, `userdata` é o `/var` persistente e o XNU mora no `boot_b`: o aparelho
+liga do zero por ele ([ESTADO.md](ESTADO.md), [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). Não iniciar
+Android do outro slot, porque ele pode formatar o `userdata`. O registro anterior, de 2026-12-27, com
+TWRP e Magisk no `boot_b`, está superado.
 
 ## 4. Valores lidos do device tree
 | Item | Valor |
@@ -33,13 +33,13 @@ Bootloader desbloqueado; TWRP em boot_a e boot_b; Magisk em boot_b; slot ativo b
 | Teclas | gpa1-6 volume-, gpa1-5 volume+, gpa1-7 power |
 
 ## 5. Próximos passos
-Já feito no aparelho (só pela RAM): [PORTAR.md](PORTAR.md), "O que está provado".
+Já feito no aparelho: [ESTADO.md](ESTADO.md).
 
-1. iOS com 7 núcleos e `/private/var` (o iOS já iniciou com 1: [IOS-BOOT.md](IOS-BOOT.md)). Não usar o instalador da raiz (INSTALL.md): é de outro aparelho. O do
-   troika está em [INSTALACAO.md](INSTALACAO.md) (só `check-twrp` rodou no aparelho).
-2. Depois do primeiro boot: toque recebido pelo iOS, tela sem rasgo, desenho na GPU, redes Wi-Fi; depois carga e áudio
-   ([DRIVERS.md](DRIVERS.md), "Ordem de trabalho").
-3. Usar os 4 GB de RAM: `ram_banks=1` funciona no aparelho com o `hello` e com o iOS (3602 MiB); falta uso longo, GPU e `/var` persistente ([RAM.md](RAM.md)).
+Cumpridos desde então: iOS com 7 núcleos, `/var` persistente, toque, GPU, Wi-Fi e Bluetooth no iOS,
+brilho e 4 GB de RAM até a tela inicial ([ESTADO.md](ESTADO.md)). Não usar o instalador da raiz
+(INSTALL.md): é de outro aparelho; o do troika está em [INSTALACAO.md](INSTALACAO.md).
+Falta, em resumo: Metal nos aplicativos, áudio/vibração/lanterna testados, sensores e câmeras, sono com
+núcleos desligados e consumo, carga controlada, 8 núcleos no iOS e modem por último.
 
 A imagem de sistema (2 504 351 744 bytes) cabe em `system` (3 GB) e serve de raiz em `system_b` ([IOS-BOOT.md](IOS-BOOT.md)).
 

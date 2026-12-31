@@ -21,11 +21,13 @@
 #                      JOBS="..."   labels of the stock Darwin launchd jobs to load (default: DARWIN_JOBS)
 #                      REST=1       ... and the rest of them, started only when asked for (see mkjobs.py)
 #                      WIFID=0      without wifid, Darwin's Wi-Fi daemon, which is in by default (see below)
+#                      WIFIP2PD=1   also load com.apple.wifip2pd, the peer-to-peer Wi-Fi/AWDL daemon wifid asks for
 #                      OSLOG="..."  labels of the jobs whose os_log output goes to the console ("all": every
 #                                   one of JOBS; default: only the window server, which says little)
 #                      INJECT="..." the programs started with a library of ours, "LIBRARY NAME..." per line
 #                                   (default: src/inject.c in backboardd, src/inject_sb.c in SpringBoard,
-#                                   src/inject_media.c in mediaserverd);
+#                                   src/inject_media.c in mediaserverd; a NAME starting with / is a prefix
+#                                   of the executable's path, so the GL library reaches every application);
 #                                   init hands the list to the kernel (etc/inject.conf -> sysctl kern.exec_inject)
 #                      BT=1         Bluetooth on the Galaxy S9 (kernel bt=7, drivers/bluetooth/hakios.bcm4361_bt.c):
 #                                   the jobs com.apple.bluetoothd (its transport BT_HCI_TRANSPORT=H4:POSIX:
@@ -33,6 +35,26 @@
 #                                   BT_HCI_TRANSPORT= for another) and com.apple.BlueTool; BlueTool started with
 #                                   lib/libhakios.bluetool.dylib (src/inject_bluetool.c), which has it run this
 #                                   phone's own scripts, etc/bluetool/ (bluetool/ here), instead of Apple's firmware
+#                      STORE=1      appstored and AppStore started with lib/libhakios.store.dylib (src/inject_store.c),
+#                                   which answers what the store asks about FairPlay (docs/troika/FAIRPLAY-SESSAO.md)
+#                      ANISETTE=1   appstored, AppStore, accountsd, amsaccountsd and akd started with
+#                                   lib/libhakios.anisette.dylib (src/inject_anisette.mm, Objective-C++, needs the
+#                                   vendored ADI module in vendor/apple-auth): answers AuthKit's Anisette
+#                                   provisioning in-process instead of over XPC to the real akd/adid
+#                                   (docs/troika/FAIRPLAY-APPSTORE.md)
+#                      FPDEC=1      builds the offline FairPlay helper fpdec (src/fpdec.cpp) over the vendored
+#                                   MIT engine (vendor/iosstore-fairplay) into root/bin/fpdec; loopback only
+#                                   (127.0.0.1:6968), never started by init automatically
+#                      STORE_IDENTITY=1  builds store_identity (src/store_identity.c), which creates the
+#                                   persistent synthetic identity in /private/var/hakios-store/identity.json;
+#                                   the store hooks in inject_store.c read that file
+#                      SAPD=1       builds the local SAP-200/Mescal signer sapd (src/sapd.mm) over the
+#                                   vendored MIT apple-auth src/sap engine and this fork's
+#                                   sap_certificate.cpp (no MbedTLS) into root/bin/sapd; loopback only
+#                                   (127.0.0.1:8099), never started by init automatically
+#                      MESCAL=1     builds libhakios.mescal.dylib (src/inject_mescal.mm): the 16.5
+#                                   AMSMescal/SSVFairPlay hooks that send signatures to sapd /sign; list
+#                                   it in etc/inject.conf (appstored AppStore storekitd amsaccountsd akd)
 #                                   loading. devices/starlte/BLUETOOTH.md, "iOS"
 #                      EXTRA="..."  more programs for /redwood/bin (files on this machine): one-off
 #                                   diagnostics, which a file given as RC_JOBS can then run
@@ -165,6 +187,9 @@ DARWIN_JOBS=${JOBS-"
 # (Count a QEMU run log with its duplicate lines removed: run-darwin.sh prints launchd's log twice.)
 # WIFID=0 leaves it out.
 [ "${WIFID-1}" != 0 ] && DARWIN_JOBS="$DARWIN_JOBS com.apple.wifid"
+# Peer-to-peer Wi-Fi (AirDrop/AWDL): wifid looks up com.apple.wifip2pd, whose label contains "wifi" and is therefore
+# left out by mkjobs.py's default DENY list. WIFIP2PD=1 loads its job; the program is in the system image.
+[ -n "$WIFIP2PD" ] && DARWIN_JOBS="$DARWIN_JOBS com.apple.wifip2pd"
 # Bluetooth (BT=1): bluetoothd at load, BlueTool when bluetoothd asks it (mkjobs.py gives bluetoothd BT_HCI_TRANSPORT)
 if [ -n "$BT" ]; then
 	DARWIN_JOBS="$DARWIN_JOBS com.apple.bluetoothd com.apple.BlueTool"
@@ -173,11 +198,28 @@ fi
 # The device's name (Settings, Bluetooth's "discoverable as ..."): MobileGestalt's UserAssignedDeviceName comes from
 # SystemConfiguration's preferences; without them it is null. DEVICE_NAME= changes it.
 mkdir -p var/preferences/SystemConfiguration
-python3 - "${DEVICE_NAME-iPhone}" <<'PY'
+# The Wi-Fi network service for en0, so that configd runs DHCP from the first boot and Settings has
+# a service to show: a fresh /private/var otherwise has none until iOS makes one itself (minutes
+# later). The service follows Scion-Project/scion-kernel tools/ios27/wifi/63-wifi-netservice.sh
+# (MIT-0), with one change: there is no Proxies dictionary (it made Settings show "Manual"). Type stays
+# Ethernet in Setup, as in real SystemConfiguration (macOS's own AirPort service and the scion script);
+# State reports the live interface as IEEE80211. net_test wifi-service keeps existing volumes in step.
+python3 - "${DEVICE_NAME-iPhone}" "${DEVICE_MODEL:-D22AP}" <<'PY'
 import plistlib, sys
-n = sys.argv[1]
+n, model = sys.argv[1], sys.argv[2]
+SVC = '5C10D000-0E00-4A7A-9000-5C1000000E00'
+SET = '5C10D000-5E70-4A7A-9000-5C1000005E70'
+service = {'DNS': {}, 'IPv4': {'ConfigMethod': 'DHCP'}, 'IPv6': {'ConfigMethod': 'Automatic'},
+           'Interface': {'DeviceName': 'en0', 'Hardware': 'AirPort', 'Type': 'Ethernet', 'UserDefinedName': 'Wi-Fi'},
+           'UserDefinedName': 'Wi-Fi'}
 p = {'System': {'System': {'ComputerName': n, 'ComputerNameEncoding': 0, 'HostName': n.replace(' ', '-')},
-                'Network': {'HostNames': {'LocalHostName': n.replace(' ', '-')}}}}
+                'Network': {'HostNames': {'LocalHostName': n.replace(' ', '-')}}},
+     'NetworkServices': {SVC: service},
+     'Sets': {SET: {'Network': {'Global': {'IPv4': {'ServiceOrder': [SVC]}},
+                                'Interface': {'en0': {'AirPort': {'JoinMode': 'Automatic'}}},
+                                'Service': {SVC: {'__LINK__': '/NetworkServices/' + SVC}}},
+                    'UserDefinedName': 'Automatic'}},
+     'CurrentSet': '/Sets/' + SET, 'Model': model, '__VERSION__': 20191120}
 plistlib.dump(p, open('var/preferences/SystemConfiguration/preferences.plist', 'wb'))
 PY
 # The programs (file names) started with a library of ours inside them: "LIBRARY NAME..." per line
@@ -193,9 +235,15 @@ INJECT=${INJECT-"/redwood/lib/libhakios.dylib backboardd containermanagerd conta
 /redwood/lib/libhakios.sb.dylib SpringBoard
 /redwood/lib/libhakios.media.dylib mediaserverd
 /redwood/lib/libhakios.app.dylib Sileo MobileNotes
-/redwood/lib/libhakios.tweaks.dylib Preferences"}
+/redwood/lib/libhakios.tweaks.dylib Preferences
+/redwood/lib/libhakios.gl.dylib /Applications/ /private/var/containers/Bundle/Application/ /var/containers/Bundle/Application/
+/redwood/lib/libhakios.glapp.dylib /Applications/ /private/var/containers/Bundle/Application/ /var/containers/Bundle/Application/"}
 [ -n "$BT" ] && INJECT="$INJECT
 /redwood/lib/libhakios.bluetool.dylib BlueTool"
+[ -n "$STORE" ] && INJECT="$INJECT
+/redwood/lib/libhakios.store.dylib appstored AppStore"
+[ -n "$ANISETTE" ] && INJECT="$INJECT
+/redwood/lib/libhakios.anisette.dylib appstored AppStore accountsd amsaccountsd akd"
 mkdir -p obj
 
 if [ -z "$PREBUILT" ] && ! command -v ld64 >/dev/null; then PREBUILT=1; fi
@@ -381,6 +429,34 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		$DYN -framework CoreFoundation -framework CoreGraphics -framework ImageIO -o obj/snap_test src/snap_test.c
 		$DYN -framework CoreFoundation -framework CoreGraphics -framework CoreText -o obj/font_test src/font_test.c
 		$DYN -fobjc-arc -framework Foundation -framework SystemConfiguration -o obj/net_test src/net_test.m
+		# the offline FairPlay helper (FPDEC=1): loopback 127.0.0.1:6968 over the vendored MIT engine; not a
+		# replacement for fairplayd.H2 and never auto-started by init (src/fpdec.cpp)
+		if [ -n "$FPDEC" ]; then
+			VENDOR_FP=../vendor/iosstore-fairplay/app/src/main/cpp
+			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 \
+				-I"$VENDOR_FP" -Isrc -o obj/fpdec src/fpdec.cpp \
+				$(find $VENDOR_FP/fairplay $VENDOR_FP/core -name '*.cpp' | sort) -lz
+		fi
+		# the persistent synthetic store identity (STORE_IDENTITY=1, src/store_identity.c)
+		if [ -n "$STORE_IDENTITY" ]; then
+			xnu-clang -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -O1 -o obj/store_identity src/store_identity.c
+		fi
+		# the local SAP-200/Mescal signer (SAPD=1, src/sapd.mm) over the vendored MIT apple-auth
+		# src/sap engine and this fork's sap_certificate.cpp (no MbedTLS); loopback 127.0.0.1:8099
+		if [ -n "$SAPD" ]; then
+			VENDOR_AA=../vendor/apple-auth
+			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 -fobjc-arc \
+				-I$VENDOR_AA/include -I$VENDOR_AA/src -Isrc \
+				-framework Foundation -framework Security \
+				-o obj/sapd src/sapd.mm $VENDOR_AA/src/sap/session.cpp $VENDOR_AA/src/store/core.cpp \
+				src/sap_certificate.cpp src/sap_store_crypto.cpp src/inject_anisette_crypto.cpp \
+				$(find $VENDOR_AA/src/adi -name '*.cpp' | sort)
+		fi
+		# the Mescal hooks (MESCAL=1, src/inject_mescal.mm): AMSMescal/SSVFairPlay -> sapd /sign
+		if [ -n "$MESCAL" ]; then
+			$DYN -fobjc-arc -framework Foundation -dynamiclib -install_name /redwood/lib/libhakios.mescal.dylib \
+				-o obj/libhakios.mescal.dylib src/inject_mescal.mm
+		fi
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
 		$DYN -framework CoreFoundation -framework IOKit -lsqlite3 -o obj/battery_test src/battery_test.c &&
 			{ ${LDID:-ldid} -Ssrc/battery_test.entitlements obj/battery_test 2>/dev/null ||
@@ -413,6 +489,22 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		# ... and inside BlueTool, so that it runs the Galaxy S9's Bluetooth scripts (BT=1, src/inject_bluetool.c)
 		$DYN -dynamiclib -install_name /redwood/lib/libhakios.bluetool.dylib -framework CoreFoundation -lMobileGestalt \
 			-o obj/libhakios.bluetool.dylib src/inject_bluetool.c
+		# ... and inside appstored and AppStore (STORE=1, src/inject_store.c)
+		$DYN -dynamiclib -install_name /redwood/lib/libhakios.store.dylib -framework CoreFoundation -lobjc \
+			-o obj/libhakios.store.dylib src/inject_store.c
+		# ... and inside the processes that ask AuthKit for Anisette (ANISETTE=1, src/inject_anisette.mm,
+		# plus the vendored ADI module: vendor/apple-auth/README.md, vendor/apple-auth/src/adi, the
+		# crypto backend in src/inject_anisette_crypto.cpp)
+		if [ -n "$ANISETTE" ]; then
+			VENDOR_ADI=../vendor/apple-auth
+			# -fobjc-arc: request_plist()'s NSURLSession completion handler stores the response's NSData and NSError
+			# into __block variables that outlive the handler's autorelease pool; under MRC those were freed before
+			# the wait returned and amsaccountsd/appstored crashed with SIGSEGV right after "provisioning: starting".
+			$DYN -fobjc-arc -std=c++20 -I$VENDOR_ADI/include -I$VENDOR_ADI/src -Isrc -dynamiclib \
+				-install_name /redwood/lib/libhakios.anisette.dylib -framework Foundation -framework Security -lobjc \
+				-o obj/libhakios.anisette.dylib $(find $VENDOR_ADI/src -name '*.cpp' | sort) \
+				src/inject_anisette_crypto.cpp src/inject_anisette.mm
+		fi
 		$DYN -O2 -dynamiclib -install_name /redwood/lib/libhakios.media.dylib -framework CoreFoundation -framework CoreMedia \
 			-framework CoreVideo -framework IOSurface -lobjc \
 			-o obj/libhakios.media.dylib src/inject_media.c src/camera_device.c src/camera_isp.c
@@ -488,6 +580,10 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 			$DYN -dynamiclib -install_name /redwood/lib/libhakios.gl.dylib -Iobj -framework CoreFoundation \
 				-framework IOKit -framework IOSurface -lobjc $M/libOSMesa.8.dylib -o obj/libhakios.gl.dylib \
 				src/eagl.c src/gl_osmesa.c obj/surface_checksum.o
+			# the gl* entry points an application calls (OpenGLES.framework) are sent to the table above
+			./mkglapp.py src/eagl_slots.txt $M/gl.xml > obj/glapp_gen.c
+			$DYN -dynamiclib -install_name /redwood/lib/libhakios.glapp.dylib -framework OpenGLES \
+				-o obj/libhakios.glapp.dylib obj/glapp_gen.c obj/libhakios.gl.dylib
 			$DYN -framework CoreFoundation -framework IOKit $M/libOSMesa.8.dylib -o obj/gl_test src/gl_test.c
 			# ... and what this GPU makes of an unsigned integer turned into a float (src/u2f_test.c)
 			$DYN $M/libOSMesa.8.dylib -o obj/u2f_test src/u2f_test.c
@@ -515,6 +611,10 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -f obj/thermald ] && cp obj/thermald root/bin/
 	[ -f obj/cputop ] && cp obj/cputop root/bin/
 	[ -f obj/poster_retry ] && cp obj/poster_retry root/bin/
+	[ -n "$FPDEC" ] && [ -f obj/fpdec ] && cp obj/fpdec root/bin/fpdec   # loopback-only helper, FPDEC=1
+	[ -n "$STORE_IDENTITY" ] && [ -f obj/store_identity ] && cp obj/store_identity root/bin/store_identity
+	[ -n "$SAPD" ] && [ -f obj/sapd ] && cp obj/sapd root/bin/sapd   # loopback-only Mescal/SAP signer, SAPD=1
+	[ -n "$MESCAL" ] && [ -f obj/libhakios.mescal.dylib ] && cp obj/libhakios.mescal.dylib root/lib/
 	[ -f obj/cow_test ] && cp obj/cow_test root/bin/
 	[ -f obj/cg_test ] && cp obj/cg_test root/bin/
 	[ -f obj/metal_dev ] && cp obj/metal_dev root/bin/
@@ -605,6 +705,12 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		mkdir -p root/etc/bluetool
 		cp bluetool/*.script root/etc/bluetool/
 	fi
+	if [ -n "$STORE" ]; then
+		[ -f obj/libhakios.store.dylib ] && cp obj/libhakios.store.dylib root/lib/
+	fi
+	if [ -n "$ANISETTE" ]; then
+		[ -f obj/libhakios.anisette.dylib ] && cp obj/libhakios.anisette.dylib root/lib/
+	fi
 	[ -f obj/libhakiosmetal.dylib ] && cp obj/libhakiosmetal.dylib root/lib/
 	[ -f obj/libhakiosair.dylib ] && cp obj/libhakiosair.dylib root/lib/
 	if [ -f obj/HakiosAudio ]; then
@@ -637,6 +743,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 		[ -f obj/air_run ] && cp obj/air_run root/bin/
 		[ -f obj/air_metal_test ] && cp obj/air_metal_test root/bin/
 		[ "$GL" = test ] || cp obj/libhakios.gl.dylib root/lib/
+		[ -f obj/libhakios.glapp.dylib ] && cp obj/libhakios.glapp.dylib root/lib/
 	fi
 	# a program is not started with a library that is not there: it would not start at all
 	echo "$INJECT" | while read -r library names; do
@@ -733,6 +840,12 @@ fi
 if [ -z "$SHARE" ] && [ -f ../fw-wifi/mac.info ]; then
 	mkdir -p root/fw
 	install -m 0644 ../fw-wifi/mac.info root/fw/mac.info
+fi
+# ... the phone's own Bluetooth address for the SCSC S620's bridge (fw-bt/btmac.info, from androidboot.btmacaddr
+# through tools/troika-scsc-fw.py --dtb). Yours: left out with SHARE=1.
+if [ -z "$SHARE" ] && [ -f ../fw-bt/btmac.info ]; then
+	mkdir -p root/fw
+	install -m 0644 ../fw-bt/btmac.info root/fw/btmac.info
 fi
 # ... and the image of the Wi-Fi DSP, from /vendor/firmware_mnt/image of the same Android into ../fw-wifi
 # (drivers/wifi/hakios.wifi.c; 7.6 MB), with what the radio's firmware is sent once it runs: this phone's
