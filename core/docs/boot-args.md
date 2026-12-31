@@ -2,13 +2,13 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **642 arguments**: 570 read by the kernel, 20 by the loader, 67 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **658 arguments**: 580 read by the kernel, 20 by the loader, 73 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
 Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl kern.bootargs`).
 
-## GPU and display (123)
+## GPU and display (125)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -27,6 +27,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `adreno_watch` | K | `hakios.adreno.c` | `CONFIG_ADRENO_WATCH` |  |
 | `backlight` | K | `hakios.backlight.cpp` | `CONFIG_BACKLIGHT` |  |
 | `display_probe` | K | `hakios.adreno.c` | `CONFIG_DISPLAY_PROBE` |  |
+| `fb_aspect` | K | `MiniIOMobileFramebuffer.cpp`, `hakios.exynos_dpu.c`, `hakios.himax_tp.c`, `hakios.s6sy761.c` | `CONFIG_FB_ASPECT` |  |
 | `fb_beat` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_BEAT` |  |
 | `fb_ca_hz` | K | `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_CA_HZ` |  |
 | `fb_cpu` | K | `1520-a50-exynos9610.patch`, `MiniIOMobileFramebuffer.cpp` | `CONFIG_FB_CPU` |  |
@@ -54,6 +55,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `glblit` | U | `eagl.c` | `CONFIG_GLBLIT` |  |
 | `glcensus` | U | `eagl.c` | `CONFIG_GLCENSUS` |  |
 | `glcopy` | U | `eagl.c` | `CONFIG_GLCOPY` |  |
+| `gldrawflip` | U | `eagl.c` | `CONFIG_GLDRAWFLIP` |  |
 | `glenv` | U | `eagl.c` | `CONFIG_GLENV` |  |
 | `glerrors` | U | `eagl.c` | `CONFIG_GLERRORS` |  |
 | `glfetch` | U | `eagl.c` | `CONFIG_GLFETCH` |  |
@@ -142,10 +144,12 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 |---|---|---|---|---|
 | `privs` | K | `kern_minimac.c` | `CONFIG_PRIVS` |  |
 
-## Wi-Fi (49)
+## Wi-Fi (52)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
+| `awdl_cap` | K | `hakios.apple80211.c` | `CONFIG_AWDL_CAP` |  |
+| `awdl_stub` | K | `hakios.apple80211.c` | `CONFIG_AWDL_STUB` |  |
 | `brcmfmac` | K | `hakios.bcm4361_bt.c`, `hakios.brcmfmac.c`, `lx_brcmf.c` | `CONFIG_BRCMFMAC` |  |
 | `brcmfmac_debug` | K | `lx_brcmf.c` | `CONFIG_BRCMFMAC_DEBUG` |  |
 | `brcmfmac_poll` | K | `lx_pci.c` | `CONFIG_BRCMFMAC_POLL` |  |
@@ -185,6 +189,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `wifi_radio_read` | K | `hakios.wifi.c` | `CONFIG_WIFI_RADIO_READ` |  |
 | `wifi_ready` | K | `hakios.wlfw.c` | `CONFIG_WIFI_READY` |  |
 | `wifi_return` | K | `hakios.wifi.c` | `CONFIG_WIFI_RETURN` |  |
+| `wifi_rssi_event` | K | `hakios.apple80211.c` | `CONFIG_WIFI_RSSI_EVENT` |  |
 | `wifi_scan` | K | `lx_bus.c` | `CONFIG_WIFI_SCAN` |  |
 | `wifi_smmu` | K | `hakios.wifi.c` | `CONFIG_WIFI_SMMU` | implied by wifi=1 (as 2) |
 | `wifi_ssid` | K | `hakios.brcmfmac.c` | `CONFIG_WIFI_SSID` |  |
@@ -369,7 +374,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `shub_req_rpc` | K | `hakios.ssp.c` | `CONFIG_SHUB_REQ_RPC` |  |
 | `shub_sensors` | K | `hakios.ssp.c` | `CONFIG_SHUB_SENSORS` |  |
 
-## Touch and buttons (20)
+## Touch and buttons (19)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -377,7 +382,6 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `buttons` | K | `hakios.buttons.c` | `CONFIG_BUTTONS` |  |
 | `buttons_steps` | K | `hakios.buttons.c` | `CONFIG_BUTTONS_STEPS` |  |
 | `exynos_keys` | K | `hakios.exynos_keys.c` | `CONFIG_EXYNOS_KEYS` |  |
-| `fb_aspect` | K | `hakios.exynos_dpu.c`, `hakios.s6sy761.c` | `CONFIG_FB_ASPECT` |  |
 | `press_power` | K | `hakios.buttons.c` | `CONFIG_PRESS_POWER` |  |
 | `press_power_ms` | K | `hakios.buttons.c` | `CONFIG_PRESS_POWER_MS` |  |
 | `s6sy761` | K | `hakios.s6sy761.c` | `CONFIG_S6SY761` |  |
@@ -580,7 +584,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (155)
+## User space (167)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -588,18 +592,24 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `acpm_cl0` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL0` |  |
 | `acpm_cl1` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_CL1` |  |
 | `acpm_g3d` | K | `hakios.exynos_acpm.c` | `CONFIG_ACPM_G3D` |  |
+| `apps_token` | U | `ipainstall.m` | `CONFIG_APPS_TOKEN` |  |
 | `autounlock` | U | `inject_sb.c` | `CONFIG_AUTOUNLOCK` |  |
 | `avf_exit` | K | `1001-avf-psci-system-off.patch` | `CONFIG_AVF_EXIT` |  |
 | `aw8695` | K | `hakios.aw8695.c` | `CONFIG_AW8695` |  |
 | `brightness_bridge` | U | `inject_sb.c` | `CONFIG_BRIGHTNESS_BRIDGE` |  |
 | `bt` | K | `hakios.bcm4361_bt.c`, `hakios.bt.c` | `CONFIG_BT` |  |
+| `bt_adv_probe` | K | `hakios.scsc.c` | `CONFIG_BT_ADV_PROBE` |  |
 | `bt_again` | K | `hakios.bt.c` | `CONFIG_BT_AGAIN` |  |
+| `bt_airdrop` | K | `hakios.scsc.c` | `CONFIG_BT_AIRDROP` |  |
 | `bt_baud` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_BAUD` |  |
 | `bt_expander_reset` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_EXPANDER_RESET` |  |
 | `bt_hcd` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_HCD` |  |
 | `bt_keep` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_KEEP` |  |
+| `bt_mac` | K | `hakios.scsc.c` | `CONFIG_BT_MAC` |  |
 | `bt_module` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_MODULE` |  |
+| `bt_probe_scan` | K | `hakios.scsc.c` | `CONFIG_BT_PROBE_SCAN` |  |
 | `bt_scan` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_SCAN` |  |
+| `bt_scan_60` | K | `hakios.scsc.c` | `CONFIG_BT_SCAN_60` |  |
 | `bt_tty` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_TTY` |  |
 | `bt_uart_mhz` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_UART_MHZ` |  |
 | `bt_vendor` | K | `hakios.bcm4361_bt.c` | `CONFIG_BT_VENDOR` |  |
@@ -657,6 +667,8 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `hx83112a` | K | `hakios.hx83112a.c` | `CONFIG_HX83112A` |  |
 | `immediate_NMI` | K | `1509-m3-diag-and-pan-off.patch` | `CONFIG_IMMEDIATE_NMI` |  |
 | `ioaes` | K | `MiniIOAESAccelerator.cpp` | `CONFIG_IOAES` |  |
+| `ipa_push` | U | `ipainstall.m` | `CONFIG_IPA_PUSH` |  |
+| `ipa_sign` | U | `ipainstall.m` | `CONFIG_IPA_SIGN` |  |
 | `isa_floor` | K | `1510-isa-floor.patch` | `CONFIG_ISA_FLOOR` |  |
 | `lcd_bl` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL` |  |
 | `lcd_bl_level` | K | `hakios.lm36923.c` | `CONFIG_LCD_BL_LEVEL` |  |
@@ -699,8 +711,10 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `scgpu.addr` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_SCGPU_ADDR` |  |
 | `scgpu.size` | K | `hakios.vgpu3d_xnu.c` | `CONFIG_SCGPU_SIZE` |  |
 | `scsc` | K | `hakios.scsc.c` | `CONFIG_SCSC` |  |
+| `scsc_bt_only` | K | `hakios.scsc.c` | `CONFIG_SCSC_BT_ONLY` |  |
 | `scsc_conf` | K | `hakios.scsc.c` | `CONFIG_SCSC_CONF` |  |
 | `scsc_mbox` | K | `hakios.scsc.c` | `CONFIG_SCSC_MBOX` |  |
+| `scsc_noht` | K | `hakios.scsc.c` | `CONFIG_SCSC_NOHT` |  |
 | `scsnd.addr` | K | `hakios.scsnd.c` | `CONFIG_SCSND_ADDR` |  |
 | `scsnd.size` | K | `hakios.scsnd.c` | `CONFIG_SCSND_SIZE` |  |
 | `security` | K | `1002-avf-security-level.patch` | `CONFIG_SECURITY` |  |
@@ -708,7 +722,9 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `sm5713` | K | `hakios.sm5713.c` | `CONFIG_SM5713` |  |
 | `sm5713_scale` | K | `hakios.sm5713.c` | `CONFIG_SM5713_SCALE` |  |
 | `sm5713_steps` | K | `hakios.sm5713.c` | `CONFIG_SM5713_STEPS` |  |
+| `state_shaders` | U | `ipainstall.m` | `CONFIG_STATE_SHADERS` |  |
 | `switcher_wallpaper` | U | `inject_sb.c` | `CONFIG_SWITCHER_WALLPAPER` |  |
+| `sysapps_rescan` | U | `ipainstall.m` | `CONFIG_SYSAPPS_RESCAN` |  |
 | `system_apfs` | U | `init.c` | `CONFIG_SYSTEM_APFS` |  |
 | `tcam` | K | `hakios.troika_cam.c` | `CONFIG_TCAM` |  |
 | `tcam_mask` | K | `hakios.troika_cam.c` | `CONFIG_TCAM_MASK` |  |

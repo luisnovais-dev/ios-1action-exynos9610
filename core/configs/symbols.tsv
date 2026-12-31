@@ -72,10 +72,13 @@ APFS_WRITE_LEN	arg	apfs_write_len	Storage and APFS	k	hakios.apfs_check.c	how man
 APFS_WRITE_PATH	arg	apfs_write_path	Storage and APFS	k	hakios.apfs_check.c	the file in it, by path from the volume's root
 APPLOG	arg	applog	CPU, memory and boot	k	(patch)	
 APPLOG_NAME	arg	applog_name	CPU, memory and boot	k	(patch)	
+APPS_TOKEN	arg	apps_token	User space	u	ipainstall.m	
 AUTOLOCK	arg	autolock	Touch and buttons	k	hakios.input.c	
 AUTOUNLOCK	arg	autounlock	User space	u	inject_sb.c	
 AVF_EXIT	arg	avf_exit	User space	k	1001-avf-psci-system-off.patch	
 AW8695	arg	aw8695	User space	k	hakios.aw8695.c	
+AWDL_CAP	arg	awdl_cap	Wi-Fi	k	hakios.apple80211.c	
+AWDL_STUB	arg	awdl_stub	Wi-Fi	k	hakios.apple80211.c	
 BACKLIGHT	arg	backlight	GPU and display	k	hakios.backlight.cpp	
 BATTERY	arg	battery	Audio and battery	kl	hakios.adsp.c,hakios.battery.c,hakios.scfb_battery.c,loader.c	
 BATTMGR	arg	battmgr	Audio and battery	k	hakios.adsp.c	every property once, for the log (which number is which on this phone's firmware)
@@ -86,13 +89,18 @@ BRCMFMAC_POLL_MS	arg	brcmfmac_poll_ms	Wi-Fi	k	lx_pci.c
 BRCMFMAC_TCM_IDX	arg	brcmfmac_tcm_idx	Wi-Fi	k	lx_brcmf.c	the rings' indices stay in the chip's RAM, not written into ours by its DMA (lx-state.patch)
 BRIGHTNESS_BRIDGE	arg	brightness_bridge	User space	u	inject_sb.c	the brightness the user sets (Control Center's slider, Settings) is taken to the panel
 BT	arg	bt	User space	k	hakios.bcm4361_bt.c,hakios.bt.c	
+BT_ADV_PROBE	arg	bt_adv_probe	User space	k	hakios.scsc.c	
 BT_AGAIN	arg	bt_again	User space	k	hakios.bt.c	the second look this many seconds later (0: no second look; 30)
+BT_AIRDROP	arg	bt_airdrop	User space	k	hakios.scsc.c	
 BT_BAUD	arg	bt_baud	User space	k	hakios.bcm4361_bt.c	
 BT_EXPANDER_RESET	arg	bt_expander_reset	User space	k	hakios.bcm4361_bt.c	at bt=2 and up, take the expander out of reset if it is held there
 BT_HCD	arg	bt_hcd	User space	k	hakios.bcm4361_bt.c	the patch file's name in fw/ (default bcm4361B2.hcd); without it, the phone's own from VENDOR
 BT_KEEP	arg	bt_keep	User space	k	hakios.bcm4361_bt.c	leave the chip powered at the end (default: BT_EN and BT_WAKE low once the steps are done or one fails)
+BT_MAC	arg	bt_mac	User space	k	hakios.scsc.c	
 BT_MODULE	arg	bt_module	User space	k	hakios.bcm4361_bt.c	murata or semco: which patch (bcm4361B2_<m>.hcd; default: the module Wi-Fi read in OTP, else a guess)
+BT_PROBE_SCAN	arg	bt_probe_scan	User space	k	hakios.scsc.c	
 BT_SCAN	arg	bt_scan	User space	k	hakios.bcm4361_bt.c	
+BT_SCAN_60	arg	bt_scan_60	User space	k	hakios.scsc.c	
 BT_TTY	arg	bt_tty	User space	k	hakios.bcm4361_bt.c	
 BT_UART_MHZ	arg	bt_uart_mhz	User space	k	hakios.bcm4361_bt.c	UART_BT's clock in MHz, if bt=1 shows the divider or mux not as Android leaves them (default 200)
 BT_VENDOR	arg	bt_vendor	User space	k	hakios.bcm4361_bt.c	never read the patch from the phone's VENDOR partition (default: read it there with ufs=2)
@@ -160,7 +168,7 @@ EA8076	arg	ea8076	User space	k	hakios.ea8076.c
 EARLY_LOG	arg	early_log	User space	k	1503-early-log-and-panic.patch	
 ESSLOG	arg	esslog	User space	k	1507-esslog-exynos-snapshot.patch,1509-m3-diag-and-pan-off.patch,1520-a50-exynos9610.patch	
 EXYNOS_KEYS	arg	exynos_keys	Touch and buttons	k	hakios.exynos_keys.c	the Galaxy A50's (SM-A505FN, Exynos 9610) instead -- its gpio_keys (TWRP's live device tree): all
-FB_ASPECT	arg	fb_aspect	Touch and buttons	k	hakios.exynos_dpu.c,hakios.s6sy761.c	
+FB_ASPECT	arg	fb_aspect	GPU and display	k	MiniIOMobileFramebuffer.cpp,hakios.exynos_dpu.c,hakios.himax_tp.c,hakios.s6sy761.c	
 FB_BEAT	arg	fb_beat	GPU and display	k	MiniIOMobileFramebuffer.cpp	
 FB_BENCH	arg	fb_bench	User space	k	1520-a50-exynos9610.patch	
 FB_CA_HZ	arg	fb_ca_hz	GPU and display	k	MiniIOMobileFramebuffer.cpp	the refresh rate told to CoreAnimation (IOMFBDisplayRefresh) when it is not to be fb_hz's
@@ -194,6 +202,7 @@ GLBLIT	arg	glblit	GPU and display	u	eagl.c	the surface's memory, as before
 GLCENSUS	arg	glcensus	GPU and display	u	eagl.c	
 GLCOMPILE	arg	glcompile	User space	u	inject.c	
 GLCOPY	arg	glcopy	GPU and display	u	eagl.c	
+GLDRAWFLIP	arg	gldrawflip	GPU and display	u	eagl.c	
 GLENV	arg	glenv	GPU and display	u	eagl.c	
 GLERRORS	arg	glerrors	GPU and display	u	eagl.c	ask the library for an error after every call, for the first 600 frames
 GLFETCH	arg	glfetch	GPU and display	u	eagl.c	
@@ -262,6 +271,8 @@ HIMAX_TRACE	arg	himax_trace	User space	k	hakios.himax_tp.c
 HX83112A	arg	hx83112a	User space	k	hakios.hx83112a.c	
 IMMEDIATE_NMI	arg	immediate_NMI	User space	k	1509-m3-diag-and-pan-off.patch	
 IOAES	arg	ioaes	User space	k	MiniIOAESAccelerator.cpp	no IOAESAccelerator at all, as the kernel was before this driver
+IPA_PUSH	arg	ipa_push	User space	u	ipainstall.m	everything as before, every boot
+IPA_SIGN	arg	ipa_sign	User space	u	ipainstall.m	
 ISA_FLOOR	arg	isa_floor	User space	k	1510-isa-floor.patch	
 KSAMPLE	arg	ksample	Debugging	k	user_exception_trace.c	
 KSAMPLE_US	arg	ksample_us	Debugging	k	user_exception_trace.c	
@@ -414,8 +425,10 @@ SCFB_ADDR	arg	scfb.addr	User space	k	1200-avf-scfb-display.patch,1202-virtio-gpu
 SCGPU_ADDR	arg	scgpu.addr	User space	k	hakios.vgpu3d_xnu.c	
 SCGPU_SIZE	arg	scgpu.size	User space	k	hakios.vgpu3d_xnu.c	
 SCSC	arg	scsc	User space	k	hakios.scsc.c	one thread owns the HIP4 queues for the rest of the run
+SCSC_BT_ONLY	arg	scsc_bt_only	User space	k	hakios.scsc.c	
 SCSC_CONF	arg	scsc_conf	User space	k	hakios.scsc.c	
 SCSC_MBOX	arg	scsc_mbox	User space	k	hakios.scsc.c	
+SCSC_NOHT	arg	scsc_noht	User space	k	hakios.scsc.c	
 SCSND_ADDR	arg	scsnd.addr	User space	k	hakios.scsnd.c	
 SCSND_SIZE	arg	scsnd.size	User space	k	hakios.scsnd.c	
 SECURITY	arg	security	User space	k	1002-avf-security-level.patch	
@@ -454,11 +467,13 @@ SOUND_GUARD_AS	arg	sound_guard_as	Audio and battery	k	hakios.sound.c
 SOUND_PAUSE	arg	sound_pause	Audio and battery	k	hakios.sound.c	
 SOUND_SECS	arg	sound_secs	Audio and battery	k	hakios.sound.c	
 SPEAKER_PROBE	arg	speaker_probe	Audio and battery	k	hakios.speaker.c	reads registers and nothing else: the pins, the power names (below)
+STATE_SHADERS	arg	state_shaders	User space	u	ipainstall.m	
 SURF_CLEAR	arg	surf_clear	GPU and display	k	MiniIOSurface.cpp	kept memory is given out as it is (to see what the clearing costs; a surface is then not all zeroes)
 SURF_WRAP	arg	surf_wrap	GPU and display	k	MiniIOSurface.cpp	surfaces around the client's pictures refused, as before methodWrapClientImage (for comparing)
 SURFTRACE	arg	surftrace	GPU and display	k	MiniIOSurface.cpp	log the first N surfaces created (default 24)
 SURFTRACE_OF	arg	surftrace_of	GPU and display	k	MiniIOSurface.cpp	
 SWITCHER_WALLPAPER	arg	switcher_wallpaper	User space	u	inject_sb.c	
+SYSAPPS_RESCAN	arg	sysapps_rescan	User space	u	ipainstall.m	
 SYSSLEEP	arg	syssleep	CPU, memory and boot	k	(patch)	
 SYSTEM_APFS	arg	system_apfs	User space	u	init.c	the root is to be the big system image (userland/system.apfs, a RAM boot's md0) on /dev/DEV, read
 SYSTRACE	arg	systrace	CPU, memory and boot	k	(patch),user_exception_trace.c	
@@ -595,6 +610,7 @@ WIFI_QUIET	arg	wifi_quiet	Wi-Fi	k	lx_bus.c
 WIFI_RADIO_READ	arg	wifi_radio_read	Wi-Fi	k	hakios.wifi.c	step 16 does read (2: whatever mode the firmware is in)
 WIFI_READY	arg	wifi_ready	Wi-Fi	k	hakios.wlfw.c	
 WIFI_RETURN	arg	wifi_return	Wi-Fi	k	hakios.wifi.c	when all is over, go back to the loader instead of starting the system
+WIFI_RSSI_EVENT	arg	wifi_rssi_event	Wi-Fi	k	hakios.apple80211.c	
 WIFI_SCAN	arg	wifi_scan	Wi-Fi	k	lx_bus.c	
 WIFI_SMMU	arg	wifi_smmu	Wi-Fi	k	hakios.wifi.c	before any step: read what the boot chain has set up in the SMMU for the radio's stream (smmu_look() below; nothing is written)
 WIFI_SSID	arg	wifi_ssid	Wi-Fi	k	hakios.brcmfmac.c	brcmfmac=8 without fw/network: the network's name, a byte as %XX (a space is %20)
