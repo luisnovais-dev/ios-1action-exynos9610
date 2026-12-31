@@ -383,6 +383,13 @@ hakios_sta_ask_power(bool on)
 	asked_power = true;
 	asked_power_on = on;
 	if (!on) {
+		/* A pending scan or join dropped here gets no done event; name it, so a
+		 * waiter that never wakes (the Settings page, bt17) can be told apart
+		 * from a scan that is merely slow. */
+		if (asked_scan || asked_join) {
+			hakios_wifi_tell("wifi: power off drops pending %s%s\n", asked_scan ? "scan " : "",
+			    asked_join ? "join" : "");
+		}
 		asked_scan = asked_join = asked_leave = false;
 	}
 	lck_mtx_unlock(&sta_lock);

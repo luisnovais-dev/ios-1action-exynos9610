@@ -1154,6 +1154,14 @@ hakios_apple80211_event(enum hakios_sta_event event, int status)
 		printf("apple80211: the station says: %s, %d\n", event == HAKIOS_STA_POWER ? "power" : event == HAKIOS_STA_SCAN_DONE ?
 		    "a scan is over" : event == HAKIOS_STA_JOIN_DONE ? "a join is over" : "the link", status);
 	}
+	if (event == HAKIOS_STA_SCAN_DONE) {
+		/* The Settings page waits on this event after asking for a scan; name it
+		 * with a cap of its own so a long run cannot spend the general trace first. */
+		static unsigned scan_said;
+		if (scan_said++ < 128) {
+			printf("apple80211: SCAN_DONE event posted, status %d\n", status);
+		}
+	}
 	switch (event) {
 	case HAKIOS_STA_POWER:
 		post(EVENT_POWER_CHANGED, NULL, 0);
@@ -1223,7 +1231,7 @@ static struct {
 } kinds[96];
 static unsigned kind_count;
 
-static void
+static unsigned
 note(const struct apple80211req *request, bool is_set, int error)
 {
 	unsigned i;
@@ -1238,8 +1246,12 @@ note(const struct apple80211req *request, bool is_set, int error)
 		kinds[i].times++;
 		kinds[i].answered += error == 0;
 		kinds[i].last_error = error != 0 ? error : kinds[i].last_error;
+		i = kinds[i].times;
+	} else {
+		i = 0;
 	}
 	lck_mtx_unlock(&apple80211_lock);
+	return i;
 }
 
 void
@@ -1275,16 +1287,30 @@ hakios_apple80211_ioctl(u_long command, void *data)
 	}
 	proc_selfname(who, sizeof(who));
 	error = is_set ? set(request, what, sizeof(what)) : get(request);
-	note(request, is_set, error);
-	/* (a request that is repeated for ever is said a few hundred times) */
-	if (said < 800) {
-		said++;
-		printf("apple80211: %s %s %d (%s), value %d, %u bytes%s: %s", who, is_set ? "sets" : "gets", request->req_type,
-		    type_name(request->req_type), request->req_val, request->req_len, what, error == 0 ? "answered\n" : error ==
-		    EOPNOTSUPP ? "REFUSED\n" : "");
-		if (error != 0 && error != EOPNOTSUPP) {
-			printf("error %d\n", error);
+	{
+		unsigned times = note(request, is_set, error);
+		/*
+		 * Past the general cap, still name what the Settings page's opening
+		 * turns on (bt20): every request from Preferences itself, a scan being
+		 * asked for, and the first few refusals of each kind -- the bt17 page
+		 * froze with the general trace already spent and the summary only at
+		 * the stop, so nothing named where it stopped. Refused kinds keep
+		 * being refused: 8 RATE and 57 MCS have no checked public layout and
+		 * no real value at the station boundary, and 346/386/387/423 and the
+		 * set 422 have neither either.
+		 */
+		static unsigned page_said;
+		bool page = strcmp(who, "Preferences") == 0 || (is_set && request->req_type == 10) ||
+		    (error == EOPNOTSUPP && times <= 4);
+		if (said < 800 || (page && page_said++ < 256)) {
+			said++;
+			printf("apple80211: %s %s %d (%s), value %d, %u bytes%s: %s", who, is_set ? "sets" : "gets",
+			    request->req_type, type_name(request->req_type), request->req_val, request->req_len,
+			    what, error == 0 ? "answered\n" : error == EOPNOTSUPP ? "REFUSED\n" : "");
+			if (error != 0 && error != EOPNOTSUPP) {
+				printf("error %d\n", error);
+			}
 		}
+		return error;
 	}
-	return error;
 }
