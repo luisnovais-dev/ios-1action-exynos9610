@@ -43,7 +43,12 @@ load-bearing, in both copies of the frontend:
   sample positions are named once when non-default, tying a wrong sRGB/MSAA
   pass to state the bridge never saw;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
-  (AGENTS.md) and refuses another restart_to=.
+  (AGENTS.md) and refuses another restart_to=;
+- the clean_checklogs boot job removes only the two System Check tab logs
+  (gpucheck.log, proven name, and metalcheck.log, symmetric name the session
+  verifies) from the app containers, and its launchd plist runs it at load
+  with the console as output, so the session image starts both tabs with no
+  marker from earlier launches and deletes nothing else.
 
 Exit 0 with one line per check, or exit 1 naming the first failure.
 """
@@ -184,6 +189,23 @@ def main():
     if "restart_to= must be fastboot" not in mkimage:
         return fail("mkimage.sh does not refuse another restart_to=")
     print("ok core/devices/troika/mkimage.sh: restart_to=fastboot forced")
+
+    cleaner = (ROOT / "core/tools/metal/clean_checklogs.c").read_text()
+    log_names = set(re.findall(r'"(\w+\.log)"', cleaner))
+    if log_names != {"gpucheck.log", "metalcheck.log"}:
+        return fail(f"clean_checklogs.c removes {sorted(log_names)}, "
+                    "not only the two tab logs")
+    for needle in ["/private/var/mobile/Containers/Data/Application",
+                   "/private/var/mobile/Documents/", "clean_checklogs: removed"]:
+        if needle not in cleaner:
+            return fail(f"clean_checklogs.c lacks {needle}")
+    plist = (ROOT / "core/tools/metal/com.hakios.cleanchecklogs.plist").read_text()
+    for needle in ["com.hakios.cleanchecklogs", "/redwood/bin/clean_checklogs",
+                   "RunAtLoad", "/dev/console"]:
+        if needle not in plist:
+            return fail(f"com.hakios.cleanchecklogs.plist lacks {needle}")
+    print("ok core/tools/metal/clean_checklogs.c: boot job removes only the "
+          "two tab logs, plist runs it at load")
     print("frontend-conformance-check: all checks passed")
     return 0
 
