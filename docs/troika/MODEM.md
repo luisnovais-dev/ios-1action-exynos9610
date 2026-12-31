@@ -1507,6 +1507,45 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
       estado pronto. Evidência esperada: causa do `0x0704` depois do ON e se os polls passam a acampar.
   12. **Isolamento de SIM (item do mantenedor, em paralelo):** o chip atual em outro aparelho e outro chip
       ativo no troika repetindo a linha de base, para tirar rede e HLR da equação.
+- **Sessão `modem69`–`72` no aparelho (2026-12-31, fim da manhã): fila parada na primeira mudança de
+  sintoma, no `modem72`, com repetição de confirmação; portão continua aberto.** O dump DBT inteiro com
+  `troika_modem_sdm=2` inviabilizou o trio diagnóstico como desenhado: em duas tentativas idênticas do
+  `modem69` (imagem `1644d95b…`) a sequência parou no `SIM card power OFF`, com 422 quadros DBT de cerca
+  de 1.970 bytes inundando a serial, e o kernel panicou no `launchd` antes dos polls. As onze imagens
+  foram regeneradas no desktop com o mesmo kernel e os mesmos boot-args, só com `troika_modem_sdm=0`, e a
+  fila rodou nessa forma; o DBT inteiro e o `NsStartupFullService` seguem não obtidos. Trava adquirida e
+  liberada em cada boot após retorno ao fastboot no slot `b` conferido, hash igual nos dois lados antes de
+  cada boot, nenhuma partição escrita e nenhum Android. Ao fim, aparelho liberado em fastboot no slot `b`
+  e sem trava da frente; no MacBook ficaram só a imagem atual `modem72` e a anterior `modem71`, removidas
+  as da própria frente `modem64` e `modem66`, já superadas e com hash registrado. Logs sanitizados em
+  `docs/troika/logs/2026-12-31-modem{69u2nosdm,70u0nosdm,71u1nosdm,72nooffu0,72nooffu0confirm}-console.log`.
+  - `modem69`, ordem 0, `uicc=2`, sem SDM (imagem `67e24470…`): assinatura pulada, `appState` 5 mantido,
+    CS 0/PS 0 RAT 0 em todos os polls, sem acampamento. Igual ao pulo conhecido.
+  - `modem70`, ordem 0, `uicc=0`, sem SDM (imagem `b18c7408…`): assinatura causa 0, `appState` 5 para 1,
+    acampou CS 3/PS 0 RAT 3 em 72405 a −95 dBm, sem registro. Linha de base reproduzida.
+  - `modem71`, ordem 0, `uicc=1`, sem SDM (imagem `307736bd…`): assinatura causa 0, `appState` 5 mantido,
+    CS 0/PS 0 RAT 0 em todos os polls, sem acampamento. Igual ao ACTIVATE conhecido.
+  - `modem72`, `troika_modem_nooff=1`, `uicc=0`, sem SDM (imagem `2c2953d7…`): marcadores
+    `nooff-skip-radio-off` e `nooff-radio-already-on`, assinatura causa 0, `appState` 5 para 1, mas
+    CS 0/PS 0 RAT 0 em todos os polls, sem acampamento, diferente da linha de base com o mesmo byte. A
+    repetição da mesma imagem reproduziu os dois lados. É a primeira mudança de sintoma da fila, e por
+    isso `modem73`–`79` não rodaram nesta sessão.
+  - Nos quatro testes válidos o CP fez exatamente os mesmos três pedidos RFS no canal `0x29`, sem
+    resposta, com a forma do corpo logada: 36 bytes em `before-radio-off` com corpo de 28 bytes, 17
+    imprimíveis em sequência e 9 zeros; 12 bytes com corpo de 4 bytes, nenhum imprimível e 3 zeros; e
+    24 bytes com corpo de 16 bytes, 2 imprimíveis e 12 zeros. A fase do segundo pedido variou com a
+    configuração, `after-subscription` com `uicc=0` e `after-radio-on` com `uicc=1` e `uicc=2`, sem
+    mudar cabeçalho nem forma. Nenhum outro canal fora de CPLOG e PDP apareceu e nenhum poll mostrou
+    PS registrado.
+  - **Leitura:** sem o ciclo OFF inicial, o byte que acampa deixa de acampar. O OFF e o ON seguintes não
+    são só ruído nosso: nesta sequência eles fazem parte do que leva o CP a acampar com `uicc=0`, e
+    removê-los piora o sintoma em vez de destravar o registro. Isso refuta a variante sem OFF como
+    destrave e não reabre a hipótese 2. O que sobra de pé segue sendo a hipótese 3, os três pedidos RFS
+    sem resposta idênticos em toda configuração, o isolamento de SIM do mantenedor e as variantes ainda
+    não testadas `modem73`–`79`, que a parada deixou pendentes para a próxima sessão. Visto no aparelho:
+    o trio diagnóstico sem SDM e a mudança do `modem72` com confirmação. Só compila: nada novo nesta
+    sessão. Não sabido: `SimState` e `NsStartupFullService`, o formato do RFS e se alguma variante
+    restante muda o sintoma. Portão da fase 1 não fechou: nenhum CS/PS registrado.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
