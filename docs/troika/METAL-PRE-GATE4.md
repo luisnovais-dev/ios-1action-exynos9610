@@ -1991,3 +1991,71 @@ do frontend, incluindo os testes sintéticos de grafo e de contêiner. Imagem
 nova não foi gerada com o aparelho indisponível; a compilação no desktop e a
 imagem seguinte, com `restart_to=fastboot` e hash, entram no pré-voo da
 próxima sessão, que roda a fila já elencada com a aba GPU primeiro.
+
+## Sessão `glmetal18` (2026-12-31, fim da manhã, aparelho pela trava)
+
+Sessão curta na ordem do mantenedor, Metal primeiro, depois modem e watchdog,
+com a trava atômica adquirida às 11:27:55 -03 gravando frente, hora e imagem,
+e liberada às 11:49 -03 logo após o retorno ao fastboot com slot `b`
+conferido, sem segurar o aparelho para análise. Só `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android. A rota foi VM ao desktop pelo proxy
+Tailscale na porta 3130 e desktop ao MacBook pelo Tailscale com a mesma chave,
+sem IP de rede local. A imagem foi compilada no desktop a partir do commit
+`b60cb4e`: as duas cópias do frontend compilaram com o theos, SDK iPhoneOS
+16.5 e alvo `arm64-apple-ios16.0`, 295 avisos em cada e conformidade verde
+neste computador; o plug-in da cópia `metal-wip` tem 985.640 bytes e SHA-256
+`dace783e356b137de6294d1a32b1ff6f3b8bfc89b5422586930f755d91fdcb2f`, o da
+cópia `core`, só compilada, 965.128 bytes e SHA-256
+`16039b49473b90d34b000b319e049a56537513ef545cfc6c195ef76407dd0263`. O
+ramdisk `glmetal-root18.apfs` tem 24.195.072 bytes e SHA-256
+`38e8829496c2c3a8407c7982777ca2c1c5271b70f580c5d504696a01a0f3552b`,
+diferindo da árvore da `glmetal17` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal18.img` tem
+53.164.032 bytes e SHA-256
+`ae7577d97b1c6fd148bea33d9c1b73ae2ab4ce1de1fb698ad92a33ce9fb93a96`, com
+`restart_to=fastboot` confirmado dentro dela e na cópia do MacBook, com hash
+idêntico dos dois lados e disco com 7,9 GiB livres depois da cópia, sem
+nenhuma remoção. Log filtrado em `logs/2026-12-31-pregate4-glmetal18-usb.log`,
+SHA-256 `e0fb9488e010e14649b15b86b06b71ef7927d31e2baa88d3302e11439e1c3dd7`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`, tela inicial desenhada e o job de limpeza removendo o
+log da aba Metal. A aba GPU rodou primeiro e fechou `done` em 69 PASS,
+3 FAIL, 0 CRASHED, 2 HUNG e 10 SKIP em 84 testes em 95,7 s, contra
+68/3/3/10 da `glmetal16`. O SIGSEGV do CoreImage e do SpriteKit não se
+repetiu: `coreimage.software` falhou preto, `coreimage.default` e
+`spritekit.texture` ficaram HUNG por 30,2 s e 26,3 s e falharam preto e
+transparente, e `spritekit.view` falhou com 6 updates. O objeto
+`MTLLibraryData` emulado foi aceito pelo chamador, mas os slots realmente
+usados foram o 21 e o 22, vinte chamadas de cada, e não o trio 23/24/25 da
+engenharia reversa publicada: o slot 21 recebeu deslocamento e tamanho
+dentro dos 1.256.560 bytes da biblioteca e um ponteiro de destino, com forma
+de leitura, e o slot 22 foi chamado em seguida com argumentos zerados; ambos
+responderam zero pela regra atual de só dar semântica ao trio nomeado, o
+grafo de stitching segue não observado e nenhuma linha de biblioteca
+costurada apareceu. A hipótese de trabalho para a próxima iteração, a provar
+off-line antes de codar, é que nesta versão do chamador o slot 21 é a leitura
+e o 22 fecha ou confirma a leitura, com a numeração deslocada de dois em
+relação à referência publicada.
+
+Na aba Metal os distintos somaram 103 PASS, 22 FAIL, 1 CRASHED e 4 SKIP em
+130 testes distintos, sem `done`. O `metal.mps` passou, o `mps.scale` segue
+no SIGABRT conhecido e derrubou o aplicativo uma vez, o `metal.scenekit`
+segue branco, o `metal.spritekit` falhou preto na abertura fresca, o
+`metal.ui.text` passou, o defeito sRGB/MSAA persiste e o
+`metal.perf.control` passou com 2,30 ms, com `metal.perf.arrays` em
+1.009,41 ms com NaN e `metal.perf.toon` em 172,51 ms nos limiares já
+classificados. O respring por jetsam repetiu nas duas aberturas depois do
+`metal.mem.room`, com footprint de 2.574 MB na primeira e 2.573 MB na
+abertura fresca, e o `metal.gputime` ficou marcado como o teste que derrubou
+a abertura anterior. As falhas conferem com a classificação K40-only e de
+recursos conhecidos, fora os bloqueantes já nomeados: CoreImage e SpriteKit
+sem desenhar, SceneKit branco, sRGB/MSAA, SIGABRT do `mps.scale` e respring.
+
+Critério depois da sessão: segue não fechado, porque CoreImage e SpriteKit
+não funcionaram, a aba Metal não fechou `done`, houve crash e respring e o
+SceneKit segue branco. Gate 4 continua fechado. Próxima iteração off-line,
+com o aparelho livre para o modem e o watchdog: semântica provada dos slots
+21 e 22 do `MTLLibraryData` nas duas cópias, sem classificação por forma de
+registrador além do que os argumentos logados provam, imagem nova e sessão
+curta quando a fila permitir.
