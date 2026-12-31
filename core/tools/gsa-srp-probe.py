@@ -210,17 +210,27 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     except Exception:
         print("  lookup/v2/<adsid> -> HTTP %d (%d bytes) not a plist" % (st, len(raw)))
     url = urls.get("postData") or "https://gsas.apple.com/grandslam/GsService2/postdata"
-    # -80016 "ADSID is invalid." (fairplay-64 run2): the endpoint wants an adsid FIELD; iterate
-    # the plausible spellings so one run shows which key it accepts and what it asks for next
-    variants = [
-        ("empty Request", {"Header": {"Version": "1.0.1"}, "Request": {}}),
-        ("adsid", {"Header": {"Version": "1.0.1"}, "Request": {"adsid": adsid}}),
-        ("ADSID upper", {"Header": {"Version": "1.0.1"}, "Request": {"ADSID": adsid}}),
-        ("adsid+cpd", {"Header": {"Version": "1.0.1"}, "Request": {"adsid": adsid, "cpd": cpd}}),
-        ("adsid+u", {"Header": {"Version": "1.0.1"}, "Request": {"adsid": adsid, "u": adsid}}),
+    # fairplay-64 runs2-3: every BODY spelling gives -80016 "ADSID is invalid." while a request
+    # WITHOUT the identity token answered 200/empty -- so the server reads the ADSID from the auth
+    # context, most likely the X-Apple-ADSID header (ehmo/imsg docs05 uses it on MME). Ablation:
+    # which single change flips the answer?
+    empty = {"Header": {"Version": "1.0.1"}, "Request": {}}
+    no_token = {k: v for k, v in h.items() if k.lower() != "x-apple-identity-token"}
+    xcode = dict(h)
+    xcode.update({"User-Agent": "Xcode", "X-Apple-App-Info": "com.apple.gs.xcode.auth",
+                  "X-Xcode-Version": "27.0 (27A5218g)", "Accept-Language": "en-us"})
+    experiments = [
+        ("token+ADSID-hdr", h, {"X-Apple-ADSID": adsid}, empty),
+        ("token+ADSID-hdr+body", h, {"X-Apple-ADSID": adsid},
+         {"Header": {"Version": "1.0.1"}, "Request": {"adsid": adsid}}),
+        ("ADSID-hdr only (no token)", no_token, {"X-Apple-ADSID": adsid}, empty),
+        ("token control", h, {}, empty),
+        ("token+ADSID+Xcode-hdrs", xcode, {"X-Apple-ADSID": adsid}, empty),
     ]
-    for name, payload in variants:
-        st, raw, rh = http(url, h, plistlib.dumps(payload, fmt=plistlib.FMT_XML), "POST")
+    for name, base_h, extra, payload in experiments:
+        hh = dict(base_h)
+        hh.update(extra)
+        st, raw, rh = http(url, hh, plistlib.dumps(payload, fmt=plistlib.FMT_XML), "POST")
         line = "  postdata [%s] -> HTTP %d (%d bytes)" % (name, st, len(raw))
         try:
             r = plistlib.loads(raw)
