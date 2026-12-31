@@ -277,3 +277,27 @@ passar sozinho.
 7. **Consumo do sono.** As três execuções de 30 minutos sem cabo de [SONO-NUCLEOS.md](SONO-NUCLEOS.md):
    tela acesa parada, tela apagada acordado e dormindo. Só depois dos passos 2 a 4 passarem, porque
    medir o consumo de um sono que não acorda não mede nada.
+
+### Imagens da primeira sessão, prontas fora do aparelho (2026-12-31)
+
+As cinco imagens dos passos 1 a 5 foram geradas no desktop a partir desta branch
+(`1e7f525`), com o kernel compilado dela (SHA-256
+`7a7604dab38f72d57ea5056c296de8303ef0219c3d4207df9978bdd4eab14571`), o loader compilado dela
+(SHA-256 `143c84f7e35c0e216fdb5ce8823fe41466f9f77a508e23456f1827392b347c3c`) e o ramdisk
+corrente `glmetal-root17.apfs` (SHA-256
+`be92f765472679b343d50b6adab8d33f5d1830f6eafc9c5fd9d9f2ad23890c57`), sem o job do `wdttick`
+da etapa 5 do watchdog. A base de argumentos é a da receita corrente sem `metal=2`, porque
+com ele o resumo `hakios-gl` da cena não existe, mais `cpus=7 bootcpu=4`, `troika_cpu=4
+troika_pm_write=1`, `autolock=30`, `fps_log`, `tmu9610=3 tmu_stop=85`, `s2mu106=1`,
+`hx83112a=2`, `usb_gadget=5` e `restart_to=fastboot` em todas, conferido na linha
+`mkimage.sh: boot-args:` de cada uma e dentro de cada cópia. Todas têm 52.142.080 bytes,
+estão na pasta da frente no desktop e na pasta `troika-sono` no MacBook, com tamanho e
+SHA-256 idênticos dos dois lados. Nada foi bootado: só compila e está pronto.
+
+| Imagem | Passo | Argumentos que a diferenciam | SHA-256 |
+|---|---|---|---|
+| `xnu-troika-sono-a.img` | 1 e 2 | `wdt=0 syssleep=1 sleep_wake_after=90`, retorno em 600 s | `d2e88270925c5c0e49112600e931e20bdfffb34d02e218d9ab5f022a87f1f483` |
+| `xnu-troika-sono-b.img` | 3 | `wdt=0 syssleep=1`, sem `sleep_wake_after`, retorno em 600 s | `24a0b9d31dedaa1c374546da5fe968b243348f78cdc8b3e058005af6fefbdadf` |
+| `xnu-troika-sono-c.img` | 4 | `wdt=progress60 syssleep=1 wdt_sleep_pause=1 sleep_wake_after=150 troika_cpu_big=1898 troika_cpu_lit=1638`, retorno em 900 s | `7be0caaada1c3c4668abcaf1e96019429fac064b0bc206120d7d984ca56b31e7` |
+| `xnu-troika-sono-d.img` | 5, tempos | `wdt=0 troika_cpu_big=1898 troika_cpu_lit=1638 touch_lat=1 cpuload=1000 mali_gov=1`, retorno em 900 s | `f59d2b77723097c9a3b48d864a96e7dc13e4cf0aff9e7d4faba69ec2667dacf7` |
+| `xnu-troika-sono-e.img` | 5, pilhas | a D mais `glprof=500`, retorno em 900 s | `06b6878907ff15742a0b1b3ebac31f9b5a05dd1aafc96598da029493a45e6198` |
