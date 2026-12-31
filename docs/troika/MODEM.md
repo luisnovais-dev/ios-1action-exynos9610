@@ -1323,6 +1323,117 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
        chip ativo no troika repetindo a linha de base. É o teste que tira rede e HLR da equação: se o
        outro chip registrar no troika, o bloqueio segue o chip; se não registrar, o bloqueio está no CP
        ou na nossa sequência, e a hipótese 3 vira a principal.
+- **Sequência de registro comparada com o Android (offline, 2026-12-31, sem aparelho):** comparação comando a
+  comando do nosso `sit_start` (ordem 0, `core/drivers/modem/hakios.troika_modem.c`) com a sequência que o
+  Android de fábrica manda, reconstruída das fontes abaixo. Não é captura do Android neste aparelho: onde a
+  fonte é o framework, o comando SIT correspondente é o que o `libsitril.so` do aparelho tem builder para
+  mandar, e a ordem entre camadas é a do framework, não uma ordem de fio provada. Hipóteses 1 (perfil/APN) e
+  2 (ordem de ativação) seguem refutadas e não são reabertas aqui.
+  - **Fontes, com licença conferida arquivo a arquivo e agradecimento:** framework de telefonia do AOSP pela
+    árvore do LineageOS (`android_frameworks_opt_telephony`, commit `3e3411c`, arquivos sob Apache-2.0;
+    obrigado ao AOSP e ao LineageOS); `libsamsung-ipc` do Replicant pela árvore do LineageOS
+    (`android_external_libsamsung-ipc`, commit `6d24441`, cabeçalhos e `tools/ipc-modem.c` sob
+    GPL-2.0-or-later; obrigado ao Replicant, a Paul Kocialkowski, Joerie de Gram e Simon Busch);
+    `s21-modem` (`PhialsBasement/s21-modem`, commit `1cd7f76`, `LICENSE` GPL-2.0 e README declarando
+    GPL-2.0-or-later, `src/radio_on.py` e `src/ril4.py` sem cabeçalho próprio; obrigado ao autor);
+    `libsitril.so` do próprio aparelho, binário do fabricante já usado neste documento só como fonte de
+    protocolo (builders, adapters e tabela de causas), sem código nem material dele no git. O RIL Shannon 315
+    aberto do `gtaxllte`/`a3y17lte` apareceu em índice público, mas o repositório não foi localizado para
+    leitura nesta rodada, então nada aqui depende dele.
+  - **A nossa sequência, ordem 0:** `GET_RADIO_POWER` (`0x0801`); `SET_RADIO_POWER` OFF (`0x0800`, byte 1,
+    6 B) e espera de 800 ms; `SET_SIM_CARD_POWER` OFF e ON (`0x024c`) com esperas de 300 ms;
+    `SET_LOGICAL_TO_PHYSICAL_SLOT_MAPPING` (`0x0250`, `{2,0,1}`); `GET_SIM_STATUS` (`0x0200`) até
+    `appState 5`; `SET_UICC_SUBSCRIPTION` (`0x0249`, um byte); `GET_SIM_STATUS` até 8 vezes; `GET_ATR`
+    (`0x0212`), `GET_SLOT_STATUS` (`0x024d`), `GET_IMSI` (`0x0400`), `GET_IMEI` (`0x0401`) e `GET_IMEISV`
+    (`0x0402`); com o rádio ainda desligado, `SET_PREFERRED_NTW_TYPE` (`0x070a`, 9), `SET_PS_SERVICE`
+    (`0x0710`, 1), `SET_DUAL_NTW_AND_PS_TYPE` (`0x072b`, 9,9,1,1), perfil `0x0613` só com
+    `troika_modem_profile=1` e `SET_INITIAL_ATTACH_APN` (`0x0603`, `internet` IP); `SET_RADIO_POWER` ON
+    (byte 2), espera de 3 s, diagnósticos de leitura (`0x0703`, `0x070b`, `0x0711`, `0x0718`, `0x0715`,
+    `0x0709`, `0x071a`, `0x0901`) e polls de CS (`0x0700`), PS (`0x0701`), operador (`0x0702`) e sinal
+    (`0x0900`). Seleção manual (`0x0705`) só com `troika_modem_plmn` e depois do acampamento; dados só depois
+    de registrar. Só o canal FMT0 é operado; o FMT1 do segundo SIM é lido e drenado, sem comando nosso.
+  - **A sequência do Android, pela reconstrução:** o `cbd` carrega o CP e o daemon de RFS serve os arquivos
+    que o CP pede durante toda a vida do modem; o framework lê o estado do SIM por indicação e
+    `getIccCardStatus`, liga o rádio uma vez pelo estado desejado (`ServiceStateTracker.setPowerStateToDesired`
+    só manda `setRadioPower(true)` se estiver desligado, sem ciclo OFF e ON no boot), aplica os tipos de rede
+    permitidos do usuário e da operadora, manda seleção automática só se o modem estiver em manual ou se o SIM
+    carregar com troca de assinatura (`GsmCdmaPhone` e `ServiceStateTracker` no AOSP), manda a lista completa
+    de perfis de dados e o perfil de attach quando os perfis carregam (`DataProfileManager` chamando
+    `setDataProfile` e `setInitialAttachApn`), manda `setDataAllowed` conforme o telefone ativo para dados
+    (`PhoneSwitcher`), e faz polls de registro, operador e sinal reagindo às indicações. A assinatura UICC é
+    configurada pela camada de assinaturas com slot, índice de aplicação, assinatura e estado
+    (`CommandsInterface.setUiccSubscription`, 1 ativa e 0 desativa); o builder do `libsitril.so` já registrado
+    aqui manda só o byte de estado no fio, então slot e aplicação são resolvidos antes, provavelmente pelo
+    canal FMT de cada SIM. Num aparelho de dois SIM, a configuração alcança os dois slots, não só o primeiro.
+  - **O que o Android manda e nós não mandamos:**
+    1. **Serviço de RFS durante o assentamento.** É a hipótese 3 já de pé: três pedidos `0x29` sem resposta,
+       idênticos em todo teste. Pode explicar os dois sintomas, porque o CP pode estar esperando arquivo de
+       NV ou de configuração antes de entregar o IMSI ao MM ou de iniciar o serviço completo. Teste mais
+       barato: nenhum de boot-arg resolve sem formato; a fila `modem69` já captura a forma do corpo, e a
+       resposta só entra com fonte de layout, sem inventar protocolo.
+    2. **Assinatura nos dois slots.** Nós mandamos um byte no FMT0 e nada no FMT1. Se o CP espera a
+       configuração completa dos dois SIM antes do serviço completo, isso pode explicar pronto sem acampar com
+       ACTIVATE e acampar de emergência com DEACTIVATE. Teste mais barato: variante atrás de boot-arg
+       mandando a assinatura também no FMT1, nas combinações ativar o primeiro e desativar o segundo e o
+       inverso, um teste por vez; o layout é o mesmo byte já provado, só muda o canal.
+    3. **`setDataAllowed` do telefone ativo.** Nós mandamos `SET_PS_SERVICE` 1, que pode ou não ser o mesmo
+       comando no `libsitril.so`; isso não está provado. Explicaria PS 0, mas não CS negado nem a queda do
+       `appState`. Teste mais barato: primeiro decodificar offline qual builder do `libsitril.so` atende
+       `setDataAllowed` e com que id; só depois, se o id for outro, variante atrás de boot-arg. Sem id
+       provado, não implementar.
+    4. **Lista completa de perfis de dados.** Nós mandamos um perfil default só com switch, já refutado como
+       destrave sozinho. A lista completa segue aberta, mas explica no máximo o attach PS, não o CS nem o SIM.
+       Teste mais barato: variante com vários perfis por tipo atrás do switch existente, depois dos itens
+       acima, porque é a hipótese 1 em versão maior e já perdeu uma vez.
+    5. **Seleção automática explícita depois do rádio ligado.** Nós não mandamos `0x0704` porque ele respondeu
+       `GENERIC_FAILURE` no fluxo antigo e `GET_NTW_MODE` já diz automático. O framework só manda se estiver
+       em manual. Pode explicar pronto sem acampar se o CP estiver esperando a ordem de seleção, mas a
+       evidência atual é contra. Teste mais barato: variante atrás de boot-arg mandando `0x0704` uma vez
+       depois do rádio ON, layout já conhecido de 12 B sem dados, causa e polls no log.
+    6. **Repetição do rádio ligado.** O `s21-modem` espera o SIM responder, manda a sequência de ligar e repete
+       a cada 15 s até aparecer PLMN, porque o primeiro ligar depois do boot às vezes é ignorado naquela
+       pilha. Nós mandamos ON uma vez e só observamos. Pode explicar pronto sem acampar se o nosso ON cair
+       numa janela morta do CP. Teste mais barato: variante atrás de boot-arg repetindo `SET_RADIO_POWER` ON
+       uma vez aos 15 s se CS seguir 0, sem ciclo OFF, com marcador e causa no log.
+    7. **Pronto de SMS e estado normal em dois passos.** No `libsamsung-ipc` clássico, o registro vem depois de
+       SIM inicializado, `SMS_DEVICE_READY` e pedido de modo normal; no `s21-modem`, ligar é habilitar o
+       modem, ligar o SIM e dois passos de estado do telefone. Nós não temos equivalente provado no SIT e não
+       mandamos nada disso. Pode explicar `NsStartupFullService` nunca subir. Teste mais barato: nenhum sem
+       fonte; primeiro procurar o builder correspondente no `libsitril.so` offline e só desenhar o teste com
+       id e layout provados.
+  - **O que nós mandamos e o Android não manda, ou não manda assim:**
+    1. **Ciclo de rádio OFF e ON em todo boot.** O CP já sobe com o rádio ligado e o Android só liga o que
+       está desligado. O nosso OFF pode derrubar um registro em curso e deixar o NS em serviço limitado, e
+       nenhuma ordem testada isolou isso, porque todas desligam primeiro. Pode explicar acampar sem registrar.
+       Teste mais barato e primeiro da fila nova: variante atrás de boot-arg sem o OFF inicial, configurando
+       com o rádio como ele subiu e mandando ON só se a leitura disser desligado, com `uicc=0` e `uicc=1`.
+    2. **Ciclo de energia do SIM e mapa de slots em todo boot.** O Android liga o SIM e só remapeia slot quando
+       a configuração muda. Pular os dois juntos já foi testado (`troika_modem_sim=1`) sem mudar o sintoma,
+       então os dois juntos estão descartados; isolados, nenhum dos dois foi testado. Explicação fraca para
+       os dois sintomas. Teste mais barato: só se o item 1 mudar algo, separar mapa de slots de ciclo de SIM
+       em duas variantes; sem mudança no item 1, não gastar boot nisso.
+    3. **Configuração de rede com o rádio desligado, incluindo tipo preferido, PS, dual e attach APN.** O
+       framework aplica tipos permitidos e perfis quando eles carregam, sem amarrar ao estado do rádio, e o
+       `s21-modem` registra sem mandar nenhum dos quatro antes de ligar. Um dos quatro pode estar travando a
+       busca ou o serviço completo, e o dual com flags 1,1 é o menos provado dos quatro. Teste mais barato:
+       ablação um por vez atrás de boot-arg, começando por não mandar o dual, depois não mandar o attach APN,
+       depois não mandar o PS e por último não mandar o tipo preferido, sempre com o mesmo byte de assinatura.
+    4. **Leituras de diagnóstico em rajada logo depois do rádio ON.** ATR, slot, IMSI, IMEI, IMEISV e os oito
+       GET de diagnóstico são leituras que o Android espalha ou não faz. Não devem mudar estado, mas ocupam o
+       canal na janela do assentamento. Explicação fraca. Teste mais barato: variante sem diagnósticos e sem
+       leituras de identidade, só SIM, assinatura, rádio e polls, se a ablação do item 3 não mudar nada.
+    5. **Polls desde 3 s depois do ON.** O Android reage a indicação e faz poll de estado; nós perguntamos CS,
+       PS, operador e sinal a cada 5 s desde cedo. Leitura não deveria negar registro. Sem teste dedicado;
+       entra de graça na variante enxuta do item 4.
+  - **Fila desenhada a partir da comparação, para a próxima sessão, um teste por vez e parada na primeira
+    mudança de sintoma com repetição de confirmação:** primeiro sem o ciclo OFF inicial com `uicc=0`, depois
+    com `uicc=1`; depois assinatura nos dois slots nas duas combinações; depois repetição do ON aos 15 s com
+    `uicc=1`; depois ablação do dual e do attach APN; por último `0x0704` depois do ON. Cada variante atrás
+    de boot-arg próprio, padrão mantendo a sequência atual, marcador no log e causa de cada comando novo ou
+    omitido registrada. Nada disso foi implementado nesta rodada, que é só análise e documento, e nenhum
+    comando novo entra sem layout provado na fonte. Visto no aparelho nesta rodada: nada. Só compila: nada
+    novo. Não sabido: qual diferença, se alguma, explica o bloqueio, o id do `setDataAllowed` e de um
+    eventual pronto de SMS no SIT, e o formato do RFS.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
