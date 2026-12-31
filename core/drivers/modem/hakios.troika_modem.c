@@ -1871,7 +1871,7 @@ hakios_troika_modem_init(void)
 			if (PE_parse_boot_argn("troika_modem_profile", &t, sizeof(t)))
 				troika_profile = t != 0;
 			if (PE_parse_boot_argn("troika_modem_order", &t, sizeof(t)))
-				troika_order = t > 3 ? 3 : (int)t;
+				troika_order = t > 4 ? 4 : (int)t;
 		}
 	}
 	sit_say("modem: troika_modem=%u: %s (UICC subscription %d%s, preferred type %d, activation order %d)\n", level,
