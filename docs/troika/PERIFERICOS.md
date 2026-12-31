@@ -1,6 +1,9 @@
 # Lanterna, vibração e áudio
 
-Estado em 2026-12-31: **só compilado. Nada disto rodou no aparelho.** Os três drivers ficam desligados sem o
+Estado em 2026-12-31: **níveis 1 e 2 rodaram no aparelho** (sessão sem o mantenedor, só log): vibração e
+lanterna passaram nos marcos de log, a sonda de áudio nível 1 passou e a de nível 2 leu IDs todos em `0xff`.
+Toque sentido e LED aceso ficam não sabidos; o nível 3 no iOS só compila. Resultado teste a teste em
+[VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md#resultado-da-sessão-de-2026-12-31). Os três drivers ficam desligados sem o
 boot-arg. Endereços e pinos vêm do device tree e dos drivers GPL do kernel da Motorola
 (`vizPilot/kernel_motorola_exynos9610`, branch `twelve`, commit `87c931b`), lidos como fatos, sem cópia; licenças
 conferidas arquivo a arquivo em [REFERENCIAS.md](REFERENCIAS.md#áudio-vibração-e-lanterna-2026-12-31).
@@ -41,7 +44,9 @@ roteiro de [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md).
 O CS35L41 não é alimentado pelo SoC: no device tree, a ligação `codec-left-amp` vai do AIF2 do CS47L35 ao
 amplificador. O caminho é ABOX → UAIF0 → CS47L35 (AIF1) → mistura no codec → AIF2 → CS35L41. Falta:
 
-1. Confirmar no aparelho que os dois chips respondem (os dois dependem do LDO42 do PMIC).
+1. Provar a alimentação dos dois chips: na sonda de nível 2 de 2026-12-31 os IDs vieram todos em `0xff`
+   (`CS35L41 ID 0xffffffff`, `CS47L35 ID 0xffff`), com o status de boot também `0xffffffff`, o que aponta
+   trilho desligado ou barramento flutuando; os dois dependem do LDO42 do PMIC.
 2. ABOX no troika (`hakios.exynos_abox.c` tem o caso do 9610 do A50, com o alto-falante na UAIF2).
 3. Codec: FLL, rotas e AIF1/AIF2. O `hakios.cs47l93.c` do S9 é da mesma família e serve de base.
 4. Amplificador: PLL, boost (o device tree dá 4,5 A de pico, 1 µH, 15 µF), ganho limitado e o
@@ -61,4 +66,4 @@ publicadas (levam o boot de fábrica e o `ufs_native_ref_fnv` do aparelho). Os h
 anterior às correções de 2026-12-31 e ficam só como registro.
 
 Nível 3 de lanterna e vibração cria `/dev/hakios-torch` e `/dev/hakios-haptic` para o iOS; usar só depois de o
-nível 2 ser visto.
+nível 2 ser visto com o mantenedor (toque sentido e LED aceso), o que ainda não aconteceu.

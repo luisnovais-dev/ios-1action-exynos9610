@@ -1,10 +1,9 @@
 # Áudio, vibração e lanterna: fila da primeira sessão no aparelho (2026-12-31)
 
-Nada disto rodou no aparelho ainda. Este roteiro substitui o da branch `claude/troika-vibracao` (2026-12-29),
+Os testes 1 a 6 rodaram no aparelho em 2026-12-31 (resultado no fim desta página); o nível 3 no iOS não rodou. Este roteiro substitui o da branch `claude/troika-vibracao` (2026-12-29),
 que testava vibração e lanterna nas imagens de 2026-12-28: aquelas imagens são anteriores às correções da
 revisão off-line de 2026-12-31 ([PERIFERICOS.md](PERIFERICOS.md)) e **não devem ser usadas**. Regras comuns:
-[sessoes/README.md](sessoes/README.md); hardware, pinos e limites: [PERIFERICOS.md](PERIFERICOS.md). A sessão
-aguarda autorização do mantenedor e o aparelho livre, uma frente por vez.
+[sessoes/README.md](sessoes/README.md); hardware, pinos e limites: [PERIFERICOS.md](PERIFERICOS.md). A sessão rodou na vez dela na fila do aparelho, um teste por vez.
 
 ## Remontar as imagens (antes da sessão, no computador)
 
@@ -33,8 +32,7 @@ está lá antes de qualquer `fastboot boot`: sem ele, o reinício tenta o slot `
 
 Imagens remontadas em 2026-12-31 a partir desta branch (`09abb8a`), kernel, loader e `hello` compilados na
 mesma máquina do boot de fábrica, `restart_to=fastboot` conferido nos boot-args impressos de cada uma, copiadas
-para a máquina do aparelho com SHA-256 idêntico dos dois lados. Cada uma tem 27.963.392 bytes. A sessão
-aguarda a vez na fila do aparelho (quinta, depois de Metal, modem, watchdog e tela); nada rodou ainda.
+para a máquina do aparelho com SHA-256 idêntico dos dois lados. Cada uma tem 27.963.392 bytes. A sessão rodou em 2026-12-31 na vez dela na fila do aparelho, depois do modem.
 
 | Imagem | SHA-256 |
 |---|---|
@@ -141,11 +139,34 @@ esta página com o que foi visto no aparelho, o que só compila e o que não se 
 
 ## Aceite
 
-- [ ] teste 1: linha `troika_snd: 1:` vista
-- [ ] teste 2: ID `0x95` visto, sem vibrar
-- [ ] teste 3: seis registradores lidos, LED apagado
+- [x] teste 1: linha `troika_snd: 1:` vista
+- [x] teste 2: ID `0x95` visto, sem vibrar
+- [x] teste 3: seis registradores lidos (LED apagado não confirmado por olho)
 - [ ] teste 4: OTP done e IDs `0x35a40`/`0x6360` vistos
 - [ ] teste 5: toque de 200 ms sentido e parado
 - [ ] teste 6: LED aceso 2 s e apagado
 - [ ] teste 7: haptic e lanterna do iOS sentidos/vistos
-- [ ] logs anonimizados commitados e docs atualizados
+- [x] logs anonimizados commitados e docs atualizados
+
+## Resultado da sessão de 2026-12-31
+
+Sessão sem o mantenedor, só `fastboot boot` pela RAM, slot `b` conferido antes de cada teste e retorno ao
+fastboot slot `b` entre eles, trava liberada ao fim com a ausência lida de volta. Logs anonimizados em
+`logs/2026-12-31-perif-*.log`; os brutos ficam fora do git.
+
+1. **Áudio nível 1, passou:** `troika_snd: 1: gpg1 CON 10000 DAT 31; gpg3 CON 10011 DAT 13`.
+2. **Vibração nível 1, passou:** `aw8695: 1: ID 0x95 (an AW8695)`.
+3. **Lanterna nível 1, passou:** seis registradores lidos, `0x14 = 0`, `0x54 = 0xe9`, `0x57 = 0xe9`,
+   `0x5c = 0x6`, `0x5d = 0`, `0x5e = 0`, com as linhas `s2mu106: cable:` no mesmo log. É o primeiro exercício
+   da corrida do `i2c1_ready` corrigida: a thread da lanterna esperou o barramento e leu sem travamento.
+4. **Áudio nível 2, falhou:** `CS35L41 OTP boot done after 1 ms (IRQ1_STATUS4 0xffffffff)`,
+   `CS35L41 ID 0xffffffff (0x35a40 expected)` e `CS47L35 ID 0xffff (0x6360 expected)`. IDs todos em `0xff`
+   apontam trilho desligado ou barramento flutuando (o LDO42 é o candidato), sem concluir chip morto. A fila
+   do áudio parou aqui; o próximo passo é provar a alimentação antes de repetir a sonda.
+5. **Vibração nível 2, passou no log:** `aw8695: 2: a 200 ms buzz` e `aw8695: 2: stopped (ok)`. Se o toque
+   foi sentido fica não sabido, porque a sessão foi sem o mantenedor.
+6. **Lanterna nível 2, passou no log:** as seis linhas do nível 1, `s2mu106 torch: 2: on for 2 s: written` e
+   `s2mu106 torch: 2: off`. Se o LED acendeu fica não sabido, pelo mesmo motivo.
+
+Visto no aparelho: os marcos de log acima. Só compila: o nível 3 no iOS, que não rodou. Não sabido: toque
+sentido, LED aceso, e todo o caminho de som e microfone.
