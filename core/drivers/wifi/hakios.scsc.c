@@ -3426,6 +3426,32 @@ static unsigned bt_used, bt_tx_said, bt_rx_said, bt_backpressure_said, bt_acl_tx
 static unsigned bt_local_said;
 static unsigned bt_air_trace, bt_air_data;
 static unsigned bt_rx_sub_said;
+/*
+ * Discovery diagnostics (bt20): the Settings page lists mostly classic
+ * inquiry sightings and a filtered, connectable subset of LE, so a count of
+ * LE reports alone cannot say why its list is empty. Count what the page's
+ * discovery actually produces -- inquiry commands and result events, LE
+ * reports by event type, the vendor commands answered locally here (the
+ * PCF/BD_VSC filters bluetoothd believes it set) and the local-name
+ * commands -- and say the totals when an inquiry completes and every 256 LE
+ * reports. No address and no name is ever logged.
+ */
+static struct {
+	unsigned inquiry_cmds, inquiry_done, inquiry_results, inquiry_rssi, inquiry_extended;
+	unsigned remote_name, le_reports, le_connectable, le_scan_rsp, le_card_dropped;
+	unsigned vendor_local, name_write, name_read, said;
+} bt_diag;
+static void
+bt_diag_say(const char *why)
+{
+	if (bt_diag.said++ >= 64) { return; }
+	say("scsc-bt: discovery %s: inquiry cmds %u done %u results %u rssi %u extended %u "
+	    "remote-name %u; LE reports %u connectable %u scan-rsp %u card-dropped %u; "
+	    "vendor-local %u name write %u read %u\n", why, bt_diag.inquiry_cmds, bt_diag.inquiry_done,
+	    bt_diag.inquiry_results, bt_diag.inquiry_rssi, bt_diag.inquiry_extended, bt_diag.remote_name,
+	    bt_diag.le_reports, bt_diag.le_connectable, bt_diag.le_scan_rsp, bt_diag.le_card_dropped,
+	    bt_diag.vendor_local, bt_diag.name_write, bt_diag.name_read);
+}
 static bool bt_scan_60;                   /* diagnostic: probe's 60/30 ms for LE Set Scan Parameters */
 /* AirDrop LE (opt-in, bt_airdrop=1): hyper's BT_Q_LE_SCAN, 0xfe29 -> 0x2042 (bt_airdrop=2: 0x200c). */
 static bool bt_airdrop, bt_airdrop_legacy, bt_adv_legacy;
@@ -3875,6 +3901,7 @@ bt_host_command(const uint8_t *cmd, unsigned length)
 	if (opcode == 0x2007 || opcode == 0x204a || opcode == 0x2024 || opcode == 0x2031 || opcode == 0x2074 ||
 	    opcode == 0x207d || (opcode >> 10) == 0x3f) {
 		unsigned data = 9;
+		if ((opcode >> 10) == 0x3f) { bt_diag.vendor_local++; }
 		unsigned first = length >= 4 ? cmd[3] : 0;
 		if (opcode == 0x2007) {
 			data = 1;
@@ -4170,11 +4197,29 @@ scsc_bt_send(__unused kern_ctl_ref ref, uint32_t unit, __unused void *info, mbuf
 					say("scsc-bt: LE scan enable: duplicate filter cleared (page would list nothing)\n");
 				}
 			}
+			/* Discovery diagnostics (bt20), with a cap of their own so the advertising
+			 * trace cannot spend it first: inquiry and its mode/mask, remote-name
+			 * requests (never the address) and the local name bluetoothd writes or
+			 * reads (never the name itself, only its length). */
+			if (opcode == 0x0401) { bt_diag.inquiry_cmds++; }
+			if (opcode == 0x0c13) { bt_diag.name_write++; }
+			if (opcode == 0x0c14) { bt_diag.name_read++; }
+			if ((opcode == 0x0401 || opcode == 0x0402 || opcode == 0x0419 || opcode == 0x0c01 ||
+			    opcode == 0x0c45 || opcode == 0x0c13 || opcode == 0x0c14) && bt_diag.said < 64) {
+				if (opcode == 0x0401 && bt_used >= 9) {
+					say("scsc-bt: inquiry LAP %02x %02x %02x length %u responses %u\n",
+					    bt_fragment[4], bt_fragment[5], bt_fragment[6], bt_fragment[7], bt_fragment[8]);
+				} else if (opcode == 0x0c13) {
+					say("scsc-bt: HCI 0xc13 write local name, %u parameter bytes\n", bt_fragment[3]);
+				} else {
+					say("scsc-bt: HCI %#x len %u first %#x\n", opcode, bt_fragment[3],
+					    bt_used >= 5 ? bt_fragment[4] : 0);
+				}
+			}
 			/* AirDrop diagnostics: log the LE advertising/scanning commands the host sends,
 			 * since the generic iOS TX trace stops after its first 700 commands. */
 			if (((opcode >= 0x2005 && opcode <= 0x200a && opcode != 0x2007) ||
-			    (opcode >= 0x2035 && opcode <= 0x2042) || opcode == 0xfe29 ||
-			    opcode == 0x0c13 || opcode == 0x0c14) && bt_air_trace++ < 400) {
+			    (opcode >= 0x2035 && opcode <= 0x2042) || opcode == 0xfe29) && bt_air_trace++ < 400) {
 				unsigned plen = bt_fragment[3];
 				say("scsc-bt: HCI air %#x len %u:", opcode, plen);
 				for (unsigned k = 0; k < plen && k < 8; k++) { say(" %02x", bt_fragment[4 + k]); }
@@ -4335,9 +4380,37 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 						}
 					}
 					if (card) {
+						bt_diag.le_card_dropped++;
 						if (bt_card_said++ < 4) { say("scsc-bt: Apple proximity-pairing advertisement not delivered\n"); }
 						bt_hci_pop(bt_protocol, bt_mbox, index);
 						continue;
+					}
+				}
+				/* Discovery diagnostics (bt20): count what is about to be delivered.
+				 * LE advertising report (0x3e/0x02): num_reports, then per report
+				 * event type, address type, address, data length, data, RSSI; the
+				 * walk is bounded by the event's own length and logs no address. */
+				if (n >= 3) {
+					switch (h4[1]) {
+					case 0x01: bt_diag.inquiry_done++; break;
+					case 0x02: bt_diag.inquiry_results++; break;
+					case 0x07: bt_diag.remote_name++; break;
+					case 0x22: bt_diag.inquiry_rssi++; break;
+					case 0x2f: bt_diag.inquiry_extended++; break;
+					case 0x3e:
+						if (h4[3] == 0x02 && n >= 5) {
+							unsigned at = 5, reports = h4[4];
+							for (unsigned r = 0; r < reports && at + 10 <= (unsigned)n + 1; r++) {
+								unsigned dlen = h4[at + 8];
+								if (at + 10 + dlen > (unsigned)n + 1) { break; }
+								bt_diag.le_reports++;
+								if (h4[at] == 0x00 || h4[at] == 0x01) { bt_diag.le_connectable++; }
+								if (h4[at] == 0x04) { bt_diag.le_scan_rsp++; }
+								at += 10 + dlen;
+							}
+						}
+						break;
+					default: break;
 					}
 				}
 				errno_t err = ctl_enqueuedata(bt_ctl, unit, h4, (size_t)n + 1, 0);
@@ -4353,6 +4426,12 @@ scsc_bt_events(__unused void *arg, __unused wait_result_t result)
 				if (h4[1] == 0x3e && n >= 4 && bt_rx_sub_said++ < 400) {
 					/* LE Meta: what bluetoothd actually receives (2 = advertising report). */
 					say("scsc-bt: iOS RX unit %u LE subevent %#x len %u\n", unit, h4[3], n);
+				}
+				if (n >= 3 && h4[1] == 0x01) {
+					bt_diag_say("at inquiry complete");
+				} else if (bt_diag.le_reports != 0 && bt_diag.le_reports % 256 == 0 &&
+				    h4[1] == 0x3e && n >= 4 && h4[3] == 0x02) {
+					bt_diag_say("every 256 LE reports");
 				}
 			}
 			bt_hci_pop(bt_protocol, bt_mbox, index);
