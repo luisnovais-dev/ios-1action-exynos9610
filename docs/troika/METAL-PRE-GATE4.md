@@ -1533,3 +1533,15 @@ imagem de sistema, escrita pela frente que tiver essa autorização. A imagem co
 sessão é a da Fatia 4 sem o passo zero, porque o pré-requisito passa a viajar na imagem de
 boot. Visto no aparelho: nada ainda. Só compila: a ponte. Não sabido: se o MPS procura a
 biblioteca por um desses dois caminhos e se o `metal.mps` então passa.
+
+A imagem `xnu-troika-glmetal13.img` ficou pronta no desktop, na pasta da rodada, em arquivo
+novo: 53.155.840 bytes, SHA-256
+`d4ec14be1ea4d5abfacdb0b3a15aaf268a44cc27bd32af1e5e728237dae4d394`,
+`restart_to=fastboot` confirmado dentro dela, ramdisk `glmetal-root13.apfs` com 24.186.880
+bytes e SHA-256 `ccc287355c145964acfcd171508056cfe5bffbaf36ff3b9fc0891503ad4795fe`,
+diferindo do root8 em exatamente quatro de 505 arquivos (plug-in trocado, job de limpeza,
+plist dele e a biblioteca do MPSMatrix), reextração idêntica nos dois arquivos novos. O
+plug-in `metal-wip` compilado tem 964.656 bytes e SHA-256
+`5c286596ff734d33799735d510875eb723c647fb323931d3ae633e298435a721`; a cópia `core`, só
+compilada, 960.352 bytes e SHA-256
+`364cc0006da04426b4f1d581980826052f68505ba389d596e1962e5741ee53fb`.
