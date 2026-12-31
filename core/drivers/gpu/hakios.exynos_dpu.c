@@ -694,6 +694,7 @@ attach_vgf0(uint64_t phys, uint32_t width, uint32_t height, uint32_t rowbytes)
 	pw += 1;
 	ph += 1;
 	PE_parse_boot_argn("fb_aspect", &keep_aspect, sizeof(keep_aspect));
+	keep_aspect = keep_aspect == 1;         /* 2 is the processor's bottom-aligned picture, not the scaler's */
 	viewport = (struct hakios_viewport){ 0, 0, pw, ph };
 	if (keep_aspect && (boot_win_start != 0 || !hakios_viewport_fit(width, height, pw, ph, &viewport))) {
 		say("exynos_dpu: aspect viewport cannot fit the boot window: not taken\n");

@@ -206,10 +206,12 @@ index d898283..f223286 100644
  }
  
  /* A helper of the scaling (fb_threads): waits for rows to do, does them, says so. */
-@@ -985,6 +1094,7 @@ IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int
- 	job.ry1 = py1 > (int32_t) fPanelHeight ? (int32_t) fPanelHeight : py1;
+@@ -985,8 +1094,9 @@ IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int
+ 	job.ry0 = py0 < (int32_t) v.y ? (int32_t) v.y : py0;
+ 	job.ry1 = py1 > (int32_t) (v.y + v.height) ? (int32_t) (v.y + v.height) : py1;
  	job.filter = filter;
- 	job.unscaled = px1 - px0 == sw && py1 - py0 == sh && px0 >= 0 && (uint32_t) px1 <= fPanelWidth;
+ 	job.unscaled = px1 - px0 == sw && py1 - py0 == sh && px0 >= (int32_t) v.x &&
+ 	    px1 <= (int32_t) (v.x + v.width) && py0 >= (int32_t) v.y && py1 <= (int32_t) (v.y + v.height);
 +	job.force = fShadowStale;
  	if (fThreads <= 1 || fDiff || fHelpersStarted + 1 < fThreads) {
  		drawRows(&job, job.ry0, job.ry1, fBlendRow);

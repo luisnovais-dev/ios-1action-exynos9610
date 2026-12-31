@@ -428,7 +428,7 @@ touch_thread(void *arg, __unused wait_result_t wr_)
 		uint32_t aspect = 0, dpp = 0;
 		PE_parse_boot_argn("fb_aspect", &aspect, sizeof(aspect));
 		PE_parse_boot_argn("fb_dpp", &dpp, sizeof(dpp));
-		touch_aspect = aspect && dpp;
+		touch_aspect = aspect == 1 && dpp;      /* fb_aspect=2 is the Himax phone's, mapped in its driver */
 	}
 	say("s6sy761: step 6: watching the IRQ pin every %u ms; the coordinates are 0-%u x 0-%u\n", POLL_MS, res_x - 1,
 	    res_y - 1);

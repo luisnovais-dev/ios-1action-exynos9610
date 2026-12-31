@@ -35,6 +35,7 @@ enum himax_result {
 
 struct himax_fingers {
 	uint32_t down;                          /* one bit a finger */
+	uint32_t suppressed;                    /* fingers in the black band: nothing posted until they lift */
 	uint16_t x[HIMAX_FINGERS], y[HIMAX_FINGERS];    /* the chip's coordinates */
 };
 
@@ -103,5 +104,67 @@ himax_report_track(struct himax_fingers *was, const struct himax_fingers *now, h
 		post(context, type, i, x * 65535 / HIMAX_X_MAX, y * 65535 / HIMAX_Y_MAX);
 	}
 	*was = *now;
+}
+
+/*
+ * The same, with the picture bottom-aligned on the panel (fb_aspect=2): the display's
+ * rows are the panel's from `top` on, `height` of them (the troika: 182 and 2338 of
+ * 2520), and the black band above them is not part of the display. A finger that lands
+ * in the band, or slides into it, posts nothing more until it lifts -- the band is
+ * where the camera hole is, not a strip of the status bar, and a gesture that began
+ * there must not become a touch when it crosses into the picture. One that slides in
+ * from the picture lifts where it was last in it. Coordinates are the chip's, whose
+ * largest is the panel's size itself (1080, 2520), so the last row and column map to
+ * the queue's largest. In landscape the band is on the camera's side and this mapping,
+ * in the panel's own coordinates, does not change: the rotation is the system's.
+ */
+static inline uint32_t
+himax_viewport_y(uint32_t y, uint32_t top, uint32_t height)
+{
+	uint32_t mapped = y <= top ? 0 : (y - top) * 65535 / (height - 1);
+
+	return mapped > 65535 ? 65535 : mapped;
+}
+
+static inline void
+himax_report_track_viewport(struct himax_fingers *was, const struct himax_fingers *now,
+    uint32_t top, uint32_t height, himax_post post, void *context)
+{
+	uint32_t suppressed = was->suppressed;
+
+	for (uint32_t i = 0; i < HIMAX_FINGERS; i++) {
+		bool before = (was->down >> i) & 1, after = (now->down >> i) & 1;
+		bool in = after && now->y[i] >= top && (uint32_t)now->y[i] <= top + height;
+		uint32_t type, x, y;
+
+		if (!after) {
+			if (before && !((suppressed >> i) & 1)) {
+				post(context, HAKIOS_TOUCH_UP, i, was->x[i] * 65535 / HIMAX_X_MAX,
+				    himax_viewport_y(was->y[i], top, height));
+			}
+			suppressed &= ~(1u << i);
+			continue;
+		}
+		if ((suppressed >> i) & 1) {
+			continue;               /* landed in the band: silent until it lifts */
+		}
+		if (!in) {
+			if (before) {
+				post(context, HAKIOS_TOUCH_UP, i, was->x[i] * 65535 / HIMAX_X_MAX,
+				    himax_viewport_y(was->y[i], top, height));
+			}
+			suppressed |= 1u << i;
+			continue;
+		}
+		if (before && was->x[i] == now->x[i] && was->y[i] == now->y[i]) {
+			continue;
+		}
+		type = before ? HAKIOS_TOUCH_MOVE : HAKIOS_TOUCH_DOWN;
+		x = now->x[i] * 65535 / HIMAX_X_MAX;
+		y = himax_viewport_y(now->y[i], top, height);
+		post(context, type, i, x, y);
+	}
+	*was = *now;
+	was->suppressed = suppressed;
 }
 #endif

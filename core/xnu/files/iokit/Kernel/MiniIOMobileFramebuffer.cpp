@@ -32,6 +32,7 @@
 #include <sys/systm.h>
 #include <sys/proc.h>
 #include <sys/sysctl.h>
+#include "../../bsd/sys/hakios.viewport.h"   /* drivers/gpu/; bsd/sys is not on iokit's include path */
 
 extern "C" {
 #include <console/video_console.h>
@@ -286,6 +287,20 @@ static TUNABLE(uint32_t, gTouchLat, "touch_lat", 0);
  * presented, frames drawn, flips taken, swaps lost and held, the drawing (scaling or copy) time and the wait for the
  * flip before, and the display controller's own refresh count (the S9's DECON: hakios_scanout_refreshes(); 0 elsewhere).
  */
+/*
+ * Boot-arg fb_aspect: the picture at the display's proportions on a panel of another shape, instead of
+ * stretched to fill it. 1 is the DPU's scaler with fb_dpp=1, centred, with the touch driver mapping
+ * fingers into the same window (hakios.exynos_dpu.c, hakios.s6sy761.c). 2 is this driver's own scaling,
+ * anchored to the panel's bottom edge: on the troika (1080x2520, the display 1125x2436) the picture is
+ * 1080x2338 from row 182 and the 182 rows above it are black, which puts the clock below the camera
+ * hole; the Himax touch driver maps fingers into the same rectangle and ignores the band
+ * (hakios.himax_tp.c). The band is blackened in every buffer a frame is drawn into, the boot
+ * framebuffer and each of the flip's, before the frame is shown. With fb_dpp=1 the buffers are the
+ * display's own size and there is no band in them, so 2 does nothing there. In landscape the picture
+ * is rotated inside the display's surface and the band stays on the panel's physical top edge, the
+ * camera's side whichever way the phone is turned; nothing here rotates.
+ */
+static TUNABLE(uint32_t, gFBAspect, "fb_aspect", 0);
 static TUNABLE(uint32_t, gFlip, "fb_flip", 0);
 static TUNABLE(uint32_t, gDPP, "fb_dpp", 0);
 static TUNABLE(uint32_t, gFpsLog, "fps_log", 0);
@@ -561,6 +576,7 @@ public:
 	uint8_t *       fBootBase;              /* the boot framebuffer, as it was before fBase pointed elsewhere */
 	uint32_t        fScanWidth, fScanHeight, fScanRowBytes;
 	uint32_t        fBootWidth, fBootHeight, fBootRowBytes;
+	struct hakios_viewport fView;           /* fb_aspect=2: where the picture sits on the panel; the whole panel without it */
 	bool            fScanSaid;              /* the first frame into a scan-out buffer has been told of */
 	/* fb_zc: the surface VGF0 scans out now, and the one flipped to and not yet taken (each held, its use count raised) */
 	MiniIOSurface * fZcFront, * fZcPending;
@@ -634,6 +650,8 @@ public:
 	void fpsLine(void);
 	void swapSource(void);
 	int scanned(uintptr_t * base, uint32_t * width, uint32_t * height, uint32_t * rowbytes, unsigned * index);
+	struct hakios_viewport view(void);      /* the viewport in the buffer being drawn into */
+	void clearBands(void);                  /* fb_aspect=2: the band of that buffer, black */
 };
 
 /* the one framebuffer, for the USB console's shot (hakios_fb_scanned) */
@@ -802,6 +820,24 @@ IOMobileFramebuffer::start(IOService * provider)
 			}
 		}
 	}
+	fView = (struct hakios_viewport) { 0, 0, fPanelWidth, fPanelHeight };
+	if (gFBAspect == 2) {
+		/*
+		 * Only the iPhone X's proportions (at any fbscale): the touch driver that maps fingers into
+		 * the same rectangle knows those and no others, and a picture and a touch in different
+		 * rectangles are worse than a stretched one.
+		 */
+		if ((uint64_t) fWidth * kFBDefaultHeight == (uint64_t) fHeight * kFBDefaultWidth &&
+		    hakios_viewport_fit_bottom(fWidth, fHeight, fPanelWidth, fPanelHeight, &fView)) {
+			IOLog("MiniIOMobileFramebuffer: fb_aspect=2: the picture %ux%u at %u,%u on the panel of %ux%u, "
+			    "the rest black\n", fView.width, fView.height, fView.x, fView.y, fPanelWidth, fPanelHeight);
+		} else {
+			IOLog("MiniIOMobileFramebuffer: fb_aspect=2: the display %ux%u on the panel of %ux%u is not "
+			    "the iPhone X's proportions: the picture fills the panel\n", fWidth, fHeight, fPanelWidth,
+			    fPanelHeight);
+			fView = (struct hakios_viewport) { 0, 0, fPanelWidth, fPanelHeight };
+		}
+	}
 	fColumn = IONewZero(uint32_t, fPanelWidth);
 	fColumnWeight = IONewZero(uint16_t, fPanelWidth);
 	fDiff = gDiff != 0;
@@ -813,6 +849,7 @@ IOMobileFramebuffer::start(IOService * provider)
 	fBootHeight = fPanelHeight;
 	fBootRowBytes = fRowBytes;
 	fScanFront = fScanPending = fScanTarget = NO_BUFFER;
+	clearBands();                           /* the boot loader's picture and the console's text leave the band */
 	scanSetup();
 	gScanOwner = this;
 	if (gTimerCoalescing == 0 && mach_timer_coalescing_enabled) {
@@ -1131,9 +1168,42 @@ IOMobileFramebuffer::helperMain(void * self, wait_result_t result __unused)
 }
 
 /*
+ * Where the picture sits in the buffer being drawn into. That is the panel's viewport
+ * (fb_aspect=2), except with fb_dpp=1, whose buffers are the display's own size and
+ * whose window on the panel is the DPU driver's business (fb_aspect=1).
+ */
+struct hakios_viewport
+IOMobileFramebuffer::view(void)
+{
+	if (fScanMode == 2 || fScanMode == -2) {
+		return (struct hakios_viewport) { 0, 0, fPanelWidth, fPanelHeight };
+	}
+	return fView;
+}
+
+/*
+ * The band outside the viewport, black, in the buffer being drawn into. Called for the
+ * boot framebuffer when the driver starts and when the scan-out is given up, and for
+ * every frame's buffer before it is drawn (scanBegin(), show()): a buffer is reused
+ * every third frame and the boot framebuffer may hold the console's text or a picture
+ * the GPU driver put there, so the band is made black again rather than trusted.
+ */
+void
+IOMobileFramebuffer::clearBands(void)
+{
+	struct hakios_viewport v = view();
+
+	if (v.x == 0 && v.y == 0 && v.width == fPanelWidth && v.height == fPanelHeight) {
+		return;
+	}
+	hakios_viewport_clear_bands(fBase, fRowBytes, fPanelWidth, fPanelHeight, &v);
+}
+
+/*
  * Put a rectangle of a 32-bit surface on the screen. `dst` is in display coordinates; the
  * panel may be of another size, and the layer itself may be scaled: both are done in one
- * step, bilinear (or nearest neighbour: fb_filter=0).
+ * step, bilinear (or nearest neighbour: fb_filter=0). With fb_aspect=2 the display's
+ * rectangle is the viewport's, not the whole panel's, and nothing is drawn in the band.
  */
 void
 IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int32_t * dst)
@@ -1169,10 +1239,11 @@ IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int
 	 * the rectangle on the panel, worked out in 64 bits: the request's numbers are the caller's, and a
 	 * rectangle of billions of rows is not drawn (nor looked at row by row)
 	 */
-	int64_t qx0 = (int64_t) dx * fPanelWidth / fWidth;
-	int64_t qy0 = (int64_t) dy * fPanelHeight / fHeight;
-	int64_t qx1 = ((int64_t) dx + dw) * fPanelWidth / fWidth;
-	int64_t qy1 = ((int64_t) dy + dh) * fPanelHeight / fHeight;
+	struct hakios_viewport v = view();
+	int64_t qx0 = hakios_viewport_edge(dx, fWidth, v.x, v.width);
+	int64_t qy0 = hakios_viewport_edge(dy, fHeight, v.y, v.height);
+	int64_t qx1 = hakios_viewport_edge((int64_t) dx + dw, fWidth, v.x, v.width);
+	int64_t qy1 = hakios_viewport_edge((int64_t) dy + dh, fHeight, v.y, v.height);
 
 	if (qx0 < -DST_LIMIT || qy0 < -DST_LIMIT || qx1 > DST_LIMIT || qy1 > DST_LIMIT) {
 		return;
@@ -1185,7 +1256,8 @@ IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int
 		return;
 	}
 	/* nothing of it on the panel: nothing to draw (and the columns below are only worked out for ones that are) */
-	if (px1 <= 0 || px0 >= (int32_t) fPanelWidth || py1 <= 0 || py0 >= (int32_t) fPanelHeight) {
+	if (px1 <= (int32_t) v.x || px0 >= (int32_t) (v.x + v.width) || py1 <= (int32_t) v.y ||
+	    py0 >= (int32_t) (v.y + v.height)) {
 		return;
 	}
 	/* (blending, a row of the picture mixed from two: room for it, for every one who draws rows) */
@@ -1223,8 +1295,8 @@ IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int
 	}
 	filter = filter && fBlendRow != NULL;
 	/* which pixel of a source row each pixel of a panel row takes: worked out once, not 2.6 million times */
-	cx0 = px0 < 0 ? 0 : px0;
-	cx1 = (uint32_t) px1 > fPanelWidth ? (int32_t) fPanelWidth : px1;
+	cx0 = px0 < (int32_t) v.x ? (int32_t) v.x : px0;
+	cx1 = px1 > (int32_t) (v.x + v.width) ? (int32_t) (v.x + v.width) : px1;
 	for (int32_t x = cx0; x < cx1; x++) {
 		if (filter) {
 			int64_t at = sample_at(x - px0, sw, px1 - px0);
@@ -1247,10 +1319,11 @@ IOMobileFramebuffer::drawLayer(MiniIOSurface * s, const int32_t * src, const int
 	job.py1 = py1;
 	job.cx0 = cx0;
 	job.cx1 = cx1;
-	job.ry0 = py0 < 0 ? 0 : py0;
-	job.ry1 = py1 > (int32_t) fPanelHeight ? (int32_t) fPanelHeight : py1;
+	job.ry0 = py0 < (int32_t) v.y ? (int32_t) v.y : py0;
+	job.ry1 = py1 > (int32_t) (v.y + v.height) ? (int32_t) (v.y + v.height) : py1;
 	job.filter = filter;
-	job.unscaled = px1 - px0 == sw && py1 - py0 == sh && px0 >= 0 && (uint32_t) px1 <= fPanelWidth;
+	job.unscaled = px1 - px0 == sw && py1 - py0 == sh && px0 >= (int32_t) v.x &&
+	    px1 <= (int32_t) (v.x + v.width) && py0 >= (int32_t) v.y && py1 <= (int32_t) (v.y + v.height);
 	if (fThreads <= 1 || fDiff || fHelpersStarted + 1 < fThreads) {
 		drawRows(&job, job.ry0, job.ry1, fBlendRow);
 		return;
@@ -1665,7 +1738,13 @@ void
 IOMobileFramebuffer::scanSetup(void)
 {
 	int want = gDPP ? 2 : gFlip ? 1 : 0;
-	const char * name = gDPP ? "fb_dpp" : "fb_flip";
+
+	if (want == 2 && gFBAspect == 2) {
+		/* the band is in panel-sized buffers or nowhere: fb_aspect=2 flips, it does not scale in the DPU */
+		scanSay("MiniIOMobileFramebuffer: fb_aspect=2 with fb_dpp=1: flips (fb_flip) instead\n");
+		want = 1;
+	}
+	const char * name = want == 2 ? "fb_dpp" : "fb_flip";
 	uint64_t phys = vinfo.v_physaddr != 0 ? vinfo.v_physaddr : ml_vtophys((vm_offset_t) vinfo.v_baseaddr);
 	uint64_t carved[SCAN_BUFFERS];
 	uint32_t width, height, rowbytes;
@@ -1839,6 +1918,7 @@ IOMobileFramebuffer::scanBegin(bool covered)
 			}
 		}
 	}
+	clearBands();                           /* this buffer's band, black, before it can be flipped to */
 	return true;
 }
 
@@ -2061,6 +2141,7 @@ IOMobileFramebuffer::scanDrop(const char * why)
 	fPanelHeight = fBootHeight;
 	fRowBytes = fBootRowBytes;
 	fScanFront = fScanPending = fScanTarget = NO_BUFFER;
+	clearBands();                           /* what the boot framebuffer held before the scan-out leaves the band */
 	zcLetGo(&fZcFront);                     /* (the boot framebuffer is shown now, no surface) */
 	zcLetGo(&fZcPending);
 }
@@ -2364,6 +2445,9 @@ IOMobileFramebuffer::show(const uint8_t * swap, MiniIOSurface ** surfaces)
 	inPlace = fGraphics && zcShow(swap, surfaces);
 	fZcFrame = inPlace;
 	scanned = !inPlace && fGraphics && scanBegin(coversDisplay(swap, surfaces, fWidth, fHeight));
+	if (!scanned && !inPlace) {
+		clearBands();                   /* drawn into the boot framebuffer: its band, black, every frame */
+	}
 	if (report) {
 		IOLog("MiniIOMobileFramebuffer: swap %u (#%u): surfaces %u %u %u %u, layers set 0x%x cleared 0x%x\n",
 		    swapWord(swap, SWAP_ID), fSwapsShown, swapWord(swap, SWAP_SURFACE(0)), swapWord(swap, SWAP_SURFACE(1)),

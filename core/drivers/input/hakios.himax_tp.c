@@ -40,6 +40,9 @@
  * himax_lift=1 takes a read with a wrong checksum but an empty report's tail as "no finger" (default 0: dropped, and
  * a finger whose lifting is never read well is lifted after a second). himax_bad=N says the first N different wrong
  * reads (8). With himax_steps=5 or himax_trace given, each contact is summed up in a line when it lifts.
+ * With fb_aspect=2 the picture is bottom-aligned (1080x2338 from row 182, the rest black) and fingers
+ * are mapped into that rectangle; a finger in the black band posts nothing until it lifts
+ * (hakios.himax_report.h). Without it they are mapped over the whole panel, as the stretched picture is.
  */
 #include <kern/clock.h>
 #include <kern/thread.h>
@@ -47,6 +50,7 @@
 #include <mach/mach_types.h>
 #include <pexpert/pexpert.h>
 #include <sys/hakios.input.h>
+#include <sys/hakios.viewport.h>
 #include "hakios.himax_report.h"
 #include <sys/systm.h>
 
@@ -134,6 +138,7 @@ static struct {
 	uint32_t since, moves, x, y;
 } contact[HIMAX_FINGERS];
 static bool publish;
+static struct hakios_viewport view;     /* fb_aspect=2: the picture's rows; height 0 without it */
 static struct himax_fingers fingers;
 static struct {
 	uint64_t transfers, errors, reads, reports, zeros, bad, tails, esd, downs, pin_low, read_us;
@@ -381,7 +386,9 @@ irq_low(void)
 static void
 touch(__unused void *context, uint32_t type, uint32_t finger, uint32_t x, uint32_t y)
 {
-	uint32_t px = (x * HIMAX_X_MAX + 32767) / 65535, py = (y * HIMAX_Y_MAX + 32767) / 65535;
+	uint32_t px = (x * HIMAX_X_MAX + 32767) / 65535;
+	uint32_t py = view.height ? view.y + (y * (view.height - 1) + 32767) / 65535 :
+	    (y * HIMAX_Y_MAX + 32767) / 65535;
 
 	if (type == HAKIOS_TOUCH_DOWN) {
 		stats.downs++;
@@ -407,12 +414,23 @@ touch(__unused void *context, uint32_t type, uint32_t finger, uint32_t x, uint32
 	}
 }
 
+/* one report's fingers posted: into the picture's rectangle with fb_aspect=2, over the whole panel without */
+static void
+track(struct himax_fingers *now)
+{
+	if (view.height) {
+		himax_report_track_viewport(&fingers, now, view.y, view.height, touch, NULL);
+	} else {
+		himax_report_track(&fingers, now, touch, NULL);
+	}
+}
+
 static void
 all_up(void)
 {
 	struct himax_fingers none = { 0 };
 
-	himax_report_track(&fingers, &none, touch, NULL);
+	track(&none);
 }
 
 static void
@@ -491,7 +509,7 @@ read_report(void)
 		said_report = true;
 		say_report("the first good report", r);
 	}
-	himax_report_track(&fingers, &now, touch, NULL);
+	track(&now);
 	return true;
 }
 
@@ -655,6 +673,17 @@ hakios_himax_tp_init(void)
 	}
 	PE_parse_boot_argn("himax_pri", &pri, sizeof(pri));
 	PE_parse_boot_argn("himax_lift", &lift_tail, sizeof(lift_tail));
+	{
+		uint32_t aspect = 0;
+
+		PE_parse_boot_argn("fb_aspect", &aspect, sizeof(aspect));
+		if (aspect == 2 && hakios_viewport_fit_bottom(1125, 2436, HIMAX_X_MAX, HIMAX_Y_MAX, &view)) {
+			say("himax: fb_aspect=2: fingers in the picture's %ux%u at %u,%u; the band above it posts nothing\n",
+			    view.width, view.height, view.x, view.y);
+		} else {
+			view.height = 0;
+		}
+	}
 	PE_parse_boot_argn("himax_bad", &bad_left, sizeof(bad_left));
 	if (steps == 0 || scale > 15) {
 		return;

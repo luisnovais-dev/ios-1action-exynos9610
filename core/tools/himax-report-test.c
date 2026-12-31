@@ -120,6 +120,66 @@ main(void)
 	seal(r);
 	feed(&was, r);
 	assert(n == 0 && was.down == 0);
+	/* fb_aspect=2: the picture from row 182, 2338 rows; the band above is not the display */
+	{
+		struct himax_fingers vwas = { 0 };
+		/* the corners of the picture: 182 is its first row, 2519 its last, 2520 the chip's largest */
+		empty(r);
+		finger(r, 0, 0, 182);
+		finger(r, 1, 1080, 2519);
+		finger(r, 2, 540, 2520);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 3);
+		assert(got[0].type == HAKIOS_TOUCH_DOWN && got[0].x == 0 && got[0].y == 0);
+		assert(got[1].x == 65535 && got[1].y == 65535);
+		assert(got[2].x == 540u * 65535 / 1080 && got[2].y == 65535);
+		/* one row into the band: that finger lifts where it was, the others say nothing */
+		finger(r, 0, 0, 181);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 1 && got[0].finger == 0 && got[0].type == HAKIOS_TOUCH_UP && got[0].y == 0);
+		/* sliding back into the picture is still the same gesture: nothing until it lifts */
+		finger(r, 0, 0, 400);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 0);
+		empty(r);
+		finger(r, 1, 1080, 2519);
+		finger(r, 2, 540, 2520);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 0 && vwas.suppressed == 0);
+		/* landing in the band and sliding in: no touch at all, and no UP for it either */
+		finger(r, 3, 100, 0);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 0);
+		finger(r, 3, 100, 1000);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 0);
+		empty(r);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 2 && got[0].finger == 1 && got[0].type == HAKIOS_TOUCH_UP);
+		assert(got[1].finger == 2 && got[1].type == HAKIOS_TOUCH_UP && got[1].y == 65535);
+		assert(vwas.down == 0 && vwas.suppressed == 0);
+		/* a fresh touch after that is a touch again, displaced by the band */
+		finger(r, 3, 100, 1000);
+		n = 0;
+		assert(himax_report_parse(r, &f) == HIMAX_REPORT_OK);
+		himax_report_track_viewport(&vwas, &f, 182, 2338, post, NULL);
+		assert(n == 1 && got[0].type == HAKIOS_TOUCH_DOWN);
+		assert(got[0].y == (1000u - 182) * 65535 / 2337);
+	}
 	puts("Himax report: checksum, zeros, ESD, 0xFFFF, DOWN/MOVE/UP, ten slots, range and scale passed");
 	return 0;
 }
