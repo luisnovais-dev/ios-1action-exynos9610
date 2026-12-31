@@ -1495,3 +1495,23 @@ do censo nas duas cópias, e `python3 core/tools/docs-check.py` passou antes do 
 no aparelho: nada novo. Só compila: a instrumentação. Não sabido: a causa do magenta; a
 sessão separa id amostrado igual ao resolvido, view com formato ou swizzle diferente, usage
 sem leitura por shader e passes em command buffers separados.
+
+### Fatia 6: imagem `glmetal12` pronta
+
+As duas cópias do frontend compilaram no desktop com o theos, clang do SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0`, ligando contra a `libmetal2vulkan.dylib` das peças do Gate 1: a
+cópia `metal-wip`, que é a que sobe na imagem, com 964.016 bytes e SHA-256
+`9ac5395cc0978bd1ced0d3ebc4327148ee728d1c492207ef6130d554ad0daca7`, e a cópia `core`, com
+959.712 bytes e SHA-256 `92c8a8e86fc6f5e9cc9eeef1046874d91428f7045139958742c80d5f07956d23`,
+só avisos de protocolo já conhecidos, nenhum erro. O ramdisk saiu da extração do
+`glmetal-root8.apfs` pela receita comparável, trocando só o plug-in e acrescentando o job de
+limpeza dos logs das abas: manifesto diferindo em exatamente três de 504 arquivos, reextração
+idêntica, `glmetal-root12.apfs` com 22.863.872 bytes e SHA-256
+`e152a0c716b1d014a762ab2c054b2cbcefc89591f860b220346e21da81a6e4f5`. A imagem
+`xnu-troika-glmetal12.img` foi montada em arquivo novo no desktop, na pasta da rodada, com
+boot de fábrica local, kernel fix7, `-s 1800` e os argumentos da `glmetal8`: 51.832.832
+bytes, SHA-256 `bafd7bfd767cd4e0789c9141164b2ce27491abbc98b7dabc4d2fdf1b662e30ff` e
+`restart_to=fastboot` confirmado dentro dela. A fila da sessão é a da Fatia 4, com o
+pré-requisito da imagem de sistema reconstruída com a biblioteca do `MPSMatrix` antes do
+boot. Visto no aparelho: nada ainda nesta rodada. Só compila: as cinco fatias e a imagem.
+Não sabido: tudo o que a sessão prova, item a item do critério.
