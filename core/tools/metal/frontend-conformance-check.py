@@ -26,6 +26,22 @@ load-bearing, in both copies of the frontend:
   name, in both copies; the synthetic graphs of stitch-graph-test.cpp are
   compiled and run here, labelled synthetic, proving the decision and nothing
   about the real CoreImage or SpriteKit graph;
+- every device query logs its first ask with the caller, and the six queries
+  the runtime has no answer for are answered by name without inventing
+  capacity (threadgroup memory from the runtime's own public answer,
+  amplification one, flags not offered, gpuCoreCount still zero), so a
+  session names the query before an MPS crash instead of hypothesising it;
+- every distinct render/compute pipeline creation ask is censused with its
+  caller and outcome, the asynchronous forms are timed to completion, tile
+  and mesh variants and dynamic libraries are refused by name instead of
+  inherited silent nil, and nil pipelines are journalled with their time
+  and a recovery line, so SceneKit's nil separates into never-asked,
+  asked-and-refused, asked-and-made or completion outside the window;
+- descriptor fields the bridge does not carry (alpha-to-coverage/one, linked
+  functions, amplification, indirect command buffers, shader validation,
+  tessellation, tile/imageblock pass fields) and encoder store actions and
+  sample positions are named once when non-default, tying a wrong sRGB/MSAA
+  pass to state the bridge never saw;
 - devices/troika/mkimage.sh forces restart_to=fastboot into every test image
   (AGENTS.md) and refuses another restart_to=.
 
@@ -125,6 +141,24 @@ def main():
             if needle not in text:
                 return fail(f"{rel}: stitch graph log lacks {needle}")
         print(f"ok {rel}: stitch graph log complete and journalled")
+        for needle in ["device answer first ask", "nbFirstForeignCaller",
+                       "maxComputeThreadgroupMemory", "maxThreadgroupMemoryLength",
+                       "maxVertexAmplificationCount", "gpuCoreCount",
+                       "first ask logged", "censusRenderPipeline",
+                       "censusComputePipeline", "censusAsyncPipeline",
+                       "render pipeline %@ label=", "async %s pipeline",
+                       "newRenderPipelineStateWithTileDescriptor",
+                       "newRenderPipelineStateWithMeshDescriptor",
+                       "newDynamicLibrary", "NILPIPELINE t=",
+                       "render pipeline valid after",
+                       "descriptor fields not carried to the bridge",
+                       "alphaToCoverage", "linkedFunctions",
+                       "setColorStoreAction", "setSamplePositions"]:
+            if needle not in text:
+                return fail(f"{rel}: {needle} missing")
+        if "gAnswers" in text:
+            return fail(f"{rel}: silent gAnswers table is back")
+        print(f"ok {rel}: device-query census, pipeline census and dropped-field census present")
 
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:
