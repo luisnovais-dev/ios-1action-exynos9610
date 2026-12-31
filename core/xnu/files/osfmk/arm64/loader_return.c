@@ -501,6 +501,7 @@ loader_return_timer(__unused thread_call_param_t p0, __unused thread_call_param_
 #define WDT_PROGRESS_STOP_MC     85000
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+extern void loader_log_printf(const char *fmt, ...);    /* xnu/patches/1503-early-log-and-panic.patch */
 extern int hakios_thermal_max_mc(void) __attribute__((weak));
 extern uint64_t hakios_frame_progress(void) __attribute__((weak));
 extern _Bool hakios_panel_is_on(void) __attribute__((weak));    /* drivers/gpu/hakios.backlight.cpp */
