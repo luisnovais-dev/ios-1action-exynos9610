@@ -51,7 +51,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | 4 GB de RAM | `ram_banks=1` funciona com o `hello` (3606 MiB) e o iOS chegou à tela inicial com ele (3602 MiB, uns 7 min); uso longo e GPU não testados ([RAM.md](RAM.md)) |
 | 8 núcleos no iOS | imagem antiga pronta, não iniciada |
 | Modem | última etapa |
-| Margens da tela | o furo da câmera cobre o relógio |
+| Margens da tela | o furo da câmera cobre o relógio. **2026-12-31:** imagem alinhada à base com faixa preta de 182 linhas no topo implementada atrás de `fb_aspect=2`, com o toque deslocado junto; só compilada e testada no computador, **não vista no aparelho** ([DISPLAY.md](DISPLAY.md#proporção-da-imagem)) |
 
 Logs do iOS: [sem GPU](logs/2026-12-28-ios5-7nucleos-usb.log), [com GPU](logs/2026-12-28-ios6-gpu-usb.log),
 [com toque](logs/2026-12-28-ios7-toque-usb.log).

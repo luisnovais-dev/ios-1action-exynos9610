@@ -86,11 +86,57 @@ Fora do driver de tela, mas sem isto o troika não chega a desenhar:
   lê) e o log em 0xF94AF800 (RAMOOPS.md).
 
 ## Proporção da imagem
-A50: 1080x2340, a mesma proporção do iPhone X (1125x2436). Troika: 1080x2520, **7,8% mais alto**. A imagem deve
-sair esticada na vertical. Proposta inicial, superada: desenhar 1080x2338 centrado, com faixas de 91 linhas. A decisão atual do
-mantenedor (2026-12-28) é alinhar à base inferior, com as 182 linhas restantes como faixa preta no topo,
-na linha do furo da câmera ([ROTEIRO.md](ROTEIRO.md)). O `fb_aspect` que existe é só do caminho `fb_dpp`
-do S9. Pode ficar para depois.
+A50: 1080x2340, a mesma proporção do iPhone X (1125x2436). Troika: 1080x2520, **7,8% mais alto**: sem
+correção, a imagem sai esticada na vertical e o furo da câmera cobre o relógio. Proposta inicial, superada:
+desenhar 1080x2338 centrado, com faixas de 91 linhas. A decisão do mantenedor (2026-12-28) é alinhar à base
+inferior, com as 182 linhas restantes como faixa preta no topo, na linha do furo da câmera
+([ROTEIRO.md](ROTEIRO.md)).
+
+**Implementado em 2026-12-31, só compilado e testado no computador; nada visto no aparelho.** Com o boot-arg
+`fb_aspect=2`, o presenter (`MiniIOMobileFramebuffer.cpp`) desenha a imagem em 1080x2338 a partir da linha
+182 do painel de 1080x2520 (a altura é o piso de 2436 x 1080 / 1125), sem esticar, e a faixa de cima fica
+preta. O `fb_aspect=1` continua sendo o caminho do S9 (`fb_dpp`, scaler do DPU, centrado); com `fb_aspect=2`
+e `fb_dpp=1` juntos, o presenter usa flip em buffers do tamanho do painel, porque é neles que a faixa
+existe. Sem o boot-arg, nada muda: a imagem continua esticada, como antes.
+
+Os três cuidados do roteiro, como ficaram:
+
+- **Toque**: o driver Himax mapeia os dedos no mesmo retângulo, com o deslocamento de 182 linhas
+  (`hakios.himax_report.h`): a linha física 182 é o topo da imagem e a 2519 é a base. Dedo que pousa na
+  faixa preta, ou desliza para dentro dela, não publica nada até levantar; o que desliza da imagem para a
+  faixa levanta onde estava por último na imagem. A faixa não é um pedaço da barra de status, e um gesto
+  que começou nela não vira toque ao cruzar para a imagem.
+- **Faixa limpa nos buffers do flip**: a faixa é enegrecida em todo buffer em que um quadro é desenhado,
+  antes de ele poder ir para a tela: o framebuffer do bootloader ao iniciar e quando o scan-out é
+  abandonado, o buffer alvo de cada flip em `scanBegin()` e o framebuffer direto em cada quadro sem flip.
+  Buffer reutilizado, resto do log e quadro anterior não sobrevivem na faixa. O desenho das camadas é
+  recortado no retângulo, inclusive camadas parciais e o caminho sem escala.
+- **Paisagem**: a rotação é do conteúdo dentro da superfície de 1125x2436 e do toque normalizado, que o
+  sistema gira; o presenter e o mapeamento do toque trabalham nas coordenadas físicas do painel e não
+  giram. A faixa fica sempre na borda física de cima, que é o lado da câmera, seja ele o lado esquerdo ou
+  o direito em paisagem, e a imagem fica alinhada à borda oposta. Isto é leitura de código: **a paisagem
+  com a faixa não foi vista no aparelho**, e o comportamento do sistema ao girar (barra de status, gestos
+  de borda) só se confirma lá.
+
+Testes no computador: `core/tools/exynos-viewport-test.c` (a geometria 1080x2338 a partir de 182, as bordas
+do retângulo, paisagem, painel mais largo e a limpeza da faixa em buffers simulados, inclusive o segundo
+buffer do flip) e `core/tools/himax-report-test.sh` (os cantos do retângulo, a faixa, o gesto que cruza a
+faixa nos dois sentidos). O kernel do troika compila com a mudança. Referências de outros ports e licenças:
+[REFERENCIAS.md](REFERENCIAS.md#tela-sem-esticar-2026-12-31).
+
+Fila para quando o aparelho voltar, um teste por vez, sempre pela RAM (`fastboot boot`, nunca gravar),
+registrando hash da imagem e log, com `restart_to=fastboot` na linha de comando:
+
+1. Imagem da receita atual com `fb_aspect=2` somado (e `fb_flip=1` se o flip for o objeto do teste; sem ele
+   o desenho é direto no framebuffer do bootloader). Confirmar no log as linhas `fb_aspect=2: the picture
+   1080x2338 at 0,182` e `himax: fb_aspect=2`, o relógio inteiro abaixo do furo e a faixa preta sem resto
+   de log, inclusive depois de vários quadros e de apagar e acender a tela.
+2. Toque nos quatro cantos da imagem e na faixa: o topo da imagem responde onde está desenhado, a base
+   também, e tocar na faixa não aciona nada; arrastar da imagem para a faixa e de volta não dispara gesto.
+3. Girar para paisagem dos dois lados e voltar ao retrato: a faixa do lado da câmera, sem esticar, toque
+   alinhado, e a faixa preta de novo no topo ao voltar.
+4. Se algo falhar, a mesma imagem sem `fb_aspect=2` é o comportamento anterior, para separar a geometria
+   nova do resto.
 
 ## Opções
 | Opção | Mudança | A favor | Contra |

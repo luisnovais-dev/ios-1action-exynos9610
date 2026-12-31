@@ -145,7 +145,10 @@ A separação entre transporte e protocolo permite testar no computador a funç�
 0xFFFF, DOWN/MOVE/UP), no molde de `core/tools/touch-queue-test.c`. O resto só no aparelho: o QEMU não tem o 9610.
 
 Na etapa 6, a imagem do iOS sai esticada na vertical (1080x2520 contra a proporção do iPhone X). Como o toque é
-normalizado, acompanha a imagem. Se um dia houver faixas pretas, o mapeamento do toque muda junto.
+normalizado, acompanha a imagem. Com `fb_aspect=2` (2026-12-31, só compilado e testado no computador) a
+imagem é desenhada alinhada à base, 1080x2338 a partir da linha 182, e o mapeamento muda junto: os dedos
+são mapeados nesse retângulo e a faixa preta de cima não publica toque até o dedo levantar
+([DISPLAY.md](DISPLAY.md#proporção-da-imagem)).
 
 ## Confirmado no aparelho e em aberto
 Confirmado: I2C_4 com clock depois do bootloader; o chip varre sem inicialização; 0,0 no canto superior esquerdo.

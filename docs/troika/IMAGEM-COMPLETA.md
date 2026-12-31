@@ -45,6 +45,7 @@ psci_low=0xDA400000 exynos_keys=2`) entram sozinhos, e o `mkimage.sh` põe na fr
 | 4 GB de RAM | `ram_banks=1` |
 | `/var` persistente | `ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0` |
 | Toque, brilho, painel, bloqueio em 30 s | `himax=1 himax_div16=1 himax_scale=15 himax_lift=1 lcd_bl=3 hx83112a=2 autolock=30` |
+| Tela sem esticar (31/12, só compilado) | `fb_aspect=2`: imagem 1080x2338 alinhada à base, faixa preta de 182 linhas no topo e toque deslocado junto ([DISPLAY.md](DISPLAY.md#proporção-da-imagem)); sem ele, a imagem esticada de antes |
 | Wi-Fi e Bluetooth (30/12) | `scsc=8 wifi=1 bt_airdrop=2 awdl_cap=1 awdl_stub=1` |
 | Console pela USB | `usb_gadget=5` |
 | Metal nos aplicativos (29/12) | `metal=2`, com o plugin de Vulkan ([abaixo](#o-plugin-metal-de-vulkan-3012)) |
@@ -57,7 +58,7 @@ loader, do mesmo commit). Em `core/`, com o `.config` do `troika_defconfig` e `r
     devices/troika/mkimage.sh -b /caminho/troika/boot/boot_stock.img -r root.apfs -o xnu-troika.img -s 36000 \
       ufs_native=4 ufs_native_soc=exynos9610 ufs_native_ref_fnv=SEU_VALOR system_apfs=ufs_system_b \
       ufs_native_ro=0 ufs_native_write=userdata ufs_native_data=1 var_hfs=ufs_userdata_data var_save_ms=0 \
-      usb_gadget=5 himax=1 himax_div16=1 himax_scale=15 himax_lift=1 lcd_bl=3 hx83112a=2 autolock=30 \
+      usb_gadget=5 himax=1 himax_div16=1 himax_scale=15 himax_lift=1 lcd_bl=3 hx83112a=2 autolock=30 fb_aspect=2 \
       scsc=8 wifi=1 ram_banks=1 \
       mali=9 mali_troika=1 mali_acpm=1 acpm_soc=9610 troika_pm=2 troika_pm_write=1 mali_gov=1 \
       mali_gov_max=1053 mali_uv_most=950000 troika_cpu=4 troika_cpu_sleep=1 restart_to=fastboot metal=2 \

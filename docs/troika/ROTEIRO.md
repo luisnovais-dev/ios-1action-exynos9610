@@ -13,11 +13,12 @@ sleep/wake e energia, sensores e câmeras, FairPlay/App Store
 ([investigação](FAIRPLAY-APPSTORE.md)) e tela sem desenho esticado: o painel do troika é 1080x2520 e o do
 iPhone de referência, 1125x2436, proporções diferentes. Proposta do mantenedor (2026-12-28, a testar):
 desenhar 1080x2338 alinhado à base inferior, deixando as 182 linhas restantes como faixa preta no topo, na
-linha do furo da câmera, o que também tira o relógio de trás do furo. Pontos a confirmar quando for a vez,
-sem prioridade agora: o mapeamento do toque usa o mesmo retângulo, com o deslocamento de 182 linhas no
-eixo vertical; a faixa preta é limpa de verdade nos buffers do flip, sem resto de quadro anterior nem do
-log; e o que acontece ao girar para paisagem, quando o alinhamento à base vira alinhamento lateral e a
-faixa pode ficar do lado errado em relação à câmera.
+linha do furo da câmera, o que também tira o relógio de trás do furo. **Implementado em 2026-12-31 atrás de `fb_aspect=2`, só compilado e testado no computador**
+([DISPLAY.md](DISPLAY.md#proporção-da-imagem)): o toque usa o mesmo retângulo, com o deslocamento de 182
+linhas e a faixa sem publicar toque; a faixa é enegrecida em todo buffer desenhado, inclusive os do flip;
+e em paisagem a faixa fica na borda física de cima, o lado da câmera, porque quem gira é o conteúdo e o
+toque normalizado, não o presenter. Falta ver no aparelho: relógio e faixa, toque nos cantos e na faixa,
+paisagem dos dois lados e a volta ao retrato, na fila do DISPLAY.md.
 
 ## Depois
 

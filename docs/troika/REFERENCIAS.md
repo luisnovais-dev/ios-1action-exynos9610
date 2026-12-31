@@ -57,3 +57,20 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
+
+## Tela sem esticar (2026-12-31)
+
+Referências consultadas por leitura antes de implementar o `fb_aspect=2` (imagem alinhada à base, faixa
+preta no topo, toque deslocado). Agradecemos aos autores dos projetos abaixo. **Nenhum código foi copiado
+de nenhum deles**: o que entrou é geometria escrita aqui, sobre o `hakios.viewport.h` que já estava na
+árvore. As licenças foram conferidas arquivo a arquivo nos arquivos citados.
+
+| Projeto | O que foi consultado | Licença vista |
+|---|---|---|
+| [nicolascuaces/hakios-a22-5g](https://github.com/nicolascuaces/hakios-a22-5g), commit `3029068` | `xnu/files/iokit/Kernel/MiniIOMobileFramebuffer.cpp`: o `fbfit=1` mantém as proporções do iPhone num painel mais alto, centrado, com faixas pretas, deslocando a base do desenho; `xnu/files/bsd/dev/redwood_himax.c`: o toque mapeado na mesma faixa, com o deslocamento subtraído e as bordas presas ao limite. A ideia de o presenter e o toque dividirem o mesmo retângulo veio daí; aqui o alinhamento é à base, não centrado, e dedo na faixa não publica nada em vez de ficar preso à borda | nenhum arquivo de licença visto no repositório (só o `COPYING` do libdeflate): não copiar |
+| [nespaces/ios-a50-exynos9610](https://github.com/nespaces/ios-a50-exynos9610), commit `eaccebe` | `core/drivers/gpu/hakios.viewport.h` e `core/tools/exynos-viewport-test.c`, idênticos aos desta árvore: o fit centrado arredondado a quatro pixels do scaler do DPU (`fb_aspect=1`) e a coordenada de toque presa às bordas. O fit alinhado à base é novo e não arredonda a quatro, porque quem desenha é o processador | `core/LICENSE`: kernel e `drivers/` em APSL 2.0, o resto em MIT |
+| [dipa-studio/ios-sweet](https://github.com/dipa-studio/ios-sweet), commit `45263be` | `xnu/patches/0061-sweet-iphone-x-display-size.patch`: o painel apresentado como iPhone X com origem lógica deslocada e o retângulo de desenho convertido de coordenadas lógicas para as do painel, recortando o que cai fora. É corte centrado, não faixa; serviu de contraste para o recorte das camadas parciais | MIT (`LICENSE` da raiz) |
+| [Scion-Project/scion-kernel](https://github.com/Scion-Project/scion-kernel), commit `d8a3f2b` | `drivers/display/core/hakios.disp_core.c` e `drivers/display/dpu/exynos/hakios.exynos_dpu.c` procurados por letterbox/viewport de proporção: nada encontrado nesses arquivos | `LICENSES.md`: arquivos derivados do XNU em APSL 2.0, o resto em MIT, com exceções por arquivo |
+| [xiongnemo/hakios-alioth](https://github.com/xiongnemo/hakios-alioth), commit `9bba4d7` | `xnu/files/iokit/Kernel/MiniIOMobileFramebuffer.cpp`: o presenter escala o retângulo para o painel inteiro, sem faixa nem deslocamento | HakiOS, duas licenças por diretório (`LICENSE`/`LICENSE.APSL`) |
+| [oosexgang/hakios-xnu-kernel](https://github.com/oosexgang/hakios-xnu-kernel), commit `88e3009` | `iokit/Kernel/MiniIOMobileFramebuffer.cpp`: o `fb_canvas` faz o contrário, apresenta um display lógico mais alto, na proporção do painel. Não é o caminho da decisão do mantenedor, que mantém o display do iPhone X | MIT (`LICENSE` da raiz) |
+| [ElfariaKensington/a21s-ios27](https://github.com/ElfariaKensington/a21s-ios27), commit `10113d1` | só o driver de toque já citado em [TOQUE.md](TOQUE.md); nenhum presenter de tela encontrado na árvore | nenhum arquivo de licença visto: não copiar |
