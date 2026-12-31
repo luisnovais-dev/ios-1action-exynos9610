@@ -1782,3 +1782,26 @@ pedido acontecer. Depois a aba Metal com progressão de aberturas, MPS, SceneKit
 forçar reboot. Por fim o retorno ao fastboot pelo mecanismo da imagem, slot `b` conferido
 de novo e liberação imediata da trava assim que a fila terminar ou travar, sem segurar o
 aparelho para análise.
+
+## Pré-voo da `glmetal16` e aparelho ausente no USB (2026-12-31, manhã)
+
+Marco de pré-voo, sem boot, sem trava tomada e sem partição escrita. A rota voltou:
+a VM alcança o desktop pelo proxy Tailscale na porta 3130 e o desktop alcança o
+MacBook pela tailnet com a chave dele, depois de o endereço de rede local não
+responder. A imagem `glmetal16` foi conferida no desktop e copiada para o MacBook
+em arquivo novo, `~/troika-metal/xnu-troika-glmetal16.img`, com 53.159.936 bytes e
+SHA-256 `d35d1485bbee2830690fc260d8fef19767ea6fcd3ca8dcb29a23eb1544c646ba`
+idênticos dos dois lados e `restart_to=fastboot` confirmado dentro da cópia. O disco
+do MacBook tinha 9,6 GiB livres antes da cópia e 9,5 GiB depois, sem nenhuma
+remoção neste marco. A trava `/tmp/troika-device-lock` estava livre.
+
+O aparelho não foi encontrado: nenhum dispositivo USB no MacBook, nenhum no
+desktop e o `fastboot` do MacBook ficou aguardando aparelho. O MacBook tinha
+reiniciado cerca de doze minutos antes da conferência e o `/tmp` estava limpo,
+portanto o log serial da `glmetal15` registrado antes no MacBook não foi
+localizado nesta retomada e os números da aba Metal daquela sessão seguem não
+sabidos; nada foi apagado por esta frente. A sessão da `glmetal16` fica pronta
+para começar assim que o aparelho for conectado ao MacBook e estiver em fastboot
+no slot `b`, com a fila curta já elencada: aba GPU primeiro, aba Metal em
+seguida, retorno ao fastboot, slot conferido e trava liberada ao terminar ou
+travar. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.
