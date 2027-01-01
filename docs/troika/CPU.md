@@ -371,3 +371,66 @@ dos dois lados, `restart_to=fastboot` e `autolock=300` conferidos dentro da cóp
 Nada foi bootado nesta regeração: a pausa do watchdog no sono de 150 s e o rearme
 continuam não exercitados, aguardando a próxima vez na fila com o aparelho partindo
 abaixo de 45 °C.
+
+### Curva térmica do Android deste aparelho e degraus para subir a nossa (2027-01-01)
+
+Decisão do mantenedor em 2027-01-01: ser menos conservador e subir a curva térmica
+para a realidade do Android deste aparelho, que é de testes. O levantamento abaixo é
+da fonte primária pública: o kernel Motorola/LineageOS do Exynos 9610
+(`android_kernel_motorola_exynos9610`, branch `lineage-21`), arquivos
+`arch/arm64/boot/dts/exynos/exynos9610.dtsi`,
+`exynos9610-tmu-sensor-conf.dtsi`, `exynos9610-mot-troika.dtsi`,
+`exynos9610_battery_data.dtsi` e `exynos9610_troika_battery_data.dtsi`, todos com
+cabeçalho GPL-2.0. Nenhum código foi copiado; só os números, com referência.
+
+O que o Android deste aparelho faz, por sensor:
+
+| sensor | o que a fonte diz |
+|---|---|
+| SoC, cluster grande (TMU 0) | governador `power_allocator`; controle passivo a 83 °C (histerese de 5 °C), ligado a 63 °C (histerese de 2 °C), alertas a 95, 100, 105 e 110 °C e trip quente a 115 °C, todos com histerese de 5 °C |
+| SoC, cluster pequeno (TMU 1) | alertas a 76, 81, 91, 96, 101 e 106 °C e trip quente a 115 °C, histerese de 5 °C; os comentários dos mapas de resfriamento nomeiam tetos de 1534, 1326, 1118, 910, 702 e 403 MHz, mas os mapas em si levam estado 0 em todos, então o teto exato por faixa do cluster pequeno não se prova desta fonte |
+| GPU (TMU 2) | controle passivo a 88 °C, ligado a 80 °C, alertas a 95, 100, 105 e 110 °C, trip quente a 115 °C |
+| TMU em si | trip padrão de hardware a 115 °C (`samsung,tmu_default_trip_temp`), segundo ponto de calibração a 85 °C |
+| Bateria (termistor da célula, ADC canal 1, NCP15XH103) | carga limitada a partir de 45 °C (recuperação a 45 °C no `temp_high_recovery` de 450, com `temp_high` de 500, em décimos), quente a 60 °C, ponto quente a 50 °C; a mitigação térmica de carga do troika desce a corrente em degraus de 2000 a 600 mA |
+| Pele/carcaça | não sabido: há termistores de placa, CPU, PA e conector USB no ADC, mas nenhum limite de pele apareceu nas fontes primárias lidas; a configuração do HAL térmico, se existir, é do vendor e não foi conferida |
+
+Ou seja: no Android o cluster grande só começa a ser controlado a 83 °C e o
+desligamento por hardware fica a 115 °C. A nossa curva atual começa a baixar o teto
+a 75 °C, força 1898/1638 MHz aos 80 °C, os clocks do boot aos 83 °C e para de
+alimentar o watchdog aos 85 °C: ela é mais conservadora que a do Android em todos
+os pontos, e o teto de uso preferido continua 2314/1950 MHz.
+
+Degraus propostos, um por vez, sem sessão comparativa de tetos e só depois da
+integração do Metal, quando a coordenação liberar. Implementados atrás de
+`troika_thermal_curve=` no governador (`troika_cpu=4`), padrão 0 sem mudar nada do
+que roda hoje; a parada dura continua sendo o `tmu_stop=` de cada imagem, nomeado
+por degrau:
+
+| degrau | teto começa a baixar | 1898/1638 forçado | clocks do boot | parada dura (`tmu_stop=`) |
+|---|---|---|---|---|
+| 0, o de hoje | 75 °C | 80 °C | 83 °C | 85 °C |
+| 1 | 83 °C | 88 °C | 93 °C | 95 °C |
+| 2 | 83 °C | 90 °C | 97 °C | 100 °C |
+| 3 | 83 °C | 95 °C | 105 °C | 110 °C |
+
+O degrau 3 ainda fica abaixo do trip de hardware do Android, 115 °C, e o começo a
+83 °C é o controle do cluster grande no Android, não um número genérico. A histerese
+de volta continua a de hoje, um nível por segundo 5 °C abaixo do começo; a do
+Android é de 5 °C nos trips, o que é compatível.
+
+Guarda da bateria, separada e ainda não implementada: hoje este kernel não lê o
+termistor da célula, e a temperatura do S2MU106 é a do chip, não a da bateria,
+então ela não serve de guarda. Antes do degrau 2, ler o termistor pelo ADC canal 1
+somente leitura e parar a sessão se a célula passar de 50 °C, o ponto quente do
+Android, com 60 °C como nunca passar. Sem essa leitura, os degraus rodam sem cabo
+de carga e com a bateria conferida antes e depois, e isso fica registrado como
+limite do teste, não como guarda.
+
+Sessão de cada degrau, desenhada e elencada, sem A/B de tetos: imagem com
+`troika_cpu=4`, teto 2314/1950 MHz, `troika_thermal_curve=` do degrau e o
+`tmu_stop=` da tabela, `restart_to=fastboot`, estresse reproduzível de 20 minutos
+no perfil máximo, um degrau por vez, parando na primeira anomalia, que é resultado
+errado, reset, parada por temperatura antes do fim, sensor passando da parada dura
+ou bateria fora da faixa acima. Passou um degrau, o seguinte só em outra vez na
+fila. Nada disto foi visto no aparelho ainda: o que existe é o levantamento, o
+argumento atrás de opt-in e o teste de bancada `thermal-curve-test.py`.

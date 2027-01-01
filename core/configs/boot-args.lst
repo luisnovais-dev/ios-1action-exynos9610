@@ -543,6 +543,7 @@ troika_cpu_temp	k
 troika_pm	k
 troika_pm_write	k
 troika_snd	k
+troika_thermal_curve	k
 tsens	k
 tsens_force	k
 tsens_near	k

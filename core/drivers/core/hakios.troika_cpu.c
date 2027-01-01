@@ -19,6 +19,10 @@
  *               degrees and the boot clocks from 83, whatever troika_cpu_temp= says (a higher one must not eat the
  *               margin under the 85 degree stop), one level back each second 5 under it. No
  *               temperature: the boot clocks. tmu_poll is 100 ms by itself with this.
+ * troika_thermal_curve=N (with troika_cpu=4; 0, the default, is the curve above, unchanged): the stepped
+ *               curves towards the Android one of this phone (docs/troika/CPU.md): 1 lowers the ceiling from
+ *               83 degrees, the safe level at 88 and the boot clocks at 93; 2 from 83, safe at 90, boot at 97;
+ *               3 from 83, safe at 95, boot at 105. The hard stop stays where tmu_stop= puts it, per step.
  * troika_cpu_sleep=1 (with troika_cpu=2): while iOS has the screen off (hakios_panel_is_on()), both clusters at the
  *               fvmap's low rates (A73 728, A53 403 MHz), at the boot supply: no voltage goes under the boot's, and no
  *               PMIC write. Looked at every 100 ms. troika_cpu_big=0 troika_cpu_lit=0 keeps the awake clocks too.
@@ -611,17 +615,41 @@ governor(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t sleep_on
 	uint64_t idle_before[CORES_MOST] = { 0 }, meter_idle[CORES_MOST] = { 0 }, last, meter_last;
 	uint32_t ceiling = 7, hot_for = 0, cool_for = 0, waited = 0, switches = 0, period_ms = 5000;
 	uint32_t at_level[2][8] = { { 0 } };
+	uint32_t curve = 0, safe_c, boot_c;
 	int hottest = 0;
 	bool asleep = false;
 
 	PE_parse_boot_argn("troika_cpu_ms", &period_ms, sizeof(period_ms));
+	PE_parse_boot_argn("troika_thermal_curve", &curve, sizeof(curve));
+	/* the stepped curves: where the ceiling starts down, the safe level and the boot clocks, in degrees.
+	 * Curve 0 is the one in use (hot_c, and never later than 80 and 83, so a high troika_cpu_temp= keeps
+	 * its margin under the 85 degree stop); 1 to 3 walk towards the Android curve of this phone, whose
+	 * big cluster is controlled at 83 (docs/troika/CPU.md). Anything else is curve 0. */
+	if (curve == 1) {
+		hot_c = 83;
+		safe_c = 88;
+		boot_c = 93;
+	} else if (curve == 2) {
+		hot_c = 83;
+		safe_c = 90;
+		boot_c = 97;
+	} else if (curve == 3) {
+		hot_c = 83;
+		safe_c = 95;
+		boot_c = 105;
+	} else {
+		curve = 0;
+		safe_c = hot_c + 5 < 80 ? hot_c + 5 : 80;
+		boot_c = hot_c + 8 < 83 ? hot_c + 8 : 83;
+	}
 	quiet_switches = true;
 	if (!gov_prepare(0, lit_most) || !gov_prepare(1, big_most)) {
 		say("troika_cpu: governor: no levels: the boot clocks stay\n");
 		return;
 	}
-	say("troika_cpu: governor: up to A53 %u and A73 %u MHz, the ceiling down from %u C\n", gov_mhz[0][govs[0].top],
-	    gov_mhz[1][govs[1].top], hot_c);
+	say("troika_cpu: governor: up to A53 %u and A73 %u MHz, curve %u, the ceiling down from %u C, "
+	    "the safe level at %u C, the boot clocks at %u C\n", gov_mhz[0][govs[0].top],
+	    gov_mhz[1][govs[1].top], curve, hot_c, safe_c, boot_c);
 	last = meter_last = mach_absolute_time();
 	for (;;) {
 		uint64_t now, span;
@@ -648,15 +676,14 @@ governor(uint32_t big_most, uint32_t lit_most, uint32_t hot_c, uint32_t sleep_on
 			idle_before[cpu] = idle;
 		}
 
-		/* the heat's ceiling; the safe level and the boot clocks come at hot_c + 5 and + 8, and
-		 * never later than 80 and 83, so a high troika_cpu_temp= keeps its margin under the stop */
+		/* the heat's ceiling, on the curve chosen above */
 		mc = hakios_thermal_max_mc();
 		hottest = mc > hottest ? mc : hottest;
-		if (mc <= 0 || mc >= ((int)hot_c + 8 < 83 ? (int)hot_c + 8 : 83) * 1000) {
+		if (mc <= 0 || mc >= (int)boot_c * 1000) {
 			ceiling = 0;
 			cool_for = hot_for = 0;
 		} else if (mc >= (int)hot_c * 1000) {
-			if (mc >= ((int)hot_c + 5 < 80 ? (int)hot_c + 5 : 80) * 1000 && ceiling > SAFE_LEVEL) {
+			if (mc >= (int)safe_c * 1000 && ceiling > SAFE_LEVEL) {
 				ceiling = SAFE_LEVEL;
 				hot_for = 0;
 			} else if (++hot_for >= 3 && ceiling > 0) {

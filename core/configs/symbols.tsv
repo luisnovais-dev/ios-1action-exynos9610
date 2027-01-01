@@ -515,6 +515,7 @@ TROIKA_CPU_TEMP	arg	troika_cpu_temp	User space	k	hakios.troika_cpu.c
 TROIKA_PM	arg	troika_pm	User space	k	hakios.exynos_acpm.c,hakios.troika_pm.c	also the two CPU clusters' PLL registers, read from the SoC's CMU.
 TROIKA_PM_WRITE	arg	troika_pm_write	GPU and display	k	hakios.exynos_acpm.c,hakios.mali.c,hakios.troika_cpu.c,hakios.troika_pm.c	
 TROIKA_SND	arg	troika_snd	User space	k	hakios.troika_snd.c	
+TROIKA_THERMAL_CURVE	arg	troika_thermal_curve	User space	k	hakios.troika_cpu.c	
 TSENS	arg	tsens	User space	k	hakios.troika_sensors.c	
 TSENS_FORCE	arg	tsens_force	User space	k	hakios.troika_sensors.c	go on although the hub seems to be running
 TSENS_NEAR	arg	tsens_near	User space	k	hakios.troika_sensors.c	
