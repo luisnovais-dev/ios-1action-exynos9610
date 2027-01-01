@@ -2700,3 +2700,56 @@ com clock e temperatura durante a medição; retorno ao fastboot, slot
 segurar o aparelho para análise. Não sabido até a sessão: se a
 confirmação do slot 22 destrava o grafo e se CoreImage e SpriteKit
 desenham. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.
+
+## Sessão `glmetal24` (2026-12-31, noite, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida às 23:53:20 -03 gravando frente, hora e imagem, e
+liberada ao fim da sessão após retorno ao fastboot com slot `b`
+conferido e ausência da trava conferida. Só `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android. Rota VM ao desktop pelo proxy
+Tailscale e desktop ao MacBook pelo Tailscale com a mesma chave. A
+imagem foi copiada ao MacBook com 53.164.032 bytes e SHA-256
+`5ff6027c25353736b1c9036d357c6041cccba2387581e326ca03e8f8fd2735aa`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,7 GiB livres; removida só a imagem própria superada
+`glmetal22`, com hash conferido antes, mantidas `glmetal23` e
+`glmetal24`. Log filtrado em
+`logs/2026-12-31-pregate4-glmetal24-usb.log`, SHA-256
+`e5149a80625b1529d4b089417efe2b1e0415bfa8488b75cd4b16f236f45431da`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`, e o job de boot removeu os logs das duas abas. A
+aba GPU rodou primeiro e inteira e fechou `done` em 69 PASS, 3 FAIL, 0
+CRASHED, 2 HUNG e 10 SKIP em 84 testes, os mesmos números das
+`glmetal22` e `glmetal23`. As relações do slot 22 fecharam a forma nas
+20 chamadas, sempre igual: `b` é o ponteiro do span entregue, `c` é o
+tamanho, `a` é outro ponteiro que não é `q2`, `q3` nem `q4`, e a
+confirmação respondeu `1` nas 20. Mesmo assim nenhum grafo de stitching
+apareceu e CoreImage e SpriteKit seguem sem desenhar:
+`coreimage.software` falhou preto rápido, sem censo de pipeline nem de
+draw da thread do CoreImage entre os slots e o resultado,
+`coreimage.default` ficou HUNG por 30,2 s e falhou preto e
+`spritekit.texture` ficou HUNG por 26,2 s e falhou transparente. Ou
+seja, o retorno do slot 22 não era a peça que faltava, ou não sozinho:
+o chamador recebe span e confirmação e mesmo assim não monta o grafo
+nem desenha.
+
+A aba Metal não fechou `done` nesta sessão: os distintos somaram 102
+PASS, 24 FAIL, 2 CRASHED e 4 SKIP em 132 testes, com progressão por
+aberturas e respring após o `metal.mem.room` com footprint de 2.571 MB,
+`metal.mps` passando, `mps.scale` no SIGABRT conhecido,
+`metal.scenekit` branco e `metal.perf.control` com 2,30 ms. A sessão
+foi encerrada pelo fim da fila de reaberturas do roteiro, com retorno
+ao fastboot e liberação imediata, sem segurar o aparelho para análise;
+o `done` da aba Metal não é declarado sem ter sido visto.
+
+Não sabido: o que `a` do slot 22 é, já que não é nenhum campo de `c`, e
+qual peça depois dos slots falta para o grafo aparecer, agora que span
+preenchido, span devolvido ao slot 22 e confirmação `1` foram todos
+tolerados sem efeito visível. A próxima iteração off-line é rever `a`
+como destino de cópia do span ou contexto do chamador e o caminho de
+desenho depois dos slots, sem fingir capacidade. Critério pré-Gate 4
+segue não fechado, porque CoreImage e SpriteKit não desenham, houve
+SIGABRT do `mps.scale` e respring, a aba Metal não fechou `done` nesta
+sessão e o SceneKit segue branco; Gate 4 continua fechado.
