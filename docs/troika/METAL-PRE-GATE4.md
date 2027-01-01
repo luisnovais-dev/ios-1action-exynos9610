@@ -4083,3 +4083,19 @@ Só compila nesta rodada, e nem isso neste host, que não tem o SDK: a
 conformidade estática é a prova daqui. Não sabido até a sessão: qual estado
 a jusante separa o PASS do FAIL transparente. Critério pré-Gate 4 segue
 aberto só pelo SpriteKit desenhando de forma estável; Gate 4 fechado.
+
+### Sessão glmetal38 (2027-01-01): aba Metal primeiro, SpriteKit fresco preto e textura magenta depois
+
+Imagem `xnu-troika-glmetal38.img`, SHA-256
+`a869d9f63066e50072ca3321614a51b1e42943992e87cb396d0842511c392322`,
+`restart_to=fastboot`, frontend do commit `87740ff`, sessão com a aba Metal
+primeiro. Trava às 05:32:07 -03, só `fastboot boot` pela RAM, slot `b` antes
+e depois, nenhuma partição escrita, trava liberada e conferida ausente;
+removida só a `glmetal36` superada.
+
+Visto: `metal.spritekit` em abertura fresca FAIL preto nas duas aberturas,
+`metal.scenekit` PASS magenta, aba Metal `done` 106/22/1/8 só com o SIGABRT
+nomeado do `mps.scale`; depois, na aba GPU, `spritekit.texture` PASS
+magenta e aba GPU 70/4/0/0/10. O desenho do SpriteKit depende de estado
+acumulado no processo, não nomeado. Pré-Gate 4 aberto só pelo SpriteKit
+estável; Gate 4 fechado.
