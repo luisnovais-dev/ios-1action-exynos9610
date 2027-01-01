@@ -12,7 +12,9 @@
 # (AES-256-CBC, keys from the SRP session) and the session printed as names/types/sizes only --
 # adsid, tokens and sk are never shown. GSA_PROBE_POSTDATA=1 then exercises gsas.../Gsservice2/
 # postData (the endpoint every public client skips; akd calls it and our device logs stop there)
-# and lookup/v2. GSA_PROBE_2FA=1 drives the trusted-device code (stdin) and re-logins once.
+# and lookup/v2. GSA_PROBE_NATIVE=1 replays auth.itunes.apple.com/auth/v1/native (the store-level
+# sign-in accountsd does, whose reply our on-device capture hook cannot read). GSA_PROBE_2FA=1
+# drives the trusted-device code (stdin) and re-logins once.
 # Credits: SRP-6a over the RFC 5054 2048-bit group with SHA-256 (the group apple-auth's srp.cpp uses);
 # the request shape follows apple-auth (MIT) and what gsa-probe-adi.hpp documents.
 import os, sys, time, uuid, base64, hashlib, hmac, plistlib, urllib.request, urllib.error, urllib.parse, subprocess, json
@@ -340,6 +342,58 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     print("  jar after postdata: %s" % jar_names())
 
 
+def probe_native_auth_stage(hdrs, cpd, session, email, password):
+    """fairplay-85 (device, fairplay-75b log): gsas.../postdata now answers {interval:...} (the
+    fairplay-84 body-stripping fix works), but the App Store login still fails right after --
+    "Unknown dialog from error: (null)" / "Encountered an unrecognized authentication failure."
+    This message follows accountsd's own POST auth.itunes.apple.com/auth/v1/native (password
+    sign-in to the STORE, separate from the AuthKit/GSA identity flow we had been chasing): our
+    on-device capture hook cannot read its reply ("AMSURLDelegateProxy has no URLSession methods"),
+    so replay it here, off-device, where the real HTTP response is visible. Fields/headers are the
+    device's own capture (fairplay-85 log line 276): appleId, createSession, credentialSource,
+    deviceOffersCheck, guid, isSilentAuthentication, password, passwordSettings, rmp, serialNumber;
+    X-Apple-ADSID, X-Apple-Client-Application, X-Apple-I-Client-Time, X-Apple-I-Locale, X-Apple-I-MD
+    (+-M/-RINFO), X-Apple-I-TimeZone, X-Apple-Ignore-Account-Conversion, X-Apple-Store-Front,
+    X-Apple-Tz, X-DSID. The password never appears in any printed line."""
+    adsid = session.get("adsid")
+    dsid = session.get("DsPrsId")
+    if not (isinstance(adsid, str) and dsid):
+        print("  native: the session has no adsid/DsPrsId")
+        return
+    h = {k: v for k, v in hdrs.items() if k.lower() not in ("x-apple-identity-token",)}
+    h["Content-Type"] = "application/x-www-form-urlencoded"
+    h["Accept"] = "*/*"
+    h["X-Apple-ADSID"] = adsid
+    h["X-DSID"] = str(dsid)
+    h["X-Apple-Client-Application"] = "Software"
+    h["X-Apple-I-Client-Time"] = now_utc()
+    h["X-Apple-I-Locale"] = "en_US"
+    h["X-Apple-I-TimeZone"] = "UTC"
+    h["X-Apple-Tz"] = "0"
+    h["X-Apple-Store-Front"] = "143503-2,29"
+    h["X-Apple-Ignore-Account-Conversion"] = "true"
+    guid = hashlib.sha1(email.encode()).hexdigest()[:12].upper()
+    serial = h.get("X-Apple-I-SRL-NO", "")
+    form = {
+        "appleId": email, "password": password, "createSession": "true",
+        "credentialSource": "local", "deviceOffersCheck": "true", "guid": guid,
+        "isSilentAuthentication": "false", "rmp": "0", "serialNumber": serial,
+        "passwordSettings[free]": "true", "passwordSettings[paid]": "true",
+    }
+    body = urllib.parse.urlencode(form).encode()
+    url = "https://auth.itunes.apple.com/auth/v1/native"
+    st, raw, rh = http(url, h, body, "POST")
+    print("  native auth POST -> HTTP %d (%d bytes)" % (st, len(raw)))
+    try:
+        r = plistlib.loads(raw)
+        top = sorted(r.keys()) if isinstance(r, dict) else type(r).__name__
+        fail = (r.get("failureType"), r.get("customerMessage")) if isinstance(r, dict) else (None, None)
+        print("  native auth top=%s failureType=%s customerMessage=%s" % (top, fail[0], fail[1]))
+    except Exception:
+        print("  native auth body (not a plist, first 300): %r" % raw[:300])
+    print("  native auth resp-h=[%s]" % ", ".join(sorted(rh)))
+
+
 def probe_mme_stage(hdrs, cpd, session, email):
     """fairplay-72 / P5: the MobileMe delegate login on this host (ehmo/imsg docs05).
     v1 iosbuddy/loginDelegates does NOT need the NAC stamp (optional there); v2 signin/v2/login
@@ -606,6 +660,8 @@ def run_login_stage(gs_url, hdrs, cpd, email, init_R, a, A_bytes):
                 print("[login] no code given; skipping the trusted-device step")
     if session is not None and os.environ.get("GSA_PROBE_POSTDATA") == "1":
         probe_postdata_stage(hdrs, cpd, urls, session, gs_url)
+    if session is not None and os.environ.get("GSA_PROBE_NATIVE") == "1":
+        probe_native_auth_stage(hdrs, cpd, session, email, password)
     if session is not None and os.environ.get("GSA_PROBE_MME") == "1":
         probe_mme_stage(hdrs, cpd, session, email)
 

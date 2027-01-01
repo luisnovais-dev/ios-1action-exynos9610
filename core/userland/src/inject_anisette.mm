@@ -1064,7 +1064,20 @@ our_set_all_headers(id self, SEL cmd, id fields)
  * well-formed 64-hex ptkn -> HTTP 200 {interval:{liveness:86400000}}. If the device's apsd never
  * got a token, akd posts an empty ptkn and the login is reported as failed (forums853158,
  * "Failed to check in with IDMS" -7026). Inject a synthetic ptkn only when the body has none,
- * keep everything else akd wrote, and log what was there either way. */
+ * keep everything else akd wrote, and log what was there either way.
+ *
+ * fairplay-84 (host, gsa-srp-probe.py GSA_PROBE_POSTDATA=1, real account): forcing the Anisette
+ * headers (fairplay-83) did NOT fix the device's empty 200 (confirmed live, fairplay-75b) -- and
+ * a new pair of host experiments ruled out `sn` too: the device's own full 18-key body (cdpStatus,
+ * circleStatus, clbg, clcg, clhs, dc, dec, dn, event, loc, otStatus, prkgen, prtn, rep, services,
+ * ut, plus ptkn/sn) got an empty 200 whether `sn` matched the header's serial or not. The one
+ * thing that flips success/failure in every experiment run so far is the BODY's size: the minimal
+ * shape (just ptkn+sn) always answers {interval:...}; the rich shape always answers empty. Those
+ * extra fields are real iOS subsystem state (iCloud Keychain circle/CDP status, provisioning
+ * generation counters, call-log bag generation) that a device freshly booted into RAM every time
+ * never accumulates -- akd sends them zeroed/uninitialized, and the server silently drops the
+ * check-in instead of erroring. Strip them before the request leaves, keeping only what the host
+ * probe proved sufficient (ptkn, and sn if present). */
 static void (*original_set_http_body)(id, SEL, id);
 static void
 our_set_http_body(id self, SEL cmd, id body)
@@ -1077,22 +1090,29 @@ our_set_http_body(id self, SEL cmd, id body)
 				id plist = [NSPropertyListSerialization propertyListWithData:body options:0 format:NULL error:NULL];
 				id req = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"Request") : nil;
 				id ptkn = [req isKindOfClass:[NSDictionary class]] ? dict_get_ci(req, @"ptkn") : nil;
+				id sn = [req isKindOfClass:[NSDictionary class]] ? dict_get_ci(req, @"sn") : nil;
+				NSUInteger had_keys = [req isKindOfClass:[NSDictionary class]] ? [(NSDictionary *)req count] : 0;
+
+				NSMutableDictionary *request = [NSMutableDictionary dictionary];
+				if (sn != nil) {
+					request[@"sn"] = sn;
+				}
 				if (ptkn != nil) {
-					say("postdata body: ptkn present (%lu chars)",
-					    (unsigned long)[[ptkn description] length]);
+					request[@"ptkn"] = ptkn;
+					say("postdata body: ptkn present (%lu chars); stripped to ptkn+sn (had %lu keys, fairplay-84)",
+					    (unsigned long)[[ptkn description] length], (unsigned long)had_keys);
 				} else {
-					NSMutableDictionary *request = [req isKindOfClass:[NSDictionary class]]
-					    ? [req mutableCopy] : [NSMutableDictionary dictionary];
 					request[@"ptkn"] = @"C0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DE";
-					NSMutableDictionary *top = [plist isKindOfClass:[NSDictionary class]]
-					    ? [plist mutableCopy] : [NSMutableDictionary dictionary];
-					top[@"Request"] = request;
-					id rewritten = [NSPropertyListSerialization dataWithPropertyList:top
-					    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
-					if (rewritten != nil) {
-						body = rewritten;
-						say("postdata body: ptkn ABSENT -> injected synthetic64-hex (check-in needs it)");
-					}
+					say("postdata body: ptkn ABSENT -> injected synthetic64-hex; stripped to ptkn+sn "
+					    "(had %lu keys, fairplay-84)", (unsigned long)had_keys);
+				}
+				NSMutableDictionary *top = [plist isKindOfClass:[NSDictionary class]]
+				    ? [plist mutableCopy] : [NSMutableDictionary dictionary];
+				top[@"Request"] = request;
+				id rewritten = [NSPropertyListSerialization dataWithPropertyList:top
+				    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+				if (rewritten != nil) {
+					body = rewritten;
 				}
 			}
 		}
