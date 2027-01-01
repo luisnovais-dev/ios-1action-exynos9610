@@ -374,24 +374,46 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     h["X-Apple-Ignore-Account-Conversion"] = "true"
     guid = hashlib.sha1(email.encode()).hexdigest()[:12].upper()
     serial = h.get("X-Apple-I-SRL-NO", "")
-    form = {
-        "appleId": email, "password": password, "createSession": "true",
-        "credentialSource": "local", "deviceOffersCheck": "true", "guid": guid,
-        "isSilentAuthentication": "false", "rmp": "0", "serialNumber": serial,
-        "passwordSettings[free]": "true", "passwordSettings[paid]": "true",
+    request_dict = {
+        "appleId": email, "password": password, "createSession": True,
+        "credentialSource": "local", "deviceOffersCheck": True, "guid": guid,
+        "isSilentAuthentication": False, "rmp": 0, "serialNumber": serial,
+        "passwordSettings": {"free": True, "paid": True},
     }
-    body = urllib.parse.urlencode(form).encode()
     url = "https://auth.itunes.apple.com/auth/v1/native"
-    st, raw, rh = http(url, h, body, "POST")
-    print("  native auth POST -> HTTP %d (%d bytes)" % (st, len(raw)))
-    try:
-        r = plistlib.loads(raw)
-        top = sorted(r.keys()) if isinstance(r, dict) else type(r).__name__
-        fail = (r.get("failureType"), r.get("customerMessage")) if isinstance(r, dict) else (None, None)
-        print("  native auth top=%s failureType=%s customerMessage=%s" % (top, fail[0], fail[1]))
-    except Exception:
-        print("  native auth body (not a plist, first 300): %r" % raw[:300])
-    print("  native auth resp-h=[%s]" % ", ".join(sorted(rh)))
+    # the device's own capture shows this body the same way as every GSA request (a nested dict
+    # with passwordSettings={free,paid}), not flat form keys -- try the plist encodings this
+    # ecosystem actually uses before form-urlencoded, which answered an empty 200 (fairplay-85)
+    attempts = [
+        ("xml-plist", "text/x-xml-plist", plistlib.dumps(request_dict, fmt=plistlib.FMT_XML)),
+        ("binary-plist", "application/x-apple-plist", plistlib.dumps(request_dict, fmt=plistlib.FMT_BINARY)),
+        ("json", "application/json", json.dumps(request_dict).encode()),
+        ("form-urlencoded", "application/x-www-form-urlencoded", urllib.parse.urlencode({
+            "appleId": email, "password": password, "createSession": "true",
+            "credentialSource": "local", "deviceOffersCheck": "true", "guid": guid,
+            "isSilentAuthentication": "false", "rmp": "0", "serialNumber": serial,
+            "passwordSettings[free]": "true", "passwordSettings[paid]": "true"}).encode()),
+    ]
+    for label, content_type, body in attempts:
+        h2 = dict(h)
+        h2["Content-Type"] = content_type
+        st, raw, rh = http(url, h2, body, "POST")
+        line = "  native auth [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
+        if raw:
+            try:
+                r = plistlib.loads(raw)
+            except Exception:
+                try:
+                    r = json.loads(raw)
+                except Exception:
+                    r = None
+            if isinstance(r, dict):
+                fail = (r.get("failureType"), r.get("customerMessage"))
+                line += " top=%s failureType=%s customerMessage=%s" % (sorted(r.keys()), fail[0], fail[1])
+            else:
+                line += " body (first 200): %r" % raw[:200]
+        print(line)
+        print("  native auth [%s] resp-h=[%s]" % (label, ", ".join(sorted(rh))))
 
 
 def probe_mme_stage(hdrs, cpd, session, email):
