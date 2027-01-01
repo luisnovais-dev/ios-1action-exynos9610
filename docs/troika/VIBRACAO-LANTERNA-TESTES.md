@@ -248,3 +248,25 @@ slot `b` e trava liberada com a ausência lida de volta. Log anonimizado em
 
 Visto no aparelho: a recusa `ENXIO` e o nível 1 repetido. Só compila: o nível 4. Não sabido: o estado
 real do LDO42, que segue sem leitura, e se os chips respondem com o trilho ligado.
+
+## Resultado do reteste repetido de 2026-12-31 (níveis 3b e 4)
+
+Sessão sem o mantenedor, só `fastboot boot` pela RAM, trava das 22:38:47 às 22:39:03, slot `b`
+conferido antes de cada boot e no retorno, trava liberada com a ausência lida de volta. Hashes das
+duas imagens conferidos antes do primeiro boot. Logs anonimizados em
+`logs/2026-12-31-perif-audio3b.log` e `logs/2026-12-31-perif-audio4.log`; os brutos ficam fora do git.
+
+- **Áudio nível 3b, passou:** `troika_snd: LDO42 reads 2c: NOT on, voltage field 44: 1800 mV`. O
+  trilho estava desligado, com o campo de tensão já em 1,8 V. Isso confirma a causa provável dos
+  IDs todos em `0xff` da sonda de nível 2: sem alimentação, os dois chips flutuavam.
+- **Áudio nível 4, parcial:** `LDO42 reads ec: on, voltage field 44: 1800 mV`, com leitura de volta,
+  e o codec respondeu: `CS47L35 ID 0x6360 (0x6360 expected)`. O amplificador não:
+  `CS35L41 OTP boot not done after 100 ms (IRQ1_STATUS4 0)` e `CS35L41 ID 0 (0x35a40 expected)`.
+  Ao fim, `LDO42 put back as found (2c)`: o trilho voltou a desligado. Nada tocou.
+- O que resta do amplificador não é mais o LDO42, que estava ligado e lido a 1,8 V durante a sonda:
+  candidatos são o `VP`/`SPKVDD` (`V_SYS` fixo no device tree), o reset gpg3-3, o `spi_6`
+  (pinmux/clock) ou a espera do boot OTP. Chip morto não se conclui.
+
+Visto no aparelho: trilho desligado, trilho ligado a 1,8 V com leitura de volta, ID do CS47L35,
+OTP e ID do CS35L41 em zero e devolução do trilho. Só compila: o nível 3 no iOS. Não sabido: por
+que o CS35L41 não responde, toque sentido, LED aceso e todo o caminho de som e microfone.
