@@ -454,6 +454,7 @@ static void journal(const std::string &line) {
 static NSString *nbCallerName(void *address);
 static void nbCensusLog(NSString *line);
 static bool nbCensusOnce(NSString *key);
+static NSString *nbFirstForeignCaller();
 @interface NBObject : NSObject
 @property(atomic,copy) NSString *label;
 @property(nonatomic) uint64_t resourceIDValue;   // gpuResourceID, assigned once below
@@ -514,6 +515,8 @@ static void waitForResource(id resource);
 @property(nonatomic,strong) id<MTLHeap> parentHeap;   // the heap that made the buffer, nil otherwise
 @property(nonatomic) NSUInteger heapOffset;
 @property(nonatomic) BOOL aliasableFlag;
+@property(nonatomic,copy) NSString *probeCaller;
+@property(nonatomic,copy) NSString *probeKind;
 @end
 @interface NBTexture : NBObject <MTLTexture>
 @property(nonatomic) NmbTexture *handle;
@@ -526,6 +529,7 @@ static void waitForResource(id resource);
 @property(nonatomic,strong) id<MTLHeap> parentHeap;
 @property(nonatomic) NSUInteger heapOffset;
 @property(nonatomic) BOOL aliasableFlag;
+@property(nonatomic,copy) NSString *probeCaller;
 @end
 // A no-copy import keeps its pages until the runtime frees it, which can be after the buffer object goes (a command buffer still using
 // it). The owner's release (Metal's deallocator, an IOSurface's mapping) waits for that, as Metal's does: run earlier, the owner could
@@ -571,13 +575,39 @@ static NmbBuffer *pinnedNoCopyBuffer(void *pointer,NSUInteger length,MTLResource
  nmb_buffer_release(_handle);
 }
 - (NSUInteger)length {return nmb_buffer_length(_handle);}
-- (void *)contents {return _wrapped?:nmb_buffer_contents(_handle);}
-- (uint64_t)gpuAddress {return nmb_buffer_gpu_address(_handle);}
+- (void *)contents {
+ void *result=_wrapped?:nmb_buffer_contents(_handle);
+ if([self length]<=4096 && ([_probeCaller hasPrefix:@"Jet+"] || [self length]==120)) {
+  static std::atomic<uint64_t> seen;
+  if(seen.fetch_add(1)<64)nbCensusLog([NSString stringWithFormat:
+      @"native-metal: jet probe buffer contents id%llu len%lu kind=%@ alloc=%@ caller %@",
+      (unsigned long long)[self gpuResourceID],(unsigned long)[self length],_probeKind?:@"-",_probeCaller?:@"-",nbFirstForeignCaller()]);
+ }
+ return result;
+}
+- (uint64_t)gpuAddress {
+ uint64_t result=nmb_buffer_gpu_address(_handle);
+ if([self length]<=4096 && ([_probeCaller hasPrefix:@"Jet+"] || [self length]==120)) {
+  static std::atomic<uint64_t> seen;
+  if(seen.fetch_add(1)<64)nbCensusLog([NSString stringWithFormat:
+      @"native-metal: jet probe buffer gpuAddress id%llu len%lu kind=%@ alloc=%@ caller %@",
+      (unsigned long long)[self gpuResourceID],(unsigned long)[self length],_probeKind?:@"-",_probeCaller?:@"-",nbFirstForeignCaller()]);
+ }
+ return result;
+}
 - (MTLResourceOptions)resourceOptions {return _options;}
 - (MTLStorageMode)storageMode {return (MTLStorageMode)((_options&MTLResourceStorageModeMask)>>MTLResourceStorageModeShift);}
 - (MTLCPUCacheMode)cpuCacheMode {return (MTLCPUCacheMode)((_options&MTLResourceCPUCacheModeMask)>>MTLResourceCPUCacheModeShift);}
 - (MTLHazardTrackingMode)hazardTrackingMode {return (MTLHazardTrackingMode)((_options&MTLResourceHazardTrackingModeMask)>>MTLResourceHazardTrackingModeShift);}
-- (void)didModifyRange:(NSRange)range {(void)range;}
+- (void)didModifyRange:(NSRange)range {
+ if([self length]<=4096 && ([_probeCaller hasPrefix:@"Jet+"] || [self length]==120)) {
+  static std::atomic<uint64_t> seen;
+  if(seen.fetch_add(1)<64)nbCensusLog([NSString stringWithFormat:
+      @"native-metal: jet probe buffer didModify id%llu len%lu range%lu+%lu kind=%@ alloc=%@ caller %@",
+      (unsigned long long)[self gpuResourceID],(unsigned long)[self length],(unsigned long)range.location,
+      (unsigned long)range.length,_probeKind?:@"-",_probeCaller?:@"-",nbFirstForeignCaller()]);
+ }
+}
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state {
  const uint64_t answer=nmb_buffer_set_purgeable_state(_handle,state);
  if(!answer)NBLOG(@"native-metal: buffer setPurgeableState refused: %@",lastError());
@@ -712,6 +742,15 @@ NB_RESOURCE_SPI
 - (void)replaceRegion:(MTLRegion)r mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice withBytes:(const void *)bytes bytesPerRow:(NSUInteger)row bytesPerImage:(NSUInteger)image {
  const uint64_t region[6]={r.origin.x,r.origin.y,r.origin.z,r.size.width,r.size.height,r.size.depth};
  const uint64_t length=(r.size.depth>1?image*(r.size.depth-1):0)+row*r.size.height;
+ if([_probeCaller hasPrefix:@"Jet+"]) {
+  static std::atomic<uint64_t> seen;
+  if(seen.fetch_add(1)<32)nbCensusLog([NSString stringWithFormat:
+      @"native-metal: jet probe texture replace id%llu fmt%lu %lux%lu region%lux%lu row%lu image%lu alloc=%@ caller %@",
+      (unsigned long long)[(NBObject *)self gpuResourceID],(unsigned long)_descriptor.format,
+      (unsigned long)_descriptor.width,(unsigned long)_descriptor.height,
+      (unsigned long)r.size.width,(unsigned long)r.size.height,(unsigned long)row,(unsigned long)image,
+      _probeCaller?:@"-",nbFirstForeignCaller()]);
+ }
  if(!nmb_texture_replace(_handle,region,level,slice,bytes,row,image,length))NBLOG(@"native-metal: replaceRegion refused: %@",lastError());
 }
 - (void)replaceRegion:(MTLRegion)r mipmapLevel:(NSUInteger)level withBytes:(const void *)bytes bytesPerRow:(NSUInteger)row {
@@ -855,6 +894,19 @@ static void nbProbeAlloc(const char *kind,uint64_t bytes,NSString *caller) {
  if(nbCensusOnce([NSString stringWithFormat:@"alloc %s %@",kind,caller]))
   nbCensusLog([NSString stringWithFormat:@"native-metal: binding probe alloc %s %llu bytes caller %@",
       kind,(unsigned long long)bytes,caller]);
+}
+// glmetal28: the allocation census above is once per site, so a site reused for an
+// index buffer and for the data FastSingle should bind looks like one 120-byte buffer.
+// Every small allocation, and every Jet allocation, now gets its stable id in the log,
+// so the draw's indexBuffer id can be tied to exactly one allocation and its use.
+static void nbProbeAllocObject(const char *kind,uint64_t bytes,NSString *caller,id object,uint64_t options) {
+ if(bytes>4096 && ![caller hasPrefix:@"Jet+"])return;
+ static std::atomic<uint64_t> seen;
+ if(seen.fetch_add(1)>=256)return;
+ nbCensusLog([NSString stringWithFormat:
+     @"native-metal: jet probe alloc %s id%llu %llu bytes options%llu caller %@",
+     kind,(unsigned long long)[(NBObject *)object gpuResourceID],(unsigned long long)bytes,
+     (unsigned long long)options,caller]);
 }
 static void nbCensusDropped(NSString *what,NSString *fields) {
  if(!fields.length)return;
@@ -1312,9 +1364,24 @@ static void **nbLibraryDataVtable() {
 // Reflection the bridge does not expose yet. Empty, not absent: a framework that reads these on a
 // conforming MTLFunction (Core Image, SceneKit, MPS) must not die on an unrecognised selector, and an
 // empty answer is the honest one until the runtime reports attributes/constants through the bridge.
-- (NSArray<MTLVertexAttribute *> *)vertexAttributes {return @[];}
-- (NSArray<MTLAttribute *> *)stageInputAttributes {return @[];}
-- (NSDictionary<NSString *,MTLFunctionConstant *> *)functionConstantsDictionary {return @{};}
+- (NSArray<MTLVertexAttribute *> *)vertexAttributes {
+ if([_name containsString:@"FastSingle"] && nbCensusOnce([NSString stringWithFormat:@"FastSingle vertexAttributes %@",nbFirstForeignCaller()]))
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ vertexAttributes asked, answering empty caller %@",
+      _name,nbFirstForeignCaller()]);
+ return @[];
+}
+- (NSArray<MTLAttribute *> *)stageInputAttributes {
+ if([_name containsString:@"FastSingle"] && nbCensusOnce([NSString stringWithFormat:@"FastSingle stageInput %@",nbFirstForeignCaller()]))
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ stageInputAttributes asked, answering empty caller %@",
+      _name,nbFirstForeignCaller()]);
+ return @[];
+}
+- (NSDictionary<NSString *,MTLFunctionConstant *> *)functionConstantsDictionary {
+ if([_name containsString:@"FastSingle"] && nbCensusOnce([NSString stringWithFormat:@"FastSingle constants %@",nbFirstForeignCaller()]))
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ functionConstantsDictionary asked, answering empty caller %@",
+      _name,nbFirstForeignCaller()]);
+ return @{};
+}
 @end
 // A function that came from Apple's compiler (newLibraryWithSource: or a library Metal made
 // from it) is an _MTLFunction, not ours. Its AIR is in -bitcodeData; make an NBFunction over
@@ -2122,6 +2189,27 @@ static void logForeignPipelineCallers() {
  if(![(id)b isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign index buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:b];
  gDraws++;self.commandBuffer->encodedWork.draws++;
+ if(!self.bindingSummary || [(id<MTLBuffer>)b length]<=4096) {
+  NSString *key=[NSString stringWithFormat:@"jet index %llu %llu %lu",
+      (unsigned long long)self.currentPipelineID,
+      (unsigned long long)[(NBObject *)b gpuResourceID],(unsigned long)o];
+  if(nbCensusOnce(key)) {
+   NBBuffer *indexBuffer=(NBBuffer *)b;
+   const uint16_t *words=(const uint16_t *)[indexBuffer contents];
+   NSUInteger wordsAvailable=words?MIN((NSUInteger)60,[(id<MTLBuffer>)b length]/2):0;
+   NSMutableString *values=[NSMutableString string];NSUInteger nonzero=0;uint16_t maximum=0;
+   for(NSUInteger i=0;i<wordsAvailable;i++) {
+    [values appendFormat:@"%s%u",i?",":"",words[i]];
+    if(words[i])nonzero++;if(words[i]>maximum)maximum=words[i];
+   }
+   nbCensusLog([NSString stringWithFormat:
+       @"native-metal: jet probe draw index pipeline%llu id%llu len%lu options%lu kind=%@ alloc=%@ off%lu bindings=%@ words[%@] nonzero%lu max%u caller %@",
+       (unsigned long long)self.currentPipelineID,(unsigned long long)[(NBObject *)b gpuResourceID],
+       (unsigned long)[(id<MTLBuffer>)b length],(unsigned long)indexBuffer.options,
+       indexBuffer.probeKind?:@"-",indexBuffer.probeCaller?:@"-",(unsigned long)o,
+       self.bindingSummary?:@"-",values,(unsigned long)nonzero,maximum,nbFirstForeignCaller()]);
+  }
+ }
  [self censusDraw:[NSString stringWithFormat:@"indexed prim%lu count%lu type%lu indexBuffer id%llu off%lu inst%lu baseVertex%ld base%lu",
      (unsigned long)t,(unsigned long)n,(unsigned long)k,
      (unsigned long long)[(NBObject *)b gpuResourceID],(unsigned long)o,(unsigned long)i,(long)v,(unsigned long)bi]];
@@ -2822,6 +2910,56 @@ static NSString *nbFunctionName(id function) {
  }
  return function?NSStringFromClass([function class]):@"nil";
 }
+// What FastSingle declares, from the printable metadata strings of its own carried
+// module: argument names and types are plain strings in AIR bitcode. This names what
+// the shader expects without inventing reflection the bridge does not expose; the
+// indices still have to come from real reflection, which options=3 asks for and this
+// frontend answers nil. Bounded and once per function.
+static void nbProbeFastSingleFunction(id function,const char *stage,uint64_t options,bool reflectionRequested) {
+ if(![function isKindOfClass:[NBFunction class]])return;
+ NBFunction *f=(NBFunction *)function;
+ if(![f.name containsString:@"FastSingle"])return;
+ if(!nbCensusOnce([NSString stringWithFormat:@"FastSingle module %@",f.name]))return;
+ NSUInteger offset=0,length=0;
+ const uint8_t *bytes=(const uint8_t *)f.libraryDataBytes.bytes;
+ NSUInteger moduleLength=f.libraryDataBytes.length;
+ if([f nb_moduleOffset:&offset length:&length] && length && offset+length<=moduleLength) {
+  bytes+=offset;moduleLength=length;
+ }
+ nbCensusLog([NSString stringWithFormat:
+     @"native-metal: jet probe pipeline %s %@ options%llu reflection%@ module %lu of %@ %lu bytes vertexAttributes%lu stageInput%lu constants%lu caller %@",
+     stage,f.name,(unsigned long long)options,reflectionRequested?@"requested-nil":@"not-requested",
+     (unsigned long)moduleLength,f.libraryDataKind?:@"none",(unsigned long)f.libraryDataBytes.length,
+     (unsigned long)[f vertexAttributes].count,(unsigned long)[f stageInputAttributes].count,
+     (unsigned long)[f functionConstantsDictionary].count,nbFirstForeignCaller()]);
+ NSMutableArray<NSString *> *strings=[NSMutableArray array];
+ NSMutableSet<NSString *> *seen=[NSMutableSet set];
+ for(NSUInteger i=0;i<moduleLength && strings.count<160;) {
+  if(bytes[i]<32 || bytes[i]>126){i++;continue;}
+  NSUInteger j=i;while(j<moduleLength && bytes[j]>=32 && bytes[j]<=126)j++;
+  if(j-i>=3 && j-i<=64) {
+   NSString *raw=[[NSString alloc] initWithBytes:bytes+i length:j-i encoding:NSASCIIStringEncoding];
+   NSString *lower=raw.lowercaseString;
+   BOOL interesting=[lower containsString:@"air."] || [lower containsString:@"buffer"] ||
+       [lower containsString:@"texture"] || [lower containsString:@"sampler"] ||
+       [lower containsString:@"position"] || [lower containsString:@"color"] ||
+       [lower containsString:@"texcoord"] || [lower containsString:@"vertex"] ||
+       [lower containsString:@"fragment"] || [lower containsString:@"fastsingle"] ||
+       [lower containsString:@"uniform"] || [lower containsString:@"matrix"] ||
+       [lower containsString:@"transform"] || [lower containsString:@"sprite"];
+   if(interesting && ![seen containsObject:raw]){[seen addObject:raw];[strings addObject:raw];}
+  }
+  i=j;
+ }
+ for(NSUInteger base=0;base<strings.count;base+=20) {
+  NSUInteger count=MIN((NSUInteger)20,strings.count-base);
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe module %@ strings %lu-%lu [%@]",
+      f.name,(unsigned long)base,(unsigned long)(base+count),
+      [[strings subarrayWithRange:NSMakeRange(base,count)] componentsJoinedByString:@" | "]]);
+ }
+ if(!strings.count)nbCensusLog([NSString stringWithFormat:
+     @"native-metal: jet probe module %@ strings none interesting",f.name]);
+}
 static void censusRenderPipeline(MTLRenderPipelineDescriptor *d,bool ok,NSString *refused) {
  static std::atomic<unsigned> lines;
  NSString *key=[NSString stringWithFormat:@"pipeline %@ %@ %@ %lu %lu %lu %lu %d",d.label?:@"-",
@@ -3210,7 +3348,8 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,nullptr);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
- {NSString *caller=nbFirstForeignCaller();nbProbeAlloc("buffer",length,caller);
+ {NSString *caller=nbFirstForeignCaller();buffer.probeCaller=caller;buffer.probeKind=@"buffer";
+  nbProbeAlloc("buffer",length,caller);nbProbeAllocObject("buffer",length,caller,buffer,options);
   nbNoteLargeAlloc("buffer",length,options,caller);}return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options {
@@ -3218,7 +3357,8 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,bytes);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
- {NSString *caller=nbFirstForeignCaller();nbProbeAlloc("buffer-bytes",length,caller);
+ {NSString *caller=nbFirstForeignCaller();buffer.probeCaller=caller;buffer.probeKind=@"buffer-bytes";
+  nbProbeAlloc("buffer-bytes",length,caller);nbProbeAllocObject("buffer-bytes",length,caller,buffer,options);
   nbNoteLargeAlloc("buffer",length,options,caller);}return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytesNoCopy:(void *)pointer length:(NSUInteger)length options:(MTLResourceOptions)options deallocator:(void (^)(void *,NSUInteger))deallocator {
@@ -3228,7 +3368,8 @@ static NSString *stitchNodeList(NSArray *nodes) {
  }
  gNoCopyAll++;if(deallocator)gNoCopyMade++;
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;buffer.wrapped=pointer;
- {NSString *caller=nbFirstForeignCaller();nbProbeAlloc("buffer-nocopy",length,caller);
+ {NSString *caller=nbFirstForeignCaller();buffer.probeCaller=caller;buffer.probeKind=@"buffer-nocopy";
+  nbProbeAlloc("buffer-nocopy",length,caller);nbProbeAllocObject("buffer-nocopy",length,caller,buffer,options);
   nbNoteLargeAlloc("buffer-nocopy",length,options,caller);}
  return (id<MTLBuffer>)buffer;
 }
@@ -3237,7 +3378,9 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbTexture *handle=nmb_texture_new(gDevice,&descriptor);noteFormat((uint32_t)descriptor.format,handle!=nullptr);
  if(!handle){NBLOG(@"native-metal: texture refused: %@",lastError());return nil;}
  NBTexture *texture=[NBTexture new];texture.handle=handle;nmb_texture_describe(handle,&descriptor);texture.descriptor=descriptor;
- nbProbeAlloc("texture",descriptor.width*descriptor.height,nbFirstForeignCaller());
+ {NSString *caller=nbFirstForeignCaller();texture.probeCaller=caller;
+  nbProbeAlloc("texture",descriptor.width*descriptor.height,caller);
+  nbProbeAllocObject("texture",descriptor.width*descriptor.height,caller,texture,descriptor.options);}
  if(descriptor.width*descriptor.height*descriptor.samples>=(4ull<<20))
   NSLog(@"native-metal: large texture fmt%llu %llux%llu s%llu usage%llu footprint %llu MB caller %@",
       (unsigned long long)descriptor.format,(unsigned long long)descriptor.width,
@@ -3545,6 +3688,8 @@ static NSString *stitchNodeList(NSArray *nodes) {
      (unsigned long)options,reflection?@"requested-nil":@"not-requested",vdesc];
  nbLogPipelineObject([NSString stringWithFormat:@"native-metal: render pipeline object id=%llu made %@ caller %@",
      (unsigned long long)state.pipelineID,state.descriptorSummary,nbFirstForeignCaller()]);
+ nbProbeFastSingleFunction(d.vertexFunction,"vertex",options,reflection!=nullptr);
+ nbProbeFastSingleFunction(d.fragmentFunction,"fragment",options,reflection!=nullptr);
  if(error)*error=nil;return (id<MTLRenderPipelineState>)state;
 }
 // Scion: descriptors are caller-owned and mutable; capture their submission-time

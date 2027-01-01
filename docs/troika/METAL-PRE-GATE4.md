@@ -3171,3 +3171,62 @@ fechado. Próxima iteração off-line: rever como o Jet entrega bindings
 fora dos seletores do encoder, a começar pelo conteúdo e pelo uso do
 buffer de 120 bytes que ele aloca e pelo que o shader `FastSingle`
 espera receber, sem fingir capacidade.
+
+## Iteração pós-`glmetal28`: uso do buffer de 120 bytes, reflexão do `FastSingle` e imagem `glmetal29`
+
+Só compila até a próxima sessão. A revisão do log da `glmetal28`
+separa duas coisas que o censo anterior misturava. Primeiro, o censo de
+alocação era uma vez por sítio: o buffer de 120 bytes alocado em
+`Jet+ff2c` pode ser o `indexBuffer` dos draws, mas o mesmo sítio pode
+ter alocado outros buffers depois sem linha nova, portanto a identidade
+do buffer de 120 bytes com o buffer de índices não está provada.
+Segundo, o pipeline `FastSingle` é criado com `options=3`, pedindo
+reflexão, e este frontend responde `nil`; `vertexAttributes` e
+`stageInputAttributes` da função respondem vazios. Ou seja, o Jet pede
+a descrição dos argumentos que deveria ligar e recebe nenhuma, o que é
+consistente com ele não alocar nem ligar buffer, textura ou sampler de
+dados, e ainda assim desenhar com o pipeline válido e os índices.
+
+A sonda, nas duas cópias do frontend, sem fingir capacidade: toda
+alocação pequena e toda alocação do Jet ganha linha com o id estável do
+objeto, tamanho, options e chamador, para o `indexBuffer` do draw ser
+amarrado a exatamente uma alocação; `contents`, `didModifyRange:` e
+`gpuAddress` de buffer pequeno do Jet são censurados com id e chamador,
+nomeando o uso do buffer de 120 bytes; `replaceRegion` da textura do
+Jet é censurado com formato e região; o draw indexado sem bindings
+loga o conteúdo `uint16` do buffer de índices, com tamanho, options,
+sítio de alocação, não zeros e máximo; perguntas de
+`vertexAttributes`, `stageInputAttributes` e
+`functionConstantsDictionary` do `FastSingle` são censuradas com o
+chamador; e a criação do pipeline `FastSingle` loga options, reflexão
+pedida e respondida `nil`, tamanho do módulo carregado e as strings de
+metadados imprimíveis do próprio módulo que nomeiam argumentos, tipos e
+recursos, sem inventar índices que só a reflexão verdadeira daria.
+Nada muda de resultado: bindings seguem para a bridge como antes e a
+reflexão segue `nil`, agora nomeada no caminho do Jet. Conformidade
+verde neste computador nas duas cópias, e a alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue fora.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 289 avisos em cada. O plug-in da
+cópia `metal-wip` tem 1.036.624 bytes e SHA-256
+`45d8a7fdfbaf1505a9e3f354f2b99886ef4236e6ffdfa71d509132344c716e20`; o
+da cópia `core`, só compilada, tem 1.032.496 bytes e SHA-256
+`cece6eb1b4dc074bda551b6f80917ae686e318789e4cf89f1b25e91f99207f19`. O
+ramdisk `glmetal-root29.apfs` tem 24.207.360 bytes e SHA-256
+`f5d6e3c4edb3364c1d89c395392d2f8fa4b6243c3f99204bf4024fc4e6ea2b8e`,
+diferindo da árvore da `glmetal28` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal29.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada16-20270101/`,
+arquivo novo, 53.176.320 bytes, SHA-256
+`48a5097070fb30c377ae1ab7cc648e1994099264d7384ba61be2433463d7a92a`, com
+`restart_to=fastboot` confirmado dentro dela. Fila curta igual à da
+`glmetal28`: trava, pré-voo com hash dos dois lados e limpeza só de
+imagem própria superada, aba GPU inteira primeiro com o censo
+`jet probe` capturado na janela do SpriteKit, aba Metal com o
+`metal.mem.room` por último em abertura fresca, retorno ao fastboot
+slot `b` e liberação imediata. Não sabido até a sessão: se o buffer de
+120 bytes é o de índices, o que ele contém, e quais argumentos o
+módulo do `FastSingle` declara. Critério pré-Gate 4 aberto e Gate 4
+fechado.
