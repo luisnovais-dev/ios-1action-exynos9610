@@ -4415,3 +4415,88 @@ uso 5, sem depth, leitura imediata), comparando o que o passe que desenha
 na aba GPU tem de sincronização e layout que o fresco não tem. Critério
 pré-Gate 4 segue aberto pelo SpriteKit estável e, nesta sessão, também
 pelo panic novo no `metal.mem.room`; Gate 4 fechado.
+
+### Sessão glmetal42 (2027-01-01): frontend novo sobre bridge antiga, `mem.room` passa e aba fecha `done`
+
+Imagem `xnu-troika-glmetal42.img`, 53.010.432 bytes, SHA-256
+`97013109724c73b04af890178f1c16e1671ee6f08d2021c74379d2f5ebabe0df`,
+`restart_to=fastboot` confirmado dentro da imagem. Isolamento da regressão
+da `glmetal41`: só o frontend novo do commit `c86da96` (plug-in
+`metal-wip` de 1.205.904 bytes, SHA-256
+`9bf5d1454ec9eb6e19f0b86cddd6cac104878b67c599f50d1af3093424b93d6a`, o
+mesmo binário da `glmetal41`) sobre a bridge antiga da `glmetal40`
+(`libmetal2vulkan.dylib` de 22.917.280 bytes, SHA-256
+`4fe143db8b277e6b846cea4b5612db61d3a5b9a1ea62dd3368a88ca6aac42140`),
+sem recompilar a bridge. Ramdisk `glmetal-root42.apfs` de 25.055.232
+bytes, SHA-256
+`7ace567f399354a63e496e6049f35540be93be420c7f65b17fe2a7e64e6a94f2`,
+montado da árvore da `glmetal40` com diferença de exatamente um arquivo
+em 507, o plug-in; contra a árvore da `glmetal41` a diferença é também
+exatamente um arquivo, a bridge. Reextração do ramdisk idêntica, kernel e
+loader os mesmos da `glmetal41` (kernel SHA-256
+`990dd7c293bc88f6fb37b80fc435e79ec7c6dece2a7da0d83337187d6c55578b`,
+loader SHA-256
+`12b4b00bc656497252b8e6f3cbe94548e3abc17407d99410b96eef8c6b7e3af3`),
+`mkimage.sh` com `-s 1800`, 8 núcleos e teto 2314/1950. Imagem copiada
+para o Mac como arquivo novo, com o mesmo SHA-256 dos dois lados;
+removida só a `glmetal40` superada, mantidas a `glmetal41` e a
+`glmetal42`. Trava atômica às 08:53:41 -03 gravando frente, hora e
+imagem, só `fastboot boot` pela RAM, slot `b` conferido antes e depois,
+nenhuma partição escrita e nenhum Android iniciado; sessão automática
+adaptada da `glmetal41` com aba Metal primeiro e depois a GPU, sem
+depender do mantenedor, e com vigia de fastboot nas esperas para não
+segurar o aparelho em timeout se ele já tiver voltado ao fastboot.
+Retorno ao fastboot, slot `b` reconfirmado, trava liberada e conferida
+ausente. Log filtrado `logs/2027-01-01-pregate4-glmetal42-usb.log`, sem
+serial, UUID nem endereço.
+
+Visto: nas duas aberturas frescas o censo do passe do SpriteKit saiu
+`rt=0x0->64x64` (derivação no frontend enviada ao runtime) e mesmo assim
+o `metal.spritekit` seguiu FAIL preto nas duas, com o `metal.scenekit`
+PASS magenta nas duas e o `mps.scale` caindo com o SIGABRT nomeado na
+primeira abertura, marcado e pulado na segunda. Na segunda abertura o
+`metal.mem.room` passou, sem panic e sem respring: footprint de 395 MB
+para 1.937 MB com os 32 buffers de 48 MB e a textura de profundidade 4x
+segurados, 2,18 s no total e buffer mais lento de 105 ms. A aba Metal
+fechou `done` 106/22/1/8 em 137 testes (72,4 s); a diferença para os
+107/21/1/8 das `glmetal39`/`glmetal40` é um único teste,
+`metal.perf.control` FAIL com 3,14 ms contra o gate de 3 ms, que também
+falhou na `glmetal41` com 3,13 ms e passou na `glmetal40` com 2,29 ms,
+variação de clock/temperatura não isolada nesta sessão e sem relação
+nomeada com o panic. Depois, a aba GPU fechou `done` 70/4/0/0/10 em 84
+testes (40,4 s), com `spritekit.texture` PASS magenta e CoreImage
+desenhando, os mesmos números das `glmetal39`/`glmetal40`.
+
+Interpretação do isolamento: com o frontend novo e a bridge antiga o
+`mem.room` passa e as duas abas fecham `done`, então a suspeita do panic
+`ram_banks: unmanaged physical address 0x0` da `glmetal41` passa a ser a
+bridge recompilada daquela imagem, a derivação do `rt` nela ou outra
+diferença da recompilação; a derivação no frontend, sozinha, não
+reproduziu o panic nesta sessão. É suspeita, não prova: foi uma sessão,
+e instabilidade de memória que só aparece de vez em quando não fica
+excluída por ela. O critério pré-Gate 4 não fecha: o SpriteKit fresco
+segue preto nas duas aberturas, então falta o SpriteKit desenhando de
+forma estável, e o `metal.perf.control` acima do gate fica registrado
+como falha a classificar se repetir com clock e temperatura nomeados.
+
+Só compila nesta rodada: nada novo foi compilado para a `glmetal42`; o
+frontend é o binário já compilado da `glmetal41` e a bridge é o binário
+antigo da `glmetal40`, e a conformidade estática da rodada anterior segue
+sendo a prova fora do aparelho. Não sabido: qual mudança dentro da
+bridge recompilada da `glmetal41` disparou o panic, se a derivação do
+`rt` na bridge é necessária para algum chamador (o frontend já deriva
+antes de chamar), e por que o fresco segue preto com `rt` derivado,
+triple raster default omitido, viewport default refutado e espera de
+attachment no lugar.
+
+Próximo passo nomeado, em duas frentes separadas. Primeiro, a derivação
+do `rt` na bridge sai ou é corrigida e provada fora do aparelho antes de
+qualquer imagem nova com bridge recompilada, porque a `glmetal42` prova
+que frontend novo sobre bridge antiga fecha as abas sem panic. Depois, a
+hipótese seguinte para o fresco preto é coerência/layout do alvo e da
+textura do passe fresco (formato 80 64x64 uso 5, sem depth, leitura
+imediata), comparando o que o passe que desenha na aba GPU tem de
+sincronização e layout que o fresco não tem. Critério pré-Gate 4 segue
+aberto pelo SpriteKit estável; o panic novo da `glmetal41` fica isolado
+na bridge recompilada e não bloqueia mais por si nesta configuração;
+Gate 4 fechado.
