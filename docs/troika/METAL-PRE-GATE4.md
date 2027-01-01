@@ -3502,3 +3502,62 @@ bindings ligados e desenho do SpriteKit, aba Metal com o
 slot `b` e liberação imediata. Não sabido até a sessão: o que o Jet
 confere entre a reflexão entregue e a decisão de ligar. Critério
 pré-Gate 4 aberto e Gate 4 fechado.
+
+## Sessão `glmetal31` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida às 02:55:20 -03 gravando frente, hora e imagem,
+e liberada ao fim após retorno ao fastboot com slot `b` conferido e
+ausência da trava conferida. Só `fastboot boot` pela RAM, nenhuma
+partição escrita e nunca Android. A imagem foi copiada ao MacBook com
+53.217.280 bytes e SHA-256
+`a0855e1db9870a3a71a4cce8c73e929216b3de82a82cfa46ae49d2be66dfa151`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,8 GiB livres depois da cópia; removida só a imagem
+própria superada `glmetal29`, com hash conferido antes, mantidas
+`glmetal30` e `glmetal31`, disco com 2,1 GiB livres depois da remoção.
+Log filtrado em `logs/2027-01-01-pregate4-glmetal31-usb.log`, SHA-256
+`124f6e81aca751acd97f366b7d42a84dba2cdad8c575b1ea4304604636dbd710`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`. A sonda nomeou o que o Jet confere entre a
+reflexão e ligar: ele lê `vertexArguments` e `fragmentArguments` e,
+de cada argumento, só `index` e `name`, nas duas aberturas, sem ler
+tipo, acesso, tamanho, alinhamento nem `bufferStructType`. Nenhuma
+query de capacidade com chamador Jet ou SpriteKit apareceu na janela,
+nenhum seletor faltante foi perguntado pelo Jet, nenhum seletor
+respondido só pela classe base foi nomeado e nenhuma pergunta por
+argument encoder ou indirect veio dele; os 115 seletores faltantes do
+log são todos sondagem de capacidade do próprio SystemCheck. A recusa
+de reflexão do `commonprofile` passou a ser nomeada: função
+estrangeira de classe `_MTLFunctionInternal`, sem módulo carregado
+lido neste frontend, chamador SceneKit, nos dois estágios.
+
+Nesta sessão o Jet ligou os bindings nos draws `FastSingle`: buffers
+de 160, 640 e 320 bytes nos índices 0, 1 e 2, textura e sampler no
+fragmento, e `spritekit.texture` passou com magenta desenhado, pela
+primeira vez nesta frente. A sonda não muda nenhuma resposta, então a
+causa da mudança não está provada; o atraso de log da sonda pode ter
+mudado o timing, e isso fica como hipótese a separar, não como
+correção declarada. `spritekit.view` seguiu falhando por fluidez, com
+9 updates em 1,0 s, e `metal.spritekit` em abertura fresca seguiu
+preto mesmo com bindings ligados no draw, então SpriteKit desenhando
+ainda não está fechado em todas as cenas.
+
+A aba GPU fechou `done` em 71 PASS, 3 FAIL, 0 CRASHED, 0 HUNG e
+10 SKIP em 84 testes em 38,8 s, com `coreimage.software` e
+`coreimage.default` PASS, `spritekit.texture` PASS e as falhas
+`es1.fbo.d24s8`, `spritekit.view` e `scenekit.default`, esta com
+27 updates em 1,0 s. A aba Metal não fechou `done` nesta sessão:
+distintos 102 PASS, 22 FAIL, 1 CRASHED e 4 SKIP em 129 testes, com
+`metal.mps` passando, `mps.scale` no SIGABRT conhecido,
+`metal.scenekit` branco, `metal.spritekit` preto,
+`metal.perf.control` com 2,30 ms e o `metal.mem.room` derrubando a
+abertura antes do `done`, com retorno ao fastboot antes da reabertura
+do roteiro. Critério pré-Gate 4 segue não fechado, porque houve
+SIGABRT do `mps.scale` e queda no `metal.mem.room`, o SceneKit segue
+branco e o SpriteKit ainda falha em cena fresca e em fluidez; Gate 4
+continua fechado. Próxima iteração off-line: separar se o desenho do
+SpriteKit depende do timing da sonda, removendo o log de leitura sem
+mudar respostas, e nomear por que a cena fresca segue preta com
+bindings ligados.
