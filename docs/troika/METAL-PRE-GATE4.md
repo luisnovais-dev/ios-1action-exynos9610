@@ -3601,3 +3601,46 @@ do watchdog, a biblioteca com o patch do pool e os argumentos
 com `restart_to=fastboot`, sem `troika_cpu_sleep`. Não sabido até rodar:
 footprint por buffer com o pool novo, se o `metal.mem.room` fecha sem
 respring, e os números das abas com 8 núcleos e teto de 2314 MHz.
+
+### Sessão glmetal32 (2027-01-01): pool corrigido, sem respring, aba Metal fecha
+
+Imagem `xnu-troika-glmetal32.img`, 52.998.144 bytes, SHA-256
+`0e464dc9bae01b07250edbdbeb32385f8ca67a4452d951d40dabe5faf6d01cf0`,
+`restart_to=fastboot` confirmado, kernel e loader compilados da branch
+integrada, ramdisk com `wdttick` e `com.hakios.wdt`, biblioteca com o patch
+do pool (bloco de 16 MiB, alocação exata acima de 4 MiB). Boot-args com
+`wdt=progress60 cpus=8 bootcpu=0 troika_cpu_big=2314 troika_cpu_lit=1950
+troika_cpu=4 tmu_stop=85`, sem 2600. Cópia ao MacBook com tamanho e hash
+idênticos; removida só a `glmetal30` superada (hash conferido), mantidas
+`glmetal31` e `glmetal32`; disco de 1,2 para 1,3 GiB livres. Trava
+adquirida às 03:35:20 -03, só `fastboot boot` pela RAM, slot `b` conferido
+antes e depois, nenhuma partição escrita, trava liberada e ausência
+conferida. Log filtrado
+`logs/2027-01-01-pregate4-glmetal32-usb.log`, SHA-256
+`d876f1f193d3d95b26fe8049db8e0d32f0b899117ce69836ced05b754a73ec63`.
+
+Visto no aparelho: os 8 núcleos subiram, o watchdog por progresso alimentou
+o cluster 0 e o governador anunciou teto de 2314/1950 MHz descendo a partir
+de 75 °C. A aba GPU fechou `done` com 70 pass, 4 fail, 0 crashed, 0 hung e
+10 skipped em 84 testes (38,3 s): CoreImage desenhando nos dois contextos,
+`spritekit.texture` de volta a FAIL com textura transparente e
+`spritekit.view` com 5 updates em 1,2 s, o que reforça a hipótese de timing
+da sonda para o desenho da glmetal31, ainda sem causa provada; SceneKit com
+28 updates. A aba Metal fechou `done` com 106 pass, 22 fail, 1 crashed e
+8 skipped em 137 testes (79,8 s), o único crashed sendo o SIGABRT nomeado
+do `mps.scale` (Lanczos), não bloqueante até o Gate 5 pelo gate aprovado.
+O `metal.mem.room` passou com footprint de 1.943 MB contra 2.572 MB antes,
+sem respring e sem onda de jetsam: a correção do pool eliminou o excesso de
+cerca de 512 MB, e o footprint por buffer de 48 MB ficou em cerca de
+48,4 MB. O `metal.perf.control` mediu GPU de 2,81 ms por quadro com
+temperatura registrada nos brackets, base com 8 núcleos e teto de
+2314 MHz; `metal.perf.arrays` seguiu com NaN e `metal.perf.toon` acima do
+limite do K40. O SceneKit seguiu branco na aba Metal.
+
+Contra o gate aprovado: nenhum crash que não dependa do nativo, cumprido,
+só o Lanczos nomeado; respring, nenhum; CoreImage mantido desenhando,
+cumprido; SpriteKit e SceneKit desenhando, aberto, é o bloqueio restante do
+pré-Gate 4; falhas restantes classificadas, incluindo sRGB/MSAA, cumprido
+pela classificação vigente; base medida com 8 núcleos e 2314 MHz, cumprido
+nesta sessão. O pré-Gate 4 segue aberto só por SpriteKit e SceneKit
+desenhando; o Gate 4 segue fechado até isso fechar.
