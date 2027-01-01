@@ -1730,6 +1730,25 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   sobram a hipótese 3 e o isolamento de SIM. Visto no aparelho nesta rodada: nada. Só compila: a
   variante e o kernel. Não sabido: se o conteúdo da operadora muda o registro, o formato e a resposta
   dos pedidos RFS, `SimState` e `NsStartupFullService`. Portão da fase 1 segue aberto.
+- **Sessao modem81-82 (2026-12-31, noite):** fila com `troika_modem_sdm=2 troika_modem_dbt=0`,
+  imagens de 28.098.560 bytes com `restart_to=fastboot` conferido dentro e hash igual nos dois
+  lados antes de cada boot, trava por boot e retorno ao fastboot no slot `b` conferido. `modem81`
+  (ordem 0, `uicc=0`, `troika_modem_vivoapn=1`, imagem `3a215b03...`): assinatura causa 0,
+  `appState` 5 para 1, attach `zap.vivo.com.br` IPV4V6 PAP causa 0 com marcador
+  `vivoapn-attach-apn`, acampou CS 3, PS 0, RAT 3 na Claro 72405 a -87 dBm sem registrar, igual a
+  linha de base. `modem82` (o mesmo com `uicc=1`, imagem `709854c3...`): assinatura causa 0,
+  `appState` 5 mantido, attach causa 0, CS 0, PS 0, RAT 0 sem acampar, igual ao ACTIVATE conhecido.
+  Nos dois, os mesmos tres pedidos RFS no canal `0x29` sem resposta e com a mesma forma de corpo
+  (36 bytes com 17 imprimiveis em sequencia, 12 sem imprimiveis, 24 com 2 imprimiveis); DBT em
+  buffer com 335 e 333 quadros capturados e descartes contados, sem inundar a serial;
+  `NsStartupFullService` segue nao lido sem a imagem MAIN do CP. O `modem83` (perfil mais
+  variante, `uicc=0`, imagem `9debdd07...` montada e conferida) **nao bootou**: a copia ao MacBook
+  travou e o MacBook ficou inalcancavel pelo Tailscale a partir do desktop, com a trava da frente
+  ainda presente nele e sem retorno conferido depois disso; o aparelho estava em fastboot no slot
+  `b` antes da copia e nenhum boot do `modem83` foi enviado. Conteudo do attach com a variante
+  nos dois bytes nao mudou o sintoma; falta o `modem83` para fechar a fila, e sobram a hipotese 3
+  e o isolamento de SIM. Logs sanitizados `2026-12-31-modem81vivoapnu0-console.log` e
+  `2026-12-31-modem82vivoapnu1-console.log`. Portao da fase 1 segue aberto, sem CS/PS registrados.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
