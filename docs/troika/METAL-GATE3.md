@@ -299,6 +299,27 @@ teste por vez, parando na primeira falha de cada frente.
    repo, trazendo do qkuz só o que a leitura arquivo a arquivo justificar, com aviso MIT
    preservado. Autoriza comparar os dois frontends na fatia 2 e registrar a diferença.
 
+## Decisões validadas pelo mantenedor (2027-01-01)
+
+Em 2027-01-01 às 02:23 -03 o mantenedor validou as cinco decisões
+acima, com dois ajustes sobre a recomendação:
+
+1. Encaixe B: concordou. Bridge nova atrás da ABI `nmb_*`, frontend
+   `NB*` mantido.
+2. `backboardd` fora do Metal por enquanto: concordou, anotado como
+   follow-up para depois do caminho nativo provado nos aplicativos.
+3. Caminho com tradução substituído completamente: sem manter o
+   fallback metal2vulkan/PanVk selecionável na mesma imagem. Diverge da
+   recomendação de manter até o Gate 5 fechar; a comparação entre
+   backends, se necessária, é entre imagens, não por seleção dentro da
+   mesma.
+4. Bytes e grafo antes do stitcher: combinado, como recomendado.
+5. Frontend AIR do repo como base: combinado, como recomendado.
+
+A validação não abre o Gate 4 sozinha: ele segue fechado até o
+critério pré-Gate 4 fechar no aparelho, documentado e commitado, como
+registrado em `METAL-PRE-GATE4.md`.
+
 ## Provado, claim de referência e não sabido
 
 - **Provado no aparelho:** a base dos Gates 1 e 2 acima, o OpenGL ES pelo Panfrost Gallium

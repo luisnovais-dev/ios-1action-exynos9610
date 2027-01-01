@@ -34,6 +34,7 @@
 #include "bridge/NativeMetalObjects.h"   // Scion: tools/metal/bridge/ (the build gives -I tools/metal)
 #include "bridge/NBStitchGraph.h"   // the stitching decision, shared by both copies and host-tested
 #include "bridge/NBMetallibFunction.h"   // where a function module sits in its carried bytes, shared and host-tested
+#include "bridge/NBAirReflection.h"   // reflection from the function's own AIR metadata, shared and host-tested
 #include "NativeBridgeMetalFrontend.h"
 
 extern "C" void sys_dcache_flush(void *start, size_t length);
@@ -1139,6 +1140,229 @@ static void **nbLibraryDataVtable() {
  return slots;
 }
 
+// Reflection from the function's own AIR metadata (bridge/NBAirReflection.h,
+// host-tested): glmetal29 showed Jet allocating and filling FastSingle's
+// buffers, asking for pipeline reflection with options=3 and for the
+// function's attributes/constants, getting nil/empty, and drawing with no
+// bindings. The answers below are read from the module the function already
+// carries -- argument indices are Metal's [[buffer(n)]] slots from
+// air.location_index, never invented -- and a module that does not parse is
+// refused by name in the census, with the empty answer kept. The objects
+// handed back are dynamic subclasses of Metal's own reflection classes
+// (MTLArgument, MTLVertexAttribute, MTLAttribute, MTLFunctionConstant,
+// MTLRenderPipelineReflection, MTLComputePipelineReflection) with this
+// file's getters copied on, values in an associated dictionary, so a
+// caller checking isKindOfClass: or conformsToProtocol: sees the real
+// class. Struct/pointer sub-objects (bufferStructType, bufferPointerType)
+// are not derived yet and answer nil, named in the census line when a
+// struct buffer is among the arguments.
+@interface NBReflectionHolder : NSObject {
+ @public
+ nb_reflection::FunctionReflection reflection;
+ BOOL tried;
+}
+@end
+@implementation NBReflectionHolder
+@end
+static const nb_reflection::FunctionReflection *nbFunctionReflection(NBFunction *function) {
+ static const char key=0;
+ NBReflectionHolder *holder=objc_getAssociatedObject(function,&key);
+ if(holder && holder->tried)return holder->reflection.ok?&holder->reflection:nullptr;
+ if(!holder){holder=[NBReflectionHolder new];objc_setAssociatedObject(function,&key,holder,OBJC_ASSOCIATION_RETAIN_NONATOMIC);}
+ holder->tried=YES;
+ NSUInteger offset=0,length=0;
+ const uint8_t *bytes=(const uint8_t *)function.libraryDataBytes.bytes;
+ NSUInteger moduleLength=function.libraryDataBytes.length;
+ if([function nb_moduleOffset:&offset length:&length] && length && offset+length<=moduleLength) {
+  bytes+=offset;moduleLength=length;
+ } else if([function.libraryDataKind isEqualToString:@"metallib"]) {
+  holder->reflection.ok=false;holder->reflection.error="no module slice in the carried metallib";
+  if(nbCensusOnce([NSString stringWithFormat:@"reflection refused %@ slice",function.name?:@"?"]))
+   nbCensusLog([NSString stringWithFormat:@"native-metal: reflection refused: %@ carries a metallib with no module slice for it caller %@",
+       function.name?:@"?",nbFirstForeignCaller()]);
+  return nullptr;
+ }
+ NSString *inside=function.libraryDataFunctionName.length?function.libraryDataFunctionName:function.name;
+ holder->reflection=nb_reflection::extract(bytes,moduleLength,inside.UTF8String?:"");
+ if(!holder->reflection.ok) {
+  if(nbCensusOnce([NSString stringWithFormat:@"reflection refused %@ %@",function.name?:@"?",[NSString stringWithUTF8String:holder->reflection.error.c_str()]]))
+   nbCensusLog([NSString stringWithFormat:@"native-metal: reflection refused: %@ module %lu bytes: %s caller %@",
+       function.name?:@"?",(unsigned long)moduleLength,holder->reflection.error.c_str(),nbFirstForeignCaller()]);
+  return nullptr;
+ }
+ if(nbCensusOnce([NSString stringWithFormat:@"reflection answered %@ %lu",function.name?:@"?",(unsigned long)moduleLength])) {
+  NSMutableString *args=[NSMutableString string];
+  for(const auto &a:holder->reflection.arguments) {
+   const char *kind=a.kind==0?"buffer":a.kind==1?"threadgroup":a.kind==2?"texture":"sampler";
+   [args appendFormat:@" %s%u:%s:%s%s",kind,a.index,a.name.c_str(),a.typeName.c_str(),a.active?"":"(unused)"];
+   if(a.kind==0 && a.bufferDataType==1)[args appendString:@"(structType-nil)"];
+  }
+  NSMutableString *attrs=[NSMutableString string];
+  for(const auto &at:holder->reflection.stageInputAttributes)
+   [attrs appendFormat:@" %u:%s:%s%s",at.index,at.name.c_str(),at.typeName.c_str(),at.active?"":"(unused)"];
+  NSMutableString *notes=[NSMutableString string];
+  for(const auto &note:holder->reflection.notes)[notes appendFormat:@" [%s]",note.c_str()];
+  nbCensusLog([NSString stringWithFormat:@"native-metal: reflection answered: %@ %s module %lu bytes arguments%lu[%@] attributes%lu[%@] constants%lu%@ caller %@",
+      function.name?:@"?",holder->reflection.stage.c_str(),(unsigned long)moduleLength,
+      (unsigned long)holder->reflection.arguments.size(),args,
+      (unsigned long)holder->reflection.stageInputAttributes.size(),attrs,
+      (unsigned long)holder->reflection.constants.size(),notes,nbFirstForeignCaller()]);
+ }
+ return &holder->reflection;
+}
+static id nbReflectionValue(id object,NSString *key) {
+ static const char valuesKey=0;
+ NSDictionary *values=objc_getAssociatedObject(object,&valuesKey);
+ return values[key];
+}
+static NSString *nbReflectionString(id object,NSString *key) {
+ id value=nbReflectionValue(object,key);return [value isKindOfClass:[NSString class]]?value:@"";
+}
+static NSUInteger nbReflectionUnsigned(id object,NSString *key) {
+ id value=nbReflectionValue(object,key);return [value respondsToSelector:@selector(unsignedIntegerValue)]?[value unsignedIntegerValue]:0;
+}
+static BOOL nbReflectionBool(id object,NSString *key) {
+ id value=nbReflectionValue(object,key);return [value respondsToSelector:@selector(boolValue)]?[value boolValue]:NO;
+}
+@interface NBArgumentMethods : NSObject @end
+@implementation NBArgumentMethods
+- (NSString *)name {return nbReflectionString(self,@"name");}
+- (MTLArgumentType)type {return (MTLArgumentType)nbReflectionUnsigned(self,@"type");}
+- (MTLArgumentAccess)access {return (MTLArgumentAccess)nbReflectionUnsigned(self,@"access");}
+- (NSUInteger)index {return nbReflectionUnsigned(self,@"index");}
+- (BOOL)isActive {return nbReflectionBool(self,@"active");}
+- (BOOL)isUsed {return nbReflectionBool(self,@"active");}
+- (BOOL)isArgument {return YES;}
+- (NSUInteger)bufferAlignment {return nbReflectionUnsigned(self,@"bufferAlignment");}
+- (NSUInteger)bufferDataSize {return nbReflectionUnsigned(self,@"bufferDataSize");}
+- (MTLDataType)bufferDataType {return (MTLDataType)nbReflectionUnsigned(self,@"bufferDataType");}
+- (MTLStructType *)bufferStructType {return nil;}
+- (MTLPointerType *)bufferPointerType {return nil;}
+- (NSUInteger)threadgroupMemoryAlignment {return nbReflectionUnsigned(self,@"bufferAlignment");}
+- (NSUInteger)threadgroupMemoryDataSize {return nbReflectionUnsigned(self,@"bufferDataSize");}
+- (MTLTextureType)textureType {return (MTLTextureType)nbReflectionUnsigned(self,@"textureType");}
+- (MTLDataType)textureDataType {return (MTLDataType)nbReflectionUnsigned(self,@"textureDataType");}
+- (BOOL)isDepthTexture {return nbReflectionBool(self,@"depthTexture");}
+- (BOOL)depthTexture {return nbReflectionBool(self,@"depthTexture");}
+- (NSUInteger)arrayLength {return nbReflectionUnsigned(self,@"arrayLength");}
+@end
+@interface NBAttributeMethods : NSObject @end
+@implementation NBAttributeMethods
+- (NSString *)name {return nbReflectionString(self,@"name");}
+- (NSUInteger)attributeIndex {return nbReflectionUnsigned(self,@"index");}
+- (MTLDataType)attributeType {return (MTLDataType)nbReflectionUnsigned(self,@"dataType");}
+- (BOOL)isActive {return nbReflectionBool(self,@"active");}
+- (BOOL)isPatchData {return NO;}
+- (BOOL)isPatchControlPointData {return NO;}
+@end
+@interface NBFunctionConstantMethods : NSObject @end
+@implementation NBFunctionConstantMethods
+- (NSString *)name {return nbReflectionString(self,@"name");}
+- (MTLDataType)type {return (MTLDataType)nbReflectionUnsigned(self,@"dataType");}
+- (NSUInteger)index {return nbReflectionUnsigned(self,@"index");}
+- (BOOL)required {return nbReflectionBool(self,@"required");}
+@end
+@interface NBRenderPipelineReflectionMethods : NSObject @end
+@implementation NBRenderPipelineReflectionMethods
+- (NSArray *)vertexBindings {return nbReflectionValue(self,@"vertexArguments")?:@[];}
+- (NSArray *)fragmentBindings {return nbReflectionValue(self,@"fragmentArguments")?:@[];}
+- (NSArray *)tileBindings {return @[];}
+- (NSArray *)objectBindings {return @[];}
+- (NSArray *)meshBindings {return @[];}
+- (NSArray *)vertexArguments {return nbReflectionValue(self,@"vertexArguments")?:@[];}
+- (NSArray *)fragmentArguments {return nbReflectionValue(self,@"fragmentArguments")?:@[];}
+- (NSArray *)tileArguments {return @[];}
+@end
+@interface NBComputePipelineReflectionMethods : NSObject @end
+@implementation NBComputePipelineReflectionMethods
+- (NSArray *)bindings {return nbReflectionValue(self,@"arguments")?:@[];}
+- (NSArray *)arguments {return nbReflectionValue(self,@"arguments")?:@[];}
+@end
+static id nbReflectionObject(const char *baseName,const char *subclassName,Class methodsClass,NSDictionary *values) {
+ static NSMutableDictionary<NSString *,NSValue *> *classes;
+ static dispatch_once_t once;
+ dispatch_once(&once,^{classes=[NSMutableDictionary dictionary];});
+ Class cls=nil;
+ @synchronized(classes) {
+  NSValue *held=classes[@(subclassName)];
+  if(held)cls=(Class)held.pointerValue;
+  else {
+   Class base=objc_getClass(baseName)?:[NSObject class];
+   cls=objc_allocateClassPair(base,subclassName,0);
+   if(cls) {
+    unsigned count=0;Method *methods=class_copyMethodList(methodsClass,&count);
+    for(unsigned i=0;i<count;i++)class_addMethod(cls,method_getName(methods[i]),method_getImplementation(methods[i]),method_getTypeEncoding(methods[i]));
+    free(methods);
+    for(const char *protocolName:{"MTLBinding","MTLBufferBinding","MTLTextureBinding","MTLThreadgroupBinding"})
+     if(Protocol *protocol=objc_getProtocol(protocolName))class_addProtocol(cls,protocol);
+    objc_registerClassPair(cls);
+   }
+   classes[@(subclassName)]=[NSValue valueWithPointer:(void *)cls];
+  }
+ }
+ if(!cls)return nil;
+ id object=[cls new];
+ static const char valuesKey=0;
+ objc_setAssociatedObject(object,&valuesKey,values,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ return object;
+}
+static NSArray *nbArgumentObjects(const nb_reflection::FunctionReflection *reflection) {
+ if(!reflection)return @[];
+ NSMutableArray *objects=[NSMutableArray array];
+ for(const auto &a:reflection->arguments) {
+  id object=nbReflectionObject("MTLArgument","NativeBridgeMetalArgument",[NBArgumentMethods class],@{
+   @"name":[NSString stringWithUTF8String:a.name.c_str()],
+   @"type":@(a.kind),@"access":@(a.access),@"index":@(a.index),@"active":@(a.active),
+   @"bufferAlignment":@((NSUInteger)a.bufferAlignment),@"bufferDataSize":@((NSUInteger)a.bufferDataSize),
+   @"bufferDataType":@(a.bufferDataType),@"textureType":@(a.textureType),
+   @"textureDataType":@(a.textureDataType),@"depthTexture":@(a.depthTexture),
+   @"arrayLength":@(a.arrayLength)});
+  if(object)[objects addObject:object];
+ }
+ return objects;
+}
+static NSArray *nbAttributeObjects(const std::vector<nb_reflection::Attribute> &attributes,bool vertex) {
+ NSMutableArray *objects=[NSMutableArray array];
+ for(const auto &at:attributes) {
+  id object=nbReflectionObject(vertex?"MTLVertexAttribute":"MTLAttribute",
+      vertex?"NativeBridgeMetalVertexAttribute":"NativeBridgeMetalAttribute",
+      [NBAttributeMethods class],@{
+   @"name":[NSString stringWithUTF8String:at.name.c_str()],
+   @"index":@(at.index),@"dataType":@(at.dataType),@"active":@(at.active)});
+  if(object)[objects addObject:object];
+ }
+ return objects;
+}
+static NSDictionary *nbConstantObjects(const nb_reflection::FunctionReflection *reflection) {
+ if(!reflection)return @{};
+ NSMutableDictionary *objects=[NSMutableDictionary dictionary];
+ for(const auto &c:reflection->constants) {
+  id object=nbReflectionObject("MTLFunctionConstant","NativeBridgeMetalFunctionConstant",
+      [NBFunctionConstantMethods class],@{
+   @"name":[NSString stringWithUTF8String:c.name.c_str()],
+   @"dataType":@(c.dataType),@"index":@(c.index),@"required":@(c.required)});
+  if(object)objects[[NSString stringWithUTF8String:c.name.c_str()]]=object;
+ }
+ return objects;
+}
+static MTLRenderPipelineReflection *nbRenderReflection(id vertexFunction,id fragmentFunction) {
+ const nb_reflection::FunctionReflection *vertex=
+     [vertexFunction isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)vertexFunction):nullptr;
+ const nb_reflection::FunctionReflection *fragment=
+     [fragmentFunction isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)fragmentFunction):nullptr;
+ if(vertexFunction && !vertex && fragmentFunction && !fragment)return nil;
+ return nbReflectionObject("MTLRenderPipelineReflection","NativeBridgeMetalRenderPipelineReflection",
+     [NBRenderPipelineReflectionMethods class],@{
+  @"vertexArguments":nbArgumentObjects(vertex),
+  @"fragmentArguments":nbArgumentObjects(fragment)});
+}
+static MTLComputePipelineReflection *nbComputeReflection(id function) {
+ const nb_reflection::FunctionReflection *reflection=
+     [function isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)function):nullptr;
+ if(!reflection)return nil;
+ return nbReflectionObject("MTLComputePipelineReflection","NativeBridgeMetalComputePipelineReflection",
+     [NBComputePipelineReflectionMethods class],@{@"arguments":nbArgumentObjects(reflection)});
+}
 @implementation NBFunction
 - (void)dealloc {if(_handle)nmb_function_release(_handle);if(_ownedLibrary)nmb_library_release(_ownedLibrary);}
 // The SPI selector Core Image and SpriteKit send before mounting a stitched descriptor (glmetal9:
@@ -1320,26 +1544,33 @@ static void **nbLibraryDataVtable() {
  return [self newArgumentEncoderWithBufferIndex:index];
 }
 - (MTLFunctionOptions)options {return MTLFunctionOptionNone;}
-// Reflection the bridge does not expose yet. Empty, not absent: a framework that reads these on a
-// conforming MTLFunction (Core Image, SceneKit, MPS) must not die on an unrecognised selector, and an
-// empty answer is the honest one until the runtime reports attributes/constants through the bridge.
+// Reflection read from the function's own AIR metadata
+// (bridge/NBAirReflection.h): attributes and constants exactly as the
+// module declares them, empty only when the module does not parse or
+// declares none, with the refusal named in the census either way.
 - (NSArray<MTLVertexAttribute *> *)vertexAttributes {
+ const nb_reflection::FunctionReflection *reflection=nbFunctionReflection(self);
+ NSArray *answer=reflection?nbAttributeObjects(reflection->vertexAttributes,true):@[];
  if([_name containsString:@"FastSingle"] && nbCensusOnce([NSString stringWithFormat:@"FastSingle vertexAttributes %@",nbFirstForeignCaller()]))
-  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ vertexAttributes asked, answering empty caller %@",
-      _name,nbFirstForeignCaller()]);
- return @[];
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ vertexAttributes asked, answering %lu caller %@",
+      _name,(unsigned long)answer.count,nbFirstForeignCaller()]);
+ return answer;
 }
 - (NSArray<MTLAttribute *> *)stageInputAttributes {
+ const nb_reflection::FunctionReflection *reflection=nbFunctionReflection(self);
+ NSArray *answer=reflection?nbAttributeObjects(reflection->stageInputAttributes,false):@[];
  if([_name containsString:@"FastSingle"] && nbCensusOnce([NSString stringWithFormat:@"FastSingle stageInput %@",nbFirstForeignCaller()]))
-  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ stageInputAttributes asked, answering empty caller %@",
-      _name,nbFirstForeignCaller()]);
- return @[];
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ stageInputAttributes asked, answering %lu caller %@",
+      _name,(unsigned long)answer.count,nbFirstForeignCaller()]);
+ return answer;
 }
 - (NSDictionary<NSString *,MTLFunctionConstant *> *)functionConstantsDictionary {
+ const nb_reflection::FunctionReflection *reflection=nbFunctionReflection(self);
+ NSDictionary *answer=nbConstantObjects(reflection);
  if([_name containsString:@"FastSingle"] && nbCensusOnce([NSString stringWithFormat:@"FastSingle constants %@",nbFirstForeignCaller()]))
-  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ functionConstantsDictionary asked, answering empty caller %@",
-      _name,nbFirstForeignCaller()]);
- return @{};
+  nbCensusLog([NSString stringWithFormat:@"native-metal: jet probe function %@ functionConstantsDictionary asked, answering %lu caller %@",
+      _name,(unsigned long)answer.count,nbFirstForeignCaller()]);
+ return answer;
 }
 @end
 // A function that came from Apple's compiler (newLibraryWithSource: or a library Metal made
@@ -2890,7 +3121,7 @@ static void nbProbeFastSingleFunction(id function,const char *stage,uint64_t opt
  }
  nbCensusLog([NSString stringWithFormat:
      @"native-metal: jet probe pipeline %s %@ options%llu reflection%@ module %lu of %@ %lu bytes vertexAttributes%lu stageInput%lu constants%lu caller %@",
-     stage,f.name,(unsigned long long)options,reflectionRequested?@"requested-nil":@"not-requested",
+     stage,f.name,(unsigned long long)options,reflectionRequested?@"requested":@"not-requested",
      (unsigned long)moduleLength,f.libraryDataKind?:@"none",(unsigned long)f.libraryDataBytes.length,
      (unsigned long)[f vertexAttributes].count,(unsigned long)[f stageInputAttributes].count,
      (unsigned long)[f functionConstantsDictionary].count,nbFirstForeignCaller()]);
@@ -3591,8 +3822,10 @@ static NSString *stitchNodeList(NSArray *nodes) {
  censusComputePipeline(nil,function,handle!=nullptr,handle?nil:lastError());
  if(!handle)return failWith<id<MTLComputePipelineState>>(error,@"compute pipeline",nil);
  NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;state.pipelineID=nbNextPipelineID();gPipelines++;
- nbLogPipelineObject([NSString stringWithFormat:@"native-metal: compute pipeline object id=%llu made label=- f=%@ caller %@",
-     (unsigned long long)state.pipelineID,nbFunctionName(function),nbFirstForeignCaller()]);
+ if(reflection)*reflection=nbComputeReflection(pipelineFunction);
+ nbLogPipelineObject([NSString stringWithFormat:@"native-metal: compute pipeline object id=%llu made label=- f=%@ reflection%@ caller %@",
+     (unsigned long long)state.pipelineID,nbFunctionName(function),
+     reflection?(*reflection?@"requested-answered":@"requested-refused"):@"not-requested",nbFirstForeignCaller()]);
  if(error)*error=nil;return (id<MTLComputePipelineState>)state;
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTLComputePipelineDescriptor *)d options:(MTLPipelineOption)options
@@ -3608,8 +3841,10 @@ static NSString *stitchNodeList(NSArray *nodes) {
  censusComputePipeline(d.label,d.computeFunction,handle!=nullptr,handle?nil:lastError());
  if(!handle)return failWith<id<MTLComputePipelineState>>(error,@"compute pipeline",nil);
  NBComputePipeline *state=[NBComputePipeline new];state.handle=handle;state.label=d.label;state.pipelineID=nbNextPipelineID();gPipelines++;
- nbLogPipelineObject([NSString stringWithFormat:@"native-metal: compute pipeline object id=%llu made label=%@ f=%@ caller %@",
-     (unsigned long long)state.pipelineID,d.label?:@"-",nbFunctionName(d.computeFunction),nbFirstForeignCaller()]);
+ if(reflection)*reflection=nbComputeReflection(d.computeFunction);
+ nbLogPipelineObject([NSString stringWithFormat:@"native-metal: compute pipeline object id=%llu made label=%@ f=%@ reflection%@ caller %@",
+     (unsigned long long)state.pipelineID,d.label?:@"-",nbFunctionName(d.computeFunction),
+     reflection?(*reflection?@"requested-answered":@"requested-refused"):@"not-requested",nbFirstForeignCaller()]);
  if(error)*error=nil;return (id<MTLComputePipelineState>)state;
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)error {
@@ -3642,6 +3877,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
    (unsigned long)at.format,(unsigned long)at.offset,(unsigned long)at.bufferIndex,
    (unsigned long)(l?l.stride:0),(unsigned long)(l?l.stepFunction:0),(unsigned long)(l?l.stepRate:0)];
  }
+ if(reflection)*reflection=nbRenderReflection(d.vertexFunction,d.fragmentFunction);
  state.descriptorSummary=[NSString stringWithFormat:
      @"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu writeMask%lu blend%d raster%d topo%lu options%lu reflection%@%@",
      d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
@@ -3649,7 +3885,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
      (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat,
      (unsigned long)d.colorAttachments[0].writeMask,(int)d.colorAttachments[0].blendingEnabled,
      (int)d.rasterizationEnabled,(unsigned long)d.inputPrimitiveTopology,
-     (unsigned long)options,reflection?@"requested-nil":@"not-requested",vdesc];
+     (unsigned long)options,reflection?(*reflection?@"requested-answered":@"requested-refused"):@"not-requested",vdesc];
  nbLogPipelineObject([NSString stringWithFormat:@"native-metal: render pipeline object id=%llu made %@ caller %@",
      (unsigned long long)state.pipelineID,state.descriptorSummary,nbFirstForeignCaller()]);
  nbProbeFastSingleFunction(d.vertexFunction,"vertex",options,reflection!=nullptr);
@@ -3667,9 +3903,10 @@ static NSString *stitchNodeList(NSArray *nodes) {
 - (void)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                            completionHandler:(MTLNewRenderPipelineStateWithReflectionCompletionHandler)handler {
  const uint64_t began=nowUs();NSString *caller=nbFirstForeignCaller();
- NSError *error=nil;id<MTLRenderPipelineState> state=[(id<MTLDevice>)self newRenderPipelineStateWithDescriptor:d options:options reflection:nil error:&error];
+ NSError *error=nil;MTLRenderPipelineReflection *reflection=nil;
+ id<MTLRenderPipelineState> state=[(id<MTLDevice>)self newRenderPipelineStateWithDescriptor:d options:options reflection:&reflection error:&error];
  censusAsyncPipeline("render",d.label,state!=nil,nowUs()-began,caller);
- handler(state,nil,error);
+ handler(state,reflection,error);
 }
 - (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function completionHandler:(MTLNewComputePipelineStateCompletionHandler)handler {
  const uint64_t began=nowUs();NSString *caller=nbFirstForeignCaller();
@@ -3680,9 +3917,10 @@ static NSString *stitchNodeList(NSArray *nodes) {
 - (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function options:(MTLPipelineOption)options
                           completionHandler:(MTLNewComputePipelineStateWithReflectionCompletionHandler)handler {
  const uint64_t began=nowUs();NSString *caller=nbFirstForeignCaller();
- NSError *error=nil;id<MTLComputePipelineState> state=[(id<MTLDevice>)self newComputePipelineStateWithFunction:function options:options reflection:nil error:&error];
+ NSError *error=nil;MTLComputePipelineReflection *reflection=nil;
+ id<MTLComputePipelineState> state=[(id<MTLDevice>)self newComputePipelineStateWithFunction:function options:options reflection:&reflection error:&error];
  censusAsyncPipeline("compute",nbFunctionName(function),state!=nil,nowUs()-began,caller);
- handler(state,nil,error);
+ handler(state,reflection,error);
 }
 // SPI: a precompiled pipeline library (RenderBox.framework/default.pipelinelib) holds Apple GPU binaries. None is opened; the caller logs the
 // error and builds its pipelines from the shader library instead (RB::Device::render_pipeline_state).

@@ -7,7 +7,7 @@ repo=Path('/home/scion/scion-star2lte');workspace=Path('/path/to/development-wor
 core=workspace/'sources/HakiOS-Scion';area=repo/'xnu-deps/build/panvk-native';label=args.variant or ('diagnostic' if args.diagnostic else '')
 out=area/('metal-frontend'+('-'+label if label else ''));out.mkdir(exist_ok=True)
 sdk='/home/scion/theos/sdks/iPhoneOS16.5.sdk';linker=str(repo/'xnu-deps/host/bin/ld64')
-sources=[core/'userland/src/metalvk/HakiosMetalVK.mm',core/'userland/src/metalvk/NativeBridgeMetalFrontend.mm',core/'userland/src/hakios_metal_shown.c']
+sources=[core/'userland/src/metalvk/HakiosMetalVK.mm',core/'userland/src/metalvk/NativeBridgeMetalFrontend.mm',core/'userland/src/hakios_metal_shown.c',core/'tools/mesa/air/air_bitcode.c',core/'tools/mesa/air/air_module.c',core/'tools/mesa/air/air_layout.c',core/'tools/metal/bridge/air-compat/ralloc.c']
 if args.diagnostic:
  source=sources[1];text=source.read_text()
  marker='NmbFunction *handle=name?nmb_function_new(_handle,name.UTF8String):nullptr;gTimeFunction.add(functionBegan);\n if(!handle)return nil;'
@@ -25,7 +25,7 @@ if args.diagnostic:
    '''+marker)
  diagnostic=out/'NativeBridgeMetalFrontend.mm';diagnostic.write_text(text);sources[1]=diagnostic
 common=['-target','arm64-apple-ios16.5','--ld-path='+linker,'-isysroot',sdk,'-O1','-Wall','-Wextra',
- '-I'+str(core/'tools/metal'),'-I'+str(core/'userland/src/metalvk')]
+ '-I'+str(core/'tools/metal'),'-I'+str(core/'tools/mesa/air'),'-I'+str(core/'tools/metal/bridge/air-compat'),'-I'+str(core/'userland/src/metalvk')]
 commands=[];objects=[]
 for source in sources:
  obj=out/(source.stem+'.o');objects.append(obj)

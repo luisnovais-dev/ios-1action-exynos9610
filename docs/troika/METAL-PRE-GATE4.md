@@ -3284,3 +3284,96 @@ pipeline e dos atributos da função a partir dos metadados AIR reais do
 módulo carregado, sem inventar índices, ou nomear por que ela não pode
 ser derivada neste caminho, e só então medir se o Jet passa a ligar os
 buffers de 640, 320 e 160 bytes e a textura que ele já aloca.
+
+## Rodada off-line pós-`glmetal29`: reflexão dos metadados AIR e imagem `glmetal30`
+
+Sem aparelho, sem trava e sem abrir o Gate 4. A reflexão que o Jet
+pediu na `glmetal29` e recebeu `nil`/vazia agora é derivada dos
+metadados AIR reais do módulo que cada função já carrega, sem inventar
+índice nenhum. O extrator novo, `core/tools/metal/bridge/NBAirReflection.h`,
+lê o nó de entrada (`air.vertex`/`air.fragment`/`air.kernel`/`air.visible`)
+com o leitor AIR MIT do próprio repo (`core/tools/mesa/air/air_bitcode.c`,
+`air_module.c` e `air_layout.c`, Darwin on redwood contributors, nenhum
+código copiado de fora) e devolve como dados planos: argumentos
+`air.buffer`/`air.indirect_buffer`/`air.texture`/`air.sampler` com o
+índice de `air.location_index` (o slot `[[buffer(n)]]`/`[[texture(n)]]`/
+`[[sampler(n)]]`), acesso dos keys `air.read`/`air.write`/`air.sample`,
+nome e tipo de `air.arg_name`/`air.arg_type_name`, tamanho e alinhamento
+de `air.arg_type_size`/`air.arg_type_align_size` quando presentes e do
+layout do módulo quando não, tipo de textura e do texel do nome do tipo
+(`texture2d<float, sample>` e parentes); atributos
+`air.vertex_input`/`air.fragment_input`/`air.stage_in` com o índice
+`[[attribute(n)]]`, tipo e `air.arg_unused`; e constantes de
+`!air.function_constants` com nome, tipo, índice e o `i1` final como
+`required`. Campo que o metadado não carrega fica no valor que diz isso
+(nome vazio, `MTLDataTypeNone`, tamanho zero) e é nomeado em nota;
+módulo que não parseia ou sem o entry point pedido é recusado com o
+motivo. Para o leitor linkar no plug-in sem árvore do Mesa, entrou um
+shim mínimo em `core/tools/metal/bridge/air-compat/` (`util/macros.h`,
+`util/u_math.h`, `util/ralloc.h` e `ralloc.c` com a semântica de árvore
+que o leitor usa, escrita dos sítios de chamada). As receitas que
+compilam o frontend (`core/userland/build.sh` no `METAL=vk`,
+`core/tools/metal/test-ramdisk.sh`, `core/tools/metal/metalvk-plugin-test.sh`
+e `metal-wip/build-scripts/build-native-metal-frontend.py`) passaram a
+compilar os três `.c` do leitor e o `ralloc.c` como objetos C próprios,
+porque o `clang++` lê `.c` como C++ e `-std=c++17` recusa entrada C na
+mesma invocação.
+
+Nas duas cópias do frontend, `vertexAttributes`,
+`stageInputAttributes` e `functionConstantsDictionary` respondem dessa
+extração, com cache por função e linha de censo nomeando argumentos,
+atributos, constantes e notas uma vez por função, ou a recusa com o
+motivo. A criação de pipeline render e compute preenche a reflexão
+quando o chamador passa o ponteiro, inclusive nos handlers assíncronos
+com reflexão, que antes entregavam `nil`; o resumo do pipeline passou a
+dizer `reflectionrequested-answered` ou `reflectionrequested-refused`.
+Os objetos entregues são subclasses dinâmicas das classes reais do
+Metal (`MTLArgument`, `MTLVertexAttribute`, `MTLAttribute`,
+`MTLFunctionConstant`, `MTLRenderPipelineReflection`,
+`MTLComputePipelineReflection`) com os getters deste frontend copiados,
+valores em dicionário associado e protocolos `MTLBinding` e parentes
+declarados, para `isKindOfClass:` e `conformsToProtocol:` verem a
+classe real. Limite nomeado: `bufferStructType` e `bufferPointerType`
+ainda respondem `nil`, porque os membros da struct não são derivados
+nesta rodada; argumento buffer de struct aparece no censo com
+`(structType-nil)`. Argument encoder segue recusado por nome, tier 0.
+
+Teste de host novo, `core/tools/metal/air-reflection-test.cpp`, sobre
+dois módulos montados com `llvm-as` dos fixtures do repo
+(`core/tools/air/argbuf_direct.ll` e o novo
+`core/tools/air/reflection_vertex.ll`): o fragmento devolve buffer 0
+`params` com tamanho e alinhamento 4, samplers 0 e 1 e texturas 0 e 1
+2D float, todos nomeados; o vértice devolve atributos 0 `position`
+float4 ativo, 1 `texcoord` float2 não usado e 3 `color` float4 ativo,
+buffer 2 `mvp` float4x4 de 64 bytes com alinhamento 16 e a constante
+`mode` uint índice 0 requerida; nome de entry point que o módulo não
+carrega é recusado. Todos os checks passaram neste computador.
+Conformidade do frontend verde nas duas cópias e `docs-check` aprovado
+em 59 páginas e 149 links; a alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue fora.
+
+Só compila nesta rodada: as duas cópias compilaram no desktop com o
+theos, SDK iPhoneOS 16.5, alvo `arm64-apple-ios16.0` e `-O1`, 289
+avisos em cada. O plug-in da cópia `metal-wip` tem 1.183.192 bytes e
+SHA-256 `376f080719532d923c51fb0ba111c60225b7d28e33ad7e7a2927db36ad956c6f`;
+o da cópia `core`, só compilada, tem 1.162.496 bytes e SHA-256
+`154327b8956258523091acfecdf61eed7dae10e650fe9521bb8b2ceb18f9266e`. O
+ramdisk `glmetal-root30.apfs` tem 24.248.320 bytes e SHA-256
+`131f2d4e662ada7e60cc695f0246e69503c26fc61f148769e6a9553da2fba1fe`,
+diferindo da árvore da `glmetal29` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal30.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada17-20270101/`,
+arquivo novo, 53.217.280 bytes, SHA-256
+`ab3dc0fb75e37d05541bae8be7eaaddfa96efbf791625a12f57fce8c02a2a130`, com
+`restart_to=fastboot` confirmado no log de montagem e dentro dela.
+Fila curta igual à das anteriores: trava, pré-voo com hash dos dois
+lados e limpeza só de imagem própria superada mantendo atual e
+anterior imediata, aba GPU inteira primeiro separando reflexão
+entregue, reflexão lida pelo Jet, bindings ligados e desenho do
+SpriteKit, aba Metal com o `metal.mem.room` por último em abertura
+fresca, retorno ao fastboot slot `b` e liberação imediata. Não sabido
+até a sessão: quais argumentos os módulos `FastSingle` declaram, se o
+Jet lê a reflexão entregue e passa a ligar os buffers de 640, 320 e
+160 bytes e a textura, e se o SpriteKit desenha. Critério pré-Gate 4
+aberto e Gate 4 fechado.
