@@ -2450,6 +2450,44 @@ observado (`404`→`204`), mas não foram suficientes para destravar uma respost
 investigar se a assinatura precisa estar vinculada ao fluxo específico da conta/bag (não aos endpoints
 públicos genéricos `s.mzstatic.com`/`fpinit.itunes.apple.com` que usamos) — não iniciado.
 
+### fairplay-98 (aparelho, 2027-01-01): o gancho de captura funciona — e prova que o aparelho recebe a mesma resposta vazia do host
+
+Testado no aparelho via `fastboot boot` da imagem `xnu-troika-fairplay-98.img` (SHA-256
+`cb9fbb71dc6987729fe0c2057f8dd6f2bd1ceffad6a57cc695aad8e23123118c`), log serial capturado em
+`/private/tmp/fairplay-98.log`. O fix do fairplay-98 (remover o gate `isKindOfClass:[NSProxy class]]`
+e tentar `forwardingTargetForSelector:` sem essa condição) **funcionou**: o log mostra, pela primeira vez
+nesta investigação inteira, `"auth-capture: delegate AMSURLDelegateProxy forwards to AMSURLSession --
+watching that instead"` em vez do antigo `"...has no URLSession methods: reply not captured"`.
+
+Com a captura funcionando de verdade, a requisição real do `accountsd` ficou visível por completo:
+
+```
+accountsd: auth/v1/native: sapd signed the body (1277 bytes -> 485 byte signature, fairplay-88)
+accountsd: auth-capture sent: POST https://auth.itunes.apple.com/auth/v1/native
+  req-h=[... X-Apple-ActionSignature ...] req-keys=appleId,createSession,credentialSource,
+  deviceOffersCheck,guid,isSilentAuthentication,password,passwordSettings,rmp,serialNumber
+accountsd: auth-capture reply: POST https://auth.itunes.apple.com/auth/v1/native ...
+  HTTP=200 resp-h=[...] Content-Length=0
+AppStore: SSAuthenticateRequest: Unknown dialog from error: (null)
+AppStore: [authentication] SSAuthenticateRequest: Authentication request failed.
+  error = Error Domain=AMSErrorDomain Code=0 "Authentication Failed"
+```
+
+**Isso é decisivo**: a resposta real que o `accountsd` recebe no aparelho é **idêntica** (`HTTP 200`,
+`Content-Length=0`) à que o probe pelo host recebe há dezenas de tentativas (fairplay-86 a 103). Não é
+uma diferença de contexto/sessão entre host e aparelho — é o mesmo bloqueio de servidor dos dois lados,
+com a mesma assinatura SAP (`sapd`/fairplay-88) que já funciona para o catálogo. A hipótese de que "o
+host não reproduz o contexto real do `accountsd`" (aventada no fairplay-102) está descartada: o contexto
+real dá exatamente o mesmo resultado.
+
+**Estado do P3 após isto**: o gancho de captura (valioso por si, reaproveitável para qualquer outro
+endpoint problemático) confirma que o bloqueio é genuinamente do lado do servidor da Apple, não um
+artefato do nosso probe de host nem do nosso SAP signing. Não há mais nenhuma variável de "testamos
+errado" restante — path, barra final, assinatura, headers, conta real, contexto real de `accountsd`,
+tudo já foi eliminado. Sem uma fonte nova e concreta (não apenas leitura de repositório de terceiros,
+que já rendeu dois achados que não se confirmaram ao ler o código-fonte completo), o P3 fica pausado
+aqui.
+
 ### fairplay-99 a 101 (host, 2027-01-01): `/auth/v1/native/fast` — achado externo real, mas o mesmo ruído probabilístico
 
 O usuário colou um commit do GitHub (`UniXNU/AppleAuthStore@5dcd67f`, `compat/AppleAuthStoreCompat.mm:6013-
@@ -2597,11 +2635,17 @@ identity.json`). Nada pendente.
   (fairplay-96) que o endpoint "legado" `MZFinance` nem existe mais — `authenticateAccount` aponta direto
   pra `auth/v1/native`, então não há duas rotas distintas para comparar. **Risco adicional confirmado**: a
   issue real `majd/ipatool#627` relata contas Apple desabilitadas de verdade após login automatizado nesses
-  mesmos endpoints; o mantenedor decidiu continuar mesmo assim (2027-01-01), ciente do risco. **Falta**: o
-  gancho de captura no aparelho (`AMSURLProtocolHandler`/`completionHandler`, registrado como alternativa
-  desde o início) para ver a resposta real que o `accountsd` recebe — é a única fonte que ainda não foi
-  tentada e pode mostrar o que diferencia um cliente aceito de um rejeitado, já que nada client-side testado
-  pelo host mudou a resposta.
+  mesmos endpoints; o mantenedor decidiu continuar mesmo assim (2027-01-01), ciente do risco. **Tentado e
+  concluído**: o gancho de captura no aparelho (fairplay-97/98) foi corrigido e funcionou — pela primeira
+  vez a resposta real do `accountsd` foi vista por completo, e é **idêntica** (`HTTP 200`, `Content-Length:
+  0`) à do probe pelo host. Isso descarta a última hipótese em aberto (diferença de contexto/sessão entre
+  host e aparelho). Também investigadas e descartadas (fairplay-99 a 103): `/auth/v1/native/fast` (com ou
+  sem barra final) — ruído de gate probabilístico idêntico ao `mzfinance`, sem nenhum corpo real em 20+
+  tentativas; e a leitura completa do `ipatool` real (PR #525, #646, issues #520/#522/#634) — confirma que
+  a Apple exige SAP desde agosto/2026 (o que já sabíamos) mas não revela nenhum endpoint/header diferente
+  do que já testamos. **P3 (App Store) pausado em 2027-01-01**: toda variável client-side testável (path,
+  headers, assinatura, barra final, contexto real de `accountsd` no aparelho) foi eliminada; falta uma
+  fonte nova e concreta, não apenas leitura de repositório de terceiros.
 
 **P4 — decrypt/instalação offline (FairPlay).** **Bloqueado por P3.** O motor FairPlay offline e o `fpdec`
 estão provados no host e no aparelho com vetores sintéticos (fairplay-2/5); os hooks pass-through em
