@@ -872,6 +872,22 @@ struct NBLibraryDataObject {
 // mid-copy name the destination range; copy-done without returned names the return path;
 // and a copy that now completes names the census-log mutexes the stub no longer takes. The
 // semantics are unchanged: same bounded range, same position, same return value.
+// glmetal21 named the point: source-ok, blocks 1-7 copied (3584 of 6704 bytes) and
+// SIGSEGV in block 8, in all three falls -- the destination the caller handed over ends
+// 3840 bytes before a page boundary, so c is not a buffer that holds b bytes and the
+// full-copy reading of slot 21 is disproven. Neither the source nor the census mutexes
+// were the glmetal19/glmetal20 hang; it was this same write dying with no stage line.
+// What fits the evidence now: slot 21/22 are an acquire/release pair around the module
+// bytes (glmetal18: twenty pairs, return 0 tolerated every time, the caller moving to
+// the next function), and c points at a caller structure, not at b bytes of room. The
+// next probe therefore writes nothing to c: it logs c's page offset and its first eight
+// qwords read-only (zero, small integer, or pointer with its page offset, so no address
+// reaches the log), and returns a pointer to the real carried bytes at a, bounded by
+// the carried length, with the position recorded at a+take. If the caller parses the
+// returned bytes and slot 22 releases them, the graph can finally appear; if it wanted
+// a count or a partial read into c, the qword log names what c actually is and the
+// partial-read probe is next. Nothing is faked: the pointer is to the function's own
+// bytes, retained by the function, and the refusal case (a past the end) returns 0.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
@@ -881,22 +897,23 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
  if(slot==21) {
   uint64_t avail=a<object->bytesLength?object->bytesLength-a:0;
   uint64_t take=b<avail?b:avail;
-  if(c>0x10000 && take) {
+  if(c>0x10000) {
+   NSMutableString *shape=[NSMutableString string];
+   for(int i=0;i<8;i++) {
+    uint64_t q=((const uint64_t *)c)[i];
+    if(q==0)[shape appendFormat:@" q%d=0",i];
+    else if(q<0x100000)[shape appendFormat:@" q%d=%llu",i,(unsigned long long)q];
+    else [shape appendFormat:@" q%d=ptr+%llu",i,(unsigned long long)(q&0xfff)];
+   }
+   NSLog(@"native-metal: libraryData slot 21 c page-offset %llu shape:%@",
+       (unsigned long long)(c&0xfff),shape);
+  }
+  if(take) {
    uint64_t sum=0;for(uint64_t i=0;i<take;i++)sum+=object->bytes[a+i];
-   NSLog(@"native-metal: libraryData slot 21 source-ok %llu bytes at %llu sum %llu first 0x%x last 0x%x",
+   NSLog(@"native-metal: libraryData slot 21 source-ok %llu bytes at %llu sum %llu first 0x%x last 0x%x returning bytes pointer, nothing written to c",
        (unsigned long long)take,(unsigned long long)a,(unsigned long long)sum,
        object->bytes[a],object->bytes[a+take-1]);
-   uint64_t blocks=(take+511)/512;
-   for(uint64_t i=0;i<blocks;i++) {
-    uint64_t off=i*512,chunk=take-off<512?take-off:512;
-    memcpy((void *)(c+off),object->bytes+a+off,(size_t)chunk);
-    NSLog(@"native-metal: libraryData slot 21 copy block %llu/%llu copied %llu of %llu bytes",
-        (unsigned long long)(i+1),(unsigned long long)blocks,
-        (unsigned long long)(off+chunk),(unsigned long long)take);
-   }
-   object->position=a+take;result=(uintptr_t)take;
-   NSLog(@"native-metal: libraryData slot 21 copy-done %llu bytes position %llu",
-       (unsigned long long)take,(unsigned long long)object->position);
+   object->position=a+take;result=(uintptr_t)(object->bytes+a);
   }
  }
  else if(slot==22) {result=0;}

@@ -2395,3 +2395,72 @@ página antes de copiar de novo, sem fingir capacidade. Critério
 pré-Gate 4 segue não fechado, porque CoreImage e SpriteKit caíram em
 SIGSEGV, a aba Metal não fechou `done` e houve respring; Gate 4
 continua fechado.
+
+## Iteração pós-`glmetal21`: slot 21 sem cópia para `c` e imagem `glmetal22`
+
+Só compila até a próxima sessão, com o aparelho livre para o restante da
+fila, sem trava tomada e sem boot por cima. A sessão da `glmetal21`
+refutou a leitura de cópia integral do slot 21: `source-ok`, blocos 1 a 7
+copiados (3.584 de 6.704 bytes) e SIGSEGV no bloco 8 nas três quedas,
+porque o destino entregue termina 3.840 bytes antes de uma fronteira de
+página, ou seja, `c` não é um buffer com espaço para os `b` bytes pedidos.
+Nem a origem nem os mutexes do censo eram o travamento das
+`glmetal19`/`glmetal20`; era esta mesma escrita morrendo sem linha de
+estágio. A referência pública conferida (YuAo/MetalLibraryArchive, MIT,
+nenhum código copiado) nomeia os slots 23, 24 e 25 em `0xb8`, `0xc0` e
+`0xc8` como `setPosition`, `readBytes` e `getFileSize` do leitor de
+arquivo, portanto os slots 21 e 22, em `0xa8` e `0xb0`, são virtuais
+anteriores a esse trio e nenhum nome público os cobre.
+
+O que a evidência sustenta agora é o par adquirir/liberar em volta dos
+bytes do módulo: na `glmetal18` foram vinte pares 21/22, com retorno zero
+tolerado todas as vezes e o chamador seguindo para a função seguinte, e o
+slot 22 sempre com argumentos zerados, forma de liberação. A sonda desta
+iteração não escreve nada em `c`: loga o deslocamento de `c` na página e
+os primeiros oito qwords dele somente para leitura, como zero, inteiro
+pequeno ou ponteiro com seu deslocamento de página, sem endereço no log,
+e devolve ponteiro para os bytes reais carregados em `a`, limitado ao
+comprimento carregado, com a posição registrada em `a+take` e recusa com
+zero quando `a` passa do fim. Se o chamador analisar os bytes devolvidos e
+o slot 22 os liberar, o grafo de stitching pode finalmente aparecer; se
+ele esperava contagem ou leitura parcial para dentro de `c`, o log dos
+qwords nomeia o que `c` realmente é e a sonda de leitura parcial é a
+próxima. Nada é fingido: o ponteiro é para os bytes da própria função,
+retidos por ela. Conformidade verde neste computador nas duas cópias, com
+o trecho do stub idêntico entre elas. A alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue não tocada nem
+incluída, como única modificação local fora deste commit.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5, alvo
+`arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da cópia
+`metal-wip`, que é a que sobe na imagem, tem 985.640 bytes e SHA-256
+`2494381f75437ff598d9aad66bdab73d93f9b38322a257163604868c890cdd96`; o da
+cópia `core`, só compilada, tem 965.128 bytes e SHA-256
+`9d05031b3b7a6b8479183bee6e20d1503b5c9f16f9a2cdd1eea0e68e47714fb2`. O
+ramdisk `glmetal-root22.apfs` tem 24.195.072 bytes e SHA-256
+`e667875b017de30ab3127971d43e12cf74c382696fca4f5b7d6df2325c6d5533`,
+diferindo da árvore da `glmetal21` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal22.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada9-20261231/`, arquivo
+novo, 53.164.032 bytes, SHA-256
+`7f7c5357d573513e4169efaaa7222b076c8a12ba361875925127f8d4391f41aa`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de
+boot-args da `glmetal21`.
+
+Fila curta da próxima sessão, só quando a fila permitir, sem teste que
+dependa de interação do mantenedor, com `fastboot boot` pela RAM, nenhuma
+partição escrita e nunca Android: pré-voo com cópia em arquivo novo e
+hash dos dois lados, espaço conferido e limpeza só de imagens próprias
+superadas, `restart_to=fastboot` dentro da cópia e slot `b`; aba GPU
+primeiro e inteira, para o `coreimage.software` nomear a semântica do
+slot 21 pelo log dos qwords de `c` e pelo destino dos bytes devolvidos,
+com o grafo de stitching aparecendo se o pedido acontecer, ou cair com
+causa nomeada; aba Metal em seguida, com o `metal.mem.room` por último em
+abertura fresca depois de colhidos os demais resultados, MPS, SceneKit e
+`metal.perf` com clock e temperatura durante a medição; retorno ao
+fastboot, slot `b` conferido e liberação imediata da trava ao terminar ou
+travar, sem segurar o aparelho para análise. Não sabido até a sessão: se
+o chamador aceita os bytes pelo ponteiro devolvido e monta o grafo, o que
+`c` realmente é, e se CoreImage e SpriteKit passam a desenhar. Critério
+pré-Gate 4 segue aberto e o Gate 4 continua fechado.
