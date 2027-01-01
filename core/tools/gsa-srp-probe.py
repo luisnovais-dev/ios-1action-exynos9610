@@ -479,11 +479,15 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 mz_signature_b64 = result.stdout.decode()
         except Exception as exc:
             print("  mzfinance: sap-sign-probe error: %s" % exc)
-    for label, extra_headers in (("unsigned", {}),
-                                  ("signed", {"X-Apple-ActionSignature": mz_signature_b64}
-                                   if mz_signature_b64 else None)):
-        if extra_headers is None:
-            continue
+    # fairplay-92 (ipatool#513/#530): the same signed request gets 204/403/404/301 on one try and
+    # a real plist on another -- users report this is a probabilistic server-side gate, not
+    # something the client controls, and ipatool itself retries up to 3 times. Do the same here,
+    # signed, before giving up; "unsigned" is still tried once first for the side-by-side record.
+    attempts = [("unsigned", {})]
+    if mz_signature_b64:
+        attempts += [("signed try %d" % (i + 1), {"X-Apple-ActionSignature": mz_signature_b64})
+                     for i in range(3)]
+    for label, extra_headers in attempts:
         h3 = dict(h)
         h3["Content-Type"] = "application/x-apple-plist"
         h3.update(extra_headers)
@@ -499,6 +503,9 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             else:
                 line += " body (first 200): %r" % raw[:200]
         print(line)
+        if st not in (204, 403, 404, 301, 302, 503):
+            break
+        time.sleep(3)
 
 
 def probe_mme_stage(hdrs, cpd, session, email):
