@@ -2931,3 +2931,26 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   disparo) so deve rodar com a borda fria, para nao queimar a janela nem a conta.
 - **Creditos**: github.com/majd/ipatool (MIT, fluxo); apple-auth (MIT, ADI).
 
+
+### fairplay-112 (host, 2027-01-01): cadeia SP->SM -- o SM nao e SPIM; falta a sessao ADI persistida
+
+- **Sequencia observada** (corpo minimo assinado, sem 2FA): `native` -> `SP` (challenge
+  347 B apos b64decode) -> helper provisiona (`ptm 375 bytes`, par AMD 32/80) -> `native`
+  com o par fresco -> **`SM`** (challenge de apenas **32 bytes**, prefixo `00000004`).
+- **SM nao e SPIM**: `verify_provisioning_profile_challenge` (apple-auth
+  `provisioning.cpp:543`) exige exatamente 347 bytes com framing `4/240/52/4` e tag
+  `0xED9281D8`; os 32 bytes do SM sao outro tipo de payload. Alimenta-lo ao
+  `ProvisioningSession` lanca `SPIM challenge framing or authentication is invalid`
+  (observado: helper `rc=-6`, excecao nao capturada -- bug a corrigir no helper).
+- **O que falta**: apos o provisioning do `SP`, o ipatool **persiste a sessao ADI**
+  (`state.Provisioning`) e recalcula os headers com `StoreAMDHeaders` sobre essa sessao
+  (`store_amd.go`: `OpenModernADIForXPC` + framework emulado) antes do `native` seguinte.
+  Nos geramos um perfil **descartavel** a cada chamada do helper -- o par AMD da
+  tentativa 2 nasce de um perfil que o servidor nunca provisionou naquela sessao,
+  daí o `SM` inesperado. Correcao de rumo: o helper deve **persistir** o perfil
+  provisionado (disco, por `guid`) e gerar os headers a partir dele nas tentativas
+  seguintes, como o `inject_anisette.mm` ja faz com `store_profile_`.
+- **Sem codigo 2FA ate aqui**: nenhum passo exigiu o token ainda -- os dois desafios sao
+  de provisioning de maquina. O 2FA continua sendo o passo apos fechar a cadeia.
+- **Creditos**: github.com/majd/ipatool (MIT, fluxo de sessao AMD).
+
