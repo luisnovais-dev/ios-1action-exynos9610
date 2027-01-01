@@ -467,13 +467,22 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     else:
         print("  native auth: no GSA_PROBE_SAP_SIGNER at %s -- skipping signed attempt" % signer)
 
-    for label, extra_headers in (("unsigned", {}),
-                                  ("signed", {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None)):
+    # fairplay-99 (host): a pasted, independently-verified GitHub commit (UniXNU/AppleAuthStore
+    # @5dcd67f, compat/AppleAuthStoreCompat.mm:6013-6095, fetched and read here before acting on
+    # it) rewrites this exact POST to /auth/v1/native/fast for accountsd with loopback anisette
+    # active, keeping every header and the body verbatim -- no SAP signature, no extra identity.
+    # Worth a host-only try before anything else: same body/headers, just the path changed.
+    attempts = [("unsigned", url, {}),
+                ("signed", url, {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None),
+                ("unsigned /fast", url + "/fast", {}),
+                ("signed /fast", url + "/fast",
+                 {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None)]
+    for label, target_url, extra_headers in attempts:
         if extra_headers is None:
             continue
         h2 = dict(h)
         h2.update(extra_headers)
-        st, raw, rh = http(url, h2, body, "POST")
+        st, raw, rh = http(target_url, h2, body, "POST")
         line = "  native auth [%s] -> HTTP %d (%d bytes) amd-action=%s retry-after=%s" % (
             label, st, len(raw), rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
         if raw:
