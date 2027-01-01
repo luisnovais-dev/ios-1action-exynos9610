@@ -4023,3 +4023,19 @@ draw que falha, e se algum dos dois separa PASS de FAIL ou se a causa segue
 a jusante na tradução do `uchar4`/blend do metal2vulkan. Critério pré-Gate
 4 segue aberto só pelo SpriteKit desenhando de forma estável; Gate 4
 fechado.
+
+### Sessão glmetal37 (2027-01-01): censo nomeia blend e depthStencil, SpriteKit transparente
+
+Imagem `xnu-troika-glmetal37.img`, SHA-256
+`d5f3bf661ce1a910d60f9685d1ae1cb1e875b19a6b67d1e139ebc18602a85fb9`,
+`restart_to=fastboot`, frontend do commit `f181a4d`. Trava às 05:15:45 -03,
+só `fastboot boot` pela RAM, slot `b` antes e depois, nenhuma partição
+escrita, trava liberada e conferida ausente; removida só a `glmetal35`
+superada.
+
+Visto: aba GPU 70/4/0/0/10, `spritekit.texture` FAIL transparente; aba
+Metal `done` 107/21/1/8, só o SIGABRT nomeado do `mps.scale`,
+`metal.scenekit` PASS magenta e `metal.mem.room` PASS sem respring. O censo
+novo nomeia fatores de blend e `depthStencil` por draw para a análise
+separar estado a jusante. Pré-Gate 4 aberto só pelo SpriteKit estável;
+Gate 4 fechado.
