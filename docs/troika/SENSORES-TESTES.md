@@ -148,3 +148,17 @@ parada na primeira falha, nenhum passo dependendo do mantenedor.
    perto de 4098 contagens em módulo, luz e proximidade estáveis e erros de barramento sem crescer.
 4. `tsens=3` com o iOS, só depois do anterior, pelo procedimento de [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md):
    System Check com dados, barômetro e pedômetro sem dados por desenho.
+
+Imagens dos três primeiros estágios montadas no desktop em 2027-01-01 a partir desta branch, cada uma com
+27.963.392 bytes, `restart_to=fastboot` conferido na linha de boot-args do `mkimage.sh` e retorno em 120 s:
+
+| Imagem | SHA-256 |
+|---|---|
+| `xnu-troika-sensores-tsens1-ldo.img` (`tsens=1 tsens_ldo=1`) | `55ef9c7a3e5207fd7d239258d75dcc9d366f1594cef5d8c54c9fca08fbcc89cb` |
+| `xnu-troika-sensores-tsens2b.img` (`tsens=2`) | `de6c46c24043af21c50a8d0a08ada627c241f1e4cad5f0594355fc61d7e592ed` |
+| `xnu-troika-sensores-tsens3b.img` (`tsens=3`) | `75fb1f005c555e76818f9e83c0481e1f83cf1ce4c6037e3e5a5493b7519deabc` |
+
+A cópia ao MacBook ficou bloqueada nesta rodada: o SSH ao MacBook recusou as chaves desta máquina e do
+desktop (`Permission denied (publickey,password,keyboard-interactive)`) e a rota LAN do desktop não tinha
+rota para o endereço conhecido. As imagens estão no desktop, prontas para copiar com hash conferido dos
+dois lados quando o acesso voltar; nenhuma trava foi adquirida e nada bootou.
