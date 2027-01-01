@@ -467,6 +467,31 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     else:
         print("  native auth: no GSA_PROBE_SAP_SIGNER at %s -- skipping signed attempt" % signer)
 
+    # fairplay-106 (host): A/B signer comparison ordered by the maintainer. The apple-auth
+    # signature above reimplements SAP-200 with no hardware binding (SapSession takes only
+    # cert/platform/entropy); ipatool's internal/sap runs Apple's own CommerceKit/CommerceCore/
+    # CoreFP under Unicorn and binds the 6-byte hardware ID into Initialize/Exchange. Same body,
+    # same guid identity, same endpoint -- only the signer differs. SAP signatures carry a random
+    # nonce, so compare the SERVER RESPONSE, not the bytes. Helper: GSA_PROBE_IPATOOL_SIGNER
+    # (cmd/sapsigner built inside the ipatool module; args: hardware-hex, body on stdin).
+    ipatool_signature_b64 = None
+    ipatool_signer = os.environ.get("GSA_PROBE_IPATOOL_SIGNER", "/private/tmp/ipatool-sap-signer")
+    if os.path.exists(ipatool_signer):
+        try:
+            result = subprocess.run([ipatool_signer, guid], input=body, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, timeout=300)
+            if result.returncode == 0 and result.stdout:
+                ipatool_signature_b64 = result.stdout.decode().strip()
+                print("  native auth: ipatool-sap-signer signed the body (%d bytes -> %d b64 chars, hardware=%s)" %
+                      (len(body), len(ipatool_signature_b64), guid))
+            else:
+                print("  native auth: ipatool-sap-signer failed: %s" %
+                      result.stderr.decode(errors="replace").strip().splitlines()[-1:])
+        except Exception as exc:
+            print("  native auth: ipatool-sap-signer error: %s" % exc)
+    else:
+        print("  native auth: no GSA_PROBE_IPATOOL_SIGNER at %s -- skipping ipatool-signed attempt" % ipatool_signer)
+
     # fairplay-99 (host): a pasted, independently-verified GitHub commit (UniXNU/AppleAuthStore
     # @5dcd67f, compat/AppleAuthStoreCompat.mm:6013-6095, fetched and read here before acting on
     # it) rewrites this exact POST to /auth/v1/native/fast for accountsd with loopback anisette
@@ -474,6 +499,9 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     # Worth a host-only try before anything else: same body/headers, just the path changed.
     attempts = [("unsigned", url, {}, 1),
                 ("signed", url, {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 1),
+                # fairplay-106: identical request, only the signer differs (real Apple code
+                # under Unicorn, hardware-bound session vs apple-auth reimplementation).
+                ("signed [ipatool]", url, {"X-Apple-ActionSignature": ipatool_signature_b64} if ipatool_signature_b64 else None, 1),
                 # fairplay-101: /fast answers a DIFFERENT, varying status each run (400 with
                 # Content-Type text/xml, 204, 302 -- seen across three runs, routed to a distinct
                 # commerce pod, x-daiquiri-instance ending "-sketchy-int-001-st" on the 400, not the
