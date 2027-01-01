@@ -487,6 +487,7 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                     sorted(r.keys()), fail[0], fail[1])
             else:
                 line += " body (first 200): %r" % raw[:200]
+        line += " resp-h=[%s]" % ", ".join("%s=%r" % (k, rh[k]) for k in sorted(rh))
         print(line)
         # fairplay-93 (NamiOS swfp.md L4/L8): a real client gets X-Apple-AMD-Action: SP, then must
         # GET auth/v1/otp/1.5/finish before the server answers the POST for real (st=0, ~2688 B).
