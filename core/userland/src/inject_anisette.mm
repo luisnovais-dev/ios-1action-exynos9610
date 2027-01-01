@@ -40,6 +40,11 @@
 
 #include "apple_auth/core.hpp"
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/uio.h>
+
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
@@ -1078,6 +1083,77 @@ our_set_all_headers(id self, SEL cmd, id fields)
  * never accumulates -- akd sends them zeroed/uninitialized, and the server silently drops the
  * check-in instead of erroring. Strip them before the request leaves, keeping only what the host
  * probe proved sufficient (ptkn, and sn if present). */
+/* fairplay-88 (host research: majd/ipatool#522/#525): the App Store's native sign-in
+ * (auth.itunes.apple.com/auth/v1/native) answers every body/header variant we tried with an
+ * identical empty HTTP 200 -- the same symptom ipatool hit until it started sending a SAP-200
+ * "X-Apple-ActionSignature" header (SHA1(session_blob||body) + AES128 CBC-MAC, base64). This fork
+ * already has that engine working end-to-end against real Apple servers (core/tools/sap-online-
+ * host-test.cpp) and a local signer daemon for it, sapd (127.0.0.1:8099, src/sapd.mm), already
+ * used by inject_mescal.mm for the App Store catalog (0 verificationFailure there). Reuse sapd's
+ * /sign here for the login POST's body too: best-effort (no header at all if sapd is not running
+ * or the sign fails), since this is still unconfirmed on-device.
+ */
+static int
+sapd_sign_socket(const void *body, size_t length, NSMutableData **out)
+{
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) {
+		return -1;
+	}
+	struct sockaddr_in address;
+	memset(&address, 0, sizeof(address));
+	address.sin_family = AF_INET;
+	address.sin_port = htons(8099);
+	address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	struct timeval timeout = {5, 0};
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+	if (connect(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
+		close(fd);
+		return -1;
+	}
+	char header[256];
+	int n = snprintf(header, sizeof(header),
+	                 "POST /sign HTTP/1.1\r\nHost: 127.0.0.1:8099\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",
+	                 length);
+	struct iovec parts[2] = {{header, (size_t)n}, {(void *)body, length}};
+	if (writev(fd, parts, 2) < 0) {
+		close(fd);
+		return -1;
+	}
+	NSMutableData *response = [NSMutableData data];
+	char chunk[4096];
+	for (;;) {
+		ssize_t got = recv(fd, chunk, sizeof(chunk), 0);
+		if (got <= 0) break;
+		[response appendBytes:chunk length:(NSUInteger)got];
+	}
+	close(fd);
+	*out = response;
+	return 0;
+}
+
+static NSData *
+sapd_sign_action(NSData *body)
+{
+	NSMutableData *response = nil;
+	if (sapd_sign_socket(body.bytes, body.length, &response) != 0 || response == nil) {
+		return nil;
+	}
+	const char *bytes = (const char *)response.bytes;
+	const NSUInteger length = response.length;
+	if (length < 12 || memcmp(bytes, "HTTP/1.1 200", 12) != 0) {
+		return nil;
+	}
+	NSRange crlf2 = [response rangeOfData:[@"\r\n\r\n" dataUsingEncoding:NSUTF8StringEncoding]
+	                               options:0 range:NSMakeRange(0, length)];
+	if (crlf2.location == NSNotFound) {
+		return nil;
+	}
+	NSUInteger start = crlf2.location + 4;
+	return [response subdataWithRange:NSMakeRange(start, length - start)];
+}
+
 static void (*original_set_http_body)(id, SEL, id);
 static void
 our_set_http_body(id self, SEL cmd, id body)
@@ -1085,7 +1161,19 @@ our_set_http_body(id self, SEL cmd, id body)
 	@try {
 		if ([self isKindOfClass:[NSMutableURLRequest class]] && [body isKindOfClass:[NSData class]]) {
 			NSURL *url = [(NSMutableURLRequest *)self URL];
-			if (url != nil && [url.host isEqualToString:@"gsas.apple.com"] &&
+			if (url != nil && [url.host isEqualToString:@"auth.itunes.apple.com"] &&
+			    [url.path containsString:@"/auth/v1/native"]) {
+				NSData *signature = sapd_sign_action(body);
+				if (signature != nil) {
+					[(NSMutableURLRequest *)self setValue:[signature base64EncodedStringWithOptions:0]
+					                    forHTTPHeaderField:@"X-Apple-ActionSignature"];
+					say("auth/v1/native: sapd signed the body (%lu bytes -> %lu byte signature, fairplay-88)",
+					    (unsigned long)[(NSData *)body length], (unsigned long)signature.length);
+				} else {
+					say("auth/v1/native: sapd did not answer (not running, or sign failed) -- "
+					    "sending without X-Apple-ActionSignature, fairplay-88");
+				}
+			} else if (url != nil && [url.host isEqualToString:@"gsas.apple.com"] &&
 			    [url.path containsString:@"postdata"]) {
 				id plist = [NSPropertyListSerialization propertyListWithData:body options:0 format:NULL error:NULL];
 				id req = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"Request") : nil;

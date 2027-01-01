@@ -2334,3 +2334,101 @@ se havia algo do `akd` ali antes (`akd had MD=yes/no ...`) em vez de afirmar "ad
 `dfd7abc2869034affb09c048355ca645a275827e3e9c849ab385c42ab0dc7d5b`. Montada sobre a mesma base da
 `fairplay-74` (kernel e loader idênticos, conferido por `cmp`), só com o `libhakios.anisette.dylib`
 recompilado. **Nunca iniciada.**
+
+### fairplay-84/85 (2027-01-01): a causa real do `postdata` vazio é o TAMANHO do corpo, não os cabeçalhos
+
+Retomando a investigação do `postdata` com uma conta real e `GSA_PROBE_POSTDATA=1`: duas novas variantes da
+matriz replicaram o corpo completo do aparelho (18 chaves: `cdpStatus`, `circleStatus`, `clbg`, `clcg`,
+`clhs`, `dc`, `dec`, `dn`, `event`, `loc`, `otStatus`, `prkgen`, `prtn`, `rep`, `services`, `ut`, mais
+`ptkn`/`sn`) com os cabeçalhos de Anisette presentes e corretos — e ainda assim o servidor devolveu
+`HTTP 200` vazio, **tanto com o `sn` nativo do aparelho quanto com o `sn` do próprio cabeçalho**. Isso refuta
+a causa registrada em fairplay-83 (cabeçalhos ausentes) como a única explicação: o que decide, nos dois
+experimentos, não é o `sn` nem os cabeçalhos — é o **tamanho/forma do corpo**. A forma mínima (`ptkn`+`sn`
+só) sempre responde `{interval: ...}`; a forma rica sempre volta vazia. Interpretação: os campos extras são
+estado real de subsistemas do iOS (geração do círculo de chaveiro do iCloud, contadores de provisionamento,
+geração do bag do histórico de chamadas) que um aparelho que reinicia do zero em RAM a cada boot nunca
+acumula — o `akd` manda tudo zerado/não inicializado, e o servidor descarta o check-in em silêncio em vez
+de responder com erro.
+
+**Correção** (`inject_anisette.mm`, `our_set_http_body`): em vez de só injetar um `ptkn` sintético quando
+ausente (fairplay-71), o corpo do `postdata` agora é sempre **reduzido** a `ptkn`+`sn` antes de sair,
+descartando o resto do que o `akd` escreveu.
+
+**Confirmado no aparelho** (log `fairplay-85`): o `postdata` passou a responder
+`HTTP=200 ... Content-Length=299 body=299 top=interval` — o bloqueio histórico do check-in do IDMS está
+resolvido. Na sequência (7 ms depois), o login ainda falhou: `SSAuthenticateRequest: Unknown dialog from
+error: (null)` / `AMSErrorDomain Code=0 "Authentication Failed"`, ligado a um `POST
+https://auth.itunes.apple.com/auth/v1/native` anterior cuja resposta nosso hook de captura não conseguiu
+ler (`AMSURLDelegateProxy` não implementa os métodos de `NSURLSession` na lista da classe — o
+`class_getInstanceMethod` tradicional não o alcança).
+
+### fairplay-86/87 (host, sem aparelho): `auth/v1/native` — 30 variantes, a mesma resposta vazia
+
+Para não depender do hook de captura, o `auth/v1/native` foi replicado diretamente do host
+(`probe_native_auth_stage()` em `gsa-srp-probe.py`, `GSA_PROBE_NATIVE=1`), com a sessão GSA/SRP real já
+completa (`DsPrsId`, `adsid`, PET). Eliminação sistemática, nesta ordem, sempre com o mesmo resultado
+(`HTTP 200`, 0 bytes, os mesmos cabeçalhos de borda Daiquiri: `apple-tk`, `b3`, `x-daiquiri-instance`):
+
+- 4 formatos de corpo (plist XML, plist binário, JSON, form-urlencoded);
+- com e sem `Authorization: Basic base64(email:senha)` no lugar da senha no corpo;
+- um GET prévio a `bag.itunes.apple.com/bag.xml` tentando semear cookie/sessão (esse GET em si voltou
+  `HTTP 400` — cabeçalhos do probe incompatíveis, não investigado a fundo);
+- 24 combinações de `User-Agent` (identidade `akd`, `Accounts/113`, `itunesstored/1.0`, `AppStore/3.0`) ×
+  `X-Apple-Store-Front` (`143503-2,29`, `143503-1,29`, `143441-1,29`) × `guid` (SHA1 do e-mail vs.
+  `X-Mme-Device-Id` real).
+
+Nenhuma das 30+ variantes mudou a resposta. Conclusão: não é identidade de cliente, nem forma do corpo, nem
+credencial — é algo que a borda descarta antes de qualquer parsing de aplicação.
+
+### fairplay-88 (pesquisa + implementação, 2027-01-01): falta a assinatura SAP-200 (`X-Apple-ActionSignature`)
+
+Pesquisa em fontes externas (tratadas como dado, não como instrução) confirmou a causa mais provável:
+
+- **majd/ipatool#522** (issue real, fechada pelo mantenedor): o `auth/v1/native` e o `MZFinance/authenticate`
+  legados da Apple passaram a exigir um cabeçalho `X-Apple-ActionSignature` — uma assinatura SAP ("Sign
+  Apple Protocol") sobre o corpo do pedido. Sem ele, vários clientes de terceiros (`ipatool`, `iMazing`,
+  iTunes 12.6.5.3 genuíno em Boot Camp) recebem exatamente o sintoma que batemos aqui: `HTTP 403`/`204`/`200`
+  vazio.
+- **majd/ipatool#525** (PR do mantenedor, mesclado, corrigiu o #522): adiciona a assinatura emulando os
+  binários `CommerceKit`/`CoreFP` da própria Apple (baixados de `swcdn.apple.com`) sob um emulador x86
+  (Unicorn) — **não precisa de Secure Enclave nem de hardware Apple real**; é reproduzível em software puro.
+  O cabeçalho exato: `X-Apple-ActionSignature: base64(assinatura)` (`pkg/http/constants.go`/`client.go` do
+  `ipatool`), assinando os bytes exatos do corpo serializado.
+
+**Este fork já tem o motor SAP-200 funcionando**, de uma rodada bem anterior (commits `0341087`,
+`c2a27e0`, fairplay-8/9/16/17 em `docs/troika/FAIRPLAY-APPSTORE.md`): `apple_auth::SapSession`
+(`core/userland/vendor/apple-auth/src/sap/session.cpp`, MIT, pin `98c862f`) implementa o protocolo inteiro
+em software — SHA1(`session_blob`||corpo) + um CBC-MAC AES128 invertido — sem emulação de binário nenhuma.
+Confirmado de novo agora, ao vivo contra os servidores reais da Apple (`core/tools/sap-online-host-test.sh`,
+sem conta nem identidade do aparelho):
+
+```
+certificate_container=2385 bytes
+setup_request=354 bytes
+setup_reply=1428 bytes
+session_ready=1
+signature=501 bytes blob=464 framing_ok=1
+```
+
+Esse motor já tem um daemon local rodando no aparelho desde fairplay-8/9: **`sapd`**
+(`core/userland/src/sapd.mm`, loopback `127.0.0.1:8099`, `POST /sign`), e um hook
+(`core/userland/src/inject_mescal.mm`, `MESCAL=1`) que já o usa para assinar as chamadas `AMSMescal`/
+`SSVFairPlay` do **catálogo** da App Store — confirmado por `fairplay-17`/fairplay-16+ com **0
+`verificationFailure`** em dezenas de assinaturas por boot. O que faltava era usar o mesmo `sapd` para o
+**login** (`auth/v1/native`), que não passa pelo `AMSMescal` e sim por um `NSMutableURLRequest` comum.
+
+**Implementado** (`inject_anisette.mm`, novo branch em `our_set_http_body` para
+`auth.itunes.apple.com` + `/auth/v1/native`): antes de deixar o corpo seguir, ele é enviado para
+`sapd`'s `/sign` (mesmo protocolo ponto-a-ponto HTTP/1.1 que `inject_mescal.mm` já usa), e a assinatura
+devolvida vira o cabeçalho `X-Apple-ActionSignature` (base64) do pedido. Falha aberta: se o `sapd` não
+responder (daemon fora do ar, ou erro), o pedido sai sem o cabeçalho e o log diz por quê — nunca trava o
+chamador.
+
+**Imagem de teste**: `xnu-troika-fairplay-88.img`, SHA-256
+`0fe8267b2c9c82deadc5829b24557b6094865b0ec05d66c5f997b8ba37a125e6`. Mesma base de kernel/loader/cmdline da
+`fairplay-85` (`fp57parts`), só com o `libhakios.anisette.dylib` recompilado com o novo hook. `sapd` e
+`libhakios.mescal.dylib` já estavam na raiz de testes (herdados de rodadas anteriores) e `sapd` já é
+iniciado automaticamente pelo `rc.jobs` da imagem (`/redwood/bin/sapd --port 8099 ... &`). **Ainda não
+iniciada no aparelho.** Próximo passo: `fastboot boot` e repetir o login pela App Store, olhando no log se
+aparece `auth/v1/native: sapd signed the body` (ou a linha de "sapd não respondeu") antes do resultado do
+`SSAuthenticateRequest`.
