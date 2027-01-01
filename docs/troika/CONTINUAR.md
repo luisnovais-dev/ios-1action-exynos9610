@@ -18,7 +18,7 @@ Depois de copiar, dentro de `troika/`:
 - IPSW iPhone10,3/10,6, iOS 16.5 (20F66): cada um baixa o seu; como as imagens foram geradas: [IMAGENS.md](IMAGENS.md).
 - Os fontes da Apple/Mesa são obtidos pelos scripts citados no README da raiz.
 
-## 3. Estado do aparelho (2026-12-28)
+## 3. Estado do aparelho (2027-01-01)
 `system_b` tem o sistema do iOS, `userdata` é o `/var` persistente e o XNU mora no `boot_b`: o aparelho
 liga do zero por ele ([ESTADO.md](ESTADO.md), [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)). Não iniciar
 Android do outro slot, porque ele pode formatar o `userdata`. O registro anterior, de 2026-12-27, com
@@ -38,8 +38,8 @@ Já feito no aparelho: [ESTADO.md](ESTADO.md).
 Cumpridos desde então: iOS com 7 núcleos, `/var` persistente, toque, GPU, Wi-Fi e Bluetooth no iOS,
 brilho e 4 GB de RAM até a tela inicial ([ESTADO.md](ESTADO.md)). Não usar o instalador da raiz
 (INSTALL.md): é de outro aparelho; o do troika está em [INSTALACAO.md](INSTALACAO.md).
-Falta, em resumo: Metal nos aplicativos, áudio/vibração/lanterna testados, sensores e câmeras, sono com
-núcleos desligados e consumo, carga controlada, 8 núcleos no iOS e modem por último.
+O que falta e em que branch está cada frente: [ESTADO.md](ESTADO.md#frentes-abertas-conferido-em-2027-01-01).
+Boa parte do trabalho de 2026-12-31 ainda não está na `main`.
 
 A imagem de sistema (2 504 351 744 bytes) cabe em `system` (3 GB) e serve de raiz em `system_b` ([IOS-BOOT.md](IOS-BOOT.md)).
 
