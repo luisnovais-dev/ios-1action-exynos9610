@@ -600,16 +600,51 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         if rh_lower.get("x-apple-amd-action") in ("SP", "SM"):
             amd_data = rh_lower.get("x-apple-amd-data") or ""
             print("  native auth [%s]: amd-action=%s data=%d chars" % (label, rh_lower.get("x-apple-amd-action"), len(amd_data)))
-            finish_body = plistlib.dumps({"guid": guid, "clientData": amd_data}, fmt=plistlib.FMT_XML)
-            finish_headers = {"Content-Type": "application/x-apple-plist",
-                               "User-Agent": h.get("User-Agent", "Configurator/2.21"),
-                               "Accept-Language": "en-US"}
-            st2, raw2, rh2 = http("https://auth.itunes.apple.com/auth/v1/otp/1.5/finish",
-                                   finish_headers, finish_body, "POST")
-            print("  native auth [%s]: otp/1.5/finish POST {guid,clientData} -> HTTP %d (%d bytes)" %
-                  (label, st2, len(raw2)))
-            st3, raw3, rh3 = http(url, h2, body, "POST")
-            print("  native auth [%s]: retry after otp/finish -> HTTP %d (%d bytes)" % (label, st3, len(raw3)))
+            # fairplay-111: the raw finish (echoing the challenge as clientData) is HTTP 500
+            # (fairplay-110); the clientData must come from a real ADI ProvisioningSession
+            # over this challenge. native-provision-probe (core/tools/native-provision-probe.mm)
+            # does begin->POST otp/1.5/finish->finish and prints the fresh AMD pair; retry the
+            # native POST with it (re-signed, since the body is unchanged only the headers move).
+            prov_helper = os.environ.get("GSA_PROBE_NATIVE_PROVISION_HELPER", "/private/tmp/native-provision-probe")
+            fresh_amd = None
+            if os.path.exists(prov_helper):
+                try:
+                    pres = subprocess.run([prov_helper, guid, amd_data], stdout=subprocess.PIPE,
+                                           stderr=subprocess.PIPE, timeout=120)
+                    pout = pres.stdout.decode()
+                    pd = dict(line.split("=", 1) for line in pout.splitlines() if "=" in line)
+                    if pres.returncode == 0 and pd.get("AMD") and pd.get("AMD_M"):
+                        fresh_amd = pd
+                        print("  native auth [%s]: provisioned a fresh AMD pair via helper (amd=%d chars, amd_m=%d chars)" %
+                              (label, len(pd["AMD"]), len(pd["AMD_M"])))
+                    else:
+                        print("  native auth [%s]: provision helper failed rc=%d: %s" %
+                              (label, pres.returncode, pres.stderr.decode(errors="replace").strip().splitlines()[-1:]))
+                except Exception as exc:
+                    print("  native auth [%s]: provision helper error: %s" % (label, exc))
+            else:
+                print("  native auth [%s]: no GSA_PROBE_NATIVE_PROVISION_HELPER at %s" % (label, prov_helper))
+            if fresh_amd:
+                h3 = dict(h2)
+                h3["X-Apple-AMD"] = fresh_amd["AMD"]
+                h3["X-Apple-AMD-M"] = fresh_amd["AMD_M"]
+                st3, raw3, rh3 = http(url, h3, req_body, "POST")
+                extra = ""
+                try:
+                    r3 = plistlib.loads(raw3)
+                    if isinstance(r3, dict):
+                        extra = " top=%s failureType=%s customerMessage=%s" % (
+                            sorted(r3.keys()), r3.get("failureType"), r3.get("customerMessage"))
+                except Exception:
+                    extra = " body=%r" % raw3[:160]
+                print("  native auth [%s]: retry after provisioning -> HTTP %d (%d bytes)%s" %
+                      (label, st3, len(raw3), extra))
+                # fairplay-107/110: after provisioning the next native answer is the 2FA step
+                # (ErrAuthCodeRequired on the reference client). If the body asks for a code and
+                # no code was supplied yet, a fresh GSA_PROBE_2FA_CODE retry is the step-3 flow;
+                # log the ask explicitly so the maintainer knows when to send the code.
+                if raw3 and b"Configurator" in raw3 or (extra and "BadLogin" in extra):
+                    print("  native auth [%s]: server is asking for the 2FA step -- supply the code now" % label)
 
     # fairplay-90 (host): majd/ipatool#525 does NOT sign auth/v1/native at all -- it dropped that
     # endpoint entirely ("shouldRetryWithLegacyAuthenticate" removed) and signs only the legacy

@@ -2906,3 +2906,28 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   native de novo -> 2FA anexado a senha (`password+code`), com o codigo do mantenedor
   fornecido **no disparo**, nunca antes (janela curta).
 
+
+### fairplay-111 (host, 2027-01-01): passo 2 implementado -- provisioning ADI do SM/SP validado no host
+
+- **Helper novo** `core/tools/native-provision-probe.mm`: recebe guid + challenge
+  (`x-apple-amd-data`) do `native`, monta
+  `ProvisioningSession(challenge, HardwareId(guid), now, ProfileKind::store)`, manda
+  `{clientData: base64(request()), guid}` ao `otp/1.5/finish`, recebe
+  `settingInfo`/`transportKey`, fecha com `finish()` e imprime o par
+  `AMD=<otp_header>` / `AMD_M=<machine_id_header>` -- o mesmo primitivo que
+  `inject_anisette.mm:729` usa no aparelho, agora exposto ao host. Fluxo espelha o
+  `ProvisionStoreAnisette` do ipatool (MIT), com o ADI da apple-auth (MIT) no lugar do
+  `ModernADI` deles; nenhum asset da Apple no repo.
+- **Validacao isolada** (sem 2FA): challenge `SP` fresco do `native` minimo assinado ->
+  helper devolveu `provisioned ok (ptm 375 bytes)` e par AMD de 32/80 chars. O
+  provisioning existe e fecha -- nao e o finish cru da fairplay-110.
+- **Fiacao no probe**: `gsa-srp-probe.py` le `x-apple-amd-action`/`-data`
+  case-insensitive e, em `SP`/`SM`, chama o helper
+  (`GSA_PROBE_NATIVE_PROVISION_HELPER`, compilado pelo `gsa-srp-probe.sh`) e repete o
+  `native` com `X-Apple-AMD/-AMD-M` frescos. Uma sessao completa de validacao morreu
+  antes, no GSA: `SRP complete -> 503`, e na repeticao `ec=-22406` ("correct password")
+  -- cooldown/throttle da borda apos as rodadas repetidas de hoje, nao falha do
+  provisioning. **Passo 3 adiado**: sessao com 2FA (`password+code`, codigo fornecido no
+  disparo) so deve rodar com a borda fria, para nao queimar a janela nem a conta.
+- **Creditos**: github.com/majd/ipatool (MIT, fluxo); apple-auth (MIT, ADI).
+

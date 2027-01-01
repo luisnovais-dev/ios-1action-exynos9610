@@ -1,0 +1,135 @@
+// native-provision-probe.mm (fairplay-111): completes the Store provisioning action
+// (SM/SP) returned by POST auth.itunes.apple.com/auth/v1/native, exactly as
+// ipatool's ProvisionStoreAnisette does but with this fork's apple-auth ADI.
+//
+//   challenge (x-apple-amd-data, base64) + guid (12 hex) from stdin/argv
+//     -> ProvisioningSession(challenge, HardwareId(guid), now, ProfileKind::store)
+//     -> request() = CPIM (base64) -> {clientData, guid} -> POST otp/1.5/finish
+//     -> settingInfo/transportKey -> finish() -> Profile
+//     -> prints AMD=<otp_header> / AMD_M=<machine_id_header> to stdout.
+//
+// Run by core/tools/gsa-srp-probe.py (GSA_PROBE_NATIVE_PROVISION_HELPER) after a
+// signed native attempt returns x-apple-amd-action SM|SP; the probe then retries
+// the native POST with the fresh X-Apple-AMD/-AMD-M pair. No account, no credential
+// is handled here -- the challenge is a public provisioning nonce for the guid.
+// Credit: flow follows majd/ipatool internal/storeauth (MIT); ADI math is the
+// vendored apple-auth (MIT). No Apple asset is embedded or committed.
+#import <Foundation/Foundation.h>
+#include "apple_auth/core.hpp"
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <string>
+
+static NSData *post_plist_data(NSString *url, NSData *body, NSDictionary *headers, long *statusOut)
+{
+	NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+	cfg.connectionProxyDictionary = @{};
+	cfg.timeoutIntervalForRequest = 20;
+	cfg.timeoutIntervalForResource = 30;
+	NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg];
+	NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
+	request.HTTPMethod = @"POST";
+	for (NSString *name in headers) [request setValue:headers[name] forHTTPHeaderField:name];
+	request.HTTPBody = body;
+	__block NSData *responseBody = nil;
+	__block long status = 0;
+	__block NSError *transportError = nil;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	[[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+		responseBody = data;
+		transportError = error;
+		if ([response isKindOfClass:[NSHTTPURLResponse class]]) status = ((NSHTTPURLResponse *)response).statusCode;
+		dispatch_semaphore_signal(done);
+	}] resume];
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 35 * NSEC_PER_SEC)) != 0) {
+		*statusOut = -1;
+		return nil;
+	}
+	if (transportError != nil) {
+		fprintf(stderr, "native-provision-probe: transport: %s\n", transportError.localizedDescription.UTF8String);
+		*statusOut = -1;
+		return nil;
+	}
+	*statusOut = status;
+	return responseBody;
+}
+
+static NSDictionary *parse_plist(NSData *data)
+{
+	if (data == nil || data.length == 0) return nil;
+	id parsed = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:nil error:nil];
+	return [parsed isKindOfClass:[NSDictionary class]] ? parsed : nil;
+}
+
+static NSData *binary_field(NSDictionary *dict, NSString *key)
+{
+	id value = dict[key];
+	if ([value isKindOfClass:[NSData class]]) return value;
+	if ([value isKindOfClass:[NSString class]])
+		return [[NSData alloc] initWithBase64EncodedString:value options:NSDataBase64DecodingIgnoreUnknownCharacters];
+	return nil;
+}
+
+int main(int argc, char **argv)
+{
+	@autoreleasepool {
+		if (argc < 3) {
+			fprintf(stderr, "usage: native-provision-probe <guid12hex> <challenge-b64> [finishURL]\n");
+			return 2;
+		}
+		NSString *guid = @(argv[1]);
+		NSString *challenge = @(argv[2]);
+		NSString *finishURL = (argc > 3) ? @(argv[3]) : @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish";
+		NSData *spim = [[NSData alloc] initWithBase64EncodedString:challenge options:NSDataBase64DecodingIgnoreUnknownCharacters];
+		if (spim == nil || spim.length == 0) {
+			fprintf(stderr, "native-provision-probe: bad challenge base64\n");
+			return 2;
+		}
+		apple_auth::HardwareId hw{};
+		NSData *hwData = [[NSData alloc] initWithBase64EncodedString:guid options:0];
+		(void)hwData;
+		for (size_t i = 0; i < hw.size() && i * 2 + 1 < strlen(argv[1]); ++i) {
+			unsigned int byte = 0;
+			sscanf(argv[1] + i * 2, "%2x", &byte);
+			hw[i] = (std::uint8_t)byte;
+		}
+		std::vector<std::uint8_t> spimBytes((const std::uint8_t *)spim.bytes, (const std::uint8_t *)spim.bytes + spim.length);
+		apple_auth::ProvisioningSession session(spimBytes, hw,
+		                                        static_cast<std::uint32_t>(time(nullptr)),
+		                                        apple_auth::ProfileKind::store);
+		NSString *clientData = @(apple_auth::base64(session.request()).c_str());
+		NSDictionary *payload = @{@"clientData" : clientData, @"guid" : guid};
+		NSError *serError = nil;
+		NSData *body = [NSPropertyListSerialization dataWithPropertyList:payload format:NSPropertyListXMLFormat_v1_0 options:0 error:&serError];
+		if (body == nil) {
+			fprintf(stderr, "native-provision-probe: serialize: %s\n", serError.localizedDescription.UTF8String);
+			return 3;
+		}
+		long status = 0;
+		NSData *replyData = post_plist_data(finishURL, body,
+		    @{@"User-Agent" : @"Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
+		      @"Content-Type" : @"application/x-apple-plist", @"Accept" : @"*/*"}, &status);
+		NSDictionary *reply = parse_plist(replyData);
+		NSDictionary *finish = [reply[@"Response"] isKindOfClass:[NSDictionary class]] ? reply[@"Response"] : reply;
+		if (replyData == nil || status != 200 || ![finish isKindOfClass:[NSDictionary class]]) {
+			fprintf(stderr, "native-provision-probe: finish HTTP %ld, %lu bytes\n", status, (unsigned long)replyData.length);
+			return 4;
+		}
+		NSData *trust = binary_field(finish, @"transportKey");
+		NSData *ptm = binary_field(finish, @"settingInfo");
+		if (trust.length != 16 || ptm == nil) {
+			fprintf(stderr, "native-provision-probe: finish without transportKey/settingInfo (keys: %s)\n",
+			        [[finish allKeys] componentsJoinedByString:@","].UTF8String);
+			return 5;
+		}
+		apple_auth::Block trustKey{};
+		[trust getBytes:trustKey.data() length:16];
+		std::vector<std::uint8_t> ptmBytes((const std::uint8_t *)ptm.bytes, (const std::uint8_t *)ptm.bytes + ptm.length);
+		apple_auth::Profile profile = session.finish(ptmBytes, trustKey);
+		std::uint32_t counter = apple_auth::time_counter((std::int64_t)time(nullptr));
+		printf("AMD=%s\nAMD_M=%s\n", profile.otp_header(counter).c_str(), profile.machine_id_header().c_str());
+		fprintf(stderr, "native-provision-probe: provisioned ok (ptm %lu bytes)\n", (unsigned long)ptm.length);
+		return 0;
+	}
+}
