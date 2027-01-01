@@ -2450,6 +2450,65 @@ observado (`404`→`204`), mas não foram suficientes para destravar uma respost
 investigar se a assinatura precisa estar vinculada ao fluxo específico da conta/bag (não aos endpoints
 públicos genéricos `s.mzstatic.com`/`fpinit.itunes.apple.com` que usamos) — não iniciado.
 
+### fairplay-93 a 96 (host, 2027-01-01): lendo o código real do `ipatool` — `apple-tk` descartado, "store AMD" era hipótese errada, endpoint legado já não existe no bag
+
+Mais pelo host, conta real, sem tocar no aparelho, agora lendo o **código-fonte real** do `majd/ipatool`
+(`gh repo clone`, não só os issues) em vez de só inferir pelo comportamento da borda:
+
+- **fairplay-93**: hipótese (atribuída ao "NamiOS", não verificada de primeira mão) de que faltava um
+  segundo perfil ADI `ProfileKind::store` (`X-Apple-AMD`/`-AMD-M` "store AMD", separado do AuthKit) e um
+  `deviceGUID` de 6 bytes. Implementado `core/tools/store-amd-probe.mm` (provisiona esse par de verdade
+  pelo host, sem aparelho/conta) e plugado no probe. **Resultado: nenhuma mudança** — `native auth` continua
+  `HTTP 200` vazio, sem `X-Apple-AMD-Action`, com ou sem o par AMD.
+- **fairplay-94**: para não perder nenhum sinal, o probe passou a imprimir todos os cabeçalhos de borda da
+  resposta do `native auth`, não só `X-Apple-AMD-Action`/`Retry-After`. Achado: a resposta sempre traz
+  `apple-tk='false'`, idêntico em toda tentativa.
+  - **Pesquisa sobre `apple-tk`/`x-apple-lokamai-no-cache`**: busca na web e no GitHub não achou nenhuma
+    documentação real de nenhum dos dois (relatado como tal, não inventado). Mas a issue real
+    `majd/ipatool#627` tem, num log de outro usuário, uma resposta `HTTP 200` de **conta realmente
+    desabilitada** (`"CustomerMessage":"Your account is disabled."`, corpo cheio, não vazio) que TAMBÉM traz
+    `"Apple-Tk":"false"`. Ou seja, `apple-tk: false` aparece tanto numa resposta vazia (a nossa) quanto numa
+    resposta de erro completa e legítima (a de outro usuário) — não é sinal de bloqueio silencioso. **Pista
+    descartada.**
+  - **Risco real, não só teórico**: essa mesma issue (`#627`) tem múltiplos usuários relatando a **conta
+    Apple desabilitada de verdade** ("For security reasons") depois de usar o `ipatool` para login nesses
+    mesmos endpoints — inclusive o mantenedor do `ipatool` reconhecendo que pode ter sido causa. O mantenedor
+    decidiu continuar mesmo assim (2027-01-01), ciente do risco; registrado aqui para quem continuar depois.
+- **fairplay-95**: clonado o repositório real do `ipatool` (`gh repo clone majd/ipatool`) e lido
+  `pkg/appstore/appstore_login.go`, `appstore_bag.go`, `internal/storeauth/anisette.go`, `constants.go`.
+  Três diferenças concretas do que estávamos mandando:
+  1. O endpoint do login legado **não é literal** — vem do bag ao vivo
+     (`init.itunes.apple.com/bag.xml?ix=6`, campo `authenticateAccount`); quando o host é
+     `buy.itunes.apple.com` o caminho é reescrito para `/WebObjects/MZFinance.woa/wa/authenticate/`
+     (barra final que estava faltando no nosso probe).
+  2. O conjunto de headers de verdade é bem menor que a captura do aparelho sugeria: sem
+     `X-Apple-ADSID`/`X-DSID`/`X-Apple-Client-Application`/`X-Apple-Ignore-Account-Conversion`/`X-Apple-Tz`;
+     `X-Apple-I-SRL-NO` é a string literal `"0"`, não um serial real; e `X-Apple-AMD`/`-AMD-M` são só
+     `X-Apple-I-MD`/`-MD-M` (os MESMOS headers do login AuthKit/GSA) **renomeados** — confirma que a
+     hipótese do perfil ADI de loja separado (fairplay-93) estava errada: o `ipatool` não tem isso.
+  3. User-Agent real: `"Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6"`
+     (string completa, não só `"Configurator/2.21"`); `attempt` no corpo é a string `"1"`, não um inteiro.
+  Reescrito `probe_native_auth_stage()` pra seguir essa receita à risca (bag real, headers mínimos, UA e
+  corpo exatos).
+- **fairplay-96**: rodando com a receita fiel, o bag ao vivo (conta real, 2027-01-01) respondeu
+  `authenticateAccount=https://auth.itunes.apple.com/auth/v1/native` — **o endpoint legado
+  `MZFinance.woa/wa/authenticate` não existe mais nesse bag**: a Apple migrou o campo `authenticateAccount`
+  pra apontar direto pro `auth/v1/native`. Ou seja, `native auth` e `mzfinance` nas nossas tentativas já
+  eram o MESMO endpoint, com o mesmo resultado (`HTTP 200` vazio) — não duas rotas distintas como a
+  investigação anterior supunha.
+
+**Honesto, de novo**: depois de eliminar 30+ combinações de headers/corpo/User-Agent/storefront/guid
+(fairplay-86/87), testar a assinatura SAP-200 (fairplay-89), a hipótese "store AMD" (fairplay-93) e ler o
+código real do cliente que funciona (fairplay-95), toda variação testada pelo host **continua devolvendo
+`HTTP 200` vazio, byte a byte idêntico**, no único endpoint que o bag real aponta hoje. Isso, somado ao
+relato confirmado de contas desabilitadas (`ipatool#627`), é sinal forte de bloqueio no edge/antifraude da
+Apple (camada `MZAuth`/Daiquiri, possivelmente ligada ao dispositivo/IP/padrão de acesso, não a nada que
+controlamos no corpo ou nos headers) — fora do alcance de ajuste client-side pelo host. Próximo passo, se
+alguém continuar: comparar com uma captura de rede de um iPhone genuíno (jailbroken ou não) fazendo esse
+mesmo login, já que é a única fonte que mostra o que realmente muda entre um cliente aceito e um rejeitado;
+ou aceitar que esta rota específica (login nativo da App Store, não o catálogo anônimo, que já funciona)
+fica em aberto por ora.
+
 ## Estado consolidado em 2027-01-01 (todas as fases, P0–P6)
 
 Resumo de onde cada fase está e o que falta para fechá-la, juntando tudo acima (substitui o resumo de
@@ -2474,18 +2533,21 @@ identity.json`). Nada pendente.
   (provado no host desde fairplay-59, no aparelho desde fairplay-85 com `postdata` também respondendo
   `{interval:...}` em vez de vazio — o bug era o corpo ficar grande demais com estado zerado do RAM-boot,
   corrigido reduzindo a `ptkn`+`sn`, fairplay-84/85).
-- **App Store: sign-in nativo da loja (`accountsd` → `auth/v1/native`/`MZFinance` legado) — ABERTO.** É o
-  bloqueio atual: mesmo com o GSA/postdata ok, o login termina em
-  `SSAuthenticateRequest: Unknown dialog from error: (null)`. Eliminado pelo host (fairplay-86/87): não é
-  formato de corpo, `Authorization`, `User-Agent`, storefront nem `guid`. A hipótese mais forte
-  (fairplay-88/92, pesquisa em `majd/ipatool#522`/`#525`) é a assinatura SAP-200 `X-Apple-ActionSignature`,
-  que este fork sabe calcular em software puro (confirmado ao vivo contra a Apple) — mas assinada com uma
-  sessão SAP genérica (não vinculada à conta/bag) a resposta não mudou no `auth/v1/native` e ficou
-  intermitente (`204`/`403`/`404`) no `MZFinance` legado, nunca um `200` real em 4 tentativas. **Falta**:
-  (a) testar se a `SapSession` precisa vir do fluxo específico da conta (bag com `SAPConfig` dela, não os
-  endpoints públicos genéricos que usamos); (b) se isso não destravar, o gancho de captura no aparelho
-  (`AMSURLProtocolHandler`/`completionHandler`, registrado como alternativa desde o início) para ver a
-  resposta real que o `accountsd` recebe, que pode carregar informação que a réplica pelo host não tem.
+- **App Store: sign-in nativo da loja (`accountsd` → `auth/v1/native`) — ABERTO.** É o bloqueio atual:
+  mesmo com o GSA/postdata ok, o login termina em `SSAuthenticateRequest: Unknown dialog from error: (null)`.
+  Eliminado pelo host, exaustivamente (fairplay-86/87/89/93/95/96): não é formato de corpo, `Authorization`,
+  `User-Agent`, storefront, `guid`, assinatura SAP-200 genérica nem um suposto segundo perfil ADI de loja
+  (hipótese testada e descartada, fairplay-93) — **toda variação testada devolve o mesmo `HTTP 200` vazio,
+  byte a byte idêntico**, inclusive depois de replicar fielmente o cliente real (`ipatool`, lendo o código-
+  fonte dele: bag ao vivo, headers mínimos, User-Agent e corpo exatos, fairplay-95). O bag ao vivo confirma
+  (fairplay-96) que o endpoint "legado" `MZFinance` nem existe mais — `authenticateAccount` aponta direto
+  pra `auth/v1/native`, então não há duas rotas distintas para comparar. **Risco adicional confirmado**: a
+  issue real `majd/ipatool#627` relata contas Apple desabilitadas de verdade após login automatizado nesses
+  mesmos endpoints; o mantenedor decidiu continuar mesmo assim (2027-01-01), ciente do risco. **Falta**: o
+  gancho de captura no aparelho (`AMSURLProtocolHandler`/`completionHandler`, registrado como alternativa
+  desde o início) para ver a resposta real que o `accountsd` recebe — é a única fonte que ainda não foi
+  tentada e pode mostrar o que diferencia um cliente aceito de um rejeitado, já que nada client-side testado
+  pelo host mudou a resposta.
 
 **P4 — decrypt/instalação offline (FairPlay).** **Bloqueado por P3.** O motor FairPlay offline e o `fpdec`
 estão provados no host e no aparelho com vetores sintéticos (fairplay-2/5); os hooks pass-through em
