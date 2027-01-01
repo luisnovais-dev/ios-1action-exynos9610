@@ -1191,6 +1191,11 @@ mme_v1_rewrite(id request)
 			set_request_header(rewritten, @(kSerialNumber), @"X-Apple-I-SRL-NO");
 			set_request_header(rewritten, login_user_agent(), @"User-Agent");
 			set_request_header(rewritten, @"com.apple.Preferences", @"X-Apple-Client-App-Name");
+			/* the v2 request carries Device-UDID = the phone's native UDID; the host v1 that
+			 * passed had no such header at all -- align it to the identity like X-Mme-Device-Id */
+			if ([rewritten valueForHTTPHeaderField:@"Device-UDID"] != nil) {
+				set_request_header(rewritten, login_device_id(), @"Device-UDID");
+			}
 			/* the v2 body only had Device-Configuration-Mode; v1 needs the clock headers that
 			 * anchor the OTP of X-Apple-I-MD (the host request carried them) */
 			NSDateFormatter *clock = [NSDateFormatter new];
@@ -2010,10 +2015,47 @@ our_task_cancel(id self, SEL cmd)
 	}
 }
 
+/* fairplay-79: the device's postdata (gsas.../Gsservice2/postdata) carries HB-Token, MD-LU,
+ * SRL-NO, Client-Info, Device-Id -- but NOT X-Apple-I-MD/MD-M/MD-RINFO; host run fairplay-79:
+ * dropping those three turns 200/interval into 200 {ec=-22410, sec=-1}, the payload StoreServices
+ * cannot map (Unknown dialog). The akd asked anisetteDataForURLRequest for this URL but never
+ * copied the OTP/MID/rinfo into the headers: put them there at task creation. */
+static id
+postdata_add_anisette_headers(id request)
+{
+	@try {
+		if (![request isKindOfClass:[NSMutableURLRequest class]]) {
+			return request;
+		}
+		NSMutableURLRequest *rq = (NSMutableURLRequest *)request;
+		if (![rq.URL.host isEqualToString:@"gsas.apple.com"] ||
+		    ![rq.URL.path containsString:@"postdata"]) {
+			return request;
+		}
+		const auto ah = AnisetteProvider::shared().headers();
+		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD"] == nil) {
+			set_request_header(rq, ns(ah.one_time_password), @"X-Apple-I-MD");
+		}
+		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD-M"] == nil) {
+			set_request_header(rq, ns(ah.machine_id), @"X-Apple-I-MD-M");
+		}
+		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD-RINFO"] == nil) {
+			set_request_header(rq, [NSString stringWithFormat:@"%llu", (unsigned long long)ah.routing_info],
+			                   @"X-Apple-I-MD-RINFO");
+		}
+		say("postdata: anisette headers added (MD %lu chars, MID %lu chars, rinfo present)",
+		    (unsigned long)ns(ah.one_time_password).length, (unsigned long)ns(ah.machine_id).length);
+	} @catch (NSException *exception) {
+		say("postdata: anisette header add failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	return request;
+}
+
 static id
 our_data_task_wrapped(id self, SEL cmd, id request, id handler)
 {
 	request = mme_v1_rewrite(request);
+	request = postdata_add_anisette_headers(request);
 	if (handler != nil && auth_capture_want(request)) {
 		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
 		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -2031,6 +2073,7 @@ static id
 our_upload_task_wrapped(id self, SEL cmd, id request, id body, id handler)
 {
 	request = mme_v1_rewrite(request);
+	request = postdata_add_anisette_headers(request);
 	if (handler != nil && auth_capture_want(request)) {
 		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
 		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -2048,6 +2091,7 @@ static id
 our_data_task_plain(id self, SEL cmd, id request)
 {
 	request = mme_v1_rewrite(request);
+	request = postdata_add_anisette_headers(request);
 	if (auth_capture_want(request) &&
 	    objc_getAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey) == nil) {
 		auth_capture_log(request, nil, nil, nil, nil, "sent");

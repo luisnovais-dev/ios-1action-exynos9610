@@ -2257,3 +2257,25 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **fairplay-73 (ac38b5ed85814a03...)**: `client-id` do v1 reescrito agora = `login_device_id()`;
   log de `has-colon` no segredo do Authorization e do client-id nativo (estrutura: tamanhos e
   presenca de ':', nunca valores). Proximo: bootar a 73 e repetir o login em Ajustes.
+### fairplay-79/80 (2026-12-31 20:5x-21:0x): mecanismo da App Store confirmado; NAC real testado; P5 200
+
+- **Hipotese da App Store CONFIRMADA (host, run com POSTDATA)**: hb+ptkn COM os tres headers de
+  anisette -> 200 `interval`; **hb+ptkn SEM X-Apple-I-MD/MD-M/MD-RINFO (a forma do aparelho) ->
+  HTTP200 com `{ec=-22410, em='This action could not be completed. Try again.', sec=-1}`** — o
+  erro que o StoreServices nao mapeia (Unknown dialog). O akd pede anisetteDataForURLRequest para
+  o postdata mas NAO copia OTP/MID/rinfo nos headers. **Fix no dylib (fairplay-74, aacffb7d...)**:
+  postdata_add_anisette_headers() injeta os tres quando ausentes, nos tres construtores de task.
+- **NAC real (apple-nac do ehmo/imsg, Apache-2.0)**: helper Rust (examples/nac_v7_helper no clone
+  /private/tmp/imsg-review) - GET cert-1.0.plist -> verify_cert_chain (Apple Root CA OK) ->
+  build_request 338 B -> initializeValidation -> session-info 698 B -> key_establishment ->
+  mint_v7 **613 B** com o client-info de 83 chars embutido, parse_v7 OK. No probe:
+  `GSA_PROBE_NAC_HELPER=<bin> GSA_PROBE_MME=1` testa o v2 com o stamp REAL -> **mesmo HTTP409
+  ICLOUD_UNSUPPORTED_DEVICE** (nao 200); com CI moderno (macOS;26.5.2/AOSKit, 86 chars) tambem
+  409. **NAC e necessario, mas nao basta** — falta outro vinculo (ver hipoteses).
+- **P5 COMPLETO no host**: `get_account_settings` com Basic **email:pet** -> **HTTP200 11026 B**
+  top=['appleAccountInfo', 'com.apple.mobileme', 'protocolVersion', 'tokens']; dsid:mmeAuthToken
+  da spec -> 401 UNAUTHORIZED. (O probe tenta as tres formas e para no 200.)
+- **Hipoteses para o 409 do v2**: (1) o v2 quer anisette provisionada compativel com o
+  cliente/stamp (MAC/hardware do aparelho x identidade da anisette remota); (2) o stamp tem de
+  ser para o header+identidade+anisette todos do mesmo emissor; (3) outro campo do corpo v2.
+  Registrado como proxima investigacao (off-line ou host).

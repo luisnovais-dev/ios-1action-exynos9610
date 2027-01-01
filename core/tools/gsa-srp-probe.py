@@ -226,7 +226,20 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     claimed_body = {"Header": {}, "Request": {"cpd": {"bootstrap": True, "icscrec": True,
                     "pbe": False, "prkgen": True, "svct": "iCloud"},
                     "sn": h.get("X-Apple-I-SRL-NO", "")}}
+    # fairplay-79: the DEVICE's postdata carries X-Apple-HB-Token, X-Apple-I-MD-LU, SRL-NO,
+    # Client-Info, Device-Id, UrlSwitch-Info -- but NOT X-Apple-I-MD / MD-M / MD-RINFO (the
+    # anisette OTP/MID/rinfo). Its first reply was 200 with Content-Length 0, not interval.
+    # Does dropping the three MD headers turn hb+ptkn's 200/interval into 200/empty?
+    dev_hdrs = {k: v for k, v in no_token.items()
+                if k not in ("X-Apple-I-MD", "X-Apple-I-MD-M", "X-Apple-I-MD-RINFO")}
+    no_adsid = {k: v for k, v in dev_hdrs.items() if k.lower() != "x-apple-adsid"}
     experiments = [
+        ("hb+ptkn WITH md headers (host pass)", no_token, {"X-Apple-HB-Token": hb_hdr},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32}}),
+        ("hb+ptkn WITHOUT md headers (device shape)", dev_hdrs, {"X-Apple-HB-Token": hb_hdr},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32}}),
+        ("hb+ptkn WITHOUT md/ADSID (device shape)", no_adsid, {"X-Apple-HB-Token": hb_hdr},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32}}),
         ("hb+urlswitch(idms)", no_token,
          {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms}, empty),
         ("urlswitch(idms) only", no_token, {"X-Apple-I-UrlSwitch-Info": urlswitch_idms}, empty),
@@ -379,6 +392,56 @@ def probe_mme_stage(hdrs, cpd, session, email):
     h2["X-Mme-Nas-Qualify"] = b64(b"\x02" + os.urandom(596))
     st, raw, rh = http(v2_url, h2, v2_body, "POST")
     show("mme v2 with dummy597B stamp", st, raw, rh)
+    # fairplay-80: the REAL v7 stamp from the apple-nac helper (Apache-2.0 crate of ehmo/imsg).
+    # The helper mints the 597+ byte stamp for the exact client_info; immg docs05: header value =
+    # base64(validation_data_v7), and the client_info inside the stamp must equal the
+    # X-MMe-Client-Info header sent. Expected here: HTTP 200 (not 409 ICLOUD_UNSUPPORTED_DEVICE).
+    helper = os.environ.get("GSA_PROBE_NAC_HELPER", "")
+    if helper:
+        ci = hdrs.get("X-MMe-Client-Info", "")
+        p = subprocess.run([helper, ci], capture_output=True, text=True, timeout=120)
+        sys.stderr.write(p.stderr[-800:])
+        stamp = next((ln.split("=", 1)[1] for ln in p.stdout.splitlines()
+                      if ln.startswith("NAC_V7_B64=")), None)
+        if not stamp:
+            print("  mme v2 with real NAC stamp: helper produced no stamp (rc=%d)" % p.returncode)
+        else:
+            h3 = mme_headers("application/x-plist")
+            h3["X-Mme-Nas-Qualify"] = stamp
+            st, raw, rh = http(v2_url, h3, v2_body, "POST")
+            r3 = show("mme v2 with REAL NAC v7 stamp", st, raw, rh)
+            if isinstance(r3, dict):
+                dels = r3.get("delegates")
+                if isinstance(dels, dict):
+                    for name in sorted(dels):
+                        d = dels[name]
+                        if isinstance(d, dict):
+                            print("    delegate %s status=%s" % (name, d.get("status")))
+                    sd = (dels.get("com.apple.mobileme") or {}).get("service-data") or {}
+                    if isinstance(sd, dict):
+                        toks = sd.get("tokens") or {}
+                        print("    mobileme token-keys=%s" % sorted(toks.keys()) if isinstance(toks, dict) else "")
+            print("  [mme] stamp len=%d b64=%d chars" % (len(base64.b64decode(stamp)), len(stamp)))
+            # hypothesis: v2 also wants the modern macOS/AOSKit client-info (imsg docs05) rather
+            # than the Mac OS X;10.12.6/AuthKit identity; mint the stamp for that string and send it
+            modern = os.environ.get("GSA_PROBE_MODERN_CI",
+                "<MacBookPro13,3> <macOS;26.5.2;25F84> <com.apple.AOSKit/282 (com.apple.accountsd/113)>")
+            p2 = subprocess.run([helper, modern], capture_output=True, text=True, timeout=120)
+            stamp2 = next((ln.split("=", 1)[1] for ln in p2.stdout.splitlines()
+                           if ln.startswith("NAC_V7_B64=")), None)
+            if stamp2:
+                h4 = mme_headers("application/x-plist")
+                h4["X-MMe-Client-Info"] = modern
+                h4["X-Mme-Nas-Qualify"] = stamp2
+                st, raw, rh = http(v2_url, h4, v2_body, "POST")
+                r4 = show("mme v2 REAL stamp + modern CI (%s chars)" % len(modern), st, raw, rh)
+                if isinstance(r4, dict):
+                    dels = r4.get("delegates")
+                    if isinstance(dels, dict):
+                        for name in sorted(dels):
+                            d = dels[name]
+                            if isinstance(d, dict):
+                                print("    delegate %s status=%s" % (name, d.get("status")))
     if isinstance(r2, dict) and mme_token is None:
         dels = r2.get("delegates")
         if isinstance(dels, dict):
