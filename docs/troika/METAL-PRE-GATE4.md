@@ -3956,3 +3956,19 @@ chamador compromete o predecessor só depois da leitura, caso em que a
 espera nova trava onde antes lia o clear, o que a sessão mostra como
 trava nomeada em vez de pixel errado. Critério pré-Gate 4 segue aberto só
 pelo SpriteKit desenhando de forma estável; Gate 4 fechado.
+
+### Sessão glmetal36 (2027-01-01): espera no getBytes, SpriteKit segue transparente
+
+Imagem `xnu-troika-glmetal36.img`, SHA-256
+`28e6c4f386f2370b94195cc495c949df20638f3284ed8e82a00f580b17abf6ec`,
+`restart_to=fastboot`, frontend dos commits `f59d4c5` e `1572cb1` (espera
+de recurso vendo buffer comprometido sem submeter, `getBytes` esperando o
+draw). Trava às 05:01:31 -03, só `fastboot boot` pela RAM, slot `b` antes e
+depois, nenhuma partição escrita, trava liberada e conferida ausente;
+removida só a `glmetal34` superada.
+
+Visto: aba GPU 70/4/0/0/10, `spritekit.texture` FAIL transparente mesmo com
+o `getBytes` do Jet nomeado e esperando, o que refuta leitura cedo demais
+como causa suficiente. Aba Metal `done` 107/21/1/8, só o SIGABRT nomeado do
+`mps.scale`, `metal.scenekit` PASS magenta de novo e `metal.mem.room` PASS
+sem respring. Pré-Gate 4 aberto só pelo SpriteKit estável; Gate 4 fechado.
