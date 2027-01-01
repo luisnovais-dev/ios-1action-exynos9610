@@ -2287,15 +2287,23 @@ auth_capture_watch(id session, id request)
 	SEL sel_resp = sel_registerName("URLSession:dataTask:didReceiveResponse:completionHandler:");
 	SEL sel_data = sel_registerName("URLSession:dataTask:didReceiveData:");
 	SEL sel_done = sel_registerName("URLSession:task:didCompleteWithError:");
-	if ([delegate isKindOfClass:[NSProxy class]]) {
-		/* fairplay-97: AMSURLDelegateProxy has none of the three selectors in ITS OWN method list
-		 * (class_getInstanceMethod finds nothing, which is what blocked this until now), but a
-		 * proxy like this almost always answers -forwardingTargetForSelector: with the REAL,
-		 * concrete delegate underneath -- a plain object that does implement them -- so the
-		 * runtime can fast-forward without ever building an NSInvocation. Ask the proxy itself,
-		 * without touching it: if it hands back a real object, wrap THAT object's class with the
-		 * exact same, already-proven auth_capture_install() below; if it has no real answer (nil,
-		 * or the proxy again), fall back to the old honest log line, unchanged. */
+	Class cls = object_getClass(delegate);
+	/* Only wrap selectors the delegate really implements: adding one it does not have would change
+	 * what the session calls (and a pure forwarder has no Method to wrap). */
+	bool any = class_getInstanceMethod(cls, sel_resp) != NULL ||
+	           class_getInstanceMethod(cls, sel_data) != NULL || class_getInstanceMethod(cls, sel_done) != NULL;
+	if (!any) {
+		/* fairplay-97/98: AMSURLDelegateProxy has none of the three selectors in ITS OWN method
+		 * list (class_getInstanceMethod finds nothing, which is what blocked this until now) --
+		 * fairplay-97 assumed that meant it was an NSProxy, but the on-device log (fairplay-97
+		 * run) showed the opposite: this exact "has no URLSession methods" message fired for it,
+		 * which only happens AFTER the isKindOfClass:[NSProxy class] branch, meaning the class is
+		 * NOT an NSProxy subclass at all -- it is a plain NSObject overriding
+		 * -forwardingTargetForSelector: by itself (a common, lighter alternative to NSProxy for
+		 * exactly this kind of delegate-forwarding). Ask it the same question regardless of what
+		 * it derives from: if it hands back a different, real object whose class implements at
+		 * least one of the three, switch to watching THAT class with the same, already-proven
+		 * auth_capture_install() below; otherwise fall back to the old honest log line. */
 		id real = nil;
 		if ([delegate respondsToSelector:@selector(forwardingTargetForSelector:)]) {
 			@try {
@@ -2310,26 +2318,24 @@ auth_capture_watch(id session, id request)
 				real = nil;
 			}
 		}
-		if (real == nil || real == delegate || [real isKindOfClass:[NSProxy class]]) {
-			say("auth-capture: delegate is a forwarding proxy (%s) with no real target: reply not captured",
-			    class_getName(object_getClass(delegate)));
+		Class real_cls = real != nil ? object_getClass(real) : Nil;
+		bool real_any = real_cls != Nil && real != delegate &&
+		                (class_getInstanceMethod(real_cls, sel_resp) != NULL ||
+		                 class_getInstanceMethod(real_cls, sel_data) != NULL ||
+		                 class_getInstanceMethod(real_cls, sel_done) != NULL);
+		if (!real_any) {
+			say("auth-capture: delegate %s has no URLSession methods (forwardingTargetForSelector: %s): "
+			    "reply not captured", class_getName(cls),
+			    real == nil ? "nil" : class_getName(real_cls));
 			return;
 		}
-		say("auth-capture: delegate proxy (%s) forwards to %s -- watching that instead",
-		    class_getName(object_getClass(delegate)), class_getName(object_getClass(real)));
+		say("auth-capture: delegate %s forwards to %s -- watching that instead",
+		    class_getName(cls), class_getName(real_cls));
 		delegate = real;
+		cls = real_cls;
 	}
-	Class cls = object_getClass(delegate);
 	std::lock_guard<std::mutex> guard(auth_capture_mu);
 	if (auth_capture_find(cls) != NULL || auth_capture_class_count >= 8) {
-		return;
-	}
-	/* Only wrap selectors the delegate really implements: adding one it does not have would change
-	 * what the session calls (and a pure forwarder has no Method to wrap). */
-	bool any = class_getInstanceMethod(cls, sel_resp) != NULL ||
-	           class_getInstanceMethod(cls, sel_data) != NULL || class_getInstanceMethod(cls, sel_done) != NULL;
-	if (!any) {
-		say("auth-capture: delegate %s has no URLSession methods: reply not captured", class_getName(cls));
 		return;
 	}
 	auth_capture_class *slot = &auth_capture_classes[auth_capture_class_count];
