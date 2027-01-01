@@ -2632,3 +2632,71 @@ precisa responder algo, antes de copiar de novo, sem fingir
 capacidade. Critério pré-Gate 4 segue não fechado, porque CoreImage e
 SpriteKit não desenham, houve SIGABRT do `mps.scale` e respring, e o
 SceneKit segue branco; Gate 4 continua fechado.
+
+## Iteração pós-`glmetal23`: slot 22 confirma o span e imagem `glmetal24`
+
+Só compila até a próxima sessão, sem trava tomada e sem boot por cima.
+A revisão do par 21/22 contra a tolerância total achou a diferença que o
+registro da sessão não nomeava: nas `glmetal18` e `glmetal22` o slot 22
+sempre chegou com `a=b=c=0`, e na `glmetal23`, com `q0`/`q1`
+preenchidos, ele chegou nas 20 chamadas com `a` e `b` ponteiros e `c`
+igual ao tamanho do módulo. O chamador leu o preenchimento e montou a
+chamada do slot 22 a partir dele; tolerância sem grafo não é ignorância
+do span entregue. A leitura que cabe agora é o slot 22 como
+confirmação, validação ou liberação do span, com o retorno `0` podendo
+ser lido como falha e o módulo descartado antes de qualquer grafo, o
+que também combina com o HUNG depois dos slots no `coreimage.default`:
+nada trava dentro do par, o desenho é que não nasce. A ordem
+tamanho/ponteiro e um terceiro campo ficam sem testar nesta rodada,
+porque `q2`/`q3`/`q4` chegam como ponteiros constantes, não campos
+vazios, e trocar a ordem entregaria um inteiro pequeno onde o chamador
+agora prova ler ponteiro.
+
+A sonda mantém o preenchimento de `q0`/`q1`, loga como os argumentos do
+slot 22 se relacionam com o span entregue e com `q2`/`q3`/`q4`, só
+relações e deslocamentos de página, sem endereços, e responde `1` só
+quando o span devolvido confere com o entregue: confirmação nomeada de
+bytes reais, sem fingir capacidade. Se o grafo aparecer, a peça era a
+confirmação; se nada mudar com `confirming 1` no log, o retorno do slot
+22 é ignorado e a falta está no caminho de desenho depois dos slots, que
+a fila passa a capturar pelo censo inteiro de `native-metal:` na janela
+do CoreImage, não só pelas linhas de `libraryData`. Conformidade verde
+neste computador nas duas cópias, com o trecho do stub idêntico entre
+elas. A alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue não tocada nem
+incluída, como única modificação local fora deste commit.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da
+cópia `metal-wip`, que é a que sobe na imagem, tem 985.640 bytes e
+SHA-256
+`e24038cb7431a702807b937da8c9c2e3251fb57dd41c53cf2cb63db984f1540e`; o
+da cópia `core`, só compilada, tem 965.128 bytes e SHA-256
+`3500d7197c02d8f379a67bd64c8aa03dec3db435e9ecc0d6584cc80eb95cd354`. O
+ramdisk `glmetal-root24.apfs` tem 24.195.072 bytes e SHA-256
+`a2c6a314862716d5f52ff106aca07e2c0bb16c6b1d763b76b6dce62c4cd4681c`,
+diferindo da árvore da `glmetal23` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal24.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada11-20261231/`,
+arquivo novo, 53.164.032 bytes, SHA-256
+`5ff6027c25353736b1c9036d357c6041cccba2387581e326ca03e8f8fd2735aa`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de
+boot-args da `glmetal23`.
+
+Fila curta da próxima sessão, assim que a trava estiver livre, sem
+teste que dependa de interação do mantenedor, com `fastboot boot` pela
+RAM, nenhuma partição escrita e nunca Android: pré-voo com cópia em
+arquivo novo e hash dos dois lados, espaço conferido e limpeza só de
+imagens próprias superadas, `restart_to=fastboot` dentro da cópia e
+slot `b`; aba GPU primeiro e inteira, com o censo inteiro de
+`native-metal:` capturado na janela do CoreImage e do SpriteKit para
+nomear o caminho de desenho depois dos slots, o grafo de stitching
+aparecendo se o pedido acontecer e as relações do slot 22 no log; aba
+Metal em seguida, com o `metal.mem.room` por último em abertura fresca
+depois de colhidos os demais resultados, MPS, SceneKit e `metal.perf`
+com clock e temperatura durante a medição; retorno ao fastboot, slot
+`b` conferido e liberação imediata da trava ao terminar ou travar, sem
+segurar o aparelho para análise. Não sabido até a sessão: se a
+confirmação do slot 22 destrava o grafo e se CoreImage e SpriteKit
+desenham. Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.

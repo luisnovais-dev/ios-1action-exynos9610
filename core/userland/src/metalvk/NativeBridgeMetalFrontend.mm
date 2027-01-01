@@ -838,6 +838,7 @@ struct NBLibraryDataObject {
  uint64_t position;
  uint64_t bytesLength;
  const uint8_t *bytes;
+ uint64_t lastSpan;uint64_t lastSpanSize;uint64_t lastQ2;uint64_t lastQ3;uint64_t lastQ4;
  unsigned char tail[256];
 };
 // Exact semantics for the slots evidence names, never classified by register shape, because
@@ -898,6 +899,18 @@ struct NBLibraryDataObject {
 // size, and keeps the glmetal22 return value so one variable changes. If the caller then
 // parses the module, the graph can appear; if q0/q1 are not pointer/size, the fall or
 // the unchanged black names it. Nothing is faked: same retained bytes, refusal returns 0.
+// glmetal23 filled q0/q1 in all twenty calls, tolerated with no graph and the same
+// numbers as glmetal22 -- but slot 22 changed shape: zeroed arguments in glmetal18/22,
+// and in glmetal23 a=pointer, b=pointer, c=module size every time. The caller read the
+// fill and built the slot 22 call from it, so total tolerance is not total ignorance:
+// slot 22 is the confirmation/validation/release of the delivered span, and answering
+// 0 may be read as failure, discarding the module before any graph. This probe keeps
+// the q0/q1 fill, logs how slot 22's arguments relate to the delivered span and to
+// q2/q3/q4 (relations and page offsets only, no addresses), and answers 1 only when
+// the span handed back matches the span delivered -- a named confirmation of real
+// bytes, not a faked capability. Order swap (size/pointer) and a third field stay
+// untested: q2/q3/q4 arrive as constant pointers, not empty fields, and swapping
+// would hand the caller a small integer where it now demonstrably reads a pointer.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
@@ -923,9 +936,11 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
    NSLog(@"native-metal: libraryData slot 21 source-ok %llu bytes at %llu sum %llu first 0x%x last 0x%x returning bytes pointer, filling c q0/q1 when both zero",
        (unsigned long long)take,(unsigned long long)a,(unsigned long long)sum,
        object->bytes[a],object->bytes[a+take-1]);
+   if(c>0x10000) {object->lastQ2=((uint64_t *)c)[2];object->lastQ3=((uint64_t *)c)[3];object->lastQ4=((uint64_t *)c)[4];}
    if(c>0x10000 && ((uint64_t *)c)[0]==0 && ((uint64_t *)c)[1]==0) {
     ((uint64_t *)c)[0]=(uint64_t)(uintptr_t)(object->bytes+a);
     ((uint64_t *)c)[1]=take;
+    object->lastSpan=(uint64_t)(uintptr_t)(object->bytes+a);object->lastSpanSize=take;
     NSLog(@"native-metal: libraryData slot 21 c filled q0=bytes+%llu q1=%llu",
         (unsigned long long)a,(unsigned long long)take);
    } else if(c>0x10000) {
@@ -934,7 +949,15 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
    object->position=a+take;result=(uintptr_t)(object->bytes+a);
   }
  }
- else if(slot==22) {result=0;}
+ else if(slot==22) {
+  BOOL spanBack=(a==object->lastSpan||b==object->lastSpan)&&c==object->lastSpanSize&&object->lastSpanSize!=0;
+  NSLog(@"native-metal: libraryData slot 22 relations a-is-span %d b-is-span %d b-minus-a-is-size %d c-is-size %d a-is-q2 %d a-is-q3 %d a-is-q4 %d b-is-q2 %d b-is-q3 %d b-is-q4 %d a-page-offset %llu b-page-offset %llu confirming %d",
+      a==object->lastSpan,b==object->lastSpan,object->lastSpanSize!=0&&b>a&&b-a==object->lastSpanSize,
+      c==object->lastSpanSize,a==object->lastQ2,a==object->lastQ3,a==object->lastQ4,
+      b==object->lastQ2,b==object->lastQ3,b==object->lastQ4,
+      (unsigned long long)(a&0xfff),(unsigned long long)(b&0xfff),spanBack);
+  result=spanBack?1:0;
+ }
  else if(slot==23) {object->position=a<=object->bytesLength?a:object->bytesLength;}
  else if(slot==24) {
   uint64_t want=b,avail=object->position<object->bytesLength?object->bytesLength-object->position:0;
