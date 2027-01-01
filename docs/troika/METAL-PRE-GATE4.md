@@ -4197,3 +4197,18 @@ nova trava onde antes lia o clear, o que a sessão mostra como trava nomeada
 em vez de pixel errado. Critério
 pré-Gate 4 segue aberto só pelo SpriteKit desenhando de forma estável;
 Gate 4 fechado.
+
+### Sessão glmetal39 (2027-01-01): espera de attachment, fresco segue preto
+
+Imagem `xnu-troika-glmetal39.img`, SHA-256
+`a8ad7f8886025ad8023d3f70f6d617ff3a7c8d7ff1f1bd6a664f8df0be328b8e`,
+`restart_to=fastboot`, frontend do commit `83b155d`, aba Metal primeiro.
+Trava às 05:49:18 -03, só `fastboot boot` pela RAM, slot `b` antes e
+depois, nenhuma partição escrita, trava liberada e conferida ausente;
+removida só a `glmetal37` superada.
+
+Visto: `metal.spritekit` fresco FAIL preto nas duas aberturas mesmo com a
+espera de recurso vendo attachment do passe, `metal.scenekit` PASS, aba
+Metal `done` 107/21/1/8 só com o SIGABRT nomeado; depois `spritekit.texture`
+PASS magenta e aba GPU 70/4/0/0/10. Pré-Gate 4 aberto só pelo SpriteKit
+estável; Gate 4 fechado.
