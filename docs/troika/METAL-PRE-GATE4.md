@@ -4588,3 +4588,29 @@ visto no aparelho nesta tentativa. A `glmetal43` segue só compilada e
 não provada; o critério pré-Gate 4 segue aberto só pelo SpriteKit
 estável e o Gate 4 segue fechado. Retomar exige o aparelho presente no
 USB do MacBook em fastboot no slot `b`.
+
+## Conferência off-line de 2027-01-01 (sem aparelho): dois testes de SpriteKit, e o aparelho em uso
+
+Sem trava, sem boot, sem partição escrita.
+
+Conferido no fonte do System Check e em todos os logs desta frente, versionados
+e brutos: `metal.spritekit` e `spritekit.texture` são testes diferentes. O
+primeiro, da aba Metal, usa `SKRenderer` num alvo BGRA8 64x64 próprio e lê com
+`getBytes`; o segundo, da aba GPU, usa `SKView textureFromNode:` e lê o
+`CGImage` de uma textura 32x32. **Não há nenhuma linha
+`metal.spritekit PASS` em nenhum log.** As passagens magenta das `glmetal31`,
+`glmetal34` e `glmetal38` a `glmetal42` são do `spritekit.texture`; nas
+`glmetal31` e `glmetal34` o `metal.spritekit` saiu SKIP (aba GPU antes) e FAIL
+preto (processo fresco). Logo, o desenho pelo `SKRenderer` ainda não foi visto
+nenhuma vez neste aparelho, e o PASS da aba GPU não é o "quadro bom" do mesmo
+caminho: a comparação do censo é entre dois caminhos distintos do SpriteKit.
+
+Imagem da próxima sessão, sem mudança: `xnu-troika-glmetal43.img`, 52.961.280
+bytes, SHA-256
+`2f4e4f1963f899de1bf1c54cca4c351bd74f5531e85c6fd631e29003473b2c43`,
+reconferido no MacBook.
+
+Aparelho: ausente do USB do MacBook nesta conferência, com outra frente
+(FairPlay) usando-o sem criar `/tmp/troika-device-lock`. A trava só protege
+quem a cria, e as regras comuns de sessão (`sessoes/README.md`) não a citam.
+Nenhum boot foi emitido por esta frente.
