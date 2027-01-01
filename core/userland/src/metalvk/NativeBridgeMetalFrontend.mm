@@ -808,6 +808,13 @@ static uint64_t nbDroppedLinkedCount(id descriptor,const char *key) {
  id privates=[linked respondsToSelector:@selector(privateFunctions)]?[linked valueForKey:@"privateFunctions"]:nil;
  return (uint64_t)[functions count]+(uint64_t)[privates count];
 }
+// Jet probe (glmetal27): one line per allocation site, so a session names whether a framework
+// that draws with empty bindings ever allocated the buffer or texture it should have bound.
+static void nbProbeAlloc(const char *kind,uint64_t bytes,NSString *caller) {
+ if(nbCensusOnce([NSString stringWithFormat:@"alloc %s %@",kind,caller]))
+  nbCensusLog([NSString stringWithFormat:@"native-metal: binding probe alloc %s %llu bytes caller %@",
+      kind,(unsigned long long)bytes,caller]);
+}
 static void nbCensusDropped(NSString *what,NSString *fields) {
  if(!fields.length)return;
  if(nbCensusOnce([NSString stringWithFormat:@"dropped %@ %@",what,fields]))
@@ -1714,6 +1721,44 @@ static void waitForResource(id resource) {
  gTimeResourceWait.add(began);
 }
 @implementation NBEncoder
+// SpriteKit/Jet probe (glmetal27): the FastSingle draw arrived with a valid pipeline and no
+// buffer, texture, sampler or bytes bound on this encoder, while other frameworks' draws in
+// the same log carry bindings, so the census works and Jet delivers its bindings somewhere
+// else, or nowhere. The first calls of each binding kind, every useResource/useHeap shape and
+// every selector a caller asks this encoder for and does not get are censused with the caller,
+// bounded, so the next session names the path Jet actually takes. Nothing here changes a
+// result: bindings still go to the bridge exactly as before, useResource/useHeap stay the
+// no-ops they were (resources are retained by the command buffer), and a missing selector
+// still answers NO.
+- (void)probeBinding:(const char *)kind stage:(uint32_t)stage index:(NSUInteger)index {
+ static std::atomic<uint64_t> seen[8][4];
+ const unsigned k=kind[0]=='b'&&kind[1]=='u'?0:kind[0]=='t'?1:kind[0]=='s'?2:kind[0]=='b'?3:4;
+ if(seen[k][stage<4?stage:3].fetch_add(1)<8)
+  nbCensusLog([NSString stringWithFormat:@"native-metal: binding probe %s stage%u idx%lu caller %@",
+      kind,stage,(unsigned long)index,nbFirstForeignCaller()]);
+}
+- (void)probeUse:(const char *)what resource:(id)resource detail:(NSString *)detail {
+ static std::atomic<uint64_t> seen;
+ if(seen.fetch_add(1)<16)
+  nbCensusLog([NSString stringWithFormat:@"native-metal: binding probe %s %@ class=%s id%llu caller %@",
+      what,detail,resource?object_getClassName(resource):"nil",
+      resource&&[resource isKindOfClass:[NBObject class]]?(unsigned long long)[(NBObject *)resource gpuResourceID]:0,
+      nbFirstForeignCaller()]);
+}
+- (BOOL)respondsToSelector:(SEL)selector {
+ const BOOL answer=[super respondsToSelector:selector];
+ if(!answer&&selector) {
+  const char *name=sel_getName(selector);
+  if(!strncmp(name,"set",3)||!strncmp(name,"use",3)||!strncmp(name,"draw",4)) {
+   static std::mutex lock;static std::unordered_map<std::string,bool> asked;
+   bool first=false;{std::lock_guard<std::mutex> guard(lock);first=asked.emplace(name,true).second;}
+   if(first)nbCensusLog([NSString stringWithFormat:
+       @"native-metal: binding probe encoder asked for missing selector %s caller %@",
+       name,nbFirstForeignCaller()]);
+  }
+ }
+ return answer;
+}
 - (void)dealloc {if(_handle)nmb_encoder_discard(_handle);}
 - (bool)check:(bool)ok what:(const char *)what {
  if(!ok)[_commandBuffer refuse:[NSString stringWithFormat:@"%s: %@",what,lastError()]];
@@ -1729,6 +1774,7 @@ static void waitForResource(id resource) {
 - (void)popDebugGroup {}
 // Stage 0 compute, 1 vertex, 2 fragment (the bridge's numbering).
 - (void)buffer:(id<MTLBuffer>)buffer offset:(NSUInteger)offset index:(NSUInteger)index stage:(uint32_t)stage {
+ [self probeBinding:"buffer" stage:stage index:index];
  if(buffer && ![(id)buffer isKindOfClass:[NBBuffer class]]){[_commandBuffer refuse:@"foreign buffer"];return;}
  if(buffer)[_commandBuffer.resourceOwners addObject:buffer];
  self.bindingSummary=[NSString stringWithFormat:@"%@ buffer stage%u idx%lu id%llu len%lu off%lu",
@@ -1738,6 +1784,7 @@ static void waitForResource(id resource) {
  [self check:nmb_encoder_set_buffer(_handle,stage,buffer?[(NBBuffer *)buffer handle]:nullptr,offset,(uint32_t)index) what:"setBuffer"];
 }
 - (void)texture:(id<MTLTexture>)texture index:(NSUInteger)index stage:(uint32_t)stage {
+ [self probeBinding:"texture" stage:stage index:index];
  if(texture && ![(id)texture isKindOfClass:[NBTexture class]]){[_commandBuffer refuse:@"foreign texture"];return;}
  if(texture)[_commandBuffer.resourceOwners addObject:texture];
  if(texture && [(NBTexture *)texture surface])[_commandBuffer.surfaces addObject:texture];
@@ -1752,11 +1799,13 @@ static void waitForResource(id resource) {
  [self check:nmb_encoder_set_texture(_handle,stage,texture?[(NBTexture *)texture handle]:nullptr,(uint32_t)index) what:"setTexture"];
 }
 - (void)sampler:(id<MTLSamplerState>)sampler index:(NSUInteger)index stage:(uint32_t)stage {
+ [self probeBinding:"sampler" stage:stage index:index];
  if(sampler && ![(id)sampler isKindOfClass:[NBSampler class]]){[_commandBuffer refuse:@"foreign sampler"];return;}
  self.bindingSummary=[NSString stringWithFormat:@"%@ sampler stage%u idx%lu",self.bindingSummary?:@"-",stage,(unsigned long)index];
  [self check:nmb_encoder_set_sampler(_handle,stage,sampler?[(NBSampler *)sampler handle]:nullptr,(uint32_t)index) what:"setSamplerState"];
 }
 - (void)bytes:(const void *)bytes length:(NSUInteger)length index:(NSUInteger)index stage:(uint32_t)stage {
+ [self probeBinding:"bytes" stage:stage index:index];
  self.bindingSummary=[NSString stringWithFormat:@"%@ bytes stage%u idx%lu len%lu",self.bindingSummary?:@"-",stage,(unsigned long)index,(unsigned long)length];
  [self check:nmb_encoder_set_bytes(_handle,stage,bytes,length,(uint32_t)index) what:"setBytes"];
 }
@@ -1768,12 +1817,15 @@ static void waitForResource(id resource) {
 - (void)updateFence:(id<MTLFence>)fence {[self fence:fence stages:0 update:true];}
 - (void)waitForFence:(id<MTLFence>)fence {[self fence:fence stages:0 update:false];}
 - (void)offset:(NSUInteger)offset index:(NSUInteger)index stage:(uint32_t)stage {
+ [self probeBinding:"offset" stage:stage index:index];
  [self check:nmb_encoder_set_buffer_offset(_handle,stage,offset,(uint32_t)index) what:"setBufferOffset"];
 }
 - (uint64_t)globalTraceObjectID {return (uint64_t)(uintptr_t)self;}
 - (void)setGlobalTraceObjectID:(uint64_t)value {(void)value;}
-- (void)useHeap:(id<MTLHeap>)heap {(void)heap;}
-- (void)useHeaps:(const id<MTLHeap> __unsafe_unretained [])heaps count:(NSUInteger)count {(void)heaps;(void)count;}
+- (void)useHeap:(id<MTLHeap>)heap {[self probeUse:"useHeap" resource:heap detail:@""];}
+- (void)useHeaps:(const id<MTLHeap> __unsafe_unretained [])heaps count:(NSUInteger)count {
+ [self probeUse:"useHeaps" resource:count?heaps[0]:nil
+     detail:[NSString stringWithFormat:@"count%lu",(unsigned long)count]];}
 @end
 
 @interface NBComputeEncoder : NBEncoder <MTLComputeCommandEncoder>
@@ -1814,7 +1866,9 @@ static void waitForResource(id resource) {
  if(s && ![(id)s isKindOfClass:[NBSampler class]]){[self.commandBuffer refuse:@"foreign sampler"];return;}
  [self check:nmb_compute_set_sampler_lod_clamps(self.handle,s?[(NBSampler *)s handle]:nullptr,lodMin,lodMax,(uint32_t)i) what:"setSamplerState:lodMinClamp:lodMaxClamp:atIndex:"];
 }
-- (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)u {(void)r;(void)u;}
+- (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)u {
+ [self probeUse:"useResource-compute" resource:r
+     detail:[NSString stringWithFormat:@"usage%lu",(unsigned long)u]];}
 - (void)memoryBarrierWithScope:(MTLBarrierScope)s {(void)s;}
 @end
 
@@ -2060,7 +2114,30 @@ static void logForeignPipelineCallers() {
      (unsigned long long)[(NBObject *)indirect gpuResourceID],(unsigned long)io]];
  [self check:nmb_render_draw_indexed_indirect(self.handle,t,k,[(NBBuffer *)b handle],o,[(NBBuffer *)indirect handle],io) what:"drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:"];
 }
-- (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)u stages:(MTLRenderStages)s {(void)r;(void)u;(void)s;}
+- (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)u stages:(MTLRenderStages)s {
+ [self probeUse:"useResource-render" resource:r
+     detail:[NSString stringWithFormat:@"usage%lu stages%lu",(unsigned long)u,(unsigned long)s]];}
+- (void)useResources:(const id<MTLResource> __unsafe_unretained [])resources count:(NSUInteger)count usage:(MTLResourceUsage)u stages:(MTLRenderStages)s {
+ [self probeUse:"useResources-render" resource:count?resources[0]:nil
+     detail:[NSString stringWithFormat:@"count%lu usage%lu stages%lu",
+         (unsigned long)count,(unsigned long)u,(unsigned long)s]];}
+// Public binding selectors this encoder did not answer before the Jet probe: a caller that
+// gates its binding on respondsToSelector: would skip silently instead of falling back, which
+// is one shape of the empty-bindings draw. Each forwards to the same bridge call as its
+// singular form, so answering them claims nothing new.
+- (void)setVertexTextures:(const id<MTLTexture> __unsafe_unretained [])t withRange:(NSRange)r {
+ for(NSUInteger k=0;k<r.length;k++)[self texture:t[k] index:r.location+k stage:1];}
+- (void)setVertexSamplerStates:(const id<MTLSamplerState> __unsafe_unretained [])s withRange:(NSRange)r {
+ for(NSUInteger k=0;k<r.length;k++)[self sampler:s[k] index:r.location+k stage:1];}
+- (void)setFragmentSamplerStates:(const id<MTLSamplerState> __unsafe_unretained [])s withRange:(NSRange)r {
+ for(NSUInteger k=0;k<r.length;k++)[self sampler:s[k] index:r.location+k stage:2];}
+- (void)setVertexSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lodMin lodMaxClamp:(float)lodMax atIndex:(NSUInteger)i {
+ (void)lodMin;(void)lodMax;[self sampler:s index:i stage:1];}
+- (void)setFragmentSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lodMin lodMaxClamp:(float)lodMax atIndex:(NSUInteger)i {
+ (void)lodMin;(void)lodMax;[self sampler:s index:i stage:2];}
+- (void)setVertexBuffers:(const id<MTLBuffer> __unsafe_unretained [])b offsets:(const NSUInteger [])o attributeStrides:(const NSUInteger [])strides withRange:(NSRange)r {
+ (void)strides;
+ for(NSUInteger k=0;k<r.length;k++)[self buffer:b[k] offset:o[k] index:r.location+k stage:1];}
 - (void)updateFence:(id<MTLFence>)fence afterStages:(MTLRenderStages)stages {[self fence:fence stages:stages update:true];}
 - (void)waitForFence:(id<MTLFence>)fence beforeStages:(MTLRenderStages)stages {[self fence:fence stages:stages update:false];}
 @end
@@ -3080,20 +3157,31 @@ static NSString *stitchNodeList(NSArray *nodes) {
 }
 - (id<MTLCommandQueue>)newCommandQueueWithMaxCommandBufferCount:(NSUInteger)count {(void)count;return [(id<MTLDevice>)self newCommandQueue];}
 // Apple's _MTLDevice base implements these by calling private layout SPI this port does not have; answer them honestly as unsupported.
-- (id<MTLArgumentEncoder>)newArgumentEncoderWithArguments:(NSArray<MTLArgumentDescriptor *> *)arguments {(void)arguments;return nil;}
-- (id<MTLIndirectCommandBuffer>)newIndirectCommandBufferWithDescriptor:(MTLIndirectCommandBufferDescriptor *)descriptor maxCommandCount:(NSUInteger)maxCount options:(MTLResourceOptions)options {(void)descriptor;(void)maxCount;(void)options;return nil;}
+- (id<MTLArgumentEncoder>)newArgumentEncoderWithArguments:(NSArray<MTLArgumentDescriptor *> *)arguments {
+ if(nbCensusOnce(@"newArgumentEncoderWithArguments"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: binding probe newArgumentEncoderWithArguments:%lu refused: argument buffers are tier 0 on this device caller %@",
+     (unsigned long)arguments.count,nbFirstForeignCaller()]);
+ return nil;}
+- (id<MTLIndirectCommandBuffer>)newIndirectCommandBufferWithDescriptor:(MTLIndirectCommandBufferDescriptor *)descriptor maxCommandCount:(NSUInteger)maxCount options:(MTLResourceOptions)options {
+ (void)descriptor;(void)options;
+ if(nbCensusOnce(@"newIndirectCommandBuffer"))nbCensusLog([NSString stringWithFormat:
+     @"native-metal: binding probe newIndirectCommandBuffer maxCommandCount%lu refused caller %@",
+     (unsigned long)maxCount,nbFirstForeignCaller()]);
+ return nil;}
 - (id<MTLBuffer>)newBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options {
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,nullptr);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
- nbNoteLargeAlloc("buffer",length,options,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
+ {NSString *caller=nbFirstForeignCaller();nbProbeAlloc("buffer",length,caller);
+  nbNoteLargeAlloc("buffer",length,options,caller);}return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options {
  if(!bytes)return nil;
  NmbBuffer *handle=nmb_buffer_new(gDevice,length,options,bytes);
  if(!handle){NBLOG(@"native-metal: buffer refused: %@",lastError());return nil;}
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;
- nbNoteLargeAlloc("buffer",length,options,nbFirstForeignCaller());return (id<MTLBuffer>)buffer;
+ {NSString *caller=nbFirstForeignCaller();nbProbeAlloc("buffer-bytes",length,caller);
+  nbNoteLargeAlloc("buffer",length,options,caller);}return (id<MTLBuffer>)buffer;
 }
 - (id<MTLBuffer>)newBufferWithBytesNoCopy:(void *)pointer length:(NSUInteger)length options:(MTLResourceOptions)options deallocator:(void (^)(void *,NSUInteger))deallocator {
  void *context=deallocator?(__bridge_retained void *)[deallocator copy]:nullptr;
@@ -3104,7 +3192,8 @@ static NSString *stitchNodeList(NSArray *nodes) {
  }
  gNoCopyAll++;if(context)gNoCopyMade++;
  NBBuffer *buffer=[NBBuffer new];buffer.handle=handle;buffer.options=options;buffer.wrapped=pointer;
- nbNoteLargeAlloc("buffer-nocopy",length,options,nbFirstForeignCaller());
+ {NSString *caller=nbFirstForeignCaller();nbProbeAlloc("buffer-nocopy",length,caller);
+  nbNoteLargeAlloc("buffer-nocopy",length,options,caller);}
  return (id<MTLBuffer>)buffer;
 }
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)d {
@@ -3112,6 +3201,7 @@ static NSString *stitchNodeList(NSArray *nodes) {
  NmbTexture *handle=nmb_texture_new(gDevice,&descriptor);noteFormat((uint32_t)descriptor.format,handle!=nullptr);
  if(!handle){NBLOG(@"native-metal: texture refused: %@",lastError());return nil;}
  NBTexture *texture=[NBTexture new];texture.handle=handle;nmb_texture_describe(handle,&descriptor);texture.descriptor=descriptor;
+ nbProbeAlloc("texture",descriptor.width*descriptor.height,nbFirstForeignCaller());
  if(descriptor.width*descriptor.height*descriptor.samples>=(4ull<<20))
   NSLog(@"native-metal: large texture fmt%llu %llux%llu s%llu usage%llu footprint %llu MB caller %@",
       (unsigned long long)descriptor.format,(unsigned long long)descriptor.width,

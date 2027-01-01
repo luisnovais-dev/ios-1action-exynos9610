@@ -3061,3 +3061,66 @@ pré-Gate 4 segue não fechado, porque o SpriteKit não desenha, houve
 SIGABRT do `mps.scale` e respring, e o SceneKit segue branco; Gate 4
 continua fechado. Próxima iteração off-line: nomear a causa do
 SpriteKit no log desta sessão antes de nova imagem.
+
+## Iteração pós-`glmetal27`: sonda dos bindings do Jet e imagem `glmetal28`
+
+Só compila até a próxima sessão. O log da `glmetal27` separa o
+SpriteKit do CoreImage: o pipeline `FastSingle` é válido e usado, o
+draw indexado sai com viewport e scissor postos, mas os bindings do
+draw estão vazios, sem buffer, textura, sampler ou bytes ligados no
+encoder, e o descriptor do pipeline não carrega atributos de vértice,
+portanto o shader espera os dados por buffers diretos que nunca
+chegam. O censo de bindings não é o defeito: draws de outros
+frameworks no mesmo log carregam bindings nomeados, e o do Jet é o
+único vazio. Também não há no log pedido de argument encoder, recusa
+de seletor nem alocação nomeada do Jet além do buffer de índices e
+dos alvos do passe. Ou seja, o Jet entrega os bindings por um caminho
+que este frontend não vê, ou não entrega porque condicionou a entrega
+a algo que respondemos diferente, e a sonda desta iteração nomeia o
+caminho sem fingir capacidade.
+
+A sonda, nas duas cópias do frontend, censura com chamador, de forma
+limitada: as primeiras chamadas de cada tipo de binding por estágio,
+buffer, textura, sampler, bytes e offset; `useResource` e
+`useResources` de render e compute e `useHeap`/`useHeaps`, que antes
+eram silenciosos; cada seletor `set*`, `use*` ou `draw*` que um
+chamador pergunta ao encoder e não recebe, uma vez por seletor, que é
+a forma de uma entrega condicionada a SPI ausente; e uma linha por
+sítio de alocação de buffer e textura, para separar nunca alocou de
+alocou e não ligou. Os seletores públicos de binding que o encoder
+não respondia passam a responder encaminhando para a mesma chamada da
+bridge da forma singular: texturas e samplers no plural nos dois
+estágios, sampler com clamp de LOD nos dois estágios e buffers de
+vértice com `attributeStrides`. Pedidos de argument encoder por
+argumentos e de indirect command buffer, antes `nil` silencioso,
+passam a ser recusados com censo e chamador. Nada muda de resultado:
+bindings seguem para a bridge como antes, `useResource`/`useHeap`
+seguem sem efeito porque os recursos são retidos pelo command buffer,
+e seletor ausente segue respondendo `NO`. Conformidade verde neste
+computador nas duas cópias, e a alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue fora.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 289 avisos em cada, seis a menos
+que na `glmetal27` porque os seletores novos fecharam avisos de
+protocolo. O plug-in da cópia `metal-wip` tem 1.035.432 bytes e
+SHA-256
+`8301f48474d2fca54c9dae923dda57631d35b905ea6702ba31da47129d110147`; o
+da cópia `core`, só compilada, tem 1.014.920 bytes e SHA-256
+`b25a061af818910a4e3c074ba1eaa6304adb60fa202879f4f3096ce0231b3adc`. O
+ramdisk `glmetal-root28.apfs` tem 24.203.264 bytes e SHA-256
+`c1ed438f5d7d41143df78f6cb8d62c97316d6d420c18172204d74b5c2ba4cc6e`,
+diferindo da árvore da `glmetal27` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal28.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada15-20270101/`,
+arquivo novo, 53.172.224 bytes, SHA-256
+`c7ea320e3943df860296880755f5e6c712cd2f335422caf052dd59c4a3046210`, com
+`restart_to=fastboot` confirmado dentro dela. Fila curta igual à da
+`glmetal27`: trava, pré-voo com hash dos dois lados e limpeza só de
+imagem própria superada, aba GPU inteira primeiro com o censo
+`binding probe` capturado na janela do SpriteKit, aba Metal com
+`metal.mem.room` por último em abertura fresca, retorno ao fastboot
+slot `b` e liberação imediata. Não sabido até a sessão: por onde o
+Jet entrega os bindings, ou se ele nem aloca o que deveria ligar.
+Critério pré-Gate 4 aberto e Gate 4 fechado.
