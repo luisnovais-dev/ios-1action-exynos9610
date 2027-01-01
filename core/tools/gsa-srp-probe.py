@@ -45,6 +45,30 @@ def http(url, headers, body=None, method="POST"):
     except urllib.error.HTTPError as e:
         return e.code, e.read(), dict(e.headers)
 
+
+class _NoRedirect(urllib.request.HTTPErrorProcessor):
+    def http_response(self, request, response):
+        return response
+    https_response = http_response
+
+
+def http_post_keep_method(url, headers, body, max_redirects=4):
+    # fairplay-90 (ipatool#513): buy.itunes.apple.com/.../authenticate answers with a 301/302 to a
+    # pod host (p7-buy.itunes.apple.com?Pod=7&PRH=7) that must be RE-POSTed with the same body --
+    # urllib's default HTTPRedirectHandler turns a POST into a GET on 301/302 (old HTTP semantics),
+    # silently losing the body. Follow redirects ourselves, keeping method and body every time.
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_JAR), _NoRedirect())
+    for _ in range(max_redirects):
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        with opener.open(req, timeout=30) as r:
+            status, raw, resp_headers = r.status, r.read(), dict(r.headers)
+        if status in (301, 302, 303, 307, 308) and resp_headers.get("Location"):
+            print("  (redirect %d -> %s)" % (status, resp_headers["Location"]))
+            url = resp_headers["Location"]
+            continue
+        return status, raw, resp_headers, url
+    return status, raw, resp_headers, url
+
 _JAR = cookiejar.CookieJar()
 
 def b64(b):
@@ -463,8 +487,8 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         h3 = dict(h)
         h3["Content-Type"] = "application/x-apple-plist"
         h3.update(extra_headers)
-        st, raw, rh = http(mz_url, h3, mz_body, "POST")
-        line = "  mzfinance authenticate [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
+        st, raw, rh, final_url = http_post_keep_method(mz_url, h3, mz_body)
+        line = "  mzfinance authenticate [%s] -> HTTP %d (%d bytes) url=%s" % (label, st, len(raw), final_url)
         if raw:
             try:
                 r = plistlib.loads(raw)
