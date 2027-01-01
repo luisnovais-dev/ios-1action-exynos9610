@@ -1,7 +1,8 @@
 # Metal: estado pré-Gate 4 consolidado (2027-01-01)
 
 Consolidação curada da frente `investigacao/metal-nativo` até a
-`glmetal42`, última imagem provada no aparelho. A branch de investigação
+`glmetal42`, de onde vem o código desta consolidação, com o que as imagens
+de diagnóstico `glmetal43` e `glmetal44` mostraram depois. A branch de investigação
 guarda o registro completo, sessão a sessão, e os logs seriais filtrados;
 aqui ficam só o estado, os marcos e o que falta. Nenhum log bruto entra
 nesta consolidação.
@@ -40,6 +41,20 @@ nesta consolidação.
   do alvo na bridge não entra nesta consolidação; a do frontend, provada
   nas duas imagens, entra.
 
+- `glmetal43` (flush dos buffers ligados antes do submit, imagem
+  `2f4e4f19…`): `metal.spritekit` seguiu preto nas duas aberturas. Coerência
+  dos buffers de CPU não é causa suficiente. Aba Metal `done` 107/21/1/8,
+  aba GPU `done` 70/4/0/0/10, `metal.mem.room` PASS sem panic.
+- `glmetal44` (diagnóstico: clear verde no passe do `metal.spritekit`, imagem
+  `89406ac5…`): meio e canto leram verde. **O draw do sprite não escreve
+  nada no alvo.** A textura 2x2 recebe branco da CPU. Aba Metal `done`
+  107/21/1/8, aba GPU `done` 69/5/0/0/10, com `spritekit.texture` FAIL
+  `(0,0,0,0)` nesta sessão; `metal.mem.room` PASS, 1.937 MB, sem panic.
+- `metal.spritekit` (aba Metal, `SKRenderer`) **nunca passou em nenhum log**.
+  Ele é outro teste que o `spritekit.texture` (aba GPU,
+  `SKView textureFromNode:`), e é o segundo que já desenhou magenta, de forma
+  intermitente.
+
 ## Só compila
 
 - Reflexão honesta a partir dos metadados AIR reais
@@ -51,22 +66,12 @@ nesta consolidação.
 - Conformidade do frontend verde nas duas cópias
   (`core/tools/metal/frontend-conformance-check.py`). A modificação
   local pré-existente nesse arquivo ficou fora desta consolidação.
-- `glmetal43` tratava coerência: flush dos buffers ligados antes do
-  submit e derivação do alvo fora da bridge (commit `9540845` na branch
-  de investigação). A imagem foi montada (52.961.280 bytes, SHA-256
-  `2f4e4f19…`, `restart_to=fastboot`) e copiada ao MacBook com hash
-  idêntico, mas a tentativa de sessão em 2027-01-01 não emitiu boot: o
-  aparelho estava ausente do USB do MacBook. Nada dela foi visto no
-  aparelho, então o flush não entra nesta consolidação.
-
 ## Não sabido
 
-- Por que o SpriteKit fresco falha preto ou transparente e passa depois
-  de outra aba ou abertura: desenho depende de estado acumulado ainda
-  não nomeado. Hipóteses principais, por evidência e pesquisa: coerência,
-  layout ou residência do alvo e da textura amostrada; cache ou chave de
-  variante de pipeline; depth/stencil e load/store do passe. Reflexão
-  faltando e leitura cedo demais foram refutadas como causa única.
+- Por que o draw do `metal.spritekit` não escreve nada: se não há fragmento
+  (posições, índices, viewport ou rasterização) ou se os fragmentos saem com
+  alfa zero (cor ou textura lidas como zero pela GPU).
+- Por que o `spritekit.texture` oscila entre magenta e transparente.
 - Se a suspeita do panic da `glmetal41` na bridge recompilada se confirma.
 - Fluidez do caminho nativo: não implementado, não medido.
 
@@ -80,9 +85,10 @@ Gate aprovado em 2027-01-01, item a item:
    `mps.scale`, cumprido; ele entra no critério do Gate 5.
 3. CoreImage desenhando: cumprido desde a `glmetal27` e mantido.
 4. SpriteKit desenhando de forma estável: **aberto, é o único item que
-   falta.** Passou magenta nas `glmetal31` e `glmetal34` e na aba GPU
-   das `glmetal38` a `glmetal42`, falhou transparente nas `glmetal35`
-   a `glmetal37` e fresco preto nas `glmetal38` a `glmetal42`.
+   falta.** O `metal.spritekit` nunca passou. O `spritekit.texture` passou
+   magenta em várias sessões (entre elas `glmetal31`, `glmetal34` e
+   `glmetal38` a `glmetal43`) e falhou em outras (`glmetal35` a `glmetal37`
+   e `glmetal44`).
 5. SceneKit desenhando com pipeline válido: cumprido desde a
    `glmetal35`.
 6. Falhas restantes todas classificadas: cumprido, incluindo causa
@@ -118,11 +124,12 @@ excluídos do critério, com justificativa no
 |---|---|---|
 | `glmetal9` | Gate 2, aba Metal fecha `done` pela primeira vez | Metal 98/23/8/8, GPU 67/4/3/10 |
 | `glmetal27` | CoreImage desenha | GPU 71/3/0/10 |
-| `glmetal31` | SpriteKit desenha magenta pela primeira vez | GPU 71/3/0/10 |
+| `glmetal31` | `spritekit.texture` desenha magenta pela primeira vez | GPU 71/3/0/10 |
 | `glmetal32` | Pool corrigido, sem respring, 8 núcleos e teto 2314 | Metal 106/22/1/8 |
 | `glmetal35` | SceneKit desenha magenta | Metal 107/21/1/8 |
 | `glmetal42` | Base provada desta consolidação | Metal 106/22/1/8, GPU 70/4/0/10 |
-| `glmetal43` | Flush de buffers, só compilada, sem boot | não provada |
+| `glmetal43` | Flush não resolve o `metal.spritekit` | Metal 107/21/1/8, GPU 70/4/0/10 |
+| `glmetal44` | Draw do sprite não escreve no alvo (diagnóstico) | Metal 107/21/1/8, GPU 69/5/0/10 |
 
 Logs filtrados e hashes de cada sessão estão na branch
 `investigacao/metal-nativo`, fora desta consolidação por tamanho.
