@@ -523,7 +523,7 @@ static void waitForResource(id resource);
  NSString *caller=nbFirstForeignCaller(); \
  if(nbCensusOnce([NSString stringWithFormat:@"waitUntilComplete %s %@",class_getName(object_getClass(self)),caller])) \
   nbCensusLog([NSString stringWithFormat:@"native-metal: waitUntilComplete on %s id%llu caller %@", \
-      class_getName(object_getClass(self)),(unsigned long long)[self gpuResourceID],caller]); \
+      class_getName(object_getClass(self)),(unsigned long long)[(NBObject *)self gpuResourceID],caller]); \
  waitForResource(self);}
 @interface NBBuffer : NBObject <MTLBuffer>
 @property(nonatomic) NmbBuffer *handle;
