@@ -3867,3 +3867,23 @@ tabela respondida, o SceneKit passa a ligar o índice 1 do vértice e a cena
 desenha. O `spritekit.texture` PASS da `glmetal34` segue intermitente sem
 causa nomeada. Critério pré-Gate 4 segue aberto por SceneKit desenhando e
 SpriteKit estável, e o Gate 4 segue fechado.
+
+### Sessão glmetal35 (2027-01-01): SceneKit desenha magenta
+
+Imagem `xnu-troika-glmetal35.img`, SHA-256
+`7de8bd7de0f0c24e281638452125ddf5d65657df42bd8c8449dbe4f57aa864e8`,
+`restart_to=fastboot`, frontend do commit `e48b4e1` (`bufferStructType`
+real da tabela `air.struct_type_info`). Trava às 04:34:48 -03, só
+`fastboot boot` pela RAM, slot `b` antes e depois, nenhuma partição
+escrita, trava liberada e conferida ausente; removida só a `glmetal33`
+superada. Log filtrado `logs/2027-01-01-pregate4-glmetal35-usb.log`.
+
+Visto: a reflexão do `commonprofile` nomeou os membros reais das structs,
+incluindo `modelViewProjectionTransform@0:float4x4` do `scn_node`, e o
+`metal.scenekit` passou desenhando a caixa magenta pelo device. A aba Metal
+fechou `done` com 107 pass, 21 fail, 1 crashed e 8 skipped, só o SIGABRT
+nomeado do `mps.scale`, e o `metal.mem.room` passou sem respring. A aba GPU
+fechou 70/4/0/0/10 com `spritekit.texture` de volta a FAIL transparente,
+intermitente, e `scenekit.default` com 4 updates. Contra o gate aprovado,
+resta o SpriteKit desenhando de forma estável; o SceneKit desenha. Pré-Gate
+4 aberto só pelo SpriteKit; Gate 4 fechado.
