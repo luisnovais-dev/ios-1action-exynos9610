@@ -99,10 +99,14 @@ KEEP_METALLIB = ('System/Library/Frameworks/QuartzCore.framework/default.metalli
                  # MPSKernel is MPSCore's and the blur is MPSImage's, and once -supportsFamily:
                  # answers Apple2 the MPS device is built and then wants its OWN shader library
                  # (docs/metal.md 10.47). 46 MB of the system image's ~1 GB of headroom; the other
-                 # five MPS libraries (neural network, NDArray, matrix, ray intersector, functions)
-                 # are another 47 MB and nothing in this port has asked for them yet.
+                 # MPS libraries (neural network, NDArray, ray intersector, functions) are the
+                 # rest of another 47 MB and nothing in this port has asked for them yet. The
+                 # matrix library was in that remainder until the glmetal11 session of
+                 # 2026-12-30, where metal.mps aborted in MPSMatrix asserting its
+                 # default.metallib was not in its bundle: it is asked for now, so it is kept.
                  'System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSCore.framework/default.metallib',
-                 'System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSImage.framework/default.metallib')
+                 'System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSImage.framework/default.metallib',
+                 'System/Library/Frameworks/MetalPerformanceShaders.framework/Frameworks/MPSMatrix.framework/default.metallib')
 # ... and '.dat' and '.bin' are also what these keep the tables in that the user interface is made with:
 # the layouts of the on-screen keyboard, the emoji, the list of public domain suffixes
 DATA_FRAMEWORKS = tuple(f'System/Library/{name}.framework/' for name in (

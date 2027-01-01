@@ -26,9 +26,15 @@ SDK=${SDK:-$(/usr/bin/xcrun --sdk iphoneos --show-sdk-path)}
 F=$ROOT/../metal-wip/frontend
 ios() { /usr/bin/xcrun -sdk iphoneos "$@" -target arm64-apple-ios16.0 -isysroot "$SDK" -O1; }
 ios clang -c -o "$T/shown.o" "$ROOT/userland/src/hakios_metal_shown.c"
-ios clang++ -std=c++17 -fobjc-arc -Wno-deprecated-declarations -I"$ROOT/tools/metal" -I"$ROOT/userland/src/metalvk" -I"$F" \
+for f in air_bitcode air_module air_layout; do
+	ios clang -I"$ROOT/tools/mesa/air" -I"$ROOT/tools/metal/bridge/air-compat" -c -o "$T/$f.o" "$ROOT/tools/mesa/air/$f.c"
+done
+ios clang -I"$ROOT/tools/metal/bridge/air-compat" -c -o "$T/air_ralloc.o" "$ROOT/tools/metal/bridge/air-compat/ralloc.c"
+ios clang++ -std=c++17 -fobjc-arc -Wno-deprecated-declarations -I"$ROOT/tools/metal" -I"$ROOT/tools/mesa/air" -I"$ROOT/tools/metal/bridge/air-compat" -I"$ROOT/userland/src/metalvk" -I"$F" \
 	-bundle -framework Foundation -framework Metal -framework IOSurface -framework IOKit -framework CoreFoundation -lobjc \
-	-o "$T/HakiosMetal" "$F/HakiosMetalVK.mm" "$F/NativeBridgeMetalFrontend.mm" "$T/shown.o" "$M/libmetal2vulkan.dylib"
+	-o "$T/HakiosMetal" "$F/HakiosMetalVK.mm" "$F/NativeBridgeMetalFrontend.mm" "$T/air_bitcode.o" \
+	"$T/air_module.o" "$T/air_layout.o" "$T/air_ralloc.o" \
+	"$T/shown.o" "$M/libmetal2vulkan.dylib"
 python3 "$ROOT/tools/metal/apfs-extract.py" "$TOOL" "$IN" "$T/tree" >/dev/null
 install -m 0755 "$VK" "$M/libmetal2vulkan.dylib" "$T/tree/lib/"
 install -m 0755 "$M/m2v_test" "$T/tree/bin/"
