@@ -2583,3 +2583,52 @@ ou travar, sem segurar o aparelho para análise. Não sabido até a
 sessão: se `q0`/`q1` são ponteiro e tamanho, se o grafo aparece e se
 CoreImage e SpriteKit desenham. Critério pré-Gate 4 segue aberto e o
 Gate 4 continua fechado.
+
+## Sessão `glmetal23` (2026-12-31, noite, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida às 23:31:45 -03 gravando frente, hora e imagem, e
+liberada ao fim da sessão após retorno ao fastboot com slot `b`
+conferido e ausência da trava conferida. Só `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android. Rota VM ao desktop pelo proxy
+Tailscale e desktop ao MacBook pelo Tailscale com a mesma chave. A
+imagem foi copiada ao MacBook com 53.164.032 bytes e SHA-256
+`571083397f1d07b01c70466c5dfcfb62fbbb25a814ae3aed2f03fb960a0e9e8e`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,7 GiB livres; removida só a imagem própria superada
+`glmetal21`, com hash conferido antes, mantidas `glmetal22` e
+`glmetal23`. Log filtrado em
+`logs/2026-12-31-pregate4-glmetal23-usb.log`, SHA-256
+`7480e1715313f4d9c9daa32977de3d3e507e1afb528046fe96d5d2b600c42281`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`, e o job de boot removeu os logs das duas abas. A
+aba GPU rodou primeiro e inteira e fechou `done` em 69 PASS, 3 FAIL, 0
+CRASHED, 2 HUNG e 10 SKIP em 84 testes, os mesmos números da
+`glmetal22`. O slot 21 preencheu `c` `q0`/`q1` nas 20 chamadas, com
+ponteiro e tamanho dos módulos, sem queda e sem grafo de stitching
+aparecer. CoreImage e SpriteKit seguem sem desenhar:
+`coreimage.software` falhou preto, `coreimage.default` ficou HUNG por
+30,1 s e falhou preto, `spritekit.texture` ficou HUNG por 26,2 s e
+falhou transparente. Ou seja, preencher `q0`/`q1` não era a peça que
+faltava, ou não sozinho: o chamador aceita o preenchimento e segue sem
+montar o grafo.
+
+A aba Metal fechou `done` em 104 PASS, 23 FAIL, 2 CRASHED e 8 SKIP em
+137 testes, os mesmos números da `glmetal22`, com progressão por
+aberturas: `metal.mps` passou, `mps.scale` segue no SIGABRT conhecido,
+`metal.scenekit` segue branco, `metal.perf.control` passou com
+2,30 ms numa abertura e o respring por jetsam repetiu após o
+`metal.mem.room` com footprint de 2.573 MB, que na abertura seguinte
+consta como marcador CRASHED antes do `done`.
+
+Não sabido: qual peça da semântica dos slots 21 e 22 ou do caminho de
+desenho ainda falta para o grafo aparecer, agora que retorno com
+ponteiro, não escrever em `c` e preencher `q0`/`q1` foram todos
+tolerados sem efeito visível. A próxima iteração off-line é rever o
+par 21/22 contra essa tolerância total, incluindo a ordem
+tamanho/ponteiro, um terceiro campo, ou o slot 22 como confirmação que
+precisa responder algo, antes de copiar de novo, sem fingir
+capacidade. Critério pré-Gate 4 segue não fechado, porque CoreImage e
+SpriteKit não desenham, houve SIGABRT do `mps.scale` e respring, e o
+SceneKit segue branco; Gate 4 continua fechado.
