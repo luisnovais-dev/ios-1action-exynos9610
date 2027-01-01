@@ -3697,3 +3697,26 @@ pré-existente em `frontend-conformance-check.py` segue fora. Só compila até a
 se o SceneKit passa a ligar os uniformes com a reflexão respondida, se o `nil` do segundo draw
 some ou só deixa de envenenar o buffer, e qual hipótese do SpriteKit a sonda confirma. Critério
 pré-Gate 4 segue aberto por SpriteKit e SceneKit desenhando, e o Gate 4 segue fechado.
+
+### Sessão glmetal33 (2027-01-01): reflexão do SceneKit respondida, branco persiste
+
+Imagem `xnu-troika-glmetal33.img`, SHA-256
+`ebd0c3803bfdb6daf974f96c5f2bd28554f79af8242ed5aa44b23b350e4a565d`,
+`restart_to=fastboot`, frontend do commit `1bb10d9` (reflexão da função
+estrangeira, pipeline `nil` sem envenenar o command buffer, sonda de valores
+do Jet), resto igual à glmetal32. Trava às 04:04:29 -03, só `fastboot boot`
+pela RAM, slot `b` antes e depois, nenhuma partição escrita, trava liberada
+e conferida ausente; removida só a `glmetal31` superada. Log filtrado
+`logs/2027-01-01-pregate4-glmetal33-usb.log`, SHA-256
+`61555697c031bfed58d4ff60e3bfdfa95a7117b9d85ddddfdce3ce8511547cf3`.
+
+Visto: aba GPU `done` 70/4/0/0/10, aba Metal `done` 106/22/1/8 com só o
+SIGABRT nomeado do `mps.scale`, `metal.mem.room` PASS sem respring. A
+reflexão do `commonprofile` foi respondida dos bytes reais, com
+`scn_frame`, `scn_node` e `scn_commonprofile`, e mesmo assim o SceneKit
+seguiu branco e o `scenekit.default` caiu para 5 updates em 1,0 s. O
+SpriteKit seguiu transparente; a sonda de valores mostrou no draw
+`FastSingle` o buffer de cor do índice 0 com valores degenerados
+(`-1.71e+38` e `nan`, 8 não zeros em 160 bytes) enquanto posição e
+coordenada de textura chegam plausíveis. Pré-Gate 4 segue aberto só por
+SpriteKit e SceneKit desenhando; Gate 4 fechado.
