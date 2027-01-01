@@ -11,10 +11,12 @@ Resultados, limites e o que ainda falta estão abaixo. `metal=1` continua como a
 Nova rodada da aba Metal: ver "2026-12-30: frontend, CoreImage por Metal e aba Metal" abaixo.
 
 **Atualização 2027-01-01:** consolidação curada da frente Metal nativo até a `glmetal42`,
-última imagem provada: CoreImage e SceneKit desenhando, pool corrigido sem respring, aba
+base do código: CoreImage e SceneKit desenhando, pool corrigido sem respring, aba
 Metal fechando `done` com único crash o SIGABRT nomeado do Lanczos e pré-Gate 4 aberto só
 pelo SpriteKit estável. Estado, falta exata e próximos Gate 4 e Gate 5 em
 [METAL-PRE-GATE4.md](METAL-PRE-GATE4.md); desenho em [METAL-GATE3.md](METAL-GATE3.md).
+Depois dela, as imagens de diagnóstico `glmetal43` e `glmetal44` mostraram que o draw do
+`metal.spritekit` não escreve nada no alvo.
 
 ## O caminho
 
