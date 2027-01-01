@@ -2877,3 +2877,64 @@ rever essa recusa contra o span entregue e o alvo, sem fingir
 capacidade. Critério pré-Gate 4 segue não fechado, porque CoreImage e
 SpriteKit não desenham, houve SIGABRT do `mps.scale` e respring, e o
 SceneKit segue branco; Gate 4 continua fechado.
+
+## Iteração pós-`glmetal25`: span interno do wrapper e imagem `glmetal26`
+
+Só compila até a próxima sessão, sem trava tomada e sem boot por cima.
+A revisão da recusa `incompatible module, module was built for
+'_ci_early_out' which is not compatible with the target
+(air64-apple-ios16.5.0)` contra o span entregue nomeia a forma: o span
+começa com `0xde`, a magia do wrapper LLVM `0x0B17C0DE`, seguida do
+offset e do tamanho do bitcode interno, como `core/tools/metallib.py`
+lê cada módulo. Se o chamador ou o compilador espera o bitcode interno,
+ler o wrapper como fluxo de bitcode nomeia o identificador do módulo
+onde o alvo deveria estar, que é exatamente a recusa vista. As outras
+suspeitas ficam separadas pelo log da sonda: início do span errado,
+forma dos bytes e alvo anunciado pelo frontend.
+
+A sonda entrega o span interno quando o cabeçalho do wrapper valida
+dentro do módulo, mantendo cópia do slot 22, retorno e resto iguais
+para mudar uma variável só, e loga offset e tamanho internos, os
+primeiros bytes do span entregue e se ele carrega `air64` e onde.
+Recusa repetida com `air64` presente no span interno nomeia o alvo
+anunciado ou o caminho depois dos slots; grafo aparecendo nomeia a
+forma do span. Nada é fingido: os bytes são os do próprio módulo,
+desembrulhados pelo cabeçalho dele. Conformidade verde neste
+computador nas duas cópias. A alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue não tocada nem
+incluída, como única modificação local fora deste commit.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da
+cópia `metal-wip`, que é a que sobe na imagem, tem 985.688 bytes e
+SHA-256
+`3560e078a5b8abfeeabbffce2234aabc24b0aff89bd582b8d1f5933e923498ff`; o
+da cópia `core`, só compilada, tem 981.560 bytes e SHA-256
+`bd8ed3c1a4746ab22952509f066ddb12efea20d22fdd6b60c745c499f5218c35`. O
+ramdisk `glmetal-root26.apfs` tem 24.195.072 bytes e SHA-256
+`a01ce1fbbe5084ddc8e37d57df4fa8590ed369c0241717d896fa9d8e51936741`,
+diferindo da árvore da `glmetal25` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal26.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada13-20270101/`,
+arquivo novo, 53.164.032 bytes, SHA-256
+`5feeea8927bf72d21fec5c4000e579d5a02aed68aa5bf119275f84dc674dc0ac`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de
+boot-args da `glmetal25`.
+
+Fila curta da próxima sessão, assim que a trava estiver livre, sem
+teste que dependa de interação do mantenedor, com `fastboot boot` pela
+RAM, nenhuma partição escrita e nunca Android: pré-voo com cópia em
+arquivo novo e hash dos dois lados, espaço conferido e limpeza só de
+imagens próprias superadas, `restart_to=fastboot` dentro da cópia e
+slot `b`; aba GPU primeiro e inteira, com wrapper, span interno,
+`air64`, cópia do slot 22 e o censo inteiro de `native-metal:`
+capturados na janela do CoreImage e do SpriteKit, o grafo de
+stitching aparecendo se o pedido acontecer; aba Metal em seguida, com
+o `metal.mem.room` por último em abertura fresca depois de colhidos os
+demais resultados, MPS, SceneKit e `metal.perf` com clock e
+temperatura durante a medição; retorno ao fastboot, slot `b` conferido
+e liberação imediata da trava ao terminar ou travar, sem segurar o
+aparelho para análise. Não sabido até a sessão: se a forma do span era
+a recusa, se o grafo aparece e se CoreImage e SpriteKit desenham.
+Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.

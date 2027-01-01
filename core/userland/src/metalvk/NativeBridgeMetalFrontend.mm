@@ -953,16 +953,49 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
        (unsigned long long)take,(unsigned long long)a,(unsigned long long)sum,
        object->bytes[a],object->bytes[a+take-1]);
    if(c>0x10000) {object->lastQ2=((uint64_t *)c)[2];object->lastQ3=((uint64_t *)c)[3];object->lastQ4=((uint64_t *)c)[4];}
+   // glmetal25: copying the module span into the caller's reused buffer completed in all
+   // twenty calls and the HUNGs became fast FAILs, but library creation was then refused
+   // with "incompatible module, module was built for '_ci_early_out' which is not
+   // compatible with the target (air64-apple-ios16.5.0)". The span starts with the LLVM
+   // bitcode wrapper (0x0B17C0DE, then the inner bitcode's offset and size), so the
+   // caller/compiler may expect the inner bitcode, not the wrapper: reading the wrapper
+   // as a bitcode stream would name the module identifier where the target triple belongs.
+   // This probe delivers the inner span when the wrapper header validates inside the
+   // module, and logs the wrapper and whether the delivered span carries "air64" at all,
+   // so a repeated refusal separates span form from target announcement. Nothing is
+   // faked: the bytes are the function's own module, unwrapped by its own header.
+   uint64_t spanAt=a,spanSize=take;
+   if(take>=16 && object->bytes[a]==0xde && object->bytes[a+1]==0xc0 &&
+      object->bytes[a+2]==0x17 && object->bytes[a+3]==0x0b) {
+    uint32_t innerAt=0,innerSize=0;
+    memcpy(&innerAt,object->bytes+a+8,4);memcpy(&innerSize,object->bytes+a+12,4);
+    NSLog(@"native-metal: libraryData slot 21 wrapper inner offset %u size %u of module %llu",
+        innerAt,innerSize,(unsigned long long)take);
+    if(innerAt>=16 && innerSize && (uint64_t)innerAt+innerSize<=take) {
+     spanAt=a+innerAt;spanSize=innerSize;
+    } else {
+     NSLog(@"native-metal: libraryData slot 21 wrapper does not validate, delivering whole module");
+    }
+   }
+   {
+    long air64At=-1;
+    for(uint64_t i=0;i+5<=spanSize;i++)
+     if(!memcmp(object->bytes+spanAt+i,"air64",5)){air64At=(long)i;break;}
+    NSLog(@"native-metal: libraryData slot 21 span first 0x%x 0x%x 0x%x 0x%x air64-at %ld of %llu",
+        object->bytes[spanAt],spanSize>1?object->bytes[spanAt+1]:0,
+        spanSize>2?object->bytes[spanAt+2]:0,spanSize>3?object->bytes[spanAt+3]:0,
+        air64At,(unsigned long long)spanSize);
+   }
    if(c>0x10000 && ((uint64_t *)c)[0]==0 && ((uint64_t *)c)[1]==0) {
-    ((uint64_t *)c)[0]=(uint64_t)(uintptr_t)(object->bytes+a);
-    ((uint64_t *)c)[1]=take;
-    object->lastSpan=(uint64_t)(uintptr_t)(object->bytes+a);object->lastSpanSize=take;
+    ((uint64_t *)c)[0]=(uint64_t)(uintptr_t)(object->bytes+spanAt);
+    ((uint64_t *)c)[1]=spanSize;
+    object->lastSpan=(uint64_t)(uintptr_t)(object->bytes+spanAt);object->lastSpanSize=spanSize;
     NSLog(@"native-metal: libraryData slot 21 c filled q0=bytes+%llu q1=%llu",
-        (unsigned long long)a,(unsigned long long)take);
+        (unsigned long long)spanAt,(unsigned long long)spanSize);
    } else if(c>0x10000) {
     NSLog(@"native-metal: libraryData slot 21 c not filled: q0/q1 not both zero");
    }
-   object->position=a+take;result=(uintptr_t)(object->bytes+a);
+   object->position=a+take;result=(uintptr_t)(object->bytes+spanAt);
   }
  }
  else if(slot==22) {
