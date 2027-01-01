@@ -4614,3 +4614,31 @@ Aparelho: ausente do USB do MacBook nesta conferência, com outra frente
 (FairPlay) usando-o sem criar `/tmp/troika-device-lock`. A trava só protege
 quem a cria, e as regras comuns de sessão (`sessoes/README.md`) não a citam.
 Nenhum boot foi emitido por esta frente.
+
+### Sessão glmetal43 (2027-01-01): flush não resolve o fresco preto
+
+Imagem `xnu-troika-glmetal43.img`, 52.961.280 bytes, SHA-256
+`2f4e4f1963f899de1bf1c54cca4c351bd74f5531e85c6fd631e29003473b2c43`, código do commit `9540845`
+(frontend novo sobre a bridge antiga), 8 núcleos e teto 2314/1950. Trava às 09:56:50 -03, só
+`fastboot boot` pela RAM, slot `b` antes e depois, nenhuma partição escrita, nenhum Android,
+retorno à fastboot por `return`, trava liberada. Log filtrado
+`logs/2027-01-01-pregate4-glmetal43-usb.log`, SHA-256
+`50f13172e5d57546e627c98ad8bc8a94aa8a95fd766486525b8cd3b618414162`, só com as linhas dos testes,
+do censo `native-metal`, de clock e temperatura, sem identificadores.
+
+Visto: `metal.spritekit` FAIL preto nas duas aberturas frescas; `metal.scenekit` PASS magenta nas
+duas; aba Metal `done` 107/21/1/8 em 137 (72,8 s), único crash o SIGABRT do `mps.scale`; aba GPU
+`done` 70/4/0/0/10 em 84 (6,0 s), `spritekit.texture` PASS e os três `coreimage.*` PASS;
+`metal.mem.room` PASS em 2,15 s, sem respring nem panic; `metal.perf.control` PASS com 2,31 ms,
+`arrays` 1009,37 ms e `toon` 172,89 ms, iguais aos da `glmetal42`. A lista de FAIL é a da
+`glmetal42` sem o `perf.control`.
+
+Flush: pelo código, todo buffer ligado por vértice, fragmento e índice, de até 256 KiB e não
+privado, entra em `resourceOwners` e é limpo antes do submit, e o `metal.spritekit` seguiu preto.
+**Coerência dos buffers de CPU fica refutada como causa suficiente.** Limite da prova: a linha do
+censo sai uma vez por processo, então o log não mostra a limpeza no command buffer do SpriteKit
+especificamente. Não há custo visível no `metal.perf`; a sonda não é correção e sai quando o
+censo seguinte for montado.
+
+Critério pré-Gate 4 segue aberto só pelo `metal.spritekit`. Próximo passo: censo do primeiro
+quadro fresco, sem correção.
