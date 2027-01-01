@@ -59,9 +59,11 @@ As amostras saem em `/dev/hakios-sensors`, a mesma interface do driver do Galaxy
 | `tsens=1` | só lê: estado do CHUB, modo das USI, pinos, gates, mux e divisor de clock |
 | `tsens=2` | liga os quatro barramentos e **lê** a identidade de cada chip, três tentativas por endereço com o erro de cada uma no log; nada é escrito nos chips |
 | `tsens=3` | configura os chips encontrados e publica as amostras; uma linha `tsens: accel raw …` a cada 5 s |
+| `tsens=4` | os dois chips que o `tsens=2` não achou: identidade do BH1726 nos I2C do CMGP nunca sondados e `WHO_AM_I` do LSM6DSM por bit-bang SPI nos pinos `gph0`, restaurando os pinos; nada escrito nos chips |
 
-Outros: `tsens_ldo=1` (com o `tsens=1`, lê os registradores de controle dos LDOs do S2MPU09 via ACPM, sem
-escrever em registrador do PMIC), `tsens_accel=` e `tsens_mag=` (orientação do chip, três letras com sinal,
+Outros: `tsens_ldo=1` (com o `tsens=1` ou o `tsens=4`, lê os registradores de controle dos LDOs do S2MPU09 via
+ACPM, sem escrever em registrador do PMIC; a imagem precisa levar `troika_pm=2`, senão o ACPM passivo devolve
+`ENXIO` em tudo), `tsens_accel=` e `tsens_mag=` (orientação do chip, três letras com sinal,
 padrão `+x+y+z`), `tsens_near=` (limiar de proximidade, padrão 100), `tsens_force=1` (seguir mesmo com o CHUB
 fora do reset).
 
@@ -137,6 +139,47 @@ Só compila e segue sem prova no aparelho: acelerômetro e giroscópio do LSM6DS
 no iOS como serviços HID. Não sabido: se o LSM6DSM está em SPI para o hub, como os nomes de sono sugerem, onde
 está o BH1726 ou se a luz dele é redundante com a do TMD3702 neste aparelho, quais LDOs alimentam os chips, a
 orientação dos eixos, o limiar de proximidade, a escala de luz em lux e se o iOS gira a tela e apaga no ouvido.
+
+### Os dois que faltam, separados off-line (2027-01-01, depois da segunda sessão)
+
+**LSM6DSM: a evidência é forte de SPI de 4 fios para o bloco SHUB, e não I2C do CMGP.** Os nomes de sono da
+placa são `ACC_SPI_CLK/MOSI/MISO/CS_N` em `gph0-0` a `gph0-3` e `ACCEL_GRY0_INT1/INT2` em `gph1-0/1`, no bloco
+de pinos do SHUB (`pinctrl@11080000`), cujo controlador é o `spi@110C0000` (USI do SHUB, modo em
+`usi@11013000`), nunca habilitado pelo Linux do AP nesta placa: quem o liga é o firmware do CHUB. O datasheet
+do chip fecha o protocolo: SPI até 10 MHz, clock parado em nível alto, dado acionado na descida e capturado na
+subida (modo 3), leitura com o byte `0x80 + registrador`, `WHO_AM_I` em `0x0f = 0x6a`; com o CS alto ele
+responderia em I2C nos pinos de CLK e MOSI, mas sem pull-up nesses pinos e com o estado de sono em entrada com
+pull-down, o CS tende a baixo, o que desabilita o I2C do próprio chip. Não sabido: se o chip está alimentado
+com o CHUB em reset, se os pinos `gph0` aceitam ser dirigidos pelo AP nesse estado e se um firmware anterior
+deixou o bit de 3 fios gravado. O estágio `tsens=4` separa isso sem escrever no chip: lê o estado dos pinos,
+faz três leituras de `WHO_AM_I` por bit-bang SPI lento em modo 3 e restaura os pinos. Sucesso é o segundo byte
+`0x6a` repetido; silêncio (`0x00` ou `0xff` sempre) é resultado e aponta alimentação, pinos ou 3 fios, não
+prova ausência. Só depois disso faz sentido o controlador USI em `0x110C0000`, cujos registradores de clock do
+CMU_SHUB ainda não foram levantados, ou concluir que o caminho é subir o CHUB. Nos ports vizinhos ninguém leu
+esse chip direto: no Galaxy A50 a rotação segue manual porque o acelerômetro está atrás do CHUB, e no S9 ele
+está atrás do hub Broadcom.
+
+**BH1726: endereço e protocolo estavam certos; resta barramento ou alimentação.** O datasheet do BH1726NUC
+fecha endereço `0x29` ou `0x39` pelo pino ADDR, comando `0x80 + registrador` e PART ID em `0x12 = 0x72`,
+exatamente o que o driver sondou e o que o log do hub mostrou no Android, então o chip existe nesta unidade e
+o silêncio não é protocolo. Ele pede VCC de 2,3 V a 3,6 V, enquanto bússola e TMD3702 são de 1,8 V, então os
+dois respondendo não prova o trilho dele ligado. O comentário da placa o põe no clock `CMGP_I2C`, que é o
+clock compartilhado de todos os I2C dedicados do CMGP, e os dois nunca sondados são `0x11D50000` (pinos do SAR,
+`gpm10/11`) e `0x11D90000` (`gpm18/19`, com DAT 1 na primeira sessão). O `tsens=4` lê a identidade dele nesses
+dois, só leitura. Se der NACK nos dois, fecham endereço e barramento e resta alimentação ou, contra o log do
+Android, chip não populado; nesse caso a luz do TMD3702 assume no iOS com o motivo registrado, porque ele já
+publica luz estável com faixa e canais superiores, e o BH1726 não acrescentaria cor nem lux calibrado pronto.
+O desenho original tratava o BH1726 como sensor de luz e o TMD3702 como proximidade, então sair do desenho é
+decisão de escopo, não conclusão de que ele não existe.
+
+**Erro 6 dos LDOs: era boot-arg faltando, não o PMIC.** O erro 6 é o `ENXIO` local do driver ACPM, devolvido
+antes de qualquer pedido sair do AP, porque a imagem levava só `tsens=1 tsens_ldo=1` e sem `troika_pm=2` o
+ACPM nasce passivo no troika. Índice, canal e registradores estavam certos, e o mesmo caminho já leu o S2MPU09
+neste aparelho com `troika_pm=2`. A correção é montar o estágio com `troika_pm=2`, sem `troika_pm_write=1`, que
+destravaria escrita sem necessidade. O dump também passou a nomear os registradores pelo endereço, porque o L2
+tem dois controles e a contagem simples deslocava os rótulos. O estágio fica na fila de carona num boot de
+leitura, sem merecer sessão só para ele: para bússola e TMD3702 ele não muda decisão nenhuma, e o valor dele é
+separar trilho desligado de chip em outro barramento para os dois que faltam.
 
 ## Falta medir no aparelho
 

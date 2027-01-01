@@ -192,3 +192,46 @@ O que falta para fechar sensores e mandar para a main: o caminho do LSM6DSM de a
 possivelmente em SPI para o hub, e o do BH1726 de luz; o `tsens=3` com o iOS no System Check; e, com o
 mantenedor, orientação dos eixos, limiar de proximidade, escala de luz e rotação da tela. A frente de tela sem
 esticar fica depois dos sensores, porque o portrait vai depender do giroscópio.
+
+## Terceira fila (preparada off-line em 2027-01-01, depois da segunda sessão)
+
+As hipóteses dos dois chips que faltam estão separadas em [SENSORES.md](SENSORES.md): o LSM6DSM provavelmente
+em SPI de 4 fios para o bloco SHUB (pinos `gph0-0` a `gph0-3`), o BH1726 com endereço e protocolo certos e
+silêncio explicado por barramento nunca sondado ou pelo VCC de pelo menos 2,3 V, e o erro 6 dos LDOs era
+boot-arg faltando, porque sem `troika_pm=2` o ACPM nasce passivo e devolve `ENXIO` sem enviar pedido nenhum.
+Um boot por vez pela RAM, `restart_to=fastboot` em todas, parada na primeira falha, nenhum passo dependendo do
+mantenedor.
+
+1. `tsens=3` com o iOS, imagem completa da receita corrente com `tsens=3` nos boot-args. Sucesso: o System
+   Check com bússola, luz e proximidade com dados, e as linhas `hakios: sensors: the first sample of type ...`
+   no log; acelerômetro, giroscópio, barômetro e pedômetro seguem esperando, e isso é o esperado enquanto o
+   LSM6DSM não responder e sem chip de pressão neste aparelho. Falha: System Check esperando bússola, luz e
+   proximidade com as amostras chegando no kernel (defeito do lado do iOS), ou sem amostras (defeito do
+   driver); o log separa os dois casos. Isso prova a publicação no iOS dos três sensores já vistos no `hello`.
+2. `tsens=4 tsens_ldo=1 troika_pm=2`, só leitura e identidades, nada escrito nos chips. Sucesso, por parte:
+   os controles de LDO do S2MPU09 voltando com valores e não com erro, o que prova quais trilhos o bootloader
+   deixou ligados; a identidade do BH1726 (`0x92 = 0x72`) em `tsens-i2c02` ou `tsens-i2c04`, o que fecha o
+   barramento dele; e o `WHO_AM_I` do LSM6DSM por SPI com o segundo byte `0x6a` repetido, o que prova o chip
+   alcançável direto do AP sem subir o CHUB e abre o caminho do acelerômetro e do giroscópio. Falha, por
+   parte: LDO com erro de novo (o caminho ACPM segue fechado e o dump sai da fila), BH1726 com NACK nos dois
+   barramentos (fecham endereço e barramento, resta alimentação, e a luz do TMD3702 assume com o motivo
+   registrado) e SPI com o segundo byte sempre `0x00` ou `0xff` (MISO mudo: alimentação, pinos não dirigíveis
+   com o hub em reset ou bit de 3 fios; não prova ausência, e o próximo passo é a variante I2C nos mesmos
+   pinos ou o controlador USI do SHUB). Hub fora do reset sem explicação ou panic para a fila.
+
+Depois desta fila, com o mantenedor: orientação dos eixos da bússola e, se o LSM6DSM responder, do
+acelerômetro (deitar e virar o aparelho em cada eixo, ajustando `tsens_accel=` e `tsens_mag=`), limiar de
+proximidade (`tsens_near=`), escala da luz em lux de verdade e se a tela gira e apaga no ouvido, que decide o
+portrait sem esticar. Nada disso se mede sem mão e olho no aparelho.
+
+Imagens montadas no desktop em 2027-01-01 a partir desta branch, `restart_to=fastboot` conferido na linha de
+boot-args do `mkimage.sh` de cada uma. A do iOS é a receita da imagem completa corrente (ramdisk da bt20, que
+traz o lado do iOS dos sensores) com `tsens=3` acrescentado, retorno em 1800 s; a do `tsens=4` é imagem
+`hello`, retorno em 120 s.
+
+| Imagem | Tamanho | SHA-256 |
+|---|---|---|
+| `xnu-troika-sensores-tsens3-ios.img` (`tsens=3`, iOS) | 52.150.272 bytes | `a976b07e2e1d7e4176fdc582257e822df79880583640c7d1e4947dea614c67c6` |
+| `xnu-troika-sensores-tsens4.img` (`tsens=4 tsens_ldo=1 troika_pm=2`) | 27.963.392 bytes | `9b5ffdb9e7db23a3f471de87057e8ccdd0e3e221d71bc33c3f09784965d044de` |
+
+As duas foram copiadas para a máquina do aparelho em 2027-01-01, para uma pasta própria da frente, com tamanho e SHA-256 idênticos dos dois lados e sem apagar imagem de outra frente. Nenhuma trava foi adquirida e nada bootou nesta rodada off-line.
