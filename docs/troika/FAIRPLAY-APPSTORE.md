@@ -2710,3 +2710,53 @@ mencionado em rodadas anteriores); nada foi tentado ainda nesta branch.
 aparelho; o que falta para usar a App Store e o iCloud de verdade é o MESMO tipo de bloqueio nos dois —
 um passo de autenticação adicional da Apple (assinatura SAP-200 na loja, selo NAC vinculado na iCloud) que
 este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple aceitar de ponta a ponta.
+
+
+### fairplay-105 (aparelho, 2027-01-01): o fix da H2 (GUID em accountsd) foi testado -- login continua falhando
+
+- **O fix**: `build.sh` (`STORE=1`) injetava `libhakios.store.dylib` só em `appstored`/`AppStore`
+  (confirmado por grep na sessao anterior); o `accountsd`, que e quem de fato manda o
+  `POST .../auth/v1/native`, nunca carregava esse dylib, logo os tres seletores de GUID
+  (`AMSDevice.deviceGUID`/`uniqueDeviceId`, `SSDevice.uniqueDeviceIdentifier`) la dentro respondiam o
+  default do sistema, nao o `store_guid` persistente de 6 bytes. Fix: `accountsd amsaccountsd`
+  acrescentados a essa linha do `inject.conf` (`build.sh` e comentario do `inject_store.c` atualizados).
+- **Bugs reais achados so para conseguir compilar** (nao relacionados ao fix em si, mas bloqueavam
+  qualquer build com `SAPD=1`/`ANISETTE=1`/`MESCAL=1` nesta maquina): faltava `-lc++` explicito nos
+  `xnu-clang++`/`xnu-clang` de `sapd`, `libhakios.mescal.dylib` e `libhakios.anisette.dylib` (o link
+  falhava com dezenas de simbolos de runtime C++ ausentes: `typeinfo`, `___cxa_*`, `operator new/delete`,
+  `___gxx_personality_v0`); o link do `libhakios.anisette.dylib` tambem nao incluia
+  `src/sap_certificate.cpp`/`src/sap_store_crypto.cpp`, que `session.cpp`/`store/core.cpp` (que ele
+  tambem linka) precisam (`rsa_public`, `certificate_parameters`, `aes_cbc` ausentes); e a copia de
+  `libhakios.mescal.dylib` para `root/lib/` rodava antes do `mkdir -p root/lib` (ordem errada no
+  `build.sh`). Os tres foram corrigidos no `build.sh`.
+- **Pipeline de imagem**: build completo (`STORE=1 ANISETTE=1 SAPD=1 STORE_IDENTITY=1 MESCAL=1`) num
+  checkout separado; em vez de regerar a imagem inteira do zero (que exigiria o IPSW e o `boot_stock.img`
+  reais, fora desta maquina), o `root.apfs` da fairplay-98 foi extraido com `apfs.py` usado como API
+  (script proprio de extracao, fora do repo), so o `libhakios.store.dylib` novo e a linha do
+  `inject.conf` foram trocados, e o `root.apfs` foi remontado com `mkapfs.py -z` (mesmo tamanho exato do
+  original: 12.828.672 bytes). O ramdisk dentro do `.img` original foi trocado por patch binario direto
+  (mesmo offset, mesmo tamanho), mantendo loader/DTB/kernel/cmdline byte a byte iguais aos da fairplay-98
+  -- sem precisar do `boot_stock.img` real.
+- **Teste no aparelho**: `fastboot boot`, log serial capturado em varias janelas (`echo return` nao foi
+  necessario, o aparelho ja estava em fastboot). O sistema subiu normal (App Store, anisette, termica,
+  bateria, Wi-Fi). O mantenedor tentou o login **quatro vezes**; todas terminaram em "could not sign in"
+  na tela, como antes do fix.
+- **O que a captura confirma**: `accountsd` chama `sapd` para assinar o corpo (1277 bytes -> 501 bytes de
+  assinatura) e manda o `POST auth/v1/native` com `HTTP=200` de volta -- mesmo padrao de sempre. O valor
+  exato do `Content-Length` da resposta **nao pode ser lido do log serial**: a linha de
+  `auth-capture reply` trunca sempre no mesmo ponto (`...x-runtim`, dentro da lista `resp-h=[...]`) em
+  toda tentativa capturada (pelo menos 3 vezes, em janelas de captura diferentes) -- nao e azar do
+  serial, e um limite de tamanho de linha do console que essa resposta em particular (lista `resp-h`
+  incomumente longa) estoura antes do `Content-Length=` ser anexado (`inject_anisette.mm`, a
+  formatacao de `auth-capture reply` poe `Content-Length=` depois de `resp-h=[...]`). Sem esse numero,
+  nao da para dizer se a resposta continua vazia (`Content-Length=0`, o padrao de toda tentativa desde a
+  fairplay-86) ou passou a vir com corpo.
+- **Conclusao**: o fix da H2 foi implantado e testado, mas **o login nao mudou de resultado** nas quatro
+  tentativas. Duas leituras possiveis, nenhuma decidida ainda: (a) o `store_guid` de 6 bytes nao era
+  mesmo a causa, e H1 (sessao SAP sem vinculo de hardware) ou outra coisa e o bloqueio real; ou (b) o
+  hook chegou no processo certo mas o valor/formato que ele devolve ainda nao e o que o servidor espera,
+  e isso so aparece num `Content-Length` que a captura atual nao consegue ler. Proximo passo, se
+  retomado: mover o `Content-Length=` para o INICIO da linha de log em `inject_anisette.mm` (antes de
+  `resp-h=[...]`), para nao depender de um numero que estoura o buffer do console; e ainda falta o teste
+  da H1 que o mantenedor pediu ("Faca isso": assinador minimo em Go com o `internal/sap` real do
+  `ipatool` clonado, comparando contra o `sap-sign-probe` nosso, mesmo corpo, mesmo endpoint real).

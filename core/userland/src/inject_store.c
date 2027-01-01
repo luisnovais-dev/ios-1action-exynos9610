@@ -1,5 +1,8 @@
 /*
- * libhakios.store.dylib: inside appstored and AppStore (build.sh STORE=1, see inject.c for how it gets there),
+ * libhakios.store.dylib: inside appstored, AppStore, accountsd and amsaccountsd (build.sh STORE=1, see
+ * inject.c for how it gets there -- accountsd/amsaccountsd added in fairplay-105, since those two, not
+ * appstored/AppStore, are the processes that actually send auth/v1/native and had never had the GUID
+ * hooks below reach them; every hook here uses objc_getClass and skips safely where a class is absent),
  * answers three questions that AppleMediaServices otherwise may wait on for ever with no fairplayd here
  * (docs/troika/FAIRPLAY-SESSAO.md; the facts are from core/docs/ru/notes.md, this file is written anew):
  *

@@ -35,8 +35,12 @@
 #                                   BT_HCI_TRANSPORT= for another) and com.apple.BlueTool; BlueTool started with
 #                                   lib/libhakios.bluetool.dylib (src/inject_bluetool.c), which has it run this
 #                                   phone's own scripts, etc/bluetool/ (bluetool/ here), instead of Apple's firmware
-#                      STORE=1      appstored and AppStore started with lib/libhakios.store.dylib (src/inject_store.c),
-#                                   which answers what the store asks about FairPlay (docs/troika/FAIRPLAY-SESSAO.md)
+#                      STORE=1      appstored, AppStore, accountsd and amsaccountsd started with
+#                                   lib/libhakios.store.dylib (src/inject_store.c), which answers what the store asks
+#                                   about FairPlay (docs/troika/FAIRPLAY-SESSAO.md) and, since fairplay-105, also
+#                                   answers AMSDevice/SSDevice's GUID selectors in accountsd/amsaccountsd -- the
+#                                   processes that actually send auth/v1/native, which this hook previously never
+#                                   reached (docs/troika/FAIRPLAY-APPSTORE.md)
 #                      ANISETTE=1   appstored, AppStore, accountsd, amsaccountsd and akd started with
 #                                   lib/libhakios.anisette.dylib (src/inject_anisette.mm, Objective-C++, needs the
 #                                   vendored ADI module in vendor/apple-auth): answers AuthKit's Anisette
@@ -241,7 +245,7 @@ INJECT=${INJECT-"/redwood/lib/libhakios.dylib backboardd containermanagerd conta
 [ -n "$BT" ] && INJECT="$INJECT
 /redwood/lib/libhakios.bluetool.dylib BlueTool"
 [ -n "$STORE" ] && INJECT="$INJECT
-/redwood/lib/libhakios.store.dylib appstored AppStore"
+/redwood/lib/libhakios.store.dylib appstored AppStore accountsd amsaccountsd"
 [ -n "$ANISETTE" ] && INJECT="$INJECT
 /redwood/lib/libhakios.anisette.dylib appstored AppStore accountsd amsaccountsd akd"
 mkdir -p obj
@@ -447,14 +451,14 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 			VENDOR_AA=../vendor/apple-auth
 			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -std=c++20 -O1 -fobjc-arc \
 				-I$VENDOR_AA/include -I$VENDOR_AA/src -Isrc \
-				-framework Foundation -framework Security \
+				-framework Foundation -framework Security -lc++ \
 				-o obj/sapd src/sapd.mm $VENDOR_AA/src/sap/session.cpp $VENDOR_AA/src/store/core.cpp \
 				src/sap_certificate.cpp src/sap_store_crypto.cpp src/inject_anisette_crypto.cpp \
 				$(find $VENDOR_AA/src/adi -name '*.cpp' | sort)
 		fi
 		# the Mescal hooks (MESCAL=1, src/inject_mescal.mm): AMSMescal/SSVFairPlay -> sapd /sign
 		if [ -n "$MESCAL" ]; then
-			$DYN -fobjc-arc -framework Foundation -dynamiclib -install_name /redwood/lib/libhakios.mescal.dylib \
+			$DYN -fobjc-arc -framework Foundation -dynamiclib -install_name /redwood/lib/libhakios.mescal.dylib -lc++ \
 				-o obj/libhakios.mescal.dylib src/inject_mescal.mm
 		fi
 		# (with an entitlement for "battery_test open URL", if ldid is there: src/battery_test.c)
@@ -501,8 +505,9 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 			# into __block variables that outlive the handler's autorelease pool; under MRC those were freed before
 			# the wait returned and amsaccountsd/appstored crashed with SIGSEGV right after "provisioning: starting".
 			$DYN -fobjc-arc -std=c++20 -I$VENDOR_ADI/include -I$VENDOR_ADI/src -Isrc -dynamiclib \
-				-install_name /redwood/lib/libhakios.anisette.dylib -framework Foundation -framework Security -lobjc \
+				-install_name /redwood/lib/libhakios.anisette.dylib -framework Foundation -framework Security -lobjc -lc++ \
 				-o obj/libhakios.anisette.dylib $(find $VENDOR_ADI/src -name '*.cpp' | sort) \
+				src/sap_certificate.cpp src/sap_store_crypto.cpp \
 				src/inject_anisette_crypto.cpp src/inject_anisette.mm
 		fi
 		$DYN -O2 -dynamiclib -install_name /redwood/lib/libhakios.media.dylib -framework CoreFoundation -framework CoreMedia \
@@ -614,7 +619,7 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 	[ -n "$FPDEC" ] && [ -f obj/fpdec ] && cp obj/fpdec root/bin/fpdec   # loopback-only helper, FPDEC=1
 	[ -n "$STORE_IDENTITY" ] && [ -f obj/store_identity ] && cp obj/store_identity root/bin/store_identity
 	[ -n "$SAPD" ] && [ -f obj/sapd ] && cp obj/sapd root/bin/sapd   # loopback-only Mescal/SAP signer, SAPD=1
-	[ -n "$MESCAL" ] && [ -f obj/libhakios.mescal.dylib ] && cp obj/libhakios.mescal.dylib root/lib/
+	[ -n "$MESCAL" ] && [ -f obj/libhakios.mescal.dylib ] && mkdir -p root/lib && cp obj/libhakios.mescal.dylib root/lib/
 	[ -f obj/cow_test ] && cp obj/cow_test root/bin/
 	[ -f obj/cg_test ] && cp obj/cg_test root/bin/
 	[ -f obj/metal_dev ] && cp obj/metal_dev root/bin/

@@ -2006,13 +2006,12 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 		if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
 			NSHTTPURLResponse *http = response;
 			[line appendFormat:@" HTTP=%ld", (long)http.statusCode];
-			NSArray *resp_names = [[[http allHeaderFields] allKeys]
-			    sortedArrayUsingSelector:@selector(compare:)];
-			if (resp_names.count > 0) {
-				[line appendFormat:@" resp-h=[%s]",
-				    [[resp_names componentsJoinedByString:@", "] UTF8String]];
-			}
-			/* fairplay-68: the edge explains a rejection in these two, not in the body */
+			/* fairplay-105: these two go BEFORE resp-h -- on a response with an unusually long
+			 * header-name list, resp-h alone can run the line past the console's length limit, and
+			 * the capture is read back on-device over serial truncated before Content-Length ever gets
+			 * appended; the fields that settle whether this capture caught a rejection matter more than
+			 * the full header-name list, so they go first now. (fairplay-68: the edge explains a
+			 * rejection in these two, not in the body.) */
 			for (NSString *want in @[@"x-apple-reason-code", @"Content-Length"]) {
 				for (NSString *key in http.allHeaderFields) {
 					if ([key caseInsensitiveCompare:want] == NSOrderedSame) {
@@ -2021,6 +2020,12 @@ auth_capture_log(id request, id data, id response, id error, id upload_body, con
 						break;
 					}
 				}
+			}
+			NSArray *resp_names = [[[http allHeaderFields] allKeys]
+			    sortedArrayUsingSelector:@selector(compare:)];
+			if (resp_names.count > 0) {
+				[line appendFormat:@" resp-h=[%s]",
+				    [[resp_names componentsJoinedByString:@", "] UTF8String]];
 			}
 			id cookie = http.allHeaderFields[@"Set-Cookie"];
 			if ([cookie isKindOfClass:[NSString class]]) {
