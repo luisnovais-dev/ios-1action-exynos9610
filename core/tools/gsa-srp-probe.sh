@@ -29,5 +29,12 @@ xcrun clang++ -std=c++20 -O1 -Wno-deprecated-declarations \
 	"$vendor/src/sap/session.cpp" "$root/userland/src/sap_certificate.cpp" \
 	"$root/userland/src/inject_anisette_crypto.cpp" "$here/sap-sign-probe.cpp" \
 	-framework Security -o "$dir/sap-sign-probe"
-GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_SAP_SIGNER="$dir/sap-sign-probe" GSA_PROBE_STATE="$state" \
+# fairplay-93: real Store AMD (X-Apple-AMD/-AMD-M) provisioning for the native-auth host probe.
+xcrun clang++ -std=c++20 -O1 -fobjc-arc -Wno-deprecated-declarations \
+	-I "$vendor/include" -I "$vendor/src" -I "$root/userland/src" \
+	"$vendor/src/adi/core.cpp" $(find "$vendor/src/adi" -name '*.cpp' ! -name 'core.cpp' | sort) \
+	"$root/userland/src/inject_anisette_crypto.cpp" "$here/store-amd-probe.mm" \
+	-framework Foundation -framework Security -o "$dir/store-amd-probe"
+GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_SAP_SIGNER="$dir/sap-sign-probe" \
+	GSA_PROBE_STORE_AMD_HELPER="$dir/store-amd-probe" GSA_PROBE_STATE="$state" \
 	python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}" "${3:-}"

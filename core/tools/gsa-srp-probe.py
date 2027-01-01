@@ -404,9 +404,37 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     # and guid all answered BYTE-IDENTICAL empty 200s with the same Daiquiri edge headers -- not a
     # client-identity or body-shape problem. fairplay-88/89: majd/ipatool#522/#525 point at a
     # missing SAP-200 "X-Apple-ActionSignature" header instead; see below.
+    # fairplay-93 (NamiOS swfp.md L4/L8, relayed by the maintainer): what actually distinguishes a
+    # native-auth call that gets X-Apple-AMD-Action: SP from one the edge drops silently is the
+    # SHIM, not the SAP signature alone: a consistent 6-byte-hex deviceGUID (the same shape as this
+    # fork's store_guid in identity.json) across the body's "guid", AMSDevice.deviceGUID and the
+    # store-AMD identity; a real Store AMD pair (X-Apple-AMD/-AMD-M, type 2, separate from the
+    # AuthKit MD) on the request; and a Configurator-style User-Agent. A mismatched/too-long
+    # hardware id (the AuthKit UDID, 25+ chars) makes the edge answer empty in a few ms with a
+    # 1-hour Retry-After instead. Provision a REAL Store AMD pair with the same guid via
+    # GSA_PROBE_STORE_AMD_HELPER (core/tools/store-amd-probe.mm, online, no device/account).
     guid = devid.replace("-", "").upper()[:12]
-    h["User-Agent"] = h.get("User-Agent", "akd/1.0")
+    amd_helper = os.environ.get("GSA_PROBE_STORE_AMD_HELPER", "/private/tmp/store-amd-probe")
+    if os.path.exists(amd_helper):
+        try:
+            result = subprocess.run([amd_helper, guid], stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, timeout=40)
+            out = result.stdout.decode()
+            amd = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+            if result.returncode == 0 and amd.get("AMD") and amd.get("AMD_M"):
+                h["X-Apple-AMD"] = amd["AMD"]
+                h["X-Apple-AMD-M"] = amd["AMD_M"]
+                print("  native auth: store-amd-probe provisioned a real AMD pair (guid=%s)" % guid)
+            else:
+                print("  native auth: store-amd-probe failed: %s" %
+                      result.stderr.decode(errors="replace").strip().splitlines()[-1:])
+        except Exception as exc:
+            print("  native auth: store-amd-probe error: %s" % exc)
+    else:
+        print("  native auth: no GSA_PROBE_STORE_AMD_HELPER at %s -- no X-Apple-AMD" % amd_helper)
+    h["User-Agent"] = "Configurator/2.21"
     h["X-Apple-Store-Front"] = "143503-2,29"
+    h["X-Set-Apple-Store-Front"] = "143503-2,29"
     h["Content-Type"] = "text/x-xml-plist"
     body = plistlib.dumps({
         "appleId": email, "password": password, "createSession": True,
@@ -446,7 +474,8 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         h2 = dict(h)
         h2.update(extra_headers)
         st, raw, rh = http(url, h2, body, "POST")
-        line = "  native auth [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
+        line = "  native auth [%s] -> HTTP %d (%d bytes) amd-action=%s retry-after=%s" % (
+            label, st, len(raw), rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
         if raw:
             try:
                 r = plistlib.loads(raw)
@@ -459,6 +488,13 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             else:
                 line += " body (first 200): %r" % raw[:200]
         print(line)
+        # fairplay-93 (NamiOS swfp.md L4/L8): a real client gets X-Apple-AMD-Action: SP, then must
+        # GET auth/v1/otp/1.5/finish before the server answers the POST for real (st=0, ~2688 B).
+        if rh.get("X-Apple-AMD-Action") == "SP":
+            st2, raw2, rh2 = http("https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", h2, None, "GET")
+            print("  native auth [%s]: otp/1.5/finish -> HTTP %d (%d bytes)" % (label, st2, len(raw2)))
+            st3, raw3, rh3 = http(url, h2, body, "POST")
+            print("  native auth [%s]: retry after otp/finish -> HTTP %d (%d bytes)" % (label, st3, len(raw3)))
 
     # fairplay-90 (host): majd/ipatool#525 does NOT sign auth/v1/native at all -- it dropped that
     # endpoint entirely ("shouldRetryWithLegacyAuthenticate" removed) and signs only the legacy

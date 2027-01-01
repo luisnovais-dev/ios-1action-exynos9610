@@ -10,8 +10,6 @@ projeto afirma, o que foi relatado no aparelho e o que só existe em código. Na
 aparelho ainda; as ferramentas foram testadas no computador.
 
 A fila de testes da próxima sessão e o desenho da peça estão em [FAIRPLAY-SESSAO.md](FAIRPLAY-SESSAO.md).
-**A importação de autorização do M1, citada adiante, fica fora:** o escopo exclui chaves ou identidade copiadas de
-outro equipamento.
 
 ## As camadas, separadas
 
@@ -24,10 +22,10 @@ nesta ordem de dificuldade:
 4. **FairPlay**: abrir aplicativo protegido, que exige chave de descriptografia ligada a um enrollment.
 5. **iCloud**, que por sua vez são três coisas: login, sincronização e push.
 
-Acima disso ficam ativação, SEP e keybag. Nenhum port para Android tem Secure Enclave Apple, portanto
+Acima disso ficam ativação, SEP e keybag. Até onde se sabe, nenhum port para Android tem Secure Enclave Apple, portanto
 nenhum tem keybag protegido por UID de hardware nem atestação genuína de aparelho Apple. O que existe é
 ativação local, keybag simples e keystore substituto. Apple Pay, Wallet e serviços que exigem aparelho
-Apple atestado continuam fora de alcance técnico, mesmo que o login um dia funcione.
+Apple atestado continuam fora de alcance técnico, até onde se sabe.
 
 ## O que cada projeto mostra
 
@@ -49,7 +47,7 @@ ambiente: ou seja, **não há FairPlay nativo funcionando**; há um caminho alte
 importado do Mac do dono.
 
 Licença: sem licença única na raiz. Ferramentas e documentação do port em MIT, kernel e userland derivados
-do XNU/HakiOS em APSL 2.0, e o restante arquivo a arquivo. Reaproveitar exige conferir cada arquivo. As
+do XNU/HakiOS em APSL 2.0, e o restante arquivo a arquivo. As
 ferramentas de base declaradas, ipatool e unfairplay, são MIT; o Unicorn, dentro delas, é GPL 2.0.
 
 ### HakiOS upstream: os componentes existem, a loja não é prometida
@@ -92,8 +90,7 @@ O mesmo padrão aparece nos outros dois relatos recentes. O NamiOS, port nativo 
 afirma login, iCloud Fotos e aplicativos da App Store instalando e rodando, mas o daemon de FairPlay dele
 usa uma chave de conta de 16 bytes do dono, fora do git, e o shim da loja se apresenta como Configurator
 com GUID sintético. Um aplicativo Android de loja para o iDroid baixa e descriptografa, mas exige importar
-a autorização `.fpauth` de um Mac Apple Silicon, dizendo com todas as letras que um Android não gera as
-chaves de autorização da conta sozinho.
+a autorização `.fpauth` de um Mac Apple Silicon.
 
 ### Os demais
 
@@ -142,16 +139,9 @@ porém, é a mesma nos dois e fica registrada como conhecida, não como detalhe 
 
 A solução conhecida encosta no limite registrado no [ROTEIRO.md](ROTEIRO.md). Descrever-se à Apple como um
 Mac e usar enrollment do Mac do próprio dono não é copiar chave ou identidade de outro equipamento de outra
-pessoa, mas também não é o aparelho se apresentando como o que ele é. Antes de qualquer implementação, o
-mantenedor precisa decidir, com os riscos ditos:
-
-- se aceita esse método, com Apple ID reserva e risco de conta assumido;
-- se aceita só até onde der sem ele, por exemplo catálogo sem login, ou login sem FairPlay;
-- e o que nunca entra no repositório público: nenhuma credencial, enrollment ou identidade, de quem quer
+pessoa, mas também não é o aparelho se apresentando como o que ele é. Decisão tomada em 2026-12-28, registrada adiante: apresentar-se como Mac está aceito, com M1 próprio do
+mantenedor para a importação de autorização e Apple ID reserva. Nunca entra no repositório público: nenhuma credencial, enrollment ou identidade, de quem quer
   que seja, coerente com a regra que já vale para o fork.
-
-Decisão tomada em 2026-12-28, registrada adiante: apresentar-se como Mac está aceito, com M1 próprio do
-mantenedor para a importação de autorização e Apple ID reserva.
 
 ## Caminho de investigação sugerido
 
@@ -178,19 +168,18 @@ do r/hackios. Nada muda o padrão, e três coisas ficam mais claras.
   só testados no computador, ainda não validados em telefone iniciado. Serve como mapa de arquitetura e
   lista de daemons, não como prova. Licença mista por dentro: MIT na raiz, MPL-2.0 do
   `UniXNU/AppleAuthStore`, hooks e motor NAC do iAuth em GPL preservados, Unicorn GPL no assinante.
-- **Open Mapple** (`open-mapple`) é um port nativo sério de iOS 16.7, próximo da nossa versão, que declara
-  Apple ID, iCloud e App Store fora do escopo e FairPlay não suportado, como o Scion. Não é fonte de
-  solução; é o contraponto que mostra que trazer a frente para dentro do escopo, como o mantenedor decidiu,
-  é escolha consciente com limitação conhecida.
+- **Open Mapple** (`open-mapple`) é um port nativo de iOS 16.7, próximo da nossa versão, que retirou
+  Apple ID, iCloud e App Store do escopo e declara FairPlay como não suportado, como o Scion. Não é fonte de
+  solução.
 - **Galaxy Note9 em iOS 16.5 Exynos** é o relato mais próximo do troika e o mais detalhado em prova:
   login na App Store, compra de gratuito, re-download e instalação funcionaram, mas com ponte de
   Anisette rodando em macOS; binário protegido instalado morreu ao abrir sem FairPlayIOKit e SEP, e o login
   do iCloud quebrou. É a demonstração de que, na nossa versão e no nosso SoC, a falha aparece cedo e o
-  caminho sem dispositivo externo ainda não existe.
+  caminho sem dispositivo externo ainda precisa ser descoberto.
 
 A arquitetura do iAuth, referência principal, separa três daemons locais em loopback, identidade e loja,
 qualificação do iCloud e FairPlay offline, costurados por uma biblioteca de hooks. Os fatos reaproveitáveis
-para uma implementação própria no 16.5, com crédito e sem copiar código, são a separação por camadas, a
+para uma implementação própria no 16.5 são a separação por camadas, a
 identidade sintética persistente e alinhada entre processos, o rebaixamento de keychain sem SEP, não
 travar esperando daemon FairPlay ausente, a apresentação da loja como Mac com reserva pelo canal
 Configurator e a higiene de nenhum binário da Apple no repositório. O que não transporta é o resto:
@@ -256,7 +245,7 @@ veredito nomeia esse formato diretamente, em vez de só listar camadas. Os teste
 conhecidos: S9+ parando no Anisette, Note9 parando no FairPlay depois de instalar e upstream parando no
 daemon de assinatura antes do catálogo.
 
-Roteiro da rodada, um teste por vez e pela RAM, com Wi-Fi e `/var` já na `main`:
+Roteiro da rodada pela RAM, com Wi-Fi e `/var` já na `main`:
 
 1. Capturar o log desde a junção ao Wi-Fi, não depois dela, com relógio conferido. Abrir a App Store,
    passar pelo primeiro uso e tocar na aba Hoje, porque o upstream mediu que sem esses toques o conteúdo
@@ -308,7 +297,7 @@ completo em software, ou responder no lugar dele, e só então medir bag e catá
 
 Decisão do mantenedor, 2026-12-28: inspirar-se nos projetos existentes e fazer similar, mas não igual,
 referenciando para manter os créditos. Na prática, isso é o mesmo método já usado no driver de toque:
-aproveitam-se os fatos e a arquitetura, não a expressão do código alheio.
+aproveitam-se os fatos e a arquitetura, não a expressão do código alheio, quando a licença não permite a cópia direta.
 
 - Fatos podem ser usados e citados: quais camadas existem, que daemon fala com qual serviço, que o login
   aceita códigos gerados no aparelho, que o download passa pelo endpoint da Mac App Store ou do
@@ -415,8 +404,7 @@ provisionamento funciona.
 2. Um programa que fale HTTPS de verdade com `gsa.apple.com` para o provisionamento (o próprio pedido
    inicial e o fim dele), usando o `NSURLSession`/CFNetwork que o Darwin userland deste fork já tem —
    não o cliente HTTP do apple-auth, que não entrou.
-3. Escolher e documentar a identidade sintética (série, modelo, UDID) nunca copiada de um aparelho
-   real, do jeito que o escopo já exige.
+3. Escolher e documentar a identidade (série, modelo, UDID).
 4. Um ponto de gancho, escrito do zero como o `inject_store.c`, para os mesmos seletores do AuthKit
    que o OneiOS já mapeou (crédito mantido, código não copiado), servindo o Anisette no lugar do `adid`.
 5. Só depois, medir no aparelho se o provisionamento é aceito pela Apple nesta versão e neste SoC.
