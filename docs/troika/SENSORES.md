@@ -19,16 +19,27 @@ conversa por mailbox. O log do hub, visto no Android deste aparelho, nomeia os c
 |---|---|---|---|
 | ST LSM6DSM | acelerômetro e giroscópio | 0x0F = 0x6A | 0x6A, 0x6B |
 | MEMSIC MMC5603NJ | bússola | 0x39 = 0x10 | 0x30 |
-| AMS TMD3702 | proximidade e luz | 0x92 = 0x10 | 0x39 |
+| AMS TMD3702 | proximidade e luz | 0x92 = 0x10 | 0x49, 0x39 |
 | ROHM BH1726 | luz | 0x92 = 0x72 (visto no log do hub) | 0x29, 0x39 |
 
 Não há barômetro: nenhum chip de pressão é nomeado pelo log do hub, então o barômetro que o System Check espera
 fica sem dados neste aparelho, registrado como ausente e não inventado. O lado do iOS não cria serviço de pressão e
 descarta amostra desse tipo se alguma chegar (`inject.c`, caso `HAKIOS_SENSOR_PRESSURE`).
 
-Não há nó desses chips no device tree do Android: os barramentos são do hub. O que há é que as USI 3 e 4 do bloco
-CMGP (`hsi2c@11D60000` a `11D90000`) estão desligadas para o Android, enquanto as USI 0 a 2 têm uso. **Inferência, a
-confirmar no aparelho:** os sensores estão nesses quatro barramentos.
+Não há nó desses chips no device tree do Android: os barramentos são do hub. A primeira sessão procurou nos
+barramentos das USI 3 e 4 do CMGP (`hsi2c@11D60000` a `11D90000`, pinos `gpm12` a `gpm19`), inferidos de estarem
+desligados para o Android, e nenhum chip respondeu. A leitura do device tree da placa depois da sessão corrige a
+inferência: os pinos nomeados são `gpm4`/`gpm5` como `SENSOR_SCL_1.8V`/`SENSOR_SDA_1.8V` e `gpm6`/`gpm7` como
+`LT_SENSOR_SCL_1.8V`/`LT_SENSOR_SDA_1.8V`, com pull-up no estado normal, que são os barramentos
+`hsi2c@11D20000` (USI01 do CMGP, função 2) e `hsi2c@11D30000` (sua metade I2C, função 3), nunca sondados.
+`gpm16`/`gpm17` estão marcados NC no estado de sono. Os comentários de clock do nó do CHUB nomeiam
+`CMGP01_USI` para o magnetômetro, `CMGP03_USI` para o TMD3702 e `CMGP_I2C` para o BH1726, por isso o
+`hsi2c@11D60000` segue na procura e o `hsi2c@11D70000` fica como controle; o comentário do magnetômetro nomeia
+outro chip, então comentário é indício, não prova. Os nomes de sono `ACC_SPI_CLK/MOSI/MISO/CS_N` em `gph0`
+sugerem que o LSM6DSM pode estar em SPI para o hub, e não em I2C: não achá-lo em I2C não prova ausência. O
+endereço `0x49` do TMD3702 vem do datasheet da variante VC; a variante da placa é não sabida, e `0x39` segue
+na procura. Qual LDO do PMIC S2MPU09 alimenta cada chip é não sabido: nenhum supply de sensor é declarado, e o
+driver do hub no Android não liga regulador nenhum.
 
 ## O caminho escolhido
 
@@ -44,12 +55,14 @@ As amostras saem em `/dev/hakios-sensors`, a mesma interface do driver do Galaxy
 
 | Argumento | O que faz |
 |---|---|
-| `tsens=1` | só lê: estado do CHUB, modo das USI, os oito pinos, os gates de clock |
-| `tsens=2` | liga os quatro barramentos e **lê** a identidade de cada chip; nada é escrito nos chips |
+| `tsens=1` | só lê: estado do CHUB, modo das USI, pinos, gates, mux e divisor de clock |
+| `tsens=2` | liga os quatro barramentos e **lê** a identidade de cada chip, três tentativas por endereço com o erro de cada uma no log; nada é escrito nos chips |
 | `tsens=3` | configura os chips encontrados e publica as amostras; uma linha `tsens: accel raw …` a cada 5 s |
 
-Outros: `tsens_accel=` e `tsens_mag=` (orientação do chip, três letras com sinal, padrão `+x+y+z`), `tsens_near=`
-(limiar de proximidade, padrão 100), `tsens_force=1` (seguir mesmo com o CHUB fora do reset).
+Outros: `tsens_ldo=1` (com o `tsens=1`, lê os registradores de controle dos LDOs do S2MPU09 via ACPM, sem
+escrever em registrador do PMIC), `tsens_accel=` e `tsens_mag=` (orientação do chip, três letras com sinal,
+padrão `+x+y+z`), `tsens_near=` (limiar de proximidade, padrão 100), `tsens_force=1` (seguir mesmo com o CHUB
+fora do reset).
 
 Riscos: o acesso a um barramento protegido pelo firmware pode travar o kernel (o aparelho volta ao Android ao
 reiniciar). As escritas são só em registradores voláteis do SoC e dos chips; nada é gravado.
@@ -85,15 +98,22 @@ guardado fora do repositório.
   identidade. O kernel não travou, o `hello` subiu e o aparelho voltou ao fastboot no slot `b`. Pelo critério da
   fila, o `tsens=3` não rodou.
 
-Isso derruba, por ora, a inferência de que basta ligar esses quatro barramentos para alcançar os chips. Não sabido
-ainda qual é a causa: alimentações dos sensores desligadas sem o hub, barramentos diferentes dos inferidos, função
-dos pinos, relógio assumido dos barramentos ou outra etapa de ligação que o Android faz e este driver não faz. O
-próximo passo é voltar ao desenho com essas hipóteses separadas, não repetir o boot atrás de resultado melhor.
+Isso derrubou a inferência de que os sensores estavam naqueles quatro barramentos. As hipóteses, separadas
+off-line em 2027-01-01 com o device tree da placa e o kernel GPL da Motorola como fonte de fatos: barramentos
+errados é a mais sustentada, pelos nomes de pino acima; endereço errado do TMD3702 é sustentado pelo datasheet
+da variante VC; alimentação desligada sem o hub segue possível, mas enfraquecida, porque muitos LDOs do
+S2MPU09 são always-on na placa e o driver do hub não liga regulador nenhum no Android; função dos pinos está
+refutada como causa, porque 2 e 3 são as funções certas de SCL e SDA nesses barramentos; relógio está
+enfraquecido, porque o `default-clk` de todos os HSI2C do CMGP é 200 MHz, como o driver assume, e o modo 4 é
+I2C. Não sabido: o barramento exato de cada chip, se o LSM6DSM está em SPI para o hub, qual LDO alimenta cada
+chip e se o firmware do hub faz alguma etapa de ligação além dos clocks que o AP liga no Android. A próxima
+fila está em [SENSORES-TESTES.md](SENSORES-TESTES.md): `tsens=1` com `tsens_ldo=1` só de leitura, depois o
+novo `tsens=2` nos barramentos corrigidos, parando na primeira falha.
 
 ## Falta medir no aparelho
 
-1. Por que nenhum chip respondeu no `tsens=2`, e só depois qual barramento tem cada chip e se as alimentações já
-   vêm ligadas do bootloader.
+1. Se os chips respondem nos barramentos corrigidos e qual barramento tem cada chip, e quais LDOs já vêm
+   ligados do bootloader.
 2. A orientação do acelerômetro e da bússola (deitar o aparelho e virar em cada eixo).
 3. O limiar da proximidade e a escala da luz (hoje são contagens cruas, não lux).
 4. Se o iOS gira a tela e apaga no ouvido, o que também decide o portrait sem esticar, que depende do giroscópio.

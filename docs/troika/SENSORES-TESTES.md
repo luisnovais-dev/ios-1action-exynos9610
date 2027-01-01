@@ -119,3 +119,32 @@ amostras no `tsens=3` com `hello` (gravidade perto de 4098 contagens em módulo,
 barramento sem crescer), provar o `tsens=3` com o iOS no System Check e, com o mantenedor, orientação dos eixos,
 limiar de proximidade, escala de luz e rotação da tela. A frente de tela sem esticar fica depois dos sensores,
 porque o portrait vai depender do giroscópio.
+
+## Próxima fila (preparada off-line em 2027-01-01, ainda não rodada)
+
+A leitura do device tree da placa depois da primeira sessão corrigiu os barramentos: os pinos nomeados
+`SENSOR` e `LT_SENSOR` são `gpm4` a `gpm7`, barramentos `0x11D20000` e `0x11D30000`, nunca sondados, e o
+TMD3702 pode estar no endereço `0x49` da variante VC, e não em `0x39`. O driver passou a procurar em
+`tsens-usi01`, `tsens-i2c01`, `tsens-usi03` e `tsens-i2c03` (controle), com três tentativas por endereço e o
+erro de cada uma no log, nível dos pinos antes e depois de pôr a função e resumo de erros por barramento. O
+`tsens=1` passou a ler também mux, divisor, o terceiro gate e os pinos vizinhos do CMGP, e `tsens_ldo=1` lê
+os registradores de controle dos LDOs do S2MPU09 via ACPM, sem escrever em registrador do PMIC. As hipóteses
+separadas estão em [SENSORES.md](SENSORES.md). Um boot por vez pela RAM, `restart_to=fastboot` em todas,
+parada na primeira falha, nenhum passo dependendo do mantenedor.
+
+1. `tsens=1 tsens_ldo=1`, só leitura. Sucesso: hub em reset, linhas dos quatro barramentos com modo, pinos,
+   gates, mux e divisor, pinos `gpm2` a `gpm11` e `gpm20` para comparação e os controles de LDO1 a LDO44.
+   Isso prova o estado que o bootloader deixou nos barramentos certos e quais LDOs já vêm ligados; DAT em 1
+   em `gpm4` a `gpm7` sustenta pull-up e alimentação de barramento, DAT em 0 sustenta o contrário. Falha:
+   hub fora do reset sem explicação, linha faltando ou panic; parar a fila.
+2. `tsens=2`, identidades nos barramentos corrigidos, nada escrito nos chips. Sucesso: linha de identidade
+   por chip presente e resumo com barramento nomeado; chip ausente com os outros respondendo é resultado,
+   em especial o LSM6DSM, que pode estar em SPI para o hub. Falha: nenhum chip responde em barramento
+   nenhum, agora com o erro de cada tentativa no log separando NAK de timeout; parar, não rodar o `tsens=3`
+   e voltar ao desenho com a assinatura de erro e os LDOs lidos no estágio anterior. Nenhuma escrita em
+   regulador ou pinmux além da função e do pull dos pinos dos barramentos entra nesta fila: ligar trilho só
+   com nome, tensão e ordem vindos de fonte do fabricante, o que ainda não há.
+3. `tsens=3` com `hello`, só se o estágio anterior achar chip: mesmo critério da primeira fila, gravidade
+   perto de 4098 contagens em módulo, luz e proximidade estáveis e erros de barramento sem crescer.
+4. `tsens=3` com o iOS, só depois do anterior, pelo procedimento de [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md):
+   System Check com dados, barômetro e pedômetro sem dados por desenho.
