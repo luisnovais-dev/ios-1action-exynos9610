@@ -3093,6 +3093,24 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  if(!attachment(d.depthAttachment,pass.depth) || !attachment(d.stencilAttachment,pass.stencil)){[self refuse:@"foreign depth/stencil attachment"];return nil;}
  pass.depth.clear[0]=d.depthAttachment.clearDepth;pass.stencil.clear[0]=d.stencilAttachment.clearStencil;
  pass.width=d.renderTargetWidth;pass.height=d.renderTargetHeight;pass.array_length=d.renderTargetArrayLength;pass.samples=d.defaultRasterSampleCount;
+ /* Metal's descriptor default is 0 for renderTargetWidth/Height, and 0 means the size of the pass's attachments, not a
+  * 0x0 target: SpriteKit's fresh pass arrives rt=0x0 with a 64x64 attachment and no viewport set (glmetal40), while its
+  * textureFromNode pass sets the viewport explicitly and draws. Derive each zero dimension from the first attachment
+  * (colour, else depth, else stencil) at its mip level, so the runtime's default viewport is the attachment's size
+  * whichever of the two it derives it from. A dimension the caller set is sent as set. */
+ if(!pass.width || !pass.height) {
+  MTLRenderPassAttachmentDescriptor *a=nil;
+  for(unsigned i=0;i<8 && !a;i++) if(d.colorAttachments[i].texture) a=d.colorAttachments[i];
+  if(!a && d.depthAttachment.texture) a=d.depthAttachment;
+  if(!a && d.stencilAttachment.texture) a=d.stencilAttachment;
+  if(a) {
+   const NSUInteger shift=a.level<64?a.level:64;
+   const NSUInteger w=shift<64?(a.texture.width>>shift):0;
+   const NSUInteger h=shift<64?(a.texture.height>>shift):0;
+   if(!pass.width) pass.width=w?w:1;
+   if(!pass.height) pass.height=h?h:1;
+  }
+ }
  {NSMutableString *dropped=[NSMutableString string];
   const struct {const char *key;const char *name;} fields[]={
    {"tileWidth","tileWidth"},{"tileHeight","tileHeight"},
@@ -3133,9 +3151,9 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
       (unsigned long)d.stencilAttachment.texture.pixelFormat,
       (unsigned long long)[(NBObject *)d.stencilAttachment.texture gpuResourceID],
       (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction,d.stencilAttachment.clearStencil];
-  [summary appendFormat:@"rt=%lux%lu array%lu samples%lu ",(unsigned long)d.renderTargetWidth,
-      (unsigned long)d.renderTargetHeight,(unsigned long)d.renderTargetArrayLength,
-      (unsigned long)d.defaultRasterSampleCount];
+  [summary appendFormat:@"rt=%lux%lu->%lux%lu array%lu samples%lu ",(unsigned long)d.renderTargetWidth,
+      (unsigned long)d.renderTargetHeight,(unsigned long)pass.width,(unsigned long)pass.height,
+      (unsigned long)d.renderTargetArrayLength,(unsigned long)d.defaultRasterSampleCount];
   renderEncoder.passSummary=summary;
   renderEncoder.passColor0Format=d.colorAttachments[0].texture?d.colorAttachments[0].texture.pixelFormat:0;
   renderEncoder.passTargetID=d.colorAttachments[0].texture?

@@ -4299,3 +4299,52 @@ preto nas duas aberturas, refutando o triple raster explícito. Aba Metal
 `done` 107/21/1/8 só com o SIGABRT nomeado, `metal.scenekit` PASS; depois
 `spritekit.texture` PASS e aba GPU 70/4/0/0/10. Pré-Gate 4 aberto só pelo
 SpriteKit estável; Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal40`: `rt=0x0` derivado do attachment (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Leitura do log da `glmetal40`
+e do caminho do `renderTargetWidth/Height` no frontend, na bridge e no
+runtime.
+
+Visto no log: o fresco preto saiu com `rt=0x0 array0 samples0`,
+`viewport=unset`, alvo formato 80 64x64 sem depth, e o
+`spritekit.texture` PASS desenhou com viewport explícito
+(`0,96 96x-96`) também com `rt=0x0`. Mas `rt=0x0` sozinho não separa:
+todos os 463 draws censurados do log carregam `rt=0x0`, 382 deles sem
+viewport posto, inclusive os draws próprios de estado `default` sem
+viewport que passam (formato 80 64x64) e os do RenderBox. Ou seja, ou o
+runtime já deriva o viewport default do attachment nesses caminhos, ou
+o que enegrece o fresco é uma interação do `rt=0` com outra coisa do
+passe dele; a hipótese do viewport default 0x0 fica enfraquecida como
+separador único, sem cair como correção.
+
+No código: o frontend repassava `d.renderTargetWidth/Height` crus para
+`pass.width/height` nas duas cópias, e a bridge repassava crus para
+`pass.render_target_width/height` do runtime (crate externa
+`metal2vulkan-runtime`, fora deste repo; nenhum patch em
+`core/tools/metal/m2v/` toca viewport ou render target). Frontend e
+bridge só chamam `set_viewport` quando o app chama `setViewport:`, então
+o viewport default é inteiramente do runtime, derivado do que ele
+recebe: attachment e `rt`.
+
+Correção honesta, pela semântica do Metal: o default do descritor é 0 e
+0 significa o tamanho dos attachments do passe, não um alvo 0x0. Nas
+duas cópias do frontend e na bridge, cada dimensão zero é derivada do
+primeiro attachment (cor, senão depth, senão stencil) no nível de mip
+dele, com mínimo 1; dimensão posta pelo chamador vai como posta. O censo
+do passe passa a nomear `rt=<cru>-><efetivo>`, para a próxima sessão
+provar o que foi enviado (o fresco deve sair `rt=0x0->64x64`). Se o
+fresco virar magenta, o runtime derivava o viewport default do `rt` e
+não do attachment neste caminho; se seguir preto com `rt=0x0->64x64` no
+log, a hipótese cai e o que resta está a jusante do tamanho do alvo.
+
+Conformidade do frontend e `docs-check` rodados nesta rodada; a
+alteração pré-existente em `frontend-conformance-check.py` segue não
+tocada e fora deste commit.
+
+Só compila nesta rodada, e nem isso neste host, que não tem o SDK nem
+rustfmt: a conformidade estática é a prova daqui. Não sabido até a
+sessão: se o runtime usa o `rt` para o viewport default em algum
+caminho, e por que os draws próprios `default` sem viewport e com
+`rt=0x0` desenham e o fresco não. Critério pré-Gate 4 segue aberto só
+pelo SpriteKit desenhando de forma estável; Gate 4 fechado.
