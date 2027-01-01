@@ -472,35 +472,47 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     # it) rewrites this exact POST to /auth/v1/native/fast for accountsd with loopback anisette
     # active, keeping every header and the body verbatim -- no SAP signature, no extra identity.
     # Worth a host-only try before anything else: same body/headers, just the path changed.
-    attempts = [("unsigned", url, {}),
-                ("signed", url, {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None),
-                ("unsigned /fast", url + "/fast", {}),
+    attempts = [("unsigned", url, {}, 1),
+                ("signed", url, {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 1),
+                # fairplay-101: /fast answers a DIFFERENT, varying status each run (400 with
+                # Content-Type text/xml, 204, 302 -- seen across three runs, routed to a distinct
+                # commerce pod, x-daiquiri-instance ending "-sketchy-int-001-st" on the 400, not the
+                # usual "-l7services-int-003-st") -- the same probabilistic-gate pattern fairplay-92
+                # found on mzfinance, but on a backend that is clearly reachable and different.
+                # Retry it, like mzfinance, to see if a real body ever comes through.
+                ("unsigned /fast", url + "/fast", {}, 3),
                 ("signed /fast", url + "/fast",
-                 {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None)]
-    for label, target_url, extra_headers in attempts:
+                 {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 3)]
+    for label, target_url, extra_headers, tries in attempts:
         if extra_headers is None:
             continue
         h2 = dict(h)
         h2.update(extra_headers)
-        # fairplay-100: "signed /fast" came back 302 (not 404/200-empty) -- the first real
-        # response difference on this endpoint in dozens of tries. http_post_keep_method() follows
-        # it without degrading the POST into a GET, the same fix fairplay-91 made for mzfinance.
-        st, raw, rh, final_url = http_post_keep_method(target_url, h2, body)
-        line = "  native auth [%s] -> HTTP %d (%d bytes) url=%s amd-action=%s retry-after=%s" % (
-            label, st, len(raw), final_url, rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
-        if raw:
-            try:
-                r = plistlib.loads(raw)
-            except Exception:
-                r = None
-            if isinstance(r, dict):
-                fail = (r.get("failureType"), r.get("customerMessage"))
-                line += " top=%s failureType=%s customerMessage=%s" % (
-                    sorted(r.keys()), fail[0], fail[1])
-            else:
-                line += " body (first 200): %r" % raw[:200]
-        line += " resp-h=[%s]" % ", ".join("%s=%r" % (k, rh[k]) for k in sorted(rh))
-        print(line)
+        for attempt_no in range(1, tries + 1):
+            this_label = label if tries == 1 else "%s try %d" % (label, attempt_no)
+            # fairplay-100: "signed /fast" came back 302 (not 404/200-empty) -- the first real
+            # response difference on this endpoint in dozens of tries. http_post_keep_method()
+            # follows it without degrading the POST into a GET, the fairplay-91 fix for mzfinance.
+            st, raw, rh, final_url = http_post_keep_method(target_url, h2, body)
+            line = "  native auth [%s] -> HTTP %d (%d bytes) url=%s amd-action=%s retry-after=%s" % (
+                this_label, st, len(raw), final_url, rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
+            if raw:
+                try:
+                    r = plistlib.loads(raw)
+                except Exception:
+                    r = None
+                if isinstance(r, dict):
+                    fail = (r.get("failureType"), r.get("customerMessage"))
+                    line += " top=%s failureType=%s customerMessage=%s" % (
+                        sorted(r.keys()), fail[0], fail[1])
+                else:
+                    line += " body (first 200): %r" % raw[:200]
+            line += " resp-h=[%s]" % ", ".join("%s=%r" % (k, rh[k]) for k in sorted(rh))
+            print(line)
+            if st not in (200, 204, 301, 302, 400, 403, 404, 503):
+                break
+            if attempt_no < tries:
+                time.sleep(3)
         # fairplay-93 (NamiOS swfp.md L4/L8): a real client gets X-Apple-AMD-Action: SP, then must
         # GET auth/v1/otp/1.5/finish before the server answers the POST for real (st=0, ~2688 B).
         if rh.get("X-Apple-AMD-Action") == "SP":
