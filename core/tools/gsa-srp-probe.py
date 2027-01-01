@@ -502,9 +502,43 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     # buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate POST. Try that endpoint/body
     # shape instead, signed the same way, in case auth/v1/native is simply retired/edge-blocked
     # and MZFinance is still the one a signed client is expected to use.
-    mz_url = "https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate"
+    # fairplay-95 (host, reading the real ipatool source at pkg/appstore/appstore_{login,bag}.go,
+    # internal/storeauth/anisette.go, constants.go, via majd/ipatool@HEAD): three concrete diffs
+    # from what we had been sending -- (1) the endpoint is NOT a hardcoded literal; ipatool fetches
+    # the live bag (init.itunes.apple.com/bag.xml?ix=6) and uses its "authenticateAccount" URL,
+    # and when that host is buy.itunes.apple.com it force-rewrites the PATH to
+    # "/WebObjects/MZFinance.woa/wa/authenticate/" (note the trailing slash we were missing);
+    # (2) the real request carries a much SMALLER header set than our on-device capture suggested
+    # -- no X-Apple-ADSID/X-DSID/X-Apple-Client-Application/X-Apple-Ignore-Account-Conversion/
+    # X-Apple-Tz at all, and X-Apple-I-SRL-NO is the literal string "0", not a real serial; X-Apple-
+    # AMD/-AMD-M are just X-Apple-I-MD/-MD-M (the SAME AuthKit Anisette headers we already have)
+    # renamed, confirming the "separate store ADI profile" theory from fairplay-93 was wrong --
+    # ipatool has no such thing; (3) the real User-Agent is the full string
+    # "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6", and "attempt"
+    # in the body is the STRING "1", not an integer. Matching all three here, faithfully, before
+    # trying anything else.
+    bag_auth_url = "https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate/"
+    try:
+        bag_reply = http("https://init.itunes.apple.com/bag.xml?ix=6",
+                          {"Accept": "application/xml", "User-Agent":
+                           "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6"},
+                          None, "GET")
+        bag_status, bag_raw, _ = bag_reply
+        bag_data = plistlib.loads(bag_raw) if bag_raw else None
+        bag_url_bag = (bag_data or {}).get("urlBag") or bag_data or {}
+        bag_endpoint = bag_url_bag.get("authenticateAccount") or (bag_data or {}).get("authenticateAccount")
+        if isinstance(bag_endpoint, str) and bag_endpoint:
+            parsed = urllib.parse.urlparse(bag_endpoint)
+            if parsed.hostname and parsed.hostname.lower().endswith("buy.itunes.apple.com"):
+                bag_endpoint = urllib.parse.urlunparse(parsed._replace(
+                    path="/WebObjects/MZFinance.woa/wa/authenticate/"))
+            bag_auth_url = bag_endpoint
+        print("  mzfinance: bag HTTP %d, authenticateAccount=%s" % (bag_status, bag_auth_url))
+    except Exception as exc:
+        print("  mzfinance: bag fetch error: %s -- falling back to the literal endpoint" % exc)
+    mz_url = bag_auth_url
     mz_body = plistlib.dumps({
-        "appleId": email, "attempt": 1, "guid": guid, "password": password,
+        "appleId": email, "attempt": "1", "guid": guid, "password": password,
         "rmp": "0", "why": "signIn",
     }, fmt=plistlib.FMT_XML)
     mz_signature_b64 = None
@@ -516,6 +550,26 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 mz_signature_b64 = result.stdout.decode()
         except Exception as exc:
             print("  mzfinance: sap-sign-probe error: %s" % exc)
+    # fairplay-95: the minimal header set ipatool actually sends (anisette.go's anisetteHeaders(),
+    # copied verbatim into loginRequest() except X-Apple-I-MD/-MD-M -> X-Apple-AMD/-AMD-M).
+    mz_headers_base = {
+        "Content-Type": "application/x-apple-plist",
+        "User-Agent": "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
+        "X-Apple-I-Client-Time": now_utc(),
+        "X-Apple-I-MD-RINFO": h.get("X-Apple-I-MD-RINFO", ""),
+        "X-Apple-I-MD-LU": h.get("X-Apple-I-MD-LU", ""),
+        "X-Apple-I-SRL-NO": "0",
+        "X-Apple-I-TimeZone": "UTC",
+        "X-Apple-Locale": "en_US",
+        "X-Mme-Device-Id": devid,
+        "X-MMe-Client-Info": h.get("X-MMe-Client-Info", ""),
+    }
+    if h.get("X-Apple-I-MD"):
+        mz_headers_base["X-Apple-AMD"] = h["X-Apple-I-MD"]
+    if h.get("X-Apple-I-MD-M"):
+        mz_headers_base["X-Apple-AMD-M"] = h["X-Apple-I-MD-M"]
+    if h.get("X-Apple-Store-Front"):
+        mz_headers_base["X-Apple-Store-Front"] = h["X-Apple-Store-Front"]
     # fairplay-92 (ipatool#513/#530): the same signed request gets 204/403/404/301 on one try and
     # a real plist on another -- users report this is a probabilistic server-side gate, not
     # something the client controls, and ipatool itself retries up to 3 times. Do the same here,
@@ -525,8 +579,7 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         attempts += [("signed try %d" % (i + 1), {"X-Apple-ActionSignature": mz_signature_b64})
                      for i in range(3)]
     for label, extra_headers in attempts:
-        h3 = dict(h)
-        h3["Content-Type"] = "application/x-apple-plist"
+        h3 = dict(mz_headers_base)
         h3.update(extra_headers)
         st, raw, rh, final_url = http_post_keep_method(mz_url, h3, mz_body)
         line = "  mzfinance authenticate [%s] -> HTTP %d (%d bytes) url=%s" % (label, st, len(raw), final_url)
