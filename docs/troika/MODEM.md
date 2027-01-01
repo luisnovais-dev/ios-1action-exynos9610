@@ -1770,6 +1770,55 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   isolamento de SIM, item do mantenedor. Log sanitizado
   `2026-12-31-modem83profilevivoapnu0-console.log`. Portao da fase 1 segue aberto, sem CS/PS
   registrados.
+- **Isolamento de SIM, preparação offline (2026-12-31, noite): Claro no slot 1, Vivo no slot 2, fila
+  `modem84`–`88` pronta.** Fato do mantenedor, sem identificador: chip da Claro no slot 1 e chip da Vivo
+  no slot 2. A rede doméstica do slot 1 passa a ser a Claro `72405`, a rede em que a linha de base já
+  acampava em serviço limitado com o chip da Vivo; acampar nela agora é acampar na rede própria, e o
+  acampamento sem registro passa a ser evidência direta sobre o bloqueio. O segundo canal já tinha o
+  necessário para a assinatura: mapa de slots `{0,1}` em todo boot e `troika_modem_uicc2=<byte>` mandando
+  o mesmo `SET_UICC_SUBSCRIPTION` `0x0249` de um byte no FMT1, recusado com `0xb` quando o slot estava
+  vazio. O que faltava era ler o estado do segundo SIM: a assinatura no FMT1 agora é seguida de um
+  `GET_SIM_STATUS` `0x0200` no mesmo canal, mesmo layout já provado no FMT0, logando só bytes, número de
+  aplicativos, `appState` e `persoState`, sem identificador. Limite registrado: configuração de rede,
+  attach e polls seguem no FMT0, então nenhum teste desta fila prova registro pela Vivo do slot 2
+  sozinha; o que o FMT1 prova é presença, causa da assinatura e estado do aplicativo. Variante de
+  conteúdo análoga à da Vivo implementada atrás de `troika_modem_claroapn=1`, padrão desligado e
+  comportamento atual byte a byte sem ela, com precedência sobre `vivoapn` se os dois forem pedidos:
+  attach e perfil com os valores públicos da Claro `72405`, APN `java.claro.com.br` com usuário e senha
+  `Claro` e tipo `default,supl` pela página oficial de configuração da operadora, PAP e IPV4V6/IP nos
+  mesmos campos provados da variante da Vivo, tipo de APN 1, marcadores `claroapn-attach-apn` e
+  `claroapn-data-profile`. Catálogo regenerado com 673 boot-args. Kernel completo não compilado nesta
+  worktree nova: a árvore XNU foi montada, mas as ferramentas do hospedeiro param na etapa de setup sem
+  os ajustes da worktree antiga, então a compilação fica para a sessão de aparelho no desktop, onde a
+  fila monta as imagens. Checks antes do commit: documentos, boot-args e drivers, com os números no
+  relato da rodada. Fila curta, um teste por vez, parada na primeira mudança de sintoma com repetição de
+  confirmação, todos ordem 0 com `troika_modem_sdm=2 troika_modem_dbt=0`, trava e disco no protocolo de
+  sempre, registrando por teste causas dos dois canais, `appState` dos dois slots, acampamento
+  CS/PS/RAT e operador, pedidos RFS com forma do corpo e contadores do DBT:
+  1. **`modem84`, `uicc=0`, linha de base com a Claro no slot 1:** se registrar CS e PS, o bloqueio
+     seguia o chip da Vivo, a rede ou o HLR dela, e o portão fecha com a repetição de confirmação; se
+     acampar na Claro `72405` em CS 3, PS 0 sem registrar, com o SIM caindo de 5 para 1 como antes, o
+     bloqueio não é do chip nem da rede doméstica e está no CP ou na nossa sequência, com a hipótese 3
+     virando a principal.
+  2. **`modem85`, `uicc=1`:** se mantiver o SIM pronto e acampar ou registrar, o ACTIVATE depende do
+     chip ou da rede; se repetir pronto sem acampar, o comportamento do byte é da sequência, não do
+     chip.
+  3. **`modem86`, `uicc=1` com `troika_modem_uicc2=0`:** ativar a Claro e desativar a Vivo do slot 2. A
+     causa do FMT1 e o `appState` dele dizem se o segundo slot com chip presente é aceito, contra o
+     `0xb` de slot vazio; mudança no acampamento isola interferência do segundo chip.
+  4. **`modem87`, `uicc=0` com `troika_modem_uicc2=1`:** desativar a Claro e ativar a Vivo do slot 2, o
+     inverso. Se o FMT1 aceitar com causa 0 e `appState` 5, o slot 2 e o canal estão bons e o bloqueio
+     não é do slot; se recusar ou cair, o problema acompanha o chip da Vivo ou o segundo canal, e a
+     causa separa os dois.
+  5. **`modem88`, `uicc=0` com `troika_modem_claroapn=1`:** conteúdo da operadora doméstica do slot 1.
+     Registrar aqui e não no `modem84` aponta o conteúdo do attach também para a Claro; acampar igual
+     sem registrar refuta o conteúdo nas duas operadoras e sobram a hipótese 3 e a sequência. Perfil
+     mais conteúdo, análogo ao `modem83`, só entra como `modem89` se algum teste anterior mudar o
+     sintoma sem fechar o portão.
+  Visto no aparelho nesta rodada: nada. Só compila: nada provado nesta worktree, variante e leitura do
+  FMT1 aguardando a compilação da sessão de aparelho. Não sabido: se a Claro registra, a causa e o
+  estado do slot 2 com chip presente, o formato do RFS, `SimState` e `NsStartupFullService`. Portão da
+  fase 1 segue aberto.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
