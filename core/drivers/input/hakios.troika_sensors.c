@@ -6,10 +6,15 @@
  *
  *   the chips   LSM6DSM (accelerometer and gyroscope), MMC5603NJ (magnetometer), TMD3702 (proximity and light), BH1726
  *               (light): named by the hub's own log under Android
- *   the buses   the four HSI2C of CMGP that the device tree leaves disabled for Android (the hub's):
- *               0x11D60000 (USI03, gpm12/13, function 2), 0x11D70000 (its I2C half, gpm14/15, function 3),
- *               0x11D80000 (USI04, gpm16/17, function 2), 0x11D90000 (its I2C half, gpm18/19, function 3)
- *               which chip is on which bus is not known before step 2: each is looked for on all four
+ *   the buses   the CMGP HSI2C the board's device tree names for the sensors. The first session (2027-01-01)
+ *               looked on USI03/USI04 (gpm12-19) and nothing answered; the board names gpm4/5 SENSOR and
+ *               gpm6/7 LT_SENSOR, and gpm16/17 NC, so now:
+ *               0x11D20000 (USI01, gpm4/5, function 2), 0x11D30000 (its I2C half, gpm6/7, function 3),
+ *               0x11D60000 (USI03, gpm12/13, function 2: the hub node's clock comment puts the TMD3702 here),
+ *               0x11D70000 (its I2C half, gpm14/15, function 3: kept as a control)
+ *               which chip is on which bus is not known before step 2: each is looked for on all four.
+ *               The LSM6DSM may be on SPI to the hub instead (the board's sleep names ACC_SPI on gph0):
+ *               not finding it on I2C does not prove it absent.
  *   the clocks  CMU_CMGP 0x11C00000: gates of each bus's IP and APB clocks and its Q-channel
  *
  * In steps, each said before it is made (boot-arg tsens=N):
@@ -35,6 +40,7 @@
 #include <pexpert/pexpert.h>
 #include <sys/conf.h>
 #include <sys/errno.h>
+#include <sys/hakios.exynos_acpm.h>
 #include <sys/hakios.exynos_hsi2c.h>
 #include <sys/hakios.input.h>
 #include <sys/hakios.sensors.h>
@@ -71,30 +77,30 @@ say(const char *format, ...)
 
 #define NBUS            4
 static struct hakios_hsi2c buses[NBUS] = {
+	{ .name = "tsens-usi01", .regs_pa = 0x11D20000, .usi_mode_pa = 0x11C12010, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2080, 0x2084, 0x204c }, .ngates = 3, .qch = 0x3048, .div = 0x180c, .mux = 0x100c,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+	{ .name = "tsens-i2c01", .regs_pa = 0x11D30000, .usi_mode_pa = 0x11C12014, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2020, 0x2024, 0x2044 }, .ngates = 3, .qch = 0x3018, .div = 0x1804, .mux = 0x1004,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
 	{ .name = "tsens-usi03", .regs_pa = 0x11D60000, .usi_mode_pa = 0x11C12030, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
 	  .gates = { 0x2090, 0x2094, 0x2054 }, .ngates = 3, .qch = 0x3050, .div = 0x1814, .mux = 0x1014,
 	  .ipclk_mhz = 200, .bus_hz = 100000 },
 	{ .name = "tsens-i2c03", .regs_pa = 0x11D70000, .usi_mode_pa = 0x11C12034, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
 	  .gates = { 0x2030, 0x2034, 0x2044 }, .ngates = 3, .qch = 0x3020, .div = 0x1804, .mux = 0x1004,
 	  .ipclk_mhz = 200, .bus_hz = 100000 },
-	{ .name = "tsens-usi04", .regs_pa = 0x11D80000, .usi_mode_pa = 0x11C12040, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
-	  .gates = { 0x2098, 0x209c, 0x2058 }, .ngates = 3, .qch = 0x3054, .div = 0x1818, .mux = 0x1018,
-	  .ipclk_mhz = 200, .bus_hz = 100000 },
-	{ .name = "tsens-i2c04", .regs_pa = 0x11D90000, .usi_mode_pa = 0x11C12044, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
-	  .gates = { 0x2038, 0x203c, 0x2044 }, .ngates = 3, .qch = 0x3024, .div = 0x1804, .mux = 0x1004,
-	  .ipclk_mhz = 200, .bus_hz = 100000 },
 };
 /* bus i's SCL and SDA: pin 0 of gpm(first) and gpm(first + 1), and the function that makes them this bus's */
-static const struct { uint8_t first, function; } pins[NBUS] = { { 12, 2 }, { 14, 3 }, { 16, 2 }, { 18, 3 } };
+static const struct { uint8_t first, function; } pins[NBUS] = { { 4, 2 }, { 6, 3 }, { 12, 2 }, { 14, 3 } };
 
 enum { LSM, MMC, TMD, BH, NCHIP };
 static const struct {
 	const char *name;
-	uint8_t addr[2], id_reg, id;
+	uint8_t addr[3], id_reg, id;
 } chips[NCHIP] = {
-	[LSM] = { "LSM6DSM", { 0x6a, 0x6b }, 0x0f, 0x6a },
-	[MMC] = { "MMC5603NJ", { 0x30, 0 }, 0x39, 0x10 },
-	[TMD] = { "TMD3702", { 0x39, 0 }, 0x92, 0x10 },
+	[LSM] = { "LSM6DSM", { 0x6a, 0x6b, 0 }, 0x0f, 0x6a },
+	[MMC] = { "MMC5603NJ", { 0x30, 0, 0 }, 0x39, 0x10 },
+	[TMD] = { "TMD3702", { 0x49, 0x39, 0 }, 0x92, 0x10 },   /* 0x49: the VC variant's datasheet address */
 	[BH]  = { "BH1726", { 0x29, 0x39 }, 0x92, 0x72 },     /* the ROHM part takes its registers with bit 7 set */
 };
 static struct {
@@ -273,12 +279,56 @@ look(void)
 	for (int i = 0; i < NBUS; i++) {
 		vm_offset_t a = pinctrl + pins[i].first * 0x20;
 
-		say("tsens: 1: %s: USI mode %x, gpm%u CON %x DAT %x PUD %x, gpm%u CON %x DAT %x PUD %x, gates %x %x, "
-		    "Q-channel %x\n", buses[i].name, rd(sysreg + (buses[i].usi_mode_pa & 0xfff)), pins[i].first, rd(a), rd(a + 4),
-		    rd(a + 8), pins[i].first + 1, rd(a + 0x20), rd(a + 0x24), rd(a + 0x28), rd(cmu + buses[i].gates[0]),
-		    rd(cmu + buses[i].gates[1]), rd(cmu + buses[i].qch));
+		say("tsens: 1: %s: USI mode %x, gpm%u CON %x DAT %x PUD %x, gpm%u CON %x DAT %x PUD %x, gates %x %x %x, "
+		    "mux %x, divider %x, Q-channel %x\n", buses[i].name, rd(sysreg + (buses[i].usi_mode_pa & 0xfff)),
+		    pins[i].first, rd(a), rd(a + 4), rd(a + 8), pins[i].first + 1, rd(a + 0x20), rd(a + 0x24), rd(a + 0x28),
+		    rd(cmu + buses[i].gates[0]), rd(cmu + buses[i].gates[1]), rd(cmu + buses[i].gates[2]),
+		    rd(cmu + buses[i].mux), rd(cmu + buses[i].div), rd(cmu + buses[i].qch));
 	}
+	/* the neighbouring CMGP pins, for comparison in the same boot: LCD, motor, SAR and the proximity interrupt */
+	for (int n = 2; n <= 11; n++) {
+		vm_offset_t a = pinctrl + n * 0x20;
+
+		say("tsens: 1: gpm%d CON %x DAT %x PUD %x\n", n, rd(a), rd(a + 4), rd(a + 8));
+	}
+	say("tsens: 1: gpm20 CON %x DAT %x PUD %x (PSENSOR_INT)\n", rd(pinctrl + 20 * 0x20), rd(pinctrl + 20 * 0x20 + 4),
+	    rd(pinctrl + 20 * 0x20 + 8));
 	return true;
+}
+
+/*
+ * tsens_ldo=1, with step 1: the S2MPU09's LDO control registers read through ACPM (no PMIC register is written;
+ * the request itself writes the APM's queue). L1CTRL..L44CTRL are 0x39..0x65, then LDO_CTRL1/2 and EXT_EN; in
+ * each LDO register bits 7:6 are the enable and bits 5:0 the voltage selection. Which LDO feeds which sensor
+ * is not known: this only says which rails the bootloader left on.
+ */
+static void
+look_ldos(void)
+{
+	for (uint32_t reg = 0x39; reg <= 0x65; reg += 8) {
+		char line[200];
+		int at = snprintf(line, sizeof(line), "tsens: 1: LDO%u.. control:", reg - 0x38);
+
+		for (uint32_t r = reg; r < reg + 8 && r <= 0x65; r++) {
+			uint8_t v = 0;
+			int error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, r, &v);
+
+			at += snprintf(line + at, sizeof(line) - at, error ? " err%d" : " %02x", error ? error : v);
+		}
+		say("%s\n", line);
+	}
+	for (uint32_t reg = 0x6f; reg <= 0x70; reg++) {
+		uint8_t v = 0;
+		int error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, reg, &v);
+
+		say("tsens: 1: LDO_CTRL%u (%02x) = %02x (error %d)\n", reg - 0x6e, reg, v, error);
+	}
+	{
+		uint8_t v = 0;
+		int error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, 0xad, &v);
+
+		say("tsens: 1: EXT_EN (ad) = %02x (error %d)\n", v, error);
+	}
 }
 
 static bool
@@ -302,12 +352,24 @@ scan(void)
 			wr(a, (rd(a) & ~0xfu) | pins[i].function);
 			wr(a + 8, rd(a + 8) & ~0xfu);
 		}
+		say("tsens: 2: %s: pins set: gpm%u CON %x DAT %x, gpm%u CON %x DAT %x\n", buses[i].name, pins[i].first,
+		    rd(pinctrl + pins[i].first * 0x20), rd(pinctrl + pins[i].first * 0x20 + 4), pins[i].first + 1,
+		    rd(pinctrl + (pins[i].first + 1) * 0x20), rd(pinctrl + (pins[i].first + 1) * 0x20 + 4));
 		hakios_hsi2c_reset(&buses[i]);
 		for (int c = 0; c < NCHIP; c++) {
-			for (int k = 0; k < 2 && chips[c].addr[k] != 0 && !found[c].bus; k++) {
+			for (int k = 0; k < 3 && chips[c].addr[k] != 0 && !found[c].bus; k++) {
 				uint8_t reg = c == BH ? chips[c].id_reg | 0x80 : chips[c].id_reg, id = 0;
-				uint32_t error = hakios_hsi2c_read_reg(&buses[i], chips[c].addr[k], reg, &id, 1);
+				uint32_t error = 0;
 
+				/* three tries: a first transfer after a reset can be lost, as other drivers here record */
+				for (int t = 0; t < 3; t++) {
+					error = hakios_hsi2c_read_reg(&buses[i], chips[c].addr[k], reg, &id, 1);
+					if (error == 0) {
+						break;
+					}
+					say("tsens: 2: %s address %02x register %02x try %d failed, error %x (%s)\n",
+					    buses[i].name, chips[c].addr[k], reg, t + 1, error, chips[c].name);
+				}
 				if (error != 0) {
 					continue;
 				}
@@ -319,6 +381,8 @@ scan(void)
 				}
 			}
 		}
+		say("tsens: 2: %s: %llu transfers, %llu errors, last error %x\n", buses[i].name, buses[i].transfers,
+		    buses[i].errors, buses[i].last_error);
 	}
 	for (int c = 0; c < NCHIP; c++) {
 		say("tsens: 2: %s: %s\n", chips[c].name, found[c].bus ? found[c].bus->name : "not found");
@@ -420,7 +484,17 @@ tsens_thread(void *argument, __unused wait_result_t result)
 	uint32_t step = (uint32_t)(uintptr_t)argument, force = 0;
 	int32_t mag[3] = { 0 }, around[2] = { 0 };
 
-	if (!look() || step < 2) {
+	if (!look()) {
+		return;
+	}
+	{
+		uint32_t ldo = 0;
+
+		if (PE_parse_boot_argn("tsens_ldo", &ldo, sizeof(ldo)) && ldo != 0) {
+			look_ldos();
+		}
+	}
+	if (step < 2) {
 		return;
 	}
 	PE_parse_boot_argn("tsens_force", &force, sizeof(force));
