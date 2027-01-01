@@ -10,6 +10,12 @@ Resultados, limites e o que ainda falta estão abaixo. `metal=1` continua como a
 `scenekit.default` (SCNView em Metal) deixou de crashar e passou no GPU Check (69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED).
 Nova rodada da aba Metal: ver "2026-12-30: frontend, CoreImage por Metal e aba Metal" abaixo.
 
+**Atualização 2027-01-01:** consolidação curada da frente Metal nativo até a `glmetal42`,
+última imagem provada: CoreImage e SceneKit desenhando, pool corrigido sem respring, aba
+Metal fechando `done` com único crash o SIGABRT nomeado do Lanczos e pré-Gate 4 aberto só
+pelo SpriteKit estável. Estado, falta exata e próximos Gate 4 e Gate 5 em
+[METAL-PRE-GATE4.md](METAL-PRE-GATE4.md); desenho em [METAL-GATE3.md](METAL-GATE3.md).
+
 ## O caminho
 
 Aplicativo → Metal (plug-in `HakiosMetal.bundle`) → `libmetal2vulkan.dylib` ([metal2vulkan](https://github.com/steelbrain/metal2vulkan)
