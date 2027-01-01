@@ -1,8 +1,9 @@
 # Sensores (acelerômetro, giroscópio, bússola, proximidade, luz)
 
-**Estado (2027-01-01): driver escrito e compilado, conversões provadas na bancada; primeira sessão no aparelho rodou
-`tsens=1` e `tsens=2` e parou no `tsens=2`, sem nenhum chip respondendo nos quatro barramentos. Nenhum sensor foi
-visto funcionando ainda.**
+**Estado (2027-01-01): driver escrito e compilado, conversões provadas na bancada; a segunda sessão no aparelho,
+nos barramentos corrigidos, achou a bússola MMC5603NJ e o TMD3702 de proximidade e luz respondendo e publicando
+amostras estáveis no `tsens=3` com `hello`. O LSM6DSM de acelerômetro e giroscópio e o BH1726 de luz seguem sem
+responder em I2C.**
 O que está abaixo como ligação vem do device tree do aparelho, do log do Android do próprio aparelho e do kernel
 GPL da Motorola ([vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610)),
 lido só como fonte de fatos, sem cópia. A fila da primeira sessão no aparelho está em
@@ -110,10 +111,38 @@ chip e se o firmware do hub faz alguma etapa de ligação além dos clocks que o
 fila está em [SENSORES-TESTES.md](SENSORES-TESTES.md): `tsens=1` com `tsens_ldo=1` só de leitura, depois o
 novo `tsens=2` nos barramentos corrigidos, parando na primeira falha.
 
+### Segunda sessão (2027-01-01, barramentos corrigidos)
+
+Imagens copiadas para a máquina do aparelho com SHA-256 idêntico dos dois lados, um boot por vez pela RAM, log
+bruto guardado fora do repositório; horários e tamanhos de log em [SENSORES-TESTES.md](SENSORES-TESTES.md).
+
+- `tsens=1 tsens_ldo=1` (só leitura): hub em reset (opção `00000000`), `tsens-usi01` em modo USI 0 com
+  `gpm4`/`gpm5` CON 0 DAT 1 PUD 1, `tsens-i2c01` em modo 4 com `gpm6`/`gpm7` CON 0 DAT 1 PUD 1, gates
+  `200000`, mux 1, divisor 1 e Q-channel `3f0002` nos quatro barramentos. DAT em 1 nos pinos nomeados sustenta
+  pull-up e alimentação de barramento, contra DAT 0 em `gpm12` a `gpm15`. Os controles de LDO1 a LDO44 do
+  S2MPU09 voltaram todos com erro 6 via ACPM, então quais LDOs já vêm ligados segue não sabido por esse caminho.
+- `tsens=2` (identidades, nada escrito nos chips): o MMC5603NJ respondeu em `tsens-usi01`, endereço `0x30`,
+  registrador `0x39 = 0x10`, e o TMD3702 respondeu em `tsens-i2c01`, endereço `0x49`, registrador
+  `0x92 = 0x10`, confirmando a variante de endereço `0x49` e os barramentos corrigidos. O LSM6DSM e o BH1726
+  não responderam em barramento nenhum, com erro 400 nas tentativas dos barramentos com pull-up e erro 1 em
+  `tsens-usi03`, cujos pinos ficaram com DAT 0. O resumo foi `MMC5603NJ: tsens-usi01`,
+  `TMD3702: tsens-i2c01`, `LSM6DSM: not found` e `BH1726: not found`.
+- `tsens=3` com `hello`: amostras publicadas a cada 5 s com bússola estável (em torno de -3280, -14780, -14200),
+  luz estável em torno de 1383 contagens cruas, proximidade entre 87 e 107 com o aparelho parado, fila sem
+  perda e erros de barramento parados em 18, 12, 12 e 12, sem crescer. O acelerômetro saiu zerado, porque o
+  LSM6DSM não foi encontrado. O `tsens=3` com o iOS não rodou nesta sessão.
+
+Visto no aparelho, portanto: bússola, proximidade e luz do TMD3702 funcionando pelo caminho direto, sem o hub.
+Só compila e segue sem prova no aparelho: acelerômetro e giroscópio do LSM6DSM, a luz do BH1726 e a publicação
+no iOS como serviços HID. Não sabido: se o LSM6DSM está em SPI para o hub, como os nomes de sono sugerem, onde
+está o BH1726 ou se a luz dele é redundante com a do TMD3702 neste aparelho, quais LDOs alimentam os chips, a
+orientação dos eixos, o limiar de proximidade, a escala de luz em lux e se o iOS gira a tela e apaga no ouvido.
+
 ## Falta medir no aparelho
 
-1. Se os chips respondem nos barramentos corrigidos e qual barramento tem cada chip, e quais LDOs já vêm
-   ligados do bootloader.
-2. A orientação do acelerômetro e da bússola (deitar o aparelho e virar em cada eixo).
-3. O limiar da proximidade e a escala da luz (hoje são contagens cruas, não lux).
-4. Se o iOS gira a tela e apaga no ouvido, o que também decide o portrait sem esticar, que depende do giroscópio.
+1. O caminho do LSM6DSM, acelerômetro e giroscópio, possivelmente em SPI para o hub, e o do BH1726 de luz.
+2. O `tsens=3` com o iOS: System Check com bússola, luz e proximidade, e acelerômetro e giroscópio esperando
+   enquanto o LSM6DSM não responder.
+3. A orientação da bússola e, quando houver, do acelerômetro (deitar o aparelho e virar em cada eixo).
+4. O limiar da proximidade e a escala da luz (hoje são contagens cruas, não lux).
+5. Se o iOS gira a tela e apaga no ouvido, o que também decide o portrait sem esticar, que depende do giroscópio.

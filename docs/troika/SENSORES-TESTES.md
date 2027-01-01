@@ -1,7 +1,9 @@
 # Sensores: fila da primeira sessão no aparelho
 
 Roteiro da frente de sensores e impressão digital, preparado off-line em 2026-12-31. **A primeira sessão rodou em
-2027-01-01 e parou no estágio 2, sem nenhum chip respondendo; o resultado está no fim desta página.** O driver, os
+2027-01-01 e parou no estágio 2, sem nenhum chip respondendo; a segunda, no mesmo dia e nos barramentos
+corrigidos, achou bússola e proximidade e luz respondendo e publicando amostras. Os resultados estão no fim
+desta página.** O driver, os
 chips e o desenho estão em [SENSORES.md](SENSORES.md); o desenho da digital, com o limite de
 não haver Touch ID sem SEP, está em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md) e não entra nesta fila, porque o
 leitor ainda não foi identificado no aparelho.
@@ -120,7 +122,7 @@ barramento sem crescer), provar o `tsens=3` com o iOS no System Check e, com o m
 limiar de proximidade, escala de luz e rotação da tela. A frente de tela sem esticar fica depois dos sensores,
 porque o portrait vai depender do giroscópio.
 
-## Próxima fila (preparada off-line em 2027-01-01, ainda não rodada)
+## Segunda fila (preparada off-line em 2027-01-01 e rodada no mesmo dia)
 
 A leitura do device tree da placa depois da primeira sessão corrigiu os barramentos: os pinos nomeados
 `SENSOR` e `LT_SENSOR` são `gpm4` a `gpm7`, barramentos `0x11D20000` e `0x11D30000`, nunca sondados, e o
@@ -158,7 +160,35 @@ Imagens dos três primeiros estágios montadas no desktop em 2027-01-01 a partir
 | `xnu-troika-sensores-tsens2b.img` (`tsens=2`) | `de6c46c24043af21c50a8d0a08ada627c241f1e4cad5f0594355fc61d7e592ed` |
 | `xnu-troika-sensores-tsens3b.img` (`tsens=3`) | `75fb1f005c555e76818f9e83c0481e1f83cf1ce4c6037e3e5a5493b7519deabc` |
 
-A cópia ao MacBook ficou bloqueada nesta rodada: o SSH ao MacBook recusou as chaves desta máquina e do
-desktop (`Permission denied (publickey,password,keyboard-interactive)`) e a rota LAN do desktop não tinha
-rota para o endereço conhecido. As imagens estão no desktop, prontas para copiar com hash conferido dos
-dois lados quando o acesso voltar; nenhuma trava foi adquirida e nada bootou.
+A cópia à máquina do aparelho ficou bloqueada na rodada off-line, com o SSH recusando as chaves, e foi concluída
+em 2027-01-01 quando o acesso voltou: as três imagens foram copiadas para uma pasta própria da frente, com
+27.963.392 bytes e SHA-256 idêntico dos dois lados nas três, sem apagar imagem de outra frente.
+
+## Resultado da segunda sessão (2027-01-01)
+
+Pré-voo conferido antes da trava: imagens com tamanho e SHA-256 iguais aos da tabela acima, aparelho em
+fastboot no slot `b` e trava livre. Trava adquirida às 20:10:06 -03 e liberada às 20:16:47 -03, com a ausência
+conferida depois e o aparelho em fastboot no slot `b`. Nenhuma partição foi escrita e nenhum passo dependeu de
+interação do mantenedor. Logs brutos guardados fora do repositório público; aqui vão só as linhas e os números.
+
+1. `tsens=1 tsens_ldo=1`, boot às 20:10:16 -03, retorno ao fastboot às 20:11:57 -03, log de 35.116 bytes.
+   Sucesso pelo critério acima, com uma ressalva: hub em reset (opção `00000000`), `tsens-usi01` em modo USI 0
+   com `gpm4`/`gpm5` DAT 1, `tsens-i2c01` em modo 4 com `gpm6`/`gpm7` DAT 1, gates `200000`, mux 1, divisor 1
+   e Q-channel `3f0002` nos quatro barramentos, e os pinos vizinhos lidos. Os controles de LDO1 a LDO44 do
+   S2MPU09 voltaram todos com erro 6 via ACPM, então esse estágio não respondeu quais LDOs já vêm ligados.
+2. `tsens=2`, boot às 20:12:30 -03, retorno ao fastboot às 20:14:11 -03, log de 27.131 bytes. Sucesso pelo
+   critério acima: `MMC5603NJ: tsens-usi01` (endereço `0x30`, `0x39 = 0x10`) e `TMD3702: tsens-i2c01`
+   (endereço `0x49`, `0x92 = 0x10`). `LSM6DSM: not found` e `BH1726: not found`, com erro 400 nas tentativas
+   dos barramentos com pull-up e erro 1 em `tsens-usi03`. Chip ausente com os outros respondendo é resultado:
+   o LSM6DSM pode estar em SPI para o hub.
+3. `tsens=3` com `hello`, boot às 20:14:38 -03, retorno ao fastboot às 20:16:19 -03, log de 41.962 bytes.
+   Amostras a cada 5 s com bússola estável (em torno de -3280, -14780, -14200), luz estável em torno de 1383
+   contagens cruas, proximidade entre 87 e 107 com o aparelho parado, fila sem perda e erros de barramento
+   parados em 18, 12, 12 e 12, sem crescer. Acelerômetro zerado, porque o LSM6DSM não foi encontrado, então
+   gravidade perto de 4098 contagens segue sem prova. O `tsens=3` com o iOS não rodou nesta sessão, sem imagem
+   completa montada e hasheada antes.
+
+O que falta para fechar sensores e mandar para a main: o caminho do LSM6DSM de acelerômetro e giroscópio,
+possivelmente em SPI para o hub, e o do BH1726 de luz; o `tsens=3` com o iOS no System Check; e, com o
+mantenedor, orientação dos eixos, limiar de proximidade, escala de luz e rotação da tela. A frente de tela sem
+esticar fica depois dos sensores, porque o portrait vai depender do giroscópio.
