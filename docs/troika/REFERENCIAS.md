@@ -58,11 +58,12 @@ agradecemos aos autores. O firmware `mx140.bin` de fábrica foi consultado só p
 Também agradecemos ao mantenedor pelas observações do sétimo teste e pelos arquivos de referência locais. O trabalho
 desta sessão foi só de leitura nessas fontes; os testes no aparelho continuam dependendo de liberação expressa.
 
-## Impressão digital (2026-12-31)
+## Impressão digital (2026-12-31, identificação em 2027-01-01)
 
 Referência apontada pelo mantenedor e lida nesta sessão; agradecemos ao autor. Nada foi copiado: o que entra no
 troika é o desenho, registrado em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md).
 
 | Projeto | O que foi usado ou inspirado | Licença vista |
 |---|---|---|
-| [jacobjjcc/s9-ios-fingerprint](https://github.com/jacobjjcc/s9-ios-fingerprint) | o leitor do Galaxy S9 Exynos no iOS 16.5 sobre o kernel do Scion: driver que sobe o sistema seguro (Kinibi), lê os trustlets da partição VENDOR do próprio aparelho, página Touch ID nos Ajustes, tela de bloqueio abrindo com o dedo visto no aparelho e as regras de quando o dedo pode desbloquear, com o custo de segurança declarado (cópia das chaves na memória do kernel, sem Secure Enclave). Serve de arquitetura para a digital do troika; o hardware é outro (ET320 da EgisTec, sistema seguro ainda não identificado) e nenhum arquivo foi copiado | kernel APSL 2.0, restante MIT, conforme o `LICENSE` dele; arquivos da Samsung não incluídos |
+| [jacobjjcc/s9-ios-fingerprint](https://github.com/jacobjjcc/s9-ios-fingerprint) | o leitor do Galaxy S9 Exynos no iOS 16.5 sobre o kernel do Scion: driver que sobe o sistema seguro (Kinibi), lê os trustlets da partição VENDOR do próprio aparelho, página Touch ID nos Ajustes, tela de bloqueio abrindo com o dedo visto no aparelho e as regras de quando o dedo pode desbloquear, com o custo de segurança declarado (cópia das chaves na memória do kernel, sem Secure Enclave). Serve de arquitetura para a digital do troika; o hardware é outro (ET320 da EgisTec por SPI, sistema seguro Kinibi 410 identificado off-line em 2027-01-01) e nenhum arquivo foi copiado | kernel APSL 2.0, restante MIT, conforme o `LICENSE` dele; arquivos da Samsung não incluídos |
+| [LineageOS/android_device_motorola_exynos9610-common](https://github.com/LineageOS/android_device_motorola_exynos9610-common) e o kernel da família acima | identificação da digital em 2027-01-01, só fatos e nomes públicos: Kinibi 410/MobiCore como sistema seguro, nó `et320` por SPI com pinos nomeados, HAL EgisTec 4.0 e os oito nomes de trustlet `.tlbin` do vendor, um exposto como fingerprint; nenhum arquivo proprietário baixado ou copiado | árvores LineageOS (Apache-2.0 nos arquivos de device, GPL-2.0 no kernel) |

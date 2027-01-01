@@ -1,8 +1,11 @@
 # Impressão digital: desenho e limites
 
-**Estado (2026-12-31): sem driver, nada testado no aparelho.** Este documento é o desenho off-line da frente de
-sensores e impressão digital. A fila de testes dos sensores está em [SENSORES-TESTES.md](SENSORES-TESTES.md); a
-digital só entra numa fila depois que o sistema seguro e o leitor forem identificados neste aparelho.
+**Estado (2027-01-01): sem driver, nada testado no aparelho; a etapa 1, de identificação, foi feita off-line.**
+O sistema seguro é o Kinibi 410/MobiCore da Trustonic, o leitor é o ET320 da EgisTec ligado por SPI com pinos
+nomeados, e há um trustlet exposto com nome de fingerprint no vendor. Este documento é o desenho off-line da
+frente de sensores e impressão digital, com fluxo próprio separado da fila `tsens`, porque a digital não é
+leitura direta de chip: depende de sistema seguro e trustlet. A fila de testes dos sensores está em
+[SENSORES-TESTES.md](SENSORES-TESTES.md).
 
 ## A referência do Galaxy S9, e o que ela muda
 
@@ -43,11 +46,11 @@ leitura, com escrita recusada; a página de Ajustes e o app de teste com log; e 
 desbloquear (depois de reiniciar só com a senha uma vez, sem senha nada, cinco dedos errados seguidos param, prazos
 de 48 e 156 horas, dedo novo cadastrado pede a senha), com o custo de segurança declarado do mesmo jeito.
 
-Específico do S9 e da Samsung, que não se presume aqui: o Kinibi e os UUIDs e protocolos dos trustlets dele, o
+Específico do S9 e da Samsung, que não se presume aqui: os UUIDs e protocolos dos trustlets dele, o
 leitor ET510 que o código dele nomeia, o pino de reset no chip do Bluetooth, os endereços e o caminho SMC do
 Exynos 9810, e os patches, que são contra o scion-kernel de 2026-12-09. O leitor do troika é o **ET320, da
-EgisTec**, nomeado pelo [ROTEIRO.md](ROTEIRO.md), com registros públicos nomeando o sensor como "egis"; família
-parecida não é protocolo igual, e nada disso foi presumido.
+EgisTec**, e a identificação abaixo mostra que o sistema seguro dele também é Kinibi, da mesma família do S9;
+família parecida não é protocolo igual, e UUID, trustlet e leitor seguem os deste aparelho, não os do S9.
 
 Por isso, nesta rodada, **nenhum arquivo dele foi copiado**: o driver e as mensagens são do sistema seguro e dos
 trustlets da Samsung naquele aparelho, e as regras de desbloqueio só fazem sentido depois que o sistema seguro
@@ -55,24 +58,48 @@ deste aparelho responder. O que entra aqui é o desenho e o crédito, em [REFERE
 etapa do sistema seguro existir, a interface de mensagens e as regras são os primeiros candidatos a reaproveitar,
 com licença conferida arquivo a arquivo, referência e agradecimento, e compilando na bancada.
 
-## O que falta identificar no troika, e como
+## Etapa 1 feita off-line: o que está identificado (2027-01-01)
 
-Não está identificado nesta frente qual é o sistema seguro do XT2013-1, nem o que o vendor dele traz para o leitor
-egis: nome do TEE, trustlets, barramento, endereço, pinos de reset e interrupção e alimentação do ET320 não estão
-documentados neste repositório e não foram confirmados em fonte confiável nesta rodada. Qualquer barramento, pino ou
-UUID escrito aqui hoje seria chute, então não está escrito. O caminho para identificar, nesta ordem:
+Fontes: device tree e kernel GPL da Motorola da família Exynos 9610
+([LineageOS/android_kernel_motorola_exynos9610](https://github.com/LineageOS/android_kernel_motorola_exynos9610),
+lido só como fonte de fatos, sem cópia), a árvore comum dos aparelhos Motorola Exynos 9610
+([LineageOS/android_device_motorola_exynos9610-common](https://github.com/LineageOS/android_device_motorola_exynos9610-common),
+só nomes públicos de arquivos) e o desenho do S9 acima. Nenhum arquivo proprietário foi baixado ou copiado.
 
-1. **No device tree do aparelho**: o nó do leitor e o do sistema seguro (nome, `compatible`, barramento e endereço,
-   GPIOs de reset e interrupção, reguladores, memória reservada do mundo seguro). É a mesma fonte que nomeou os
-   pinos do toque e das teclas ([CONTINUAR.md](CONTINUAR.md)).
-2. **Na partição vendor do próprio aparelho**: listar o que há de registro de trustlets e de serviço de impressão
-   digital, só nomes e tamanhos, sem copiar arquivo proprietário para cá. É o equivalente ao `/vendor/app/mcRegistry/`
-   do S9, se este aparelho tiver um.
-3. **No log do Android do próprio aparelho**: o serviço do leitor e o do sistema seguro anunciam o que sobem, como o
-   log do hub nomeou os chips de sensores ([SENSORES.md](SENSORES.md)).
-4. **No kernel GPL da Motorola** ([vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610)):
-   só como fonte de fatos lida sem cópia, que é o padrão do repositório — nomes, barramentos e pinos são fatos; o
-   código é GPL e não entra aqui.
+**Sistema seguro: Kinibi 410/MobiCore, da Trustonic.** O kernel traz o driver em `drivers/gud/gud-exynos9610/`,
+com a etiqueta de compilação `t-base-Exynos-Android-410a` e o comentário "Kinibi410"; a árvore comum declara
+`BOARD_SEPOLICY_TEE_FLAVOR := mobicore`, empacota o daemon `mcDriverDaemon` e os dispositivos `/dev/mobicore` e
+`/dev/mobicore-user`. Não é Teegris, OP-TEE nem Trusty. Não há nó de TEE, gatekeeper ou keymaster no device
+tree, e há um nó `ufs-srpmb`, o que combina com RPMB só leitura no desenho. Gatekeeper 1.0 e keymaster 3.0
+existem como serviços Android na árvore comum.
+
+**Leitor: ET320 da EgisTec, por SPI.** O nó `et320` da placa da família declara `compatible = "egistec,et320"`,
+chip select 0, barramento nos pinos `gpp2-4` a `gpp2-6` e chip select em `gpp2-7` (função 2, controlador USI),
+interrupção em `gpa0-5`, reset em `gpa1-1` e habilitações de LDO de 3,3 V e 1,8 V em `gpg2-0` e `gpg2-2`, sem
+regulador `*-supply` declarado e sem frequência SPI declarada. O driver do kernel é
+`drivers/input/egistec/et320-int.c`, ligado no defconfig. A HAL é o serviço
+`android.hardware.biometrics.fingerprint@2.1-service-rbs` com a interface EgisTec 4.0 `IBiometricsFingerprintRbs`,
+e o dispositivo é `/dev/esfp0`. Ressalva honesta: o nó é idêntico entre o arquivo `wing` e o comum do
+`robusta2`, e nenhuma fonte pública achada declara que `wing` é a placa de produção do XT2013-1, então a
+ligação está provada para a família e é indício forte para este aparelho, a confirmar no overlay que o
+bootloader seleciona nele.
+
+**Trustlets: oito `.tlbin` nomeados, um exposto como fingerprint.** A listagem pública do vendor traz oito
+arquivos em `mcRegistry`, sem nenhum `.drbin`, e um link chamado `vendor_etc_mcregistry_fingerprint_symlink`
+expõe `ffffffff00000000000000000000000e.tlbin` também em `/vendor/etc/mcRegistry/`, que é a evidência pública
+mais direta do trustlet da digital. A função dos outros sete não está provada além dos nomes; uma base pública
+de terceiros associa um deles a keymaster e o mesmo UUID da digital a um trustlet de outro fornecedor em
+aparelhos Samsung, então quem escreveu esse trustlet e qual protocolo ele fala seguem não sabidos, e o
+trustlet de gatekeeper, se houver um, não está identificado. Tamanhos não foram levantados, porque a listagem
+pública traz só nomes.
+
+**Próximo estágio seguro, ainda sem boot novo (etapa 1b, somente leitura no próprio aparelho quando ele for
+liberado):** listar nomes e tamanhos de `/vendor/app/mcRegistry/` e `/vendor/firmware/mcRegistry/`, ler os
+argumentos com que o `mcDriverDaemon` sobe no log do Android e confirmar qual overlay de device tree o
+bootloader seleciona para o XT2013-1. Sucesso é a lista do aparelho coincidir com os oito nomes públicos e o
+overlay conter o nó `et320` com os pinos acima; qualquer divergência de nome, tamanho ou pino é registrada e
+para a frente até ser entendida, sem alimentar o leitor e sem enviar comando a trustlet nenhum. Só depois
+disso entra a etapa 2 da tabela abaixo.
 
 ## As etapas, nesta ordem, e o que cada uma prova
 
@@ -90,16 +117,18 @@ dedo, quando existir, fica selado pelo sistema seguro no aparelho, nunca compart
 | 5. Cadastrar | um dedo, com token do gatekeeper se houver um, dado selado no aparelho | cadastro funciona sem guardar imagem em lugar nenhum |
 | 6. Desbloquear | reconhecer na tela de bloqueio, com as regras e o custo de segurança declarados | o dedo abre, e só quando as regras deixam |
 
-O que dá para prometer hoje é só a etapa 1. Desbloqueio por dedo neste aparelho depende de o sistema seguro e o
+A etapa 1 está feita off-line e a 1b é só leitura no próprio aparelho; a etapa 2 é a primeira que boota. Desbloqueio por dedo neste aparelho depende de o sistema seguro e o
 trustlet do fabricante responderem nas etapas 2 a 4; se responderem, o desenho do S9 mostra o caminho inteiro,
 incluindo o custo de segurança, que aqui seria declarado do mesmo jeito e nunca escondido. Touch ID de verdade, o
 da Apple com Secure Enclave, continua fora do alcance.
 
 ## Não sabido
 
-- Qual é o sistema seguro do XT2013-1 e se ele responde a um kernel que não é o do Android.
-- O que o vendor traz para o leitor egis: trustlets, gatekeeper, nomes e tamanhos.
-- Barramento, endereço, pinos e alimentação do ET320 neste aparelho.
+- Se o arquivo de placa `wing` é o do XT2013-1, a confirmar no overlay selecionado no aparelho (etapa 1b).
+- Tamanhos e funções confirmadas dos oito trustlets, e qual é o trustlet de gatekeeper, se houver um.
+- Frequência e modo do SPI do ET320, e quais trilhos os GPIOs de habilitação de LDO comandam além dos nomes
+  3,3 V e 1,8 V.
+- A região de memória reservada do mundo seguro e se o Kinibi responde a um kernel que não é o do Android.
 - Se o leitor responde sem o serviço do Android que o acompanha, e se presença de dedo dá para ler sem capturar
   imagem.
 - Se o dado selado sobrevive a reinício, que é justamente o problema conhecido aberto no S9.
