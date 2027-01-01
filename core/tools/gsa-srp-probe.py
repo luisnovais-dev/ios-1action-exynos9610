@@ -239,6 +239,26 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
         ("device shape hb+urlswitch+md+ptkn", no_token,
          {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
          {"Header": {}, "Request": {"ptkn": "AB" * 32, "sn": "MISMATCH00000"}}),
+        # fairplay-84 (device, fairplay-75b): forcing the three MD headers onto the exact device
+        # request did NOT fix the empty 200 -- the earlier "device shape hb+urlswitch+md+ptkn" only
+        # ever paired MD-present headers with a MINIMAL 2-key body, never the device's own full
+        # 17-key body (cdpStatus...ut) it actually sends alongside ptkn. These two isolate the body
+        # itself, now with MD present in both: one with the device's native (mismatched) serial,
+        # one with the header's own serial, to tell body-shape and sn apart.
+        ("full device body (18 keys) + MD present + native sn", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
+         {"Header": {},
+          "Request": {"cdpStatus": 0, "circleStatus": 0, "clbg": 0, "clcg": 0, "clhs": 0,
+                       "dc": 0, "dec": 0, "dn": 0, "event": 0, "loc": 0, "otStatus": 0,
+                       "prkgen": 0, "prtn": 0, "rep": 0, "services": 0,
+                       "sn": "MISMATCH00000", "ut": 0, "ptkn": "AB" * 32}}),
+        ("full device body (18 keys) + MD present + header's own sn", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
+         {"Header": {},
+          "Request": {"cdpStatus": 0, "circleStatus": 0, "clbg": 0, "clcg": 0, "clhs": 0,
+                       "dc": 0, "dec": 0, "dn": 0, "event": 0, "loc": 0, "otStatus": 0,
+                       "prkgen": 0, "prtn": 0, "rep": 0, "services": 0,
+                       "sn": hdr_serial, "ut": 0, "ptkn": "AB" * 32}}),
         # fairplay-82: the device's FIRST postdata carries NO cfuids/noptkn, but 17 fields; the
         # second adds cfuids+noptkn and answers interval. Reproduce the first body: all the
         # device keys (with the native sn != header SRL-NO) and no cfuids/noptkn.
