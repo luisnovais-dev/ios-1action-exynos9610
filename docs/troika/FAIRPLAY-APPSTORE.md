@@ -2879,3 +2879,30 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   `otp/1.5/finish` ou kbsync) e completar o 2FA dentro da janela do codigo.
 - **Creditos**: github.com/majd/ipatool (MIT) -- leitura do fluxo e reproducao; nenhum asset
   da Apple no repo.
+
+### fairplay-110 (host, 2027-01-01): acao SM/SP mapeada -- finish cru rejeitado, provisioning correto e o passo 2
+
+- **Corpo completo do SM** (probe com dump): `{pings: [], failureType: "", customerMessage:
+  "AMD-Action::SM", m-allowed: false}` -- a instrucao vem nos headers",
+  `x-apple-amd-action: SM` + `x-apple-amd-data: <36B b64>` (o probe lia com outra caixa e
+  reportava `None`; corrigido para leitura case-insensitive).
+- **Familia**: SM/SP/RP sao acoes de provisioning da maquina do fluxo do ipatool
+  (`appstore_native_login.go`): ao recebe-las, o cliente provisiona o ADI da loja --
+  `StartProvisioning(challenge)` gera `clientData`, `POST otp/1.5/finish {clientData[, kbsync]}`
+  devolve `settingInfo`/`transportKey`, `EndProvisioning` fecha o perfil; o `native` seguinte
+  ja carrega prova AMD valida. SM e o passo que o nosso cenario (identidade nova) recebe primeiro.
+- **Confirmacao pedida pelo mantenedor (finish cru)**: sessao fresca no host -- o `native`
+  respondeu `SP` desta vez (464 chars de challenge; o servidor rotaciona entre SM/SP).
+  Submetidos ao `otp/1.5/finish` tres corpos sem ADI (challenge devolvido como clientData,
+  challenge+guid, clientData vazio): **todos HTTP 500 (170B HTML)**. O finish exige o
+  `clientData` gerado pelo ADI a partir do challenge -- ecoar o desafio nao passa.
+- **Passo 2 (desenho, primitivo ja existe)**: a apple-auth expoe
+  `ProvisioningSession(challenge, hardware, unix_seconds[, kind/platform])` -> `request()`
+  (o CPIM/`clientData`) -> `finish(ptm, trust_key)` -> `Profile`, ja usada no fork em
+  `inject_anisette.mm:674,729` e no host-test `gsa-probe-adi.cpp:200`. Falta apenas o helper
+  de host que faca `begin(challenge)->POST finish->finish(reply)` sobre o `SP`/`SM` do native
+  e devolva o perfil para a proxima tentativa -- sem tocar no aparelho.
+- **Passo 3**: sessao completa numa janela so: native minimo -> acao -> provisioning ->
+  native de novo -> 2FA anexado a senha (`password+code`), com o codigo do mantenedor
+  fornecido **no disparo**, nunca antes (janela curta).
+

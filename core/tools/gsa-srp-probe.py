@@ -564,8 +564,9 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             # response difference on this endpoint in dozens of tries. http_post_keep_method()
             # follows it without degrading the POST into a GET, the fairplay-91 fix for mzfinance.
             st, raw, rh, final_url = http_post_keep_method(target_url, h2, req_body)
+            rh_lower = {str(k).lower(): v for k, v in rh.items()}
             line = "  native auth [%s] -> HTTP %d (%d bytes) url=%s amd-action=%s retry-after=%s" % (
-                this_label, st, len(raw), final_url, rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
+                this_label, st, len(raw), final_url, rh_lower.get("x-apple-amd-action"), rh_lower.get("Retry-After", rh.get("Retry-After")))
             if raw:
                 try:
                     r = plistlib.loads(raw)
@@ -575,6 +576,10 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                     fail = (r.get("failureType"), r.get("customerMessage"))
                     line += " top=%s failureType=%s customerMessage=%s" % (
                         sorted(r.keys()), fail[0], fail[1])
+                    # fairplay-110: dump the full body on the SM action (small, no secrets:
+                    # m-allowed/pings/customerMessage) so the next provisioning step is visible.
+                    if "SM" in str(r.get("customerMessage") or ""):
+                        line += " body-full=%r" % (r,)
                 else:
                     line += " body (first 200): %r" % raw[:200]
             line += " resp-h=[%s]" % ", ".join("%s=%r" % (k, rh[k]) for k in sorted(rh))
@@ -589,8 +594,12 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         # amsaccountsd's real store-AMD provisioning, which hits this exact endpoint with those
         # exact two keys. The old GET-with-no-body here never matched that shape; fixed even though
         # our account never gets offered SP in the first place (see FAIRPLAY-APPSTORE.md fairplay-98).
-        if rh.get("X-Apple-AMD-Action") == "SP":
-            amd_data = rh.get("X-Apple-AMD-Data") or ""
+        # fairplay-110: the action header arrives lowercase (x-apple-amd-action) and the
+        # challenge in x-apple-amd-data; SM is the same provisioning family as SP.
+        rh_lower = {str(k).lower(): v for k, v in rh.items()}
+        if rh_lower.get("x-apple-amd-action") in ("SP", "SM"):
+            amd_data = rh_lower.get("x-apple-amd-data") or ""
+            print("  native auth [%s]: amd-action=%s data=%d chars" % (label, rh_lower.get("x-apple-amd-action"), len(amd_data)))
             finish_body = plistlib.dumps({"guid": guid, "clientData": amd_data}, fmt=plistlib.FMT_XML)
             finish_headers = {"Content-Type": "application/x-apple-plist",
                                "User-Agent": h.get("User-Agent", "Configurator/2.21"),
