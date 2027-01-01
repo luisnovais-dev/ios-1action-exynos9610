@@ -3230,3 +3230,57 @@ slot `b` e liberação imediata. Não sabido até a sessão: se o buffer de
 120 bytes é o de índices, o que ele contém, e quais argumentos o
 módulo do `FastSingle` declara. Critério pré-Gate 4 aberto e Gate 4
 fechado.
+
+## Sessão `glmetal29` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida à 01:55:16 -03 gravando frente, hora e imagem, e
+liberada ao fim após retorno ao fastboot com slot `b` conferido e
+ausência da trava conferida às 02:08 -03. Só `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android. A imagem foi copiada ao
+MacBook com 53.176.320 bytes e SHA-256
+`48a5097070fb30c377ae1ab7cc648e1994099264d7384ba61be2433463d7a92a`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,9 GiB livres depois da limpeza; removida só a
+imagem própria superada `glmetal27`, com hash conferido antes, mantidas
+`glmetal28` e `glmetal29`. Log filtrado em
+`logs/2027-01-01-pregate4-glmetal29-usb.log`, SHA-256
+`5f76ae5e6e5fd20e03ea5fcbc8fa444c3c33ca819e15ca0853c9605627be6ec2`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`. A aba GPU fechou `done` em 70 PASS, 4 FAIL,
+0 CRASHED, 0 HUNG e 10 SKIP em 84 testes em 39,4 s, com
+`coreimage.software` e `coreimage.default` PASS e as falhas
+`es1.fbo.d24s8`, `scenekit.default`, `spritekit.view` com 6 updates em
+1,2 s e `spritekit.texture` transparente. A sonda resolveu a identidade
+do buffer de 120 bytes: ele é o `indexBuffer` dos draws `FastSingle`,
+com palavras `uint16` de quads `0,1,2, 2,3,0` até o vértice 39, 58 não
+zeros e máximo 39, e `contents` dele é acessado pelo Jet e pelo
+SpriteKit. O Jet também aloca e acessa via `contents` buffers de dados
+de 640, 320 e 160 bytes pelo SpriteKit, e faz `replaceRegion` da
+textura pequena e da textura de texto, mas nenhum desses buffers ou
+texturas aparece ligado no draw, que segue com bindings vazios. Ou
+seja, os dados existem e são preenchidos; a entrega ao encoder é que
+não acontece. No mesmo caminho, o Jet cria o pipeline `FastSingle` com
+`options=3` pedindo reflexão, recebe `nil`, pergunta
+`vertexAttributes`, `stageInputAttributes` e
+`functionConstantsDictionary` da função de vértice e recebe vazios; as
+strings de metadados interessantes do módulo carregado não apareceram
+no filtro da sonda. Isso mantém a hipótese de trabalho de que, sem a
+descrição dos argumentos, o Jet não sabe o que ligar, mas não a prova:
+os buffers de dados são alocados e preenchidos mesmo assim.
+
+A aba Metal fechou `done` em 104 PASS, 23 FAIL, 2 CRASHED e 8 SKIP em
+137 testes, com `metal.mps`, `mps.histogram`, `mps.blur` e
+`mps.convolution` passando, `mps.scale` no SIGABRT conhecido,
+`metal.scenekit` branco, `metal.spritekit` falhando,
+`metal.perf.control` com 2,31 ms na abertura quente e 8,01 ms na fria
+seguinte, e respring por jetsam após o `metal.mem.room` com footprint
+de 2.573 MB, que é o segundo marcador CRASHED. Critério pré-Gate 4
+segue não fechado, porque o SpriteKit não desenha, houve SIGABRT do
+`mps.scale` e respring, e o SceneKit segue branco; Gate 4 continua
+fechado. Próxima iteração off-line: implementar reflexão honesta do
+pipeline e dos atributos da função a partir dos metadados AIR reais do
+módulo carregado, sem inventar índices, ou nomear por que ela não pode
+ser derivada neste caminho, e só então medir se o Jet passa a ligar os
+buffers de 640, 320 e 160 bytes e a textura que ele já aloca.
