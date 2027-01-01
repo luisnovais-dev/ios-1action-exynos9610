@@ -20,6 +20,12 @@ fechamento pré-Gate 4, com o Gate 2 como base medida e não frente fechada, o c
 Gate 4, a Fatia 1 off-line de `libraryData` honesto e grafo observável e a classificação de
 todas as falhas restantes da base, está em [METAL-PRE-GATE4.md](METAL-PRE-GATE4.md).
 
+**Atualização 2027-01-01:** consolidação curada da frente Metal nativo até a `glmetal42`,
+última imagem provada: CoreImage e SceneKit desenhando, pool corrigido sem respring, aba
+Metal fechando `done` com único crash o SIGABRT nomeado do Lanczos e pré-Gate 4 aberto só
+pelo SpriteKit estável. Estado, falta exata e próximos Gate 4 e Gate 5 em
+[METAL-PRE-GATE4.md](METAL-PRE-GATE4.md); desenho em [METAL-GATE3.md](METAL-GATE3.md).
+
 ## O caminho
 
 Aplicativo → Metal (plug-in `HakiosMetal.bundle`) → `libmetal2vulkan.dylib` ([metal2vulkan](https://github.com/steelbrain/metal2vulkan)
@@ -133,6 +139,12 @@ imagem `xnu-troika-metal-guard8.img` (SHA-256 `67223b94…`), montada sobre a `m
 **Como montar as imagens de teste** (parte local, fora do git): `tools/mk-panvk.sh`; `tools/metal/test-ramdisk.sh`
 sobre o ramdisk da imagem em uso; e a troca do ramdisk e da linha de comando (`metal=N`,
 `loader_return_after=1800`) numa imagem completa já compilada. Para `metal=2`, restaurar o `etc/rc.jobs` original.
+
+**`metal=2` só com o plugin de Vulkan (30/12):** o ramdisk com o plugin simples de `src/HakiosMetal.m` (90 712
+bytes, sem `libmetal2vulkan.dylib` nem `libhakios.vk.dylib`) fez o SpringBoard e o `WallpaperKit.CollectionsPoster`
+caírem em ciclo com `SIGSEGV` em três execuções da imagem completa, só com a interface em uso; com o plugin de
+Vulkan da `METAL=vk` (377 392 bytes, `libmetal2vulkan.dylib`, `libhakios.vk.dylib`) a mesma linha de comando subiu
+sem nenhum crash do SpringBoard. Ver [IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#o-plugin-metal-de-vulkan-3012).
 
 `core/tools/metal/test-ramdisk.sh` parte de um ramdisk já pronto do port (`root-boot-gl.apfs`) e:
 

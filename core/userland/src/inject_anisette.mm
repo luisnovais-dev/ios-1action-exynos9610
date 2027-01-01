@@ -91,6 +91,136 @@ constexpr const char *kClientInfo = "<MacBookPro13,3> <Mac OS X;26.6;25F84> <com
 constexpr const char *kUserAgent = "akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0";
 constexpr const char *kAppName = "Setup";
 constexpr const char *kStateDirectory = "/private/var/hakios-anisette";
+/* Config for the login anisette (fairplay-59): "local" forces the built-in ADI; any other non-comment
+ * line is a server URL (tried in order). Missing file -> the default list below. The GSA refused our
+ * locally minted anisette lineage for this account (ec=-22421 / hsc 434, a resync demand no SRM ever
+ * satisfied; apple-auth#3 has the same); with headers from a server that runs on real Mac hardware
+ * (the Sideloader #133 path) the same account's srp-init returns ec=0 + i/s/B -- proved off-device
+ * with core/tools/gsa-srp-probe.py "remote" (2026-12-31). The Apple ID itself is only ever sent to
+ * gsa.apple.com; the anisette server only sees header fetches. */
+static NSString *const kAnisetteUrlConfig = @"/redwood/etc/anisette-url";
+static bool g_remote_resolved = false;
+static bool g_remote_want = false;
+static bool g_remote_active = false;
+static NSDictionary *g_remote_headers = nil; /* v1 response + user_agent from /v3/client_info */
+static std::int64_t g_remote_fetched_ms = 0; /* >0 fresh, <0 last failure (backoff), 0 never */
+static NSArray<NSString *> *g_remote_urls = nil;
+static std::mutex g_remote_mu;
+
+/* GET a JSON object; the classic anisette servers 403 the urllib-style User-Agent (checked live),
+ * so a browser one goes out. 10 s per request, like Sideloader's list timeout. */
+static NSDictionary *request_json(NSString *url)
+{
+	if (![url hasPrefix:@"https://"]) {
+		return nil;
+	}
+	NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
+	[request setValue:@"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"
+	    forHTTPHeaderField:@"User-Agent"];
+	__block NSData *body = nil;
+	__block NSInteger status = 0;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	NSURLSessionDataTask *task =
+	    [[NSURLSession sharedSession] dataTaskWithRequest:request
+	                                     completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+		                                     body = data;
+		                                     if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+			                                     status = ((NSHTTPURLResponse *)response).statusCode;
+		                                     }
+		                                     dispatch_semaphore_signal(done);
+	                                     }];
+	[task resume];
+	if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0) {
+		return nil;
+	}
+	if (status != 200 || body == nil) {
+		return nil;
+	}
+	id json = [NSJSONSerialization JSONObjectWithData:body options:0 error:nil];
+	return [json isKindOfClass:[NSDictionary class]] ? json : nil;
+}
+
+static void remote_resolve_locked(void)
+{
+	if (g_remote_resolved) {
+		return;
+	}
+	g_remote_resolved = true;
+	NSMutableArray<NSString *> *urls = [NSMutableArray array];
+	NSString *cfg = [NSString stringWithContentsOfFile:kAnisetteUrlConfig encoding:NSUTF8StringEncoding error:nil];
+	if (cfg != nil) {
+		for (NSString *raw in [cfg componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+			NSString *line = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+			if (line.length == 0 || [line hasPrefix:@"#"]) {
+				continue;
+			}
+			if ([line caseInsensitiveCompare:@"local"] == NSOrderedSame ||
+			    [line caseInsensitiveCompare:@"none"] == NSOrderedSame) {
+				g_remote_want = false;
+				say("anisette remote: disabled by %s", kAnisetteUrlConfig.UTF8String);
+				return;
+			}
+			[urls addObject:line];
+		}
+	}
+	if (urls.count == 0) {
+		[urls addObject:@"https://ani.iloader.app"];
+		[urls addObject:@"https://mac-ani.jkcoxson.com"];
+	}
+	g_remote_urls = urls;
+	g_remote_want = true;
+}
+
+/* True when remote headers are (or were just) available. Under g_remote_mu; may do HTTP on first use. */
+static bool remote_ready(void)
+{
+	std::lock_guard<std::mutex> lock(g_remote_mu);
+	remote_resolve_locked();
+	if (!g_remote_want) {
+		return false;
+	}
+	const std::int64_t now_ms = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970] * 1000.0);
+	if (g_remote_active && now_ms - g_remote_fetched_ms < 60000) {
+		return true; /* fresh for the length of a login */
+	}
+	if (!g_remote_active && g_remote_fetched_ms < 0 && now_ms + g_remote_fetched_ms < 30000) {
+		return false; /* back off 30 s after a failure */
+	}
+	for (NSString *base in g_remote_urls) {
+		NSDictionary *v1 = request_json([base stringByAppendingString:@"/"]);
+		NSString *md = [v1 isKindOfClass:[NSDictionary class]] ? v1[@"X-Apple-I-MD"] : nil;
+		NSString *mid = [v1 isKindOfClass:[NSDictionary class]] ? v1[@"X-Apple-I-MD-M"] : nil;
+		NSString *rinfo = [v1 isKindOfClass:[NSDictionary class]] ? v1[@"X-Apple-I-MD-RINFO"] : nil;
+		if (![md isKindOfClass:[NSString class]] || ![mid isKindOfClass:[NSString class]] ||
+		    ![rinfo isKindOfClass:[NSString class]]) {
+			continue;
+		}
+		NSMutableDictionary *merged = [v1 mutableCopy];
+		NSDictionary *ci = request_json([base stringByAppendingString:@"/v3/client_info"]);
+		NSString *ua = [ci isKindOfClass:[NSDictionary class]] ? ci[@"user_agent"] : nil;
+		if ([ua isKindOfClass:[NSString class]] && ua.length > 0) {
+			merged[@"user_agent"] = ua;
+		}
+		g_remote_headers = merged;
+		g_remote_active = true;
+		g_remote_fetched_ms = now_ms;
+		say("anisette remote: %s answered (client-info %s, ua %s)", base.UTF8String,
+		    [merged[@"X-MMe-Client-Info"] isKindOfClass:[NSString class]] ? [(NSString *)merged[@"X-MMe-Client-Info"] UTF8String] : "(none)",
+		    [ua isKindOfClass:[NSString class]] ? ua.UTF8String : "(none)");
+		return true;
+	}
+	g_remote_active = false;
+	g_remote_fetched_ms = -now_ms;
+	say("anisette remote: all servers failed; local fallback");
+	return false;
+}
+
+static void remote_invalidate(void)
+{
+	std::lock_guard<std::mutex> lock(g_remote_mu);
+	g_remote_fetched_ms = 0;
+	g_remote_active = false;
+}
 
 NSString *
 ns(const std::string &value)
@@ -143,6 +273,54 @@ local_user_hash(void)
 	 * text of the device ID"); the other platforms send a hex digest. This fork presents a Mac. */
 	NSData *seed = [persistent_device_id() dataUsingEncoding:NSUTF8StringEncoding];
 	return [seed base64EncodedStringWithOptions:0];
+}
+
+/* Identity the LOGIN requests must claim: the one that minted the anisette actually served
+ * (remote server when active -- AltSign PR #61: User-Agent and X-MMe-Client-Info have to match the
+ * client that generated the anisette; the local synthetic pair otherwise). Serial stays ours: the
+ * probe passed the -29004 gate with C02SYNTH0000 next to remote anisette. */
+static NSString *login_client_info(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"X-MMe-Client-Info"]; /* the v1 JSON key is X-MMe (confirmed live) */
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return @(kClientInfo);
+}
+
+static NSString *login_user_agent(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"user_agent"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return @(kUserAgent);
+}
+
+static NSString *login_device_id(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"X-Mme-Device-Id"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return persistent_device_id();
+}
+
+static NSString *login_lu(void)
+{
+	if (remote_ready()) {
+		id v = g_remote_headers[@"X-Apple-I-MD-LU"];
+		if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+			return (NSString *)v;
+		}
+	}
+	return local_user_hash();
 }
 
 static NSString *
@@ -309,6 +487,13 @@ class AnisetteProvider {
 	Headers headers()
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		if (remote_ready()) {
+			NSString *md = g_remote_headers[@"X-Apple-I-MD"];
+			NSString *mid = g_remote_headers[@"X-Apple-I-MD-M"];
+			NSString *rinfo = g_remote_headers[@"X-Apple-I-MD-RINFO"];
+			return {std::string(md.UTF8String), std::string(mid.UTF8String),
+			        static_cast<std::uint64_t>([rinfo longLongValue])};
+		}
 		ensure_provisioned();
 		const auto seconds = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970]);
 		const auto counter = apple_auth::time_counter(seconds);
@@ -338,6 +523,15 @@ class AnisetteProvider {
 	void resync(NSData *sim)
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
+		if (remote_ready()) {
+			/* The SIM belongs to the remote server's machine; we cannot build its SRM. Refresh the
+			 * headers instead (a fresh MD is what the retried init needs) -- with remote anisette the
+			 * GSA did not demand a resync at all in the probe. */
+			remote_invalidate();
+			(void)remote_ready();
+			say("resync: remote anisette refreshed instead of midSyncMachine");
+			return;
+		}
 		if (sim != nil && last_synced_sim_ != nil && [sim isEqualToData:last_synced_sim_]) {
 			say("resync: skipped, this SIM was already accepted by midSyncMachine");
 			return;
@@ -434,6 +628,9 @@ class AnisetteProvider {
 	{
 		if (profile_.has_value()) {
 			return;
+		}
+		if (remote_ready()) {
+			return; /* login anisette comes from the remote Mac; no local mint (no new machine) */
 		}
 		say("provisioning: starting (no cached profile)");
 		const auto headers = device_headers();
@@ -797,9 +994,9 @@ align_auth_request(id request, const char *hook)
 	if ([oldDevice isKindOfClass:[NSString class]] && [(NSString *)oldDevice length] >= 4) {
 		oldSuffix = [(NSString *)oldDevice substringFromIndex:[(NSString *)oldDevice length] - 4];
 	}
-	set_request_header(mrequest, persistent_device_id(), @"X-Mme-Device-Id");
-	set_request_header(mrequest, local_user_hash(), @"X-Apple-I-MD-LU");
-	set_request_header(mrequest, @(kClientInfo), @"X-MMe-Client-Info");
+	set_request_header(mrequest, login_device_id(), @"X-Mme-Device-Id");
+	set_request_header(mrequest, login_lu(), @"X-Apple-I-MD-LU");
+	set_request_header(mrequest, login_client_info(), @"X-MMe-Client-Info");
 	set_request_header(mrequest, @(kSerialNumber), @"X-Apple-I-SRL-NO");
 	/* User-Agent has to be the one the anisette was minted with (device_headers -> midStart/
 	 * finishMachineProvisioning and midSyncMachine all send kUserAgent). Since 2026-10-12 Apple
@@ -808,8 +1005,8 @@ align_auth_request(id request, const char *hook)
 	 * iloader); akd's own session UA is the iOS-16.5 CFNetwork one, so leaving it unaligned makes
 	 * the srp-init claim a different client than the MD -- the -22421/hsc 434 "environment" family.
 	 * X-Apple-Client-App-Name stays AuthKit's (the references mix it between mint and login). */
-	set_request_header(mrequest, @(kUserAgent), @"User-Agent");
-	set_request_header(mrequest, persistent_device_id(), @"X-Apple-I-Provisioning-Device-Id");
+	set_request_header(mrequest, login_user_agent(), @"User-Agent");
+	set_request_header(mrequest, login_device_id(), @"X-Apple-I-Provisioning-Device-Id");
 	static int logged = 0;
 	if (logged++ < 40) {
 		say("%s: auth request %s%s: aligned (was ...%s) to the provisioning identity", hook, host.UTF8String,
@@ -833,11 +1030,11 @@ our_set_value(id self, SEL cmd, id value, NSString *field)
 	}
 	id ours = nil;
 	if ([field isEqualToString:@"X-Mme-Device-Id"] || [field isEqualToString:@"X-Apple-I-Provisioning-Device-Id"]) {
-		ours = persistent_device_id();
+		ours = login_device_id();
 	} else if ([field isEqualToString:@"X-Apple-I-MD-LU"]) {
-		ours = local_user_hash();
+		ours = login_lu();
 	} else if ([field isEqualToString:@"X-MMe-Client-Info"]) {
-		ours = @(kClientInfo);
+		ours = login_client_info();
 	} else if ([field isEqualToString:@"X-Apple-I-SRL-NO"]) {
 		ours = @(kSerialNumber);
 	} else {
@@ -860,6 +1057,165 @@ our_set_all_headers(id self, SEL cmd, id fields)
 		original_set_all_headers(self, cmd, fields);
 	}
 	align_auth_request(self, "setAllHTTPHeaderFields");
+}
+
+/* fairplay-71: the IDMS check-in (gsas.../Gsservice2/postdata) dies without a push token in the
+ * body -- proved on the host (fairplay-70): no ptkn -> -800012 "Push token is invalid.", any
+ * well-formed 64-hex ptkn -> HTTP 200 {interval:{liveness:86400000}}. If the device's apsd never
+ * got a token, akd posts an empty ptkn and the login is reported as failed (forums853158,
+ * "Failed to check in with IDMS" -7026). Inject a synthetic ptkn only when the body has none,
+ * keep everything else akd wrote, and log what was there either way. */
+static void (*original_set_http_body)(id, SEL, id);
+static void
+our_set_http_body(id self, SEL cmd, id body)
+{
+	@try {
+		if ([self isKindOfClass:[NSMutableURLRequest class]] && [body isKindOfClass:[NSData class]]) {
+			NSURL *url = [(NSMutableURLRequest *)self URL];
+			if (url != nil && [url.host isEqualToString:@"gsas.apple.com"] &&
+			    [url.path containsString:@"postdata"]) {
+				id plist = [NSPropertyListSerialization propertyListWithData:body options:0 format:NULL error:NULL];
+				id req = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"Request") : nil;
+				id ptkn = [req isKindOfClass:[NSDictionary class]] ? dict_get_ci(req, @"ptkn") : nil;
+				if (ptkn != nil) {
+					say("postdata body: ptkn present (%lu chars)",
+					    (unsigned long)[[ptkn description] length]);
+				} else {
+					NSMutableDictionary *request = [req isKindOfClass:[NSDictionary class]]
+					    ? [req mutableCopy] : [NSMutableDictionary dictionary];
+					request[@"ptkn"] = @"C0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DEC0DE";
+					NSMutableDictionary *top = [plist isKindOfClass:[NSDictionary class]]
+					    ? [plist mutableCopy] : [NSMutableDictionary dictionary];
+					top[@"Request"] = request;
+					id rewritten = [NSPropertyListSerialization dataWithPropertyList:top
+					    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+					if (rewritten != nil) {
+						body = rewritten;
+						say("postdata body: ptkn ABSENT -> injected synthetic64-hex (check-in needs it)");
+					}
+				}
+			}
+		}
+	} @catch (NSException *exception) {
+		say("postdata body inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_set_http_body != NULL) {
+		original_set_http_body(self, cmd, body);
+	}
+}
+
+/* fairplay-75: setup/signin/v2/login demands a REAL NAC v7 stamp (host-proven: no stamp ->
+ * HTTP400/3005, fake597B -> HTTP409 ICLOUD_UNSUPPORTED_DEVICE "Cannot create another iCloud
+ * account with this device") and minting NAC is not available yet. The v1 endpoint
+ * iosbuddy/loginDelegates needs no stamp (host-proven HTTP200, com.apple.mobileme and
+ * com.apple.private.ids both status=0) and authenticates with the very same Authorization
+ * Basic email:PET the device already sends in v2 -- so rewrite the request on the wire: same
+ * headers, URL -> loginDelegates, body -> the v1 shape. The response keeps the delegates/dsid/
+ * status envelope AALoginDelegatesResponse parses. */
+static id
+mme_v1_rewrite(id request)
+{
+	@try {
+		if (![request isKindOfClass:[NSURLRequest class]]) {
+			return request;
+		}
+		NSURLRequest *req = (NSURLRequest *)request;
+		if (![req.URL.host isEqualToString:@"setup.icloud.com"] ||
+		    ![req.URL.path isEqualToString:@"/setup/signin/v2/login"]) {
+			return request;
+		}
+		id body = req.HTTPBody != nil
+		    ? [NSPropertyListSerialization propertyListWithData:req.HTTPBody options:0 format:NULL error:NULL]
+		    : nil;
+		if (![body isKindOfClass:[NSDictionary class]] || dict_get_ci(body, @"protocolVersion") == nil) {
+			return request;
+		}
+		NSString *auth = [req valueForHTTPHeaderField:@"Authorization"];
+		NSString *email = nil, *pet = nil;
+		if ([auth hasPrefix:@"Basic "]) {
+			NSData *decoded = [[NSData alloc] initWithBase64EncodedString:[auth substringFromIndex:6] options:0];
+			NSString *pair = decoded != nil ? [[NSString alloc] initWithData:decoded encoding:NSUTF8StringEncoding] : nil;
+			NSRange colon = [pair rangeOfString:@":"];
+			if (colon.location != NSNotFound) {
+				email = [pair substringToIndex:colon.location];
+				pet = [pair substringFromIndex:colon.location + 1];
+			}
+			/* structure only: never the credential itself */
+			say("mme: v2/login Authorization structure: email %lu chars, secret %lu chars (has-colon=%d)",
+			    (unsigned long)(email.length), (unsigned long)(pet.length),
+			    [pet rangeOfString:@":"].location != NSNotFound);
+		}
+		if (email == nil || pet == nil) {
+			say("mme: v2/login rewrite skipped (no Basic email:PET in Authorization)");
+			return request;
+		}
+		id userInfo = dict_get_ci(body, @"userInfo");
+		id delegates = dict_get_ci(body, @"delegates");
+		NSMutableDictionary *v1 = [NSMutableDictionary dictionary];
+		v1[@"apple-id"] = email;
+		v1[@"password"] = pet;
+		v1[@"delegates"] = [delegates isKindOfClass:[NSDictionary class]] ? delegates : @{};
+		/* fairplay-78: the v2 userInfo client-id is the phone's native UDID, but this request
+		 * goes out as the provisioning identity (X-Mme-Device-Id = login_device_id) -- the host
+		 * v1 that passed sent client-id equal to X-Mme-Device-Id. Align it. */
+		id client = [userInfo isKindOfClass:[NSDictionary class]] ? dict_get_ci(userInfo, @"client-id") : nil;
+		id adsid_hdr = [req valueForHTTPHeaderField:@"X-Apple-ADSID"];
+		say("mme: body client-id was %s native (%lu chars); ADSID %lu chars; using the aligned device id",
+		    ([client isKindOfClass:[NSString class]] ? "the" : "no"),
+		    (unsigned long)([client isKindOfClass:[NSString class]] ? [(NSString *)client length] : 0),
+		    (unsigned long)([adsid_hdr isKindOfClass:[NSString class]] ? [(NSString *)adsid_hdr length] : 0));
+		v1[@"client-id"] = login_device_id();
+		NSData *v1body = [NSPropertyListSerialization dataWithPropertyList:v1
+		    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+		if (v1body == nil) {
+			return request;
+		}
+		NSMutableURLRequest *rewritten = [req mutableCopy];
+		[rewritten setURL:[NSURL URLWithString:@"https://setup.icloud.com/setup/iosbuddy/loginDelegates"]];
+		[rewritten setHTTPBody:v1body];
+		/* the v2 request carried no anisette headers, while v1 wants them (host run: the same
+		 * headers+body login answered with delegates; the rewritten request answered {status,
+		 * status-message}); add the in-process provider's identity+anisette here */
+		@try {
+			const auto ah = AnisetteProvider::shared().headers();
+			NSString *md = ns(ah.one_time_password);
+			NSString *mdm = ns(ah.machine_id);
+			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)ah.routing_info];
+			set_request_header(rewritten, md, @"X-Apple-I-MD");
+			set_request_header(rewritten, mdm, @"X-Apple-I-MD-M");
+			set_request_header(rewritten, rinfo, @"X-Apple-I-MD-RINFO");
+			set_request_header(rewritten, login_device_id(), @"X-Mme-Device-Id");
+			set_request_header(rewritten, login_device_id(), @"X-Apple-I-Provisioning-Device-Id");
+			set_request_header(rewritten, login_lu(), @"X-Apple-I-MD-LU");
+			set_request_header(rewritten, login_client_info(), @"X-MMe-Client-Info");
+			set_request_header(rewritten, @(kSerialNumber), @"X-Apple-I-SRL-NO");
+			set_request_header(rewritten, login_user_agent(), @"User-Agent");
+			set_request_header(rewritten, @"com.apple.Preferences", @"X-Apple-Client-App-Name");
+			/* the v2 request carries Device-UDID = the phone's native UDID; the host v1 that
+			 * passed had no such header at all -- align it to the identity like X-Mme-Device-Id */
+			if ([rewritten valueForHTTPHeaderField:@"Device-UDID"] != nil) {
+				set_request_header(rewritten, login_device_id(), @"Device-UDID");
+			}
+			/* the v2 body only had Device-Configuration-Mode; v1 needs the clock headers that
+			 * anchor the OTP of X-Apple-I-MD (the host request carried them) */
+			NSDateFormatter *clock = [NSDateFormatter new];
+			clock.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";
+			clock.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+			clock.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+			set_request_header(rewritten, [clock stringFromDate:[NSDate date]], @"X-Apple-I-Client-Time");
+			set_request_header(rewritten, @"UTC", @"X-Apple-I-TimeZone");
+			set_request_header(rewritten, @"en_US", @"X-Apple-Locale");
+			say("mme: v1 request now carries anisette+identity headers (MD %lu chars, machine ...%s)",
+			    (unsigned long)md.length, [login_device_id() substringFromIndex:MAX(0, login_device_id().length - 4)].UTF8String);
+		} @catch (NSException *exception) {
+			say("mme: anisette headers for v1 failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		}
+		say("mme: signin/v2/login rewritten to iosbuddy/loginDelegates (v1, no NAC stamp needed)");
+		return rewritten;
+	} @catch (NSException *exception) {
+		say("mme: v2/login rewrite failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		return request;
+	}
 }
 
 /* The SRP ("cpd") sign-in requests in akd go through AppleIDAuthSupport's AIASSession, not through the
@@ -1073,9 +1429,9 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			    dict_get_ci(cpd_in, @"X-Apple-I-MD") != nil ? "yes" : "no",
 			    c_ri != nil ? [NSStringFromClass([c_ri class]) UTF8String] : "none",
 			    suffix4_or_none(ns(anisette.machine_id)).UTF8String);
-			NSString *ci = @(kClientInfo);
-			NSString *dev = persistent_device_id();
-			NSString *lu = local_user_hash();
+			NSString *ci = login_client_info();
+			NSString *dev = login_device_id();
+			NSString *lu = login_lu();
 			NSString *md = ns(anisette.one_time_password);
 			NSString *mdm = ns(anisette.machine_id);
 			NSString *rinfo = [NSString stringWithFormat:@"%llu", (unsigned long long)anisette.routing_info];
@@ -1099,7 +1455,7 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 			 * UA (iOS-16.5 CFNetwork) -- the -22421/hsc 434 "environment" family. fairplay-53 proved
 			 * the UA was absent from the final headers (align_auth_request covers only the ak_add*
 			 * path, not AIASSession). */
-			dict_set_ci(mh, @"User-Agent", @(kUserAgent));
+			dict_set_ci(mh, @"User-Agent", login_user_agent());
 			dict_set_ci(mh, @"X-Mme-Device-Id", dev);
 			dict_set_ci(mh, @"X-Apple-I-MD-LU", lu);
 			dict_set_ci_if_absent(mh, @"X-Apple-I-MD", md);
@@ -1198,6 +1554,30 @@ our_aias_request(id self, SEL cmd, id url, id data, id clientInfo, id proxied, i
 	                  ? nil
 	                  : original_aias_request(self, cmd, url, effective_data, effective_client_info, proxied, companion, team,
 	                                          client, effective_headers);
+	/* fairplay-55: AuthKit builds the srp-init URLRequest from its own session configuration and drops
+	 * the User-Agent carried in the additionalHeaders (fairplay-53/54 proved the final request had no
+	 * User-Agent key at all), while our anisette was minted with kUserAgent (device_headers on
+	 * midStart/finishMachineProvisioning and midSyncMachine). Since 2026-10-12 Apple accepts GrandSlam
+	 * only when User-Agent and X-MMe-Client-Info match the client that generated the anisette
+	 * (rileytestut/AltSign PR #61; their PR #47 notes the Mojave-era akd value -- which is exactly what
+	 * OUR mint uses, so consistency with the mint is what matters). Force it on the final request
+	 * object; the final-headers dump below shows whether it stuck. */
+	if (session != nil && effective_headers != headers) {
+		@try {
+			id final_request = [session isKindOfClass:[NSObject class]] ? [session valueForKey:@"URLRequest"] : nil;
+			if ([final_request isKindOfClass:[NSMutableURLRequest class]]) {
+				NSMutableURLRequest *mreq = (NSMutableURLRequest *)final_request;
+				NSString *before = [mreq valueForHTTPHeaderField:@"User-Agent"];
+				[mreq setValue:login_user_agent() forHTTPHeaderField:@"User-Agent"];
+				say("AIASSession: final User-Agent set to the mint's (was %s)",
+				    before != nil ? before.UTF8String : "(none)");
+			} else {
+				say("AIASSession: final URLRequest not mutable (%s)", final_request != nil ? "other" : "nil");
+			}
+		} @catch (NSException *exception) {
+			say("AIASSession: final User-Agent set failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		}
+	}
 	if (session != nil && effective_data != data) {
 		@try {
 			id request = [session isKindOfClass:[NSObject class]] ? [session valueForKey:@"URLRequest"] : nil;
@@ -1342,7 +1722,9 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 					id ed_v = dict_get_ci(status, @"ed");
 					id rsh_v = dict_get_ci(status, @"rsh");
 					id ptx_v = dict_get_ci(status, @"ptxid");
-					say("AIASSession: SRP response detail ed=[%s] rsh=[%s] ptxid=[%s]",
+					id au_v = dict_get_ci(status, @"au");
+					say("AIASSession: SRP response detail au=[%s] ed=[%s] rsh=[%s] ptxid=[%s]",
+					    au_v != nil ? [[au_v description] UTF8String] : "(none)",
 					    ed_v != nil ? [[ed_v description] UTF8String] : "(none)",
 					    rsh_v != nil ? [[rsh_v description] UTF8String] : "(none)",
 					    ptx_v != nil ? [[ptx_v description] UTF8String] : "(none)");
@@ -1406,6 +1788,500 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
 	}
 	if (original_aias_did_complete != NULL) {
 		original_aias_did_complete(self, cmd, session, task, error);
+	}
+}
+
+/* fairplay-61: capture of the sign-in responses that do NOT pass through AIASSession's delegate
+ * (gsas.apple.com/grandslam/GsService2/postdata, gsa.apple.com/auth/verify/trusteddevice/securitycode):
+ * until now the log could only show that the request went out and that StoreServices mapped the
+ * answer to "Unknown dialog from error: (null)". The completion handlers of NSURLSession are wrapped
+ * for the auth hosts -- pass-through, the request and the response are only read -- and the plain
+ * (delegate) constructor logs the request body, which is all it can see. */
+static const char kAuthCaptureWrappedKey = 0;
+
+static bool
+auth_capture_want(id request)
+{
+	if (![request isKindOfClass:[NSURLRequest class]]) {
+		return false;
+	}
+	NSString *host = [[(NSURLRequest *)request URL] host].lowercaseString;
+	if (host == nil) {
+		return false;
+	}
+	if ([host isEqualToString:@"gsa.apple.com"] || [host isEqualToString:@"gsas.apple.com"] ||
+	    [host isEqualToString:@"idmsa.apple.com"] || [host isEqualToString:@"appleid.apple.com"] ||
+	    [host isEqualToString:@"setup.icloud.com"]) {
+		return true;
+	}
+	/* fairplay-68: capture (never align) the App Store's own call after the IDMS check-in */
+	if ([host isEqualToString:@"apple.com"] || [host isEqualToString:@"www.apple.com"] ||
+	    [host isEqualToString:@"itunes.apple.com"] || [host isEqualToString:@"buy.itunes.apple.com"] ||
+	    [host isEqualToString:@"sandbox.itunes.apple.com"] || [host isEqualToString:@"apps.apple.com"] ||
+	    [host isEqualToString:@"amp-api.apps.apple.com"] || [host hasSuffix:@".itunes.apple.com"]) {
+		return true;
+	}
+	/* fairplay-73: the NAC/Absinthe certificate path (imsg docs03) that may gate qualify/cert */
+	return [host hasSuffix:@".ess.apple.com"];
+}
+
+static void
+auth_capture_snippet(NSMutableString *line, NSData *data)
+{
+	const unsigned char *bytes = (const unsigned char *)data.bytes;
+	char snippet[300];
+	size_t n = data.length < sizeof(snippet) - 1 ? data.length : sizeof(snippet) - 1;
+	for (size_t i = 0; i < n; i++) {
+		unsigned char c = bytes[i];
+		snippet[i] = (c >= 32 && c < 127) ? (char)c : (c == '\n' || c == '\r' || c == '\t') ? ' ' : '.';
+	}
+	snippet[n] = 0;
+	[line appendFormat:@" [%s]", snippet];
+}
+
+static void
+auth_capture_value(NSMutableString *line, NSString *key, id value)
+{
+	NSString *text = [value isKindOfClass:[NSData class]]
+	                       ? [NSString stringWithFormat:@"<%luB>", (unsigned long)[(NSData *)value length]]
+	                       : [value description];
+	if (text.length > 160) {
+		text = [[text substringToIndex:160] stringByAppendingString:@"..."];
+	}
+	[line appendFormat:@" %s=%s", key.UTF8String, text.UTF8String];
+}
+
+static void
+auth_capture_status(NSMutableString *line, id dict, const char *where)
+{
+	if (![dict isKindOfClass:[NSDictionary class]]) {
+		return;
+	}
+	[line appendFormat:@" %s={%s}", where, keys_or_dash(dict).UTF8String];
+	for (NSString *key in @[@"ec", @"hsc", @"em", @"ed", @"au", @"rsh"]) {
+		id value = dict_get_ci(dict, key);
+		if (value != nil && ![value isKindOfClass:[NSData class]]) {
+			auth_capture_value(line, key, value);
+		}
+	}
+}
+
+static void
+auth_capture_log(id request, id data, id response, id error, id upload_body, const char *phase)
+{
+	@try {
+		NSURLRequest *req = (NSURLRequest *)request;
+		NSMutableString *line = [NSMutableString stringWithFormat:@"auth-capture %s: %s %s", phase,
+		    (req.HTTPMethod ?: @"?").UTF8String, (req.URL.absoluteString ?: @"?").UTF8String];
+		/* names only: header values carry the identity token and anisette material */
+		NSArray *req_names = [[[req allHTTPHeaderFields] allKeys] sortedArrayUsingSelector:@selector(compare:)];
+		if (req_names.count > 0) {
+			[line appendFormat:@" req-h=[%s]",
+			    [[req_names componentsJoinedByString:@", "] UTF8String]];
+		}
+		id reqbody = upload_body != nil ? upload_body : req.HTTPBody;
+		if ([reqbody isKindOfClass:[NSData class]] && [(NSData *)reqbody length] > 0) {
+			id plist = [NSPropertyListSerialization propertyListWithData:reqbody options:0 format:NULL error:NULL];
+			if ([plist isKindOfClass:[NSDictionary class]]) {
+				[line appendFormat:@" req-keys=%s", keys_or_dash(plist).UTF8String];
+				for (NSString *key in (NSDictionary *)plist) { /* second level: what the request carries */
+					id sub = [(NSDictionary *)plist objectForKey:key];
+					if ([sub isKindOfClass:[NSDictionary class]]) {
+						[line appendFormat:@" %s={%s}", key.UTF8String, keys_or_dash(sub).UTF8String];
+					}
+				}
+			} else {
+				[line appendFormat:@" req=%luB", (unsigned long)[(NSData *)reqbody length]];
+				auth_capture_snippet(line, reqbody);
+			}
+		}
+		if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+			NSHTTPURLResponse *http = response;
+			[line appendFormat:@" HTTP=%ld", (long)http.statusCode];
+			NSArray *resp_names = [[[http allHeaderFields] allKeys]
+			    sortedArrayUsingSelector:@selector(compare:)];
+			if (resp_names.count > 0) {
+				[line appendFormat:@" resp-h=[%s]",
+				    [[resp_names componentsJoinedByString:@", "] UTF8String]];
+			}
+			/* fairplay-68: the edge explains a rejection in these two, not in the body */
+			for (NSString *want in @[@"x-apple-reason-code", @"Content-Length"]) {
+				for (NSString *key in http.allHeaderFields) {
+					if ([key caseInsensitiveCompare:want] == NSOrderedSame) {
+						[line appendFormat:@" %s=%s", want.UTF8String,
+						    [[http.allHeaderFields[key] description] UTF8String]];
+						break;
+					}
+				}
+			}
+			id cookie = http.allHeaderFields[@"Set-Cookie"];
+			if ([cookie isKindOfClass:[NSString class]]) {
+				/* names only: the values are session material */
+				NSMutableString *names = [NSMutableString string];
+				for (NSString *piece in [(NSString *)cookie componentsSeparatedByString:@","]) {
+					NSRange eq = [piece rangeOfString:@"="];
+					if (eq.location == NSNotFound) {
+						continue;
+					}
+					NSString *name = [[piece substringToIndex:eq.location]
+					    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+					if (name.length > 0) {
+						[names appendFormat:@"%@ ", name];
+					}
+				}
+				[line appendFormat:@" set-cookie=[%s]", names.UTF8String];
+			}
+		}
+		if (error != nil) {
+			auth_capture_value(line, @"error", error);
+		}
+		if ([data isKindOfClass:[NSData class]] && [(NSData *)data length] > 0) {
+			NSData *d = data;
+			[line appendFormat:@" body=%lu", (unsigned long)d.length];
+			id plist = [NSPropertyListSerialization propertyListWithData:d options:0 format:NULL error:NULL];
+			if (![plist isKindOfClass:[NSDictionary class]]) {
+				plist = [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL];
+			}
+			if ([plist isKindOfClass:[NSDictionary class]]) {
+				[line appendFormat:@" top=%s", keys_or_dash(plist).UTF8String];
+				id resp = dict_get_ci(plist, @"Response");
+				auth_capture_status(line, dict_get_ci(plist, @"Status"), "Status");
+				if ([resp isKindOfClass:[NSDictionary class]]) {
+					auth_capture_status(line, dict_get_ci(resp, @"Status"), "Response.Status");
+				}
+				for (NSString *key in @[@"dialog", @"user-intervention", @"customerMessage", @"errorMessage",
+				                         @"title", @"message", @"status", @"status-message", @"ErrorID",
+				                         @"localizedError", @"description"]) {
+					id value = dict_get_ci(plist, key);
+					if (value != nil && ![value isKindOfClass:[NSDictionary class]]) {
+						auth_capture_value(line, key, value);
+					}
+				}
+			} else {
+				auth_capture_snippet(line, d);
+			}
+		}
+		say("%s", line.UTF8String);
+	} @catch (NSException *exception) {
+		say("auth-capture: inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+}
+
+static id (*original_data_task_wrapped)(id, SEL, id, id);
+static id (*original_upload_task_wrapped)(id, SEL, id, id, id);
+static id (*original_data_task_plain)(id, SEL, id);
+static void auth_capture_watch(id session, id request); /* defined after our_data_task_plain */
+
+/* fairplay-67: setup.icloud.com/setup/qualify/cert is created ("sent") but its completion never
+ * fires on the device while the same URL answers 200/2385 in0.4 s from a host -- log every resume
+ * of an auth task to tell "never resumed" (caller logic) from "resumed, connection swallowed". */
+static void (*original_task_resume)(id, SEL);
+static void
+our_task_resume(id self, SEL cmd)
+{
+	@try {
+		id req = [(NSURLSessionTask *)self originalRequest];
+		if (auth_capture_want(req)) {
+			NSURLRequest *rq = (NSURLRequest *)req;
+			say("auth-capture resume: %s %s state=%ld",
+			    (rq.HTTPMethod ?: @"?").UTF8String, (rq.URL.absoluteString ?: @"?").UTF8String,
+			    (long)[(NSURLSessionTask *)self state]);
+		}
+	} @catch (NSException *exception) {
+		say("auth-capture resume log failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_task_resume != NULL) {
+		original_task_resume(self, cmd);
+	}
+}
+
+/* fairplay-68: qualify/cert is created but never resumed -- a cancel here means the caller gave up
+ * on it (logic), neither resume nor cancel means the task is stuck suspended. */
+static void (*original_task_cancel)(id, SEL);
+static void
+our_task_cancel(id self, SEL cmd)
+{
+	@try {
+		id req = [(NSURLSessionTask *)self originalRequest];
+		if (auth_capture_want(req)) {
+			say("auth-capture cancel: %s",
+			    ([(NSURLRequest *)req URL].absoluteString ?: @"?").UTF8String);
+		}
+	} @catch (NSException *exception) {
+		say("auth-capture cancel log failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	if (original_task_cancel != NULL) {
+		original_task_cancel(self, cmd);
+	}
+}
+
+/* fairplay-79: the device's postdata (gsas.../Gsservice2/postdata) carries HB-Token, MD-LU,
+ * SRL-NO, Client-Info, Device-Id -- but NOT X-Apple-I-MD/MD-M/MD-RINFO; host run fairplay-79:
+ * dropping those three turns 200/interval into 200 {ec=-22410, sec=-1}, the payload StoreServices
+ * cannot map (Unknown dialog). The akd asked anisetteDataForURLRequest for this URL but never
+ * copied the OTP/MID/rinfo into the headers: put them there at task creation. */
+static id
+postdata_add_anisette_headers(id request)
+{
+	@try {
+		if (![request isKindOfClass:[NSMutableURLRequest class]]) {
+			return request;
+		}
+		NSMutableURLRequest *rq = (NSMutableURLRequest *)request;
+		if (![rq.URL.host isEqualToString:@"gsas.apple.com"] ||
+		    ![rq.URL.path containsString:@"postdata"]) {
+			return request;
+		}
+		const auto ah = AnisetteProvider::shared().headers();
+		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD"] == nil) {
+			set_request_header(rq, ns(ah.one_time_password), @"X-Apple-I-MD");
+		}
+		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD-M"] == nil) {
+			set_request_header(rq, ns(ah.machine_id), @"X-Apple-I-MD-M");
+		}
+		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD-RINFO"] == nil) {
+			set_request_header(rq, [NSString stringWithFormat:@"%llu", (unsigned long long)ah.routing_info],
+			                   @"X-Apple-I-MD-RINFO");
+		}
+		say("postdata: anisette headers added (MD %lu chars, MID %lu chars, rinfo present)",
+		    (unsigned long)ns(ah.one_time_password).length, (unsigned long)ns(ah.machine_id).length);
+	} @catch (NSException *exception) {
+		say("postdata: anisette header add failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	return request;
+}
+
+static id
+our_data_task_wrapped(id self, SEL cmd, id request, id handler)
+{
+	request = mme_v1_rewrite(request);
+	request = postdata_add_anisette_headers(request);
+	if (handler != nil && auth_capture_want(request)) {
+		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		void (^original)(id, id, id) = (void (^)(id, id, id))handler;
+		id captured = request;
+		handler = [^(id data, id response, id error) {
+			auth_capture_log(captured, data, response, error, nil, "reply");
+			original(data, response, error);
+		} copy];
+	}
+	return ((id (*)(id, SEL, id, id))original_data_task_wrapped)(self, cmd, request, handler);
+}
+
+static id
+our_upload_task_wrapped(id self, SEL cmd, id request, id body, id handler)
+{
+	request = mme_v1_rewrite(request);
+	request = postdata_add_anisette_headers(request);
+	if (handler != nil && auth_capture_want(request)) {
+		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		void (^original)(id, id, id) = (void (^)(id, id, id))handler;
+		id captured = request;
+		handler = [^(id data, id response, id error) {
+			auth_capture_log(captured, data, response, error, body, "reply");
+			original(data, response, error);
+		} copy];
+	}
+	return ((id (*)(id, SEL, id, id, id))original_upload_task_wrapped)(self, cmd, request, body, handler);
+}
+
+static id
+our_data_task_plain(id self, SEL cmd, id request)
+{
+	request = mme_v1_rewrite(request);
+	request = postdata_add_anisette_headers(request);
+	if (auth_capture_want(request) &&
+	    objc_getAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey) == nil) {
+		auth_capture_log(request, nil, nil, nil, nil, "sent");
+		auth_capture_watch(self, request);
+	}
+	return ((id (*)(id, SEL, id))original_data_task_plain)(self, cmd, request);
+}
+
+/* fairplay-62: the akd sign-in tasks (lookup/v2, postdata) are built with the plain, delegate-based
+ * constructor, so the completion wrapper never sees the reply (first fairplay-62 run: "sent" with
+ * no "reply"). The first auth task of a session names its delegate; that class's URLSession
+ * callbacks are then wrapped once per class, reading the reply exactly like the completion wrapper
+ * and still calling whatever was there. Only real implementations are wrapped (an inherited one is
+ * shadowed on this class alone); a forwarding proxy or a class with no URLSession methods is left
+ * untouched -- never break akd's own delegate to read a log line. */
+static const char kAuthCaptureDataKey = 0;
+static const char kAuthCaptureResponseKey = 0;
+
+struct auth_capture_class {
+	Class cls;
+	IMP receive_response;
+	IMP receive_data;
+	IMP complete;
+};
+static auth_capture_class auth_capture_classes[8];
+static int auth_capture_class_count = 0;
+static std::mutex auth_capture_mu;
+
+static auth_capture_class *
+auth_capture_find(Class cls)
+{
+	for (int i = 0; i < auth_capture_class_count; i++) {
+		if (auth_capture_classes[i].cls == cls) {
+			return &auth_capture_classes[i];
+		}
+	}
+	return NULL;
+}
+
+static void our_aic_receive_response(id, SEL, id, id, id, void (^)(id, long));
+static void our_aic_receive_data(id, SEL, id, id, id);
+static void our_aic_complete(id, SEL, id, id, id);
+
+/* Put ours in place of the class's own (or inherited) implementation, returning what was there. */
+static IMP
+auth_capture_install(Class cls, SEL sel, IMP ours)
+{
+	Method method = class_getInstanceMethod(cls, sel);
+	IMP inherited = method != NULL ? method_getImplementation(method) : NULL;
+	const char *types = method != NULL ? method_getTypeEncoding(method) : "v@:@@?";
+	if (class_addMethod(cls, sel, ours, types)) {
+		return inherited;
+	}
+	return method_setImplementation(class_getInstanceMethod(cls, sel), ours);
+}
+
+static void
+auth_capture_watch(id session, id request)
+{
+	if (![session isKindOfClass:[NSURLSession class]]) {
+		return;
+	}
+	id delegate = nil;
+	@try {
+		delegate = [(NSURLSession *)session delegate];
+	} @catch (NSException *exception) {
+		return;
+	}
+	if (delegate == nil) {
+		say("auth-capture: no delegate on the session for %s",
+		    ([(NSURLRequest *)request URL].absoluteString ?: @"?").UTF8String);
+		return;
+	}
+	if ([delegate isKindOfClass:[NSProxy class]]) {
+		say("auth-capture: delegate is a forwarding proxy (%s): reply not captured",
+		    class_getName(object_getClass(delegate)));
+		return;
+	}
+	Class cls = object_getClass(delegate);
+	std::lock_guard<std::mutex> guard(auth_capture_mu);
+	if (auth_capture_find(cls) != NULL || auth_capture_class_count >= 8) {
+		return;
+	}
+	SEL sel_resp = sel_registerName("URLSession:dataTask:didReceiveResponse:completionHandler:");
+	SEL sel_data = sel_registerName("URLSession:dataTask:didReceiveData:");
+	SEL sel_done = sel_registerName("URLSession:task:didCompleteWithError:");
+	/* Only wrap selectors the delegate really implements: adding one it does not have would change
+	 * what the session calls (and a pure forwarder has no Method to wrap). */
+	bool any = class_getInstanceMethod(cls, sel_resp) != NULL ||
+	           class_getInstanceMethod(cls, sel_data) != NULL || class_getInstanceMethod(cls, sel_done) != NULL;
+	if (!any) {
+		say("auth-capture: delegate %s has no URLSession methods: reply not captured", class_getName(cls));
+		return;
+	}
+	auth_capture_class *slot = &auth_capture_classes[auth_capture_class_count];
+	slot->cls = cls;
+	slot->receive_response = class_getInstanceMethod(cls, sel_resp) != NULL
+	                             ? auth_capture_install(cls, sel_resp, (IMP)our_aic_receive_response)
+	                             : NULL;
+	slot->receive_data = class_getInstanceMethod(cls, sel_data) != NULL
+	                         ? auth_capture_install(cls, sel_data, (IMP)our_aic_receive_data)
+	                         : NULL;
+	slot->complete = class_getInstanceMethod(cls, sel_done) != NULL
+	                     ? auth_capture_install(cls, sel_done, (IMP)our_aic_complete)
+	                     : NULL;
+	auth_capture_class_count++;
+	say("auth-capture: delegate %s watched (reply capture)", class_getName(cls));
+}
+
+static void
+our_aic_receive_response(id self, SEL cmd, id session, id task, id response, void (^handler)(id, long))
+{
+	if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+		objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, response,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	IMP original = NULL;
+	{
+		std::lock_guard<std::mutex> guard(auth_capture_mu);
+		auth_capture_class *slot = auth_capture_find(object_getClass(self));
+		original = slot != NULL ? slot->receive_response : NULL;
+	}
+	if (original != NULL) {
+		((void (*)(id, SEL, id, id, id, id))original)(self, cmd, session, task, response, handler);
+	} else if (handler != nil) {
+		handler(response, 1); /* NSURLSessionResponseAllow, as the default */
+	}
+}
+
+static void
+our_aic_receive_data(id self, SEL cmd, id session, id task, id data)
+{
+	if ([data isKindOfClass:[NSData class]]) {
+		NSMutableData *buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
+		if (buffer == nil) {
+			buffer = [NSMutableData data];
+			objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, buffer,
+			                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		}
+		if (buffer.length + [(NSData *)data length] <= 262144) {
+			[buffer appendData:(NSData *)data];
+		}
+	}
+	IMP original = NULL;
+	{
+		std::lock_guard<std::mutex> guard(auth_capture_mu);
+		auth_capture_class *slot = auth_capture_find(object_getClass(self));
+		original = slot != NULL ? slot->receive_data : NULL;
+	}
+	if (original != NULL) {
+		((void (*)(id, SEL, id, id, id))original)(self, cmd, session, task, data);
+	}
+}
+
+static void
+our_aic_complete(id self, SEL cmd, id session, id task, id error)
+{
+	@try {
+		id request = nil;
+		@try {
+			request = [(NSURLSessionTask *)task originalRequest];
+		} @catch (NSException *exception) {
+			request = nil;
+		}
+		if (auth_capture_want(request)) {
+			id buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
+			id response = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
+			if (response == nil) {
+				/* the response property survives even when didReceiveResponse was not ours */
+				@try {
+					response = [(NSURLSessionTask *)task response];
+				} @catch (NSException *exception) {
+					response = nil;
+				}
+			}
+			auth_capture_log(request, buffer, response, error, nil, "reply");
+		}
+	} @catch (NSException *exception) {
+		say("auth-capture: reply inspection failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+	objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	IMP original = NULL;
+	{
+		std::lock_guard<std::mutex> guard(auth_capture_mu);
+		auth_capture_class *slot = auth_capture_find(object_getClass(self));
+		original = slot != NULL ? slot->complete : NULL;
+	}
+	if (original != NULL) {
+		((void (*)(id, SEL, id, id, id))original)(self, cmd, session, task, error);
 	}
 }
 
@@ -1640,6 +2516,11 @@ hakios_anisette_init(void)
 	if (original_set_all_headers != NULL) {
 		say("[NSMutableURLRequest setAllHTTPHeaderFields:] replaced (sign-in identity alignment)");
 	}
+	original_set_http_body =
+	    (void (*)(id, SEL, id))swizzle("NSMutableURLRequest", "setHTTPBody:", (IMP)our_set_http_body);
+	if (original_set_http_body != NULL) {
+		say("[NSMutableURLRequest setHTTPBody:] replaced (postdata ptkn check-in)");
+	}
 	original_aias_request =
 	    (id (*)(id, SEL, id, id, id, id, id, id, id, id))swizzle("AIASSession",
 	        "requestWithURL:data:clientInfo:proxiedClientInfo:companionClientInfo:appleITeamId:appleIClientId:additionalHeaders:",
@@ -1655,6 +2536,29 @@ hakios_anisette_init(void)
 	    "AIASSession", "URLSession:task:didCompleteWithError:", (IMP)our_aias_did_complete);
 	if (original_aias_did_complete != NULL) {
 		say("[AIASSession URLSession:task:didCompleteWithError:] replaced (SRP response diagnostics)");
+	}
+	original_data_task_wrapped = (id (*)(id, SEL, id, id))swizzle(
+	    "NSURLSession", "dataTaskWithRequest:completionHandler:", (IMP)our_data_task_wrapped);
+	if (original_data_task_wrapped != NULL) {
+		say("[NSURLSession dataTaskWithRequest:completionHandler:] replaced (auth response capture)");
+	}
+	original_upload_task_wrapped = (id (*)(id, SEL, id, id, id))swizzle(
+	    "NSURLSession", "uploadTaskWithRequest:fromData:completionHandler:", (IMP)our_upload_task_wrapped);
+	if (original_upload_task_wrapped != NULL) {
+		say("[NSURLSession uploadTaskWithRequest:fromData:completionHandler:] replaced (auth response capture)");
+	}
+	original_data_task_plain = (id (*)(id, SEL, id))swizzle("NSURLSession", "dataTaskWithRequest:",
+	                                                        (IMP)our_data_task_plain);
+	if (original_data_task_plain != NULL) {
+		say("[NSURLSession dataTaskWithRequest:] replaced (auth request capture)");
+	}
+	original_task_resume = (void (*)(id, SEL))swizzle("NSURLSessionTask", "resume", (IMP)our_task_resume);
+	if (original_task_resume != NULL) {
+		say("[NSURLSessionTask resume] replaced (auth task resume log)");
+	}
+	original_task_cancel = (void (*)(id, SEL))swizzle("NSURLSessionTask", "cancel", (IMP)our_task_cancel);
+	if (original_task_cancel != NULL) {
+		say("[NSURLSessionTask cancel] replaced (auth task cancel log)");
 	}
 #define HAKIOS_INSTALL_ADDER(name)                                                         \
 	original_##name = (void (*)(id, SEL))swizzle("NSMutableURLRequest", #name, (IMP)our_##name); \

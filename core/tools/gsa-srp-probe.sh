@@ -2,16 +2,25 @@
 # Host diagnostic (not part of the test suite): compiles gsa-probe-adi.cpp against the vendored
 # apple-auth ADI module and runs gsa-srp-probe.py, which does a GrandSlam SRP o=init for the made-up
 # account test@example.com with a fresh host-provisioned anisette. Prints the GSA Status.
-# Usage: sh core/tools/gsa-srp-probe.sh [email] [old|new]
+# Usage: sh core/tools/gsa-srp-probe.sh [email] [old|new|remote] [server]
+#   GSA_PROBE_PASSWORD=<pw>   continue into o=complete on this host (the password is read from the
+#                             environment, never printed or stored; the session prints as names only)
+#   GSA_PROBE_POSTDATA=1      after a complete session: exercise gsas.../postData and lookup/v2
+#   GSA_PROBE_MME=1           MobileMe delegate login on the host (v1 loginDelegates without NAC,
+#                             v2 signin/v2/login reading the400 reason-code, get_account_settings)
+#   GSA_PROBE_2FA=1           trusted-device code from stdin (or GSA_PROBE_2FA_CODE) + relogin
+#   GSA_PROBE_BENC=raw        hash B exactly as the server sent it instead of minimal (fallback)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 vendor="$root/userland/vendor/apple-auth"
 dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+state=$(mktemp -d)
+trap 'rm -rf "$dir" "$state"' EXIT
 xcrun clang++ -std=c++20 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
 	-I "$vendor/include" -I "$vendor/src" -I "$root/userland/src" \
 	$(find "$vendor/src/adi" -name '*.cpp' | sort) \
 	"$root/userland/src/inject_anisette_crypto.cpp" "$here/gsa-probe-adi.cpp" \
 	-framework Security -lcurl -o "$dir/gsa-probe-adi"
-GSA_PROBE_HELPER="$dir/gsa-probe-adi" exec python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}"
+GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_STATE="$state" \
+	python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}" "${3:-}"

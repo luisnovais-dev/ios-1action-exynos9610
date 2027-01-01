@@ -1679,3 +1679,634 @@ recebeu os headers de Anisette e parou em `Failed to add mescal header. Error: A
 - **Fallback documentado** (Atelier): se hsc 434 persistir com UA correto, a proxima alavanca e a que eles
   usam — **recriar a maquina** (novo provisionamento com identidade nova) e tentar de novo uma unica vez, e
   depois tratar o P3 como bloqueio server-side desta conta.
+
+
+### fairplay-55 e a pesquisa off-line para fechar o P3 (2026-12-30 22:47-23:05)
+
+**Resultado da fairplay-54 (teste das 13:16, log troika/fp-20261230-1312 com .sha256):** o UA entrou nos
+headers montados por nos (SRP-REQ headers: User-Agent=[akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0]) mas o
+**final URLRequest do AuthKit nao continha User-Agent nenhum** — o AuthKit descarta o User-Agent que vem nos
+additionalHeaders e o fornece pela configuracao da sessao (fora de allHTTPHeaderFields). Resposta:
+ec=-22421 de novo (1 init). O ponto de falha ficou mapeado.
+
+**Investigacao (sem aparelho) — o que os clientes que fazem login hoje enviam:**
+- **isideload (nab138) — o motor do iloader e do Atelier**: corpo do init identico ao do akd
+  (Header{Version:1.0.1} + Request{A2k, cpd, o:init, ps:[s2k,s2k_fo], u}); headers: Content-Type e
+  **Accept: text/x-xml-plist**, X-MMe-Client-Info e **User-Agent vindos do provedor de anisette** (o par
+  que mintou os dados), App-Name Xcode / bundle com.apple.dt.Xcode / X-Xcode-Version 27.0 / App-Info
+  com.apple.gs.xcode.auth, SRL-NO C02000000000, Connection: close. Tratamento de hsc 434: extrai o SIM,
+  chama resync do provedor e **repete o init** (igual a nos).
+- **AltSign (a referencia do AltStore)**: PR #61 (aberto) — desde 2026-10-12 a so aceita GrandSlam se
+  User-Agent + X-MMe-Client-Info batem com o cliente que gerou a anisette; PR #47 — o valor
+  akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0 (Darwin 16.7 = macOS Mojave) e "era-Mojave" e ha pressao por
+  um UA AuthKit atual; PR #53 — UA moderno + sessao isolada por tentativa + retries limitados para
+  falhas transitorias (aberto).
+- **apple-auth**: v0.1.7 publicada (2026-12-30 11:27Z) com o recovery de hsc 434 **sem follow-up**; a
+  issue #3 continua aberta sem resposta do mantenedor; ninguem confirmou publicamente que o recovery
+  limpa a exigencia numa conta exigente.
+- **Atelier** (producao): ja documentado acima (linha do tempo 20/11, 22/12, 25/12; -22421 = "maquina
+  recusada, recriar uma vez").
+- **Historico**: -22421 nao e de dez/2026 — o Sideloadly ja reportava ele em 2022-2023
+  (reddit r/sideloadly, stackoverflow 35429801, AltStore #264 de 2020); os fixes historicos foram
+  **reprovisionar/resetar a anisette** ou trocar de servidor de anisette — coerente com "maquina
+  recusada, refazer a maquina" do Atelier.
+
+**fairplay-55 (52b08777, pronta, nao bootada):** forcamos o User-Agent = kUserAgent (o mesmo da mint) no
+objeto URLRequest final devolvido pelo original_aias_request (NSMutableURLRequest), so no caminho de
+sign-in alinhado, com log "final User-Agent set to the mint's (was ...)" — o dump de headers finais
+confirmara se pegou. Compila, testes de host verdes (anisette-http, anisette-adi, inject-store,
+inject-mescal).
+
+**Experimento decisivo off-line (nao precisa do aparelho):** o repo ja tem
+`sh core/tools/gsa-srp-probe.sh <email> new` — provisiona ADI no host e manda um srp-init com o
+formato do apple-auth (so o username, **nenhuma senha**; imprime Status e se veio i/s/B, sem expor o
+email). Rodado com o Apple ID real (no seu terminal, sem colar o email em lugar nenhum):
+- se vier **desafio (i/s/B presente)** → a conta passa com um cliente minimo → o problema e o formato do
+  request do akd → bisectar (UA da fairplay-55, depois cpd rico/Auth-Type);
+- se vier **-22421 de novo** → a recusa e da conta/servidor independente do cliente → opcoes: anisette
+  Mac real remoto (o caminho que o Sideloader #133 adotou para Apple ID) ou tratar como bloqueio
+  server-side desta conta.
+
+**Higiene registrada:** o perfil ADI nao e persistido (memoria so) — cada boot e uma maquina nova
+(MID novo) para a conta; as referencias usam estado persistente. Para a proxima rodada: persistir o
+perfil (export/import do apple-auth) alem do UUID fixo.
+
+
+### fairplay-56 (2026-12-30 23:13-23:35): o probe reproduz o -22421 fora do aparelho (conta, nao formato)
+
+- **Resultado decisivo**: com o Apple ID real, o gsa-srp-probe (cliente minimo do apple-auth: cpd simples,
+  UA/ClientInfo/serial identicos aos do aparelho, maquina recem-mintada no host) recebeu exatamente o
+  mesmo -22421 hsc=434 com o desafio (X-Apple-I-MD-DATA de 32 bytes, Cmd-Target=native) — apos o gate
+  do serial (a primeira execucao mandava serial "0" e caia em -29004; corrigido em e4d6875).
+- **Leitura**: a exigencia de resync nao depende do formato do request do akd (cpd rico, Auth-Type,
+  identidade Preferences, UA faltando no final) — vem da conta/servidor, mesmo com maquina nova mintada
+  minutos antes. O bissect do request do akd perde prioridade; o que decide agora e se o NOSSO resync
+  consegue limpar a exigencia.
+- **fairplay-56 (probe estendido)**: fluxo completo off-line — init -> (se -22421/434) extrai o SIM, o
+  helper gera o SRM da mesma maquina (estado salvo em hw.bin/adi.pb, sem reprovisionar), POST no
+  midSyncMachine e um retry do init (limitado, como apple-auth/isideload). Auto-teste com conta ficticia
+  + GSA_PROBE_FORCE_SYNC=1 validou a canalizacao (SRM de 121 bytes, sync, retry); o -29003 do sync no
+  FORCE e esperado (SIM sintetico que o servidor nunca emitiu — no aparelho, com SIM real, o sync
+  responde ec=0).
+- **Proximo passo**: rodar o probe com a conta real e ler o retry: se vier desafio i/s/B, o resync
+  nosso limpa e o aparelho so precisa do UA da fairplay-55; se repetir -22421, nem um cliente perfeito
+  limpa — ai sim anisette Mac real remoto (caminho do Sideloader #133) ou bloqueio server-side.
+
+
+### fairplay-57 (2026-12-30 23:36): o resync nosso NAO limpa a exigencia (fora do aparelho, cliente perfeito)
+
+- Execucao do probe com a conta real e o fluxo completo: init -> -22421 (SIM #1) -> SRM da MESMA
+  maquina (estado hw.bin/adi.pb) -> midSyncMachine **HTTP 200 ec=0** (aceito, com desafio real) ->
+  **retry init -> -22421 de novo, com SIM #2 novo** (has i/s/B: False). Reproduz no host, com cliente
+  minimo e UA/ClientInfo/serial coerentes com a mint, exatamente o loop do aparelho (fairplay-48..55).
+- **Decodificacao dos SIMs**: versao 4; [4..8) e [12..32) aleatorios; [8..12) NAO e contador de tempo
+  (3180173003 / 3429654810 / 4260411675 — longe de epoch/30=59956160); sem sinal de deriva de relogio.
+- **Exoneracoes acumuladas**: formato do request (init identico ao isideload), serial, identidade,
+  UA-da-mint, estrutura/chave/flag do SRM (bate com o Appleseum), derivacao do otp() (os controles do
+  apple-auth#3 fazem login com a mesma biblioteca) — tudo igual às referencias que fazem login.
+- **O que resta**: a exigencia e **condicional a conta** (conta inexistente -> ec=-1 no IDMS, sem
+  demanda; esta conta -> demanda sempre; apple-auth#3 tem o mesmo padrao com controles passando e segue
+  sem resposta do mantenedor). Discriminador = **uma segunda Apple ID (controle) no mesmo probe** — se a
+  conta controle passar (i/s/B ou ec=-1), esta conta esta em algum estado do lado da Apple; se tambem
+  exigir, nosso SRM nao verifica (unico suspeito restante). Opcoes com uma unica conta: descanso sem
+  nenhuma maquina nova (cada boot reprovisiona = maquina nova; persistir o perfil vira prioritario),
+  anisette Mac real remoto (Sideloader #133), ou fechar P3 como bloqueio server-side documentado.
+
+
+### fairplay-58 (2026-12-30 23:44-23:57): modo remote no probe (caminho do Sideloader #133)
+
+- **Servidores v1 verificados ao vivo**: GET em https://mac-ani.jkcoxson.com/ e https://ani.iloader.app/
+  devolve o conjunto completo (X-Apple-I-MD, MD-M, MD-RINFO, MD-LU, SRL-NO, TimeZone, Locale,
+  X-MMe-Client-Info, X-Mme-Device-Id, Client-Time); /v3/client_info devolve o par client_info+UA
+  (iloader: MacBookPro13,3 / Mac OS X;10.12.6;16G29 + akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0).
+  O servidor 403 o User-Agent Python-urllib (testado ao vivo); Mozilla/curl passam.
+- **gsa-srp-probe.py ganhou o modo "remote"** (sh: ... [email] remote [server]): busca os headers do
+  servidor, NAO provisiona nada local (zero maquinas novas), monta init/cpd com a identidade e a
+  anisette do servidor (serial C02SYNTH0000 nosso, para passar o gate), e imprime Status + i/s/B.
+  Auto-teste com conta ficticia: init -> HTTP 200 ec=-1 (gate de anisette passou) com anisette real
+  de Mac remoto.
+- **O que o Sideloader #133 faz (a referencia)**: (1) platform checks — claim coerente com a origem da
+  ADI (Android quando local; Mac so onde obrigatorio, token Xcode senao -80046; text/xml nos GrandSlam
+  locais); (2) para login de Apple ID, a Apple recusa ADI local nao-Mac -> usa servidor de anisette Mac
+  classico (lista: mac-ani.jkcoxson.com, ani.iloader.app; timeout 10 s; override SIDELOADER_ANISETTE_URL
+  ou arquivo anisette_url; local/none mantem o local): sem provisionamento local, o login usa o
+  client_info do servidor em tudo (login, 2FA, token Xcode, developer). Teste do autor: init responde
+  Status.ec=0 com i/s/B/c/sp — "a parte que a ADI local nao conseguia alcancar". O servidor so fornece
+  headers de anisette; a requisicao do Apple ID vai direto do cliente para a Apple (PR aberto).
+- **Proximo passo decisivo**: rodar o probe remote com a conta real — se vier i/s/B, a linhagem Mac
+  real satisfaz a exigencia e implementamos o modo remote no fork; se repetir -22421, nem anisette real
+  limpa esta conta.
+
+
+### fairplay-59 (2026-12-31 00:06-00:20): modo remote ADOTADO no fork — o login passa a usar anisette Mac real
+
+- **Prova decisiva (probe, sem aparelho)**: com o modo remote (anisette de https://ani.iloader.app),
+  as DUAS contas (principal e controle) receberam do GSA **Status ec=0 com i/s/B/c/sp** — o desafio SRP
+  chegou. Localmente as mesmas contas davam -22421 (principal) / 503-throttle (controle). Conclusao: a
+  exigencia era da **linhagem da anisette** (a nossa mint local nunca satisfazia o resync), nao da conta,
+  nao do formato do request, nao do serial.
+- **Implementacao no fork (inject_anisette.mm)**:
+  - maquina de estado remota: /redwood/etc/anisette-url ("local" força a ADI embutida; URL por linha,
+    testadas em ordem; sem arquivo = lista padrao ani.iloader.app + mac-ani.jkcoxson.com); TTL de 60 s,
+    backoff de 30 s apos falha, User-Agent Mozilla nos GETs (os servidores 403 urllib — testado);
+  - request_json() (GET, 10 s, NSJSONSerialization) + remote_ready()/remote_invalidate();
+  - headers() serve MD/MD-M/RINFO do servidor quando ativo; ensure_provisioned() nao provisiona local
+    quando remoto esta ativo (ZERO maquinas novas por boot/login);
+  - getters de login (login_client_info/login_user_agent/login_device_id/login_lu) usados em
+    align_auth_request, our_set_value, our_aias_request e no force-UA da fairplay-55 — a identidade do
+    request passa a ser a do servidor (regra do AltSign #61 por construcao); serial continua o nosso
+    C02SYNTH0000 (passou o gate no probe remoto);
+  - resync() em modo remoto: apenas refaz o fetch (o SIM e da maquina do servidor; sem SRM nosso);
+  - store AMD e provisionamento local continuam LOCAIS (binding da loja nao muda);
+  - config da imagem: fairplay-root/etc/anisette-url com a lista padrao.
+- **fairplay-56** (imagem pronta, nao bootada): dylib compila, testes de host verdes (anisette-http,
+  anisette-adi, inject-store, inject-mescal). Proximo teste de aparelho: login real com a conta deve
+  seguir para o=complete/2FA com a anisette do servidor.
+- **Riscos registrados**: dependencia de terceiro (disponibilidade/confianca — o servidor ve IP+timing,
+  nunca username/senha); se cair, fallback local (que volta ao -22421 nesta conta); reversao = escrever
+  "local" em /redwood/etc/anisette-url.
+
+
+### fairplay-57/60 (2026-12-31 06:38-07:20): senha VERIFICADA no aparelho; pipeline de imagem reconstruido
+
+- **Limpeza do /private/tmp apagou fpcap.py, mkfpimg_al.py e fairplay-root** (o macOS limpou o diretorio).
+  Pipeline reconstruido com as ferramentas DO REPO: bootimg-parts.py (partes da imagem base) ->
+  extracao do ramdisk apfs (apfs.py como API; o census --meta do apfs-tool nao bate com o apfs-extract.py)
+  -> overlay do dylib novo + etc/anisette-url -> mkapfs.py -> devices/troika/mkimage.sh (no checkout
+  principal; make troika_defconfig antes; -s com o loader_return_after original; args originais do
+  cmdline; saida redirecionada para nao expor o cmdline). fairplay-56 (e2e6af55...) e fairplay-57
+  (e7bede28...) geradas assim. Imagens 41.857.024 bytes, iguais em tamanho.
+- **fairplay-56**: primeira tentativa no aparelho com anisette remote: init ec=0 + desafio i/s/B e
+  complete ec=0 com M2 (SENHA VERIFICADA) no contexto AppStore; o 2FA enviou o codigo para o Mac; apos
+  digitar, falhou com "Encountered an unrecognized authentication failure" (Unknown dialog: null).
+  Bug achado: login_client_info lia a chave errada (X-Mme vs X-MMe — a chave do JSON v1 e X-MMe) e
+  caia no fallback local (Client-Info = 26.6 em vez do do servidor) — provado no log do SRP-REQ.
+- **fairplay-57** (pipeline canonico; hash no .sha256): fix da chave X-MMe-Client-Info + log do campo
+  au. Tentativa no aparelho (Settings): SRP-REQ com identidade 100% remota (UA 811.5.4, CI
+  MacBookPro13,3/10.12.6/16G29, MD-LU e device-id do servidor) ->
+  **init ec=0 hsc=200 com i/s/B** -> **complete ec=0 hsc=409 com M2/np/spd, au=[trustedDeviceSecondaryAuth]**
+  (senha aceita; Apple pede o codigo no dispositivo confiavel) -> codigo digitado ->
+  verify/trusteddevice/securitycode alinhado -> **20x "Operation timed out"** nas conexoes (Wi-Fi
+  rssi -64 BadLink num AP novo) -> "could not communicate with the server". O Mac recebeu notificacao
+  de iCloud ("alguns dados nao estao sendo sincronizados") — possivel sessao parcial no lado Apple.
+- **Proximo**: rede estavel (trocar para o hotspot S23, que era solido) e repetir — o pipeline de
+  login esta provado ate a senha; so falta a troca do 2FA atravessar a rede. Se persistir, investigar
+  a resposta do securitycode (hook de resposta em SSAuthenticateRequest).
+
+
+### fairplay-61 (2026-12-31 07:20-07:50, off-line): o bloqueio e o gsas.../postdata; hook de captura
+
+- **Tentativa 2 (App Store, 07:20)**: init ec=0 hsc=200 (desafio) -> complete **ec=0 hsc=200,
+  au=[(none)]** (senha aceita; o codigo nao foi pedido — a verificacao da tentativa anterior pareceu
+  valer) -> akd foi direto para gsas.apple.com/grandslam/GsService2/postdata (SEM lookup/v2) ->
+  0,6 s depois SSAuthenticateRequest: Unknown dialog from error: (null) (AMSErrorDomain 0,
+  "Encountered an unrecognized authentication failure") -> "could not sign in".
+- **Os tres fluxos convergem no postdata e nenhum passou dele**:
+  - fp58 (App Store): complete hsc=409 (2FA) -> codigo digitado -> securitycode (no AppStore) ->
+    gsa.../lookup/v2/<conta> -> postdata -> erro rapido (06:41:54);
+  - fp59-1 (Ajustes): complete hsc=409 au=trustedDeviceSecondaryAuth -> verify/trusteddevice ->
+    securitycode -> lookup/v2/<conta> -> postdata -> 20x "Operation timed out" (Wi-Fi BadLink) ->
+    "could not communicate with the server". O codigo foi aceito: o fluxo avancou alem do
+    securitycode e o Mac recebeu notificacao de iCloud.
+  - fp59-2 (App Store): complete hsc=200 au=(none) -> postdata (sem lookup/v2) -> erro rapido.
+- **Por que ficamos cegos**: o log de resposta do SRP vem dos delegates do AIASSession; postdata e
+  securitycode passam por outro caminho (NSURLSession com completion handler, em akd/Preferences) —
+  so o lado do pedido aparecia no log.
+- **Pesquisa off-line**: GsService2/postdata nao existe em codigo aberto (Sourcegraph global com
+  forks e arquivados: 0 ocorrencias) — e interno do akd. Referencia publica do fluxo: SideStore/AltSign
+  (branch develop), ALTAppleAPI+Authentication.swift: complete -> au=trustedDeviceSecondaryAuth ->
+  GET gsa.apple.com/auth/verify/trusteddevice -> POST GsService2/validate com o codigo ->
+  **relogin SRP inteiro** -> tokens t/<app>/token do spd decifrado; SMS: auth/verify/phone/put?mode=sms
+  + auth/verify/phone/securitycode (isideload two_factor.rs: apos o codigo, NeedsLogin = relogin).
+  O aparelho NAO reloga apos o codigo: akd vai direto para lookup/v2 + postdata.
+- **Hook novo (fairplay-61)**: inject_anisette.mm embrulha os completion handlers do NSURLSession
+  (dataTaskWithRequest:completionHandler:, uploadTaskWithRequest:fromData:completionHandler:) e
+  registra dataTaskWithRequest: para os hosts gsa/gsas/idmsa/appleid/setup.icloud.com. Linhas
+  auth-capture reply: METHOD URL req-keys=... HTTP=N set-cookie=[nomes] body=N top=[...]
+  Status={... ec hsc em ed au} error=.... Pass-through (so le), nomes de cookie sem valores e
+  valores truncados em 160 chars. So compila (dylib 355.216 bytes) — nao testado no aparelho.
+- **Hipoteses para o postdata falhar** (a captura decide): (a) a resposta traz um Status/dialog que o
+  StoreServices nao sabe mapear; (b) falta de estado de sessao (cookie ou o lookup/v2 ausente na
+  tentativa 2); (c) identidade dos headers (CI/serial do servidor) nao bate com o que o gsas espera.
+- **Proximo teste de aparelho**: fairplay-62 JA MONTADA (dylib 355.216 bytes no pipeline
+  reconstruido, base fairplay-57; 41.865.216 bytes, SHA-256 44a3647db615fc5f... no .sha256,
+  restart_to=fastboot e autolock=600 confirmados no cmdline sem expoe-lo) — so dar fastboot boot,
+  login pela App Store com rede estavel (hotspot S23) e ler auth-capture no log.
+- Aparelho devolvido ao fastboot (07:24), fila de testes liberada; log fp-20261231-0712 com hash
+  c34bf1d1... (16.302 linhas).
+
+
+### fairplay-62/63 (2026-12-31 11:10-11:28): primeiro uso da captura; o postdata e confirmado
+
+- **fairplay-62** (44a3647d...) bootada 11:10 com captura; hooks instalados em akd, appstored,
+  AppStore, accountsd, Preferences; rede boa (rssi -42); anisette remoto respondendo com a identidade
+  do servidor.
+- **Login App Store (11:15) reproduziu o bloqueio**: init ec=0 hsc=200 -> complete **ec=0 hsc=200
+  au=[(none)]** (senha aceita, sem 2FA) -> gsa.../lookup/v2/<conta> -> gsas.../postdata -> 11:15:31
+  SSAuthenticateRequest "Unknown dialog from error: (null)" -> "could not sign in".
+- **A captura revelou o formato do caminho**: o GET GsService2/lookup (bag) chega pelo construtor com
+  completion handler e foi logado por inteiro (HTTP=200, body=30570, top=cfgs,env,urls); as tarefas do
+  akd (lookup/v2 e postdata) sao criadas pelo construtor BASE (com delegate) — so apareceu
+  "auth-capture sent:", sem "reply": a resposta continua invisivel nessa imagem.
+- **fairplay-63** fecha o buraco: na primeira tarefa de auth de uma sessao o hook identifica o
+  delegate da sessao e embrulha os tres callbacks de URLSession dele (didReceiveResponse,
+  didReceiveData, didCompleteWithError), UMA vez por classe, guardando o buffer na propria task
+  (associated objects) e emitindo o mesmo "auth-capture reply" no fim. So envolve implementacoes
+  reais (uma herdada e sombreada so nesta classe); classe sem metodos de URLSession ou proxy
+  de reencaminhamento fica intocada — nunca quebrar o delegate do akd por causa de uma linha de log.
+  O corpo do request agora mostra o segundo nivel (req-keys + subdicts). dylib 356.424 bytes.
+- **fairplay-63 pronta para boot**: 41.869.312 bytes, SHA-256 198f40dba074e7cf... (.sha256),
+  restart_to=fastboot confirmado. Log da sessao: fp-20261231-1110, 17.826 linhas, hash bf5d6dbd...
+- Aparelho devolvido ao fastboot (11:28), fila liberada; o usuario avisara quando estiver disponivel.
+
+
+### fairplay-64 (2026-12-31 11:28-11:56, off-line): postData e da bag; probe ganha o=complete
+
+- **A bag do GrandSlam foi obtida no host** (GET GsService2/lookup com headers estilo Xcode:
+  X-Mme-Client-Info + UA akd + bundle Xcode + SRL-NO sintetico -> HTTP 200,21672 bytes):123 chaves
+  em urls/, incluindo **postData = https://gsas.apple.com/grandslam/GsService2/postdata** (e
+  validateCode, trustedDeviceSecondaryAuth, midStart/Sync/Finish, fetchAuthMode...), cfgs
+  (UseErrorMsgFromIdMS, gsEndpointIdentifiers,2faUpgradeAccountTypePriority...) e env
+  (apsEnv=production, idmsEnv=IdMS). O endpoint nao e obscuro: e oficial — so que nenhum cliente
+  publico o chama.
+- **Sondagem do postData sem sessao**: POST com dict vazio -> HTTP 200,0 bytes (sem cookie de
+  sessao nao faz nada; a resposta real do akd deve depender da sessao do SRP).
+- **Referencia de fluxo completa encontrada**: apple-auth/apple-auth (C++20, atualizado ontem),
+  src/client/authentication.cpp + src/crypto/srp.cpp — init (A2k, ps s2k/s2k_fo), complete
+  (M1, c, o=complete), verify M2, spd = AES-256-CBC com HMAC(K, "extra data key:") e IV
+  HMAC(K, "extra data iv:")[:16] (iv.resize(16) deles), SPD e fragmento <dict> sem raiz plist;
+  au=trustedDeviceSecondaryAuth -> GET trustedDevice + codigo no header security-code do GET
+  validateCode -> relogin (init+complete de novo); depois o=apptokens com checksum
+  HMAC(sk, "apptokens"+adsid+app) e envelope et (AES-GCM, layout3+16+ct+16, chave=sk).
+  SRP deles (srp.cpp, "adapted from ipsw/ipatool"): grupo RFC5054-2048, x = SHA256(salt |
+  SHA256(":" | PBKDF2(SHA256(pw), salt, i))), s2k_fo usa o hex do digest como material,
+  K = SHA256(S) com encode minimal (Number::encode = mbedtls_mpi_size), M1/M2 na formula classica.
+- **gsa-srp-probe.py estendido (fairplay-64)**: cookie jar unico no probe; srp_proof() em Python
+  (auto-checagem deterministica verde; s2k != s2k_fo; parse do fragmento dict); o=complete com
+  GSA_PROBE_PASSWORD (lida so do ambiente, nunca impressa/armazenada); decrypt do spd via openssl
+  (AES-256-CBC, sem dependencia nova); sessao impressa SO como nomes/tipos/tamanhos (adsid, tokens
+  e sk nunca aparecem); GSA_PROBE_POSTDATA=1 -> variantes do postData com X-Apple-Identity-Token
+  (b64 adsid:GsIdmsToken) + lookup/v2/<adsid>; GSA_PROBE_2FA=1 -> trusted-device (stdin) e relogin;
+  GSA_PROBE_BENC=raw -> fallback da codificacao do B. Smoke com conta falsa: ec=-1 (IDMS alcancado,
+  comportamento documentado). Uso no cabecalho do .sh.
+- **dylib**: auth-capture agora loga TAMBEM os nomes de headers do request e da resposta
+  (req-h=[...] resp-h=[...]; valores nunca — ha identity token/anisette). dylib356.424 bytes;
+  **fairplay-64 pronta**:41.869.312 bytes, SHA-256 c240373860c5986f..., restart_to=fastboot.
+- **Proximos passos**: (1) quando o usuario quiser, rodar no host
+  GSA_PROBE_PASSWORD=<senha> sh core/tools/gsa-srp-probe.sh <email> remote <server>
+  com GSA_PROBE_POSTDATA=1 — da para ver a resposta do postData e do lookup/v2 SEM o aparelho;
+  (2) com o aparelho livre, bootar a fairplay-64 e repetir o login pela App Store com a captura
+  de resposta (delegate) ativa — o log dira o corpo e a resposta do postdata do akd.
+
+### fairplay-65 (2026-12-31, off-line): revisao do ehmo/imsg (iMessage Protocol Cookbook)
+
+- **Repo**: github.com/ehmo/imsg —16 capitulos, cada um um servico Apple com localizacao nos
+  binarios, simbolos, desmontagem anotada, wire format e formulas criptograficas, mais a
+  implementacao Rust de referencia (crates apple-adi/apple-nac Apache-2.0, clean-room de
+  open-madrid; resto MITNC). Lidos por inteiro:01 (arquitetura: cadeia de7 etapas, TLS Apple Root
+  CA para gsa/*.ess),02 (ADI/anisette),03 (NAC/Absinthe),04 (SRP/2FA),05 (MME),15 e16
+  (clearadi-server/CLI); varredura integral do repo: **postdata/gsas/AppStore = ZERO ocorrencias**
+  (o GsService2/postdata segue exclusivo do akd — nenhuma fonte publica o implementa).
+- **Aplicado ao probe nesta revisao**:
+  - u = SHA256(pad256(A) + pad256(B)) (A/B em256 bytes) enquanto M1 usa as encodings minimais —
+    imsg validado ao vivo; nosso u anterior so passava porque o byte de topo nao era zero;
+  - X-Apple-PE-Token do header do complete (base64 prefix:pet:expiry) — preferir ao pet do spd;
+  - X-Apple-I-MD-Action: resync|reprovision (header de resposta do GSA) agora impresso no probe.
+- **Codigos de Status do GSA (tabela do cap04)**: -20101 senha errada (nao insistir em loop),
+  -20209 conta travada, -22410 falha temporaria/rate limit, -22411/-29004 anisette invalido ou
+  relogio, -22421 throttling de conta/IP; **-29002** = aparelho ja provisionado com aquele par
+  X-Mme-Device-Id + identificador ADI (vem em HTTP200, no Status.ec).
+- **Cuidado operacional (cap02)**: a Apple queima o MID (MachineId does not exist in DS) quando ha
+  logins repetidos do zero em janela curta — nao fazer runs de probe em rajada (o503 do run3
+  pode ter sido isso ou rate limit); persistir e reutilizar sessao.
+- **Para P5/P6 (iCloud), spec pronta no cap05**: v1 POST setup.icloud.com/setup/iosbuddy/
+  loginDelegates com Authorization: Basic base64(email:PET) e corpo plist {apple-id, client-id,
+  delegates{com.apple.mobileme, com.apple.private.ids(protocol-version4)}, password=PET}; v2
+  POST /setup/signin/v2/login exige o selo NAC v7 (597 B) com o X-MMe-Client-Info IDENTICO ao
+  header (senao ICLOUD_UNSUPPORTED_DEVICE — a regra do AltSign #61 aplicada ao MME). Saidas:
+  ids auth-token/profile-id/realm-user-id e mmeAuthToken/cloudKitToken; depois
+  get_account_settings com Basic dsid:mmeAuthToken. O cap03 da a construcao integral do NAC
+  v5 (517 B) e v7 (597 B): cert DRM Technologies A01, request de338 B, session-info de698 B,
+  propriedades de hardware (serial, platform UUID, disk UUID, ROM, MLB) e layout byte a byte.
+- **Para P3**: o cap02 valida nosso fluxo ADI (midStart com Request vazio -> spim347 -> cpim276 ->
+  midFinish -> ptm487 + tk16 + rinfo) e acrescenta urls.syncAnisette na bag, MD-LU =
+  SHA256(uuid) em hex64 maiusculo, OTP de28 B (akd) /42 B (ClearADI) e MID de60 B.
+- **clearadi-server (cap15)**: servidor anisette v1/v3 em Rust puro — endpoints / (v1 flat JSON
+  com exatamente os headers que nosso provedor remoto serve, confirmando a chave maiuscula
+  X-MMe-Client-Info), /v3/get_headers, /v3/provision (rotacao de identidade, desligada por
+  padrao) e auth por Bearer na porta6969; pode virar provedor local de teste para o probe
+  (substituto de ani.iloader.app em ensaios sem depender de terceiro).
+- Cadeia do cap01 (para orientar o roteiro): ClearADI -> NAC -> GrandSlam -> MME ->
+  authenticateDS/Albert -> IDS register (unico passo com hardware: BAA do SEP a cada ~90 dias)
+  -> APNs. Para nos, o login = etapas1-4; App Store/StoreKit nao aparece no repo.
+
+### fairplay-66 (2026-12-31, off-line): wiki do GrandSlam e mais uma busca por postdata
+
+- **Documento novo (wiki do GrandSlam, observado com mitmproxy + REs publicas)**: fluxo canonico
+  de4 requests — init (cpd completo: at, capp, cou, dc, dec, prtn, ptkn, X-Apple-I-ReAuth,
+  X-Apple-I-Request-UUID, X-Apple-I-Device-Configuration-Mode...), complete (M1/c/o/u), trigger
+  GET /auth/verify/trusteddevice e GET /GsService2/validate com o codigo no header Security-Code.
+  **A resposta do validate devolve os tokens EM HEADERS**: X-Apple-GS-Token (um por servico, ~20),
+  X-Apple-HB-Token, X-Apple-PE-Token, X-Apple-Session-Key, X-Apple-Encrypted-Session-Key,
+  X-Apple-I-EDP-PV, X-Apple-Identity-Token + corpo {ec, em, atxid, idmsdata}. Isso explica como o
+  akd recebe os tokens apos o codigo — e por que o fluxo App Store pode seguir sem relogar.
+  - **Divergencia de grafia a resolver no aparelho**: o wiki mostra o header como
+    X-Apple-I-Identity-Token (com I-), apple-auth e iPhoneMirror usam X-Apple-Identity-Token;
+    a captura de headers da fairplay-64 (req-h) dira qual o akd manda. O probe agora testa as
+    duas grafias.
+  - Lista de tokens da wiki (20) inclui com.apple.gs.tdm.auth, sharedexperiences, gpk,
+    sharedchannels e idms.auth — a nossa sessao trouxe15 (faltam esses; podem vir do validate).
+- **Varredura final do postdata em TUDO que e publico**: imsg (16 caps), gsalogin (mwpcheung),
+  Blackwood-4NT (ionescu007), iPhoneMirror, apple-auth, AltSign, isideload, bytewitch, a propria
+  wiki e o gist do JJTech0130 — **zero ocorrencias**. Nenhum cliente publico chama GsService2/
+  postdata: ou e interno do akd, ou e um passo que so aparece em contextos que ninguem reimplementou.
+  A unica via para o corpo/resposta exatos continua sendo a captura no aparelho (fairplay-64).
+- **Referencias novas para o repo**: gist JJTech0130 (bag + anisette AOSKit/remote sidestore),
+  mwpcheung/gsalogin (Go), ionescu007/Blackwood-4NT (C++ Windows, README com a spec do fluxo),
+  rec0de.net/bytewitch (decodificador dos X-Apple-GS-Token).
+### fairplay-67 (2026-12-31, off-line): a captura real do postdata (hagezi#3255) — e um heartbeat
+
+- **Fonte com captura real do akd**: hagezi/dns-blocklists issue #3255 (dados do paper de Douglas
+  Leith, scss.tcd.ie/doug.leith/apple_google.pdf, p7) — POST gsas.apple.com/grandslam/GsService2/
+  postdata de um iPhone, headers: User-Agent akd/1.0 CFNetwork/1128.0.1 Darwin/19.6.0,
+  **X-Apple-I-UrlSwitch-Info** e **X-Apple-HB-Token** (ambos base64 com o adsid no inicio,
+  formato 001029-05-...), X-Mme-Device-Id, X-Apple-I-MD-RINFO=17106176, X-Apple-I-SRL-NO,
+  X-Apple-I-MD-M, X-Apple-I-MD — **sem** X-Apple-Identity-Token. Corpo plist com sn, iccid, imei,
+  number, pn, ptkn (identificadores do aparelho).
+- **O que o postdata E**: o dominio gsas.apple.com da CNAME para **ma-gsa-hb-prod.apple.com**
+  (hb = heartbeat) e o chamado acontece **a cada2-3 dias** quando o aparelho esta ocioso — um
+  check-in periodico que vincula identificadores do aparelho a conta. Por isso nenhum cliente
+  publico o implementa (login nao depende dele) e por isso a wiki/imsg/gsalogin/Blackwood nao o
+  citam. O akd chama no login provavelmente como check-in imediato apos a autenticacao.
+- **-80016 explicado**: o servidor le o adsid dos headers base64 (UrlSwitch-Info/HB-Token), nao do
+  corpo; com apenas X-Apple-Identity-Token a leitura falha e ele responde ADSID is invalid.
+  hb_token = spd[t[com.apple.gs.idms.hb].token]; o par e base64(adsid:token).
+- **Probe atualizado (run6)**: matriz com hb+urlswitch(idms), urlswitch so, hb so, ambos com hb,
+  urlswitch=adsid puro, corpo claimed (Header vazio + Request{cpd, sn}) e controle — todos SEM o
+  identity token (como a captura real). O resto do fluxo (init/complete) permanece.
+- **Para o aparelho**: a fairplay-64 (req-h + resp via delegate) mostrara os headers exatos que o
+  akd manda no postdata e a resposta — confirmando ou corrigindo esta leitura no contexto do login.
+### fairplay-68 (2026-12-31): postdata = check-in IDMS, bug conhecido da Apple (sem workaround)
+
+- **Thread853158 dos Apple Developer Forums (sem NENHUMA resposta)**: Simulator iOS27.0/26.5
+  (Xcode27.1), login de Apple Account — senha e2FA completam, depois o akd loga
+  **"Will check in with IDMS"** e o POST gsas.apple.com/grandslam/GsService2/postdata volta
+  **HTTP401 ec=-22411 sec=-42023** ("This action cannot be completed at this time") +
+  "Failed to check in with IDMS! AKAuthenticationError Code=-7026"; o Settings passa a dizer que
+  conta/senha estao errados. Feedback **FB25318712**. E exatamente a nossa chain (fp58/59/62): o
+  check-in pos-autenticacao e o destravador do "could not sign in". No Simulator o ec=-22411 e
+  anisette inexistente; no nosso aparelho o ec exato so sai da captura da fairplay-64.
+- **hagezi#3255 completa o quadro**: postdata = heartbeat (gsas da CNAME para ma-gsa-hb-prod,
+  chamado a cada2-3 dias) com headers X-Apple-I-UrlSwitch-Info e X-Apple-HB-Token (base64 com o
+  adsid) e body sn/imei/iccid/number/pn/ptkn — e na captura real **sn == X-Apple-I-SRL-NO**
+  (mesmo serial nos dois lados), tudo do MESMO aparelho.
+- **Hipotese principal para a falha no aparelho**: nosso alinhamento reescreve os headers
+  (SRL-NO, device-id e anisette = identidade da maquina remota) mas o corpo que o akd monta
+  (sn) fica com o valor nativo do aparelho → o cross-check adsid x maquina x sn diverge →401.
+  Teste direto no host: experimento "hb+urlswitch+sn mismatch" da matriz run6.
+- **Matriz run6 (9 experimentos, todos sem o identity token exceto os marcados)**: hb+urlswitch
+  (GsIdmsToken), urlswitch so, hb so, ambos com hb, urlswitch=adsid puro, corpo claimed
+  (Header vazio + Request{cpd,sn}), kitchen sink com identity token, sn divergente, e controle.
+  Se hb+urlswitch passar de -80016, o proximo em (ou200) fecha o formato do check-in.
+### fairplay-69 (2026-12-31): run6 — HB-Token resolve o ADSID; falta o push token
+
+- **run6 (matriz hb/urlswitch)**: com **X-Apple-HB-Token = base64(adsid:hb_token)** presente o
+  erro troca de -80016 (ADSID is invalid) para **-800012 (Push token is invalid.)** — em TODOS os
+  experimentos com hb. Sem hb (urlswitch so, urlswitch=adsid, controle) continua -80016.
+  Conclusoes: (1) o check-in le o adsid do **X-Apple-HB-Token** (UrlSwitch-Info nao importou);
+  (2) o proximo requisito e o **ptkn** (push token de64 hex, presente na captura do hagezi);
+  (3) o identity token e opcional (kitchen sink idem) e o sn divergente ainda nao foi avaliado
+  (o erro para no ptkn antes).
+- **iloader#1203 (fechado, com patch)**: desde2026-11-19 o gsa.apple.com responde **503** para
+  qualquer X-MMe-Client-Info contendo `<macOS;` (tem de dizer `Mac OS X`; AltStore#1875 idem) e
+  503 tambem quando o User-Agent nao casa com o CI (AltStore#1851). Nosso remote server ja serve
+  `Mac OS X;10.12.6;16G29` + UA akd/811.5.4 — as duas linhas validas da tabela dele. Alem disso:
+  identidade **10.12.6 + headers Xcode27 faz a Apple aceitar o codigo mas sempre pedir
+  secondaryAuth de novo** (loop de codigo; AltStore#1772) — a mitigacao e usar identidade de Mac
+  atual (ex.: MacBookAir10,1 macOS27.3 + CFNetwork/3896). Nosso fp59-2 chegou a au=(none),
+  entao nao estamos em loop; observar nos proximos logins. O patch dele tambem desvia
+  secondaryAuth para o fluxo de dispositivo (evita SMS no phone-id errado ->412) — nosso probe
+  ja usa o trusted-device path.
+- **Reddit r/SideStore**: o mesmo fix do `Mac OS X` no client-info — ja aplicado no nosso remote.
+- **Proximo passo**: run7 com ptkn (fake64, fake64+sn, lower+claimed) — se o erro mudar de novo,
+  o formato do corpo esta fechado; se persistir "Push token is invalid", o servidor quer um
+  push token REAL registrado (do apsd do aparelho — a fairplay-64 capturara o que o akd manda).
+### fairplay-70 (2026-12-31): POSTDATA RESOLVIDO NO HOST — HTTP200, receita fechada
+
+- **run7: postdata aceito**. Experimentos com ptkn todos **HTTP200** com resposta
+  `{interval: {liveness: 86400000}}` (=24 h — confirma o heartbeat do hagezi, que via chamadas a
+  cada2-3 dias). Experimentos sem ptkn continuam -800012; sem hb-token, -80016.
+- **Receita completa do check-in IDMS (validada ao vivo)**:
+  1. headers: anisette da MESMA maquina do login (X-Apple-I-MD, MD-M, MD-RINFO, X-Mme-Device-Id,
+     SRL-NO, Client-Time) + **X-Apple-HB-Token = base64(adsid + ":" + spd[t[com.apple.gs.idms.hb].token])**
+     + UA akd (o X-Apple-I-UrlSwitch-Info e o X-Apple-Identity-Token NAO fazem falta);
+  2. corpo plist `{"Header": {}, "Request": {"ptkn": "<64 hex>"}}` — o push token nao precisa ser
+     real (fake AB*32 passou; maiusculo/minusculo, sn e cpd opcionais);
+  3. resposta: HTTP200 `{interval: {liveness: <ms>}}`.
+- **Leitura para o aparelho**: se o akd do troika manda postdata SEM ptkn (apsd sem token de
+  push registrado) o servidor responde -800012 e o login morre em "Failed to check in with IDMS"
+  (-7026) — exatamente a nossa chain. A fairplay-64 captura req-keys (ptkn presente?), req-h e a
+  resposta inteira; se confirmar, o fix e injetar ptkn no corpo do postdata (hook de setHTTPBody)
+  ou registrar o apsd. **Receita pronta para reuso**: o host ja faz login completo (init ->
+  complete -> postdata200) — o gsa-srp-probe.py virou a referencia vivente do fluxo.
+- Credito das pistas: hagezi#3255 (captura real), forums853158 (chain do -7026), iloader#1203
+  (identidade Mac OS X / loop secondaryAuth).
+### fairplay-71 (2026-12-31): fix preventivo — injecao de ptkn no postdata do aparelho
+
+- **Hook novo**: swizzle de -[NSMutableURLRequest setHTTPBody:] — quando o request e para
+  gsas.../postdata e o corpo nao tem **ptkn**, injeta um sintetico de64 hex (C0DE...), preservando
+  todo o resto do corpo do akd; se ja tem, so loga "postdata body: ptkn present (N chars)".
+  Motivo: no host provamos que sem ptkn o check-in responde -800012 e com qualquer hex64
+  responde200; se o apsd do troika nao registrou token, o akd posta sem ptkn e o login morre em
+  "Failed to check in with IDMS" (forums853158, -7026). A linha do log tambem dira se o akd
+  ja manda ptkn (e entao o problema do aparelho e outro — a captura mostra req-h/req-h/resposta).
+- **fairplay-65 pronta**:41.869.312 bytes, SHA-256 c412704d1469801b..., restart_to=fastboot.
+  Leva captura por delegate (corpo e resposta do postdata) + headers nomes + injecao de ptkn.
+- dylib356.712 bytes; so compila — teste no aparelho na proxima sessao.
+### fairplay-72 (2026-12-31 tarde): postdata PASSA no aparelho; o bloqueio virou qualify/cert
+
+- **fairplay-65/66/67 bootadas com captura (logs fp-20261231-1439 e -1520)** — resultados:
+  - **postdata no aparelho: HTTP200 {interval:{liveness}}** com o ptkn injetado (repetido em
+    varias tentativas: linhas "postdata body: ptkn ABSENT -> injected" + reply body=299
+    top=interval). O check-in IDMS passa; o akd envia X-Apple-HB-Token e X-Apple-I-UrlSwitch-Info
+    nativamente, o corpo leva sn/ptkn/circleStatus/cdpStatus/etc., e os headers NAO levam
+    X-Apple-I-MD/-MD-M (mesmo com anisetteDataForURLRequest respondendo).
+  - **App Store**: apos postdata200 -> mescal assina -> ams_addAnisetteHeaders in-process ->
+    SSAuthenticate "Unknown dialog (null)" SEM nenhum HTTP capturado em seguida: a chamada de
+    loja que falha esta num dominio fora do filtro antigo (a fairplay-68 passa a capturar
+    apple.com/itunes/apps/amp-api).
+  - **Ajustes**: configurations/init200 -> **qualify/cert criado mas NUNCA recebe resume**
+    (2x, provado pelo hook de resume da fairplay-67) -> signin/v2/login sai SEM
+    X-Mme-Nas-Qualify e sem X-Apple-I-MD -> **HTTP400** (header x-apple-reason-code presente;
+    completion sem corpo) -> "could not communicate with the server". O signin_host do
+    alinhamento = so gsa/gsas/idmsa: o setup.icloud nao e alinhado (o400 nao e identidade nossa).
+  - **Sem2FA (au=[(none)])** = estado do lado Apple apos a verificacao recente da conta;
+    iloader#1203 relata o caso oposto (loop) com identidade10.12.6 — nao e regressao nossa.
+  - Rede S23 (rssi -23) estabilizou o resto, mas nao resolve o qualify/cert.
+- **Commits da tarde**: fairplay-66 (fallback task.response — HTTP sempre visivel), fairplay-67
+  (hook de resume — isola "nunca retomado" vs "conexao engolida"), fairplay-68 (valor de
+  x-apple-reason-code/Content-Length no log, captura dos dominios da loja SO para log, hook de
+  cancel para fechar o caso do qualify/cert).
+- **Etapa MME no probe (GSA_PROBE_MME=1)**: v1 POST setup/iosbuddy/loginDelegates com Basic
+  base64(email:PET) (PET = spd t[com.apple.gs.idms.pet].token) e SEM selo NAC (opcional no v1),
+  v2 POST setup/signin/v2/login esperado dar400 com reason-code, e get_account_settings com Basic
+  dsid:mmeAuthToken — o P5/P6 testavel no host; PET e tokens nunca impressos (so presenca/tamanho).
+- **Proximos**: rodar o probe com GSA_PROBE_MME=1 (e com POSTDATA); quando o aparelho voltar,
+  bootar a fairplay-68 e repetir os dois logins — o reason-code do400, o cancel/resume do
+  qualify/cert e a chamada de loja da App Store devem cair na mesma rodada.
+### fairplay-73 (2026-12-31): suspeitos do falho da App Store e do qualify/cert
+
+- **embedded.auth**: `com.apple.identityservicesd.embedded.auth` falha com No such process para
+  ~28 processos no boot (padrao ANTIGO — aparece em logs desde28/12) e para o Preferences as
+  15:22:07, na janela do login. `identityservicesd` nao aparece rodando. Condicao estrutural do
+  port (o `com.apple.private.ids` do v2/login depende de IDS).
+- **fairplayd ausente no momento do login**: as15:23:18 (7 s antes do SSAuthenticate falhar) o
+  AppStore pergunta por `com.apple.fairplayd` e `fairplayd.versioned` — ambos No such process;
+  o ESTADO.md ja registra "fairplayd sem processo" e a peca STORE=1 so compila. **Suspeito**
+  para o "Unknown dialog (null)": o pipeline de authenticate da App Store inclui um passo
+  fairplayd e o XPC morre sem dialog mapeavel.
+- **akd pergunta commcenter** (xpc/coretelephony, flags=0x8) as15:23:21 — sem modem no port;
+  o postdata passou mesmo sem iccid/imei (so nao matou o check-in).
+- **DNS pontual**: nw_resolver sem resposta para gsa.apple.com:443 as15:22:37 (uma vez).
+- **fairplay-69 pronta** (36248f2b...): captura dos hosts **.ess.apple.com** (caminho do NAC/
+  Absinthe — cert-1.0 + initializeValidation do imsg cap03) junto com a captura v3 da68
+  (reason-code, dominios da loja, hook de cancel).
+### fairplay-74 (2026-12-3119:47): P5 NO HOST — login MME v1 completo (IDS + MobileMe)
+
+- **Run com GSA_PROBE_MME=1**: v1 POST setup/iosbuddy/loginDelegates -> **HTTP200 (3781 B)**:
+  top=[delegates, dsid, status]; **com.apple.private.ids status=0** (auth-token854 chars,
+  profile-id, realm-user-id, handles, self-handle, invitation-context) e **com.apple.mobileme
+  status=0** (protocolVersion, tokens). O login de delegados MME funciona no host **sem selo NAC**
+  — P5 provado de ponta a ponta (o get_account_settings nao rodou so por extracao errada: o dsid
+  e TOP-LEVEL e as chaves de token nao eram as que o codigo lia; corrigido no probe).
+- **v2 POST setup/signin/v2/login (sem selo) -> HTTP400, x-apple-reason-code=3005**, corpo vazio
+  — o mesmo formato do400 do aparelho. Agora o probe tambem repete o v2 com um **selo falso de
+  597 B**: se o reason mudar, o servidor parseia o selo (e o qualify/cert do aparelho e realmente
+  o bloqueio); se continuar3005, o motivo e outro.
+- **Regra validada**: v1 = Basic base64(email:PET) + X-Apple-ADSID + anisette, delegates
+  {com.apple.mobileme, com.apple.private.ids(protocol-version4)}, password=pet no corpo — tudo
+  conforme ehmo/imsg docs05. PET = spd t[com.apple.gs.idms.pet].token.
+- **Proximo run do host**: GSA_PROBE_MME=1 (sem POSTDATA, e mais rapido) — deve mostrar
+  token-keys do mobileme, dsid presente, get_account_settings e o reason do selo falso.
+### fairplay-75 (2026-12-31 noite): v2 exige NAC de verdade; fix = reescrever v2->v1 na fio
+
+- **Run MME com dialogos**: v2 sem selo ->400/3005 (vazio); v2 com selo falso de597 B -> **409
+  ErrorID=ICLOUD_UNSUPPORTED_DEVICE** ("Cannot create another iCloud account with this
+  device"/"This Apple ID is valid but is not an iCloud account") — o servidor PARSEIA o selo e
+  e exatamente o erro que o ehmo/imsg docs05 preve para selo/client-info invalido. **Confirmado:**
+  o v2 so passa com NAC v7 legitimo (client-info embutido identico ao header + anisette coerente).
+- **get_account_settings ->401 UNAUTHORIZED** ("These account credentials are unauthorized") com
+  Basic dsid:mmeAuthToken da spec — probe agora tenta3 formas (dsid:mme, +X-Apple-ADSID,
+  email:pet) para achar a que o servidor aceita.
+- **mmeAuthToken extraido (140 chars)** + cloudKitToken/mapsToken/FMF/FMI/BTMM — v1 continua
+  HTTP200 com os dois delegates status=0.
+- **FIX DO APARELHO (fairplay-70,65fdaea7...)**: reescrita v2->v1 na fio — em mme_v1_rewrite,
+  quando o request e POST setup/signin/v2/login com corpo {protocolVersion...}, troca a URL por
+  iosbuddy/loginDelegates e o corpo pela forma v1 (apple-id/password vem do Authorization Basic
+  email:PET que o proprio dispositivo manda; client-id e delegates mantidos). Sessoes nos tres
+  construtores de task (data wrapped/plain, upload wrapped). Log: "mme: signin/v2/login rewritten
+  to iosbuddy/loginDelegates". A resposta v1 tem o envelope delegates/dsid/status que o
+  AALoginDelegatesResponse parseia.
+- **Risco conhecido**: se o AppleAccount do iOS16.5 so aceitar campos especificos do v2 na
+  resposta, veremos o erro de parse no log; a alternativa e mintar NAC v7 (port do apple-nac).
+### fairplay-76 (2026-12-31 20:24-20:33): reescrita v2->v1 dispara no Ajustes; v1 responde 200 com erro de aplicacao
+
+- **fairplay-70 (65fdaea7...) bootada (log fp-20261231-2024)**. Tentativa App Store (20:26):
+  SRP ec=0 -> lookup/v2 200 -> postdata #1 **HTTP=200 Content-Length=0 (corpo vazio)** -> 7 ms depois
+  **SSAuthenticateRequest Unknown dialog (null)** -> "could not sign in". A tentativa seguinte do
+  akd (20:27, corpo com cfuids+noptkn) deu 200 body=299 top=interval. **Mecanismo do could not sign
+  in: o postdata do login devolve 200 SEM corpo e o StoreServices nao sabe mapear isso -> dialog
+  null**. Novidade: sessao de accountsd com AMSURLDelegateProxy (proxy de delegate, nao
+  capturavel) e chamadas auth.itunes.apple.com/auth/v1/native|otp/1.5/*.
+- **Tentativa Ajustes (20:31)**: `mme: signin/v2/login rewritten to iosbuddy/loginDelegates` ->
+  POST loginDelegates **HTTP=200** com **body=348 top=status,status-message** (erro de aplicacao,
+  nao delegates/dsid). O v2 original nao levava headers anisette (sem X-Apple-I-MD/MD-M/MD-RINFO/
+  MD-LU/SRL-NO), logo o v1 reescrito tambem foi sem eles — e no host o v1 que passou levava o
+  conjunto completo.
+- **fairplay-71 (33da229a69ade05a...)**: (1) mme_v1_rewrite injeta os headers de anisette+
+  identidade do provedor in-process no request reescrito (X-Apple-I-MD/MD-M/MD-RINFO/MD-LU,
+  X-Mme-Device-Id, X-Apple-I-Provisioning-Device-Id, X-MMe-Client-Info, X-Apple-I-SRL-NO, UA,
+  X-Apple-Client-App-Name=com.apple.Preferences) + log; (2) auth-capture imprime status/status-message/
+  ErrorID/localizedError/description (o corpo de348 B do loginDelegates e os dialogos).
+- **Proximo teste**: bootar fairplay-71 e repetir o login pelos Ajustes — o status-message dira o
+  motivo exato do erro de aplicacao (se nao for so a anisette); se o v1 passar, os delegates chegam
+  e o Ajustes segue.
+### fairplay-77 (2026-12-31 20:37): v1 reescrito chega ao servidor; erro de credencial (status=1)
+
+- **fairplay-71 (33da229a...), tentativa Ajustes (20:37)**: `mme: v1 request now carries
+  anisette+identity headers` -> `signin/v2/login rewritten` -> `loginDelegates` **HTTP=200**
+  body=348 **status=1 status-message="Your Apple ID or password was entered incorrectly"**.
+  O corpo v1 foi parseado (formato certo), o servidor rejeitou a credencial.
+- **Hipotese**: o v2 nao trazia `X-Apple-I-Client-Time`/`TimeZone`/`Locale`; sem essa ancora o
+  `X-Apple-I-MD` (OTP) e rejeitado como credencial invalida. O host v1 que passou levava os tres.
+  Tambem logamos a ESTRUTURA do Authorization (tamanho do email e do segredo, nunca o valor) para
+  conferir se o segredo e o PET token (140 chars esperado).
+- **fairplay-72 (07c6c999c3f3177a...)**: clock headers agora tambem no request v1 reescrito +
+  log da estrutura do Authorization.
+  Proximo: bootar a 72, repetir login em Ajustes e ler o `mme:` / `status-message`.
+### fairplay-78 (2026-12-31 20:44): v1 rejeita credencial; client-id nativo vs identidade alinhada
+
+- **fairplay-72 (07c6c999...), Ajustes (20:43)**: `Authorization structure: email 21 chars,
+  **secret 503 chars**` -> reescrita v1 com todos os headers (inclusive clock) -> loginDelegates
+  HTTP=200 **status=1 "Your Apple ID or password was entered incorrectly"** de novo.
+- **O segredo de 503 chars e o PET** (nao GsIdmsToken de 64 nem os 140 do mmeAuthToken) — a
+  credencial em si e a que o host usou com sucesso. A diferenca restante: o `client-id` do corpo
+  v1, que copiei do `userInfo` do v2, e o **UDID nativo do iPhone**, enquanto os headers foram
+  alinhados para a identidade remota (`X-Mme-Device-Id` = ...7E62); no host `client-id` ==
+  `X-Mme-Device-Id`. Anisette headers alinhados com um device-id e corpo com outro = mismatch.
+- **fairplay-73 (ac38b5ed85814a03...)**: `client-id` do v1 reescrito agora = `login_device_id()`;
+  log de `has-colon` no segredo do Authorization e do client-id nativo (estrutura: tamanhos e
+  presenca de ':', nunca valores). Proximo: bootar a 73 e repetir o login em Ajustes.
+### fairplay-79/80 (2026-12-31 20:5x-21:0x): mecanismo da App Store confirmado; NAC real testado; P5 200
+
+- **Hipotese da App Store CONFIRMADA (host, run com POSTDATA)**: hb+ptkn COM os tres headers de
+  anisette -> 200 `interval`; **hb+ptkn SEM X-Apple-I-MD/MD-M/MD-RINFO (a forma do aparelho) ->
+  HTTP200 com `{ec=-22410, em='This action could not be completed. Try again.', sec=-1}`** — o
+  erro que o StoreServices nao mapeia (Unknown dialog). O akd pede anisetteDataForURLRequest para
+  o postdata mas NAO copia OTP/MID/rinfo nos headers. **Fix no dylib (fairplay-74, aacffb7d...)**:
+  postdata_add_anisette_headers() injeta os tres quando ausentes, nos tres construtores de task.
+- **NAC real (apple-nac do ehmo/imsg, Apache-2.0)**: helper Rust (examples/nac_v7_helper no clone
+  /private/tmp/imsg-review) - GET cert-1.0.plist -> verify_cert_chain (Apple Root CA OK) ->
+  build_request 338 B -> initializeValidation -> session-info 698 B -> key_establishment ->
+  mint_v7 **613 B** com o client-info de 83 chars embutido, parse_v7 OK. No probe:
+  `GSA_PROBE_NAC_HELPER=<bin> GSA_PROBE_MME=1` testa o v2 com o stamp REAL -> **mesmo HTTP409
+  ICLOUD_UNSUPPORTED_DEVICE** (nao 200); com CI moderno (macOS;26.5.2/AOSKit, 86 chars) tambem
+  409. **NAC e necessario, mas nao basta** — falta outro vinculo (ver hipoteses).
+- **P5 COMPLETO no host**: `get_account_settings` com Basic **email:pet** -> **HTTP200 11026 B**
+  top=['appleAccountInfo', 'com.apple.mobileme', 'protocolVersion', 'tokens']; dsid:mmeAuthToken
+  da spec -> 401 UNAUTHORIZED. (O probe tenta as tres formas e para no 200.)
+- **Hipoteses para o 409 do v2**: (1) o v2 quer anisette provisionada compativel com o
+  cliente/stamp (MAC/hardware do aparelho x identidade da anisette remota); (2) o stamp tem de
+  ser para o header+identidade+anisette todos do mesmo emissor; (3) outro campo do corpo v2.
+  Registrado como proxima investigacao (off-line ou host).
+### fairplay-81 (2026-12-31 21:08): postdata no aparelho com os 3 headers; 200 ainda vazio na 1a tentativa
+
+- **fairplay-74 (aacffb7d...), tentativa App Store (21:08)**: `postdata: anisette headers added
+  (MD 40 chars, MID 80 chars, rinfo present)` — req-h agora tem X-Apple-I-MD/MD-M/MD-RINFO
+  (MID 80 chars da maquina remota; o MID 41 chars do host antigo era a maquina local).
+  **A 1a resposta do login continuou HTTP=200 Content-Length=0** -> 7 ms -> Unknown dialog ->
+  'could not sign in'. A 2a tentativa do akd (corpo com `cfuids`+`noptkn`) deu 200 body=299
+  top=interval. Entao os 3 headers de anisette NAO sao a unica diferenca: o corpo da 1a tem
+  cdpStatus/circleStatus/sn... e o da 2a tem cfuids+noptkn — hipotese: falta `cfuids`/`noptkn` ou
+  e o proprio estado (primeira chamada de check-in x retry).
+- **Probe (commit0f3021c)**: forma exata do aparelho (UrlSwitch + HB + md headers + ptkn + sn) e
+  variantes; **helper NAC v7 salvo no repo em core/tools/nac-v7-helper.rs** (build: exemplo do
+  crate apple-nac; hardware por env NAC_PROD/SERIAL/PUUID/OS/BOARD/MLB/DISKUUID/MAC/ROM).
+- **Run com hardware alinhado (NAC_PUUID=D0A791F0..., SERIAL=0, PROD=MacBookPro13,3, OS=16G29)**
+  bateu 503 no complete (rate limit do GSA) — repetir depois de alguns minutos. O helper foi
+  recompilado e copiado em /private/tmp/nac_v7_helper.
+### fairplay-82 (2026-12-31 22:15): selo real + hardware alinhado ainda 409
+
+- **Run MME com hardware alinhado ao servidor remoto** (NAC_PUUID=D0A791F0..., NAC_SERIAL=0,
+  NAC_PROD=MacBookPro13,3, NAC_OS=16G29): cert 2385 B verificado, request 338 B, session-info
+  698 B, established 592+85, **v7 613 B** com client-info de 83 chars -> v2 com stamp real ->
+  **HTTP 409 reason=3001 ErrorID=ICLOUD_UNSUPPORTED_DEVICE** (igual ao selo falso e ao CI moderno).
+  Alinhar hardware/UUID ao servidor remoto nao destravou. v1 loginDelegates 200 e
+  get_account_settings email:pet 200 seguem ok.
+- **Probe (6e27ee4)**: dump do `Header` do 409 (ids opacos do servidor), delegate
+  `com.apple.gamecenter` no v2 (o aparelho manda), e replica do corpo do 1o postdata do aparelho
+  (17 campos, sem cfuids/noptkn, sn nativo divergente).
+- **Hipotese restante do 409**: o 409 ocorre depois do parse do selo (era 400/3005 sem selo): o
+  servidor quer coerencia entre o selo e o estado da sessao/conta (ex.: selo v7 emitido para
+  outro hardware/OS nao vinculado, ou o v2 exige um fluxo anterior). Prox run: ver o Header do
+  409 e o resultado das novas variantes do postdata.

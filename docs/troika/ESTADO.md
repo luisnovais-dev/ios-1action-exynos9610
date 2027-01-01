@@ -12,6 +12,7 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 | Toque físico (`himax=1`, imagem `ios3-7n-toque`) | o usuário confirmou; 48 toques no log aos 345 s. Precisão e multitoque não avaliados |
 | Abrir os Ajustes, rolar e voltar ao início | feito com os comandos da USB |
 | Imagem no `boot_b` | `completa-6-gl` (OpenGL ES nos apps), desde 2026-12-29; houve um bootloop na primeira gravação, sem causa conhecida ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md)) |
+| Imagem completa de 2026-12-30 (só pela RAM, nada gravado) | `completa-7b-vk`: a receita de 30/12 (Wi-Fi/BT com `scsc=8`, AirDrop/AWDL, `metal=2` com o plugin de Vulkan e o ramdisk do FairPlay). No boot pela RAM: SpringBoard e `WallpaperKit.CollectionsPoster` **sem crash**, toque `builtin` com 43 toques entregues, GL, Wi-Fi, Bluetooth e `fairplayd.H2` no ar. Antes, com o plugin Metal simples, a `completa-7` fez o SpringBoard cair em ciclo ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#receita-atual-2026-12-30)) |
 | Início pela partição `boot_b` | visto no aparelho, com a imagem completada a 64 MB ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Ligar do zero, sem cabo, pelo `boot_b` | o mantenedor confirmou ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#gravação-no-boot_b)) |
 | Aplicativo novo em `/Applications` com `/var` persistente | o System Check apareceu na tela inicial ([IMAGEM-COMPLETA.md](IMAGEM-COMPLETA.md#aplicativo-novo-não-aparecia-e-o-instalador-de-ipa)) |
