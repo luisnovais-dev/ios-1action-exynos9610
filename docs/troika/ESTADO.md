@@ -5,12 +5,14 @@ O que já se faz no Motorola One Action (troika) e o que falta. O sistema do iOS
 
 ## Frentes abertas (conferido em 2027-01-01)
 
-A `main` **não** tem todo o trabalho: boa parte do que foi visto no aparelho em 2026-12-31 está só nas branches abaixo.
-"Conflita" é o resultado de um merge simulado com a `main` em `4a32882`, sem compilar nada.
+A `main` **não** tem todo o trabalho: boa parte do que foi visto no aparelho em 2026-12-31 ainda está só nas branches abaixo.
+"Conflita" é o resultado de um merge simulado com a `main` em `4a32882`, sem compilar nada. A consolidação do Metal já está na `main` (PR #2).
+
+Números do Metal, por base: `glmetal42` (106/22/8/1 em 137, aba Metal) é a base consolidada na `main`, e é a que o README cita. `glmetal43` (107/21/1/8) é a última com log filtrado na branch, e `glmetal44` é o teste de 2027-01-01 que mostrou o sprite sem escrita.
 
 | Frente | Branch | Visto no aparelho | Falta | Merge |
 |---|---|---|---|---|
-| Metal | `investigacao/metal-nativo` | `glmetal43`: aba Metal `done` 107/21/1/8 (PASS/FAIL/crash/pulados), aba GPU 70/4/0/10; CoreImage e SceneKit desenham | `metal.spritekit` nunca passou (único item do pré-Gate 4); na `glmetal44` (2027-01-01) o sprite não escreveu nada no alvo; Gates 4 e 5 não começaram | conflita |
+| Metal | `investigacao/metal-nativo` | `glmetal43`: aba Metal `done` 107/21/1/8 (PASS/FAIL/crash/pulados), aba GPU 70/4/0/10; CoreImage e SceneKit desenham | `metal.spritekit` (aba Metal) nunca passou; `spritekit.texture` (aba GPU) passou magenta em várias imagens, de forma intermitente. Na `glmetal44` o sprite não escreveu nada no alvo. Gates 4 e 5 não começaram | limpo (a branch já tem a `main`) |
 | FairPlay e App Store | `investigacao/fairplay-appstore` | catálogo anônimo abre; senha aceita pela Apple; `postdata` responde (`fairplay-85`) | login da loja falha (`auth/v1/native` vazio); `fairplay-88`, com assinatura SAP-200, não iniciada; iCloud recusado (409) | limpo |
 | Modem | `claude/troika-modem` | CP no ar, SIM e sinal lidos, acampa em célula real | **nunca registrou** (CS 3/PS 0): sem dados, SMS nem chamadas; `modem88` e a linha de base com o kernel novo pendentes | conflita |
 | Watchdog e 8 núcleos | `investigacao/watchdog-hardware` (contida na de CPU) | iOS com 8 núcleos, 302 s de tela acesa e 171 s apagada, sem reset | `launchd` morto resetando; sono combinado | conflita |
