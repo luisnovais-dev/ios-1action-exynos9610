@@ -2284,19 +2284,46 @@ auth_capture_watch(id session, id request)
 		    ([(NSURLRequest *)request URL].absoluteString ?: @"?").UTF8String);
 		return;
 	}
+	SEL sel_resp = sel_registerName("URLSession:dataTask:didReceiveResponse:completionHandler:");
+	SEL sel_data = sel_registerName("URLSession:dataTask:didReceiveData:");
+	SEL sel_done = sel_registerName("URLSession:task:didCompleteWithError:");
 	if ([delegate isKindOfClass:[NSProxy class]]) {
-		say("auth-capture: delegate is a forwarding proxy (%s): reply not captured",
-		    class_getName(object_getClass(delegate)));
-		return;
+		/* fairplay-97: AMSURLDelegateProxy has none of the three selectors in ITS OWN method list
+		 * (class_getInstanceMethod finds nothing, which is what blocked this until now), but a
+		 * proxy like this almost always answers -forwardingTargetForSelector: with the REAL,
+		 * concrete delegate underneath -- a plain object that does implement them -- so the
+		 * runtime can fast-forward without ever building an NSInvocation. Ask the proxy itself,
+		 * without touching it: if it hands back a real object, wrap THAT object's class with the
+		 * exact same, already-proven auth_capture_install() below; if it has no real answer (nil,
+		 * or the proxy again), fall back to the old honest log line, unchanged. */
+		id real = nil;
+		if ([delegate respondsToSelector:@selector(forwardingTargetForSelector:)]) {
+			@try {
+				real = [delegate forwardingTargetForSelector:sel_resp];
+				if (real == nil) {
+					real = [delegate forwardingTargetForSelector:sel_data];
+				}
+				if (real == nil) {
+					real = [delegate forwardingTargetForSelector:sel_done];
+				}
+			} @catch (NSException *exception) {
+				real = nil;
+			}
+		}
+		if (real == nil || real == delegate || [real isKindOfClass:[NSProxy class]]) {
+			say("auth-capture: delegate is a forwarding proxy (%s) with no real target: reply not captured",
+			    class_getName(object_getClass(delegate)));
+			return;
+		}
+		say("auth-capture: delegate proxy (%s) forwards to %s -- watching that instead",
+		    class_getName(object_getClass(delegate)), class_getName(object_getClass(real)));
+		delegate = real;
 	}
 	Class cls = object_getClass(delegate);
 	std::lock_guard<std::mutex> guard(auth_capture_mu);
 	if (auth_capture_find(cls) != NULL || auth_capture_class_count >= 8) {
 		return;
 	}
-	SEL sel_resp = sel_registerName("URLSession:dataTask:didReceiveResponse:completionHandler:");
-	SEL sel_data = sel_registerName("URLSession:dataTask:didReceiveData:");
-	SEL sel_done = sel_registerName("URLSession:task:didCompleteWithError:");
 	/* Only wrap selectors the delegate really implements: adding one it does not have would change
 	 * what the session calls (and a pure forwarder has no Method to wrap). */
 	bool any = class_getInstanceMethod(cls, sel_resp) != NULL ||
