@@ -232,8 +232,16 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
     # Does dropping the three MD headers turn hb+ptkn's 200/interval into 200/empty?
     dev_hdrs = {k: v for k, v in no_token.items()
                 if k not in ("X-Apple-I-MD", "X-Apple-I-MD-M", "X-Apple-I-MD-RINFO")}
+    hdr_serial = next((v for k, v in h.items() if k == "X-Apple-I-SRL-NO"), "")
     no_adsid = {k: v for k, v in dev_hdrs.items() if k.lower() != "x-apple-adsid"}
     experiments = [
+        # exact DEVICE shape: UrlSwitch-Info + HB-Token + md headers + ptkn (+ sn in the body)
+        ("device shape hb+urlswitch+md+ptkn", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32, "sn": "MISMATCH00000"}}),
+        ("device shape without sn mismatch", no_token,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
+         {"Header": {}, "Request": {"ptkn": "AB" * 32, "sn": hdr_serial}}),
         ("hb+ptkn WITH md headers (host pass)", no_token, {"X-Apple-HB-Token": hb_hdr},
          {"Header": {}, "Request": {"ptkn": "AB" * 32}}),
         ("hb+ptkn WITHOUT md headers (device shape)", dev_hdrs, {"X-Apple-HB-Token": hb_hdr},
