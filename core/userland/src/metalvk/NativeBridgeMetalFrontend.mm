@@ -1467,11 +1467,24 @@ static NSDictionary *nbConstantObjects(const nb_reflection::FunctionReflection *
  }
  return objects;
 }
+static NBFunction *nbFunctionFrom(id function,std::vector<id> &keep,NSError **error);
+// glmetal31/32 SceneKit: commonprofile_vert/frag arrive as _MTLFunctionInternal (Apple's
+// compiler), the pipeline is made by wrapping their bitcodeData in nbFunctionFrom, but the
+// reflection was read from the raw descriptor functions and refused as foreign -- so SceneKit
+// bound only the vertex-descriptor buffer (idx18) and no uniforms, and drew white. Wrap the
+// same way here; the reflection objects are plain values, so keep only has to outlive this call.
+static id nbReflectionFunction(id function,std::vector<id> &keep) {
+ if(!function || [function isKindOfClass:[NBFunction class]])return function;
+ return nbFunctionFrom(function,keep,nil)?:function;
+}
 static MTLRenderPipelineReflection *nbRenderReflection(id vertexFunction,id fragmentFunction) {
+ std::vector<id> keep;
+ id vertexWrapped=nbReflectionFunction(vertexFunction,keep);
+ id fragmentWrapped=nbReflectionFunction(fragmentFunction,keep);
  const nb_reflection::FunctionReflection *vertex=
-     [vertexFunction isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)vertexFunction):nullptr;
+     [vertexWrapped isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)vertexWrapped):nullptr;
  const nb_reflection::FunctionReflection *fragment=
-     [fragmentFunction isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)fragmentFunction):nullptr;
+     [fragmentWrapped isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)fragmentWrapped):nullptr;
  if(vertexFunction && !vertex)nbLogReflectionRefused("vertex",vertexFunction);
  if(fragmentFunction && !fragment)nbLogReflectionRefused("fragment",fragmentFunction);
  if(vertexFunction && !vertex && fragmentFunction && !fragment)return nil;
@@ -1483,8 +1496,10 @@ static MTLRenderPipelineReflection *nbRenderReflection(id vertexFunction,id frag
   @"fragmentArguments":nbArgumentObjects(fragment,nbReflectionFunctionName(fragmentFunction))});
 }
 static MTLComputePipelineReflection *nbComputeReflection(id function) {
+ std::vector<id> keep;
+ id wrapped=nbReflectionFunction(function,keep);
  const nb_reflection::FunctionReflection *reflection=
-     [function isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)function):nullptr;
+     [wrapped isKindOfClass:[NBFunction class]]?nbFunctionReflection((NBFunction *)wrapped):nullptr;
  if(!reflection){nbLogReflectionRefused("compute",function);return nil;}
  return nbReflectionObject("MTLComputePipelineReflection","NativeBridgeMetalComputePipelineReflection",
      [NBComputePipelineReflectionMethods class],@{
@@ -2134,6 +2149,7 @@ static void notified(void *context,uint64_t value) {
 @property(nonatomic) NmbEncoder *handle;
 @property(nonatomic,strong) NBCommandBuffer *commandBuffer;
 @property(nonatomic,copy) NSString *bindingSummary;   // last buffer/texture/sampler bound, for the draw census
+@property(nonatomic,strong) NSMutableDictionary *probeBoundBuffers;
 @end
 static void waitForResource(id resource) {
  const uint64_t began=nowUs();
@@ -2201,6 +2217,10 @@ static void waitForResource(id resource) {
      self.bindingSummary?:@"-",stage,(unsigned long)index,
      buffer?(unsigned long long)[(NBObject *)buffer gpuResourceID]:0,
      buffer?(unsigned long)[(id<MTLBuffer>)buffer length]:0,(unsigned long)offset];
+ if(stage==1 && buffer && [(id<MTLBuffer>)buffer length]<=4096) {
+  if(!self.probeBoundBuffers)self.probeBoundBuffers=[NSMutableDictionary dictionary];
+  self.probeBoundBuffers[@(index)]=buffer;
+ }
  [self check:nmb_encoder_set_buffer(_handle,stage,buffer?[(NBBuffer *)buffer handle]:nullptr,offset,(uint32_t)index) what:"setBuffer"];
 }
 - (void)texture:(id<MTLTexture>)texture index:(NSUInteger)index stage:(uint32_t)stage {
@@ -2296,6 +2316,8 @@ static void waitForResource(id resource) {
 @property(nonatomic,copy) NSString *passSummary;
 @property(nonatomic) NSUInteger passColor0Format,passSampleCount,passDepthFormat,passStencilFormat;
 @property(nonatomic) uint64_t currentPipelineID,passTargetID;
+@property(nonatomic) BOOL pipelineInvalid;   // nil/foreign pipeline set: draws skip until a valid one, buffer not refused
+@property(nonatomic,copy) NSString *currentPipelineSummary;
 @property(nonatomic,copy) NSString *stateSummary;   // viewport/scissor/raster/depth/blend as last set, for the draw census
 @property(nonatomic) NSUInteger drawCount;
 - (void)censusDraw:(NSString *)what;
@@ -2355,12 +2377,23 @@ static void logForeignPipelineCallers() {
  [super endEncoding];
 }
 - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state {
- if(![(id)state isKindOfClass:[NBRenderPipeline class]]){logForeignPipelineCallers();[self.commandBuffer refuse:[NSString stringWithFormat:@"foreign render pipeline: %s %p",state?object_getClassName(state):"nil",state]];return;}
+ if(![(id)state isKindOfClass:[NBRenderPipeline class]]) {
+  // glmetal31/32 scenekit.default: every frame sets a valid pipeline, draws, then sets nil and
+  // draws again. Refusing the command buffer here discarded the valid draws too (submitNow
+  // never submits an encodeFailure buffer), so the pass never landed. Skip only the draws made
+  // while no valid pipeline is set, named once; the rest of the buffer executes.
+  logForeignPipelineCallers();self.pipelineInvalid=YES;self.currentPipelineID=0;self.currentPipelineSummary=nil;
+  if(nbCensusOnce(@"render pipeline nil skip"))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: render pipeline %s set: draws skipped until a valid pipeline is set, command buffer not refused caller %@",
+      state?object_getClassName(state):"nil",nbFirstForeignCaller()]);
+  return;
+ }
+ self.pipelineInvalid=NO;
  if(gNilPipelines.load() && !gNilRecoveryLogged.exchange(true))
   nbCensusLog([NSString stringWithFormat:@"native-metal: render pipeline valid after %llu nil, t=%llu ms caller %@",
       (unsigned long long)gNilPipelines.load(),
       (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),nbFirstForeignCaller()]);
- NBRenderPipeline *pipeline=(NBRenderPipeline *)state;self.currentPipelineID=pipeline.pipelineID;
+ NBRenderPipeline *pipeline=(NBRenderPipeline *)state;self.currentPipelineID=pipeline.pipelineID;self.currentPipelineSummary=pipeline.descriptorSummary;
  // The sRGB/MSAA defect glmetal10 left: the sRGB pass drew uniform magenta where the resolved
  // scene belonged, with the dropped-field hypothesis switched off. A pipeline whose colour
  // format or sample count does not match the pass it draws into is named here once per
@@ -2488,6 +2521,11 @@ static void logForeignPipelineCallers() {
  [self check:nmb_render_set_blend_color(self.handle,c) what:"setBlendColor"];
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)i baseInstance:(NSUInteger)b {
+ if(self.pipelineInvalid) {
+  if(nbCensusOnce(@"draw skipped nil pipeline"))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: draw skipped: no valid render pipeline set caller %@",nbFirstForeignCaller()]);
+  return;
+ }
  gDraws++;self.commandBuffer->encodedWork.draws++;
  [self censusDraw:[NSString stringWithFormat:@"prim%lu start%lu count%lu inst%lu base%lu",
      (unsigned long)t,(unsigned long)s,(unsigned long)n,(unsigned long)i,(unsigned long)b]];
@@ -2501,6 +2539,11 @@ static void logForeignPipelineCallers() {
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)k indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o
                 instanceCount:(NSUInteger)i baseVertex:(NSInteger)v baseInstance:(NSUInteger)bi {
+ if(self.pipelineInvalid) {
+  if(nbCensusOnce(@"draw skipped nil pipeline"))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: draw skipped: no valid render pipeline set caller %@",nbFirstForeignCaller()]);
+  return;
+ }
  if(![(id)b isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign index buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:b];
  gDraws++;self.commandBuffer->encodedWork.draws++;
@@ -2525,6 +2568,29 @@ static void logForeignPipelineCallers() {
        self.bindingSummary?:@"-",values,(unsigned long)nonzero,maximum,nbFirstForeignCaller()]);
   }
  }
+ // glmetal31 vs 32 spritekit.texture: identical FastSingle bindings, order and contents calls,
+ // magenta once and transparent once, so what differs is after the draw or in the values Jet
+ // wrote. Name the values: first floats and nonzero count of each bound vertex buffer, capped.
+ if([self.currentPipelineSummary containsString:@"FastSingle"]) {
+  static std::atomic<uint64_t> fastDraws;
+  if(fastDraws.fetch_add(1)<8) {
+   NSMutableString *values=[NSMutableString string];
+   NSDictionary *bound=self.probeBoundBuffers;
+   for(NSNumber *slot in [bound.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+    NBBuffer *boundBuffer=bound[slot];const float *floats=(const float *)[boundBuffer contents];
+    NSUInteger count=[(id<MTLBuffer>)boundBuffer length]/4,nonzero=0;
+    for(NSUInteger k=0;k<count;k++)if(floats && floats[k]!=0)nonzero++;
+    [values appendFormat:@" idx%@ len%lu nonzero%lu head[%.3g %.3g %.3g %.3g %.3g %.3g %.3g %.3g]",
+        slot,(unsigned long)[(id<MTLBuffer>)boundBuffer length],(unsigned long)nonzero,
+        floats&&count>7?floats[0]:0,floats&&count>7?floats[1]:0,floats&&count>7?floats[2]:0,floats&&count>7?floats[3]:0,
+        floats&&count>7?floats[4]:0,floats&&count>7?floats[5]:0,floats&&count>7?floats[6]:0,floats&&count>7?floats[7]:0];
+   }
+   nbCensusLog([NSString stringWithFormat:
+       @"native-metal: jet probe FastSingle draw values t=%llu ms target id%llu%@ caller %@",
+       (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),
+       (unsigned long long)self.passTargetID,values,nbFirstForeignCaller()]);
+  }
+ }
  [self censusDraw:[NSString stringWithFormat:@"indexed prim%lu count%lu type%lu indexBuffer id%llu off%lu inst%lu baseVertex%ld base%lu",
      (unsigned long)t,(unsigned long)n,(unsigned long)k,
      (unsigned long long)[(NBObject *)b gpuResourceID],(unsigned long)o,(unsigned long)i,(long)v,(unsigned long)bi]];
@@ -2538,6 +2604,11 @@ static void logForeignPipelineCallers() {
  [self drawIndexedPrimitives:t indexCount:n indexType:k indexBuffer:b indexBufferOffset:o instanceCount:1 baseVertex:0 baseInstance:0];
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t indirectBuffer:(id<MTLBuffer>)indirect indirectBufferOffset:(NSUInteger)offset {
+ if(self.pipelineInvalid) {
+  if(nbCensusOnce(@"draw skipped nil pipeline"))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: draw skipped: no valid render pipeline set caller %@",nbFirstForeignCaller()]);
+  return;
+ }
  if(![(id)indirect isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign indirect buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:indirect];
  gDraws++;self.commandBuffer->encodedWork.draws++;
@@ -2547,6 +2618,11 @@ static void logForeignPipelineCallers() {
 }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexType:(MTLIndexType)k indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o
                 indirectBuffer:(id<MTLBuffer>)indirect indirectBufferOffset:(NSUInteger)io {
+ if(self.pipelineInvalid) {
+  if(nbCensusOnce(@"draw skipped nil pipeline"))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: draw skipped: no valid render pipeline set caller %@",nbFirstForeignCaller()]);
+  return;
+ }
  if(![(id)b isKindOfClass:[NBBuffer class]] || ![(id)indirect isKindOfClass:[NBBuffer class]]){[self.commandBuffer refuse:@"foreign indirect or index buffer"];return;}
  [self.commandBuffer.resourceOwners addObject:b];[self.commandBuffer.resourceOwners addObject:indirect];
  gDraws++;self.commandBuffer->encodedWork.draws++;

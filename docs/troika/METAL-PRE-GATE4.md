@@ -3644,3 +3644,56 @@ pré-Gate 4; falhas restantes classificadas, incluindo sRGB/MSAA, cumprido
 pela classificação vigente; base medida com 8 núcleos e 2314 MHz, cumprido
 nesta sessão. O pré-Gate 4 segue aberto só por SpriteKit e SceneKit
 desenhando; o Gate 4 segue fechado até isso fechar.
+
+## Rodada off-line pós-`glmetal32`: reflexão da função estrangeira, nil sem veneno e sonda de valores do Jet (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Comparação dos logs filtrados da `glmetal31` e da
+`glmetal32` nas janelas do SpriteKit e do SceneKit, e correção menor nas duas cópias do frontend
+onde a causa é nomeável no código e no log.
+
+Visto nos logs: o `spritekit.texture` das duas sessões é idêntico até o draw. Nas duas, o Jet lê
+`vertexArguments`/`fragmentArguments` e de cada argumento só `index` e `name`, liga textura e
+sampler no fragmento e os buffers de 640, 320 e 160 bytes nos índices 1, 2 e 0, preenche os três
+via `contents` antes do draw de 96x96 e desenha 6 índices com as mesmas palavras de índice. A
+hipótese de timing da sonda para os bindings está refutada como explicação da diferença entre as
+sessões: os bindings ligaram nas duas, e o que muda é o pixel lido depois, magenta na `glmetal31`
+e transparente na `glmetal32`, com o `metal.spritekit` em abertura fresca preto nas duas e o
+`spritekit.view` com 9 updates em 1,0 s e 5 em 1,2 s. O frontend é o mesmo nas duas imagens; mudam
+kernel com 8 núcleos e teto de 2314 MHz, watchdog e a biblioteca com o patch do pool. Nenhum
+seletor recusado do Jet ou do SpriteKit aparece nas janelas, e nenhum `didModifyRange` é chamado.
+
+Visto nos logs, SceneKit: o pipeline não é `nil`. O `commonprofile_vert`/`commonprofile_frag`
+chega como `_MTLFunctionInternal`, o pipeline válido é feito e usado, e o draw liga só o buffer
+do índice 18, o do vertex descriptor, sem nenhum uniforme. A reflexão pedida com `options=3` foi
+recusada nas duas sessões com o motivo função estrangeira sem módulo carregado, embora o pipeline
+tenha sido feito embrulhando o `bitcodeData` dessas mesmas funções em `nbFunctionFrom`: a reflexão
+era lida das funções cruas do descriptor, que não são `NBFunction`, e recusada antes de olhar os
+bytes. É o mesmo desenho que o Jet provou na `glmetal30`/`glmetal31`: sem reflexão, o framework
+não sabe os índices dos argumentos e não liga os uniformes, e a cena sai branca sobre o clear
+branco do snapshot. Além disso, no `scenekit.default` cada quadro põe o pipeline válido, desenha,
+põe `nil` e desenha de novo; o `setRenderPipelineState:` recusava o command buffer inteiro nesse
+`nil`, e um buffer com `encodeFailure` nunca é submetido em `submitNow`, portanto os draws
+válidos do mesmo buffer também nunca executavam.
+
+Correção implementada nas duas cópias do frontend, sem fingir capacidade: a reflexão de render e
+de compute embrulha a função estrangeira pelo mesmo `nbFunctionFrom` que faz o pipeline, e extrai
+dos bytes reais do `bitcodeData` dela, com recusa nomeada se não houver bytes; o pipeline
+`nil`/estrangeiro posto no encoder não recusa mais o command buffer, só marca o encoder sem
+pipeline válido e os draws feitos nesse estado são pulados e nomeados uma vez, até um pipeline
+válido ser posto, com o diagnóstico de chamadores e o journal de nils mantidos. Para o SpriteKit,
+cuja causa não é nomeável ainda, entrou só sonda: nos primeiros draws `FastSingle`, o log nomeia
+os valores dos buffers de vértice ligados no momento do draw, primeiros floats e contagem de não
+zeros por índice, com o tempo desde a abertura do device e o alvo, para a próxima sessão separar
+posições/cores zeradas escritas pelo Jet de draw que não pousou ou de leitura antes da conclusão.
+
+Hipóteses ordenadas para o SpriteKit, nenhuma provada: primeiro, os valores escritos via
+`contents` não são os que o draw lê, por visibilidade do buffer pooled ou por escrita depois do
+bind, o que a sonda de valores separa se os floats no draw forem os da cena e o pixel seguir
+transparente; segundo, o draw não conclui antes da leitura do `textureFromNode:` pelo CoreImage,
+corrida que a mudança de núcleos, teto e pool entre as imagens pode ter invertido; terceiro, os
+valores já chegam zerados ou degenerados do Jet em algumas aberturas, o que a sonda mostra
+direto. Conformidade do frontend verde nas duas cópias e `docs-check` aprovado; a alteração
+pré-existente em `frontend-conformance-check.py` segue fora. Só compila até a sessão: não sabido
+se o SceneKit passa a ligar os uniformes com a reflexão respondida, se o `nil` do segundo draw
+some ou só deixa de envenenar o buffer, e qual hipótese do SpriteKit a sonda confirma. Critério
+pré-Gate 4 segue aberto por SpriteKit e SceneKit desenhando, e o Gate 4 segue fechado.
