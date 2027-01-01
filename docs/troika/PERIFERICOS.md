@@ -54,8 +54,18 @@ amplificador. O caminho é ABOX → UAIF0 → CS47L35 (AIF1) → mistura no code
    `troika_pm_write=1` também, ligou a 1,8 V com leitura de volta (`reads ec: on`), repetiu a sonda e
    devolveu o trilho ao estado encontrado (`put back as found (2c)`). O codec respondeu
    `CS47L35 ID 0x6360`; o amplificador não: OTP não concluído em 100 ms com status 0 e
-   `CS35L41 ID 0`. O que falta provar é só o amplificador: `VP`/`SPKVDD`, reset gpg3-3, `spi_6`
-   (pinmux/clock) ou a espera do boot OTP; chip morto não se conclui. O bloqueio do `troika_pm` só
+   `CS35L41 ID 0`. Causa provável do que resta, provada por leitura em 2026-12-31 e ainda sem prova
+   no aparelho: o relógio do `spi_6`. A sonda deixava o divisor da CMU em 0, um SCLK nominal de
+   50 MHz (200 MHz / 1 / 4, como o log dizia), contra o teto de 9,6 MHz do nó do CS35L41 no device
+   tree do fabricante (o do codec é 11 MHz) e os 4 MHz que o driver do fabricante usa para ler o
+   OTP; o codec respondeu mesmo assim, o amplificador leu zeroes. O resto confere com o fabricante:
+   `VP` é o `V_SYS` fixo de 4,2 V sempre ligado, reset gpg3-3 ativo em baixo com pulso de 2 ms e
+   espera de 2 ms, pinos gpp2-0..3 na função 2, modo SPI 0, endereços do ID (`0x0`) e do
+   `IRQ1_STATUS4` (`0x1001c`, bit `0x02`) e a espera do OTP de até 100 ms. A correção divide os
+   dois barramentos por 16 (SCLK nominal de 3,125 MHz, abaixo dos três tetos) e só compila até o
+   próximo boot da fila em [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md); se o
+   amplificador seguir em zero, os candidatos passam a ser reset, `VP` e os pinos do `spi_6`, sem
+   concluir chip morto. O bloqueio do `troika_pm` só
    abre esse registrador, nessa faixa de tensão, com os dois argumentos ([ENERGIA.md](ENERGIA.md)).
    Resultado e logs em [VIBRACAO-LANTERNA-TESTES.md](VIBRACAO-LANTERNA-TESTES.md).
 2. ABOX no troika (`hakios.exynos_abox.c` tem o caso do 9610 do A50, com o alto-falante na UAIF2).

@@ -270,3 +270,39 @@ duas imagens conferidos antes do primeiro boot. Logs anonimizados em
 Visto no aparelho: trilho desligado, trilho ligado a 1,8 V com leitura de volta, ID do CS47L35,
 OTP e ID do CS35L41 em zero e devolução do trilho. Só compila: o nível 3 no iOS. Não sabido: por
 que o CS35L41 não responde, toque sentido, LED aceso e todo o caminho de som e microfone.
+
+## Próxima sessão do áudio: o relógio do spi_6 (preparada em 2026-12-31)
+
+Causa provável do CS35L41 em zero com o LDO42 ligado, provada por leitura e ainda sem prova no
+aparelho: o SCLK. A sonda deixava o divisor da CMU em 0 nos dois barramentos, um SCLK nominal de
+50 MHz (200 MHz / 1 / 4; o log do nível 4 dizia `divider 0 (200 MHz / 1 = 200 MHz, SCLK a quarter
+of it)`), contra o teto de 9,6 MHz do nó do CS35L41 e o de 11 MHz do CS47L35 no device tree do
+fabricante (`exynos9609-robusta2_common.dtsi`, `spi-max-frequency`) e os 4 MHz que o driver do
+fabricante usa para ler o OTP (`CS35L41_SPI_MAX_FREQ_OTP`). O codec respondeu mesmo assim; o
+amplificador leu zeroes no OTP e no ID. O resto da sonda confere com o fabricante, linha a linha:
+alimentações antes do reset e 15 ms de espera (o Madera pede 10 ms e a rampa do LDO42 é de
+12 ms), reset gpg3-3 ativo em baixo com pulso de 2 ms e espera de 2 ms depois de soltar, pinos
+gpp2-0..3 na função 2 com o chip-select em gpp2-3, modo SPI 0, formato de 32 bits de endereço com
+o bit 31 de leitura e 16 de enchimento, `IRQ1_STATUS4` em `0x1001c` com o bit `0x02` de OTP
+concluído polled por até 100 ms, ID em `0x0` e `VP` no `V_SYS` fixo de 4,2 V sempre ligado. Os
+offsets dos divisores (`0x1804` do SPI0 e `0x180c` do SPI2 na CMU_PERI) conferem com a tabela CAL
+do fabricante.
+
+Correção, só compila até rodar: divisor 15 nos dois barramentos, SCLK nominal de 3,125 MHz
+(200 MHz / 16 / 4), abaixo dos três tetos. Nada muda nos níveis nem nos boot-args: é a mesma sonda
+de nível 4 com o relógio dentro do especificado, e o trilho continua devolvido ao estado
+encontrado. Um boot só, na vez da fila, slot `b` conferido antes, log serial desde antes do
+`fastboot boot`, volta por `return` ao marco ou pelo teto de 120 s:
+
+    devices/troika/mkimage.sh -b /caminho/boot_stock.img -o xnu-troika-perif-audio5.img \
+        restart_to=fastboot usb_gadget=5 troika_snd=4 troika_pm_write=1
+
+- Objetivo: com o LDO42 a 1,8 V e o SCLK dentro do teto, o CS35L41 conclui o boot OTP e responde
+  ao ID, e o trilho volta ao estado encontrado.
+- Ação: `fastboot boot xnu-troika-perif-audio5.img`, com o hash conferido antes.
+- Sucesso: `LDO42 reads ec: on`, `CS35L41 OTP boot done` com status diferente de `0` e de
+  `0xffffffff`, `CS35L41 ID 0x35a40`, `CS47L35 ID 0x6360` e `LDO42 put back as found (2c)`.
+- Falha: OTP e ID ainda em zero com o relógio corrigido e o trilho lido ligado (a causa passa a
+  ser reset gpg3-3, `VP` ou os pinos do `spi_6`; registrar o log inteiro e parar o áudio, sem
+  concluir chip morto), ou o codec deixar de responder com o relógio novo (registrar e rever o
+  divisor do `spi_9` antes de qualquer outro boot). Nada toca em nenhum caso.
