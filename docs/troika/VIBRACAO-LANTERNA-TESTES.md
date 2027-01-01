@@ -306,3 +306,10 @@ encontrado. Um boot só, na vez da fila, slot `b` conferido antes, log serial de
   ser reset gpg3-3, `VP` ou os pinos do `spi_6`; registrar o log inteiro e parar o áudio, sem
   concluir chip morto), ou o codec deixar de responder com o relógio novo (registrar e rever o
   divisor do `spi_9` antes de qualquer outro boot). Nada toca em nenhum caso.
+
+Imagem montada em 2026-12-31 a partir desta branch (`4c72e5c`), kernel, loader e `hello`
+compilados na máquina do boot de fábrica, `restart_to=fastboot usb_gadget=5 troika_snd=4
+troika_pm_write=1` conferidos nos boot-args impressos, retorno em 120 s, copiada para a máquina
+do aparelho com SHA-256 idêntico dos dois lados: `xnu-troika-perif-audio5.img`, 27.963.392
+bytes, SHA-256 `f30135077644d94fe1f40efbf4f82008acefda9932ebf0ae442cd2ecf256fb17`. Aguarda a vez
+na fila do aparelho; nada foi bootado na preparação.
