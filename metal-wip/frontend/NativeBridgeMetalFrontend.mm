@@ -488,8 +488,13 @@ static void nbProbeMissingSelector(const char *where,SEL selector);
 // does not conform to MTLFunction" (glmetal8, 2026-12-30) although the selectors it needed were
 // implemented, and SceneKit/MPS may likewise drop objects they do not recognise as Metal's.
 // ---- resources ----
-// The wait takes a strong snapshot of already-committed buffers; new commits require the
-// caller's usual resource synchronization. Storage dependency checks are in the runtime.
+// The wait takes a strong snapshot of already-committed buffers, tracked from commit, not
+// from submission: a buffer committed behind an enqueued predecessor on its queue has not
+// submitted yet, and a resource wait that cannot see it returns before its work runs, so a
+// readback on another queue can overtake the draw that fills the texture (the intermittent
+// spritekit.texture of glmetal31-35: identical bindings and values, magenta or the clear).
+// New commits require the caller's usual resource synchronization. Storage dependency
+// checks are in the runtime.
 static NSMutableSet *gInFlight;
 static void waitForResource(id resource);
 // Resource SPI the runtime has no state for: no protected content (Metal's default options), and no owner transfer
@@ -514,7 +519,12 @@ static void waitForResource(id resource);
 - (id)rootResource {return self;} \
 - (BOOL)isShareable {return NO;} \
 - (int)setOwnerWithIdentity:(unsigned)identity {(void)identity;return 46; /* KERN_NOT_SUPPORTED */} \
-- (void)waitUntilComplete {waitForResource(self);}
+- (void)waitUntilComplete { \
+ NSString *caller=nbFirstForeignCaller(); \
+ if(nbCensusOnce([NSString stringWithFormat:@"waitUntilComplete %s %@",class_getName(object_getClass(self)),caller])) \
+  nbCensusLog([NSString stringWithFormat:@"native-metal: waitUntilComplete on %s id%llu caller %@", \
+      class_getName(object_getClass(self)),(unsigned long long)[self gpuResourceID],caller]); \
+ waitForResource(self);}
 @interface NBBuffer : NBObject <MTLBuffer>
 @property(nonatomic) NmbBuffer *handle;
 @property(nonatomic) MTLResourceOptions options;
@@ -758,12 +768,25 @@ NB_RESOURCE_SPI
       (unsigned long)r.size.width,(unsigned long)r.size.height,(unsigned long)row,(unsigned long)image,
       _probeCaller?:@"-",nbFirstForeignCaller()]);
  }
+ // CPU write into shared storage: work already committed against this texture must land
+ // first, or the GPU can read the new bytes in the old frame (or overwrite them).
+ waitForResource(self);
  if(!nmb_texture_replace(_handle,region,level,slice,bytes,row,image,length))NBLOG(@"native-metal: replaceRegion refused: %@",lastError());
 }
 - (void)replaceRegion:(MTLRegion)r mipmapLevel:(NSUInteger)level withBytes:(const void *)bytes bytesPerRow:(NSUInteger)row {
  [self replaceRegion:r mipmapLevel:level slice:0 withBytes:bytes bytesPerRow:row bytesPerImage:row*r.size.height];
 }
 - (void)getBytes:(void *)bytes bytesPerRow:(NSUInteger)row bytesPerImage:(NSUInteger)image fromRegion:(MTLRegion)r mipmapLevel:(NSUInteger)level slice:(NSUInteger)slice {
+ // CPU readback of shared storage: wait for committed work using this texture, including
+ // a draw still held behind an enqueued predecessor, instead of reading the clear colour
+ // it has not replaced yet. The caller is named once, so a session separates a readback
+ // that waited here from one synchronised by the framework itself.
+ {NSString *caller=nbFirstForeignCaller();
+  if(nbCensusOnce([NSString stringWithFormat:@"getBytes %@",caller]))
+   nbCensusLog([NSString stringWithFormat:@"native-metal: getBytes id%llu fmt%lu %lux%lu caller %@",
+       (unsigned long long)[(NBObject *)self gpuResourceID],(unsigned long)_descriptor.format,
+       (unsigned long)_descriptor.width,(unsigned long)_descriptor.height,caller]);}
+ waitForResource(self);
  const uint64_t region[6]={r.origin.x,r.origin.y,r.origin.z,r.size.width,r.size.height,r.size.depth};
  const uint64_t length=(r.size.depth>1?image*(r.size.depth-1):0)+row*r.size.height;
  if(!nmb_texture_get_bytes(_handle,bytes,row,image,length,region,level,slice))NBLOG(@"native-metal: getBytes refused: %@",lastError());
@@ -3187,6 +3210,10 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
   CommitRecord &r=gCommitRing[index%32];
   r={};r.index=index;r.committedUs=self.committedUs;r.ageUs=self.committedUs-createdUs;r.work=encodedWork;
  }
+ // Track from commit, not submission (see waitForResource): a buffer held behind an
+ // enqueued predecessor is already committed work a resource wait must see. Submission
+ // re-adds it, which the set absorbs; finish removes it at real completion.
+ @synchronized(gInFlight){[gInFlight addObject:self];}
  // A queue keeps command buffers in enqueue/commit order: submission waits for every buffer ahead.
  [self.queue commitBuffer:self];
 }
@@ -3253,7 +3280,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs) {
  if(!earlyOn())return;
  NSArray *pending;@synchronized(gInFlight){pending=gInFlight.allObjects;}
  for(NBCommandBuffer *commandBuffer in pending)
-  if(commandBuffer.committed && !commandBuffer.failedLocally && commandBuffer.committedUs<=beforeUs)nmb_command_buffer_wait(commandBuffer.handle,0);
+  if(commandBuffer.committed && commandBuffer.submitted && !commandBuffer.failedLocally && commandBuffer.committedUs<=beforeUs)nmb_command_buffer_wait(commandBuffer.handle,0);
 }
 static void scheduled(void *context) {[(__bridge NBCommandBuffer *)context didSchedule];}
 // The runtime's completion: the command buffer's own reference, taken at commit, is given back here.

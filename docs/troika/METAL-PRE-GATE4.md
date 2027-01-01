@@ -3887,3 +3887,72 @@ fechou 70/4/0/0/10 com `spritekit.texture` de volta a FAIL transparente,
 intermitente, e `scenekit.default` com 4 updates. Contra o gate aprovado,
 resta o SpriteKit desenhando de forma estável; o SceneKit desenha. Pré-Gate
 4 aberto só pelo SpriteKit; Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal35`: espera de recurso não via buffer comprometido sem submeter (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Comparação das janelas do
+`spritekit.texture` dos logs `glmetal31` a `glmetal35`, do
+`spritekit.view` anterior até o resultado, normalizando timestamps, ids e
+endereços, e correção menor nas duas cópias do frontend onde a causa é
+nomeável no código.
+
+Visto nos logs: as cinco janelas são idênticas no que o censo nomeia.
+Alvo formato 70, 96x96, uso 23, armazenamento 0 (compartilhado), carga 2
+(clear transparente), loja 1, profundidade e stencil formato 260; pipeline
+`FastSingle` com `writeMask15 blend1` (os fatores de blend não são
+nomeados no log); textura de fragmento formato 70 2x2 uso 23 e sampler
+ligados no índice 0, buffers de 640, 320 e 160 bytes de opções 0 nos
+índices 1, 0 e 2, preenchidos via `contents` antes do draw de 6 índices,
+nenhum `didModifyRange` na janela. Depois do draw só aparece o
+carregamento das bibliotecas do CoreImage noutra thread, a criação do
+pipeline de computação `ciKernelMain`, a alocação do buffer de leitura de
+128 bytes e os bindings do CoreImage; nenhuma linha de commit, conclusão
+ou leitura fecha a ordem entre o draw e a leitura, porque o censo não
+nomeia essas chamadas. O tempo do draw ao binding do CoreImage não separa
+PASS de FAIL: 122 e 132 ms nas sessões que passaram (`glmetal31` e
+`glmetal34`) contra 138, 115 e 127 ms nas que falharam, e do draw ao
+resultado 139 e 168 ms contra 189, 144 e 161 ms. Leitura cedo demais em
+escala de milissegundos está refutada; o que resta é ordem de submissão
+entre filas ou trabalho retido atrás de outro buffer. No processo fresco
+o `metal.spritekit` segue preto nas cinco sessões, com o resultado cerca
+de 5 ms depois do censo do draw sobre clear preto opaco.
+
+Visto no código: o `submitNow` não é síncrono; ele submete ao runtime e a
+conclusão chega por callback, o `presentDrawable:` já espera o handler de
+conclusão e o `waitUntilCompleted` espera a fence e os handlers. O defeito
+nomeável está na espera por recurso: o comentário promete um retrato dos
+buffers já comprometidos, mas o conjunto em voo só recebia o buffer na
+submissão. Um buffer comprometido atrás de um predecessor enfileirado e
+ainda não comprometido na mesma fila, o desenho que o `metal.enqueue`
+prova existir, era invisível ao `waitUntilComplete`, que podia voltar
+antes de esse trabalho sequer submeter, e uma leitura noutra fila
+ultrapassava o draw que preenche a textura, lendo o clear. Além disso o
+`getBytes` lia a textura e o `replaceRegion` escrevia nela sem esperar
+trabalho comprometido contra ela. O `didModifyRange:` segue sem operação:
+os buffers da janela são de armazenamento compartilhado e o buffer
+gerenciado é descarregado inteiro na submissão pelo runtime, então não há
+flush faltando nomeável aí. O `contents` não passou a esperar, de
+propósito: ele é o caminho quente de escrita dos frameworks e esperar nele
+serializaria quadros e arriscaria travar quem o chama de um handler de
+agendamento.
+
+Correção implementada nas duas cópias do frontend, sem fingir capacidade:
+o buffer entra no conjunto em voo no commit, não só na submissão, e sai na
+conclusão real como antes; o `getBytes` e o `replaceRegion` esperam o
+trabalho comprometido que usa a textura antes do acesso da CPU; o
+`waitUntilComplete` e o `getBytes` nomeiam uma vez por chamador quem
+sincroniza, para a próxima sessão separar leitura que esperou aqui de
+leitura sincronizada pelo próprio framework. Conformidade do frontend
+verde nas duas cópias e `docs-check` aprovado com 59 páginas e 149 links;
+a alteração pré-existente em `frontend-conformance-check.py` segue não
+tocada e fora deste commit.
+
+Só compila nesta rodada, e nem isso neste host, que não tem o SDK: a
+conformidade estática é a prova daqui. Não sabido até a sessão: se o
+SpriteKit ou o CoreImage chamam `waitUntilComplete` ou `getBytes` neste
+caminho, o que o censo novo nomeia; se a espera fecha o
+`spritekit.texture` intermitente e o `metal.spritekit` preto; e se algum
+chamador compromete o predecessor só depois da leitura, caso em que a
+espera nova trava onde antes lia o clear, o que a sessão mostra como
+trava nomeada em vez de pixel errado. Critério pré-Gate 4 segue aberto só
+pelo SpriteKit desenhando de forma estável; Gate 4 fechado.
