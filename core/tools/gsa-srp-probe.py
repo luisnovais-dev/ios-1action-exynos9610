@@ -522,11 +522,22 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 break
             if attempt_no < tries:
                 time.sleep(3)
-        # fairplay-93 (NamiOS swfp.md L4/L8): a real client gets X-Apple-AMD-Action: SP, then must
-        # GET auth/v1/otp/1.5/finish before the server answers the POST for real (st=0, ~2688 B).
+        # fairplay-93/104: a real client gets X-Apple-AMD-Action: SP, then POSTs (not GETs)
+        # auth/v1/otp/1.5/finish with a plist body {guid, clientData} before the server answers
+        # the POST for real (st=0, ~2688 B) -- confirmed on-device in fairplay-98's own capture of
+        # amsaccountsd's real store-AMD provisioning, which hits this exact endpoint with those
+        # exact two keys. The old GET-with-no-body here never matched that shape; fixed even though
+        # our account never gets offered SP in the first place (see FAIRPLAY-APPSTORE.md fairplay-98).
         if rh.get("X-Apple-AMD-Action") == "SP":
-            st2, raw2, rh2 = http("https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", h2, None, "GET")
-            print("  native auth [%s]: otp/1.5/finish -> HTTP %d (%d bytes)" % (label, st2, len(raw2)))
+            amd_data = rh.get("X-Apple-AMD-Data") or ""
+            finish_body = plistlib.dumps({"guid": guid, "clientData": amd_data}, fmt=plistlib.FMT_XML)
+            finish_headers = {"Content-Type": "application/x-apple-plist",
+                               "User-Agent": h.get("User-Agent", "Configurator/2.21"),
+                               "Accept-Language": "en-US"}
+            st2, raw2, rh2 = http("https://auth.itunes.apple.com/auth/v1/otp/1.5/finish",
+                                   finish_headers, finish_body, "POST")
+            print("  native auth [%s]: otp/1.5/finish POST {guid,clientData} -> HTTP %d (%d bytes)" %
+                  (label, st2, len(raw2)))
             st3, raw3, rh3 = http(url, h2, body, "POST")
             print("  native auth [%s]: retry after otp/finish -> HTTP %d (%d bytes)" % (label, st3, len(raw3)))
 

@@ -2450,6 +2450,45 @@ observado (`404`→`204`), mas não foram suficientes para destravar uma respost
 investigar se a assinatura precisa estar vinculada ao fluxo específico da conta/bag (não aos endpoints
 públicos genéricos `s.mzstatic.com`/`fpinit.itunes.apple.com` que usamos) — não iniciado.
 
+### fairplay-104 (host, 2027-01-01): por que nós e não os outros — quatro hipóteses concretas auditadas
+
+Pergunta direta do mantenedor: já é realidade que outros clientes (`ipatool`, `tiann/iauth`) conseguem logar
+na loja — o que fazemos de diferente? Quatro hipóteses levantadas e verificadas lendo nosso próprio código:
+
+1. **Os 3 seletores de GUID (`AMSDevice.deviceGUID`/`uniqueDeviceId`, `SSDevice.uniqueDeviceIdentifier`) são
+   inconsistentes entre si? REFUTADA.** Os três, em `inject_store.c`, chamam a mesma `store_guid()`, lendo o
+   mesmo `identity.json` persistente. Não há divergência aqui.
+2. **Temos duas identidades (GSA de login vs AMD de loja) desalinhadas, ao contrário do `ehmo/imsg` (que
+   documenta uma única identidade persistida em todas as chamadas, e que a Apple rejeita com
+   `ICLOUD_UNSUPPORTED_DEVICE` quando elas não batem)? REFINADA, sem bug encontrado.** Existe sim um perfil
+   ADI "tipo 2" (`ProfileKind::store`) separado no nosso código (comentário em `inject_anisette.mm:58-60`),
+   mas ele só negocia a sessão de assinatura SAP com `fpinit.itunes.apple.com` — o `X-Apple-I-MD`/`-MD-M`
+   que vai de fato no POST de login (`our_set_http_body`, `inject_anisette.mm:~1160`) vem da identidade
+   normal da conta (via `akd`), igual o cliente real. `sapd` só adiciona o `X-Apple-ActionSignature`, sem
+   tocar nos headers de identidade. Não achamos o mesmo tipo de desalinhamento que o `ehmo/imsg` descreve.
+3. **A etapa `X-Apple-AMD-Action: SP` → `otp/1.5/finish` está implementada errada? CONFIRMADO, mas
+   inofensivo no nosso caso.** O probe de host (`gsa-srp-probe.py`) fazia um `GET` simples nessa etapa; o
+   fluxo real (confirmado na própria captura do fairplay-98, onde `amsaccountsd` faz exatamente isso pra
+   outro fim) é um `POST` com corpo plist `{guid, clientData}`. Corrigido (fairplay-104). Mas como a nossa
+   conta **nunca recebe a oferta de `SP`** (o servidor já responde vazio na primeira tentativa), esse bug
+   nunca chega a ser exercido — não é a causa do bloqueio atual, só um bug real que valia corrigir.
+4. **Nossa assinatura SAP (reimplementação em `apple-auth`, MIT) difere, byte a byte, da que um binário real
+   da Apple geraria (como o `ipatool` faz via emulador Unicorn rodando `CommerceKit` de verdade)? NÃO
+   TESTÁVEL NESTE AMBIENTE.** Validar isso exigiria rodar o código real da Apple (via emulador, como o
+   `ipatool` faz) para comparar a saída byte a byte com a nossa — infraestrutura que não temos aqui.
+   Aproveitando a checagem do `ehmo/imsg` (item 2 acima): eles também **reimplementam** o ADI (`ClearADI`,
+   Rust puro), usando a `libCoreADI.so` real da Apple só como referência de engenharia reversa, sem rodar
+   o binário dela — ou seja, nem todo cliente que funciona depende de rodar código real da Apple. Isso não
+   resolve o H1, mas indica que a causa pode estar em outro detalhe do protocolo, não necessariamente na
+   exatidão criptográfica da assinatura SAP em si. **Segue sendo a hipótese mais provável e a única das
+   quatro que não foi nem confirmada nem refutada.**
+
+**Honesto**: das quatro hipóteses levantadas pelo mantenedor, três foram fechadas (uma refutada, uma
+refinada sem achar bug, uma confirmada como bug real porém irrelevante pro bloqueio atual). A quarta —
+se a nossa reimplementação da assinatura SAP diverge da saída de um binário real da Apple — continua em
+aberto e é a explicação mais plausível restante para "por que clientes reais conseguem e nós não", mas
+testá-la de verdade exigiria infraestrutura (emulador + binários reais da Apple) que este ambiente não tem.
+
 ### fairplay-98 (aparelho, 2027-01-01): o gancho de captura funciona — e prova que o aparelho recebe a mesma resposta vazia do host
 
 Testado no aparelho via `fastboot boot` da imagem `xnu-troika-fairplay-98.img` (SHA-256
