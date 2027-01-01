@@ -202,3 +202,19 @@ receita da imagem completa e não do driver de sensores, além do LSM6DSM, do BH
 3. A orientação da bússola e, quando houver, do acelerômetro (deitar o aparelho e virar em cada eixo).
 4. O limiar da proximidade e a escala da luz (hoje são contagens cruas, não lux).
 5. Se o iOS gira a tela e apaga no ouvido, o que também decide o portrait sem esticar, que depende do giroscópio.
+
+### Quarta sessão (2027-01-01, noite): LDOs lidos, BH1726 fechado, LSM6DSM mudo e amostras no iOS
+
+A causa do panic da terceira sessão era a identidade placeholder do `make loader-open` sobrescrevendo o
+`identity.h` real; remontada com `make loader`, a imagem do iOS apresentou `hardware target: d22ap` e
+publicou no iOS as primeiras amostras de bússola (tipo 3), proximidade (tipo 6, com `proximity near`) e
+luz (tipo 5), sem panic. O System Check em si ainda pede o olho do mantenedor. Antes dela, o `tsens=4`
+rodou primeiro: controles de LDO do S2MPU09 com valores e erro 0 pelo ACPM com `troika_pm=2`, BH1726 com
+NACK nos endereços `0x29` e `0x39` em `tsens-i2c02` e `tsens-i2c04`, fechando endereço e barramento e
+deixando a luz com o TMD3702, e `WHO_AM_I` do LSM6DSM por bit-bang SPI modo 3 em `gph0` voltando `00 00`
+nas três tentativas, MISO mudo sem provar ausência. Visto: LDOs, NACK do BH1726, silêncio do LSM6DSM e
+amostras publicadas no iOS. Só compila: acelerômetro e giroscópio. Não sabido: alimentação e pinos do
+LSM6DSM, trilho ou população do BH1726, eixos, limiar, escala de luz e rotação. Próximo passo do
+LSM6DSM é a variante I2C nos mesmos pinos ou o controlador USI do SHUB; se responder, ligá-lo no
+`tsens=3` com gravidade perto de 4098 contagens e giroscópio. Detalhe em
+[SENSORES-TESTES.md](SENSORES-TESTES.md).

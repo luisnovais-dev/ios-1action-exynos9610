@@ -262,3 +262,49 @@ rotação.
 O que falta: corrigir ou remontar a imagem completa até o `initproc` sustentar e repetir o `tsens=3` com o iOS
 no System Check; rodar o `tsens=4 tsens_ldo=1 troika_pm=2`, que segue pronto e hasheado; e, com o mantenedor,
 orientação dos eixos, limiar de proximidade, escala de luz e rotação da tela.
+
+## Quarta sessão (2027-01-01, noite): `tsens=4` primeiro e o iOS com a identidade real
+
+A causa do panic da terceira sessão foi separada off-line: a imagem completa tinha sido montada com
+`make loader-open`, cuja identidade placeholder sobrescreveu o `identity.h` real copiado antes, e o
+`initproc` não achou o `hw.target`. A correção foi de montagem, sem código: restaurar o `identity.h` real
+(8.274 bytes, primeira linha sem placeholder antes e depois), rodar `make loader` e remontar só o
+`tsens=3` com o iOS com os mesmos boot-args da bt20 mais `tsens=3`, `restart_to=fastboot` conferido, nome
+novo sem sobrescrever a imagem que panica.
+
+| Imagem | Tamanho | SHA-256 |
+|---|---|---|
+| `xnu-troika-sensores-tsens3-ios2.img` (`tsens=3`, iOS, `make loader`) | 52.156.416 bytes | `46c1773108887ff805f0fb7e3a55c796d1377a7dfab098665e8d139b2f5e4073` |
+
+Copiada para a máquina do aparelho na mesma pasta da frente, com tamanho e SHA-256 idênticos dos dois lados,
+8,5 GiB livres antes e depois, sem apagar imagem de outra frente nem a que panica.
+
+1. `tsens=4 tsens_ldo=1 troika_pm=2`, boot pela RAM às 20:45:20 -03, retorno ao fastboot às 20:46:57 -03,
+   trava das 20:45:19 às 20:46:57 -03 com ausência conferida, log bruto de 20.875 bytes fora do
+   repositório. Por parte: os controles de LDO do S2MPU09 voltaram com valores e erro 0, incluindo
+   `LDO_CTRL1 = 15`, `LDO_CTRL2 = 01` e `EXT_EN = 00`, provando o caminho ACPM com `troika_pm=2`; o BH1726
+   deu erro 400 (NACK) nos endereços `0x29` e `0x39` em `tsens-i2c02` e em `tsens-i2c04`, fechando
+   endereço e barramento e deixando alimentação ou chip não populado, com a luz do TMD3702 assumindo; e o
+   `WHO_AM_I` do LSM6DSM por bit-bang SPI modo 3 em `gph0` voltou `00 00` nas três tentativas, MISO mudo,
+   com os pinos lidos como encontrados (`gph0` CON 0, PUD `00001111`; `gph1` CON 0, PUD `00000111`) e
+   restaurados ao final. Silêncio não prova ausência: aponta alimentação, pinos não dirigíveis com o hub em
+   reset ou bit de 3 fios, e o próximo passo registrado é a variante I2C nos mesmos pinos ou o controlador
+   USI do SHUB em `0x110C0000`.
+2. `tsens=3` com o iOS remontado, boot pela RAM às 20:48:42 -03, captura até 20:57:44 -03, retorno manual
+   pelo comando `return` da serial e fastboot no slot `b` às 20:58:17 -03, trava das 20:48:40 às
+   20:58:17 -03 com ausência conferida, log bruto de 187.786 bytes fora do repositório. O loader apresentou
+   `hardware target: d22ap`, sem panic, e o lado do iOS publicou as primeiras amostras: tipo 3 (bússola)
+   `-4589 -16991 -14439`, tipo 6 (proximidade) `1 105`, com `proximity near`, e tipo 5 (luz) `402`. Isso
+   prova a publicação no iOS dos três sensores já vistos no `hello` e confirma a causa da identidade
+   placeholder. O System Check em si não foi lido, porque exige olho na tela; falta o mantenedor olhar
+   bússola, luz e proximidade com dados e acelerômetro, giroscópio, barômetro e pedômetro esperando.
+
+Visto no aparelho: LDOs com valores, NACK do BH1726 nos dois barramentos novos, MISO mudo do LSM6DSM e as
+primeiras amostras de bússola, proximidade e luz publicadas no iOS. Só compila: acelerômetro e giroscópio,
+que dependem do LSM6DSM responder. Não sabido: alimentação e pinos do LSM6DSM, trilho ou população do
+BH1726, eixos, limiar de proximidade, escala de luz e rotação.
+
+O que falta: o caminho do LSM6DSM pela variante I2C nos pinos `gph0` ou pelo controlador USI do SHUB, e se
+ele responder ligá-lo no `tsens=3` com gravidade perto de 4098 contagens e giroscópio; o olho do mantenedor
+no System Check; e, com o mantenedor, orientação dos eixos, limiar de proximidade, escala de luz e
+rotação da tela.
