@@ -2432,3 +2432,94 @@ iniciado automaticamente pelo `rc.jobs` da imagem (`/redwood/bin/sapd --port 809
 iniciada no aparelho.** Próximo passo: `fastboot boot` e repetir o login pela App Store, olhando no log se
 aparece `auth/v1/native: sapd signed the body` (ou a linha de "sapd não respondeu") antes do resultado do
 `SSAuthenticateRequest`.
+
+### fairplay-89 a 92 (host, 2027-01-01): assinatura testada de várias formas — sem abrir o `204`/`404`
+
+Tudo pelo host, sem tocar no aparelho, com a conta real:
+
+- **fairplay-89**: novo `core/tools/sap-sign-probe.cpp` assina o corpo real do `auth/v1/native` com a
+  `SapSession` (mesma engine confirmada em `sap-online-host-test.sh`) e compara `unsigned` vs. `signed`.
+  **Resultado: idêntico** — `HTTP 200` vazio nos dois. A assinatura SAP genérica (sessão pública, sem conta/
+  aparelho vinculado) não muda a resposta do `auth/v1/native`.
+- **fairplay-90**: o PR real do `ipatool` (#525) não assina o `auth/v1/native` — abandonou esse endpoint e
+  assina só o `MZFinance.woa/wa/authenticate` legado. Testado pelo host: **sem assinatura, `HTTP 404`; com
+  assinatura, `HTTP 204`** — resposta diferente, sinal de que a borda trata o pedido assinado de outro jeito.
+- **fairplay-91**: o `ipatool#513` registra que esse endpoint responde `301`/`302` para um pod
+  (`p7-buy.itunes.apple.com?Pod=7&PRH=7`) que precisa do MESMO corpo re-postado — e que o
+  `HTTPRedirectHandler` padrão do `urllib` vira POST em GET num `301`/`302`, perdendo o corpo. Corrigido
+  (`http_post_keep_method()`, segue o redirect à mão, sempre POST). Nas rodadas seguintes **nenhum redirect
+  ocorreu** — o `buy.itunes.apple.com` respondeu direto, sem redirecionar para um pod.
+- **fairplay-92**: pesquisa nos issues do `ipatool` (#513, #530) mostra que `204`/`403`/`404`/`301` desse
+  endpoint são relatados como um **gate probabilístico do lado do servidor** — a mesma requisição assinada
+  muda de resposta entre tentativas, inclusive para quem usa a correção oficial (`ipatool` 2.5.0 ainda mostra
+  `"HTTP 500, 204, 204"` em alguns relatos). Implementada a repetição (até 3x, 3 s de intervalo, como o
+  próprio `ipatool` faz). **Resultado em 4 tentativas (host, conta real): `204`, `204`, `204`, `404` — nunca
+  `200`.** Não fechou.
+
+**Honesto**: a pesquisa (ipatool#522/#525) e a engine SAP-200 que este fork já tinha (fairplay-8/9/16/17)
+formam a hipótese mais forte até agora para o bloqueio do login da App Store, e mudam o comportamento
+observado (`404`→`204`), mas não foram suficientes para destravar uma resposta real pelo host. Falta
+investigar se a assinatura precisa estar vinculada ao fluxo específico da conta/bag (não aos endpoints
+públicos genéricos `s.mzstatic.com`/`fpinit.itunes.apple.com` que usamos) — não iniciado.
+
+## Estado consolidado em 2027-01-01 (todas as fases, P0–P6)
+
+Resumo de onde cada fase está e o que falta para fechá-la, juntando tudo acima (substitui o resumo de
+"Estado em 2026-12-30 06:05", que ficou desatualizado).
+
+**P0 — catálogo anônimo (navegar a loja sem conta).** **Fechado.** Provado no aparelho desde fairplay-16:
+`sapd`/`inject_mescal.mm` assina as chamadas `AMSMescal`/`SSVFairPlay` com o motor SAP-200 (apple-auth, MIT),
+0 `verificationFailure` em 22–37 assinaturas por boot (fairplay-17 em diante). Nada pendente.
+
+**P1 — não travar esperando FairPlay/Mescal/signer.** **Fechado.** Provado no aparelho (fairplay-41):
+reverse push desligado, remote signing `NO`, o catálogo carrega sem esperar um signer que não existe no
+20F66. Os fail-fasts em `inject_store.c`/portas FairPlay seguem respondendo. Nada pendente.
+
+**P2 — identidade persistente (GUID/hardware servidos aos seletores de dispositivo).** **Fechado.** OK no
+host e no aparelho desde 2026-12-29 (`store_identity` em C, arquivo em `/private/var/hakios-store/
+identity.json`). Nada pendente.
+
+**P3 — login (duas partes, uma fechada e uma aberta).**
+- **AuthKit/GSA (SRP + check-in IDMS) — fechado.** O request do `akd` sai coerente (identidade única,
+  Anisette em modo `remote` contra um servidor de terceiros — exceção explícita do mantenedor, 2026-12-28).
+  Com conta real: SRP `o=init`/`o=complete` com `ec=0`, `M2` verificado, `DsPrsId`/`GsIdmsToken`/PET obtidos
+  (provado no host desde fairplay-59, no aparelho desde fairplay-85 com `postdata` também respondendo
+  `{interval:...}` em vez de vazio — o bug era o corpo ficar grande demais com estado zerado do RAM-boot,
+  corrigido reduzindo a `ptkn`+`sn`, fairplay-84/85).
+- **App Store: sign-in nativo da loja (`accountsd` → `auth/v1/native`/`MZFinance` legado) — ABERTO.** É o
+  bloqueio atual: mesmo com o GSA/postdata ok, o login termina em
+  `SSAuthenticateRequest: Unknown dialog from error: (null)`. Eliminado pelo host (fairplay-86/87): não é
+  formato de corpo, `Authorization`, `User-Agent`, storefront nem `guid`. A hipótese mais forte
+  (fairplay-88/92, pesquisa em `majd/ipatool#522`/`#525`) é a assinatura SAP-200 `X-Apple-ActionSignature`,
+  que este fork sabe calcular em software puro (confirmado ao vivo contra a Apple) — mas assinada com uma
+  sessão SAP genérica (não vinculada à conta/bag) a resposta não mudou no `auth/v1/native` e ficou
+  intermitente (`204`/`403`/`404`) no `MZFinance` legado, nunca um `200` real em 4 tentativas. **Falta**:
+  (a) testar se a `SapSession` precisa vir do fluxo específico da conta (bag com `SAPConfig` dela, não os
+  endpoints públicos genéricos que usamos); (b) se isso não destravar, o gancho de captura no aparelho
+  (`AMSURLProtocolHandler`/`completionHandler`, registrado como alternativa desde o início) para ver a
+  resposta real que o `accountsd` recebe, que pode carregar informação que a réplica pelo host não tem.
+
+**P4 — decrypt/instalação offline (FairPlay).** **Bloqueado por P3.** O motor FairPlay offline e o `fpdec`
+estão provados no host e no aparelho com vetores sintéticos (fairplay-2/5); os hooks pass-through em
+`appstored` (`AppInstallDownloadTask main`/`AppInstallInstallTask main`) estão instalados mas nunca foram
+exercitados com um download de verdade, porque isso depende de P3 estar fechado (um IPA real só chega depois
+de um login que funcione). **Falta**: fechar P3 (App Store), depois testar com uma compra/download real.
+
+**P5 — iCloud/MobileMe completo (sincronização, não só o login).** **Aberto, mesmo bloqueio-irmão de P3.**
+`get_account_settings` funciona no host (`HTTP 200` com `Basic email:pet`, fairplay-79/80). O login v2 do
+MobileMe (`signin/v2/login`, usado pelo Ajustes) exige um selo NAC de verdade e mesmo com o selo real e
+hardware alinhado ao servidor remoto continua em `HTTP 409 ICLOUD_UNSUPPORTED_DEVICE` (fairplay-82). No
+aparelho, a reescrita v2→v1 chega ao servidor mas é rejeitada por causa de um descompasso entre o
+`client-id` do corpo (UDID nativo do iPhone) e os cabeçalhos de Anisette (identidade remota) — corrigido em
+parte (fairplay-73/78) mas não confirmado fechando o login de verdade depois disso. **Falta**: resolver o
+`409` (hipóteses registradas em fairplay-79, não testadas: selo precisa ser do mesmo emissor que o
+header+identidade, ou falta outro campo do corpo v2) e então confirmar no aparelho. Resumo honesto que
+continua valendo: "iCloud loga, não sincroniza".
+
+**P6 — push/APNs.** **Não iniciado.** Depende de uma identidade APNs própria (o P12 do dono/"emprestado"
+mencionado em rodadas anteriores); nada foi tentado ainda nesta branch.
+
+**Em uma frase**: o catálogo da loja e a identidade Anisette/GSA estão resolvidos e confirmados no
+aparelho; o que falta para usar a App Store e o iCloud de verdade é o MESMO tipo de bloqueio nos dois —
+um passo de autenticação adicional da Apple (assinatura SAP-200 na loja, selo NAC vinculado na iCloud) que
+este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple aceitar de ponta a ponta.
