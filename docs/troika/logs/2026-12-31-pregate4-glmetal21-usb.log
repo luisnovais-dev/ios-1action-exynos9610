@@ -1,0 +1,774 @@
+# Log filtrado da sessao pre-Gate 4 em 2026-12-31 (imagem glmetal21)
+# Aparelho: Motorola One Action (troika), fastboot boot pela RAM, kernel fix7, slot b.
+# Imagem: xnu-troika-glmetal21.img sha256 5b7d363e9359714ffc81a0674e637c4fb7e689ba53dfd36908d0d5818832e55e
+# Linhas metalcheck:/gpucheck:, libraryData, job clean_checklogs, DVFS,
+# jetsam/respring; UUIDs, enderecos e identificadores redigidos;
+  -rwxr-xr-x  1    66328 /redwood/bin/clean_checklogs
+   14 ??         0:00.02 /redwood/bin/clean_checklogs
+clean_checklogs: done, 0 log file(s) removed
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 73.0 C, 0 switches (0 up, 0 down, 0 capped, 0 us at most); ms per MHz: 260:12943 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+com.apple.xpc.launchd|2026-12-31 20:05:57.077286 (user/501/com.hakios.cleanchecklogs [14]) <Notice>: Successfully spawned clean_checklogs[14] because speculative
+com.apple.xpc.launchd|2026-12-31 20:05:57.879676 (pid/14 [clean_checklogs]) <Notice>: uncorking exec source upfront
+com.apple.xpc.launchd|2026-12-31 20:05:57.879711 (pid/14 [clean_checklogs]) <Notice>: created
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 47.0 C, 2 switches (1 up, 1 down, 0 capped, 537 us at most); ms per MHz: 260:20905 338:0 385:0 455:0 572:600 683:0 764:0 839:0 949:0 1053:0
+com.apple.xpc.launchd|2026-12-31 20:06:00.547215 (pid/14 [clean_checklogs]) <Notice>: shutting down
+com.apple.xpc.launchd|2026-12-31 20:06:00.547229 (pid/14 [clean_checklogs]) <Notice>: cleaning up
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 10%, 71.0 C, 23 switches (14 up, 9 down, 0 capped, 1224 us at most); ms per MHz: 260:2464 338:3015 385:0 455:36 572:586 683:66 764:182 839:0 949:1135 1053:2450
+mali: dvfs: 683 MHz (at most 1053), 700000 uV, load 9%, 71.0 C, 36 switches (23 up, 13 down, 0 capped, 1224 us at most); ms per MHz: 260:1454 338:5269 385:623 455:0 572:190 683:730 764:0 839:0 949:212 1053:1446
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 1%, 45.0 C, 42 switches (26 up, 16 down, 0 capped, 1224 us at most); ms per MHz: 260:10149 338:0 385:0 455:0 572:829 683:423 764:0 839:0 949:517 1053:0
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 42.0 C, 48 switches (30 up, 18 down, 0 capped, 1224 us at most); ms per MHz: 260:59400 338:0 385:600 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 42.0 C, 50 switches (31 up, 19 down, 0 capped, 1224 us at most); ms per MHz: 260:19913 338:0 385:0 455:600 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 7%, 46.0 C, 78 switches (50 up, 28 down, 0 capped, 1224 us at most); ms per MHz: 260:1189 338:2023 385:861 455:5887 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 42.0 C, 140 switches (91 up, 49 down, 0 capped, 1224 us at most); ms per MHz: 260:46724 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+2026-12-31 20:12:46.813 SystemCheck[196:2028] gpucheck: start 1.11 iPhone10,3 16.5
+2026-12-31 20:12:46.814 SystemCheck[196:2028] gpucheck: log /var/mobile/Containers/Data/Application/<uuid>/Documents/gpucheck.log, 84 tests, 0 marked from earlier launches
+2026-12-31 20:12:47.027 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_VENDOR Mesa
+2026-12-31 20:12:47.027 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_RENDERER Mali-G72 (Panfrost)
+2026-12-31 20:12:47.027 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+2026-12-31 20:12:47.028 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+2026-12-31 20:12:47.029 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_MAX_TEXTURE_UNITS 0
+2026-12-31 20:12:47.030 SystemCheck[196:2028] gpucheck: ctx.es1 + some of these queries gave GL_INVALID_ENUM (a limit this context does not know)
+2026-12-31 20:12:47.030 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+2026-12-31 20:12:47.030 SystemCheck[196:2028] gpucheck: ctx.es1 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+2026-12-31 20:12:47.030 SystemCheck[196:2028] gpucheck: ctx.es1 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+2026-12-31 20:12:47.031 SystemCheck[196:2028] gpucheck: ctx.es1 + GL_EXTENSIONS: 125
+2026-12-31 20:12:47.031 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+2026-12-31 20:12:47.031 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+2026-12-31 20:12:47.032 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+2026-12-31 20:12:47.032 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+2026-12-31 20:12:47.032 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+2026-12-31 20:12:47.032 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+2026-12-31 20:12:47.033 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+2026-12-31 20:12:47.033 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+2026-12-31 20:12:47.033 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+2026-12-31 20:12:47.033 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+2026-12-31 20:12:47.034 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+2026-12-31 20:12:47.034 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+2026-12-31 20:12:47.034 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+2026-12-31 20:12:47.034 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+2026-12-31 20:12:47.035 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+2026-12-31 20:12:47.035 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+2026-12-31 20:12:47.035 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+2026-12-31 20:12:47.035 SystemCheck[196:2028] gpucheck: ctx.es1 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+2026-12-31 20:12:47.036 SystemCheck[196:2028] gpucheck: ctx.es1 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+2026-12-31 20:12:47.154 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_VENDOR Mesa
+2026-12-31 20:12:47.154 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_RENDERER Mali-G72 (Panfrost)
+2026-12-31 20:12:47.154 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+2026-12-31 20:12:47.154 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+2026-12-31 20:12:47.155 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+2026-12-31 20:12:47.155 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+2026-12-31 20:12:47.155 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+2026-12-31 20:12:47.156 SystemCheck[196:2028] gpucheck: ctx.es2 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+2026-12-31 20:12:47.156 SystemCheck[196:2028] gpucheck: ctx.es2 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+2026-12-31 20:12:47.157 SystemCheck[196:2028] gpucheck: ctx.es2 + GL_EXTENSIONS: 125
+2026-12-31 20:12:47.157 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+2026-12-31 20:12:47.158 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+2026-12-31 20:12:47.158 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+2026-12-31 20:12:47.158 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+2026-12-31 20:12:47.159 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+2026-12-31 20:12:47.159 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+2026-12-31 20:12:47.159 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+2026-12-31 20:12:47.159 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+2026-12-31 20:12:47.160 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+2026-12-31 20:12:47.160 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+2026-12-31 20:12:47.160 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+2026-12-31 20:12:47.161 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+2026-12-31 20:12:47.161 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+2026-12-31 20:12:47.162 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+2026-12-31 20:12:47.162 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+2026-12-31 20:12:47.162 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+2026-12-31 20:12:47.163 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+2026-12-31 20:12:47.163 SystemCheck[196:2028] gpucheck: ctx.es2 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+2026-12-31 20:12:47.164 SystemCheck[196:2028] gpucheck: ctx.es2 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+2026-12-31 20:12:47.712 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_VENDOR Mesa
+2026-12-31 20:12:47.713 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_RENDERER Mali-G72 (Panfrost)
+2026-12-31 20:12:47.713 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_VERSION OpenGL ES 3.1 Mesa 25.0.7
+2026-12-31 20:12:47.713 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_SHADING_LANGUAGE_VERSION OpenGL ES GLSL ES 3.10
+2026-12-31 20:12:47.713 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_MAX_TEXTURE_SIZE 16384, GL_MAX_RENDERBUFFER_SIZE 16384, GL_MAX_VIEWPORT_DIMS 16384x16384
+2026-12-31 20:12:47.714 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_MAX_VERTEX_ATTRIBS 16, texture units 32 (vertex 32), GL_MAX_SAMPLES 4
+2026-12-31 20:12:47.714 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_MAJOR/MINOR_VERSION 3.1, GL_NUM_EXTENSIONS 125, GL_MAX_DRAW_BUFFERS 8
+2026-12-31 20:12:47.714 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_COMPRESSED_TEXTURE_FORMATS: 39
+2026-12-31 20:12:47.715 SystemCheck[196:2028] gpucheck: ctx.es3 +   0x8d64 0x9274 0x9278 0x9270 0x9272 0x9271 0x9273 0x9276 0x9275 0x9279 0x9277 0x93b0 0x93b1 0x93b2 0x93b3 0x93b4 0x93b5 0x93b6 0x93b7 0x93b8 0x93b9 0x93ba 0x93bb 0x93bc 0x93bd 0x93d0 0x93d1 0x93d2
+2026-12-31 20:12:47.715 SystemCheck[196:2028] gpucheck: ctx.es3 +   0x93d3 0x93d4 0x93d5 0x93d6 0x93d7 0x93d8 0x93d9 0x93da 0x93db 0x93dc 0x93dd
+2026-12-31 20:12:47.716 SystemCheck[196:2028] gpucheck: ctx.es3 + GL_EXTENSIONS: 125
+2026-12-31 20:12:47.716 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer
+2026-12-31 20:12:47.716 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear
+2026-12-31 20:12:47.717 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV
+2026-12-31 20:12:47.717 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_EXT_frag_depth
+2026-12-31 20:12:47.717 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_ANGLE_pack_reverse_row_order GL_EXT_occlusion_query_boolean GL_EXT_texture_rg GL_EXT_unpack_subimage
+2026-12-31 20:12:47.717 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range
+2026-12-31 20:12:47.718 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat
+2026-12-31 20:12:47.719 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_framebuffer_fetch GL_EXT_shader_implicit_conversions
+2026-12-31 20:12:47.719 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_shader_integer_mix GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5
+2026-12-31 20:12:47.720 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_norm16
+2026-12-31 20:12:47.721 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_KHR_context_flush_control GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image
+2026-12-31 20:12:47.721 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks
+2026-12-31 20:12:47.722 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_OES_shader_multisample_interpolation GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view
+2026-12-31 20:12:47.722 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d
+2026-12-31 20:12:47.722 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_OES_EGL_image_external_essl3 GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_conservative_depth GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2
+2026-12-31 20:12:47.723 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_EXT_EGL_image_storage
+2026-12-31 20:12:47.723 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_shader_framebuffer_fetch_non_coherent GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_EXT_depth_clamp GL_MESA_sampler_objects GL_EXT_EGL_image_storage_compression
+2026-12-31 20:12:47.723 SystemCheck[196:2028] gpucheck: ctx.es3 +   GL_EXT_texture_storage_compression GL_MESA_bgra
+2026-12-31 20:12:47.724 SystemCheck[196:2028] gpucheck: ctx.es3 PASS Mali-G72 (Panfrost) | OpenGL ES 3.1 Mesa 25.0.7 | 125 extensions, max texture 16384
+2026-12-31 20:12:47.975 SystemCheck[196:2028] gpucheck: ctx.sharegroup + sharegroup <EAGLSharegroup: 0x<addr>> (the second's: <EAGLSharegroup: 0x<addr>>)
+2026-12-31 20:12:47.976 SystemCheck[196:2028] gpucheck: ctx.sharegroup PASS glIsTexture YES in the context sharing it, its texels red there; NO in an unshared one
+2026-12-31 20:12:48.184 SystemCheck[196:2028] gpucheck: ctx.bundle PASS all 7 names found in OpenGLES's bundle; through them "OpenGL ES 3.1 Mesa 25.0.7", max texture 16384, as the direct calls
+2026-12-31 20:12:48.441 SystemCheck[196:2028] gpucheck: es1.fbo.d16 + GL_OES_framebuffer_object is not listed: trying anyway
+2026-12-31 20:12:48.442 SystemCheck[196:2028] gpucheck: es1.fbo.d16 SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+2026-12-31 20:12:48.690 SystemCheck[196:2028] gpucheck: es1.fbo.d24s8 FAIL framebuffer (RGBA8, DEPTH24_STENCIL8): GL_INVALID_OPERATION
+2026-12-31 20:12:48.808 SystemCheck[196:2028] gpucheck: es1.depth + GL_OES_framebuffer_object is not listed: trying anyway
+2026-12-31 20:12:48.809 SystemCheck[196:2028] gpucheck: es1.depth SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, DEPTH_COMPONENT16): GL_INVALID_OPERATION)
+2026-12-31 20:12:48.912 SystemCheck[196:2028] gpucheck: es1.blend + GL_OES_framebuffer_object is not listed: trying anyway
+2026-12-31 20:12:48.913 SystemCheck[196:2028] gpucheck: es1.blend SKIP no GL_OES_framebuffer_object (tried anyway: FAIL framebuffer (RGBA8, no depth): GL_INVALID_OPERATION)
+2026-12-31 20:12:49.033 SystemCheck[196:2028] gpucheck: es2.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+2026-12-31 20:12:49.040 SystemCheck[196:2028] gpucheck: es2.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+2026-12-31 20:12:49.141 SystemCheck[196:2028] gpucheck: es2.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+2026-12-31 20:12:49.148 SystemCheck[196:2028] gpucheck: es2.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+2026-12-31 20:12:49.262 SystemCheck[196:2028] gpucheck: es2.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+2026-12-31 20:12:49.378 SystemCheck[196:2028] gpucheck: es2.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+2026-12-31 20:12:49.511 SystemCheck[196:2028] gpucheck: es3.fbo.d16 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+2026-12-31 20:12:49.518 SystemCheck[196:2028] gpucheck: es3.fbo.d16 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 100: centre red, corner blue
+2026-12-31 20:12:49.660 SystemCheck[196:2028] gpucheck: es3.fbo.d24s8 + GL_DEPTH_BITS 24, GL_STENCIL_BITS 8
+2026-12-31 20:12:49.667 SystemCheck[196:2028] gpucheck: es3.fbo.d24s8 PASS 64x64 RGBA8 + DEPTH24_STENCIL8 complete; #version 100: centre red, corner blue; stencil kept green to the triangle
+2026-12-31 20:12:49.775 SystemCheck[196:2028] gpucheck: es3.glsl300 + GL_DEPTH_BITS 16, GL_STENCIL_BITS 0
+2026-12-31 20:12:49.781 SystemCheck[196:2028] gpucheck: es3.glsl300 PASS 64x64 RGBA8 + DEPTH_COMPONENT16 complete; #version 300 es: centre red, corner blue
+2026-12-31 20:12:49.890 SystemCheck[196:2028] gpucheck: es3.depth PASS GL_LESS: the near triangle hid the far one drawn after it; the far one filled the rest
+2026-12-31 20:12:49.999 SystemCheck[196:2028] gpucheck: es3.blend PASS 50% red over blue: (128,0,128), alpha 191; the corner untouched
+2026-12-31 20:12:50.128 SystemCheck[196:2028] gpucheck: tex.rgba8 + glTexImage2D RGBA/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.134 SystemCheck[196:2028] gpucheck: tex.rgba8 PASS RGBA/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+2026-12-31 20:12:50.251 SystemCheck[196:2028] gpucheck: tex.rgb565 + glTexImage2D RGB/UNSIGNED_SHORT_5_6_5 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.257 SystemCheck[196:2028] gpucheck: tex.rgb565 PASS RGB/UNSIGNED_SHORT_5_6_5 4x4: upload GL_NO_ERROR, drawn (206,202,49,255) as it should
+2026-12-31 20:12:50.378 SystemCheck[196:2028] gpucheck: tex.rgba4444 + glTexImage2D RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.385 SystemCheck[196:2028] gpucheck: tex.rgba4444 PASS RGBA/UNSIGNED_SHORT_4_4_4_4 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+2026-12-31 20:12:50.506 SystemCheck[196:2028] gpucheck: tex.rgba5551 + glTexImage2D RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.513 SystemCheck[196:2028] gpucheck: tex.rgba5551 PASS RGBA/UNSIGNED_SHORT_5_5_5_1 4x4: upload GL_NO_ERROR, drawn (206,99,49,255) as it should
+2026-12-31 20:12:50.633 SystemCheck[196:2028] gpucheck: tex.luminance + glTexImage2D LUMINANCE 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.639 SystemCheck[196:2028] gpucheck: tex.luminance PASS LUMINANCE 4x4: upload GL_NO_ERROR, drawn (180,180,180,255) as it should
+2026-12-31 20:12:50.753 SystemCheck[196:2028] gpucheck: tex.alpha + glTexImage2D ALPHA 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.759 SystemCheck[196:2028] gpucheck: tex.alpha PASS ALPHA 4x4: upload GL_NO_ERROR, drawn (0,0,0,120) as it should
+2026-12-31 20:12:50.862 SystemCheck[196:2028] gpucheck: tex.luminance_alpha + glTexImage2D LUMINANCE_ALPHA 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.869 SystemCheck[196:2028] gpucheck: tex.luminance_alpha PASS LUMINANCE_ALPHA 4x4: upload GL_NO_ERROR, drawn (180,180,180,120) as it should
+2026-12-31 20:12:50.973 SystemCheck[196:2028] gpucheck: tex.bgra8 + glTexImage2D BGRA_EXT/UNSIGNED_BYTE 4x4: GL_NO_ERROR
+2026-12-31 20:12:50.979 SystemCheck[196:2028] gpucheck: tex.bgra8 PASS BGRA_EXT/UNSIGNED_BYTE 4x4: upload GL_NO_ERROR, drawn (200,100,50,255) as it should
+2026-12-31 20:12:51.087 SystemCheck[196:2028] gpucheck: tex.half_float + glTexImage2D RGBA/HALF_FLOAT_OES 4x4: GL_NO_ERROR
+2026-12-31 20:12:51.093 SystemCheck[196:2028] gpucheck: tex.half_float PASS RGBA/HALF_FLOAT_OES 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+2026-12-31 20:12:51.219 SystemCheck[196:2028] gpucheck: tex.float + glTexImage2D RGBA/FLOAT 4x4: GL_NO_ERROR
+2026-12-31 20:12:51.226 SystemCheck[196:2028] gpucheck: tex.float PASS RGBA/FLOAT 4x4: upload GL_NO_ERROR, drawn (204,102,51,255) as it should
+2026-12-31 20:12:51.346 SystemCheck[196:2028] gpucheck: tex.npot PASS 30x18 RGBA, CLAMP_TO_EDGE, NEAREST: both halves where they should be
+2026-12-31 20:12:51.474 SystemCheck[196:2028] gpucheck: tex.mipmap PASS glGenerateMipmap GL_NO_ERROR; the 1-texel checkerboard at 1/8 size samples level 3: (128,128,128,255)
+2026-12-31 20:12:51.838 SystemCheck[196:2028] gpucheck: tex.max_size PASS GL_MAX_TEXTURE_SIZE 16384: 16384x4, 4x16384, 4096x4096 drawn right; 16385x4 refused (GL_INVALID_VALUE); 16384x16384 (1024 MB) not tried
+2026-12-31 20:12:51.940 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 20:12:51.944 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgb + glCompressedTexImage2D PVRTC RGB 4bpp 32x32: GL_NO_ERROR
+2026-12-31 20:12:51.949 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 20:12:51.951 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 20:12:52.059 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 20:12:52.064 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgba + glCompressedTexImage2D PVRTC RGBA 4bpp 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.069 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 20:12:52.070 SystemCheck[196:2028] gpucheck: tex.pvrtc4.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 20:12:52.175 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgb + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 20:12:52.180 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgb + glCompressedTexImage2D PVRTC RGB 2bpp 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.185 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgb + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 20:12:52.186 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgb SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 20:12:52.293 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgba + GL_IMG_texture_compression_pvrtc is not listed: trying anyway
+2026-12-31 20:12:52.297 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgba + glCompressedTexImage2D PVRTC RGBA 2bpp 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.303 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgba + also: corner (0,0,0,255), want (206,99,49,255)
+2026-12-31 20:12:52.305 SystemCheck[196:2028] gpucheck: tex.pvrtc2.rgba SKIP no GL_IMG_texture_compression_pvrtc (tried anyway: FAIL centre (0,0,0,255), want (206,99,49,255))
+2026-12-31 20:12:52.413 SystemCheck[196:2028] gpucheck: tex.etc1 + glCompressedTexImage2D ETC1_RGB8_OES 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.419 SystemCheck[196:2028] gpucheck: tex.etc1 PASS ETC1_RGB8_OES 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+2026-12-31 20:12:52.533 SystemCheck[196:2028] gpucheck: tex.etc2.rgb + glCompressedTexImage2D COMPRESSED_RGB8_ETC2 (ES3) 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.540 SystemCheck[196:2028] gpucheck: tex.etc2.rgb PASS COMPRESSED_RGB8_ETC2 (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+2026-12-31 20:12:52.648 SystemCheck[196:2028] gpucheck: tex.etc2.rgba_eac + glCompressedTexImage2D COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.654 SystemCheck[196:2028] gpucheck: tex.etc2.rgba_eac PASS COMPRESSED_RGBA8_ETC2_EAC (ES3) 32x32: upload GL_NO_ERROR, drawn (206,104,53,160) as it should
+2026-12-31 20:12:52.774 SystemCheck[196:2028] gpucheck: tex.astc4x4 + glCompressedTexImage2D COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.781 SystemCheck[196:2028] gpucheck: tex.astc4x4 PASS COMPRESSED_RGBA_ASTC_4x4_KHR 32x32: upload GL_NO_ERROR, drawn (206,104,53,255) as it should
+2026-12-31 20:12:52.902 SystemCheck[196:2028] gpucheck: tex.dxt1 + GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 is not listed: trying anyway
+2026-12-31 20:12:52.906 SystemCheck[196:2028] gpucheck: tex.dxt1 + glCompressedTexImage2D COMPRESSED_RGB_S3TC_DXT1 32x32: GL_NO_ERROR
+2026-12-31 20:12:52.912 SystemCheck[196:2028] gpucheck: tex.dxt1 + also: corner (0,0,0,255), want (206,202,49,255)
+2026-12-31 20:12:52.914 SystemCheck[196:2028] gpucheck: tex.dxt1 SKIP no GL_EXT_texture_compression_s3tc or GL_EXT_texture_compression_dxt1 or GL_ANGLE_texture_compression_dxt1 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,255))
+2026-12-31 20:12:53.025 SystemCheck[196:2028] gpucheck: tex.dxt5 + GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 is not listed: trying anyway
+2026-12-31 20:12:53.029 SystemCheck[196:2028] gpucheck: tex.dxt5 + glCompressedTexImage2D COMPRESSED_RGBA_S3TC_DXT5 32x32: GL_NO_ERROR
+2026-12-31 20:12:53.035 SystemCheck[196:2028] gpucheck: tex.dxt5 + also: corner (0,0,0,255), want (206,202,49,160)
+2026-12-31 20:12:53.036 SystemCheck[196:2028] gpucheck: tex.dxt5 SKIP no GL_EXT_texture_compression_s3tc or GL_ANGLE_texture_compression_dxt5 (tried anyway: FAIL centre (0,0,0,255), want (206,202,49,160))
+2026-12-31 20:12:53.197 SystemCheck[196:2028] gpucheck: es2.rtt PASS drawn into a 16x16 texture, then with it: centre red, corner green
+2026-12-31 20:12:53.328 SystemCheck[196:2028] gpucheck: es2.vao PASS glGen/Bind/IsVertexArrayOES: the vertex array alone drew the triangle
+2026-12-31 20:12:53.453 SystemCheck[196:2028] gpucheck: es3.vao PASS glGen/Bind/IsVertexArray: the vertex array alone drew the triangle
+2026-12-31 20:12:53.557 SystemCheck[196:2028] gpucheck: es2.mapbuffer PASS glMapBufferOES(GL_WRITE_ONLY_OES) gave memory; what was written there drew the triangle
+2026-12-31 20:12:53.671 SystemCheck[196:2028] gpucheck: es3.mapbufferrange PASS written through glMapBufferRange, drawn, and read back the same
+2026-12-31 20:12:53.793 SystemCheck[196:2028] gpucheck: es3.instanced PASS glDrawArraysInstanced, 2 instances: gl_InstanceID placed them, glVertexAttribDivisor coloured them
+2026-12-31 20:12:53.905 SystemCheck[196:2028] gpucheck: es3.mrt PASS one draw wrote red to attachment 0, green to attachment 1 (GL_MAX_DRAW_BUFFERS 8)
+2026-12-31 20:12:54.038 SystemCheck[196:2028] gpucheck: es2.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+2026-12-31 20:12:54.143 SystemCheck[196:2028] gpucheck: es3.occlusion PASS ANY_SAMPLES_PASSED: 1 for the visible triangle, 0 for the hidden one, in 0.0 ms
+2026-12-31 20:12:54.250 SystemCheck[196:2028] gpucheck: es2.fence PASS glClientWaitSyncAPPLE: GL_ALREADY_SIGNALED after 0.02 ms
+2026-12-31 20:12:54.370 SystemCheck[196:2028] gpucheck: es3.fence PASS glClientWaitSync: GL_ALREADY_SIGNALED after 0.02 ms
+2026-12-31 20:12:54.488 SystemCheck[196:2028] gpucheck: es2.finish PASS glFinish idle 0.10 ms; 100 full 512x512 triangles: submitted in 1.66 ms, finished after 4.45 ms
+2026-12-31 20:12:54.616 SystemCheck[196:2028] gpucheck: es2.depth_texture PASS DEPTH_COMPONENT/UNSIGNED_INT texture: written as the depth attachment, sampled back as 0.5
+2026-12-31 20:12:54.727 SystemCheck[196:2028] gpucheck: es2.framebuffer_fetch PASS gl_LastFragData compiles and reads the framebuffer: 1 - (204,102,51,255) came out (51,153,204,0)
+2026-12-31 20:12:54.842 SystemCheck[196:2028] gpucheck: es2.derivatives PASS dFdx, dFdy and fwidth all 1/32 across 32 pixels, as they should
+2026-12-31 20:12:54.970 SystemCheck[196:2028] gpucheck: es2.discard PASS glDiscardFramebufferEXT: the depth discarded, the colour kept; after colour and depth, the next frame whole
+2026-12-31 20:12:55.087 SystemCheck[196:2028] gpucheck: es3.invalidate PASS glInvalidateFramebuffer: the depth discarded, the colour kept; after colour and depth, the next frame whole
+2026-12-31 20:12:55.343 SystemCheck[196:2028] gpucheck: es1.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 12%, 67.0 C, 152 switches (101 up, 51 down, 0 capped, 1224 us at most); ms per MHz: 260:487 338:0 385:0 455:0 572:75 683:210 764:142 839:378 949:236 1053:8377
+2026-12-31 20:12:57.471 SystemCheck[196:2028] gpucheck: es1.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+2026-12-31 20:12:58.980 SystemCheck[196:2028] gpucheck: es1.screen PASS 30 presents at 15.6/s (longest call 82.4 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+2026-12-31 20:12:59.106 SystemCheck[196:2028] gpucheck: es2.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 20:12:59.729 SystemCheck[196:2028] gpucheck: es2.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+2026-12-31 20:13:01.251 SystemCheck[196:2028] gpucheck: es2.screen PASS 30 presents at 54.9/s (longest call 14.3 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+2026-12-31 20:13:01.368 SystemCheck[196:2028] gpucheck: es3.screen + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 20:13:01.986 SystemCheck[196:2028] gpucheck: es3.screen + on screen now for 1.5 s: four quadrants: red top left, green top right, blue bottom left, white bottom right
+2026-12-31 20:13:03.531 SystemCheck[196:2028] gpucheck: es3.screen PASS 30 presents at 56.2/s (longest call 14.4 ms); atTime: YES, afterMinimumDuration: YES; drawable 1125x2436; frame 30 and the quadrants read back right
+2026-12-31 20:13:03.635 SystemCheck[196:2028] gpucheck: es2.screen.msaa + GL_APPLE_framebuffer_multisample is not listed: trying anyway
+2026-12-31 20:13:03.642 SystemCheck[196:2028] gpucheck: es2.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 20:13:03.699 SystemCheck[196:2028] gpucheck: es2.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+2026-12-31 20:13:03.889 SystemCheck[196:2028] gpucheck: es2.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+2026-12-31 20:13:05.403 SystemCheck[196:2028] gpucheck: es2.screen.msaa SKIP no GL_APPLE_framebuffer_multisample (tried anyway: FAIL resolved: centre (0,0,0,0), want (255,128,0,*); resolved: corner (0,0,0,0), want (26,26,26,*))
+2026-12-31 20:13:05.505 SystemCheck[196:2028] gpucheck: es3.screen.msaa + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 20:13:05.554 SystemCheck[196:2028] gpucheck: es3.screen.msaa + GL_MAX_SAMPLES 4; 4 samples asked, the renderbuffer has 4
+2026-12-31 20:13:05.807 SystemCheck[196:2028] gpucheck: es3.screen.msaa + on screen now for 1.5 s: an orange triangle on dark grey, its edges antialiased
+2026-12-31 20:13:07.385 SystemCheck[196:2028] gpucheck: es3.screen.msaa PASS 10 frames 4 x MSAA, resolved through glBlitFramebuffer and presented; centre and corner right, 14 mixed pixels on the edges (8 rows)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 12%, 47.0 C, 170 switches (114 up, 56 down, 0 capped, 1224 us at most); ms per MHz: 260:5319 338:0 385:0 455:169 572:104 683:0 764:242 839:32 949:0 1053:4706
+2026-12-31 20:13:07.492 SystemCheck[196:2028] gpucheck: es2.screen.discard + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 20:13:07.879 SystemCheck[196:2028] gpucheck: es2.screen.discard + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+2026-12-31 20:13:09.455 SystemCheck[196:2028] gpucheck: es2.screen.discard PASS 21 frames, glDiscardFramebufferEXT of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+2026-12-31 20:13:09.575 SystemCheck[196:2028] gpucheck: es3.screen.invalidate + renderbufferStorage:fromDrawable: YES, 1125x2436; bounds 375x812 pt x contentsScale 3 = 1125x2436
+2026-12-31 20:13:09.971 SystemCheck[196:2028] gpucheck: es3.screen.invalidate + on screen now for 1.5 s: four quadrants (red, green / blue, white), presented without a read-back: an older frame there means the discard after the present lost it
+2026-12-31 20:13:11.550 SystemCheck[196:2028] gpucheck: es3.screen.invalidate PASS 21 frames, glInvalidateFramebuffer of the depth before each present and of colour + depth after it; frames 9 and 20 read back right
+2026-12-31 20:13:11.685 SystemCheck[196:2028] gpucheck: glkit.view + on screen now (about 0.5 s): GLKViewController cycling red, green, blue
+2026-12-31 20:13:12.374 SystemCheck[196:2028] gpucheck: glkit.view PASS 30 glkView:drawInRect: calls at 53.5/s; framesDisplayed 29; drawable 1125x2436; frame 30 blue
+2026-12-31 20:13:12.557 SystemCheck[196:2028] gpucheck: glkit.snapshot PASS snapshot 120x120 pt at scale 3 (360x360 px): the quadrants the right way up
+2026-12-31 20:13:12.805 SystemCheck[196:2028] gpucheck: glkit.base_effect PASS GLKBaseEffect (constant colour): centre orange, corner blue
+2026-12-31 20:13:13.027 SystemCheck[196:2028] gpucheck: glkit.texture_loader PASS textureWithContentsOfData:: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+2026-12-31 20:13:13.160 SystemCheck[196:2028] gpucheck: glkit.texture_loader.async PASS asynchronously, on the sharegroup: 16x16 PNG as texture 1, the image's top row at t = 0 (GLKit's default), colours right
+2026-12-31 20:13:14.306 SystemCheck[196:2028] gpucheck: displaylink.0 PASS preferredFramesPerSecond 0: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+2026-12-31 20:13:15.433 SystemCheck[196:2028] gpucheck: displaylink.60 PASS preferredFramesPerSecond 60: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+2026-12-31 20:13:16.579 SystemCheck[196:2028] gpucheck: displaylink.120 PASS preferredFramesPerSecond 120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+2026-12-31 20:13:17.724 SystemCheck[196:2028] gpucheck: displaylink.range120 PASS preferredFrameRateRange 120-120: 55.0 frames/s over 1.02 s (screen max 55, link.duration 18.2 ms)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 11%, 45.6 C, 194 switches (132 up, 62 down, 0 capped, 1224 us at most); ms per MHz: 260:3632 338:645 385:18 455:33 572:165 683:70 764:125 839:0 949:187 1053:5391
+2026-12-31 20:13:19.694 SystemCheck[196:2028] gpucheck: coreimage.eagl + <CIContext: 0x<addr> (opengles2 1)>
+2026-12-31 20:13:19.784 SystemCheck[196:2028] gpucheck: coreimage.eagl PASS contextWithEAGLContext:: CIColorInvert of red rendered cyan
+2026-12-31 20:13:20.020 SystemCheck[196:2028] gpucheck: coreimage.software + <CIContext: 0x<addr> (metal 2) MTLDevice=0x<addr>>
+2026-12-31 20:13:20.072 SystemCheck[196:3019] native-metal: libraryData answered: _ci_early_out carries metallib 1256560 bytes, emulated MTLLibraryData object with logging vtable, caller Metal+19c6c
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData vtable slot 21 (offset 0xa8) entered a=0xac0c b=0x1a30 c=0x<addr> position 0 of 1256560 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 source-ok 6704 bytes at 44044 sum 563516 first 0xde last 0x0
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 1/14 copied 512 of 6704 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 2/14 copied 1024 of 6704 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 3/14 copied 1536 of 6704 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 4/14 copied 2048 of 6704 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 5/14 copied 2560 of 6704 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 6/14 copied 3072 of 6704 bytes
+2026-12-31 20:13:20.073 SystemCheck[196:3019] native-metal: libraryData slot 21 copy block 7/14 copied 3584 of 6704 bytes
+gpucheck: coreimage.software CRASHED SIGSEGV (the next launch marks it and goes on)
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 9%, 50.0 C, 205 switches (140 up, 65 down, 0 capped, 1224 us at most); ms per MHz: 260:2421 338:3414 385:1345 455:33 572:18 683:0 764:0 839:0 949:1249 1053:1450
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 47.0 C, 212 switches (144 up, 68 down, 0 capped, 1224 us at most); ms per MHz: 260:707 338:428 385:8795 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 47.0 C, 214 switches (145 up, 69 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:278 385:9647 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 48.0 C, 214 switches (145 up, 69 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:0 385:9926 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 46.0 C, 217 switches (147 up, 70 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:500 385:8774 455:0 572:0 683:0 764:650 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 47.0 C, 219 switches (148 up, 71 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:279 385:9647 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 47.0 C, 221 switches (149 up, 72 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1145 385:8784 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 12%, 66.0 C, 226 switches (152 up, 74 down, 0 capped, 1224 us at most); ms per MHz: 260:33 338:278 385:8335 455:0 572:16 683:0 764:0 839:0 949:0 1053:1225
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 44.0 C, 229 switches (153 up, 76 down, 0 capped, 1224 us at most); ms per MHz: 260:20390 338:1053 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:571
+2026-12-31 20:15:02.540 SystemCheck[212:3938] gpucheck: log /var/mobile/Containers/Data/Application/<uuid>/Documents/gpucheck.log, 84 tests, 1 marked from earlier launches
+2026-12-31 20:15:02.540 SystemCheck[212:3938] gpucheck: resume: the last launch died in coreimage.software: CRASHED SIGSEGV: the app died
+2026-12-31 20:15:02.548 SystemCheck[212:3938] gpucheck: coreimage.software CRASHED SIGSEGV: the app died
+2026-12-31 20:15:03.694 SystemCheck[212:3938] gpucheck: coreimage.default + <CIContext: 0x<addr> (metal 1) MTLDevice=0x<addr>>
+gpucheck: coreimage.default CRASHED SIGSEGV (the next launch marks it and goes on)
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 8%, 47.0 C, 240 switches (161 up, 79 down, 0 capped, 1224 us at most); ms per MHz: 260:4108 338:2176 385:1168 455:587 572:0 683:656 764:0 839:0 949:0 1053:1248
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 46.0 C, 258 switches (173 up, 85 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1674 385:4741 455:3524 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 7%, 46.0 C, 275 switches (184 up, 91 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1552 385:4867 455:3522 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 455 MHz (at most 1053), 612500 uV, load 7%, 47.0 C, 294 switches (196 up, 98 down, 0 capped, 1224 us at most); ms per MHz: 260:472 338:1519 385:4707 455:3242 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 47.0 C, 311 switches (207 up, 104 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1674 385:5049 455:3216 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 13%, 53.0 C, 327 switches (218 up, 109 down, 0 capped, 1224 us at most); ms per MHz: 260:174 338:1501 385:4359 455:2350 572:259 683:0 764:0 839:0 949:0 1053:1294
+2026-12-31 20:16:01.115 SystemCheck[213:4204] gpucheck: log /var/mobile/Containers/Data/Application/<uuid>/Documents/gpucheck.log, 84 tests, 2 marked from earlier launches
+2026-12-31 20:16:01.115 SystemCheck[213:4204] gpucheck: resume: the last launch died in coreimage.default: CRASHED SIGSEGV: the app died
+2026-12-31 20:16:01.122 SystemCheck[213:4204] gpucheck: coreimage.default CRASHED SIGSEGV: the app died
+2026-12-31 20:16:02.123 SystemCheck[213:4204] gpucheck: metal.device + MTLCreateSystemDefaultDevice: Mali-G72
+2026-12-31 20:16:02.124 SystemCheck[213:4204] gpucheck: metal.device + MTLCopyAllDevices: not exported
+2026-12-31 20:16:02.124 SystemCheck[213:4204] gpucheck: metal.device + CAMetalLayer: the class is there
+2026-12-31 20:16:02.127 SystemCheck[213:4204] gpucheck: metal.device + supports MTLGPUFamilyApple4 (A11): NO
+2026-12-31 20:16:02.128 SystemCheck[213:4204] gpucheck: metal.device PASS Mali-G72
+2026-12-31 20:16:02.399 SystemCheck[213:4204] gpucheck: metal.compute PASS add_one over 64 floats on Mali-G72: all right
+2026-12-31 20:16:02.822 SystemCheck[213:4204] gpucheck: scenekit.gles2 + renderingAPI OpenGL ES 2, eaglContext set
+2026-12-31 20:16:02.822 SystemCheck[213:4204] gpucheck: scenekit.gles2 + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+2026-12-31 20:16:03.848 SystemCheck[213:4204] gpucheck: scenekit.gles2 PASS OpenGL ES 2: 49 renderer:updateAtTime: calls in 1.0 s (48/s)
+2026-12-31 20:16:03.967 SystemCheck[213:4204] gpucheck: scenekit.gles2.snapshot + renderingAPI OpenGL ES 2, eaglContext set
+2026-12-31 20:16:03.967 SystemCheck[213:4204] gpucheck: scenekit.gles2.snapshot + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+2026-12-31 20:16:05.212 SystemCheck[213:4204] gpucheck: scenekit.gles2.snapshot PASS OpenGL ES 2 snapshot 1125x2436: the magenta box in the middle, black around it
+2026-12-31 20:16:05.383 SystemCheck[213:4204] gpucheck: spritekit.view + on screen now for 1 s: an orange square turning on dark grey, SpriteKit's FPS at the bottom right
+2026-12-31 20:16:06.464 SystemCheck[213:4204] gpucheck: spritekit.view FAIL 13 update: calls in 1.1 s
+gpucheck: spritekit.texture CRASHED SIGSEGV (the next launch marks it and goes on)
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 24%, 56.0 C, 340 switches (226 up, 114 down, 0 capped, 1224 us at most); ms per MHz: 260:1873 338:670 385:1047 455:0 572:199 683:0 764:33 839:0 949:90 1053:5961
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 48.0 C, 357 switches (237 up, 120 down, 0 capped, 1224 us at most); ms per MHz: 260:236 338:1397 385:5373 455:2933 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 7%, 47.0 C, 374 switches (248 up, 126 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1657 385:4759 455:3522 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 455 MHz (at most 1053), 612500 uV, load 7%, 48.0 C, 391 switches (260 up, 131 down, 0 capped, 1224 us at most); ms per MHz: 260:473 338:1282 385:4943 455:3250 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 48.0 C, 408 switches (271 up, 137 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1676 385:5158 455:3105 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 338 MHz (at most 1053), 581250 uV, load 13%, 49.0 C, 421 switches (280 up, 141 down, 0 capped, 1224 us at most); ms per MHz: 260:222 338:4995 385:878 455:2275 572:17 683:244 764:0 839:0 949:0 1053:1298
+2026-12-31 20:17:00.516 SystemCheck[214:4441] gpucheck: log /var/mobile/Containers/Data/Application/<uuid>/Documents/gpucheck.log, 84 tests, 3 marked from earlier launches
+2026-12-31 20:17:00.516 SystemCheck[214:4441] gpucheck: resume: the last launch died in spritekit.texture: CRASHED SIGSEGV: the app died
+2026-12-31 20:17:00.526 SystemCheck[214:4441] gpucheck: spritekit.texture CRASHED SIGSEGV: the app died
+2026-12-31 20:17:01.600 SystemCheck[214:4441] gpucheck: scenekit.default + renderingAPI Metal, eaglContext nil
+2026-12-31 20:17:01.600 SystemCheck[214:4441] gpucheck: scenekit.default + on screen now for 1 s: a magenta box turning on black, SceneKit's statistics at the bottom
+2026-12-31 20:17:02.635 SystemCheck[214:4441] gpucheck: scenekit.default FAIL Metal: 26 renderer:updateAtTime: calls in 1.0 s
+2026-12-31 20:17:02.864 SystemCheck[214:4441] gpucheck: done 68 pass, 3 fail, 3 crashed, 0 hung, 10 skipped (84 tests, 2.3 s)
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 3%, 57.0 C, 431 switches (287 up, 144 down, 0 capped, 1224 us at most); ms per MHz: 260:17101 338:684 385:0 455:18 572:146 683:375 764:0 839:520 949:66 1053:1298
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 0%, 44.0 C, 431 switches (287 up, 144 down, 0 capped, 1224 us at most); ms per MHz: 260:25314 338:0 385:0 455:0 572:0 683:0 764:0 839:0 949:0 1053:0
+2026-12-31 20:17:49.066 SystemCheck[214:4441] metalcheck: run: 137 tests
+2026-12-31 20:17:49.067 SystemCheck[214:4441] metalcheck: system + iOS 16.5 (20F66), iPhone10,3 (D22AP)
+2026-12-31 20:17:49.067 SystemCheck[214:4441] metalcheck: system + kernel: Darwin Kernel Version 22.5.0: Tue Dec 29 20:08:57 -03 2026
+2026-12-31 20:17:49.068 SystemCheck[214:4441] metalcheck: system + the shared cache: 20F66's, slide 0x<addr>
+2026-12-31 20:17:49.068 SystemCheck[214:4441] metalcheck: system PASS iOS 16.5 (20F66) on iPhone10,3
+2026-12-31 20:17:49.068 SystemCheck[214:4441] metalcheck: app.no_opengles + OpenGLES.framework in the process: yes (the main program links it)
+2026-12-31 20:17:49.069 SystemCheck[214:4441] metalcheck: app.no_opengles + the port's GL library in the process: YES
+2026-12-31 20:17:49.069 SystemCheck[214:4441] metalcheck: app.no_opengles SKIP the main program links OpenGL ES (the GPU tab needs it): Metal is tested next to the port's GL
+2026-12-31 20:17:49.069 SystemCheck[214:4441] metalcheck: gpu.service SKIP no HakiosGPU service: not the K40 port (or its GPU was not started)
+2026-12-31 20:17:49.070 SystemCheck[214:4441] metalcheck: gpu.params SKIP no HakiosGPU to ask
+2026-12-31 20:17:49.072 SystemCheck[214:4441] metalcheck: gpu.supply SKIP the kernel says nothing of the GPU's speeds and supply levels (kern.hakios.gpu_supply: the K40 port's kernel, 12-23 on)
+2026-12-31 20:17:49.073 SystemCheck[214:4441] metalcheck: metal.services + IOAcceleratorES "sgx": MetalPluginName HakiosMetal, MetalPluginClassName HakiosMetalDevice
+2026-12-31 20:17:49.073 SystemCheck[214:4441] metalcheck: metal.services PASS 1 IOAcceleratorES service(s), 1 naming a Metal plug-in
+2026-12-31 20:17:49.077 SystemCheck[214:4441] metalcheck: metal.private + _MTLCommandQueue._commandBufferSemaphore at +0xd0, @"NSObject<OS_dispatch_semaphore>"
+2026-12-31 20:17:49.078 SystemCheck[214:4441] metalcheck: metal.private + _MTLCommandQueue._completionQueue at +0x140, @"NSObject<OS_dispatch_queue>"
+2026-12-31 20:17:49.078 SystemCheck[214:4441] metalcheck: metal.private + _MTLCommandBuffer._needsCommandBufferSemaphoreSignal at +0x180, B
+2026-12-31 20:17:49.082 SystemCheck[214:4441] metalcheck: metal.private PASS 12 classes and initialisers, 3 ivars, 2 protocols: all there
+2026-12-31 20:17:49.083 SystemCheck[214:4441] metalcheck: metal.adddevice + at its 20F66 address: its first 8 instructions
+2026-12-31 20:17:49.084 SystemCheck[214:4441] metalcheck: metal.adddevice PASS MTLAddDevice found by name (not called here)
+2026-12-31 20:17:49.087 SystemCheck[214:4441] metalcheck: metal.device + class NativeBridgeMetalDevice, registry ID 4294967593, unified memory 1
+2026-12-31 20:17:49.090 SystemCheck[214:4441] metalcheck: metal.device PASS "Mali-G72", Apple family 1/4/7 1/0/0
+2026-12-31 20:17:49.091 SystemCheck[214:4441] metalcheck: metal.register PASS "Mali-G72" (NativeBridgeMetalDevice), from Metal's own discovery: nothing registered here
+2026-12-31 20:17:49.142 SystemCheck[214:4441] metalcheck: metal.queue70 PASS 70 command buffers committed and completed, one after the other
+2026-12-31 20:17:49.149 SystemCheck[214:4441] metalcheck: metal.clear.offscreen PASS cleared to blue and read back: B G R A 255 0 0 255
+2026-12-31 20:17:49.153 SystemCheck[214:4441] metalcheck: metal.clear.layer + drawable 360x360, NBTexture
+2026-12-31 20:17:49.159 SystemCheck[214:4441] metalcheck: metal.clear.layer PASS a blue frame presented (top right of the screen), read back B G R A 255 0 0 255
+2026-12-31 20:17:49.195 SystemCheck[214:4441] metalcheck: metal.triangle.offscreen FAIL no pipeline ((null))
+2026-12-31 20:17:49.226 SystemCheck[214:4441] metalcheck: metal.triangle.layer FAIL no pipeline ((null))
+2026-12-31 20:17:49.236 SystemCheck[214:4441] metalcheck: metal.compute + pipeline: 384 threads a group at most, 32 wide
+2026-12-31 20:17:49.249 SystemCheck[214:4441] metalcheck: metal.compute PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 RGBA16Float pattern on the GPU: RGBA16Float: 0 of 4096 halves wrong; (5,7) 3100 3300 3200 3c00 -> 3100 3300 3200 3c00
+2026-12-31 20:17:49.254 SystemCheck[214:4441] metalcheck: metal.compute.unorm8 + pipeline: 384 threads a group at most, 32 wide
+2026-12-31 20:17:49.259 SystemCheck[214:4441] metalcheck: metal.compute.unorm8 PASS BlitKernel_Unorm (the system's AV1 decoder's) copied a 32x32 pattern on the GPU: every texel back
+2026-12-31 20:17:49.262 SystemCheck[214:4441] metalcheck: metal.lib + its functions: k_iota k_add k_gradient k_reduce k_constants k_sizes k_sizes_rw k_sizes_ro k_gradient_n k_gradient16 k_store_uint v_fullscreen v_colored v_clip1 v_clip2 f_color f_solid f_texture
+2026-12-31 20:17:49.263 SystemCheck[214:4441] metalcheck: metal.lib PASS alioth-tests.metallib: 18 functions
+2026-12-31 20:17:49.280 SystemCheck[214:4441] metalcheck: metal.vertex PASS every pixel B G R A 191 128 64 255: the vertex function made the triangle, the fragment its colour
+2026-12-31 20:17:49.297 SystemCheck[214:4441] metalcheck: metal.vbuffer PASS 2016 pixels inside interpolated right, 2016 outside left as cleared
+2026-12-31 20:17:49.315 SystemCheck[214:4441] metalcheck: metal.texture PASS 16x16 blocks of the texture's 4x4 texels, every pixel right
+2026-12-31 20:17:49.360 SystemCheck[214:4441] metalcheck: metal.compressed FAIL PVRTC RGBA 4bpp: the command buffer ended with status 5: drawPrimitives: draw: Bind(Unsupported(Unsupported { feature: Format, needs: AnyOf([[Extension(ImgFormatPvrtc), Format { format: VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG, usage: SampledImage }]]), location: None, symbol: None }))
+metalcheck: metal.compressed FAIL PVRTC RGBA 4bpp: the command buffer ended with status 5: drawPrimitives: draw: Bind(Unsupported(Unsupported { feature: Format, needs: AnyOf([[Extension(ImgFormatPvrtc), Format { format: VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG, usage: Sample
+metalcheck: ... dImage }]]), location: None, symbol: None }))
+2026-12-31 20:17:49.419 SystemCheck[214:4441] metalcheck: metal.packed32 PASS RGB10A2Unorm, BGR10A2Unorm, RG11B10Float and RGB9E5Float: every field in its channel
+2026-12-31 20:17:49.434 SystemCheck[214:4441] metalcheck: metal.blend PASS half red over blue: every pixel B G R A 128 0 128 255
+2026-12-31 20:17:49.448 SystemCheck[214:4441] metalcheck: metal.viewport PASS green in the top left quarter only
+2026-12-31 20:17:49.461 SystemCheck[214:4441] metalcheck: metal.scissor PASS green in the top left quarter only
+2026-12-31 20:17:49.489 SystemCheck[214:4441] metalcheck: metal.cull PASS back faces culled: the red (counter-clockwise) kept; front faces culled: the green kept
+2026-12-31 20:17:49.502 SystemCheck[214:4441] metalcheck: metal.clip FAIL one distance: no pipeline (v_clip1 + f_solid): render pipeline: render pipeline: Unsupported(Unsupported { feature: ClipDistance, needs: AnyOf([[Feature(ShaderClipDistance)]]), location: Some(Metadata { entry: Some("v_clip1"), arg: None, key: None }), symbol: None })
+metalcheck: metal.clip FAIL one distance: no pipeline (v_clip1 + f_solid): render pipeline: render pipeline: Unsupported(Unsupported { feature: ClipDistance, needs: AnyOf([[Feature(ShaderClipDistance)]]), location: Some(Metadata { entry: Some("v_clip1"), arg: None, key: N
+metalcheck: ... one }), symbol: None })
+2026-12-31 20:17:49.518 SystemCheck[214:4441] metalcheck: metal.blendcolor PASS every pixel the blend colour, B G R A 191 128 64 255
+2026-12-31 20:17:49.533 SystemCheck[214:4441] metalcheck: metal.indirect FAIL 4096 pixels wrong; (32,32) 0 0 0 255 (green wanted)
+2026-12-31 20:17:49.539 SystemCheck[214:4441] metalcheck: metal.heap PASS a buffer of a 1024 KB heap written on the GPU, every value right (heap used 1024 bytes)
+2026-12-31 20:17:49.552 SystemCheck[214:4441] metalcheck: metal.indirect.dispatch FAIL 128 and 192 of 256 wrong (d1[0] 0x<addr>, d1[128] 0x<addr>; d2[0] 0x<addr>, d2[191] 0x<addr>, d2[192] 0x<addr>)
+2026-12-31 20:17:49.573 SystemCheck[214:4441] metalcheck: metal.depth PASS the nearer red half kept, the farther blue only where nothing nearer was
+2026-12-31 20:17:49.596 SystemCheck[214:4441] metalcheck: metal.msaa PASS resolved: inside white, outside black, 64 edge pixels grey
+2026-12-31 20:17:49.599 SystemCheck[214:4441] metalcheck: metal.iota PASS 256 values, each 3i + 1
+2026-12-31 20:17:49.621 SystemCheck[214:4441] metalcheck: metal.event PASS set after the commit, heard as 1 in 18.7 ms, the kernel's 256 values already there
+2026-12-31 20:17:49.627 SystemCheck[214:4441] metalcheck: metal.add PASS 1024 sums right
+2026-12-31 20:17:49.638 SystemCheck[214:4441] metalcheck: metal.gradient PASS the gradient, every texel converted to RGBA8 right
+2026-12-31 20:17:49.668 SystemCheck[214:4441] metalcheck: metal.sizes PASS 16x12 every way: write 16x12; read_write 16x12; read 16x12
+2026-12-31 20:17:49.689 SystemCheck[214:4441] metalcheck: metal.gradient.n PASS RGBA8Unorm and RGBA32Float, every texel right
+2026-12-31 20:17:49.699 SystemCheck[214:4441] metalcheck: metal.gradient16 PASS every texel converted from half to RGBA8 right
+2026-12-31 20:17:49.714 SystemCheck[214:4441] metalcheck: metal.store.uint PASS every texel (x, y, 7, 255)
+2026-12-31 20:17:49.726 SystemCheck[214:4441] metalcheck: metal.reduce PASS 1 + 2 + ... + 256 = 32896, in four groups of 64
+2026-12-31 20:17:49.738 SystemCheck[214:4441] metalcheck: metal.constants PASS specialised: every d[i] = 2i + 10
+2026-12-31 20:17:49.741 SystemCheck[214:4441] metalcheck: metal.blit PASS fill, buffer to texture, texture to buffer: every byte 0x5a
+2026-12-31 20:17:49.745 SystemCheck[214:4441] metalcheck: metal.blit.copy PASS buffer to buffer, to a texture, its middle to a second texture, back to a buffer: all 256 bytes
+2026-12-31 20:17:49.784 SystemCheck[214:4441] metalcheck: metal.view.range PASS a pass into mip level 2 (cleared) and level 1 (drawn), six into a cube's faces, views of levels 1-2, of face 3 and of the six as a 2D array, and a kernel from a view of level 2 into a view of level 3: every texel
+2026-12-31 20:17:49.871 SystemCheck[214:4441] metalcheck: metal.mipmaps PASS an RGBA8 chain (the two halves at every level, their average at 1x1), an RGBA16Float one (0.5 throughout) and every face of a cube (face 3 green, face 0 black, down to 1x1)
+2026-12-31 20:17:49.895 SystemCheck[214:4441] metalcheck: metal.spritekit FAIL the middle (32,32) 0 0 0 255, a corner (4,4) 0 0 0 255 (B G R A: magenta and black wanted)
+2026-12-31 20:17:49.897 SystemCheck[214:4441] metalcheck: metal.scenekit + renderingAPI Metal, device Mali-G72
+2026-12-31 20:17:49.926 SystemCheck[214:4441] metalcheck: metal.scenekit FAIL the middle came back R G B A 255 255 255 255 (magenta wanted)
+2026-12-31 20:17:52.141 SystemCheck[214:4441] metalcheck: metal.mtkview PASS 90 frames in 2 s (45 a second), 90 completed, none failed
+2026-12-31 20:17:54.235 SystemCheck[214:4441] metalcheck: metal.engine + 198 frames in 2.01 s (99 a second): 65536 pixels lit, 43457 changes along the rows, bloom peak 1.01, particle 0 at y 1.13 (started 3.49)
+2026-12-31 20:17:54.243 SystemCheck[214:4441] metalcheck: metal.engine PASS 198 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 99 a second, every one completed
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 23%, 68.0 C, 458 switches (302 up, 156 down, 0 capped, 1224 us at most); ms per MHz: 260:2662 338:991 385:308 455:1179 572:1372 683:568 764:1126 839:212 949:0 1053:1445
+2026-12-31 20:17:57.842 SystemCheck[214:4441] metalcheck: metal.engine.screen PASS 30 engine frames at 1125x2436 on screen in 3.1 s: 9.5 a second (0 times no drawable), every one completed
+2026-12-31 20:18:01.372 SystemCheck[214:4441] metalcheck: metal.engine.screen2 PASS 8 engine frames at 1125x2436 on screen in 3.2 s: 2.5 a second (0 times no drawable), every one completed
+2026-12-31 20:18:01.466 SystemCheck[214:4441] metalcheck: metal.features + right: cube map, two attachments, stencil, texture array
+2026-12-31 20:18:01.466 SystemCheck[214:4441] metalcheck: metal.features FAIL framebuffer fetch: the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("f_fetch
+metalcheck: metal.features FAIL framebuffer fetch: the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Fe
+metalcheck: ... ature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("f_fetch"), arg: Some(2), key: None } at Color(0)), symbol: None })
+2026-12-31 20:18:01.503 SystemCheck[214:4441] metalcheck: metal.parallel PASS two sub-encoders, the second encoded first on another thread: red | green, in the order they were made
+2026-12-31 20:18:01.563 SystemCheck[214:4441] metalcheck: metal.swizzle PASS three swizzles (two views, one descriptor's), each through sample() and read(): every texel right
+2026-12-31 20:18:01.594 SystemCheck[214:4441] metalcheck: metal.vertex.texture PASS a vertex function's texture, through sample() with a vertex sampler and read(): every pixel its colour
+2026-12-31 20:18:02.025 SystemCheck[214:4441] metalcheck: metal.mps PASS MPS takes the device; a Gaussian blur (sigma 2: middle 0.0390, sum 1.000) and a 16 x 16 matrix product right
+2026-12-31 20:18:02.590 SystemCheck[214:4441] metalcheck: mps.histogram PASS R8 and BGRA8 histograms (256 bins) right; a clipped quarter added on right (MPSImageHistogram)
+2026-12-31 20:18:02.593 SystemCheck[214:4441] metalcheck: mps.blur PASS sigma 2: middle 0.0390, two away 0.0240, sum 1.000 (MPSImageGaussianBlur)
+2026-12-31 20:18:02.611 SystemCheck[214:4441] metalcheck: mps.convolution PASS a 3 x 3 sharpen of 16 x 12 right, edges clamped (MPSImageConvolution)
+metalcheck: mps.scale CRASHED SIGABRT (the next launch marks it and goes on)
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 30%, 58.0 C, 472 switches (311 up, 161 down, 0 capped, 1224 us at most); ms per MHz: 260:1576 338:621 385:437 455:0 572:40 683:19 764:0 839:0 949:37 1053:7154
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 50.0 C, 489 switches (322 up, 167 down, 0 capped, 1224 us at most); ms per MHz: 260:473 338:1544 385:5555 455:2347 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 47.0 C, 507 switches (334 up, 173 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1675 385:4740 455:3524 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 385 MHz (at most 1053), 587500 uV, load 7%, 48.0 C, 524 switches (345 up, 179 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1675 385:4743 455:3521 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 455 MHz (at most 1053), 612500 uV, load 7%, 48.0 C, 543 switches (357 up, 186 down, 0 capped, 1224 us at most); ms per MHz: 260:0 338:1953 385:3464 455:4523 572:0 683:0 764:0 839:0 949:0 1053:0
+mali: dvfs: 260 MHz (at most 1053), 581250 uV, load 10%, 46.0 C, 557 switches (366 up, 191 down, 0 capped, 1224 us at most); ms per MHz: 260:2854 338:838 385:2585 455:2450 572:0 683:0 764:0 839:0 949:16 1053:1237
+2026-12-31 20:18:56.274 SystemCheck[215:4861] metalcheck: run: 137 tests (mps.scale took the last launch down: marked, skipped until Run again)
+2026-12-31 20:18:57.578 SystemCheck[215:4861] metalcheck: metal.event PASS set after the commit, heard as 1 in 16.5 ms, the kernel's 256 values already there
+2026-12-31 20:19:00.121 SystemCheck[215:4861] metalcheck: metal.mtkview PASS 92 frames in 2 s (46 a second), 92 completed, none failed
+2026-12-31 20:19:02.211 SystemCheck[215:4861] metalcheck: metal.engine + 198 frames in 2.01 s (98 a second): 65536 pixels lit, 43457 changes along the rows, bloom peak 1.01, particle 0 at y 1.13 (started 3.49)
+2026-12-31 20:19:02.220 SystemCheck[215:4861] metalcheck: metal.engine PASS 198 engine frames (compute + indirect particles, depth-only shadow, 4x MSAA HDR with shadow compare, bloom through mip levels, sRGB composite), 98 a second, every one completed
+2026-12-31 20:19:05.750 SystemCheck[215:4861] metalcheck: metal.engine.screen PASS 29 engine frames at 1125x2436 on screen in 3.1 s: 9.3 a second (0 times no drawable), every one completed
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 33%, 66.0 C, 586 switches (385 up, 201 down, 0 capped, 1224 us at most); ms per MHz: 260:790 338:770 385:1389 455:743 572:558 683:1101 764:384 839:446 949:0 1053:3634
+2026-12-31 20:19:09.314 SystemCheck[215:4861] metalcheck: metal.engine.screen2 PASS 9 engine frames at 1125x2436 on screen in 3.2 s: 2.8 a second (0 times no drawable), every one completed
+2026-12-31 20:19:10.395 SystemCheck[215:4861] metalcheck: mps.scale CRASHED took the application down at an earlier launch (Run again to try it)
+2026-12-31 20:19:10.522 SystemCheck[215:4861] metalcheck: mps.probe PASS R32F: 10x16 w ok, w+r1 ok, w+r2 ok; 16x16 w ok, w+r1 ok, w+r2 ok; 17x17 w ok, w+r1 ok, w+r2 ok; 33x33 w ok, w+r1 ok, w+r2 ok; 64x16 w ok, w+r1 ok, w+r2 ok | RGBA16F: 10x16 w ok, w+r1 ok, w+r2 ok; 16x16 w ok, w+r1 ok, w+r2 ok; 17x17 w ok, w+r1 ok, w+r2 ok; 33x33 w ok, w+r1 ok, w+r2 ok; 64x16 w ok, w+r1 ok, w+r2 ok | RGBA32F: 1
+metalcheck: mps.probe PASS R32F: 10x16 w ok, w+r1 ok, w+r2 ok; 16x16 w ok, w+r1 ok, w+r2 ok; 17x17 w ok, w+r1 ok, w+r2 ok; 33x33 w ok, w+r1 ok, w+r2 ok; 64x16 w ok, w+r1 ok, w+r2 ok | RGBA16F: 10x16 w ok, w+r1 ok, w+r2 ok; 16x16 w ok, w+r1 ok, w+r2 ok; 17x17 w ok, w+r1 ok
+metalcheck: ... , w+r2 ok; 33x33 w ok, w+r1 ok, w+r2 ok; 64x16 w ok, w+r1 ok, w+r2 ok | RGBA32F: 10x16 w ok, w+r1 ok, w+r2 ok; 16x16 w ok, w+r1 ok, w+r2 ok; 17x17 w ok, w+r1 ok, w+r2 ok; 33x33 w ok, w+r1 ok, w+r2 ok; 64x16 w ok, w+r1 ok, w+r2 ok | blur sigma 1, the sum left: 
+metalcheck: ... 9: 1.000, 15: 1.000, 16: 1.000, 17: 1.000, 24: 1.000, 33: 1.000
+2026-12-31 20:19:10.542 SystemCheck[215:4861] metalcheck: metal.cvtexture PASS a 4:2:0 frame's two planes through CVMetalTextureCache (R8 64x32, RG8 32x16): every sample right
+2026-12-31 20:19:10.601 SystemCheck[215:4861] metalcheck: metal.msaa.stencil PASS 4x multisampled BGRA8 + 4x Depth32Float_Stencil8 / Stencil8, memoryless, resolved: a clip written into the stencil with no colour, the cover drawn only inside it
+2026-12-31 20:19:10.773 SystemCheck[215:4861] metalcheck: metal.stencil.levels FAIL one memoryless 4x pass cut by an indexed indirect draw (index offset 4) whose arguments the pass wrote: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, sy
+metalcheck: metal.stencil.levels FAIL one memoryless 4x pass cut by an indexed indirect draw (index offset 4) whose arguments the pass wrote: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresA
+metalcheck: ... ndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None }); one memoryless 4x pass cut by a draw of 3,000,000 instances: a pipeline or a depth/stencil state was refused: render pipeline: render pipeline: Unsupported(Unsuppo
+metalcheck: ... rted { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None }) (right: one memoryless 4x pass, Depth32Float_Stencil8; two 4x passes, Depth32Float_Stencil8 stored and loaded; two 1x passes, Depth32Flo
+metalcheck: ... at_Stencil8 stored and loaded; two 4x passes, Stencil8 stored and loaded)
+2026-12-31 20:19:10.798 SystemCheck[215:4861] metalcheck: metal.stencil.ref PASS a stencil reference of 259 written and tested as 255 (clamped), and one descriptor for both faces tested against the front reference by front faces and the back one by back faces
+2026-12-31 20:19:10.841 SystemCheck[215:4861] metalcheck: metal.fresh.contents PASS zeros: 6 new 64x64 RGBA8 textures read with -getBytes: and 6 new 16 KB buffers, each after one of its shape was written and let go, and a fresh render target sampled before it was drawn
+2026-12-31 20:19:10.908 SystemCheck[215:4861] metalcheck: metal.stencil.edges PASS Maps' stencil where its triangles cover pixels in part (a mesh with no gap or overlap, its inner edges slanted across pixels): green and no red inside, red outside, in every way: 4x memoryless, greater-or-equal, the mesh once; 4x memoryless, not-equal, the mesh twice blended; 1x, greater-or-equal, the mesh once; 1x,
+metalcheck: metal.stencil.edges PASS Maps' stencil where its triangles cover pixels in part (a mesh with no gap or overlap, its inner edges slanted across pixels): green and no red inside, red outside, in every way: 4x memoryless, greater-or-equal, the mesh once; 4x memor
+metalcheck: ... yless, not-equal, the mesh twice blended; 1x, greater-or-equal, the mesh once; 1x, not-equal, the mesh twice blended
+2026-12-31 20:19:10.977 SystemCheck[215:4861] metalcheck: metal.maps.satellite FAIL the pipeline of the framebuffer read (4x, Depth32Float_Stencil8) was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Feature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), locatio
+metalcheck: metal.maps.satellite FAIL the pipeline of the framebuffer read (4x, Depth32Float_Stencil8) was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: FramebufferFetch, needs: AnyOf([[Feature(RasterizationOrderColorAttachmentAccess)], [Fe
+metalcheck: ... ature(FragmentShaderPixelInterlock), Feature(FragmentStoresAndAtomics)]]), location: Some(Metadata { entry: Some("ms_tint"), arg: Some(0), key: None } at Color(0)), symbol: None })
+MESA: error: DRM_IOCTL_PANFROST_CREATE_BO failed (err=22)
+2026-12-31 20:19:11.001 SystemCheck[215:4861] metalcheck: metal.restart FAIL 32-bit indices: the command buffer ended with status 5: endEncoding: end encoding: OutOfMemory(Device)
+2026-12-31 20:19:11.307 SystemCheck[215:4861] metalcheck: metal.enqueue PASS B, committed first, scheduled after the A enqueued before it: its wait lasted 304 ms, A's fill landed
+2026-12-31 20:19:11.313 SystemCheck[215:4861] metalcheck: metal.status PASS Completed by polling after 1.25 ms, 4096 values right; kernel 0.181 ms, GPU 0.100 ms from 0.181 ms after the commit
+2026-12-31 20:19:11.334 SystemCheck[215:4861] metalcheck: metal.mrt.clear PASS each of three attachments got its own clear colour, in a clear-only pass and in a pass with a draw (the loading attachment kept what it held)
+2026-12-31 20:19:11.341 SystemCheck[215:4861] metalcheck: metal.lod.clamp + level 3 sampled: plain 1.00 1.00 1.00 1.00; with the binding's lod range 0..1 0.00 1.00 0.00 1.00
+2026-12-31 20:19:11.342 SystemCheck[215:4861] metalcheck: metal.lod.clamp PASS the dispatch ran, and the binding's lod range 0..1 turned level 3 into level 1 (plain: level 3)
+2026-12-31 20:19:11.363 SystemCheck[215:4861] metalcheck: metal.depth.clamp PASS a triangle beyond the far plane: clipped away with Clip, drawn with Clamp
+2026-12-31 20:19:11.393 SystemCheck[215:4861] metalcheck: metal.refused.skip FAIL pixel (8,0) 0 0 0 0: the left half should be the good draw's blue, the right the first pass's red clear
+2026-12-31 20:19:11.412 SystemCheck[215:4861] metalcheck: metal.dontcare PASS a DontCare depth store: the depth test inside the pass held, the colour kept across a second pass
+2026-12-31 20:19:12.128 SystemCheck[215:4861] metalcheck: metal.setbytes.many + 2048 draws with -setVertexBytes: and -setFragmentBytes:: encoded in 668.9 ms, run and done in 35.6 ms
+2026-12-31 20:19:12.173 SystemCheck[215:4861] metalcheck: metal.setbytes.many PASS 2048 points, each with its own bytes, every pixel right (encode 668.9 ms, run 35.6 ms)
+2026-12-31 20:19:12.194 SystemCheck[215:4861] metalcheck: metal.simd + SIMD-group width 32 (threadExecutionWidth 32)
+2026-12-31 20:19:12.194 SystemCheck[215:4861] metalcheck: metal.simd PASS 14 SIMD-group and quad functions right over 256 threads in groups of 32
+2026-12-31 20:19:12.205 SystemCheck[215:4861] metalcheck: metal.dispatch.nonuniform + 100x37 in 16x16: 0 unwritten, 0 written twice, 0 with a wrong group size; 1000 in 64s: 0 wrong; 0 words written past the grids
+2026-12-31 20:19:12.206 SystemCheck[215:4861] metalcheck: metal.dispatch.nonuniform PASS non-uniform threadgroups: 100x37 threads in 16x16 groups (edges 4 and 5 wide) each run once with its group's size, and 1000 in groups of 64 (an edge of 40) through a threadgroup barrier
+2026-12-31 20:19:12.214 SystemCheck[215:4861] metalcheck: metal.dispatch.nonuniform.grid + 100x37 in 16x16: 0 unwritten, 0 with a wrong grid shape; 3x2 groups of 8x4: 0 wrong; 0 words written past the grids
+2026-12-31 20:19:12.215 SystemCheck[215:4861] metalcheck: metal.dispatch.nonuniform.grid PASS the grid's shape in every threadgroup of a non-uniform 100x37 grid in 16x16 groups (7x3 groups, the edge ones 4 and 5 wide) and of 3x2 groups of 8x4: threadgroup_position_in_grid, threadgroups_per_grid, threads_per_grid, threads_per_threadgroup
+metalcheck: metal.dispatch.nonuniform.grid PASS the grid's shape in every threadgroup of a non-uniform 100x37 grid in 16x16 groups (7x3 groups, the edge ones 4 and 5 wide) and of 3x2 groups of 8x4: threadgroup_position_in_grid, threadgroups_per_grid, threads_per_grid, thr
+metalcheck: ... eads_per_threadgroup
+2026-12-31 20:19:12.223 SystemCheck[215:4861] metalcheck: metal.functions.more + 64 threads: atanh 0, asinh 0, acosh 0, sinpi 0, cospi 0, unpack_snorm4x8 0, quad_shuffle_down 0, thread_index_in_quadgroup 0, rhadd 0, hadd 0 wrong
+2026-12-31 20:19:12.224 SystemCheck[215:4861] metalcheck: metal.functions.more PASS atanh, asinh, acosh, sinpi, cospi (within 0.2%), unpack_snorm4x8_to_float, quad_shuffle_down, thread_index_in_quadgroup, rhadd and hadd right over 64 threads
+2026-12-31 20:19:12.230 SystemCheck[215:4861] metalcheck: metal.pointer.loop + 64 threads: 0 wrong sums read through a device pointer, 0 wrong words written through one, 0 wrong threadgroup walks
+2026-12-31 20:19:12.231 SystemCheck[215:4861] metalcheck: metal.pointer.loop PASS pointers advanced in loops: 14 floats read through a device pointer, 7 written through another, 4 through threadgroup memory, in each of 64 threads
+2026-12-31 20:19:12.237 SystemCheck[215:4861] metalcheck: metal.bitcast.repack + 64 threads x 8 words: 0 wrong
+2026-12-31 20:19:12.238 SystemCheck[215:4861] metalcheck: metal.bitcast.repack PASS as_type between uint and uchar4, uint2 and ushort4, ushort and uchar2, both ways, lane 0 the low bits, over 64 threads
+2026-12-31 20:19:12.247 SystemCheck[215:4861] metalcheck: metal.cube.write + 6 faces of 8x8: 0 texels wrong
+2026-12-31 20:19:12.248 SystemCheck[215:4861] metalcheck: metal.cube.write PASS a kernel wrote all six faces of an 8x8 cube texture (texturecube::write with a face), read back face by face
+2026-12-31 20:19:12.255 SystemCheck[215:4861] metalcheck: metal.cube.read + 6 faces of 8x8 read by a kernel: 0 texels wrong
+2026-12-31 20:19:12.256 SystemCheck[215:4861] metalcheck: metal.cube.read PASS a kernel read all six faces of an 8x8 cube texture made for shader reads only (texturecube::read with a face), every texel right
+2026-12-31 20:19:12.263 SystemCheck[215:4861] metalcheck: metal.atomic.cmpxchg + 64 threads: counter 64 (want 64), 0 wrong
+2026-12-31 20:19:12.264 SystemCheck[215:4861] metalcheck: metal.atomic.cmpxchg PASS compare-exchange: 64 retry-loop increments of one counter, and per thread a failing compare (expected read back) and a succeeding one
+2026-12-31 20:19:12.269 SystemCheck[215:4861] metalcheck: metal.threadgroup.multi + 2 groups x 64 threads x 4 reads: 0 wrong
+2026-12-31 20:19:12.270 SystemCheck[215:4861] metalcheck: metal.threadgroup.multi PASS two threadgroup buffers sized at dispatch (256 and 512 bytes) and a static threadgroup array, side by side, each thread's neighbour read back right in both groups
+2026-12-31 20:19:12.290 SystemCheck[215:4861] metalcheck: metal.point.coord + the point's corners (R,G): top left 12,12, top right 243,12, bottom left 12,243, bottom right 243,243; outside 0,0,255; clz 0 wrong of 33
+2026-12-31 20:19:12.291 SystemCheck[215:4861] metalcheck: metal.point.coord PASS a 32-pixel point sprite's [[point_coord]] from 0 at its top left to 1 at its bottom right, and clz of 32- and 16-bit values
+2026-12-31 20:19:12.299 SystemCheck[215:4861] metalcheck: metal.const.array + 64 threads: 0 wrong reads of constant arrays (float, uint, float3, a struct of float/ushort/uchar/half), 0 wrong 16-/8-bit ctz or popcount
+2026-12-31 20:19:12.300 SystemCheck[215:4861] metalcheck: metal.const.array PASS program-scope constant arrays of float, uint, float3 and a mixed struct read at run-time indices, and ctz / popcount of 16- and 8-bit values, over 64 threads
+2026-12-31 20:19:12.324 SystemCheck[215:4861] metalcheck: metal.occlusion FAIL results 4096 (want 4096), 2016 (want 0), 1 (want nonzero), 0x<addr> (want 0x<addr>, untouched)
+2026-12-31 20:19:12.348 SystemCheck[215:4861] metalcheck: metal.msaa.memoryless PASS resolved from a memoryless 4x attachment: 64 edge pixels grey; a clear-only pass resolved its colour
+2026-12-31 20:19:12.367 SystemCheck[215:4861] metalcheck: metal.msaa.drawable PASS a 4x pass resolved into the drawable (360x360): inside white, outside black, the edge grey
+2026-12-31 20:19:12.513 SystemCheck[215:4861] metalcheck: metal.msaa.screen PASS a 1125x2436 drawable, 4x colour + 4x depth/stencil (memoryless) resolved into it: inside white, outside black, the edge grey; left up beside the orange triangle
+2026-12-31 20:19:12.629 SystemCheck[215:4861] metalcheck: metal.msaa.many PASS into a texture: 1125x2436, 1 clip + 400 draws: 0 of 7 points wrong
+2026-12-31 20:19:12.792 SystemCheck[215:4861] metalcheck: metal.msaa.many.screen PASS into a drawable: 1125x2436, 1 clip + 400 draws: 0 of 7 points wrong
+com.apple.xpc.launchd|2026-12-31 20:19:13.647117 (pid/40/com.apple.PeopleViewService.LockScreenPeopleWidget-iOS.<uuid> [155]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:13.827368 (pid/40/com.apple.mobileslideshow.PhotosReliveWidget.<uuid> [187]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.154959 (pid/144/com.apple.WallpaperKit.CollectionsPoster [178]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.157617 (pid/144/com.apple.WatchFacesWallpaperSupport.ExtragalacticPoster [160]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.162801 (pid/40/com.apple.mobilecal.CalendarWidgetExtension.<uuid> [154]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.168734 (pid/40/com.apple.mobilenotes.WidgetExtension.<uuid> [148]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.193593 (user/501/com.apple.PosterBoard [144]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.194006 (pid/40/com.apple.news.widget.<uuid> [163]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.194246 (pid/40/com.apple.ScreenTimeWidgetApplication.ScreenTimeWidgetExtension.<uuid> [192]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.194461 (pid/40/com.apple.tips.TipsSwift.<uuid> [190]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.195322 (user/501/UIKitApplication:com.apple.Spotlight[d916][rb-legacy] [171]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:19:14.195680 (pid/144/com.apple.EmojiPoster.EmojiPosterExtension [164]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM during teardown of process-scoped services after host exited
+com.apple.xpc.launchd|2026-12-31 20:19:14.196382 (pid/144/com.apple.GradientPoster.GradientPosterExtension [158]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM during teardown of process-scoped services after host exited
+com.apple.xpc.launchd|2026-12-31 20:19:14.197132 (pid/144/com.apple.PridePoster.PridePosterExtension [167]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM during teardown of process-scoped services after host exited
+com.apple.xpc.launchd|2026-12-31 20:19:14.197412 (pid/144/com.apple.weather.poster [161]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM during teardown of process-scoped services after host exited
+com.apple.xpc.launchd|2026-12-31 20:19:14.198066 (pid/144/com.apple.UnityPoster.UnityPosterExtension [168]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM during teardown of process-scoped services after host exited
+com.apple.xpc.launchd|2026-12-31 20:19:14.199004 (pid/144/com.apple.PhotosUIPrivate.PhotosPosterProvider [169]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM during teardown of process-scoped services after host exited
+2026-12-31 20:19:14.405 SystemCheck[215:4861] metalcheck: metal.msaa.depth PASS into a texture: 1125x2436, a depth clip + 400 indexed draws (half blended): 0 of 8 points wrong
+2026-12-31 20:19:16.004 SystemCheck[215:4861] metalcheck: metal.msaa.depth.screen PASS into a drawable: 1125x2436, a depth clip + 400 indexed draws (half blended): 0 of 8 points wrong
+mali: dvfs: 1053 MHz (at most 1053), 950000 uV, load 12%, 67.0 C, 604 switches (397 up, 207 down, 0 capped, 1224 us at most); ms per MHz: 260:4722 338:722 385:0 455:0 572:366 683:37 764:0 839:0 949:0 1053:4133
+2026-12-31 20:19:16.407 SystemCheck[215:4861] metalcheck: metal.msaa.chain PASS into a texture: 1125x2436, a 4x layer then 400 draws sampling it, one command buffer: 0 of 8 points wrong
+2026-12-31 20:19:16.646 SystemCheck[215:4861] metalcheck: metal.msaa.chain.screen PASS into a drawable: 1125x2436, a 4x layer then 400 draws sampling it, one command buffer: 0 of 8 points wrong
+2026-12-31 20:19:16.715 SystemCheck[215:4861] metalcheck: metal.msaa.vsout PASS a quad through a 4x pass resolved in the tiles, each vertex-stage shape: position first: drawn (centre B G R A 64 128 255 255); position last: drawn (centre B G R A 64 128 255 255); position last, invariant: drawn (centre B G R A 64 128 255 255); position last, invariant, stage_in at buffer 30: drawn (centre B G R A 64
+metalcheck: metal.msaa.vsout PASS a quad through a 4x pass resolved in the tiles, each vertex-stage shape: position first: drawn (centre B G R A 64 128 255 255); position last: drawn (centre B G R A 64 128 255 255); position last, invariant: drawn (centre B G R A 64 128 2
+metalcheck: ... 55 255); position last, invariant, stage_in at buffer 30: drawn (centre B G R A 64 128 255 255);
+2026-12-31 20:19:16.728 SystemCheck[215:4861] metalcheck: metal.api + families answered: Apple1 Apple2 Apple3 Common1 Common2 (feature profile not said); argument buffers tier 0, read-write textures tier 2, raster order groups no
+2026-12-31 20:19:16.732 SystemCheck[215:4861] metalcheck: metal.api + feature sets answered: none; the screen's gamut: sRGB
+2026-12-31 20:19:16.810 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice, NativeBridgeMetalDevice: 105 methods: 0 the driver's, 104 Metal's own classes', 1 missing
+2026-12-31 20:19:16.810 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice missing: sparseTileSizeWithTextureType:pixelFormat:sampleCount:sparsePageSize:
+2026-12-31 20:19:16.810 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice from Metal's own classes (1): accelerationStructureSizesWithDescriptor: areBarycentricCoordsSupported areProgrammableSamplePositionsSupported areRasterOrderGroupsSupported argumentBuffersSupport convertSparsePixelRegions:toTileRegions:withTileSize:alignmentMode:numRegions: convertSparseTileRegions:toPixelRegions:withTi
+metalcheck: metal.api + MTLDevice from Metal's own classes (1): accelerationStructureSizesWithDescriptor: areBarycentricCoordsSupported areProgrammableSamplePositionsSupported areRasterOrderGroupsSupported argumentBuffersSupport convertSparsePixelRegions:toTileRegions:wit
+metalcheck: ... hTileSize:alignmentMode:numRegions: convertSparseTileRegions:toPixelRegions:withTileSize:numRegions: counterSets currentAllocatedSize getDefaultSamplePositions:count: hasUnifiedMemory heapAccelerationStructureSizeAndAlignWithDescriptor: heapAccelerationStructu
+metalcheck: ... reSizeAndAlignWithSize: heapBufferSizeAndAlignWithLength:options: heapTextureSizeAndAlignWithDescriptor: isDepth24Stencil8PixelFormatSupported isHeadless isLowPower isRemovable maxArgumentBufferSamplerCount maxBufferLength maxThreadgroupMemoryLength maxThreads
+metalcheck: ... PerThreadgroup minimumLinearTextureAlignmentForPixelFormat: minimumTextureBufferAlignmentForPixelFormat: name newAccelerationStructureWithDescriptor:
+2026-12-31 20:19:16.811 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice from Metal's own classes (2): newAccelerationStructureWithSize: newArgumentEncoderWithArguments: newArgumentEncoderWithBufferBinding: newBinaryArchiveWithDescriptor:error: newBufferWithBytes:length:options: newBufferWithBytesNoCopy:length:options:deallocator: newBufferWithLength:options: newCommandQueue newCommandQueue
+metalcheck: metal.api + MTLDevice from Metal's own classes (2): newAccelerationStructureWithSize: newArgumentEncoderWithArguments: newArgumentEncoderWithBufferBinding: newBinaryArchiveWithDescriptor:error: newBufferWithBytes:length:options: newBufferWithBytesNoCopy:length
+metalcheck: ... :options:deallocator: newBufferWithLength:options: newCommandQueue newCommandQueueWithMaxCommandBufferCount: newComputePipelineStateWithDescriptor:options:completionHandler: newComputePipelineStateWithDescriptor:options:reflection:error: newComputePipelineStat
+metalcheck: ... eWithFunction:completionHandler: newComputePipelineStateWithFunction:error: newComputePipelineStateWithFunction:options:completionHandler: newComputePipelineStateWithFunction:options:reflection:error: newCounterSampleBufferWithDescriptor:error: newDefaultLibra
+metalcheck: ... ry newDefaultLibraryWithBundle:error: newDepthStencilStateWithDescriptor: newDynamicLibrary:error: newDynamicLibraryWithURL:error: newEvent newFence newHeapWithDescriptor:
+2026-12-31 20:19:16.811 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice from Metal's own classes (3): newIOCommandQueueWithDescriptor:error: newIOHandleWithURL:compressionMethod:error: newIOHandleWithURL:error: newIndirectCommandBufferWithDescriptor:maxCommandCount:options: newLibraryWithData:error: newLibraryWithFile:error: newLibraryWithSource:options:completionHandler: newLibraryWithSou
+metalcheck: metal.api + MTLDevice from Metal's own classes (3): newIOCommandQueueWithDescriptor:error: newIOHandleWithURL:compressionMethod:error: newIOHandleWithURL:error: newIndirectCommandBufferWithDescriptor:maxCommandCount:options: newLibraryWithData:error: newLibrar
+metalcheck: ... yWithFile:error: newLibraryWithSource:options:completionHandler: newLibraryWithSource:options:error: newLibraryWithStitchedDescriptor:completionHandler: newLibraryWithStitchedDescriptor:error: newLibraryWithURL:error: newRasterizationRateMapWithDescriptor: new
+metalcheck: ... RenderPipelineStateWithDescriptor:completionHandler: newRenderPipelineStateWithDescriptor:error: newRenderPipelineStateWithDescriptor:options:completionHandler: newRenderPipelineStateWithDescriptor:options:reflection:error: newRenderPipelineStateWithMeshDescri
+metalcheck: ... ptor:options:completionHandler: newRenderPipelineStateWithMeshDescriptor:options:reflection:error: newRenderPipelineStateWithTileDescriptor:options:completionHandler:
+2026-12-31 20:19:16.812 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice from Metal's own classes (4): newRenderPipelineStateWithTileDescriptor:options:reflection:error: newSamplerStateWithDescriptor: newSharedEvent newSharedEventWithHandle: newSharedTextureWithDescriptor: newSharedTextureWithHandle: newTextureWithDescriptor: newTextureWithDescriptor:iosurface:plane: readWriteTextureSupport
+metalcheck: metal.api + MTLDevice from Metal's own classes (4): newRenderPipelineStateWithTileDescriptor:options:reflection:error: newSamplerStateWithDescriptor: newSharedEvent newSharedEventWithHandle: newSharedTextureWithDescriptor: newSharedTextureWithHandle: newTextur
+metalcheck: ... eWithDescriptor: newTextureWithDescriptor:iosurface:plane: readWriteTextureSupport recommendedMaxWorkingSetSize registryID sampleTimestamps:gpuTimestamp: sparseTileSizeInBytes sparseTileSizeInBytesForSparsePageSize: sparseTileSizeWithTextureType:pixelFormat:sa
+metalcheck: ... mpleCount: supports32BitFloatFiltering supports32BitMSAA supportsBCTextureCompression supportsCounterSampling: supportsDynamicLibraries supportsFamily: supportsFeatureSet: supportsFunctionPointers supportsFunctionPointersFromRender supportsPrimitiveMotionBlur 
+metalcheck: ... supportsPullModelInterpolation supportsQueryTextureLOD supportsRasterizationRateMapWithLayerCount: supportsRaytracing supportsRaytracingFromRender
+2026-12-31 20:19:16.812 SystemCheck[215:4861] metalcheck: metal.api + MTLDevice from Metal's own classes (5): supportsRenderDynamicLibraries supportsShaderBarycentricCoordinates supportsTextureSampleCount: supportsVertexAmplificationCount:
+2026-12-31 20:19:16.821 SystemCheck[215:4861] metalcheck: metal.api + MTLCommandQueue, NBQueue: 7 methods: 0 the driver's, 7 Metal's own classes', 0 missing
+2026-12-31 20:19:16.822 SystemCheck[215:4861] metalcheck: metal.api + MTLCommandQueue from Metal's own classes: commandBuffer commandBufferWithDescriptor: commandBufferWithUnretainedReferences device insertDebugCaptureBoundary label setLabel:
+2026-12-31 20:19:16.835 SystemCheck[215:4861] metalcheck: metal.api + MTLCommandBuffer, NBCommandBuffer: 37 methods: 0 the driver's, 32 Metal's own classes', 5 missing
+2026-12-31 20:19:16.835 SystemCheck[215:4861] metalcheck: metal.api + MTLCommandBuffer missing: accelerationStructureCommandEncoder accelerationStructureCommandEncoderWithDescriptor: errorOptions resourceStateCommandEncoder resourceStateCommandEncoderWithDescriptor:
+2026-12-31 20:19:16.835 SystemCheck[215:4861] metalcheck: metal.api + MTLCommandBuffer from Metal's own classes: GPUEndTime GPUStartTime addCompletedHandler: addScheduledHandler: blitCommandEncoder blitCommandEncoderWithDescriptor: commandQueue commit computeCommandEncoder computeCommandEncoderWithDescriptor: computeCommandEncoderWithDispatchType: device encodeSignalEvent:value: encodeWaitForEvent
+metalcheck: metal.api + MTLCommandBuffer from Metal's own classes: GPUEndTime GPUStartTime addCompletedHandler: addScheduledHandler: blitCommandEncoder blitCommandEncoderWithDescriptor: commandQueue commit computeCommandEncoder computeCommandEncoderWithDescriptor: compute
+metalcheck: ... CommandEncoderWithDispatchType: device encodeSignalEvent:value: encodeWaitForEvent:value: enqueue error kernelEndTime kernelStartTime label logs parallelRenderCommandEncoderWithDescriptor: popDebugGroup presentDrawable: presentDrawable:afterMinimumDuration: pr
+metalcheck: ... esentDrawable:atTime: pushDebugGroup: renderCommandEncoderWithDescriptor: retainedReferences setLabel: status waitUntilCompleted waitUntilScheduled
+2026-12-31 20:19:16.859 SystemCheck[215:4861] metalcheck: metal.api + MTLTexture, NBTexture: 48 methods: 0 the driver's, 48 Metal's own classes', 0 missing
+2026-12-31 20:19:16.860 SystemCheck[215:4861] metalcheck: metal.api + MTLTexture from Metal's own classes (1): allocatedSize allowGPUOptimizedContents arrayLength buffer bufferBytesPerRow bufferOffset compressionType cpuCacheMode depth device firstMipmapInTail getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel:slice: getBytes:bytesPerRow:fromRegion:mipmapLevel: gpuResourceID hazardTrackingM
+metalcheck: metal.api + MTLTexture from Metal's own classes (1): allocatedSize allowGPUOptimizedContents arrayLength buffer bufferBytesPerRow bufferOffset compressionType cpuCacheMode depth device firstMipmapInTail getBytes:bytesPerRow:bytesPerImage:fromRegion:mipmapLevel
+metalcheck: ... :slice: getBytes:bytesPerRow:fromRegion:mipmapLevel: gpuResourceID hazardTrackingMode heap heapOffset height iosurface iosurfacePlane isAliasable isFramebufferOnly isShareable isSparse label makeAliasable mipmapLevelCount newSharedTextureHandle newTextureViewW
+metalcheck: ... ithPixelFormat: newTextureViewWithPixelFormat:textureType:levels:slices: newTextureViewWithPixelFormat:textureType:levels:slices:swizzle: parentRelativeLevel parentRelativeSlice parentTexture pixelFormat replaceRegion:mipmapLevel:slice:withBytes:bytesPerRow:by
+metalcheck: ... tesPerImage: replaceRegion:mipmapLevel:withBytes:bytesPerRow: resourceOptions rootResource sampleCount setLabel: setPurgeableState: storageMode swizzle tailSizeInBytes
+2026-12-31 20:19:16.860 SystemCheck[215:4861] metalcheck: metal.api + MTLTexture from Metal's own classes (2): textureType usage width
+2026-12-31 20:19:16.862 SystemCheck[215:4861] metalcheck: metal.api + MTLBuffer, NBBuffer: 20 methods: 0 the driver's, 20 Metal's own classes', 0 missing
+2026-12-31 20:19:16.862 SystemCheck[215:4861] metalcheck: metal.api + MTLBuffer from Metal's own classes: addDebugMarker:range: allocatedSize contents cpuCacheMode device didModifyRange: gpuAddress hazardTrackingMode heap heapOffset isAliasable label length makeAliasable newTextureWithDescriptor:offset:bytesPerRow: removeAllDebugMarkers resourceOptions setLabel: setPurgeableState: storageMode
+metalcheck: metal.api + MTLBuffer from Metal's own classes: addDebugMarker:range: allocatedSize contents cpuCacheMode device didModifyRange: gpuAddress hazardTrackingMode heap heapOffset isAliasable label length makeAliasable newTextureWithDescriptor:offset:bytesPerRow: r
+metalcheck: ... emoveAllDebugMarkers resourceOptions setLabel: setPurgeableState: storageMode
+2026-12-31 20:19:16.863 SystemCheck[215:4861] metalcheck: metal.api + MTLSamplerState, NBSampler: 3 methods: 0 the driver's, 3 Metal's own classes', 0 missing
+2026-12-31 20:19:16.863 SystemCheck[215:4861] metalcheck: metal.api + MTLSamplerState from Metal's own classes: device gpuResourceID label
+2026-12-31 20:19:16.863 SystemCheck[215:4861] metalcheck: metal.api + MTLDepthStencilState, NBDepthStencil: 2 methods: 0 the driver's, 2 Metal's own classes', 0 missing
+2026-12-31 20:19:16.864 SystemCheck[215:4861] metalcheck: metal.api + MTLDepthStencilState from Metal's own classes: device label
+2026-12-31 20:19:16.872 SystemCheck[215:4861] metalcheck: metal.api + MTLHeap, NBHeap: 21 methods: 0 the driver's, 17 Metal's own classes', 4 missing
+2026-12-31 20:19:16.873 SystemCheck[215:4861] metalcheck: metal.api + MTLHeap missing: newAccelerationStructureWithDescriptor: newAccelerationStructureWithDescriptor:offset: newAccelerationStructureWithSize: newAccelerationStructureWithSize:offset:
+2026-12-31 20:19:16.873 SystemCheck[215:4861] metalcheck: metal.api + MTLHeap from Metal's own classes: cpuCacheMode currentAllocatedSize device hazardTrackingMode label maxAvailableSizeWithAlignment: newBufferWithLength:options: newBufferWithLength:options:offset: newTextureWithDescriptor: newTextureWithDescriptor:offset: resourceOptions setLabel: setPurgeableState: size storageMode type usedSize
+metalcheck: metal.api + MTLHeap from Metal's own classes: cpuCacheMode currentAllocatedSize device hazardTrackingMode label maxAvailableSizeWithAlignment: newBufferWithLength:options: newBufferWithLength:options:offset: newTextureWithDescriptor: newTextureWithDescriptor:o
+metalcheck: ... ffset: resourceOptions setLabel: setPurgeableState: size storageMode type usedSize
+2026-12-31 20:19:16.873 SystemCheck[215:4861] metalcheck: metal.api + MTLFence, NBFence: 3 methods: 0 the driver's, 3 Metal's own classes', 0 missing
+2026-12-31 20:19:16.874 SystemCheck[215:4861] metalcheck: metal.api + MTLFence from Metal's own classes: device label setLabel:
+2026-12-31 20:19:16.874 SystemCheck[215:4861] metalcheck: metal.api + MTLEvent, NBEvent: 3 methods: 0 the driver's, 3 Metal's own classes', 0 missing
+2026-12-31 20:19:16.874 SystemCheck[215:4861] metalcheck: metal.api + MTLEvent from Metal's own classes: device label setLabel:
+2026-12-31 20:19:16.876 SystemCheck[215:4861] metalcheck: metal.api + MTLSharedEvent, NBSharedEvent: 7 methods: 0 the driver's, 7 Metal's own classes', 0 missing
+2026-12-31 20:19:16.876 SystemCheck[215:4861] metalcheck: metal.api + MTLSharedEvent from Metal's own classes: device label newSharedEventHandle notifyListener:atValue:block: setLabel: setSignaledValue: signaledValue
+2026-12-31 20:19:16.880 SystemCheck[215:4861] metalcheck: metal.api + MTLLibrary, _MTLLibrary: 13 methods: 0 the driver's, 13 Metal's own classes', 0 missing
+2026-12-31 20:19:16.881 SystemCheck[215:4861] metalcheck: metal.api + MTLLibrary from Metal's own classes: device functionNames installName label newFunctionWithDescriptor:completionHandler: newFunctionWithDescriptor:error: newFunctionWithName: newFunctionWithName:constantValues:completionHandler: newFunctionWithName:constantValues:error: newIntersectionFunctionWithDescriptor:completionHandler: ne
+metalcheck: metal.api + MTLLibrary from Metal's own classes: device functionNames installName label newFunctionWithDescriptor:completionHandler: newFunctionWithDescriptor:error: newFunctionWithName: newFunctionWithName:constantValues:completionHandler: newFunctionWithName
+metalcheck: ... :constantValues:error: newIntersectionFunctionWithDescriptor:completionHandler: newIntersectionFunctionWithDescriptor:error: setLabel: type
+2026-12-31 20:19:16.888 SystemCheck[215:4861] metalcheck: metal.api + MTLFunction, _MTLFunctionInternal: 13 methods: 0 the driver's, 13 Metal's own classes', 0 missing
+2026-12-31 20:19:16.888 SystemCheck[215:4861] metalcheck: metal.api + MTLFunction from Metal's own classes: device functionConstantsDictionary functionType label name newArgumentEncoderWithBufferIndex: newArgumentEncoderWithBufferIndex:reflection: options patchControlPointCount patchType setLabel: stageInputAttributes vertexAttributes
+metalcheck: metal.api + MTLFunction from Metal's own classes: device functionConstantsDictionary functionType label name newArgumentEncoderWithBufferIndex: newArgumentEncoderWithBufferIndex:reflection: options patchControlPointCount patchType setLabel: stageInputAttribute
+metalcheck: ... s vertexAttributes
+2026-12-31 20:19:16.904 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderPipelineState, NBRenderPipeline: 17 methods: 0 the driver's, 17 Metal's own classes', 0 missing
+2026-12-31 20:19:16.905 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderPipelineState from Metal's own classes: device functionHandleWithFunction:stage: gpuResourceID imageblockMemoryLengthForDimensions: imageblockSampleLength label maxTotalThreadgroupsPerMeshGrid maxTotalThreadsPerMeshThreadgroup maxTotalThreadsPerObjectThreadgroup maxTotalThreadsPerThreadgroup meshThreadExecutionWidth new
+metalcheck: metal.api + MTLRenderPipelineState from Metal's own classes: device functionHandleWithFunction:stage: gpuResourceID imageblockMemoryLengthForDimensions: imageblockSampleLength label maxTotalThreadgroupsPerMeshGrid maxTotalThreadsPerMeshThreadgroup maxTotalThre
+metalcheck: ... adsPerObjectThreadgroup maxTotalThreadsPerThreadgroup meshThreadExecutionWidth newIntersectionFunctionTableWithDescriptor:stage: newRenderPipelineStateWithAdditionalBinaryFunctions:error: newVisibleFunctionTableWithDescriptor:stage: objectThreadExecutionWidth 
+metalcheck: ... supportIndirectCommandBuffers threadgroupSizeMatchesTileSize
+2026-12-31 20:19:16.911 SystemCheck[215:4861] metalcheck: metal.api + MTLComputePipelineState, NBComputePipeline: 12 methods: 0 the driver's, 12 Metal's own classes', 0 missing
+2026-12-31 20:19:16.911 SystemCheck[215:4861] metalcheck: metal.api + MTLComputePipelineState from Metal's own classes: device functionHandleWithFunction: gpuResourceID imageblockMemoryLengthForDimensions: label maxTotalThreadsPerThreadgroup newComputePipelineStateWithAdditionalBinaryFunctions:error: newIntersectionFunctionTableWithDescriptor: newVisibleFunctionTableWithDescriptor: staticThreadgro
+metalcheck: metal.api + MTLComputePipelineState from Metal's own classes: device functionHandleWithFunction: gpuResourceID imageblockMemoryLengthForDimensions: label maxTotalThreadsPerThreadgroup newComputePipelineStateWithAdditionalBinaryFunctions:error: newIntersectionF
+metalcheck: ... unctionTableWithDescriptor: newVisibleFunctionTableWithDescriptor: staticThreadgroupMemoryLength supportIndirectCommandBuffers threadExecutionWidth
+2026-12-31 20:19:16.944 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder, NBRenderEncoder: 138 methods: 0 the driver's, 54 Metal's own classes', 84 missing
+2026-12-31 20:19:16.944 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder missing (1): drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset: drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instance
+metalcheck: metal.api + MTLRenderCommandEncoder missing (1): drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset: drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:pat
+metalcheck: ... chIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance: drawMeshThreadgroups:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: drawMeshThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerObjectThread
+metalcheck: ... group:threadsPerMeshThreadgroup: drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup: drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset: drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBuffer
+metalcheck: ... Offset:instanceCount:baseInstance: executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: executeCommandsInBuffer:withRange:
+2026-12-31 20:19:16.945 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder missing (2): memoryBarrierWithResources:count:afterStages:beforeStages: memoryBarrierWithScope:afterStages:beforeStages: sampleCountersInBuffer:atSampleIndex:withBarrier: setColorAttachmentMap: setColorStoreActionOptions:atIndex: setDepthStoreActionOptions: setDepthTestMinBound:maxBound: setFragmentAccele
+metalcheck: metal.api + MTLRenderCommandEncoder missing (2): memoryBarrierWithResources:count:afterStages:beforeStages: memoryBarrierWithScope:afterStages:beforeStages: sampleCountersInBuffer:atSampleIndex:withBarrier: setColorAttachmentMap: setColorStoreActionOptions:atI
+metalcheck: ... ndex: setDepthStoreActionOptions: setDepthTestMinBound:maxBound: setFragmentAccelerationStructure:atBufferIndex: setFragmentIntersectionFunctionTable:atBufferIndex: setFragmentIntersectionFunctionTables:withBufferRange: setFragmentSamplerState:lodMinClamp:lodM
+metalcheck: ... axClamp:atIndex: setFragmentSamplerStates:lodMinClamps:lodMaxClamps:withRange: setFragmentSamplerStates:withRange: setFragmentVisibleFunctionTable:atBufferIndex: setFragmentVisibleFunctionTables:withBufferRange: setMeshBuffer:offset:atIndex: setMeshBufferOffse
+metalcheck: ... t:atIndex: setMeshBuffers:offsets:withRange: setMeshBytes:length:atIndex: setMeshSamplerState:atIndex: setMeshSamplerState:lodMinClamp:lodMaxClamp:atIndex:
+2026-12-31 20:19:16.946 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder missing (3): setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange: setMeshSamplerStates:withRange: setMeshTexture:atIndex: setMeshTextures:withRange: setObjectBuffer:offset:atIndex: setObjectBufferOffset:atIndex: setObjectBuffers:offsets:withRange: setObjectBytes:length:atIndex: setObjectSamplerState:
+metalcheck: metal.api + MTLRenderCommandEncoder missing (3): setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange: setMeshSamplerStates:withRange: setMeshTexture:atIndex: setMeshTextures:withRange: setObjectBuffer:offset:atIndex: setObjectBufferOffset:atIndex: setObje
+metalcheck: ... ctBuffers:offsets:withRange: setObjectBytes:length:atIndex: setObjectSamplerState:atIndex: setObjectSamplerState:lodMinClamp:lodMaxClamp:atIndex: setObjectSamplerStates:lodMinClamps:lodMaxClamps:withRange: setObjectSamplerStates:withRange: setObjectTexture:atI
+metalcheck: ... ndex: setObjectTextures:withRange: setObjectThreadgroupMemoryLength:atIndex: setScissorRects:count: setStencilStoreActionOptions: setTessellationFactorBuffer:offset:instanceStride: setTessellationFactorScale: setThreadgroupMemoryLength:offset:atIndex: setTileA
+metalcheck: ... ccelerationStructure:atBufferIndex: setTileBuffer:offset:atIndex: setTileBufferOffset:atIndex: setTileBuffers:offsets:withRange:
+2026-12-31 20:19:16.946 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder missing (4): setTileIntersectionFunctionTable:atBufferIndex: setTileIntersectionFunctionTables:withBufferRange: setTileSamplerState:atIndex: setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex: setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange: setTileSamplerStates:withRange: setTileTextures:withRa
+metalcheck: metal.api + MTLRenderCommandEncoder missing (4): setTileIntersectionFunctionTable:atBufferIndex: setTileIntersectionFunctionTables:withBufferRange: setTileSamplerState:atIndex: setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex: setTileSamplerStates:lodMinCla
+metalcheck: ... mps:lodMaxClamps:withRange: setTileSamplerStates:withRange: setTileTextures:withRange: setTileVisibleFunctionTable:atBufferIndex: setTileVisibleFunctionTables:withBufferRange: setVertexAccelerationStructure:atBufferIndex: setVertexAmplificationCount:viewMappin
+metalcheck: ... gs: setVertexBuffer:offset:attributeStride:atIndex: setVertexBufferOffset:attributeStride:atIndex: setVertexBuffers:offsets:attributeStrides:withRange: setVertexBytes:length:attributeStride:atIndex: setVertexIntersectionFunctionTable:atBufferIndex: setVertexIn
+metalcheck: ... tersectionFunctionTables:withBufferRange: setVertexSamplerState:lodMinClamp:lodMaxClamp:atIndex: setVertexSamplerStates:lodMinClamps:lodMaxClamps:withRange:
+2026-12-31 20:19:16.947 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder missing (5): setVertexSamplerStates:withRange: setVertexTextures:withRange: setVertexVisibleFunctionTable:atBufferIndex: setVertexVisibleFunctionTables:withBufferRange: setViewports:count: textureBarrier useHeap:stages: useHeaps:count:stages: useResource:usage: useResources:count:usage: useResources:count
+metalcheck: metal.api + MTLRenderCommandEncoder missing (5): setVertexSamplerStates:withRange: setVertexTextures:withRange: setVertexVisibleFunctionTable:atBufferIndex: setVertexVisibleFunctionTables:withBufferRange: setViewports:count: textureBarrier useHeap:stages: useH
+metalcheck: ... eaps:count:stages: useResource:usage: useResources:count:usage: useResources:count:usage:stages:
+2026-12-31 20:19:16.947 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder from Metal's own classes (1): device dispatchThreadsPerTile: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCo
+metalcheck: metal.api + MTLRenderCommandEncoder from Metal's own classes (1): device dispatchThreadsPerTile: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset: drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount: d
+metalcheck: ... rawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance: drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset: drawPrimitives:indirectBuffer:indirectBufferOffset
+metalcheck: ... : drawPrimitives:vertexStart:vertexCount: drawPrimitives:vertexStart:vertexCount:instanceCount: drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance: endEncoding insertDebugSignpost: label popDebugGroup pushDebugGroup: setBlendColorRed:green:blue:
+metalcheck: ... alpha: setColorStoreAction:atIndex: setCullMode: setDepthBias:slopeScale:clamp: setDepthClipMode: setDepthStencilState: setDepthStoreAction: setFragmentBuffer:offset:atIndex:
+2026-12-31 20:19:16.948 SystemCheck[215:4861] metalcheck: metal.api + MTLRenderCommandEncoder from Metal's own classes (2): setFragmentBufferOffset:atIndex: setFragmentBuffers:offsets:withRange: setFragmentBytes:length:atIndex: setFragmentSamplerState:atIndex: setFragmentTexture:atIndex: setFragmentTextures:withRange: setFrontFacingWinding: setLabel: setRenderPipelineState: setScissorRect: setSten
+metalcheck: metal.api + MTLRenderCommandEncoder from Metal's own classes (2): setFragmentBufferOffset:atIndex: setFragmentBuffers:offsets:withRange: setFragmentBytes:length:atIndex: setFragmentSamplerState:atIndex: setFragmentTexture:atIndex: setFragmentTextures:withRange
+metalcheck: ... : setFrontFacingWinding: setLabel: setRenderPipelineState: setScissorRect: setStencilFrontReferenceValue:backReferenceValue: setStencilReferenceValue: setStencilStoreAction: setTileBytes:length:atIndex: setTileTexture:atIndex: setTriangleFillMode: setVertexBuf
+metalcheck: ... fer:offset:atIndex: setVertexBufferOffset:atIndex: setVertexBuffers:offsets:withRange: setVertexBytes:length:atIndex: setVertexSamplerState:atIndex: setVertexTexture:atIndex: setViewport: setVisibilityResultMode:offset: tileHeight tileWidth updateFence:afterSt
+metalcheck: ... ages: useHeap: useHeaps:count: useResource:usage:stages: waitForFence:beforeStages:
+2026-12-31 20:19:16.955 SystemCheck[215:4861] metalcheck: metal.api + MTLComputeCommandEncoder, NBComputeEncoder: 42 methods: 0 the driver's, 27 Metal's own classes', 15 missing
+2026-12-31 20:19:16.956 SystemCheck[215:4861] metalcheck: metal.api + MTLComputeCommandEncoder missing: executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: executeCommandsInBuffer:withRange: memoryBarrierWithResources:count: sampleCountersInBuffer:atSampleIndex:withBarrier: setAccelerationStructure:atBufferIndex: setImageblockWidth:height: setIntersectionFunctionTable:atBufferIndex: setIn
+metalcheck: metal.api + MTLComputeCommandEncoder missing: executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: executeCommandsInBuffer:withRange: memoryBarrierWithResources:count: sampleCountersInBuffer:atSampleIndex:withBarrier: setAccelerationStructure:atBufferI
+metalcheck: ... ndex: setImageblockWidth:height: setIntersectionFunctionTable:atBufferIndex: setIntersectionFunctionTables:withBufferRange: setSamplerStates:lodMinClamps:lodMaxClamps:withRange: setSamplerStates:withRange: setStageInRegion: setStageInRegionWithIndirectBuffer:i
+metalcheck: ... ndirectBufferOffset: setVisibleFunctionTable:atBufferIndex: setVisibleFunctionTables:withBufferRange: useResources:count:usage:
+2026-12-31 20:19:16.956 SystemCheck[215:4861] metalcheck: metal.api + MTLComputeCommandEncoder from Metal's own classes: device dispatchThreadgroups:threadsPerThreadgroup: dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup: dispatchThreads:threadsPerThreadgroup: dispatchType endEncoding insertDebugSignpost: label memoryBarrierWithScope: popDebugGroup pushDebugGroup: 
+metalcheck: metal.api + MTLComputeCommandEncoder from Metal's own classes: device dispatchThreadgroups:threadsPerThreadgroup: dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup: dispatchThreads:threadsPerThreadgroup: dispatchType endEncoding
+metalcheck: ...  insertDebugSignpost: label memoryBarrierWithScope: popDebugGroup pushDebugGroup: setBuffer:offset:atIndex: setBufferOffset:atIndex: setBuffers:offsets:withRange: setBytes:length:atIndex: setComputePipelineState: setLabel: setSamplerState:atIndex: setSamplerSt
+metalcheck: ... ate:lodMinClamp:lodMaxClamp:atIndex: setTexture:atIndex: setTextures:withRange: setThreadgroupMemoryLength:atIndex: updateFence: useHeap: useHeaps:count: useResource:usage: waitForFence:
+2026-12-31 20:19:16.959 SystemCheck[215:4861] metalcheck: metal.api + MTLBlitCommandEncoder, NBBlitEncoder: 33 methods: 0 the driver's, 19 Metal's own classes', 14 missing
+2026-12-31 20:19:16.960 SystemCheck[215:4861] metalcheck: metal.api + MTLBlitCommandEncoder missing: copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions: copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount: copyIndirectCommandBuffer:sourceRange:destination:destinationIndex: getTextureAccessCounters:regi
+metalcheck: metal.api + MTLBlitCommandEncoder missing: copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions: copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount: copyIndirectCom
+metalcheck: ... mandBuffer:sourceRange:destination:destinationIndex: getTextureAccessCounters:region:mipLevel:slice:resetCounters:countersBuffer:countersBufferOffset: optimizeContentsForCPUAccess: optimizeContentsForCPUAccess:slice:level: optimizeContentsForGPUAccess: optimiz
+metalcheck: ... eContentsForGPUAccess:slice:level: optimizeIndirectCommandBuffer:withRange: resetCommandsInBuffer:withRange: resetTextureAccessCounters:region:mipLevel:slice: resolveCounters:inRange:destinationBuffer:destinationOffset: sampleCountersInBuffer:atSampleIndex:wit
+metalcheck: ... hBarrier: synchronizeTexture:slice:level:
+2026-12-31 20:19:16.960 SystemCheck[215:4861] metalcheck: metal.api + MTLBlitCommandEncoder from Metal's own classes (1): copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin: copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin
+metalcheck: metal.api + MTLBlitCommandEncoder from Metal's own classes (1): copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin: copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceByte
+metalcheck: ... sPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options: copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size: copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytes
+metalcheck: ... PerRow:destinationBytesPerImage: copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options: copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:desti
+metalcheck: ... nationSlice:destinationLevel:destinationOrigin: copyFromTexture:toTexture: device endEncoding fillBuffer:range:value: generateMipmapsForTexture: insertDebugSignpost: label
+2026-12-31 20:19:16.961 SystemCheck[215:4861] metalcheck: metal.api + MTLBlitCommandEncoder from Metal's own classes (2): popDebugGroup pushDebugGroup: setLabel: synchronizeResource: updateFence: waitForFence:
+2026-12-31 20:19:16.961 SystemCheck[215:4861] metalcheck: metal.api + MTLParallelRenderCommandEncoder, NBParallelEncoder: 14 methods: 0 the driver's, 8 Metal's own classes', 6 missing
+2026-12-31 20:19:16.961 SystemCheck[215:4861] metalcheck: metal.api + MTLParallelRenderCommandEncoder missing: setColorStoreAction:atIndex: setColorStoreActionOptions:atIndex: setDepthStoreAction: setDepthStoreActionOptions: setStencilStoreAction: setStencilStoreActionOptions:
+2026-12-31 20:19:16.961 SystemCheck[215:4861] metalcheck: metal.api + MTLParallelRenderCommandEncoder from Metal's own classes: device endEncoding insertDebugSignpost: label popDebugGroup pushDebugGroup: renderCommandEncoder setLabel:
+2026-12-31 20:19:16.964 SystemCheck[215:4861] metalcheck: metal.api + probe -computeCommandEncoderWithDescriptor: NBComputeEncoder
+2026-12-31 20:19:16.964 SystemCheck[215:4861] metalcheck: metal.api + probe -commandBufferWithDescriptor: NBCommandBuffer
+2026-12-31 20:19:16.964 SystemCheck[215:4861] metalcheck: metal.api + probe -newCommandQueueWithMaxCommandBufferCount: NBQueue
+2026-12-31 20:19:16.966 SystemCheck[215:4861] metalcheck: metal.api + probe -supportsTextureSampleCount: 2 0, 4 1, 8 0; -minimumLinearTextureAlignmentForPixelFormat: RGBA8 16
+2026-12-31 20:19:16.968 SystemCheck[215:4861] metalcheck: metal.api + probe -newArgumentEncoderWithArguments: nil
+2026-12-31 20:19:16.968 SystemCheck[215:4861] metalcheck: metal.api + MTLArgumentEncoder: the device gave no object to ask
+2026-12-31 20:19:16.968 SystemCheck[215:4861] metalcheck: metal.api + probe -newIndirectCommandBufferWithDescriptor: nil
+2026-12-31 20:19:16.968 SystemCheck[215:4861] metalcheck: metal.api + MTLIndirectCommandBuffer: the device gave no object to ask
+2026-12-31 20:19:16.971 SystemCheck[215:4861] metalcheck: metal.api + probe -newBinaryArchiveWithDescriptor:error: NBBinaryArchive
+2026-12-31 20:19:16.972 SystemCheck[215:4861] metalcheck: metal.api + probe GPUStartTime 1025.319804 GPUEndTime 1025.319932 (seconds, Metal's own class's)
+2026-12-31 20:19:16.973 SystemCheck[215:4861] metalcheck: metal.api PASS 19 of Metal's protocols asked: 538 methods, 129 missing (an application that sends one stops there), 409 answered by Metal's own classes (the notes name them)
+2026-12-31 20:19:16.982 SystemCheck[215:4861] metalcheck: metal.simd2 + simd2: threads_per_simdgroup 32, threadExecutionWidth 32, 128 threads a group
+2026-12-31 20:19:16.987 SystemCheck[215:4861] metalcheck: metal.simd2 FAIL simd2_ballot: the pipeline was refused: compute pipeline: compute pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "simd2_ballot", block: Some(2), inst: Some(31) }), symbol: Some("air.simd_vote_all.i64") })
+metalcheck: metal.simd2 FAIL simd2_ballot: the pipeline was refused: compute pipeline: compute pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "simd2_ballot", block: Some(2), inst: Some(31) }), symbol: 
+metalcheck: ... Some("air.simd_vote_all.i64") })
+2026-12-31 20:19:16.998 SystemCheck[215:4861] metalcheck: metal.simdmatrix + threadExecutionWidth 32; lane 0 read threads_per_simdgroup 32, simdgroup 0; 32 of 32 lanes read 32 and simdgroup 0
+2026-12-31 20:19:16.998 SystemCheck[215:4861] metalcheck: metal.simdmatrix + the largest error of A B + C 0.171 of its bound, of H H + 0.5 0.196 of its bound
+2026-12-31 20:19:16.999 SystemCheck[215:4861] metalcheck: metal.simdmatrix PASS 8x8 matrices in one SIMD-group of 32: A B + C (B loaded transposed), 2 A, a block loaded at an origin, A stored transposed exactly or within their bounds, and H H + 0.5 in halves
+2026-12-31 20:19:17.014 SystemCheck[215:4861] metalcheck: metal.samplepos FAIL the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "samplepos_f", block: Some(0), inst: Some(0) }), symbol: Some("air.get_sample_position.v2f32") })
+metalcheck: metal.samplepos FAIL the pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: UnknownIntrinsic, needs: NotImplemented, location: Some(Function { func: "samplepos_f", block: Some(0), inst: Some(0) }), symbol: Some("air.get_
+metalcheck: ... sample_position.v2f32") })
+2026-12-31 20:19:17.075 SystemCheck[215:4861] metalcheck: metal.stencil.view PASS a stencil written by three draws (0x11 cleared, 0x5a, 0x5b, 0x12, 0xee) read back exactly through Depth32Float_Stencil8 through an X32_Stencil8 view, Stencil8 itself, Stencil8 through a Stencil8 view, and the Depth32Float_Stencil8's depth (0.25 0.5 0.75 1) beside its view
+metalcheck: metal.stencil.view PASS a stencil written by three draws (0x11 cleared, 0x5a, 0x5b, 0x12, 0xee) read back exactly through Depth32Float_Stencil8 through an X32_Stencil8 view, Stencil8 itself, Stencil8 through a Stencil8 view, and the Depth32Float_Stencil8's dep
+metalcheck: ... th (0.25 0.5 0.75 1) beside its view
+2026-12-31 20:19:17.202 SystemCheck[215:4861] metalcheck: metal.vertex.widen PASS UChar2 Char2 UShort2 Short2 UChar4 Char4 UShort4 Short4 into float2 / float4: the integers themselves, not normalised (UChar2 (255, 7), Char2 (-128, 127), UShort2 (65535, 300), Short2 (-32768, 32767), ...); UChar4Normalized still k / 255
+metalcheck: metal.vertex.widen PASS UChar2 Char2 UShort2 Short2 UChar4 Char4 UShort4 Short4 into float2 / float4: the integers themselves, not normalised (UChar2 (255, 7), Char2 (-128, 127), UShort2 (65535, 300), Short2 (-32768, 32767), ...); UChar4Normalized still k / 25
+metalcheck: ... 5
+2026-12-31 20:19:17.267 SystemCheck[215:4861] metalcheck: metal.local.arrays + local_arrays: 128 threads a group, threadExecutionWidth 32
+2026-12-31 20:19:17.268 SystemCheck[215:4861] metalcheck: metal.local.arrays PASS 1024 threads, seven local arrays each written and read at run-time indices -- float4[12], uint[16], float[80] (arrays of their own), ushort[24], ulong[8], uint[10] x 2 through a chosen pointer (scratch): every digest right
+2026-12-31 20:19:17.601 SystemCheck[215:4861] metalcheck: metal.perf.control + the same draws at 4x MSAA, resolved: 6.95 ms (6.93..7.12, wall 7.54) = 3.0x the control (not a gate)
+2026-12-31 20:19:17.711 SystemCheck[215:4861] metalcheck: metal.perf.control PASS 100 flat draws over 673x1458 (RG11B10Float + Depth32Float_Stencil8, no MSAA): GPU 2.31 ms (2.27..2.34, wall 2.81) a frame, the median of 7 (gate 3 ms); every pixel right, and at 4x (6.95 ms)
+mali: dvfs: a job failed: back at 260 MHz and 581250 uV; the governor stops
+2026-12-31 20:19:34.299 SystemCheck[215:4861] metalcheck: metal.perf.arrays FAIL 682578 (local arrays) and 84210 (constant buffers) of 981234 pixels wrong, the first (640,128), tile 9: R G B nan 3.25 nan, not 0.75 0.1875 0.875; local arrays 1009.44 ms (1009.40..1009.52, wall 1010.15); the same chain from constant buffers 1009.41 ms (1009.36..1009.46, wall 1010.16) = 1.0x; the control 2.31 ms = 436
+metalcheck: metal.perf.arrays FAIL 682578 (local arrays) and 84210 (constant buffers) of 981234 pixels wrong, the first (640,128), tile 9: R G B nan 3.25 nan, not 0.75 0.1875 0.875; local arrays 1009.44 ms (1009.40..1009.52, wall 1010.15); the same chain from constant buf
+metalcheck: ... fers 1009.41 ms (1009.36..1009.46, wall 1010.16) = 1.0x; the control 2.31 ms = 436.2x
+2026-12-31 20:19:35.997 SystemCheck[215:4861] metalcheck: metal.perf.toon FAIL the toon pass is over 25 ms: 172.57 ms (172.38..172.90, wall 173.30); the control 2.31 ms = 74.6x
+2026-12-31 20:19:36.295 SystemCheck[215:4861] metalcheck: metal.sampler.index PASS 20 samples right: textures 0-2 through samplers 0, 1, 2, 3 and 15 (alone, and with others bound as decoys), two in one function, a bound sampler beside a constexpr one -- each at the raw varying and at a computed coordinate
+2026-12-31 20:19:36.778 SystemCheck[215:4861] metalcheck: metal.varying.matrix PASS 38 right: half..half4, float..float4 flat and smooth (the 4-wide also centroid and without perspective), short/ushort/int/uint flat; RGBA32Float, RGBA16Float, RG11B10Float, RGBA32Sint, RGBA32Uint
+2026-12-31 20:19:36.883 SystemCheck[215:4861] metalcheck: metal.target.float PASS (1.5, -0.5, 3, 2) unclamped into RGBA16Float, RG11B10Float (0 for the -0.5) and RGBA32Float, after the same function into RGBA8Unorm and from a function used with floats alone
+2026-12-31 20:19:36.920 SystemCheck[215:4861] metalcheck: metal.sample.edge PASS 92 linear samples right (texel centres, between, at and past both edges) by clamp-to-edge, clamp-to-zero, repeat and mirrored repeat, in a kernel and in a fragment shader; and a full-viewport pass's 12 pixels at the raw varying, 1:1 and 2x
+metalcheck: metal.sample.edge PASS 92 linear samples right (texel centres, between, at and past both edges) by clamp-to-edge, clamp-to-zero, repeat and mirrored repeat, in a kernel and in a fragment shader; and a full-viewport pass's 12 pixels at the raw varying, 1:1 and 
+metalcheck: ... 2x
+2026-12-31 20:19:36.958 SystemCheck[215:4861] metalcheck: metal.texture3d PASS a 4x4x4 RGBA8Unorm uploaded with padded rows and images: all 64 texels read, sampled nearest and linear at their centres in a kernel; 8 linear and 8 nearest samples in a fragment shader; and beside a 2D texture in one function
+2026-12-31 20:19:36.980 SystemCheck[215:4861] metalcheck: metal.packed16 PASS 3 of 4 in Apple's layout (the M4's words read and sampled to their clear colours, clears stored as its words); not made: A1BGR5Unorm
+2026-12-31 20:19:57.680 SystemCheck[215:4861] metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 675395 pixels wrong (675395 drawn in the pass, 0 only loaded into it) on 1250 rows: 144-159, 224-1457; the first (656,144), drawn in the pass: R G B 255 0 255, not 252 89 188 (sRGB bytes); RG11B10Float 4x kept (StoreAndMultisa
+metalcheck: metal.msaa.memory FAIL RG11B10Float 4x, the game's store actions (MultisampleResolve, then loaded): the sRGB pass's 675395 pixels wrong (675395 drawn in the pass, 0 only loaded into it) on 1250 rows: 144-159, 224-1457; the first (656,144), drawn in the pass: R
+metalcheck: ...  G B 255 0 255, not 252 89 188 (sRGB bytes); RG11B10Float 4x kept (StoreAndMultisampleResolve) before each load: the sRGB pass's 668995 pixels wrong (668995 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (608,256), drawn in the pas
+metalcheck: ... s: R G B 255 0 255, not 244 116 188 (sRGB bytes); BGRA8Unorm_sRGB 4x kept before each load: pass 1's resolve 672835 pixels wrong (672835 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255, 
+metalcheck: ... not 238 84 113 (sRGB bytes); pass 2's 677187 pixels wrong (166402 drawn in the pass, 510785 only loaded into it) on 1298 rows: 160-1457; the first (656,160), loaded: R G B 255 0 255, not 252 66 113 (sRGB bytes); the sRGB pass's 668739 pixels wrong (668739 draw
+metalcheck: ... n in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (608,256), drawn in the pass: R G B 255 0 255, not 244 116 188 (sRGB bytes); pass 3's 667459 pixels wrong (44188 drawn in the pass, 623271 only loaded into it) on 1202 rows: 256-1457; the 
+metalcheck: ... first (576,256), loaded: R G B 255 0 255, not 58 201 91 (sRGB bytes); recycled memory, RG11B10Float 4x, the game's store actions: the sRGB pass's 665651 pixels wrong (665651 drawn in the pass, 0 only loaded into it and noise: not the picture, the recycled memo
+metalcheck: ... ry's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (640,256), drawn in the pass: R G B 255 0 255, not 222 78 183 (sRGB bytes); recycled memory, BGRA8Unorm_sRGB 4x, the game's store actions: pass 1's resolve 667203 pixels wrong (667203 d
+metalcheck: ... rawn in the pass, 0 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (640,256), drawn in the pass: R G B 255 0 255, not 126 157 124 (sRGB bytes); pass 2's 664643 pixels 
+metalcheck: ... wrong (215071 drawn in the pass, 449572 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (640,256), drawn in the pass: R G B 255 0 255, not 222 202 122 (sRGB bytes); the
+metalcheck: ...  sRGB pass's 669747 pixels wrong (669747 drawn in the pass, 0 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (608,256), drawn in the pass: R G B 255 0 255, not 60 58 6
+metalcheck: ... 2 (sRGB bytes); pass 3's 672579 pixels wrong (40000 drawn in the pass, 632579 only loaded into it and noise: not the picture, the recycled memory's palette or fill, zero or the clear) on 1202 rows: 256-1457; the first (576,256), loaded: R G B 255 0 255, not 20
+metalcheck: ... 1 42 178 (sRGB bytes); recycled memory, RG11B10Float 4x kept before each load: the sRGB pass's 671027 pixels wrong (671027 drawn in the pass, 0 only loaded into it) on 1202 rows: 256-1457; the first (576,256), drawn in the pass: R G B 255 0 255, not 117 155 24
+metalcheck: ... 1 (sRGB bytes) (on the K40 port: UBWC on 4x textures -- a new one on recycled memory loads noise; boot-arg metal_msaa_ubwc off, the default from 2026-12-23, or metal_fd_debug=noubwc takes UBWC away)
+2026-12-31 20:20:01.993 SystemCheck[215:4861] metalcheck: metal.ui.text PASS text through UI/Default ((A8 + (1, 1, 1, 0)) x vertex colour, SourceAlpha / OneMinusSourceAlpha) right from 64x64, 512x1024 and 1024x1024 atlases into BGRA8Unorm_sRGB and RG11B10Float; the big atlases' bytes and 16 texels of each by read() and sample() (0, 0, 0, a); the frosted panels' chain (4x RG11B10Float scene, resolv
+metalcheck: metal.ui.text PASS text through UI/Default ((A8 + (1, 1, 1, 0)) x vertex colour, SourceAlpha / OneMinusSourceAlpha) right from 64x64, 512x1024 and 1024x1024 atlases into BGRA8Unorm_sRGB and RG11B10Float; the big atlases' bytes and 16 texels of each by read() a
+metalcheck: ... nd sample() (0, 0, 0, a); the frosted panels' chain (4x RG11B10Float scene, resolved, 443x959 copy, a panel sampling it at alpha 0.85, a 1825x200 sRGB banner, text) right into 2048x1536 RGBA8Unorm and 1080x2400 BGRA8Unorm_sRGB
+2026-12-31 20:20:02.015 SystemCheck[215:4861] metalcheck: metal.apple.stencil.refs PASS the stencil references as Apple's GPU takes them (together, apart, together after apart; the triangle counter-clockwise with y up a back face under the default winding): DD.. .DD. DD.. ....
+2026-12-31 20:20:02.054 SystemCheck[215:4861] metalcheck: metal.apple.stencil.masks PASS Apple's stencil bytes in all 12 rows of read and write masks crossed (with each other, with the slot they choose, with the increments' and decrements' carries), the stencil alone and beside a colour target
+2026-12-31 20:20:02.065 SystemCheck[215:4861] metalcheck: metal.apple.ds.copy PASS as Apple's GPU: each plane of two Depth32Float_Stencil8 textures written through the blit options, a texture-to-texture copy of 5x2 moving both planes, and both planes of both read back
+2026-12-31 20:20:02.100 SystemCheck[215:4861] metalcheck: metal.apple.packed.read FAIL A1BGR5Unorm rgba: the texture was not made; A1BGR5Unorm ar10: the texture was not made; A1BGR5Unorm 0ag1: the texture was not made; A1BGR5Unorm bgra: the texture was not made; A1BGR5Unorm gggg: the texture was not made
+2026-12-31 20:20:02.132 SystemCheck[215:4861] metalcheck: metal.varyings.names PASS every fragment input read the vertex output of its own name: GAP (vertex COLOR0, TEXCOORD0, TEXCOORD1, TEXCOORD2; fragment COLOR0, TEXCOORD0, TEXCOORD2) and ORDER (vertex TEXCOORD0, TEXCOORD5, TEXCOORD1; fragment TEXCOORD0, TEXCOORD1, TEXCOORD5)
+metalcheck: metal.varyings.names PASS every fragment input read the vertex output of its own name: GAP (vertex COLOR0, TEXCOORD0, TEXCOORD1, TEXCOORD2; fragment COLOR0, TEXCOORD0, TEXCOORD2) and ORDER (vertex TEXCOORD0, TEXCOORD5, TEXCOORD1; fragment TEXCOORD0, TEXCOORD1,
+metalcheck: ...  TEXCOORD5)
+2026-12-31 20:20:02.890 SystemCheck[215:4861] metalcheck: metal.msaa.bins PASS the game's 4x RG11B10Float colour-only pass (cleared, one draw over the whole target, MultisampleResolve into a one-sample RG11B10Float) right in every pixel at 886x1918, 779x1688, 673x1458 (the control): no block out of place at a bin's edge
+metalcheck: metal.msaa.bins PASS the game's 4x RG11B10Float colour-only pass (cleared, one draw over the whole target, MultisampleResolve into a one-sample RG11B10Float) right in every pixel at 886x1918, 779x1688, 673x1458 (the control): no block out of place at a bin's e
+metalcheck: ... dge
+2026-12-31 20:20:04.618 SystemCheck[215:4861] metalcheck: metal.msaa.reload FAIL the game's way (pass B adds (0, 0.125, 0), One/One): frame 1: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.5 0.78125 0.0625, not 0.5 0.875 0.0625 -- none of this case's colours; frame 2: 489888 of 489888 pixels wrong on the left (the quad), 49
+metalcheck: metal.msaa.reload FAIL the game's way (pass B adds (0, 0.125, 0), One/One): frame 1: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.5 0.78125 0.0625, not 0.5 0.875 0.0625 -- none of this
+metalcheck: ...  case's colours; frame 2: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 0.75 0.28125 0.25; frame 3: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (th
+metalcheck: ... e clear); the first (0,0) R G B 1.5 0.03125 1.25; frame 4: 489888 of 489888 pixels wrong on the left (the quad), 491346 of 491346 on the right (the clear); the first (0,0) R G B 1 0.03125 0, not 1 0.125 0 -- none of this case's colours (right: pass B with no d
+metalcheck: ... raw (loaded, then resolved)) (Yamanote Rush's rain on the K40 port: its driver resolves a 4x pass that clears and stores MultisampleResolve inside the GPU's tiles, writing the resolve and never the 4x samples, which the next pass then loads; Metal leaves those
+metalcheck: ...  samples undefined, but Unity on this device relies on them being kept; its fix, metal_tile_unresolve (on by default since 2026-12-23; metal_tile_unresolve=0 is the old road), copies the resolve back into every sample before such a load)
+2026-12-31 20:20:04.633 SystemCheck[215:4861] metalcheck: metal.prog.overlap FAIL a pipeline was refused: render pipeline: render pipeline: Unsupported(Unsupported { feature: StageStoresAndAtomics, needs: AnyOf([[Feature(FragmentStoresAndAtomics)]]), location: None, symbol: None })
+2026-12-31 20:20:04.634 SystemCheck[215:4861] metalcheck: metal.mem.room + before: the app's footprint 519 MB, its room before the memory limit (os_proc_available_memory) 2147483127 MB
+com.apple.xpc.launchd|2026-12-31 20:20:05.402598 (pid/40/com.apple.stocks.widget.<uuid> [191]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:05.410296 (pid/40/com.apple.weather.widget.<uuid> [151]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:05.417713 (pid/40/com.apple.Maps.GeneralMapsWidget.<uuid> [152]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:06.410106 (system/com.apple.notifyd [25]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:06.410318 (system/com.apple.fseventsd [23]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:06.496790 (user/501/com.apple.backboardd [15]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.076607 (user/501/com.apple.distnoted.xpc.daemon [20]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.298785 (system/com.apple.logd [24]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.298876 (user/501/com.apple.WirelessRadioManager [56]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.298988 (user/501/com.apple.timed [69]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.299087 (user/501/com.apple.apsd [68]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.299162 (user/501/com.apple.mDNSResponder.reloaded [72]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.299244 (user/501/com.apple.runningboardd [7]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.299649 (user/501/com.apple.powerd [10]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.299796 (user/501/com.apple.lsd [34]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.299942 (user/501/com.apple.rapportd [57]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.300053 (user/501/com.apple.UserEventAgent-System [6]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.300138 (user/501/com.apple.symptomsd [95]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.300330 (user/501/com.apple.locationd [35]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.300522 (user/501/com.apple.imagent [81]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.300613 (user/501/com.apple.wifid [12]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390309 (user/501/com.apple.nsurlsessiond [99]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390416 (user/501/com.apple.ScreenTimeAgent [107]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390563 (user/501/com.apple.ckdiscretionaryd [137]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390634 (user/501/UIKitApplication:com.apple.Preferences[d4b8][rb-legacy] [197]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390758 (user/501/UIKitApplication:com.apple.mobilesafari[a6ed][rb-legacy] [198]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390880 (user/501/UIKitApplication:com.apple.mobilephone[0f42][rb-legacy] [200]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.390958 (user/501/UIKitApplication:com.apple.AppStore[63c5][rb-legacy] [201]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391073 (user/501/UIKitApplication:com.apple.MobileStore[e3b9][rb-legacy] [202]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391186 (user/501/com.apple.networkserviceproxy [219]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391366 (user/501/com.apple.cfprefsd.xpc.daemon [220]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391463 (system/com.apple.notifyd [224]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391572 (user/501/com.apple.storekitd [221]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391730 (system/com.apple.fseventsd [225]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391812 (user/501/com.apple.analyticsd [227]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.391975 (user/501/com.apple.backboardd [226]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.392527 (user/501/com.apple.safetyalertsd [129]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.400021 (user/501/com.apple.sharingd [105]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:07.400308 (user/501/com.apple.mediaserverd [222]) <Notice>: exited with exit reason (namespace: 1 code: 0x4) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.626072 (user/501/com.apple.contextstored [60]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.635862 (user/501/com.apple.lsd [235]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.636439 (user/501/com.apple.distnoted.xpc.daemon [228]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.638622 (user/501/com.apple.runningboardd [233]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.641195 (system/com.apple.logd [231]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.641531 (user/501/com.apple.locationd [236]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.641862 (user/501/com.apple.wifid [230]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.642008 (user/501/com.apple.UserEventAgent-System [232]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.645977 (user/501/com.apple.powerd [234]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.646086 (user/501/com.apple.backboardd [249]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.649364 (user/501/com.apple.analyticsd [250]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.651017 (system/com.apple.notifyd [251]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.652546 (system/com.apple.fseventsd [252]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+com.apple.xpc.launchd|2026-12-31 20:20:17.698741 (pid/8/com.apple.WallpaperKit.CollectionsPoster [207]) <Notice>: exited with exit reason (namespace: 1 code: 0x5) - OS_REASON_JETSAM
+2026-12-31 20:20:27.937 SystemCheck[215:4861] metalcheck: metal.mem.room + with 32 buffers of 48 MB and the 4x depth texture held: the app's footprint 2573 MB, its room before the memory limit 2147481073 MB
+com.apple.xpc.launchd|2026-12-31 20:20:28.477708 (user/501/com.apple.SpringBoard [8]) <Notice>: exited with exit reason (namespace: 15 code: 0x0) - OS_REASON_RUNNINGBOARD | <RBSTerminateContext| explanation:/usr/libexec/backboardd respawn reportType:None maxTerminationResistance:Interactive>
+com.apple.xpc.launchd|2026-12-31 20:20:28.477785 (user/501/com.apple.SpringBoard [8]) <Notice>: service state: exited
+com.apple.xpc.launchd|2026-12-31 20:20:28.477828 (user/501/com.apple.SpringBoard [8]) <Notice>: job state = exited

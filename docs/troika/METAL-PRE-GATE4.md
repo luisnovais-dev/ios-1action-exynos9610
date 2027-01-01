@@ -2335,3 +2335,63 @@ SceneKit e `metal.perf` com clock e temperatura durante a medição;
 retorno ao fastboot, slot `b` conferido e liberação imediata da trava ao
 terminar ou travar, sem segurar o aparelho para análise. Critério
 pré-Gate 4 segue aberto e o Gate 4 continua fechado.
+
+## Sessão `glmetal21` (2026-12-31, noite, aparelho pela trava)
+
+Sessão curta na fila do mantenedor, Metal depois do modem e antes dos
+demais, sem teste que dependa de interação dele. A trava atômica foi
+adquirida às 22:19:14 -03 gravando frente, hora e imagem, e liberada às
+22:36 -03 após retorno ao fastboot com slot `b` conferido e ausência da
+trava conferida. Só `fastboot boot` pela RAM, nenhuma partição escrita e
+nunca Android. Rota VM ao desktop pelo proxy Tailscale e desktop ao
+MacBook pelo Tailscale com a mesma chave. A imagem foi copiada ao MacBook
+com 53.164.032 bytes e SHA-256
+`5b7d363e9359714ffc81a0674e637c4fb7e689ba53dfd36908d0d5818832e55e`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 2,6 GiB livres após a cópia, sem remoção nesta sessão.
+Log filtrado em `logs/2026-12-31-pregate4-glmetal21-usb.log`, SHA-256
+`4264bd7ec9a3fa7dcf91992378d2a517400a0d65bc516e30fdeb629bcd270cbe`.
+Registro honesto de operação: uma captura serial de outra frente
+(`fpcap.py`, rodando havia cerca de 1 h 21 min) dividia os bytes da
+console USB e foi encerrada para a captura de tela funcionar; as
+primeiras capturas falharam por isso e parte do log inicial pode ter
+ficado dividida entre as duas leituras.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`. A aba GPU rodou primeiro e fechou `done` em
+68 PASS, 3 FAIL, 3 CRASHED, 0 HUNG e 10 SKIP em 84 testes, com
+progressão de um crash por abertura: `coreimage.software`,
+`coreimage.default` e `spritekit.texture` caíram em SIGSEGV dentro do
+slot 21, e `spritekit.view` falhou com 13 updates. Os estágios novos
+nomearam o ponto exato nas três quedas, sempre igual: `libraryData`
+entregue para `_ci_early_out`, slot 21 `entered` com `a` igual ao
+`bitCodeOffset` 44.044 e `b` igual ao `bitCodeFileSize` 6.704,
+`source-ok` com soma de conferência da origem, blocos 1 a 7 copiados
+(3.584 de 6.704 bytes) e SIGSEGV no bloco 8, sem `copy-done` nem
+`returned`. O destino entregue termina sempre a 3.840 bytes de uma
+fronteira de página, portanto a escrita morre ao cruzar a página
+seguinte ao destino: nem a origem nem os mutexes do censo são o
+travamento da `glmetal19`/`glmetal20`, que era esta mesma escrita
+morrendo sem linha de estágio. Nenhum grafo de stitching apareceu.
+
+A aba Metal rodou em seguida e não fechou `done`: distintos somaram
+102 PASS, 22 FAIL, 1 CRASHED e 4 SKIP em 129 testes. `metal.mps`,
+`mps.histogram`, `mps.blur` e `mps.convolution` passaram e
+`mps.scale` segue no SIGABRT conhecido. `metal.spritekit` segue preto,
+`metal.scenekit` segue branco, `metal.perf.control` passou com
+2,31 ms, `metal.perf.arrays` e `metal.perf.toon` falharam nos
+limiares já classificados e o respring por jetsam repetiu após o
+`metal.mem.room` com footprint de 2.573 MB, com o SpringBoard
+terminado, sem os testes finais da aba.
+
+Não sabido: por que o destino entregue pelo chamador só comporta
+3.840 bytes até a fronteira de página se `b` pede 6.704, ou seja, se a
+semântica do slot 21 não é cópia integral para `c`, se `c` aponta para
+uma estrutura com espaço menor que o módulo, ou se o chamador espera
+leitura parcial com retorno menor que `b` e repetição da chamada. A
+próxima iteração off-line, com o aparelho livre para o restante da
+fila, é rever a semântica provada dos argumentos contra esse limite de
+página antes de copiar de novo, sem fingir capacidade. Critério
+pré-Gate 4 segue não fechado, porque CoreImage e SpriteKit caíram em
+SIGSEGV, a aba Metal não fechou `done` e houve respring; Gate 4
+continua fechado.
