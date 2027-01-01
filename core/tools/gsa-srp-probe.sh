@@ -42,5 +42,5 @@ xcrun clang++ -std=c++20 -O1 -fobjc-arc -Wno-deprecated-declarations \
 	"$root/userland/src/inject_anisette_crypto.cpp" "$here/native-provision-probe.mm" \
 	-framework Foundation -framework Security -o "$dir/native-provision-probe"
 GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_SAP_SIGNER="$dir/sap-sign-probe" \
-	GSA_PROBE_STORE_AMD_HELPER="$dir/store-amd-probe" GSA_PROBE_NATIVE_PROVISION_HELPER="$dir/native-provision-probe" GSA_PROBE_STATE="$state" \
+	GSA_PROBE_STORE_AMD_HELPER="$dir/store-amd-probe" GSA_PROBE_NATIVE_PROVISION_HELPER="$dir/native-provision-probe" GSA_PROBE_NATIVE_STATE_DIR="$state/native" GSA_PROBE_STATE="$state" \
 	python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}" "${3:-}"

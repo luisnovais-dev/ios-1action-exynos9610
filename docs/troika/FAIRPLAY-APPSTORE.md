@@ -2954,3 +2954,28 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   de provisioning de maquina. O 2FA continua sendo o passo apos fechar a cadeia.
 - **Creditos**: github.com/majd/ipatool (MIT, fluxo de sessao AMD).
 
+
+### fairplay-113 (host, 2027-01-01): perfil persistido por GUID -- SM sai do SPIM, mas o servidor ainda pede SM
+
+- **Mudanca**: `native-provision-probe.mm` agora persiste o perfil provisionado
+  em `$GSA_PROBE_NATIVE_STATE_DIR/<GUID>/adi.pb` (+ `hw.bin`) quando a variavel esta
+  definida; o probe passa a maquina por esse diretorio. Um challenge `SP` (347 B)
+  continua a provisionar e gravar; um challenge nao-SPIM (ex.: 32 B) reutiliza o perfil
+  persistido e emite um par AMD novo a partir dele. Excecoes do ADI sao capturadas no
+  helper (codigo de saida limpo em vez de abort por excecao nao tratada).
+- **Validacao**: sem perfil persistido, o payload `SM` de 32 B sai com codigo 6 e
+  mensagem explicita. Com estado novo: `SP` provisiona (`ptm 375 bytes`) e grava
+  `adi.pb`; o passo seguinte devolve `SM` e o helper responde a partir do perfil
+  persistido (`reused persisted profile for 32-byte challenge`).
+- **Limite observado honestamente**: repetir esse `SM` varias vezes continuou a
+  receber `SM` (261 B, `AMD-Action::SM`) nas tentativas 3-6. Portanto a persistencia
+  remove o crash e confirma a sessao local, mas **nao** prova que `SM` seja apenas
+  "reemitir headers": pode exigir o SRM/`synchronize` do perfil para esse payload de
+  32 B, outro endpoint, ou um vinculo de sessao que o nosso retry atual nao carrega.
+  Nao houve nova tentativa de login completa nem pedido de codigo 2FA nesta rodada.
+- **Proximo passo concreto**: mapear o payload `SM` contra as primitivas existentes
+  (`Profile::synchronize(sim, unix)` aceita precisamente um desafio de 32 B no GSA) e
+  verificar, numa unica tentativa controlada, se o servidor espera esse SRM via
+  `otp/1.5/finish` ou via outro caminho do native -- sem martelar repetidamente o mesmo
+  retry.
+

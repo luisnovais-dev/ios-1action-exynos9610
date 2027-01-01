@@ -606,16 +606,18 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             # does begin->POST otp/1.5/finish->finish and prints the fresh AMD pair; retry the
             # native POST with it (re-signed, since the body is unchanged only the headers move).
             prov_helper = os.environ.get("GSA_PROBE_NATIVE_PROVISION_HELPER", "/private/tmp/native-provision-probe")
+            prov_env = dict(os.environ)
+            prov_env.setdefault("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state")
             fresh_amd = None
             if os.path.exists(prov_helper):
                 try:
                     pres = subprocess.run([prov_helper, guid, amd_data], stdout=subprocess.PIPE,
-                                           stderr=subprocess.PIPE, timeout=120)
+                                           stderr=subprocess.PIPE, timeout=120, env=prov_env)
                     pout = pres.stdout.decode()
                     pd = dict(line.split("=", 1) for line in pout.splitlines() if "=" in line)
                     if pres.returncode == 0 and pd.get("AMD") and pd.get("AMD_M"):
                         fresh_amd = pd
-                        print("  native auth [%s]: provisioned a fresh AMD pair via helper (amd=%d chars, amd_m=%d chars)" %
+                        print("  native auth [%s]: obtained AMD pair via helper (amd=%d chars, amd_m=%d chars)" %
                               (label, len(pd["AMD"]), len(pd["AMD_M"])))
                     else:
                         print("  native auth [%s]: provision helper failed rc=%d: %s" %

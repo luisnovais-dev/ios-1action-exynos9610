@@ -2,11 +2,16 @@
 // (SM/SP) returned by POST auth.itunes.apple.com/auth/v1/native, exactly as
 // ipatool's ProvisionStoreAnisette does but with this fork's apple-auth ADI.
 //
-//   challenge (x-apple-amd-data, base64) + guid (12 hex) from stdin/argv
+//   challenge (x-apple-amd-data, base64) + guid (12 hex) from argv
 //     -> ProvisioningSession(challenge, HardwareId(guid), now, ProfileKind::store)
 //     -> request() = CPIM (base64) -> {clientData, guid} -> POST otp/1.5/finish
 //     -> settingInfo/transportKey -> finish() -> Profile
 //     -> prints AMD=<otp_header> / AMD_M=<machine_id_header> to stdout.
+//
+// fairplay-113: GSA_PROBE_NATIVE_STATE_DIR, when set, persists the provisioned
+// profile as <dir>/<guid>/adi.pb (plus hw.bin). SP is a 347-byte SPIM and starts a
+// new provisioning; a later SM (32 bytes, not a SPIM) reuses the persisted profile
+// and simply emits fresh headers from it, instead of crashing in begin().
 //
 // Run by core/tools/gsa-srp-probe.py (GSA_PROBE_NATIVE_PROVISION_HELPER) after a
 // signed native attempt returns x-apple-amd-action SM|SP; the probe then retries
@@ -20,6 +25,9 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <optional>
+#include <vector>
+#include <exception>
 
 static NSData *post_plist_data(NSString *url, NSData *body, NSDictionary *headers, long *statusOut)
 {
@@ -55,6 +63,19 @@ static NSData *post_plist_data(NSString *url, NSData *body, NSDictionary *header
 	return responseBody;
 }
 
+static bool write_all(NSString *path, const void *data, size_t size)
+{
+	return [[NSFileManager defaultManager] createFileAtPath:path contents:[NSData dataWithBytes:data length:size] attributes:nil];
+}
+
+static bool read_all(NSString *path, std::vector<std::uint8_t> *out)
+{
+	NSData *data = [NSData dataWithContentsOfFile:path];
+	if (data == nil) return false;
+	out->assign((const std::uint8_t *)data.bytes, (const std::uint8_t *)data.bytes + data.length);
+	return true;
+}
+
 static NSDictionary *parse_plist(NSData *data)
 {
 	if (data == nil || data.length == 0) return nil;
@@ -71,7 +92,7 @@ static NSData *binary_field(NSDictionary *dict, NSString *key)
 	return nil;
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
 	@autoreleasepool {
 		if (argc < 3) {
@@ -93,6 +114,31 @@ int main(int argc, char **argv)
 			unsigned int byte = 0;
 			sscanf(argv[1] + i * 2, "%2x", &byte);
 			hw[i] = (std::uint8_t)byte;
+		}
+		NSString *stateRoot = @((getenv("GSA_PROBE_NATIVE_STATE_DIR") ?: ""));
+		NSString *stateDir = stateRoot.length ? [stateRoot stringByAppendingPathComponent:[guid uppercaseString]] : nil;
+		NSString *profilePath = stateDir ? [stateDir stringByAppendingPathComponent:@"adi.pb"] : nil;
+		std::optional<apple_auth::Profile> persisted;
+		if (profilePath != nil) {
+			std::vector<std::uint8_t> encoded;
+			if (read_all(profilePath, &encoded)) {
+				try {
+					persisted = apple_auth::Profile::import_file(encoded, hw, "adi.pb");
+				} catch (const std::exception &ex) {
+					fprintf(stderr, "native-provision-probe: persisted profile ignored: %s\n", ex.what());
+				}
+			}
+		}
+		const bool is_spim = spim.length == 347;
+		if (!is_spim && persisted.has_value()) {
+			std::uint32_t counter = apple_auth::time_counter((std::int64_t)time(nullptr));
+			printf("AMD=%s\nAMD_M=%s\n", persisted->otp_header(counter).c_str(), persisted->machine_id_header().c_str());
+			fprintf(stderr, "native-provision-probe: reused persisted profile for %lu-byte challenge\n", (unsigned long)spim.length);
+			return 0;
+		}
+		if (!is_spim) {
+			fprintf(stderr, "native-provision-probe: %lu-byte challenge is not a 347-byte SPIM and no persisted profile exists; provision SP first\n", (unsigned long)spim.length);
+			return 6;
 		}
 		std::vector<std::uint8_t> spimBytes((const std::uint8_t *)spim.bytes, (const std::uint8_t *)spim.bytes + spim.length);
 		apple_auth::ProvisioningSession session(spimBytes, hw,
@@ -127,9 +173,35 @@ int main(int argc, char **argv)
 		[trust getBytes:trustKey.data() length:16];
 		std::vector<std::uint8_t> ptmBytes((const std::uint8_t *)ptm.bytes, (const std::uint8_t *)ptm.bytes + ptm.length);
 		apple_auth::Profile profile = session.finish(ptmBytes, trustKey);
+		if (stateDir != nil) {
+			NSError *dirError = nil;
+			if (![[NSFileManager defaultManager] createDirectoryAtPath:stateDir withIntermediateDirectories:YES attributes:nil error:&dirError]) {
+				fprintf(stderr, "native-provision-probe: cannot create state dir: %s\n", dirError.localizedDescription.UTF8String);
+				return 7;
+			}
+			if (!write_all([stateDir stringByAppendingPathComponent:@"hw.bin"], hw.data(), hw.size())) {
+				fprintf(stderr, "native-provision-probe: cannot persist hw.bin\n");
+				return 7;
+			}
+			const auto encoded = profile.export_file(hw, "adi.pb");
+			if (!write_all(profilePath, encoded.data(), encoded.size())) {
+				fprintf(stderr, "native-provision-probe: cannot persist adi.pb\n");
+				return 7;
+			}
+		}
 		std::uint32_t counter = apple_auth::time_counter((std::int64_t)time(nullptr));
 		printf("AMD=%s\nAMD_M=%s\n", profile.otp_header(counter).c_str(), profile.machine_id_header().c_str());
 		fprintf(stderr, "native-provision-probe: provisioned ok (ptm %lu bytes)\n", (unsigned long)ptm.length);
 		return 0;
+	}
+}
+
+int main(int argc, char **argv)
+{
+	try {
+		return run(argc, argv);
+	} catch (const std::exception &ex) {
+		fprintf(stderr, "native-provision-probe: ADI rejected the challenge/session: %s\n", ex.what());
+		return 8;
 	}
 }
