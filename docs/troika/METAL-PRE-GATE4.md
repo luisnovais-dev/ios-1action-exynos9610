@@ -3124,3 +3124,50 @@ imagem própria superada, aba GPU inteira primeiro com o censo
 slot `b` e liberação imediata. Não sabido até a sessão: por onde o
 Jet entrega os bindings, ou se ele nem aloca o que deveria ligar.
 Critério pré-Gate 4 aberto e Gate 4 fechado.
+
+## Sessão `glmetal28` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida à 01:30:15 -03 gravando frente, hora e imagem, e
+liberada ao fim após retorno ao fastboot com slot `b` conferido e
+ausência da trava conferida. Só `fastboot boot` pela RAM, nenhuma
+partição escrita e nunca Android. A imagem foi copiada ao MacBook com
+53.172.224 bytes e SHA-256
+`c7ea320e3943df860296880755f5e6c712cd2f335422caf052dd59c4a3046210`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,8 GiB livres; removida só a imagem própria
+superada `glmetal26`, com hash conferido antes, mantidas `glmetal27`
+e `glmetal28`. Log filtrado em
+`logs/2027-01-01-pregate4-glmetal28-usb.log`, SHA-256
+`156057703a630132d3af9cc002160b9ee4e57d32208d530e8a3b6598e53dcc70`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`. A aba GPU fechou `done` em 71 PASS, 3 FAIL,
+0 CRASHED, 0 HUNG e 10 SKIP em 84 testes em 38,4 s, os mesmos números
+da `glmetal27`, com `coreimage.software` e `coreimage.default` PASS e
+as três falhas `es1.fbo.d24s8`, `spritekit.view` com 12 updates em
+1,0 s e `spritekit.texture` transparente. A sonda nomeou o caminho do
+Jet por eliminação provada: ele aloca, com sítios nomeados no censo,
+uma textura pequena, um buffer de 120 bytes e a textura do alvo, mas
+não faz nenhuma chamada de binding no encoder, nenhuma pergunta por
+seletor ausente, nenhum `useResource`/`useHeap` e nenhum pedido de
+argument encoder ou indirect command buffer, em nenhuma abertura. Ou
+seja, a entrega dos bindings não passa por seletor do encoder que
+este frontend veja, nem foi condicionada a um SPI que faltava, porque
+os seletores públicos novos também não foram chamados pelo Jet. Os
+draws `FastSingle` seguem com pipeline válido e bindings vazios.
+
+A aba Metal não fechou `done` nesta sessão pelo roteiro de
+reaberturas, que gastou as aberturas depois do respring; os resultados
+distintos são 103 PASS, 23 FAIL, 3 CRASHED e 4 SKIP em 133 testes,
+com `metal.mps`, `mps.histogram`, `mps.blur` e `mps.convolution`
+passando, `mps.scale` no SIGABRT conhecido, `metal.scenekit` branco,
+`metal.spritekit` falhando, `metal.perf.control` com 2,32 ms na
+abertura quente e 8,01 ms nas frias seguintes, e respring por jetsam
+após o `metal.mem.room` com footprint de 2.573 MB. Critério pré-Gate 4
+segue não fechado, porque o SpriteKit não desenha, houve SIGABRT do
+`mps.scale` e respring, e o SceneKit segue branco; Gate 4 continua
+fechado. Próxima iteração off-line: rever como o Jet entrega bindings
+fora dos seletores do encoder, a começar pelo conteúdo e pelo uso do
+buffer de 120 bytes que ele aloca e pelo que o shader `FastSingle`
+espera receber, sem fingir capacidade.
