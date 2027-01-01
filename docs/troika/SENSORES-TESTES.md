@@ -1,7 +1,8 @@
 # Sensores: fila da primeira sessão no aparelho
 
-Roteiro da frente de sensores e impressão digital, preparado off-line em 2026-12-31. **Nada aqui rodou no aparelho
-ainda.** O driver, os chips e o desenho estão em [SENSORES.md](SENSORES.md); o desenho da digital, com o limite de
+Roteiro da frente de sensores e impressão digital, preparado off-line em 2026-12-31. **A primeira sessão rodou em
+2027-01-01 e parou no estágio 2, sem nenhum chip respondendo; o resultado está no fim desta página.** O driver, os
+chips e o desenho estão em [SENSORES.md](SENSORES.md); o desenho da digital, com o limite de
 não haver Touch ID sem SEP, está em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md) e não entra nesta fila, porque o
 leitor ainda não foi identificado no aparelho.
 
@@ -94,3 +95,27 @@ fastboot sozinho pelo `restart_to=fastboot`, ou pelo retorno manual assim que o 
 Orientação dos eixos do acelerômetro e da bússola (deitar e virar o aparelho em cada eixo, ajustando `tsens_accel=`
 e `tsens_mag=`), limiar de proximidade (`tsens_near=`), escala da luz em lux de verdade e se a tela gira e apaga no
 ouvido. Nada disso se mede sem mão e olho no aparelho, então nada disso está nesta fila.
+
+## Resultado da primeira sessão (2027-01-01)
+
+Pré-voo conferido antes da trava: as três imagens com 27.963.392 bytes e SHA-256 iguais aos da tabela acima,
+aparelho em fastboot no slot `b` e trava livre. Trava adquirida às 18:55:54 -03 e liberada às 19:01:11 -03, com a
+ausência conferida depois e o aparelho em fastboot no slot `b`. Nenhuma partição foi escrita e nenhum passo dependeu
+de interação do mantenedor. Logs brutos guardados fora do repositório público; aqui vão só as linhas e os números.
+
+1. `tsens=1`, boot às 18:56:06 -03, retorno ao fastboot às 18:57:42 -03, log de 39.217 bytes. Sucesso pelo critério
+   acima: hub em reset (opção `00000000`, bit 15 limpo), uma linha por barramento (`tsens-usi03` e `tsens-usi04` em
+   modo USI 0, `tsens-i2c03` e `tsens-i2c04` em modo 4, pinos `gpm12` a `gpm19` com CON 0 e PUD 1, gates `200000`,
+   Q-channel `3f0002`) e o `hello` no log.
+2. `tsens=2`, boot às 18:58:40 -03, retorno ao fastboot às 19:00:16 -03, log de 21.699 bytes. Falha pelo critério
+   acima: nenhuma linha de identidade e o resumo com os quatro chips `not found` (LSM6DSM, MMC5603NJ, TMD3702 e
+   BH1726). O kernel não travou e o `hello` subiu.
+3. `tsens=3` com `hello` não rodou, porque a fila para na primeira falha. O `tsens=3` com o iOS também não, e a
+   imagem completa com `tsens=3` segue como passo futuro, só depois de os chips responderem.
+
+O que falta para fechar sensores e mandar para a main: descobrir por que nenhum chip respondeu (alimentação,
+barramento, pinos, relógio ou etapa de ligação que falta), fechar o mapa chip-barramento num novo `tsens=2`, provar
+amostras no `tsens=3` com `hello` (gravidade perto de 4098 contagens em módulo, luz e proximidade estáveis, erros de
+barramento sem crescer), provar o `tsens=3` com o iOS no System Check e, com o mantenedor, orientação dos eixos,
+limiar de proximidade, escala de luz e rotação da tela. A frente de tela sem esticar fica depois dos sensores,
+porque o portrait vai depender do giroscópio.

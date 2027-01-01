@@ -1,6 +1,8 @@
 # Sensores (acelerômetro, giroscópio, bússola, proximidade, luz)
 
-**Estado (2026-12-31): driver escrito e compilado, conversões provadas na bancada, nada foi testado no aparelho.**
+**Estado (2027-01-01): driver escrito e compilado, conversões provadas na bancada; primeira sessão no aparelho rodou
+`tsens=1` e `tsens=2` e parou no `tsens=2`, sem nenhum chip respondendo nos quatro barramentos. Nenhum sensor foi
+visto funcionando ainda.**
 O que está abaixo como ligação vem do device tree do aparelho, do log do Android do próprio aparelho e do kernel
 GPL da Motorola ([vizPilot/kernel_motorola_exynos9610](https://github.com/vizPilot/kernel_motorola_exynos9610)),
 lido só como fonte de fatos, sem cópia. A fila da primeira sessão no aparelho está em
@@ -68,9 +70,30 @@ As conversões moram em `core/drivers/input/hakios.troika_sensors.h`, em C simpl
 - A proximidade tem histerese de um quarto abaixo do limiar para sair de "perto", sem oscilar sobre o limiar. O
   limiar em si continua sem calibração.
 
+## Visto no aparelho (2027-01-01)
+
+Sessão curta, um boot por vez pela RAM, imagens e hashes em [SENSORES-TESTES.md](SENSORES-TESTES.md), log bruto
+guardado fora do repositório.
+
+- `tsens=1` (só leitura): o hub está em reset (opção `00000000`, bit 15 limpo; configuração `00000001`, status
+  `00010000`), como o desenho espera. Os barramentos `tsens-usi03` e `tsens-usi04` estão em modo USI 0 e as metades
+  `tsens-i2c03` e `tsens-i2c04` em modo 4, os oito pinos `gpm12` a `gpm19` com CON 0 e PUD 1 (DAT 1 só em
+  `gpm18`/`gpm19`), gates `200000` e Q-channel `3f0002` nos quatro. O `hello` subiu e o aparelho voltou ao fastboot
+  pelo teto de 120 s, no slot `b`.
+- `tsens=2` (só identidades, nada escrito nos chips): nenhum chip respondeu em barramento nenhum. O resumo foi
+  `LSM6DSM: not found`, `MMC5603NJ: not found`, `TMD3702: not found` e `BH1726: not found`, sem nenhuma linha de
+  identidade. O kernel não travou, o `hello` subiu e o aparelho voltou ao fastboot no slot `b`. Pelo critério da
+  fila, o `tsens=3` não rodou.
+
+Isso derruba, por ora, a inferência de que basta ligar esses quatro barramentos para alcançar os chips. Não sabido
+ainda qual é a causa: alimentações dos sensores desligadas sem o hub, barramentos diferentes dos inferidos, função
+dos pinos, relógio assumido dos barramentos ou outra etapa de ligação que o Android faz e este driver não faz. O
+próximo passo é voltar ao desenho com essas hipóteses separadas, não repetir o boot atrás de resultado melhor.
+
 ## Falta medir no aparelho
 
-1. Qual barramento tem cada chip, e se as alimentações já vêm ligadas do bootloader.
+1. Por que nenhum chip respondeu no `tsens=2`, e só depois qual barramento tem cada chip e se as alimentações já
+   vêm ligadas do bootloader.
 2. A orientação do acelerômetro e da bússola (deitar o aparelho e virar em cada eixo).
 3. O limiar da proximidade e a escala da luz (hoje são contagens cruas, não lux).
-4. Se o iOS gira a tela e apaga no ouvido.
+4. Se o iOS gira a tela e apaga no ouvido, o que também decide o portrait sem esticar, que depende do giroscópio.
