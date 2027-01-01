@@ -2529,10 +2529,12 @@ static void logForeignPipelineCallers() {
  self.drawCount++;
  NSString *key=[NSString stringWithFormat:@"draw %llu %@ %@",(unsigned long long)self.currentPipelineID,
      self.passSummary?:@"-",what];
+ NSString *state=self.stateSummary?:@"default";
+ if(![state containsString:@"viewport="])state=[state stringByAppendingString:@" viewport=unset"];
  if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
      @"native-metal: draw census pipeline id=%llu %@ target id%llu pass %@ state %@ depthStencil=%@ blend=%@ bindings %@ caller %@",
      (unsigned long long)self.currentPipelineID,what,(unsigned long long)self.passTargetID,
-     self.passSummary?:@"-",self.stateSummary?:@"default",
+     self.passSummary?:@"-",state,
      self.depthStencilSummary?:@"unset(default-compare7-write0)",self.currentBlendSummary?:@"-",self.bindingSummary?:@"-",
      nbFirstForeignCaller()]);
 }
@@ -2626,11 +2628,31 @@ static void logForeignPipelineCallers() {
  [self check:nmb_render_set_scissor(self.handle,values) what:"setScissorRect"];
 }
 // The runtime takes cull mode, winding and fill mode together; this encoder keeps Metal's defaults until each is set.
+// glmetal39: the only draws in the log whose final raster triple is the Metal default itself
+// (cull none, clockwise winding, fill: 0,0,0) are the two fresh metal.spritekit draws, black;
+// every other raster draw ends at winding 1, and the spritekit.texture PASS and the view never
+// call a raster setter at all, drawing the same counter-clockwise quad (a back face under the
+// default clockwise winding, which cull none must still draw) on the runtime's untouched
+// default. Format 80 and the unset viewport are refuted as causes by the fmt80 64x64 draws
+// that pass with state default in the same process, so the explicit default triple is the
+// remaining named separator. A setter that only restates the defaults on an encoder that has
+// sent no raster state yet is therefore not forwarded: semantically the same state, and the
+// census line names the skip, so the next session separates the runtime's explicit-default
+// raster path (magenta) from everything downstream of it (still black, skip named). Once any
+// non-default triple has been sent, a later return to 0,0,0 is forwarded as before.
 - (void)raster {
  NSNumber *cull=objc_getAssociatedObject(self,"cull"),*winding=objc_getAssociatedObject(self,"winding"),*fill=objc_getAssociatedObject(self,"fill");
- self.stateSummary=[NSString stringWithFormat:@"%@ cull=%llu winding=%llu fill=%llu",self.stateSummary?:@"-",
-     cull.unsignedLongLongValue,winding.unsignedLongLongValue,fill.unsignedLongLongValue];
- [self check:nmb_render_set_raster(self.handle,cull.unsignedLongLongValue,winding.unsignedLongLongValue,fill.unsignedLongLongValue) what:"raster state"];
+ const uint64_t c=cull.unsignedLongLongValue,w=winding.unsignedLongLongValue,f=fill.unsignedLongLongValue;
+ if(!c && !w && !f && !objc_getAssociatedObject(self,"rasterSent")) {
+  self.stateSummary=[NSString stringWithFormat:@"%@ cull=0 winding=0 fill=0(default-not-sent)",self.stateSummary?:@"-"];
+  if(nbCensusOnce(@"raster default not sent"))nbCensusLog([NSString stringWithFormat:
+      @"native-metal: raster state cull0 winding0 fill0 is the Metal default and was not sent to the runtime caller %@",
+      nbFirstForeignCaller()]);
+  return;
+ }
+ self.stateSummary=[NSString stringWithFormat:@"%@ cull=%llu winding=%llu fill=%llu",self.stateSummary?:@"-",c,w,f];
+ objc_setAssociatedObject(self,"rasterSent",@YES,OBJC_ASSOCIATION_RETAIN);
+ [self check:nmb_render_set_raster(self.handle,c,w,f) what:"raster state"];
 }
 - (void)setCullMode:(MTLCullMode)m {objc_setAssociatedObject(self,"cull",@(m),OBJC_ASSOCIATION_RETAIN);[self raster];}
 - (void)setFrontFacingWinding:(MTLWinding)w {objc_setAssociatedObject(self,"winding",@(w),OBJC_ASSOCIATION_RETAIN);[self raster];}
@@ -3149,6 +3171,9 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
       (unsigned long)d.stencilAttachment.texture.pixelFormat,
       (unsigned long long)[(NBObject *)d.stencilAttachment.texture gpuResourceID],
       (unsigned long)d.stencilAttachment.loadAction,(unsigned long)d.stencilAttachment.storeAction,d.stencilAttachment.clearStencil];
+  [summary appendFormat:@"rt=%lux%lu array%lu samples%lu ",(unsigned long)d.renderTargetWidth,
+      (unsigned long)d.renderTargetHeight,(unsigned long)d.renderTargetArrayLength,
+      (unsigned long)d.defaultRasterSampleCount];
   renderEncoder.passSummary=summary;
   renderEncoder.passColor0Format=d.colorAttachments[0].texture?d.colorAttachments[0].texture.pixelFormat:0;
   renderEncoder.passTargetID=d.colorAttachments[0].texture?

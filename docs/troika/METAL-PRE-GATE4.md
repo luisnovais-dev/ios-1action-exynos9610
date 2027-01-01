@@ -4212,3 +4212,74 @@ espera de recurso vendo attachment do passe, `metal.scenekit` PASS, aba
 Metal `done` 107/21/1/8 só com o SIGABRT nomeado; depois `spritekit.texture`
 PASS magenta e aba GPU 70/4/0/0/10. Pré-Gate 4 aberto só pelo SpriteKit
 estável; Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal39`: formato 80 e viewport default refutados, triple raster default é o separador (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Comparação dos draws formato
+80 do log da `glmetal39` que passam contra o fresco preto, e leitura da
+tradução de formato e do viewport default no frontend, na bridge e no
+patch do runtime.
+
+Visto no log, formato 80 não separa: no mesmo processo do fresco, alvo
+formato 80 64x64 uso 5, `load2 store1`, sem depth e sem viewport posto
+passou em `metal.vertex` (todo pixel certo), `metal.vbuffer` (2016 pixels
+dentro interpolados e 2016 fora no clear, contagem exata do mapeamento
+NDC para o alvo inteiro), `metal.texture`, `metal.blend` e
+`metal.scissor`, todos com estado `default` no censo. O `metal.scenekit`
+PASS também desenhou sem viewport posto, em formato 81. No código, o
+formato 80 é `MTLPixelFormatBGRA8Unorm` (81 é o `_sRGB`, tabela em
+`core/tools/mesa/air/air_metal.c`), e frontend e bridge repassam o valor
+cru do descritor da textura e do pipeline, que casam em 80 sem linha de
+mismatch; mesmo uma tradução trocada entre BGRA/RGBA ou Unorm/sRGB não
+enegrece este caso, porque magenta (255,0,255) e preto são pontos fixos
+da troca de canais e da curva sRGB. Store também não separa: `store1` é
+o mesmo dos draws formato 80 que passam e são lidos de volta certos.
+
+Visto no log, viewport default sozinho também não separa: os draws acima
+provam que encoder sem `setViewport` mapeia para o alvo inteiro neste
+runtime, e o frontend e a bridge só chamam `set_viewport` quando o app
+chama. O que o censo não nomeava é o `renderTargetWidth/Height` do passe
+fresco, entrada que o runtime pode usar para derivar o default; isso
+segue não sabido e passa a ser nomeado (abaixo).
+
+O separador nomeável que sobra é o triple raster. Contando o triple final
+de cada draw censurado do log inteiro, os únicos dois draws com
+`cull=0 winding=0 fill=0` são os dois frescos pretos; todo outro draw com
+raster termina em `winding=1` (inclusive `cull=0 winding=1` desenhando no
+`metal.stencil.ref` PASS), e o `spritekit.texture` PASS e a view nunca
+chamam setter de raster, desenhando o mesmo quad anti-horário (pela ordem
+das coordenadas de textura e das duas primeiras posições nomeadas), que é
+back face sob o winding default clockwise e que `cull none` tem de
+desenhar mesmo assim, sobre o default intocado do runtime. Ou seja: o
+fresco é o único caminho que manda explicitamente ao runtime o triple que
+já é o default do Metal, e se a tradução desse triple explícito no
+runtime tratar `cull none` com winding clockwise como descarte de back
+face, o quad some inteiro e sobra o clear preto opaco, exatamente o
+visto. Qual setter o Jet chamou não aparece no censo e não muda o triple
+enviado, porque o frontend completa os não postos com os defaults.
+
+Correção e sonda nas duas cópias do frontend: setter de raster que só
+repete os defaults (0,0,0) num encoder que ainda não enviou raster nenhum
+não é repassado ao runtime, que fica no seu default intocado, o mesmo
+estado semântico e o mesmo caminho do PASS; o censo nomeia a omissão uma
+vez e o estado do draw passa a dizer `cull=0 winding=0
+fill=0(default-not-sent)`. Depois de qualquer triple não default enviado,
+voltar a 0,0,0 segue repassado como antes. Junto, só nomeação: o censo do
+draw diz `viewport=unset` quando nenhum viewport foi posto, e o censo do
+passe passa a nomear `rt=<largura>x<altura> array<n> samples<n>` do
+descritor, para a próxima sessão fechar também a entrada do viewport
+default. Se o fresco virar magenta, a causa era o caminho do triple
+default explícito no runtime; se seguir preto com a linha da omissão no
+log, essa hipótese cai e o que resta está a jusante dela.
+
+Conformidade do frontend e `docs-check` rodados nesta rodada; a
+alteração pré-existente em `frontend-conformance-check.py` segue não
+tocada e fora deste commit.
+
+Só compila nesta rodada, e nem isso neste host, que não tem o SDK: a
+conformidade estática é a prova daqui. Não sabido até a sessão: se o
+runtime descarta back face no triple default explícito, qual
+`renderTargetWidth/Height` o passe fresco carrega, e se algum chamador
+depende de o setter default chegar ao runtime por efeito colateral fora
+da semântica do Metal. Critério pré-Gate 4 segue aberto só pelo SpriteKit
+desenhando de forma estável; Gate 4 fechado.
