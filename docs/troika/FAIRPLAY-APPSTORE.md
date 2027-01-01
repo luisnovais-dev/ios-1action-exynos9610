@@ -2760,3 +2760,27 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   `resp-h=[...]`), para nao depender de um numero que estoura o buffer do console; e ainda falta o teste
   da H1 que o mantenedor pediu ("Faca isso": assinador minimo em Go com o `internal/sap` real do
   `ipatool` clonado, comparando contra o `sap-sign-probe` nosso, mesmo corpo, mesmo endpoint real).
+
+### fairplay-106 (host, 2027-01-01): teste da H1 -- assinatura SAP do codigo real da Apple (ipatool) vs nossa reimplementacao
+
+- **Pergunta** (hipotese 1 do mantenedor, fairplay-104): a nossa assinatura SAP-200 vem da apple-auth
+  (reimplementacao em C++, MIT, sem parametro de hardware na sessao); a do ipatool roda o codigo real
+  da Apple (CommerceKit/CommerceCore/CoreFP) sob Unicorn e liga o hardware ID de 6 bytes em
+  `Initialize`/`Exchange`. Se o login valida mais estrito que o catalogo, a diferenca apareceria ai.
+- **Metodo**: helper minimo `cmd/sapsigner` dentro do modulo do ipatool clonado (import interno de
+  `internal/sap`; nenhum asset da Apple no repo -- cache local sob `~/Library/Caches/ipatool`),
+  ligando `GSA_PROBE_IPATOOL_SIGNER` ao `probe_native_auth_stage` do `gsa-srp-probe.py`. Smoke test
+  no host: assinatura de 648 chars base64 sobre texto fixo, endpoints de integracao do ipatool
+  (`fpinit.itunes.apple.com/v1/signSapSetup/legacy`, `s.mzstatic.com/sap/setupCert.plist`), Versao 200.
+- **Rodada real** (ani.iloader.app, guid D0A791F0A48A, par AMD de loja provisionado com o mesmo guid):
+  as tres tentativas identicas ao `POST auth.itunes.apple.com/auth/v1/native` -- sem assinatura,
+  assinada pela apple-auth (668 chars), assinada pelo ipatool (668 chars, hardware=guid) --
+  responderam **HTTP 200, 0 bytes, `X-Apple-AMD-Action` ausente** nas tres. O gate `/fast` continuou
+  probabilistico (301/204/400/500) como sempre; MZFinance legado confirmou `auth/v1/native` na bag viva.
+- **Conclusao**: **a hipotese 1 cai nesta forma** -- com corpo, identidade e endpoint identicos, o
+  servidor trata a assinatura do codigo real da Apple exatamente como trata a nossa reimplementacao
+  (e como trata nenhuma assinatura). A diferenca nao esta na geracao da assinatura SAP. Sobram as
+  hipoteses de identidade/dispositivo (H2/H3) e o passo que o servidor nunca pede (`SP` ->
+  `otp/1.5/finish`, H4) -- o bloqueio e anterior a qualquer validacao da assinatura.
+- **Creditos**: github.com/majd/ipatool (MIT) -- so a invocacao de `internal/sap`, nenhum codigo copiado.
+
