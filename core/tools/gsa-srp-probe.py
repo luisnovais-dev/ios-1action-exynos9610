@@ -443,6 +443,19 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         "passwordSettings": {"free": True, "paid": True},
     }, fmt=plistlib.FMT_XML)
 
+    # fairplay-107 (host): the ipatool reference login (pkg/appstore/appstore_login.go
+    # loginRequest) reached the 2FA step against this same account, where every probe
+    # variant above got an empty 200. Its body/headers differ in exactly these ways:
+    # body keys {appleId, attempt:"1", guid, password, rmp:"0", why:"signIn"} (no
+    # createSession/credentialSource/deviceOffersCheck/isSilentAuthentication/
+    # serialNumber/passwordSettings), Content-Type application/x-apple-plist, and the
+    # Configurator UA with the macOS 27.0.1 suffix. Add that exact shape here, signed by
+    # both signers below, to isolate wire-shape from signer implementation.
+    body_ipatool = plistlib.dumps({
+        "appleId": email, "attempt": "1", "guid": guid, "password": password,
+        "rmp": "0", "why": "signIn",
+    }, fmt=plistlib.FMT_XML)
+
     # fairplay-89 (host): majd/ipatool#522/#525 -- auth/v1/native (and the legacy MZFinance
     # authenticate it replaced) now requires a SAP-200 "X-Apple-ActionSignature" header, a
     # signature over the exact serialized body. This fork's apple-auth SapSession engine already
@@ -497,8 +510,25 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     # it) rewrites this exact POST to /auth/v1/native/fast for accountsd with loopback anisette
     # active, keeping every header and the body verbatim -- no SAP signature, no extra identity.
     # Worth a host-only try before anything else: same body/headers, just the path changed.
+    # fairplay-107: sign the ipatool-shaped body with both signers (same wire shape as the
+    # reference client that reached the 2FA step) and send it with the full Configurator UA.
+    def _sign_with(helper, args, payload):
+        try:
+            r = subprocess.run([helper] + args, input=payload, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, timeout=300)
+            return r.stdout.decode().strip() if r.returncode == 0 and r.stdout else None
+        except Exception:
+            return None
+    sig_ipatoolshape_ours = _sign_with(signer, [], body_ipatool) if os.path.exists(signer) else None
+    sig_ipatoolshape_real = _sign_with(ipatool_signer, [guid], body_ipatool) if os.path.exists(ipatool_signer) else None
+    ipatool_shape_headers = dict(h)
+    ipatool_shape_headers["Content-Type"] = "application/x-apple-plist"
+    ipatool_shape_headers["User-Agent"] = "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6"
     attempts = [("unsigned", url, {}, 1),
                 ("signed", url, {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 1),
+                ("ipatool-shape unsigned", url, {}, 1, body_ipatool, ipatool_shape_headers),
+                ("ipatool-shape signed [apple-auth]", url, {"X-Apple-ActionSignature": sig_ipatoolshape_ours} if sig_ipatoolshape_ours else None, 1, body_ipatool, ipatool_shape_headers),
+                ("ipatool-shape signed [ipatool]", url, {"X-Apple-ActionSignature": sig_ipatoolshape_real} if sig_ipatoolshape_real else None, 1, body_ipatool, ipatool_shape_headers),
                 # fairplay-106: identical request, only the signer differs (real Apple code
                 # under Unicorn, hardware-bound session vs apple-auth reimplementation).
                 ("signed [ipatool]", url, {"X-Apple-ActionSignature": ipatool_signature_b64} if ipatool_signature_b64 else None, 1),
@@ -520,17 +550,20 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 ("unsigned /fast/", url + "/fast/", {}, 3),
                 ("signed /fast/", url + "/fast/",
                  {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 3)]
-    for label, target_url, extra_headers, tries in attempts:
+    for attempt_spec in attempts:
+        label, target_url, extra_headers, tries = attempt_spec[:4]
+        req_body = attempt_spec[4] if len(attempt_spec) > 4 else body
+        base_h = attempt_spec[5] if len(attempt_spec) > 5 else h
         if extra_headers is None:
             continue
-        h2 = dict(h)
+        h2 = dict(base_h)
         h2.update(extra_headers)
         for attempt_no in range(1, tries + 1):
             this_label = label if tries == 1 else "%s try %d" % (label, attempt_no)
             # fairplay-100: "signed /fast" came back 302 (not 404/200-empty) -- the first real
             # response difference on this endpoint in dozens of tries. http_post_keep_method()
             # follows it without degrading the POST into a GET, the fairplay-91 fix for mzfinance.
-            st, raw, rh, final_url = http_post_keep_method(target_url, h2, body)
+            st, raw, rh, final_url = http_post_keep_method(target_url, h2, req_body)
             line = "  native auth [%s] -> HTTP %d (%d bytes) url=%s amd-action=%s retry-after=%s" % (
                 this_label, st, len(raw), final_url, rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
             if raw:

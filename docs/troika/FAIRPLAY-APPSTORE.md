@@ -2841,3 +2841,41 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   concreta (captura de rede de um iPhone genuino fazendo login, nao mais leitura de repositorio de
   terceiros) poderia revelar. Sem isso, H3 (identidade mais a fundo) fica sendo a unica linha ainda
   nominalmente aberta, mas sem um proximo passo concreto alem do que o "Estado consolidado" ja descreve.
+
+### fairplay-107 (host, 2027-01-01): reproducao do login de referencia -- o diff de wire que faltava
+
+- **Pergunta**: reproduzir o sucesso documentado de um cliente de referencia sem aparelho, para
+  isolar o que o nosso probe faz diferente. O ipatool e o unico dos tres projetos auditados com
+  login executavel no host (Go); NamiOS provou no aparelho iOS 27.3, AppleAuthStore nao tem
+  teste de login vivo no repo.
+- **Diff de wire** (lido de `pkg/appstore/appstore_login.go:618` `loginRequest` e `appstore_bag.go`):
+  corpo plist com apenas `{appleId, attempt:"1", guid, password, rmp:"0", why:"signIn"}`;
+  `Content-Type: application/x-apple-plist`; UA `Configurator/2.21 (Macintosh; OS X 27.0.1;
+  26A434) AppleWebKit/0625.2.5.11.6`; endpoint vindo da bag viva (`authenticateAccount`), com
+  rewrite forcado para `/WebObjects/MZFinance.woa/wa/authenticate/` quando o host e
+  `buy.itunes.apple.com`; `X-Apple-AMD/-AMD-M` sao os headers AuthKit `X-Apple-I-MD/-MD-M`
+  renomeados; assinatura aplicada pelo executor emulado da AppleMediaServices
+  (`AMSURLRequestEncoder`), nao por um header montado fora. 2FA vai **anexado a senha**
+  (`password+code` no mesmo campo, linha 652).
+- **Reproducao 1 -- ipatool CLI**: `auth login` sem codigo devolveu `2FA code is required`
+  (credencial aceita, saltou para o passo de verificacao) -- o primeiro sinal de vida neste
+  endpoint em todas as rodadas do host. Com o codigo fornecido pelo mantenedor, a resposta foi
+  `MZFinance.BadLogin.Configurator_message` (`apple did not complete verification`): o
+  codigo nao completou -- expirado entre emissao e uso, ou o fluxo nativo espera a acao
+  `SM` antes do 2FA (ver abaixo). Nao concluido, mas a porta abriu.
+- **Reproducao 2 -- nosso probe com o corpo exato do ipatool**: adicionada a variante
+  `ipatool-shape` (corpo minimo + UA completa + `x-apple-plist`). Sem assinatura: 200 vazio,
+  como sempre. **Assinada (pelos DOIS signers, apple-auth e ipatool): HTTP 200 com corpo de
+  261 bytes** `{customerMessage:"AMD-Action::SM", failureType:"", m-allowed, pings}` -- a
+  primeira resposta com corpo do `auth/v1/native` em dezenas de tentativas. A acao `SM`
+  vem no `customerMessage`, nao no header `X-Apple-AMD-Action` (que continuou ausente);
+  o ipatool so trata acoes via header (`RP`/`SP`), entao `SM` e um passo novo nao tratado
+  nem pelo cliente de referencia nem pelo NamiOS documentado.
+- **Conclusao**: o bloqueio nunca foi a assinatura em si (H1 caiu) nem o endpoint `/fast` --
+  foi a **forma do pedido**. O corpo grande do device (10 campos, incl. `passwordSettings`/
+  `serialNumber`) e o `Content-Type text/x-xml-plist` faziam o edge responder vazio antes
+  de qualquer validacao; o corpo minimo assinado passa para a etapa `SM`. Proximo passo:
+  descobrir o que `SM` pede (provavelmente a mesma familia de `SP`: provisioning via
+  `otp/1.5/finish` ou kbsync) e completar o 2FA dentro da janela do codigo.
+- **Creditos**: github.com/majd/ipatool (MIT) -- leitura do fluxo e reproducao; nenhum asset
+  da Apple no repo.
