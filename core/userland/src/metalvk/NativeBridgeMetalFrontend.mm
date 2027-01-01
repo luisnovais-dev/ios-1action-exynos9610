@@ -911,6 +911,22 @@ struct NBLibraryDataObject {
 // bytes, not a faked capability. Order swap (size/pointer) and a third field stay
 // untested: q2/q3/q4 arrive as constant pointers, not empty fields, and swapping
 // would hand the caller a small integer where it now demonstrably reads a pointer.
+// glmetal24 confirmed the span in all twenty slot 22 calls (b is the delivered span,
+// c its size, a another pointer that is not q2/q3/q4) and still no graph appeared,
+// CoreImage black fast with no pipeline or draw census after the slots. What a is
+// fits a destination buffer: its page offset is always a multiple of 512
+// (512/1024/2560/3072/3584) and constant within each test after the first call,
+// the shape of a reused scratch allocation, not of a small context structure at
+// arbitrary alignment. If slot 22 is the copy of the span into a -- the libraryData
+// materializing its bytes into the caller's buffer -- answering 1 without copying
+// leaves the caller parsing an empty destination, which fits the silent black and
+// the HUNG after the slots. This probe logs a's first eight qwords read-only
+// (shape only, no addresses), then copies b to a in logged 512-byte blocks, only
+// when the span handed back matches the span delivered, and keeps the return at 1
+// so one variable changes. A fall names a's extent block by block; a completed copy
+// with the graph appearing names the copy; a completed copy with the same black
+// names the drawing path after the slots. Nothing is faked: the bytes copied are
+// the function's own module bytes, exactly the span slot 21 delivered.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
@@ -956,6 +972,23 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
       c==object->lastSpanSize,a==object->lastQ2,a==object->lastQ3,a==object->lastQ4,
       b==object->lastQ2,b==object->lastQ3,b==object->lastQ4,
       (unsigned long long)(a&0xfff),(unsigned long long)(b&0xfff),spanBack);
+  if(spanBack && b==object->lastSpan && a>0x10000 && a!=b) {
+   NSMutableString *shape=[NSMutableString string];
+   for(int i=0;i<8;i++) {
+    uint64_t q=((const uint64_t *)a)[i];
+    if(q==0)[shape appendFormat:@" q%d=0",i];
+    else if(q<0x100000)[shape appendFormat:@" q%d=%llu",i,(unsigned long long)q];
+    else [shape appendFormat:@" q%d=ptr+%llu",i,(unsigned long long)(q&0xfff)];
+   }
+   NSLog(@"native-metal: libraryData slot 22 a shape:%@ copying span %llu bytes in blocks",shape,(unsigned long long)c);
+   uint64_t done=0;int block=0;
+   while(done<c) {
+    uint64_t n=c-done<512?c-done:512;block++;
+    memmove((void *)(a+done),(const void *)(b+done),(size_t)n);done+=n;
+    NSLog(@"native-metal: libraryData slot 22 copy block %d done %llu of %llu",block,(unsigned long long)done,(unsigned long long)c);
+   }
+   NSLog(@"native-metal: libraryData slot 22 copy-done %llu bytes", (unsigned long long)done);
+  }
   result=spanBack?1:0;
  }
  else if(slot==23) {object->position=a<=object->bytesLength?a:object->bytesLength;}

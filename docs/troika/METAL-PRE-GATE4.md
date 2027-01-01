@@ -2753,3 +2753,69 @@ desenho depois dos slots, sem fingir capacidade. Critério pré-Gate 4
 segue não fechado, porque CoreImage e SpriteKit não desenham, houve
 SIGABRT do `mps.scale` e respring, a aba Metal não fechou `done` nesta
 sessão e o SceneKit segue branco; Gate 4 continua fechado.
+
+## Iteração pós-`glmetal24`: slot 22 copia o span para `a` e imagem `glmetal25`
+
+Só compila até a próxima sessão, sem trava tomada e sem boot por cima.
+A revisão de `a` do slot 22 contra as 20 chamadas da `glmetal24`
+nomeia a forma: `b` é o span entregue, `c` é o tamanho e `a` é outro
+ponteiro, que não é `q2`, `q3` nem `q4`, com deslocamento de página
+sempre múltiplo de 512 (512, 1024, 2560, 3072 e 3584) e constante
+dentro de cada teste depois da primeira chamada. Isso é forma de
+buffer de destino reutilizado, não de estrutura de contexto pequena em
+alinhamento arbitrário. Se o slot 22 é a cópia do span para `a`, o
+`libraryData` materializando os bytes no buffer do chamador, responder
+`1` sem copiar deixa o chamador analisando um destino vazio, o que
+combina com o preto rápido sem censo de pipeline nem de draw depois
+dos slots no `coreimage.software` e com o HUNG depois dos slots no
+`coreimage.default` e no `spritekit.texture`: nada trava dentro do
+par, o desenho é que não nasce.
+
+A sonda loga a forma dos oito primeiros qwords de `a` só em leitura,
+sem endereços, e copia `b` para `a` em blocos logados de 512 bytes,
+só quando o span devolvido confere com o entregue, mantendo o retorno
+`1` para mudar uma variável só. Queda nomeia a extensão de `a` bloco
+a bloco; cópia completa com o grafo aparecendo nomeia a cópia; cópia
+completa com o mesmo preto nomeia o caminho de desenho depois dos
+slots, que a fila captura pelo censo inteiro de `native-metal:` na
+janela do CoreImage e do SpriteKit. Nada é fingido: os bytes copiados
+são os do próprio módulo da função, exatamente o span que o slot 21
+entregou. Conformidade verde neste computador nas duas cópias, com o
+trecho do stub idêntico entre elas. A alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue não tocada nem
+incluída, como única modificação local fora deste commit.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da
+cópia `metal-wip`, que é a que sobe na imagem, tem 985.688 bytes e
+SHA-256
+`cf62e6fc834713701a69e6d37cf434cbaa691f1751fec1a6474fa07a1f5f87d5`; o
+da cópia `core`, só compilada, tem 965.176 bytes e SHA-256
+`e6eed49c67b638dbe77152e1323b2db2b0f54756372956e93c24f842e647fcc9`. O
+ramdisk `glmetal-root25.apfs` tem 24.195.072 bytes e SHA-256
+`692718d4efc8ada417b2efa98b1ac5cc379e180d89f60e2982a86c380317f749`,
+diferindo da árvore da `glmetal24` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal25.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada12-20270101/`,
+arquivo novo, 53.164.032 bytes, SHA-256
+`fd12137bae17dbf85803050f81b5c5533c20b30eda26e471e7cb407d5a516651`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de
+boot-args da `glmetal24`.
+
+Fila curta da próxima sessão, assim que a trava estiver livre, sem
+teste que dependa de interação do mantenedor, com `fastboot boot` pela
+RAM, nenhuma partição escrita e nunca Android: pré-voo com cópia em
+arquivo novo e hash dos dois lados, espaço conferido e limpeza só de
+imagens próprias superadas, `restart_to=fastboot` dentro da cópia e
+slot `b`; aba GPU primeiro e inteira, com a forma de `a`, os blocos
+da cópia e o censo inteiro de `native-metal:` capturados na janela do
+CoreImage e do SpriteKit, o grafo de stitching aparecendo se o pedido
+acontecer; aba Metal em seguida, com o `metal.mem.room` por último em
+abertura fresca depois de colhidos os demais resultados, MPS, SceneKit
+e `metal.perf` com clock e temperatura durante a medição; retorno ao
+fastboot, slot `b` conferido e liberação imediata da trava ao terminar
+ou travar, sem segurar o aparelho para análise. Não sabido até a
+sessão: se `a` é destino de cópia do span, se o grafo aparece e se
+CoreImage e SpriteKit desenham. Critério pré-Gate 4 segue aberto e o
+Gate 4 continua fechado.
