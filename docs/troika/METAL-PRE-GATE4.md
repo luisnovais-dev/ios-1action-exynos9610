@@ -3431,3 +3431,74 @@ objetos de argumento entregues, pelas queries de capacidade do device
 na janela do SpriteKit e por qualquer caminho de binding fora dos
 seletores já censurados, e corrigir o censo para nomear o motivo de
 toda reflexão recusada.
+
+## Rodada off-line pós-`glmetal30`: sonda do que o Jet confere (2027-01-01)
+
+Sem aparelho, sem trava e sem boot nesta rodada. Revisão do log da
+`glmetal30`: o pipeline `FastSingle` foi criado com
+`options3 reflectionrequested-answered`, a reflexão do vértice nomeou
+os três buffers e a do fragmento a textura e o sampler, o Jet em
+seguida perguntou `vertexAttributes`, `stageInputAttributes` e
+`functionConstantsDictionary` da função de vértice, recebeu as
+respostas vazias de sempre e usou o pipeline no encoder com bindings
+vazios. Nenhuma query de device com chamador Jet ou SpriteKit aparece
+na janela do SpriteKit desse log, mas isso pode ser cache de primeira
+pergunta ou método direto fora do censo. A reflexão recusada do
+`commonprofile` do SceneKit não tem linha de motivo: função
+estrangeira era tratada em silêncio pela montagem da reflexão.
+
+Sonda implementada nas duas cópias do frontend, sem mudar nenhuma
+resposta e sem fingir capacidade; argument buffers seguem tier 0 e
+recusados por nome, agora nomeando o chamador:
+
+- Leitura dos campos dos objetos de argumento, atributo, constante e
+  reflexão é logada uma vez por campo, detalhe e chamador quando a
+  função contém `FastSingle`, incluindo `bufferStructType` e
+  `bufferPointerType`, que seguem `nil` nomeados no censo.
+- `respondsToSelector:` desses objetos e do device nomeia, na janela
+  do Jet, seletor respondido só pela classe base real do Metal, que
+  responderia com campo zerado em silêncio, e seletor não respondido.
+- Qualquer objeto do frontend nomeia uma vez por classe, seletor e
+  chamador a pergunta por seletor que ele não responde, sem o filtro
+  antigo de prefixo do encoder.
+- Queries de capacidade do device são nomeadas com chamador Jet ou
+  SpriteKit na janela de atividade dele, inclusive as respostas
+  instaladas e cacheadas, e as queries diretas de identidade e
+  limites.
+- A linha de reflexão respondida passou a nomear, por argumento,
+  acesso, tamanho, alinhamento, `dataType`, `textureType` e
+  `arrayLength`.
+- Toda reflexão recusada nomeia estágio, função, motivo e chamador
+  uma vez, inclusive função estrangeira sem módulo carregado lido
+  neste frontend e recusa de um estágio quando o outro responde.
+
+Conformidade verde nas duas cópias e `docs-check` aprovado com
+59 páginas e 149 links. A alteração pré-existente em
+`frontend-conformance-check.py` segue não tocada e fora deste commit.
+
+Só compila nesta rodada: as duas cópias compilaram no desktop com
+theos, SDK iPhoneOS 16.5, alvo `arm64-apple-ios16.0` e `-O1`, com
+289 avisos em cada. O plug-in `metal-wip` ficou com 1.152.824 bytes
+e SHA-256
+`a7407480574476fd69d2818131080c0c3bd889c955683c8bb14199fc54c5b742`;
+a cópia `core`, só compilada, com 1.132.112 bytes e SHA-256
+`fe813f31eed5853321a6d6b77085b5cee61fb4945a3cb0518daca673667b990c`.
+O ramdisk `glmetal-root31.apfs` ficou com 24.248.320 bytes e SHA-256
+`4cde9070cf7d38892d16a4c81065af0941ebb542e8e8e1a6e9f1814d0ca39d6b`,
+diferindo da árvore da `glmetal30` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem
+`xnu-troika-glmetal31.img` ficou pronta no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada18-20270101/`,
+arquivo novo, com 53.217.280 bytes e SHA-256
+`a0855e1db9870a3a71a4cce8c73e929216b3de82a82cfa46ae49d2be66dfa151`,
+com `restart_to=fastboot` confirmado no log de montagem e dentro
+dela.
+
+Fila curta da próxima sessão: pré-voo com hash dos dois lados e slot
+`b`, aba GPU primeiro e inteira separando leitura de campos de
+argumento, queries do Jet, seletores faltantes ou só da base,
+bindings ligados e desenho do SpriteKit, aba Metal com o
+`metal.mem.room` por último em abertura fresca, retorno ao fastboot
+slot `b` e liberação imediata. Não sabido até a sessão: o que o Jet
+confere entre a reflexão entregue e a decisão de ligar. Critério
+pré-Gate 4 aberto e Gate 4 fechado.
