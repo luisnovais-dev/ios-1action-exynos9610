@@ -15,7 +15,10 @@
  *      by the troika_pm gate without troika_pm_write=1 as well), the level-2 probe, and the rail put back as found
  * The waits are the vendor drivers' (sound/soc/codecs/cs35l41.c and the Madera core, GPL-2.0, read for facts, not
  * copied): the amplifier's OTP boot is polled for up to 100 ms before its ID, the codec is given its 25 ms boot
- * window, and 10 ms after the supplies before reset is released. LDO42 is the S2MPU09's register 0x63: [7:6] 3 on,
+ * window, and 10 ms after the supplies before reset is released. The bus clocks are divided to a nominal
+ * 3.125 MHz SCLK (200 MHz / 16 / 4): the device tree caps the amplifier at 9.6 MHz and the codec at 11 MHz, and
+ * the vendor amplifier driver drops to 4 MHz for OTP reads; with the divider left at 0 (a nominal 50 MHz) the
+ * codec answered on 2026-12-31 but the amplifier read back zeroes. LDO42 is the S2MPU09's register 0x63: [7:6] 3 on,
  * [5:0] the voltage at 0.7 V + 25 mV a step (the vendor regulator driver and header, GPL-2.0, read for facts).
  * docs/troika/PERIFERICOS.md
  */
@@ -60,7 +63,7 @@ static struct hakios_exynos_spi amp = {
 	.regs_pa = 0x13900000, .usi_mode_pa = 0x10011030,
 	.cmu_pa = 0x10030000, .cmu_size = 0x4000,
 	.gates = { 0x2098, 0x209c, 0x200c, 0x2080 }, .ngates = 4,
-	.qch = 0x304c, .div = 0x1804, .div_ratio = 0xff, .ipclk_mhz = 200,
+	.qch = 0x304c, .div = 0x1804, .div_ratio = 15, .ipclk_mhz = 200,
 	.pins_pa = 0x139B0040, .pins_mask = 0xffffu, .pins_want = 0x2222u, .pud_mask = 0xffffu,
 	.fifo_bytes = 64, .fb_delay = 1,
 };
@@ -69,7 +72,7 @@ static struct hakios_exynos_spi codec = {
 	.regs_pa = 0x13940000, .usi_mode_pa = 0x10011038,
 	.cmu_pa = 0x10030000, .cmu_size = 0x4000,
 	.gates = { 0x20a8, 0x20ac, 0x2014, 0x2088 }, .ngates = 4,
-	.qch = 0x3054, .div = 0x180c, .div_ratio = 0xff, .ipclk_mhz = 200,
+	.qch = 0x3054, .div = 0x180c, .div_ratio = 15, .ipclk_mhz = 200,
 	.pins_pa = 0x139B0080, .pins_mask = 0xffff0000u, .pins_want = 0x22220000u, .pud_mask = 0xffff0000u,
 	.fifo_bytes = 256, .fb_delay = 0,
 };
