@@ -2479,6 +2479,20 @@ header e corpo — sem assinatura SAP nem identidade extra.
   `signed`) em `/fast/`: `404`, `404`, `404`, `204`, `204`, `404` — **nem melhor nem pior que sem a
   barra** (`404`, `400`, `204` / `204`, `301`, `301` na mesma rodada).
 
+- **fairplay-103**: o usuário colou mais cinco fontes (`majd/ipatool#520`, `#522`, `maksimryabkin/
+  ipatool-sapfix`, `tiann/iauth/docs/daemons-and-runtime.md`, `tiann/iauth#52`) alegando que o
+  `majd/ipatool` real migrou de SAP (emulador Unicorn + `CommerceKit`) para rodar frameworks reais da
+  Apple (`AMSVerifyCredentialsTask`, `AMSURLSession`) no PR #646. Verificado lendo o PR #646 por
+  completo (diff de 10864 bytes, sem truncamento): **não procede**. O #646 só corrige um crash
+  (`unsupported import AMSError`) dentro do MESMO emulador Unicorn+CommerceKit do #525 — trata diálogos
+  de conta bloqueada/2FA sem derrubar o processo. Os nomes `AMSVerifyCredentialsTask`/`AMSURLSession`
+  apareciam na issue #634 só porque são código real da Apple (dentro do `CommerceKit` emulado) que
+  panicava ao tentar importar `AMSError` — não uma reescrita do `ipatool` para usar frameworks nativos.
+  Nenhum endpoint, header ou identidade de dispositivo novo nesse PR. As outras 5 fontes deste lote se
+  sustentaram bem na checagem (`#520`/`#522` reais, confirmam o bloqueio SAP em ondas; `ipatool-sapfix`
+  real, confirma contorno via `CommerceKit` sem Secure Enclave; `tiann/iauth` e a issue `#52` reais,
+  batem no essencial) — só a alegação específica sobre o #646 não se sustentou.
+
 **Honesto**: `/auth/v1/native/fast` (com ou sem barra) é um achado real — o repositório/commit e as duas
 fontes que convergem na barra final existem de verdade, e o roteamento para um pod diferente
 (`-sketchy-int-001-st`) prova que o caminho é genuíno, não inventado. Mas depois de **mais de 12
