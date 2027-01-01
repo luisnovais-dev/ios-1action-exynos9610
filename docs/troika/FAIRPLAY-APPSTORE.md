@@ -2808,3 +2808,36 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   levantada. O bloqueio parece ser decidido pelo servidor antes de examinar a assinatura ou o guid do
   corpo, possivelmente por algo no proprio par de identidade GSA/AMD ou no estado da conta do lado
   Apple que nenhum dos dois lados consegue ver de fora.
+
+
+### fairplay-108 (aparelho, 2027-01-01): H4 -- confirmado, `X-Apple-AMD-Action` nunca aparece na resposta do login
+
+- **Pergunta**: a lista de hipoteses da fairplay-104 (item 3) ja tinha notado que nossa conta nunca recebe
+  a oferta do passo `SP` (`X-Apple-AMD-Action: SP` -> `POST otp/1.5/finish`), mas isso nunca foi confirmado
+  de forma decisiva -- so inferido por nao ver o header numa unica captura antiga. Reaberto como H4: sera
+  que o header aparece em alguma captura e so nao foi notado, ou e mesmo ausente sempre?
+- **Metodo**: revisitadas todas as capturas de serial desta investigacao que tem a linha completa de
+  `auth-capture reply` para `POST auth/v1/native` (a unica forma confiavel, ja que capturas antigas sem o
+  fix do fairplay-107 cortam a linha antes do fim): `fairplay-98.log` (aparelho, fairplay-98),
+  `fairplay-106-login7.log` e a retomada em `fairplay-106-login9.log`/capturas seguintes (aparelho,
+  fairplay-106/107). Em todas, o `resp-h=[...]` foi conferido por completo contra a lista de headers
+  presentes.
+- **Resultado**: em nenhuma das capturas com a lista de headers completa o `X-Apple-AMD-Action` aparece --
+  nem como `SP`, nem com qualquer outro valor. O servidor simplesmente nao manda esse header nessa resposta,
+  em nenhuma tentativa, com ou sem os fixes de H1/H2. Em contraste, o MESMO endpoint (`otp/1.5/finish`),
+  quando exercido pelo fluxo de provisionamento de AMD/ADI tipo 2 (`store AMD provisioning`, nao ligado ao
+  login), funciona normalmente e devolve um corpo de verdade (797 bytes, `HTTP 200`,
+  `top=settingInfo,transportKey`) -- confirmando que o endpoint em si funciona fim a fim no nosso cliente;
+  o que falta e o servidor decidir oferecer esse caminho para a tentativa de login.
+- **Conclusao**: **H4 confirmada, nao apenas "bug inofensivo" -- e o proprio sintoma do bloqueio.** O
+  servidor decide, antes de examinar qualquer coisa que o cliente manda no `auth/v1/native` (corpo,
+  assinatura, identidade), se vale a pena oferecer um desafio adicional (`SP`) ou responder vazio
+  (`Content-Length=0`) direto. Como o mesmo endpoint de desafio funciona perfeitamente para outro
+  proposito, a causa nao e tecnica do nosso lado (nem H1 nem H2, ja descartadas nas fairplay-106/107) --
+  e uma decisao de gate/antifraude do servidor (camada `MZAuth`/Daiquiri, conforme ja apontado no "Estado
+  consolidado") que classifica a tentativa como "nao oferecer desafio, so recusar" antes mesmo de validar
+  o corpo. **Isso nao e testavel nem corrigivel so com o que temos**: exigiria ver o que torna uma conta/
+  dispositivo "elegivel" para a oferta de `SP` aos olhos desse gate -- informacao que so uma fonte externa
+  concreta (captura de rede de um iPhone genuino fazendo login, nao mais leitura de repositorio de
+  terceiros) poderia revelar. Sem isso, H3 (identidade mais a fundo) fica sendo a unica linha ainda
+  nominalmente aberta, mas sem um proximo passo concreto alem do que o "Estado consolidado" ja descreve.
