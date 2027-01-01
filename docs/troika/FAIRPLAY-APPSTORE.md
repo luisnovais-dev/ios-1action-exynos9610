@@ -2450,6 +2450,31 @@ observado (`404`→`204`), mas não foram suficientes para destravar uma respost
 investigar se a assinatura precisa estar vinculada ao fluxo específico da conta/bag (não aos endpoints
 públicos genéricos `s.mzstatic.com`/`fpinit.itunes.apple.com` que usamos) — não iniciado.
 
+### fairplay-99 a 101 (host, 2027-01-01): `/auth/v1/native/fast` — achado externo real, mas o mesmo ruído probabilístico
+
+O usuário colou um commit do GitHub (`UniXNU/AppleAuthStore@5dcd67f`, `compat/AppleAuthStoreCompat.mm:6013-
+6095`, MIT) que **existe de verdade** (confirmado com `gh api` antes de agir, ao contrário de citações
+anteriores de terceiros que não se confirmaram). Para `accountsd` + `POST auth.itunes.apple.com/auth/v1/
+native` com a anisette local ativa, ele reescreve o caminho para `/auth/v1/native/fast`, preservando todo
+header e corpo — sem assinatura SAP nem identidade extra.
+
+- **fairplay-99/100**: adicionado ao probe como mais duas tentativas (`unsigned`/`signed`) no path
+  `/fast`; a primeira rodada deu `signed /fast -> HTTP 302` — a primeira resposta NÃO vazia/404 nesse
+  endpoint em dezenas de tentativas. Corrigido para seguir o redirect sem virar GET
+  (`http_post_keep_method()`, mesmo fix do fairplay-91).
+- **fairplay-101**: rodadas seguintes (4 no total, conta real, host): `400` (com `Content-Type: text/xml`,
+  roteado para um pod diferente — `x-daiquiri-instance` terminando em `-sketchy-int-001-st`, não o
+  `-l7services-int-003-st` de sempre), depois `204`, depois `302`, depois `500`/`204`/`404`/`204`. **Nunca
+  duas respostas iguais, nunca um corpo de verdade.** Implementada a repetição (até 3x, 3 s, como no
+  `mzfinance`).
+
+**Honesto**: `/auth/v1/native/fast` é um achado real (o repositório e o commit existem, e o roteamento para
+um pod diferente prova que o caminho é genuíno, não inventado) — mas pelo host, com esta conta, ele mostra
+**o mesmo padrão de gate probabilístico já visto no `mzfinance` (fairplay-92)**, não uma rota que destrava.
+Não dá para dizer que resolve o P3 com o que foi testado até aqui. Continua valendo como hipótese a
+perseguir (talvez precise do contexto real de `accountsd` — cookies/sessão acumulados ao longo do boot —
+que o host não reproduz), não como solução confirmada.
+
 ### fairplay-93 a 96 (host, 2027-01-01): lendo o código real do `ipatool` — `apple-tk` descartado, "store AMD" era hipótese errada, endpoint legado já não existe no bag
 
 Mais pelo host, conta real, sem tocar no aparelho, agora lendo o **código-fonte real** do `majd/ipatool`
