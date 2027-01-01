@@ -4500,3 +4500,73 @@ sincronização e layout que o fresco não tem. Critério pré-Gate 4 segue
 aberto pelo SpriteKit estável; o panic novo da `glmetal41` fica isolado
 na bridge recompilada e não bloqueia mais por si nesta configuração;
 Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal42`: coerência dos buffers escritos via `contents`, derivação do `rt` sai da bridge (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge nesta rodada. Comparação, no
+log da `glmetal42`, do fresco preto contra o `spritekit.texture` PASS e
+contra os draws próprios que passam, e leitura do frontend, da bridge e
+dos patches `m2v/` no caminho de storage, usage, flush e leitura.
+
+Visto no log, o que não separa: o alvo fresco formato 80 64x64 uso 5
+storage 0, sem depth, `load2 store1`, viewport unset e leitura imediata
+por `getBytes` cerca de 2 ms depois do censo do draw é o mesmo desenho de
+draws próprios que passam no mesmo processo (`metal.vertex`,
+`metal.texture` e outros sobre o mesmo alvo, com textura amostrada,
+estado `default` e sem viewport), então formato, uso 5, ausência de
+depth, layout do alvo e viewport default seguem refutados como separador
+único, como já estavam. O PASS da aba GPU difere em alvo formato 70
+96x96 uso 23 com depth/stencil 260, viewport explícito virado e scissor,
+posições de -1 a 1 e `getBytes` do Jet cerca de 23 ms depois do draw,
+com a view e os seus draws no meio; a textura amostrada é o mesmo objeto
+2x2 formato 70 uso 23 preenchido por `replaceRegion` antes do fresco e
+reutilizado no PASS, e os buffers de 160, 640 e 320 bytes e o de índices
+de 120 são novos nos dois casos, preenchidos via `contents`, sem nenhum
+`didModifyRange` no log inteiro fora a lista da `metal.api`.
+
+Visto no código: o frontend só limpa cache de CPU para superfícies
+importadas (`flushSurfaces`, antes do submit e depois da conclusão);
+buffer escrito via `contents` não recebe flush nenhum no frontend, e o
+`didModifyRange:` é sem operação. Os patches `m2v/` flusham e invalidam
+no runtime só quando o tipo de memória host-visible não é coerente; se o
+driver anuncia coerência que o caminho real não tem para estes buffers
+pequenos escritos na hora, ninguém limpa a escrita antes de a GPU ler, e
+ela lê os zeros da alocação: índices, posições ou cor zerados deixam só
+o clear preto opaco, exatamente o fresco. Os draws próprios que passam
+entregam bytes na criação ou constantes inline, não buffers escritos via
+`contents`, e o PASS lê depois de trabalho intermediário que pode ter
+limpado as linhas de cache pelo caminho. A textura amostrada uso 23 na
+primeira utilização depois do `replaceRegion` segue como hipótese
+seguinte, nomeada e não mexida nesta rodada: uma variável por vez.
+
+Sonda implementada nas duas cópias do frontend, sem fingir capacidade:
+antes de submeter, os buffers ligados ao command buffer com até
+256 KiB e storage não privado têm o `contents` limpo com o mesmo
+`sys_dcache_flush` do caminho de superfícies, e o censo nomeia uma vez
+quantos buffers e bytes foram limpos. O teto de 256 KiB é limite da
+sonda, para não limpar buffers da escala do `metal.mem.room` a cada
+submit, e não afirma que buffer maior escrito via `contents` seja
+coerente; se o fresco virar magenta, o próximo passo é alargar ou
+rastrear os intervalos escritos, e se seguir preto com a linha do flush
+no log, a coerência dos buffers cai e resta a primeira utilização da
+textura amostrada uso 23 ou o layout do alvo neste caminho.
+
+Bridge: a derivação do `rt` nela saiu. O frontend já deriva a dimensão
+zero do attachment antes de chamar, como a `glmetal42` provou com
+`rt=0x0->64x64` sobre a bridge antiga sem panic, e a derivação duplicada
+na bridge é a suspeita isolada do panic da `glmetal41`; a bridge volta a
+repassar o tamanho como o chamador pôs, com o motivo registrado no
+código. A imagem da próxima sessão segue com frontend novo sobre a
+bridge antiga da `glmetal40`, uma variável contra a `glmetal42`; a
+bridge recompilada sem a derivação só entra em imagem depois de provada
+fora do aparelho, e essa prova não é esta rodada de código.
+
+Conformidade do frontend verde nas duas cópias neste host; a alteração
+pré-existente em `frontend-conformance-check.py` segue não tocada e fora
+deste commit. Só compila nesta rodada, e nem isso neste host, que não
+tem o SDK: a conformidade estática é a prova daqui. Não sabido até a
+sessão: se a memória host destes buffers é de fato não coerente com a
+GPU neste caminho, se o flush fecha o fresco preto nas duas aberturas e
+se o custo dele aparece no `metal.perf.control`. Critério pré-Gate 4
+segue aberto só pelo SpriteKit desenhando de forma estável; Gate 4
+fechado.

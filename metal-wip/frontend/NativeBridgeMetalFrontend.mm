@@ -814,6 +814,39 @@ static void flushSurfaces(NSMutableSet *surfaces) {
   gSurfaceFlushBytes+=it->second;gTimeSurfaceFlush.add(began);
  }
 }
+// Coherence probe (glmetal43): Jet/SpriteKit fills its vertex, colour, texcoord and index
+// buffers through `contents` and never calls didModifyRange (none in the glmetal42 log), and
+// the fresh FastSingle draw reads back as the clear colour while the same draw later in the
+// process, after the view's draws and a longer path to readback, draws magenta. Own draws
+// into the same fmt80 64x64 usage5 target without depth or viewport pass, but they hand the
+// runtime bytes or inline constants, not contents-written buffers. If this host memory is
+// not coherent with the GPU, the CPU's writes can still sit in cache at submit and the GPU
+// reads the zeros the buffers were made with: degenerate indices/positions or a black
+// colour, exactly the clear that survives. Clean the bound small buffers' contents before
+// submitting, the same sys_dcache_flush the surface path already uses; the 256 KiB bound
+// keeps mem.room-scale buffers out of this probe and is named as a bound, not a claim that
+// larger contents-written buffers are coherent. Private storage has no CPU contents to
+// clean. If the fresh draw still reads black with this line in the log, buffer coherence
+// is refuted and what remains is the sampled texture's first use (usage23, replaceRegion)
+// or the target's layout, not the buffers.
+static void flushBoundBuffers(NSSet *owners) {
+ uint64_t buffers=0,bytes=0;
+ for(id owner in owners) {
+  if(![owner isKindOfClass:[NBBuffer class]])continue;
+  NBBuffer *buffer=(NBBuffer *)owner;
+  const NSUInteger length=[buffer length];
+  if(!length || length>262144)continue;
+  if([buffer storageMode]==MTLStorageModePrivate)continue;
+  void *contents=buffer.wrapped?:nmb_buffer_contents(buffer.handle);
+  if(!contents)continue;
+  sys_dcache_flush(contents,length);
+  buffers++;bytes+=length;
+ }
+ if(buffers && nbCensusOnce(@"bound buffer flush"))
+  nbCensusLog([NSString stringWithFormat:
+   @"native-metal: bound buffers flushed before submit: %llu buffers %llu bytes (contents coherence probe, 256 KiB bound)",
+   (unsigned long long)buffers,(unsigned long long)bytes]);
+}
 static NBTexture *textureOnBuffer(NBBuffer *buffer,MTLTextureDescriptor *d,NSUInteger offset,NSUInteger row,bool surface) {
  NmbTextureDescriptor descriptor;if(!buffer || !textureDescriptor(d,&descriptor))return nil;
  NmbTexture *handle=nmb_texture_new_on_buffer(buffer.handle,&descriptor,offset,row,surface);
@@ -3298,6 +3331,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  dispatch_group_enter(_schedulingHandlers);
  @synchronized(gInFlight){[gInFlight addObject:self];}
  if(!self.encodeFailure) {
+  {NSSet *owners;@synchronized(self){owners=[_resourceOwners copy];}flushBoundBuffers(owners);}
   flushSurfaces(_surfaces);
   void *context=(__bridge_retained void *)self;
   if(nmb_command_buffer_on_completed(_handle,completed,context) &&

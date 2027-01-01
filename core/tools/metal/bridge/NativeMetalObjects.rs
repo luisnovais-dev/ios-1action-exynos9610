@@ -1929,37 +1929,12 @@ pub extern "C" fn nmb_render_encoder_new(command_buffer: *mut NmbCommandBuffer, 
         stencil.resolve_depth_plane = d.stencil.resolve_depth_plane;
         pass.render_target_width = d.width;
         pass.render_target_height = d.height;
-        // Metal's descriptor default is 0 for the render target size, and 0 means the attachments' size, not a 0x0
-        // target. The frontend derives it; derive here too so no C caller can hand the runtime a 0x0 default
-        // viewport. Each zero dimension comes from the first attachment (colour, else depth, else stencil) at its
-        // mip level; a dimension the caller set is sent as set.
-        if pass.render_target_width == 0 || pass.render_target_height == 0 {
-            let derived = pass
-                .color_attachments
-                .iter()
-                .find_map(|a| a.texture.as_ref().map(|t| (t.width(), t.height(), a.level)))
-                .or_else(|| {
-                    pass.depth_attachment
-                        .texture
-                        .as_ref()
-                        .map(|t| (t.width(), t.height(), pass.depth_attachment.level))
-                })
-                .or_else(|| {
-                    pass.stencil_attachment
-                        .texture
-                        .as_ref()
-                        .map(|t| (t.width(), t.height(), pass.stencil_attachment.level))
-                });
-            if let Some((width, height, level)) = derived {
-                let shift = level.min(63);
-                if pass.render_target_width == 0 {
-                    pass.render_target_width = (width >> shift).max(1);
-                }
-                if pass.render_target_height == 0 {
-                    pass.render_target_height = (height >> shift).max(1);
-                }
-            }
-        }
+        // The render target size goes as the caller set it. The frontend derives a zero
+        // dimension from the first attachment before calling (Metal's 0 means the
+        // attachments' size); deriving it here too is what the glmetal41 bridge added and
+        // that image panicked in metal.mem.room while the same frontend over the older
+        // bridge (glmetal42) did not, so the bridge derivation stays out until a
+        // recompiled bridge without it is proven off the device and then on it.
         pass.render_target_array_length = d.array_length;
         pass.default_raster_sample_count = d.samples;
         if !d.visibility.is_null() {
