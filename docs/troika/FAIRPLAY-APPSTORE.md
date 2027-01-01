@@ -2279,3 +2279,19 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   cliente/stamp (MAC/hardware do aparelho x identidade da anisette remota); (2) o stamp tem de
   ser para o header+identidade+anisette todos do mesmo emissor; (3) outro campo do corpo v2.
   Registrado como proxima investigacao (off-line ou host).
+### fairplay-81 (2026-12-31 21:08): postdata no aparelho com os 3 headers; 200 ainda vazio na 1a tentativa
+
+- **fairplay-74 (aacffb7d...), tentativa App Store (21:08)**: `postdata: anisette headers added
+  (MD 40 chars, MID 80 chars, rinfo present)` — req-h agora tem X-Apple-I-MD/MD-M/MD-RINFO
+  (MID 80 chars da maquina remota; o MID 41 chars do host antigo era a maquina local).
+  **A 1a resposta do login continuou HTTP=200 Content-Length=0** -> 7 ms -> Unknown dialog ->
+  'could not sign in'. A 2a tentativa do akd (corpo com `cfuids`+`noptkn`) deu 200 body=299
+  top=interval. Entao os 3 headers de anisette NAO sao a unica diferenca: o corpo da 1a tem
+  cdpStatus/circleStatus/sn... e o da 2a tem cfuids+noptkn — hipotese: falta `cfuids`/`noptkn` ou
+  e o proprio estado (primeira chamada de check-in x retry).
+- **Probe (commit0f3021c)**: forma exata do aparelho (UrlSwitch + HB + md headers + ptkn + sn) e
+  variantes; **helper NAC v7 salvo no repo em core/tools/nac-v7-helper.rs** (build: exemplo do
+  crate apple-nac; hardware por env NAC_PROD/SERIAL/PUUID/OS/BOARD/MLB/DISKUUID/MAC/ROM).
+- **Run com hardware alinhado (NAC_PUUID=D0A791F0..., SERIAL=0, PROD=MacBookPro13,3, OS=16G29)**
+  bateu 503 no complete (rate limit do GSA) — repetir depois de alguns minutos. O helper foi
+  recompilado e copiado em /private/tmp/nac_v7_helper.
