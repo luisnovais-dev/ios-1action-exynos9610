@@ -1,0 +1,63 @@
+metal2vulkan runtime: smaller pool blocks, exact allocation for large buffers (troika)
+
+Upstream:  metal2vulkan, https://github.com/steelbrain/metal2vulkan, at 720ef1ce9ae2a2068999a8675717418b9416283e, after
+           AdrenoMetal's 16 patches to it and Scion's 0001/0002 patches; tools/metal/mk-metal2vulkan.sh applies
+           them in that order, then this.
+Licence:   GPL-2.0-or-later OR LGPL-3.0-or-later, metal2vulkan's (its LICENSE); this patch is a change to it and under the same
+           terms. Nothing of it is in Scion's MIT or APSL files. The library stays a library of its own, never linked
+           statically into a program, so that it can be replaced: the LGPL's condition (mk-metal2vulkan.sh).
+
+Why. On the troika (4 GB, unified memory) the System Check's metal.mem.room holds 32 Shared buffers of
+48 MB and each one raises the process footprint by 64 MB, 512 MB over what was asked, and the jetsam
+wave after it resprings the system (docs/troika/METAL-PRE-GATE4.md, glmetal11 to glmetal31). The pool's
+block is 64 MiB and a request is only dedicated, at its exact size, past half a block; on a small
+unified-memory device the block size is the wrong unit. A 16 MiB block keeps pooling for the small
+resources the pool exists for, and a request past 4 MiB takes a dedicated block of its exact size, so a
+large buffer costs what it asked for and an empty kept block costs 16 MiB, not 64.
+
+What.
+- memory.rs: BLOCK_BYTES 64 MiB -> 16 MiB; the dedicated threshold in place() is a quarter of a block
+  (4 MiB), not half.
+- buffer.rs: placed() keeps the exact size past the same quarter-block threshold, so a large buffer's
+  placement is not rounded up to whole alignment units it will never share a block with.
+
+Checked: applies after 0001/0002 on the pinned revision; the device session that proves the footprint
+is recorded in docs/troika/METAL-PRE-GATE4.md with the image that carries it.
+
+diff --git a/crates/metal2vulkan-runtime/src/memory.rs b/crates/metal2vulkan-runtime/src/memory.rs
+--- a/crates/metal2vulkan-runtime/src/memory.rs
++++ b/crates/metal2vulkan-runtime/src/memory.rs
+@@ -49,6 +49,9 @@ use std::sync::Mutex;
+ 
+ /// The size of a pooled block, at most the device's `maxMemoryAllocationSize`.
+-pub(super) const BLOCK_BYTES: u64 = 64 << 20;
++/// Scion (troika): 16 MiB, not 64. On a 4 GB unified-memory device a 64 MiB block is the wrong
++/// unit: metal.mem.room's 32 buffers of 48 MB each raised the footprint by 64 MB, 512 MB over
++/// what was asked, and the jetsam wave after it respringed the system.
++pub(super) const BLOCK_BYTES: u64 = 16 << 20;
+ 
+ /// What memory a resource needs.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -1443,6 +1446,8 @@ fn place(
+             false => (whole, align_whole),
+         };
+-        let dedicated = fit == Fit::Apart || size > maker.block_bytes / 2;
++        // Scion (troika): past a quarter of a block (4 MiB) a request takes a dedicated
++        // block of its exact size, so a large buffer costs what it asked for.
++        let dedicated = fit == Fit::Apart || size > maker.block_bytes / 4;
+         let block_size = if dedicated { size } else { maker.block_bytes };
+         let pool = (holds, type_index);
+         if fit == Fit::Pooled {
+diff --git a/crates/metal2vulkan-runtime/src/buffer.rs b/crates/metal2vulkan-runtime/src/buffer.rs
+--- a/crates/metal2vulkan-runtime/src/buffer.rs
++++ b/crates/metal2vulkan-runtime/src/buffer.rs
+@@ -935,6 +935,8 @@ pub(super) fn placed(requirements: vk::MemoryRequirements) -> vk::MemoryRequirements {
+     let alignment = requirements.alignment.max(LINEAR_IMAGE_ALIGNMENT);
+-    let size = if requirements.size > BLOCK_BYTES / 2 {
++    // Scion (troika): the exact size past a quarter of a block, matching memory.rs's
++    // dedicated threshold, so a large buffer is not rounded to units it never shares.
++    let size = if requirements.size > BLOCK_BYTES / 4 {
+         requirements.size
+     } else {
+         requirements.size.next_multiple_of(alignment)
+     };

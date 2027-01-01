@@ -39,17 +39,17 @@ Full detail, with logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md) (in Portu
 | Area | State |
 |---|---|
 | Boot | Boots standalone from `boot_b`, no cable; test images go through RAM first (`fastboot boot`) |
-| System | iOS 16.5 to the home screen on **7 cores**, SpringBoard in 13–21 s; 4 GB of RAM |
+| System | iOS 16.5 to the home screen on **7 cores**, SpringBoard in 13–21 s; 4 GB of RAM. 8 cores seen on a test branch |
 | Storage | iOS system in `system_b`; persistent `/private/var` in `userdata`, kept between boots |
 | Display | GPU drawing via Mesa/Panfrost (Mali-G72), variable clock seen up to 1053 MHz; software rendering also works |
-| OpenGL ES in apps | Works in part: ES1/ES2/ES3 contexts, textures, app shaders and on-screen drawing; 69 PASS / 5 FAIL / 10 SKIP / 0 CRASHED in the 84-test GPU Check |
-| Metal | In `main`: the system boots stable with `metal=2`, the home screen draws and the check sees the device; CoreImage/SpriteKit and MPS still have open failures |
+| OpenGL ES in apps | Works in part: ES1/ES2/ES3 contexts, textures, app shaders and on-screen drawing; 70 PASS / 4 FAIL / 10 SKIP / 0 CRASHED in the 84-test GPU Check |
+| Metal | Stable with `metal=2`; CoreImage and SceneKit draw and the Metal tab finishes with 106 of 137 tests passing; SpriteKit and MPS still have open failures |
 | Touch | Physical touch (Himax) confirmed on the phone |
 | Brightness | iOS brightness control works; power key turns the panel off, auto-lock works |
 | Wi-Fi | Joins WPA2 networks from Settings and browses (Safari over HTTPS); 2.4 GHz and 5 GHz both connected in tests, with IP/DNS/HTTP 200 |
-| Bluetooth | In progress: `bluetoothd` completes HCI init, LE scan runs and an ACL connection was established; pairing from Settings, audio and long coexistence still missing |
+| Bluetooth | In progress: HCI init, LE scan and one ACL connection seen; the Settings list stays empty, no pairing or audio |
 | Battery | Level shown in iOS; charging icon still partial |
-| CPU clock | Load-based clock seen in iOS up to 2314/1950 MHz, for a few minutes |
+| CPU clock | Load-based clock up to 2314/1950 MHz; 20 min of sustained load at 1898/1638 MHz on a test branch |
 | USB control | Log, screen capture, simulated touch and restart over USB |
 
 ---
@@ -58,16 +58,16 @@ Full detail, with logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md) (in Portu
 
 | Area | State |
 |---|---|
-| Audio, vibration, flashlight | Drivers with images ready, **not tested** on the phone |
+| Audio, vibration, flashlight | **No sound yet**: the codec answers, the amplifier does not; vibration and flashlight confirmed in the log only |
 | Cameras and sensors | New drivers, **compile only** |
 | Fingerprint | No driver |
-| Modem | Last stage; no cellular |
-| Sleep with cores off | **Compile only**, consumption not measured |
-| 8th core in iOS | Image ready, not started (core 0 stays with the loader watching for hangs) |
+| Modem | The modem processor boots and reads SIM and signal, but **does not register on the network**: no data, SMS or calls |
+| Sleep with cores off | Images ready, **never exercised**; consumption not measured |
+| 8th core in iOS | Seen on the phone with the hardware watchdog; not merged into `main` yet |
 | Charging / USB-PD | The kernel does not control charging; **battery temperature is not read or watched** |
 | Thermal stop (85 °C) | Never exercised |
-| Screen margins | The camera hole covers the clock |
-| App Store / Apple ID / iCloud | Not working; the store does not connect |
+| Screen margins | Fixed on a test branch; on `main` the camera hole still covers the clock |
+| App Store / Apple ID / iCloud | The catalog opens without an account on test images; no sign-in has completed |
 
 ---
 
@@ -77,28 +77,28 @@ Full detail, with logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md) (in Portu
 |---|---|---|
 | Boot to home screen | ✅ Works | Standalone from `boot_b`, 7 cores, SpringBoard in 13–21 s |
 | Display / GPU compositing | ✅ Works | Mesa/Panfrost on Mali-G72, variable clock up to 1053 MHz |
-| OpenGL ES in apps | ◐ Partial | 69 PASS / 5 FAIL / 10 SKIP / 0 CRASHED in 84 GPU Check tests |
-| Metal | ◐ Partial | Boots stable, device visible; Metal tab did not finish, MPS/CoreImage/SpriteKit open |
+| OpenGL ES in apps | ◐ Partial | 70 PASS / 4 FAIL / 10 SKIP / 0 CRASHED in 84 GPU Check tests |
+| Metal | ◐ Partial | 106 PASS / 22 FAIL / 8 SKIP / 1 CRASHED in 137 tests; SpriteKit and MPS open |
 | Touch + buttons | ✅ Works | Physical Himax touch confirmed; power wakes and locks |
 | Brightness | ✅ Works | iOS brightness control, panel off and auto-lock seen |
 | Wi-Fi | ✅ Works | WPA2 2.4/5 GHz, IP/DNS/HTTP 200 in tests |
-| Bluetooth | ◐ Partial | HCI init, LE scan and ACL connection; no pairing UI/audio yet |
+| Bluetooth | ◐ Partial | HCI init, LE scan and ACL connection; empty list in Settings, no pairing or audio |
 | Battery reporting | ◐ Partial | Level shown; charging icon partial, temperature not watched |
-| Audio / vibration / flashlight | ✕ Not tested | Drivers/images ready, not tested on the phone |
+| Audio / vibration / flashlight | ✕ Not working | Codec answers, amplifier does not; no sound |
 | Cameras / sensors | ✕ Compile only | New drivers, not seen working |
 | Fingerprint | ✕ Missing | No driver |
-| Modem / cellular | ✕ Missing | Last stage; no registration, data, SMS or calls |
-| Sleep with cores off | ✕ Compile only | Consumption not measured |
-| App Store / Apple ID | ✕ Not working | Store does not connect |
+| Modem / cellular | ✕ Not working | Reads SIM and signal but does not register; no data, SMS or calls |
+| Sleep with cores off | ✕ Not tested | Images ready; consumption not measured |
+| App Store / Apple ID | ◐ Partial | Catalog opens without an account; sign-in does not complete |
 
 ### GPU in numbers (System Check, on the phone)
 
 - **OpenGL ES:** ES1/ES2/ES3 contexts, textures, app shaders and on-screen drawing. GPU Check closed at
-  **69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED** in 84 tests (38.7 s). Remaining failures: one Mesa ES1 FBO case
-  and CoreImage/SpriteKit through Metal; skips are extensions Mesa/Panfrost does not expose (PVRTC, DXT, MSAA).
-- **Metal:** in `main`, system stable with `metal=2`, SceneKit Metal passing at 31 updates/s. The Metal tab
-  has not finished a full run: executions fell in MPS, and CoreImage/SpriteKit wait on `MTLFunctionStitching`
-  in the frontend. Measured hot (69–71 °C): control 2.34 ms PASS, arrays 920.49 ms FAIL, toon 42.97 ms FAIL.
+  **70 PASS, 4 FAIL, 10 SKIP, 0 CRASHED** in 84 tests, with CoreImage and SceneKit drawing; skips are extensions
+  Mesa/Panfrost does not expose (PVRTC, DXT, MSAA).
+- **Metal:** the Metal tab now finishes: **106 PASS, 22 FAIL, 8 SKIP, 1 CRASHED** in 137 tests (image `glmetal42`).
+  The crash is `mps.scale`; `metal.spritekit` has never passed. Detail:
+  [docs/troika/METAL-PRE-GATE4.md](docs/troika/METAL-PRE-GATE4.md) (in Portuguese).
 - **Clock and fluidity:** variable GPU clock seen up to **1053 MHz** with no failed jobs; GPU frame time fell
   from ~32 ms to ~13 ms between 338 and 1053 MHz, but motion stayed at **20–24 fps** because the drawing
   thread spends **~31 ms of CPU per frame**. The bottleneck is CPU feeding the GPU, not the GPU itself.

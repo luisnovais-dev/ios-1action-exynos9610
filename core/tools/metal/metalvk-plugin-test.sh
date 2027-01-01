@@ -15,10 +15,14 @@ trap 'rm -rf "$tmp"' EXIT
 # the same three sources as the bundle (userland/build.sh METAL=vk), and ARC, which the frontend is written for
 W="-O1 -g -Wall -Wno-unused-parameter -Wno-deprecated-declarations"
 clang $W -fobjc-arc -std=c++17 -Itools/metal -Iuserland/src/metalvk -c -o "$tmp/vk.o" userland/src/metalvk/HakiosMetalVK.mm
-clang $W -fobjc-arc -std=c++17 -Itools/metal -Iuserland/src/metalvk -c -o "$tmp/frontend.o" userland/src/metalvk/NativeBridgeMetalFrontend.mm
+clang $W -fobjc-arc -std=c++17 -Itools/metal -Itools/mesa/air -Itools/metal/bridge/air-compat -Iuserland/src/metalvk -c -o "$tmp/frontend.o" userland/src/metalvk/NativeBridgeMetalFrontend.mm
+clang $W -Itools/mesa/air -Itools/metal/bridge/air-compat -c -o "$tmp/air_bitcode.o" tools/mesa/air/air_bitcode.c
+clang $W -Itools/mesa/air -Itools/metal/bridge/air-compat -c -o "$tmp/air_module.o" tools/mesa/air/air_module.c
+clang $W -Itools/mesa/air -Itools/metal/bridge/air-compat -c -o "$tmp/air_layout.o" tools/mesa/air/air_layout.c
+clang $W -Itools/metal/bridge/air-compat -c -o "$tmp/air_ralloc.o" tools/metal/bridge/air-compat/ralloc.c
 clang $W -c -o "$tmp/shown.o" userland/src/hakios_metal_shown.c
 clang $W -fobjc-arc -c -o "$tmp/test.o" tools/metal/metalvk_plugin_test.m
-clang -o "$M/metal_test" "$tmp/test.o" "$tmp/vk.o" "$tmp/frontend.o" "$tmp/shown.o" -framework Foundation -framework Metal \
+clang -o "$M/metal_test" "$tmp/test.o" "$tmp/vk.o" "$tmp/frontend.o" "$tmp/air_bitcode.o" "$tmp/air_module.o" "$tmp/air_layout.o" "$tmp/air_ralloc.o" "$tmp/shown.o" -framework Foundation -framework Metal \
 	-framework IOSurface -framework IOKit -framework CoreFoundation -lc++ -L$M -lmetal2vulkan -Wl,-rpath,"$PWD/$M"
 # gfxstream's Mac driver: with GFXSTREAM_LIB (the emulator's lib64), its host's libraries and MoltenVK as tools/gfxstream/mk-vk.sh
 # mac run sets them. Set here because macOS drops DYLD_* variables on the way into /bin/bash.

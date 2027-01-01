@@ -546,10 +546,17 @@ if [ -d $DARWIN/rootfs/usr/lib ]; then
 				../tools/metal/bridge/* ../tools/metal/*.metal ../tools/metal/m2v_test.c ../tools/metal/m2v/*.patch 2>/dev/null |
 				sha256sum)" ] || ../tools/metal/mk-metal2vulkan.sh ios
 			$DYN -c -o obj/hakios_metal_shown.o src/hakios_metal_shown.c
+			# the AIR reader the frontend's reflection links (bridge/NBAirReflection.h), C objects of their own:
+			# clang++ would read the .c files as C++ and -std=c++17 refuses C inputs in the same invocation
+			for f in air_bitcode air_module air_layout; do
+				$DYN -I../tools/mesa/air -I../tools/metal/bridge/air-compat -c -o obj/nb-$f.o ../tools/mesa/air/$f.c
+			done
+			$DYN -I../tools/metal/bridge/air-compat -c -o obj/nb-ralloc.o ../tools/metal/bridge/air-compat/ralloc.c
 			xnu-clang++ -arch arm64 -isysroot ${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk -O1 -fuse-cxa-atexit -std=c++17 -fobjc-arc \
-				-I../tools/metal -Isrc/metalvk -bundle -framework Foundation -framework Metal -framework IOSurface -framework IOKit \
+				-I../tools/metal -I../tools/mesa/air -I../tools/metal/bridge/air-compat -Isrc/metalvk -bundle -framework Foundation -framework Metal -framework IOSurface -framework IOKit \
 				-framework CoreFoundation -lobjc -o obj/HakiosMetal src/metalvk/HakiosMetalVK.mm \
-				src/metalvk/NativeBridgeMetalFrontend.mm obj/hakios_metal_shown.o $V/libmetal2vulkan.dylib
+				src/metalvk/NativeBridgeMetalFrontend.mm obj/nb-air_bitcode.o obj/nb-air_module.o obj/nb-air_layout.o \
+				obj/nb-ralloc.o obj/hakios_metal_shown.o $V/libmetal2vulkan.dylib
 			cp $V/libmetal2vulkan.dylib $V/m2v_test $V/m2v_test.metallib obj/
 			echo "build.sh: HakiosMetal is Metal on Vulkan (libmetal2vulkan.dylib, $(cat $V/built-from))"
 		else

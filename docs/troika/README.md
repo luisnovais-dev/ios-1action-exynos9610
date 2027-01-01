@@ -2,7 +2,7 @@
 
 **Continuar o desenvolvimento:** [um roteiro e um prompt por tópico](sessoes/README.md).
 
-Atualizado em 2026-12-28. O iOS 16.5 roda no aparelho com 7 núcleos, GPU e toque. **O que funciona e o que falta:
+Atualizado em 2027-01-01. O iOS 16.5 roda no aparelho com 7 núcleos, GPU e toque (8 núcleos numa branch de teste). **O que funciona e o que falta:
 [ESTADO.md](ESTADO.md).**
 
 [IOS-BOOT.md](IOS-BOOT.md) · [PORTAR.md](PORTAR.md) (o que está provado e como portar) · [DECISOES.md](DECISOES.md) · [BOOT.md](BOOT.md) ·

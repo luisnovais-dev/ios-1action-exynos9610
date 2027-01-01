@@ -32,6 +32,9 @@ aparelhos. O estado atual está em [ESTADO.md](../ESTADO.md); a imagem gravada, 
 ## Aparelho (há um só)
 
 - Antes de usar: `fastboot devices` e conferir que ninguém lê `/dev/cu.usbmodem*` (ou `ttyACM0`). Uma sessão por vez.
+- Trava: antes de usar o aparelho, `mkdir /tmp/troika-device-lock` no MacBook e um arquivo `owner` com frente, imagem e
+  hora; remova ao devolver o aparelho ao fastboot. Se a pasta já existe, o aparelho está em uso. Trava livre não prova
+  aparelho livre: em 2027-01-01 uma sessão o usou sem criá-la.
 - Testes pela RAM (`fastboot boot`), sempre com `restart_to=fastboot`.
 - **Gravar, apagar ou desbloquear pede autorização a cada vez.** Nunca gravar identidade, calibração ou bootloader.
 - `boot_b`: primeiro `fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta_stock.img`, depois a imagem
@@ -60,24 +63,25 @@ Em português, frases curtas e completas. Testes que pedem a mão dele vão para
 | Tópico | Branch |
 |---|---|
 | [GPU e OpenGL ES nos aplicativos](gpu.md) | `claude/kind-proskuriakova-94541b` |
-| [Metal](metal.md) | `claude/metal` |
-| [Sensores de movimento e proximidade](sensores.md) | `claude/upbeat-heyrovsky-2db89f` |
+| [Metal](metal.md) | `investigacao/metal-nativo` |
+| [Sensores de movimento e proximidade](sensores.md) | `investigacao/sensores-impressao-digital` |
 | [Sensor de luz e brilho automático](luz.md) | `claude/upbeat-heyrovsky-2db89f` |
 | [Câmeras](cameras.md) | `claude/troika-cameras` |
 | [Wi-Fi](wifi.md) | `claude/wifi-bt` |
 | [Bluetooth](bluetooth.md) | `claude/wifi-bt` |
-| [AirDrop](airdrop.md) | `claude/troika-airdrop` |
-| [Som (alto-falante e fone)](som.md) | `claude/wizardly-mendeleev-d4885b` |
-| [Microfone](microfone.md) | `claude/wizardly-mendeleev-d4885b` |
-| [Vibração e lanterna](vibracao.md) | `claude/troika-vibracao` |
+| [AirDrop](airdrop.md) | `claude/wifi-bt` |
+| [Som (alto-falante e fone)](som.md) | `investigacao/audio-vibracao-lanterna` |
+| [Microfone](microfone.md) | `investigacao/audio-vibracao-lanterna` |
+| [Vibração e lanterna](vibracao.md) | `investigacao/audio-vibracao-lanterna` |
 | [Modem (chamadas, SMS, dados)](modem.md) | `claude/troika-modem` |
 | [GPS e localização](gps.md) | `claude/troika-modem` |
-| [Energia, sono e consumo](energia.md) | `claude/epic-franklin-5b5602` |
-| [Carga, bateria e temperatura](carga.md) | `claude/carga-s2mu106` |
-| [CPU, 8º núcleo e fluidez](cpu.md) | `claude/frosty-lamport-aa05a5` |
+| [Energia, sono e consumo](energia.md) | `investigacao/sono-fluidez-cpu` |
+| [Carga, bateria e temperatura](carga.md) | `investigacao/bateria-medidor`; cabo e saúde em `investigacao/cabo-bateria-armazenamento` |
+| [CPU, 8º núcleo e fluidez](cpu.md) | `investigacao/cpu-sustentada-estresse` |
 | [Memória (4 GB)](ram.md) | `claude/nice-blackwell-a20c6f` |
 | [Armazenamento e /var](armazenamento.md) | `claude/nifty-nightingale-ae5bda` |
-| [Tela e toque](tela.md) | `claude/troika-brilho-ios` |
+| [Tela e toque](tela.md) | `investigacao/tela-base-inferior` |
 | [Aplicativos e instalador de IPA](apps.md) | `claude/troika-apps` |
 | [Imagens, build e guia para outros aparelhos](imagens.md) | `claude/recursing-mestorf-7a5e19` |
-| [Impressão digital e NFC](digital-nfc.md) | `claude/troika-digital-nfc` |
+| [Impressão digital e NFC](digital-nfc.md) | `investigacao/sensores-impressao-digital` (só o desenho da digital) |
+| FairPlay, App Store e iCloud ([FAIRPLAY-APPSTORE.md](../FAIRPLAY-APPSTORE.md)) | `investigacao/fairplay-appstore` |
