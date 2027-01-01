@@ -536,6 +536,7 @@ troika_cpu_step_s	k
 troika_cpu_temp	k
 troika_modem	k
 troika_modem_autosel	k
+troika_modem_claroapn	k
 troika_modem_dbt	k
 troika_modem_netlist	k
 troika_modem_noattach	k

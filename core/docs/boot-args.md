@@ -2,7 +2,7 @@
 
 Made by `tools/boot-args.py --markdown`; CI fails if it is out of date with the source (`tools/boot-args.py --check`).
 
-Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **672 arguments**: 592 read by the kernel, 21 by the loader, 74 by user space (one is read in more than one place).
+Every argument that the kernel, the loader or user space of this port reads, and which file reads it. **673 arguments**: 593 read by the kernel, 21 by the loader, 74 by user space (one is read in more than one place).
 
 This is a catalogue of what exists and who reads it, not a manual. What an argument means is in the head of the file that reads it. The stable switches have a symbol in the configuration (`tools/hakios-config.py help SYMBOL`, `docs/configs.md`); the rest are the knobs of bring-up (a driver's steps, pauses, traces, test modes) and can change with the driver. Any of them can be given in a configuration with `CONFIG_BOOTARGS="name=value ..."`, which checks that each name is in this list.
 
@@ -582,7 +582,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `unpark` | L | `loader.c` | `CONFIG_UNPARK` |  |
 | `wdt` | L | `loader.c` | `CONFIG_WDT` |  |
 
-## User space (183)
+## User space (184)
 
 | Argument | Layer | Read by | Configuration | Set by |
 |---|---|---|---|---|
@@ -735,6 +735,7 @@ Layers: **K** the kernel, **L** the loader, **U** user space (through `sysctl ke
 | `troika_cpu_temp` | K | `hakios.troika_cpu.c` | `CONFIG_TROIKA_CPU_TEMP` |  |
 | `troika_modem` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM` |  |
 | `troika_modem_autosel` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_AUTOSEL` |  |
+| `troika_modem_claroapn` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_CLAROAPN` |  |
 | `troika_modem_dbt` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_DBT` |  |
 | `troika_modem_netlist` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_NETLIST` |  |
 | `troika_modem_noattach` | K | `hakios.troika_modem.c` | `CONFIG_TROIKA_MODEM_NOATTACH` |  |

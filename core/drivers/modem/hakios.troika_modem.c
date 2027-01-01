@@ -31,6 +31,9 @@
  *                  attach message's APN type byte data[3] is 1 (default, as BuildSetInitialAttachApn lays it
  *                  out in docs/troika/MODEM.md) instead of the 0 the current code sends (test switch; the
  *                  Scion S9 comparison of 2026-12-31, docs/troika/MODEM.md).
+ * troika_modem_claroapn=1  like troika_modem_vivoapn, with the Claro 72405 public values (java.claro.com.br,
+ *                  user/password Claro, PAP, IPV4V6/IP) in the attach APN and data profile (test switch for
+ *                  the SIM isolation runs, docs/troika/MODEM.md). If both are set, claroapn wins.
  * troika_modem_autosel=1  sends SET_NTW_MODE_AUTO (0x0704, no payload) once after radio ON (test switch).
  * troika_modem_plmn_rat=<n>  RAT (u32) of the manual PLMN selection 0x0705; default 0, the current behaviour.
  *                  RAT 4 is the form the cp3s/cp3t probes had accepted with cause 0 (docs/troika/MODEM.md).
@@ -172,6 +175,7 @@ static int troika_reon;         /* troika_modem_reon: max SET_RADIO_POWER ON rep
 static bool troika_nodual;      /* troika_modem_nodual=1: skip SET_DUAL_NTW_AND_PS_TYPE (ablation) */
 static bool troika_noattach;    /* troika_modem_noattach=1: skip SET_INITIAL_ATTACH_APN (ablation) */
 static bool troika_vivoapn;     /* troika_modem_vivoapn=1: home operator APN values in attach/profile */
+static bool troika_claroapn;    /* troika_modem_claroapn=1: Claro APN values in attach/profile (SIM isolation) */
 static bool troika_autosel;     /* troika_modem_autosel=1: SET_NTW_MODE_AUTO once after radio ON */
 static int troika_plmn_rat;     /* troika_modem_plmn_rat: RAT u32 of SET_NTW_MODE_MANUAL; 0 = current behaviour */
 static int troika_plmn_late;    /* troika_modem_plmn_late: poll of the late manual selection; 0 = after poll 1 */
@@ -1534,8 +1538,11 @@ sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uin
 	strlcpy((char *)p + 4, apn, 100);
 	p[105] = protocol;
 	p[106] = roaming;
-	p[107] = troika_vivoapn ? 1 : 0;    /* auth: 1 = PAP (the operator profile's), 0 = none */
-	if (troika_vivoapn) {
+	p[107] = (troika_vivoapn || troika_claroapn) ? 1 : 0;    /* auth: 1 = PAP (the operator profile's), 0 = none */
+	if (troika_claroapn) {
+		strlcpy((char *)p + 108, "Claro", 49);
+		strlcpy((char *)p + 158, "Claro", 49);
+	} else if (troika_vivoapn) {
 		strlcpy((char *)p + 108, "vivo", 49);
 		strlcpy((char *)p + 158, "vivo", 49);
 	}
@@ -1546,7 +1553,7 @@ sit_send_data_profile(uint8_t profile_id, const char *apn, uint8_t protocol, uin
 	p[226] = 0;                      /* bearer: unset */
 	if (sit_call(0x0613, p, sizeof(p), &cause, NULL, 0, NULL, 3000) == 0)
 		sit_say("modem: SET_DATA_PROFILE (profile %u, APN %s, protocol %u%s): cause %#x\n", profile_id, apn,
-		    protocol, troika_vivoapn ? ", PAP" : "", cause);
+		    protocol, (troika_vivoapn || troika_claroapn) ? ", PAP" : "", cause);
 	else
 		sit_say("modem: SET_DATA_PROFILE: no answer\n");
 }
@@ -1587,6 +1594,22 @@ sit_send_uicc(void)
 				sit_say("modem: UICC subscription on FMT1 (%u): cause %#x\n", u2, cause2);
 			else
 				sit_say("modem: UICC subscription on FMT1 (%u): no answer\n", u2);
+			/* Same GET_SIM_STATUS layout already proven on FMT0, read once on FMT1 so a chip present
+			 * in slot 2 shows its appState; only the state fields go to the log, never identifiers. */
+			{
+				uint8_t st[80];
+				uint32_t slen2 = 0;
+				uint16_t cause3 = 0;
+
+				if (sit_call_ch(CH_FMT1, 0x0200, NULL, 0, &cause3, st, sizeof(st), &slen2, 2000) == 0 &&
+				    cause3 == 0)
+					sit_say("modem: SIM status on FMT1: %u bytes, %u app(s), appState %u%s, perso %u\n",
+					    slen2, slen2 >= 3 ? st[2] : 0, slen2 >= 6 ? st[4] : 0,
+					    slen2 >= 6 && st[4] == 5 ? " (READY)" :
+					    slen2 >= 6 && st[4] == 1 ? " (detected)" : "", slen2 >= 6 ? st[5] : 0);
+				else
+					sit_say("modem: SIM status on FMT1 failed (cause %#x)\n", cause3);
+			}
 		}
 		variant_marker("uicc2-second-slot-done");
 	}
@@ -1863,16 +1886,32 @@ sit_start(void)
 			sit_say("modem: SET_DUAL_NTW_AND_PS_TYPE: cause %#x\n", cause);
 		if (troika_profile) {
 			/* The Android data profiles go before the attach APN, as TelephonyProvider's SET_DATA_PROFILE list. */
-			if (troika_vivoapn)
+			if (troika_claroapn)
+				variant_marker("claroapn-data-profile");
+			else if (troika_vivoapn)
 				variant_marker("vivoapn-data-profile");
-			sit_send_data_profile(1, troika_vivoapn ? "zap.vivo.com.br" : "internet",
-			    troika_vivoapn ? 3 : 1, 1);
+			sit_send_data_profile(1, troika_claroapn ? "java.claro.com.br" :
+			    troika_vivoapn ? "zap.vivo.com.br" : "internet",
+			    (troika_claroapn || troika_vivoapn) ? 3 : 1, 1);
 			IOSleep(200);
 		}
 		memset(attach, 0, sizeof(attach));
 		attach[0] = 1;
 		attach[1] = 14;
-		if (troika_vivoapn) {
+		if (troika_claroapn) {
+			/* The Claro public attach values in the same proven fields as vivoapn below:
+			 * APN java.claro.com.br, user/password Claro, PAP, IPV4V6/IP, APN type default = 1. */
+			variant_marker("claroapn-attach-apn");
+			attach[3] = 1;
+			strlcpy((char *)attach + 4, "java.claro.com.br", 100);
+			strlcpy((char *)attach + 105, "Claro", 49);
+			strlcpy((char *)attach + 155, "Claro", 49);
+			attach[205] = 1;
+			attach[206] = 3;
+			attach[207] = 1;
+			attach[236] = 3;
+			attach[237] = 1;
+		} else if (troika_vivoapn) {
 			/* The home operator's attach values, in the BuildSetInitialAttachApn fields
 			 * (docs/troika/MODEM.md): data[3] APN type default = 1 (the current code sends 0),
 			 * APN zap.vivo.com.br at 4, user 105..153, password 155..203, auth 205 = 1 (PAP),
@@ -1900,6 +1939,7 @@ sit_start(void)
 			sit_say("modem: SET_INITIAL_ATTACH_APN skipped (troika_modem_noattach=1)\n");
 		} else if (sit_call(0x0603, attach, sizeof(attach), &cause, NULL, 0, NULL, 2000) == 0)
 			sit_say("modem: SET_INITIAL_ATTACH_APN (%s): cause %#x\n",
+			    troika_claroapn ? "java.claro.com.br, IPV4V6, PAP" :
 			    troika_vivoapn ? "zap.vivo.com.br, IPV4V6, PAP" : "internet, IP", cause);
 	}
 
@@ -2362,6 +2402,8 @@ hakios_troika_modem_init(void)
 				troika_noattach = t != 0;
 			if (PE_parse_boot_argn("troika_modem_vivoapn", &t, sizeof(t)))
 				troika_vivoapn = t != 0;
+			if (PE_parse_boot_argn("troika_modem_claroapn", &t, sizeof(t)))
+				troika_claroapn = t != 0;
 			if (PE_parse_boot_argn("troika_modem_autosel", &t, sizeof(t)))
 				troika_autosel = t != 0;
 			if (PE_parse_boot_argn("troika_modem_plmn_rat", &t, sizeof(t)))
