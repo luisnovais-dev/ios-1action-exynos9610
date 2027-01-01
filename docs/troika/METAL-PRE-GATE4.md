@@ -3561,3 +3561,43 @@ continua fechado. Próxima iteração off-line: separar se o desenho do
 SpriteKit depende do timing da sonda, removendo o log de leitura sem
 mudar respostas, e nomear por que a cena fresca segue preta com
 bindings ligados.
+
+## Gate aprovado e integração 8 núcleos, teto 2314 e pool (2027-01-01)
+
+Decisão do mantenedor às 03:11 -03: a branch do Metal passa a rodar com
+os 8 núcleos já provados e teto de 2314/1950 MHz, sem voltar a comparar
+e sem 2600 MHz. Às 03:13 -03 ele mandou a correção do pool entrar junto:
+bloco menor ou alocação exata para buffer grande. Às 03:16 -03 aprovou o
+gate proposto e mandou seguir até terminar o Metal nativo, com o aparelho
+à disposição durante a noite e sem depender dele: fechar o pré-Gate 4
+conforme os itens, depois o Gate 4 nas fatias do desenho validado, com
+substituição completa do caminho com tradução e sem fallback selecionável,
+e o Gate 5 com prova no aparelho contra o critério final.
+
+Integrado nesta branch por cherry-pick das frentes provadas, sem PR:
+watchdog alimentado só por progresso (`wdt=progress60`, `cpus=8
+bootcpu=0`, job `com.hakios.wdt`), governador térmico com nível seguro
+aos 80 °C e clocks do boot aos 83 °C, teto `troika_cpu_big=2314
+troika_cpu_lit=1950` com `troika_cpu=4` e `tmu_stop=85`, a configuração
+que completou os perfis moderado e máximo de 20 minutos no estresse sem
+parada por temperatura. Conflito nomeado e menor correção: o
+`mkimage.sh` desta branch forçava `wdt=0` na frente dos argumentos, o que
+anularia o `wdt=progress60`; ficou a versão da frente do watchdog, que
+mantém o `wdt=` dado e continua recusando `restart_to` diferente de
+fastboot. O `docs/troika/WATCHDOG.md` veio junto pelo mesmo motivo.
+
+Pool: patch novo `core/tools/metal/m2v/0003-pool-block-size.patch`, sob a
+licença do metal2vulkan, GPL-2.0-or-later ou LGPL-3.0-or-later, com a
+biblioteca continuando separada e substituível. Bloco do pool de 64 MiB
+para 16 MiB e alocação dedicada exata acima de um quarto de bloco,
+4 MiB, em `memory.rs` e em `placed()` do `buffer.rs`. O alvo é o excesso
+medido do `metal.mem.room`: 32 buffers de 48 MB elevando o footprint em
+64 MB cada, 512 MB além do pedido, com respring por jetsam em seguida.
+
+Só compila até a sessão: a imagem seguinte junta kernel e loader da
+configuração provada, o ramdisk da `glmetal31` mais `bin/wdttick` e o job
+do watchdog, a biblioteca com o patch do pool e os argumentos
+`wdt=progress60 cpus=8 bootcpu=0 troika_cpu_big=2314 troika_cpu_lit=1950`
+com `restart_to=fastboot`, sem `troika_cpu_sleep`. Não sabido até rodar:
+footprint por buffer com o pool novo, se o `metal.mem.room` fecha sem
+respring, e os números das abas com 8 núcleos e teto de 2314 MHz.
