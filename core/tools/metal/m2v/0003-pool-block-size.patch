@@ -39,15 +39,15 @@ diff --git a/crates/metal2vulkan-runtime/src/memory.rs b/crates/metal2vulkan-run
  /// What memory a resource needs.
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 @@ -1443,6 +1446,8 @@ fn place(
-                 false => (whole, align_whole),
-             };
--            let dedicated = fit == Fit::Apart || size > maker.block_bytes / 2;
-+            // Scion (troika): past a quarter of a block (4 MiB) a request takes a dedicated
-+            // block of its exact size, so a large buffer costs what it asked for.
-+            let dedicated = fit == Fit::Apart || size > maker.block_bytes / 4;
-             let block_size = if dedicated { size } else { maker.block_bytes };
-             let pool = (holds, type_index);
-             if fit == Fit::Pooled {
+             false => (whole, align_whole),
+         };
+-        let dedicated = fit == Fit::Apart || size > maker.block_bytes / 2;
++        // Scion (troika): past a quarter of a block (4 MiB) a request takes a dedicated
++        // block of its exact size, so a large buffer costs what it asked for.
++        let dedicated = fit == Fit::Apart || size > maker.block_bytes / 4;
+         let block_size = if dedicated { size } else { maker.block_bytes };
+         let pool = (holds, type_index);
+         if fit == Fit::Pooled {
 diff --git a/crates/metal2vulkan-runtime/src/buffer.rs b/crates/metal2vulkan-runtime/src/buffer.rs
 --- a/crates/metal2vulkan-runtime/src/buffer.rs
 +++ b/crates/metal2vulkan-runtime/src/buffer.rs
