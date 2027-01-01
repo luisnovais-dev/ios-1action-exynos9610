@@ -2068,6 +2068,7 @@ static void nbLogPipelineObject(NSString *line) {
 @property(nonatomic) uint64_t pipelineID;
 @property(nonatomic) BOOL usedInEncoder;
 @property(nonatomic,copy) NSString *descriptorSummary;
+@property(nonatomic,copy) NSString *blendSummary;   // color0 blend factors/operations as raw Metal values, for the draw census
 @property(nonatomic) NSUInteger color0Format,sampleCount,depthFormat,stencilFormat;
 @end
 @implementation NBRenderPipeline
@@ -2422,6 +2423,8 @@ static void waitForResource(id resource) {
 @property(nonatomic) uint64_t currentPipelineID,passTargetID;
 @property(nonatomic) BOOL pipelineInvalid;   // nil/foreign pipeline set: draws skip until a valid one, buffer not refused
 @property(nonatomic,copy) NSString *currentPipelineSummary;
+@property(nonatomic,copy) NSString *currentBlendSummary;   // blend of the pipeline last set, for the draw census
+@property(nonatomic,copy) NSString *depthStencilSummary;   // depth/stencil state last set; nil means never set on this encoder
 @property(nonatomic,copy) NSString *stateSummary;   // viewport/scissor/raster/depth/blend as last set, for the draw census
 @property(nonatomic) NSUInteger drawCount;
 - (void)censusDraw:(NSString *)what;
@@ -2466,9 +2469,10 @@ static void logForeignPipelineCallers() {
  NSString *key=[NSString stringWithFormat:@"draw %llu %@ %@",(unsigned long long)self.currentPipelineID,
      self.passSummary?:@"-",what];
  if(nbCensusOnce(key))nbCensusLog([NSString stringWithFormat:
-     @"native-metal: draw census pipeline id=%llu %@ target id%llu pass %@ state %@ bindings %@ caller %@",
+     @"native-metal: draw census pipeline id=%llu %@ target id%llu pass %@ state %@ depthStencil=%@ blend=%@ bindings %@ caller %@",
      (unsigned long long)self.currentPipelineID,what,(unsigned long long)self.passTargetID,
-     self.passSummary?:@"-",self.stateSummary?:@"default",self.bindingSummary?:@"-",
+     self.passSummary?:@"-",self.stateSummary?:@"default",
+     self.depthStencilSummary?:@"unset(default)",self.currentBlendSummary?:@"-",self.bindingSummary?:@"-",
      nbFirstForeignCaller()]);
 }
 - (void)endEncoding {
@@ -2486,7 +2490,7 @@ static void logForeignPipelineCallers() {
   // draws again. Refusing the command buffer here discarded the valid draws too (submitNow
   // never submits an encodeFailure buffer), so the pass never landed. Skip only the draws made
   // while no valid pipeline is set, named once; the rest of the buffer executes.
-  logForeignPipelineCallers();self.pipelineInvalid=YES;self.currentPipelineID=0;self.currentPipelineSummary=nil;
+  logForeignPipelineCallers();self.pipelineInvalid=YES;self.currentPipelineID=0;self.currentPipelineSummary=nil;self.currentBlendSummary=nil;
   if(nbCensusOnce(@"render pipeline nil skip"))nbCensusLog([NSString stringWithFormat:
       @"native-metal: render pipeline %s set: draws skipped until a valid pipeline is set, command buffer not refused caller %@",
       state?object_getClassName(state):"nil",nbFirstForeignCaller()]);
@@ -2497,7 +2501,7 @@ static void logForeignPipelineCallers() {
   nbCensusLog([NSString stringWithFormat:@"native-metal: render pipeline valid after %llu nil, t=%llu ms caller %@",
       (unsigned long long)gNilPipelines.load(),
       (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),nbFirstForeignCaller()]);
- NBRenderPipeline *pipeline=(NBRenderPipeline *)state;self.currentPipelineID=pipeline.pipelineID;self.currentPipelineSummary=pipeline.descriptorSummary;
+ NBRenderPipeline *pipeline=(NBRenderPipeline *)state;self.currentPipelineID=pipeline.pipelineID;self.currentPipelineSummary=pipeline.descriptorSummary;self.currentBlendSummary=pipeline.blendSummary;
  // The sRGB/MSAA defect glmetal10 left: the sRGB pass drew uniform magenta where the resolved
  // scene belonged, with the dropped-field hypothesis switched off. A pipeline whose colour
  // format or sample count does not match the pass it draws into is named here once per
@@ -2544,7 +2548,8 @@ static void logForeignPipelineCallers() {
 - (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i {[self sampler:s index:i stage:2];}
 - (void)setDepthStencilState:(id<MTLDepthStencilState>)state {
  if(state && ![(id)state isKindOfClass:[NBDepthStencil class]]){[self.commandBuffer refuse:@"foreign depth/stencil state"];return;}
- self.stateSummary=[NSString stringWithFormat:@"%@ depthStencil=%@",self.stateSummary?:@"-",state?([(NBDepthStencil *)state summary]?:@"set"):@"nil"];
+ self.depthStencilSummary=state?([(NBDepthStencil *)state summary]?:@"set"):@"nil";
+ self.stateSummary=[NSString stringWithFormat:@"%@ depthStencil=%@",self.stateSummary?:@"-",self.depthStencilSummary];
  [self check:nmb_render_set_depth_stencil(self.handle,state?[(NBDepthStencil *)state handle]:nullptr) what:"setDepthStencilState"];
 }
 - (void)setViewport:(MTLViewport)v {
@@ -4251,14 +4256,26 @@ static void nbProbeDeviceQuery(const char *name,uint64_t value) {
    (unsigned long)(l?l.stride:0),(unsigned long)(l?l.stepFunction:0),(unsigned long)(l?l.stepRate:0)];
  }
  if(reflection)*reflection=nbRenderReflection(d.vertexFunction,d.fragmentFunction);
+ // glmetal36: the FastSingle draw read back transparent with blend1 and no factors in the log, so
+ // whether the blend (or the uchar4 colour feeding it) zeroes the sprite was not separable from
+ // the depth state the encoder never set. Name the raw factors/operations here and in the census.
+ state.blendSummary=[NSString stringWithFormat:@"blend%d rgb%lu/%lu op%lu alpha%lu/%lu op%lu",
+     (int)d.colorAttachments[0].blendingEnabled,
+     (unsigned long)d.colorAttachments[0].sourceRGBBlendFactor,
+     (unsigned long)d.colorAttachments[0].destinationRGBBlendFactor,
+     (unsigned long)d.colorAttachments[0].rgbBlendOperation,
+     (unsigned long)d.colorAttachments[0].sourceAlphaBlendFactor,
+     (unsigned long)d.colorAttachments[0].destinationAlphaBlendFactor,
+     (unsigned long)d.colorAttachments[0].alphaBlendOperation];
  state.descriptorSummary=[NSString stringWithFormat:
-     @"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu writeMask%lu blend%d raster%d topo%lu options%lu reflection%@%@",
+     @"label=%@ v=%@ f=%@ samples=%lu color0=%lu depth=%lu stencil=%lu writeMask%lu blend%d raster%d topo%lu options%lu reflection%@ %@%@",
      d.label?:@"-",nbFunctionName(d.vertexFunction),nbFunctionName(d.fragmentFunction),
      (unsigned long)d.rasterSampleCount,(unsigned long)d.colorAttachments[0].pixelFormat,
      (unsigned long)d.depthAttachmentPixelFormat,(unsigned long)d.stencilAttachmentPixelFormat,
      (unsigned long)d.colorAttachments[0].writeMask,(int)d.colorAttachments[0].blendingEnabled,
      (int)d.rasterizationEnabled,(unsigned long)d.inputPrimitiveTopology,
-     (unsigned long)options,reflection?(*reflection?@"requested-answered":@"requested-refused"):@"not-requested",vdesc];
+     (unsigned long)options,reflection?(*reflection?@"requested-answered":@"requested-refused"):@"not-requested",
+     state.blendSummary,vdesc];
  nbLogPipelineObject([NSString stringWithFormat:@"native-metal: render pipeline object id=%llu made %@ caller %@",
      (unsigned long long)state.pipelineID,state.descriptorSummary,nbFirstForeignCaller()]);
  nbProbeFastSingleFunction(d.vertexFunction,"vertex",options,reflection!=nullptr);

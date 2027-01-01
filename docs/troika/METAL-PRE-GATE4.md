@@ -3972,3 +3972,54 @@ o `getBytes` do Jet nomeado e esperando, o que refuta leitura cedo demais
 como causa suficiente. Aba Metal `done` 107/21/1/8, só o SIGABRT nomeado do
 `mps.scale`, `metal.scenekit` PASS magenta de novo e `metal.mem.room` PASS
 sem respring. Pré-Gate 4 aberto só pelo SpriteKit estável; Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal36`: janela do `FastSingle` idêntica, blend e depth sem nome (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Comparação da janela completa
+do `spritekit.texture` dos logs `glmetal31` e `glmetal34` (PASS) contra o
+`glmetal36` (FAIL transparente), do `spritekit.view` anterior até o
+resultado, normalizando timestamps, ids e endereços.
+
+Visto nos logs: a janela da `glmetal36` é idêntica à da `glmetal34` em
+tudo o que o censo nomeia, exceto a linha nova do `getBytes` esperando e o
+resultado. O draw `FastSingle` é um só, num passe só, sem outro encoder ou
+passe nomeado no mesmo command buffer: alvo recém-alocado nas três sessões
+(sem reuso de pool no frontend), formato 70, 96x96, uso 23, armazenamento
+0, carga 2 com clear transparente, loja 1; profundidade e stencil formato
+260, carga 2, loja 0, `clearDepth0.000` e `clearStencil0`; viewport
+`0,96 96x-96 z=1.000..0.000` e scissor `0,0 96x96`; pipeline com
+`writeMask15 blend1`; textura de fragmento formato 70 2x2 uso 23, preenchida
+por `replaceRegion` 2x2 antes dos draws da view e reutilizada, com sampler
+ligado no índice 0; buffers de 160, 640 e 320 bytes com o `uchar4` magenta
+`255,0,255,255` nos quatro vértices, posições e coordenadas iguais, draw
+indexado de 6. Depois do draw só o carregamento do CoreImage e a leitura.
+
+O que o log não nomeia é justamente a jusante: os fatores e operações de
+blend (só `blend1`), o estado de depth/stencil do encoder (o `state -`
+mostra que `setDepthStencilState` nunca foi chamado neste encoder, sem
+nomear o default que o runtime aplica), o descritor do sampler, o conteúdo
+em bytes da textura 2x2 e a ordem de `endEncoding`/commit. Com
+`clearDepth0.000`, viewport z de 1 a 0 e posição z 0.5, a profundidade do
+fragmento é 0.5: um default `Less` a descartaria e um `Greater`/`Always` a
+deixaria passar, e o mesmo vale para um blend que zere o sprite se o alfa
+do `uchar4` traduzido não for 1. Como o estado nomeado é o mesmo nas
+sessões que passaram, nenhuma dessas hipóteses basta sozinha; o que resta
+é estado a jusante que vaza ou varia entre sessões sem aparecer no censo.
+
+Sonda implementada nas duas cópias do frontend, sem mudar comportamento: o
+resumo do pipeline nomeia os fatores e operações crus de blend do color0
+(`blend1 rgb<src>/<dst> op<op> alpha<src>/<dst> op<op>`), e o census do
+draw nomeia `depthStencil=unset(default)` quando o encoder nunca recebeu
+estado, o resumo do estado quando recebeu, e o `blend=` do pipeline em uso,
+ao lado do viewport e do scissor que já estavam no `state`.
+Conformidade do frontend verde nas duas cópias e `docs-check` aprovado; a
+alteração pré-existente em `frontend-conformance-check.py` segue não
+tocada e fora deste commit.
+
+Só compila nesta rodada, e nem isso neste host, que não tem o SDK: a
+conformidade estática é a prova daqui. Não sabido até a sessão: quais são
+os fatores de blend do `FastSingle`, se o depth fica `unset(default)` no
+draw que falha, e se algum dos dois separa PASS de FAIL ou se a causa segue
+a jusante na tradução do `uchar4`/blend do metal2vulkan. Critério pré-Gate
+4 segue aberto só pelo SpriteKit desenhando de forma estável; Gate 4
+fechado.
