@@ -4099,3 +4099,101 @@ nomeado do `mps.scale`; depois, na aba GPU, `spritekit.texture` PASS
 magenta e aba GPU 70/4/0/0/10. O desenho do SpriteKit depende de estado
 acumulado no processo, não nomeado. Pré-Gate 4 aberto só pelo SpriteKit
 estável; Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal38`: primeiro draw não é placeholder, leitura do alvo pode não esperar o attachment (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Comparação, no mesmo log da
+`glmetal38`, das duas janelas frescas do `metal.spritekit` (processos 188 e
+231, FAIL preto) contra a janela do `spritekit.texture` (processo 231, PASS
+magenta), e leitura da criação de pipeline síncrona e assíncrona nas duas
+cópias do frontend.
+
+Visto nos logs, o que é igual: as mesmas funções `FastSingle_VertexFunc` e
+`FastSingle_FragFunc` do mesmo metallib de 84964 bytes, `options3` com
+reflexão pedida e respondida, `writeMask15`, blend premultiplicado
+`blend1 rgb1/5 op0 alpha1/5 op0`, `depthStencil=unset(default-compare7-write0)`,
+a mesma textura de fragmento 2x2 formato 70 uso 23 com sampler no índice 0
+(no processo 231 é literalmente o mesmo objeto id84, alocado antes do draw
+fresco que falhou e reutilizado na view e no PASS), os mesmos buffers de
+160, 640 e 320 bytes ligados nos índices 1, 0 e 2 nessa ordem, o mesmo
+buffer de índices de 120 bytes com as mesmas palavras, draw indexado de 6,
+e a mesma ordem de janela: passe criado, pipeline criado, primeiro uso no
+encoder, bindings, draw, `getBytes` do alvo. Os valores diferem só como o
+teste manda: fresco com `uchar4` magenta em 4 vértices, posições de -0,5 a
+0,5 com z 0,5 e coordenadas de 0 a 1; PASS com o mesmo magenta, posições de
+-1 a 1 com z 0,5 e as mesmas coordenadas.
+
+Visto nos logs, o que difere: o alvo fresco é formato 80, 64x64, uso 5,
+clear preto opaco e sem attachment de profundidade, com pipeline
+`color0=80 depth=0 stencil=0` id39 nas duas aberturas; o PASS é formato 70,
+96x96, uso 23, clear transparente e profundidade/stencil formato 260 com
+`clearDepth0.000`, com pipeline novo id292 `color0=70 depth=260 stencil=260`.
+O encoder fresco nunca recebeu viewport nem scissor (só
+`cull=0 winding=0 fill=0`); o do PASS recebeu viewport `0,96 96x-96
+z=1.000..0.000` e scissor `0,0 96x96`, como o da view. Viewport default
+sozinho não explica: draws anteriores do mesmo processo com estado
+`default` sobre alvo formato 80 64x64 uso 5 passaram (`metal.vertex`,
+`metal.texture`). O tempo também difere: no fresco, do censo do draw ao
+`getBytes` do alvo são 5 e 4 ms e ao resultado 7 e 6 ms; no PASS são 11 ms
+até o `getBytes` do Jet e 236 ms até o resultado, com o CoreImage no meio.
+Entre o fresco e o PASS do processo 231 houve ainda a view com 6 draws do
+pipeline id291 (`color0=80 depth=260`), sem leitura de pixel que prove que
+ela desenhou: o PASS é o primeiro draw `FastSingle` verificado do processo,
+e o pipeline dele também era recém-criado, com o primeiro uso 2 ms depois
+do objeto e o draw 7 ms depois.
+
+A hipótese do placeholder assíncrono cai no código e no log. O Jet chamou a
+forma síncrona com opções e reflexão (`Jet+da04`, `options3`): não há
+nenhuma linha `async ... pipeline` no log inteiro, o objeto id39 nasceu com
+handle real e reflexão respondida 13 a 18 ms antes do draw, e o censo do
+draw nomeia esse pipeline. Na cópia `core` as formas assíncronas fazem o
+pipeline na thread chamadora e chamam o handler antes de voltar; na cópia
+`metal-wip` elas vão para o worker serial `compileAsync` e o handler é
+assíncrono, mas nenhuma das duas devolve placeholder, e nenhuma foi a forma
+usada aqui. Library, funções e sampler do Jet são criados em silêncio nas
+duas cópias (sem linha de censo), então o log não nomeia quando nasceram;
+nomeia que as funções já estavam no descritor antes do passe e que a textura
+id84 foi alocada e preenchida por `replaceRegion` antes do draw fresco. O
+cache de shader em disco também não separa: o segundo processo repetiu o
+descritor idêntico do id39 e seguiu preto, e o pipeline novo do PASS
+desenhou no primeiro draw. O que o código do próprio frontend nomeia é que
+o `VkPipeline` do runtime é feito no draw, não na criação do estado, e a
+mensagem de making do runtime admite espera pela vez numa fila: o primeiro
+draw de um pipeline novo pode demorar a pousar sem que o objeto seja falso.
+
+O defeito nomeável está na espera de leitura. O `getBytes` e o
+`replaceRegion` esperam via `waitForResource`, mas essa espera só consultava
+`used_resources` do runtime, e se essa referência inclui os attachments de
+um passe de render, que nunca são ligados como entrada de shader, não está
+nomeado em nenhum lugar desta árvore. Se não inclui, o `getBytes` do alvo
+fresco pulou a espera e leu o clear preto enquanto o primeiro draw, com o
+making do `VkPipeline` no caminho, ainda pousava, o que também relê a
+refutação da `glmetal36`: o `getBytes` do Jet foi nomeado, mas esperar de
+fato ele só esperava se o runtime referenciasse o attachment. Não há linha
+`waitUntilComplete` no log, então nenhuma outra sincronização nomeada cobre
+a leitura.
+
+Correção implementada nas duas cópias do frontend: o `waitForResource`
+também espera quando o buffer comprometido é dono do recurso no conjunto
+`resourceOwners`, que o próprio frontend já preenche com attachments,
+resolve textures e owners ligados, nos dois sentidos de view, e o censo
+nomeia uma vez o primeiro caso em que o runtime diz não referenciar e o
+conjunto de owners diz que sim, que é o buraco em si se ele existir. A
+limpeza dos owners no `finish` passou a ser sob o mesmo lock da cópia que a
+espera faz. Se o runtime já referenciava attachments, o comportamento não
+muda e a linha nova nunca aparece, o que refuta o buraco na próxima sessão.
+Conformidade do frontend verde nas duas cópias e `docs-check` rodados nesta
+rodada; a alteração pré-existente em `frontend-conformance-check.py` segue
+não tocada e fora deste commit.
+
+Só compila nesta rodada, e nem isso neste host, que não tem o SDK: a
+conformidade estática é a prova daqui. Não sabido até a sessão: se
+`used_resources` referencia attachments, se a espera nova fecha o
+`metal.spritekit` fresco preto e o `spritekit.texture` intermitente, e se
+algum chamador lê o alvo de um buffer ainda não comprometido, caso em que a
+espera segue sem ver o trabalho e o censo novo não aparece, e se algum
+chamador lê de dentro de um handler do próprio buffer, caso em que a espera
+nova trava onde antes lia o clear, o que a sessão mostra como trava nomeada
+em vez de pixel errado. Critério
+pré-Gate 4 segue aberto só pelo SpriteKit desenhando de forma estável;
+Gate 4 fechado.

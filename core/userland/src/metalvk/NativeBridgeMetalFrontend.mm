@@ -2264,9 +2264,32 @@ static void waitForResource(id resource) {
   if([resource isKindOfClass:[NBBuffer class]])dependency=nmb_command_buffer_uses_buffer(commandBuffer.handle,[(NBBuffer *)resource handle]);
   else if([resource isKindOfClass:[NBTexture class]])dependency=nmb_command_buffer_uses_texture(commandBuffer.handle,[(NBTexture *)resource handle]);
   gResourceChecks++;
-  // An unknown result retains the old conservative wait. False means no matching storage
-  // (or GPU work already completed), not a fabricated completion for a pending dependency.
-  if(dependency!=0)[(id<MTLCommandBuffer>)commandBuffer waitUntilCompleted];else gResourceSkipped++;
+  // glmetal38: the fresh metal.spritekit read its 64x64 target back black about 5 ms after the
+  // only FastSingle draw, while the same texture/sampler/functions drew magenta later in the
+  // process. The runtime's used_resources is the only witness this wait consulted, and whether
+  // it references a render pass's attachments (never bound as shader inputs) is not named
+  // anywhere in this tree: if it does not, a getBytes on the target skipped the wait and read
+  // the clear colour while the first draw, whose VkPipeline is made at draw time, was still
+  // landing. The frontend knows the attachments itself (resourceOwners retains them, the
+  // resolve textures and every bound owner), so an owner match waits too, in either view
+  // direction; the census names the first buffer where the runtime said no reference and the
+  // owner set said yes, which is the gap itself if it exists.
+  NSSet *owners;@synchronized(commandBuffer){owners=[commandBuffer.resourceOwners copy];}
+  bool owned=false;
+  for(id owner in owners) {
+   for(id at=owner;at && !owned;at=[at isKindOfClass:[NBTexture class]]?[(NBTexture *)at parent]:nil)owned=at==resource;
+   for(id at=resource;at && !owned;at=[at isKindOfClass:[NBTexture class]]?[(NBTexture *)at parent]:nil)owned=at==owner;
+   if(owned)break;
+  }
+  if(dependency==0 && owned &&
+     nbCensusOnce([NSString stringWithFormat:@"resource wait owner %s %llu",class_getName(object_getClass(resource)),
+         (unsigned long long)[(NBObject *)resource gpuResourceID]]))
+   nbCensusLog([NSString stringWithFormat:
+       @"native-metal: resource wait on %s id%llu: the runtime references no such resource in a committed buffer that owns it, waiting anyway caller %@",
+       class_getName(object_getClass(resource)),(unsigned long long)[(NBObject *)resource gpuResourceID],nbFirstForeignCaller()]);
+  // An unknown result retains the old conservative wait. False with no owner match means no
+  // matching storage (or GPU work already completed), not a fabricated completion.
+  if(dependency!=0 || owned)[(id<MTLCommandBuffer>)commandBuffer waitUntilCompleted];else gResourceSkipped++;
  }
  gTimeResourceWait.add(began);
 }
@@ -3148,7 +3171,7 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
  flushSurfaces(_surfaces);
  // Actual GPU completion (or a local refusal that never submitted) is the
  // release point. A retained completed command must not pin every old frame.
- [_surfaces removeAllObjects];[_resourceOwners removeAllObjects];
+ @synchronized(self){[_surfaces removeAllObjects];[_resourceOwners removeAllObjects];}   // waitForResource copies the owners under the same lock
  @synchronized(gInFlight){[gInFlight removeObject:self];}
  NSArray *completedHandlers;
  @synchronized(self){
