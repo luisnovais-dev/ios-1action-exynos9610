@@ -2859,10 +2859,12 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   (`password+code` no mesmo campo, linha 652).
 - **Reproducao 1 -- ipatool CLI**: `auth login` sem codigo devolveu `2FA code is required`
   (credencial aceita, saltou para o passo de verificacao) -- o primeiro sinal de vida neste
-  endpoint em todas as rodadas do host. Com o codigo fornecido pelo mantenedor, a resposta foi
-  `MZFinance.BadLogin.Configurator_message` (`apple did not complete verification`): o
-  codigo nao completou -- expirado entre emissao e uso, ou o fluxo nativo espera a acao
-  `SM` antes do 2FA (ver abaixo). Nao concluido, mas a porta abriu.
+  endpoint em todas as rodadas do host. Nenhum codigo 2FA do mantenedor foi submetido nesta
+  rodada; sem ele, o fluxo nao foi concluido. Uma tentativa posterior com codigo nao
+  registrado aqui devolveu `MZFinance.BadLogin.Configurator_message`, mas a procedencia e a
+  janela desse codigo nao foram controladas, portanto nao sustentam conclusao sobre expiracao.
+  Pendencia explicita: repetir numa sessao unica, com o codigo fornecido somente apos o pedido
+  ser emitido pelo servidor.
 - **Reproducao 2 -- nosso probe com o corpo exato do ipatool**: adicionada a variante
   `ipatool-shape` (corpo minimo + UA completa + `x-apple-plist`). Sem assinatura: 200 vazio,
   como sempre. **Assinada (pelos DOIS signers, apple-auth e ipatool): HTTP 200 com corpo de
