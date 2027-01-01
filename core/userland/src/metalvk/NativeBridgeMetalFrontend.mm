@@ -1190,9 +1190,13 @@ static void **nbLibraryDataVtable() {
 // MTLRenderPipelineReflection, MTLComputePipelineReflection) with this
 // file's getters copied on, values in an associated dictionary, so a
 // caller checking isKindOfClass: or conformsToProtocol: sees the real
-// class. Struct/pointer sub-objects (bufferStructType, bufferPointerType)
-// are not derived yet and answer nil, named in the census line when a
-// struct buffer is among the arguments.
+// class. A struct buffer's bufferStructType is answered from the
+// module's air.struct_type_info member table (glmetal34: SceneKit read
+// scn_node's bufferDataType and bufferStructType, got nil, and bound no
+// vertex uniform, while the fragment argument it does bind never asks
+// for a struct type); bufferPointerType is not derived yet and answers
+// nil. A struct buffer whose module carries no member table keeps the
+// nil, named in the census line and in the extractor's notes.
 @interface NBReflectionHolder : NSObject {
  @public
  nb_reflection::FunctionReflection reflection;
@@ -1236,7 +1240,15 @@ static const nb_reflection::FunctionReflection *nbFunctionReflection(NBFunction 
        kind,a.index,a.name.c_str(),a.typeName.c_str(),a.access,
        (unsigned long long)a.bufferDataSize,(unsigned long long)a.bufferAlignment,
        a.bufferDataType,a.textureType,a.arrayLength,a.active?"":"(unused)"];
-   if(a.kind==0 && a.bufferDataType==1)[args appendString:@"(structType-nil)"];
+   if(a.kind==0 && a.bufferDataType==1) {
+    if(a.structTypeKnown) {
+     [args appendFormat:@"(structType members%lu[",(unsigned long)a.structMembers.size()];
+     for(const auto &member:a.structMembers)
+      [args appendFormat:@" %s@%llu:%s",member.name.c_str(),
+          (unsigned long long)member.offset,member.typeName.c_str()];
+     [args appendString:@"])"];
+    } else [args appendString:@"(structType-nil)"];
+   }
   }
   NSMutableString *attrs=[NSMutableString string];
   for(const auto &at:holder->reflection.stageInputAttributes)
@@ -1276,17 +1288,20 @@ static bool nbReflectionProbeWanted(id object) {
  return false;
 }
 static NSString *nbReflectionProbeDetail(id object) {
- return [NSString stringWithFormat:@"function=%@ name=%@ type%lu index%lu access%lu active%d size%lu align%lu dataType%lu textureType%lu array%lu",
+ NSUInteger size=nbReflectionValue(object,@"size")?nbReflectionUnsigned(object,@"size")
+     :nbReflectionUnsigned(object,@"bufferDataSize");
+ return [NSString stringWithFormat:@"function=%@ name=%@ type%lu index%lu access%lu active%d size%lu align%lu dataType%lu textureType%lu array%lu offset%lu",
      nbReflectionString(object,@"function"),nbReflectionString(object,@"name"),
      (unsigned long)nbReflectionUnsigned(object,@"type"),
      (unsigned long)nbReflectionUnsigned(object,@"index"),
      (unsigned long)nbReflectionUnsigned(object,@"access"),
      (int)nbReflectionBool(object,@"active"),
-     (unsigned long)nbReflectionUnsigned(object,@"bufferDataSize"),
+     (unsigned long)size,
      (unsigned long)nbReflectionUnsigned(object,@"bufferAlignment"),
      (unsigned long)nbReflectionUnsigned(object,@"bufferDataType"),
      (unsigned long)nbReflectionUnsigned(object,@"textureType"),
-     (unsigned long)nbReflectionUnsigned(object,@"arrayLength")];
+     (unsigned long)nbReflectionUnsigned(object,@"arrayLength"),
+     (unsigned long)nbReflectionUnsigned(object,@"offset")];
 }
 static void nbProbeReflectionRead(id object,const char *what) {
  if(!nbReflectionProbeWanted(object))return;
@@ -1317,6 +1332,31 @@ static BOOL nbProbeReflectionSelector(id object,SEL selector) {
 }
 #define NB_REFLECTION_RESPONDS \
 - (BOOL)respondsToSelector:(SEL)selector {return nbProbeReflectionSelector(self,selector);}
+@interface NBStructTypeMethods : NSObject @end
+@implementation NBStructTypeMethods
+NB_REFLECTION_RESPONDS
+- (NSArray *)members {nbProbeReflectionRead(self,"structType.members");return nbReflectionValue(self,@"members")?:@[];}
+@end
+@interface NBStructMemberMethods : NSObject @end
+@implementation NBStructMemberMethods
+NB_REFLECTION_RESPONDS
+- (NSString *)name {nbProbeReflectionRead(self,"structMember.name");return nbReflectionString(self,@"name");}
+- (MTLDataType)dataType {nbProbeReflectionRead(self,"structMember.dataType");return (MTLDataType)nbReflectionUnsigned(self,@"dataType");}
+- (NSUInteger)offset {nbProbeReflectionRead(self,"structMember.offset");return nbReflectionUnsigned(self,@"offset");}
+- (MTLArrayType *)arrayType {nbProbeReflectionRead(self,"structMember.arrayType");id value=nbReflectionValue(self,@"arrayType");return value==[NSNull null]?nil:value;}
+- (MTLStructType *)structType {nbProbeReflectionRead(self,"structMember.structType");id value=nbReflectionValue(self,@"structType");return value==[NSNull null]?nil:value;}
+- (MTLPointerType *)pointerType {nbProbeReflectionRead(self,"structMember.pointerType");return nil;}
+- (NSUInteger)argumentIndex {nbProbeReflectionRead(self,"structMember.argumentIndex");return nbReflectionValue(self,@"argumentIndex")?nbReflectionUnsigned(self,@"argumentIndex"):NSUIntegerMax;}
+@end
+@interface NBArrayTypeMethods : NSObject @end
+@implementation NBArrayTypeMethods
+NB_REFLECTION_RESPONDS
+- (NSUInteger)arrayLength {nbProbeReflectionRead(self,"arrayType.arrayLength");return nbReflectionUnsigned(self,@"arrayLength");}
+- (MTLDataType)elementType {nbProbeReflectionRead(self,"arrayType.elementType");return (MTLDataType)nbReflectionUnsigned(self,@"elementType");}
+- (MTLStructType *)elementStructType {nbProbeReflectionRead(self,"arrayType.elementStructType");id value=nbReflectionValue(self,@"elementStructType");return value==[NSNull null]?nil:value;}
+- (MTLPointerType *)elementPointerType {nbProbeReflectionRead(self,"arrayType.elementPointerType");return nil;}
+- (NSUInteger)stride {nbProbeReflectionRead(self,"arrayType.stride");return nbReflectionUnsigned(self,@"stride");}
+@end
 @interface NBArgumentMethods : NSObject @end
 @implementation NBArgumentMethods
 NB_REFLECTION_RESPONDS
@@ -1330,7 +1370,7 @@ NB_REFLECTION_RESPONDS
 - (NSUInteger)bufferAlignment {nbProbeReflectionRead(self,"argument.bufferAlignment");return nbReflectionUnsigned(self,@"bufferAlignment");}
 - (NSUInteger)bufferDataSize {nbProbeReflectionRead(self,"argument.bufferDataSize");return nbReflectionUnsigned(self,@"bufferDataSize");}
 - (MTLDataType)bufferDataType {nbProbeReflectionRead(self,"argument.bufferDataType");return (MTLDataType)nbReflectionUnsigned(self,@"bufferDataType");}
-- (MTLStructType *)bufferStructType {nbProbeReflectionRead(self,"argument.bufferStructType");return nil;}
+- (MTLStructType *)bufferStructType {nbProbeReflectionRead(self,"argument.bufferStructType");id value=nbReflectionValue(self,@"structType");return value==[NSNull null]?nil:value;}
 - (MTLPointerType *)bufferPointerType {nbProbeReflectionRead(self,"argument.bufferPointerType");return nil;}
 - (NSUInteger)threadgroupMemoryAlignment {nbProbeReflectionRead(self,"argument.threadgroupMemoryAlignment");return nbReflectionUnsigned(self,@"bufferAlignment");}
 - (NSUInteger)threadgroupMemoryDataSize {nbProbeReflectionRead(self,"argument.threadgroupMemoryDataSize");return nbReflectionUnsigned(self,@"bufferDataSize");}
@@ -1429,6 +1469,39 @@ static void nbLogReflectionRefused(const char *stage,id function) {
       @"native-metal: reflection refused: %s %@ reason %@ caller %@",
       stage,name,reason,nbFirstForeignCaller()]);
 }
+static id nbStructTypeObject(const std::vector<nb_reflection::StructMember> &members,
+                             NSString *typeName,NSString *functionName) {
+ NSMutableArray *objects=[NSMutableArray array];
+ for(const auto &member:members) {
+  id nested=!member.hasStructInfo?[NSNull null]
+      :nbStructTypeObject(member.members,
+          [NSString stringWithUTF8String:member.typeName.c_str()],functionName);
+  id arrayType=[NSNull null];
+  if(member.dataType==2) /* MTLDataTypeArray */
+   arrayType=nbReflectionObject("MTLArrayType","NativeBridgeMetalArrayType",
+       [NBArrayTypeMethods class],@{
+    @"function":functionName?:@"?",
+    @"name":[NSString stringWithUTF8String:member.name.c_str()],
+    @"arrayLength":@((NSUInteger)member.elementCount),
+    @"elementType":@(member.elementDataType),
+    @"elementStructType":member.elementDataType==1?nested:[NSNull null],
+    @"stride":@((NSUInteger)member.size)})?:[NSNull null];
+  NSMutableDictionary *values=[@{
+   @"function":functionName?:@"?",
+   @"name":[NSString stringWithUTF8String:member.name.c_str()],
+   @"dataType":@(member.dataType),@"offset":@((NSUInteger)member.offset),
+   @"size":@((NSUInteger)member.size),
+   @"structType":member.dataType==1?nested:[NSNull null],
+   @"arrayType":arrayType} mutableCopy];
+  if(member.hasArgumentIndex)values[@"argumentIndex"]=@(member.argumentIndex);
+  id object=nbReflectionObject("MTLStructMember","NativeBridgeMetalStructMember",
+      [NBStructMemberMethods class],values);
+  if(object)[objects addObject:object];
+ }
+ return nbReflectionObject("MTLStructType","NativeBridgeMetalStructType",
+     [NBStructTypeMethods class],@{
+  @"function":functionName?:@"?",@"name":typeName?:@"",@"members":objects});
+}
 static NSArray *nbArgumentObjects(const nb_reflection::FunctionReflection *reflection,NSString *functionName) {
  if(!reflection)return @[];
  NSMutableArray *objects=[NSMutableArray array];
@@ -1440,7 +1513,11 @@ static NSArray *nbArgumentObjects(const nb_reflection::FunctionReflection *refle
    @"bufferAlignment":@((NSUInteger)a.bufferAlignment),@"bufferDataSize":@((NSUInteger)a.bufferDataSize),
    @"bufferDataType":@(a.bufferDataType),@"textureType":@(a.textureType),
    @"textureDataType":@(a.textureDataType),@"depthTexture":@(a.depthTexture),
-   @"arrayLength":@(a.arrayLength)});
+   @"arrayLength":@(a.arrayLength),
+   @"structType":a.structTypeKnown
+       ?nbStructTypeObject(a.structMembers,
+           [NSString stringWithUTF8String:a.typeName.c_str()],functionName)?:[NSNull null]
+       :[NSNull null]});
   if(object)[objects addObject:object];
  }
  return objects;

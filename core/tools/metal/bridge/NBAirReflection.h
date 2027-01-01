@@ -20,7 +20,13 @@
  * air.sampler / air.indirect_buffer inputs with their air.location_index
  * (Metal's [[buffer(n)]] / [[texture(n)]] / [[sampler(n)]]), access keys,
  * air.arg_name, air.arg_type_name, air.arg_type_size and
- * air.arg_type_align_size; air.vertex_input / air.fragment_input /
+ * air.arg_type_align_size; the air.struct_type_info member table of a
+ * struct-typed buffer (offset, size, element count, type name and member
+ * name per member, a nested air.struct_type_info before a member whose
+ * own type is a struct, an air.indirect_argument descriptor after an
+ * argument-buffer member -- the shape tools/air/kinput.py and
+ * air_to_nir.c already read off Apple's output); air.vertex_input /
+ * air.fragment_input /
  * air.stage_in attributes with their [[attribute(n)]] index; and
  * !air.function_constants. The module is parsed by the repo's own AIR
  * reader (tools/mesa/air/air_module.c, MIT, Darwin on redwood
@@ -49,6 +55,24 @@
 
 namespace nb_reflection {
 
+/* One member of a struct-typed buffer, from air.struct_type_info. */
+struct StructMember {
+    std::string name;       /* the member name the metadata carries */
+    std::string typeName;   /* its type spelling ("float4x4", "Inner") */
+    uint64_t offset = 0;    /* byte offset in the struct */
+    uint64_t size = 0;      /* the size field: the member's, or one
+                               element's when elementCount says array */
+    uint64_t elementCount = 0; /* the count field, 0 when not an array */
+    unsigned dataType = 0;  /* MTLDataType: 1 struct, 2 array, else the
+                               scalar/vector/matrix spelling's, 0 unknown */
+    unsigned elementDataType = 0; /* an array member's element MTLDataType */
+    bool hasArgumentIndex = false; /* an air.indirect_argument member */
+    unsigned argumentIndex = 0;    /* its air.location_index */
+    bool hasStructInfo = false;    /* a nested air.struct_type_info was
+                                      carried, even an empty one */
+    std::vector<StructMember> members; /* a nested struct's own table */
+};
+
 struct Argument {
     std::string name;       /* air.arg_name, empty when the module has none */
     std::string typeName;   /* air.arg_type_name, empty when absent */
@@ -63,6 +87,10 @@ struct Argument {
     unsigned textureDataType = 3;     /* MTLDataType of the texel, from the type name */
     bool depthTexture = false;
     unsigned arrayLength = 1;         /* the span after air.location_index */
+    bool structTypeKnown = false;     /* air.struct_type_info was carried
+                                         and parsed; false says members are
+                                         unknown, never that there are none */
+    std::vector<StructMember> structMembers;
 };
 
 struct Attribute {
@@ -216,6 +244,76 @@ inline unsigned accessOf(const air_md *node) {
     return write ? 2 : 0;
 }
 
+inline const air_md *mdKeyNode(const air_md *node, const char *key) {
+    int i = mdKey(node, key);
+    if (i < 0 || (unsigned)i + 1 >= node->num_ops || !node->ops[i + 1] ||
+        node->ops[i + 1]->kind != AIR_MD_NODE)
+        return nullptr;
+    return node->ops[i + 1];
+}
+
+/* An air.struct_type_info node into a member table. Each member is five
+ * fixed fields -- byte offset, size, element count, type name, member
+ * name -- optionally preceded by !"air.struct_type_info", !nested when
+ * the member's own type is a struct, and optionally followed by
+ * !"air.indirect_argument", !descriptor when it is an argument-buffer
+ * member. A node that does not read that way is refused whole (false,
+ * nothing appended), so a half-parsed table never poses as the struct. */
+inline bool parseStructMembers(const air_md *node,
+                               std::vector<StructMember> *out, unsigned depth) {
+    if (!node || depth > 8)
+        return false;
+    std::vector<StructMember> members;
+    unsigned i = 0;
+    while (i < node->num_ops) {
+        const air_md *nested = nullptr;
+        const char *key = mdString(node, i);
+        if (key && !strcmp(key, "air.struct_type_info")) {
+            if (i + 1 >= node->num_ops || !node->ops[i + 1] ||
+                node->ops[i + 1]->kind != AIR_MD_NODE)
+                return false;
+            nested = node->ops[i + 1];
+            i += 2;
+        }
+        StructMember member;
+        const char *typeName = mdString(node, i + 3);
+        const char *name = mdString(node, i + 4);
+        if (!mdInt(node, i, &member.offset) ||
+            !mdInt(node, i + 1, &member.size) ||
+            !mdInt(node, i + 2, &member.elementCount) || !typeName || !name)
+            return false;
+        member.typeName = typeName;
+        member.name = name;
+        i += 5;
+        key = mdString(node, i);
+        if (key && !strcmp(key, "air.indirect_argument")) {
+            if (i + 1 >= node->num_ops || !node->ops[i + 1] ||
+                node->ops[i + 1]->kind != AIR_MD_NODE)
+                return false;
+            uint64_t index = 0;
+            int location = mdKey(node->ops[i + 1], "air.location_index");
+            if (location >= 0 &&
+                mdInt(node->ops[i + 1], (unsigned)location + 1, &index)) {
+                member.hasArgumentIndex = true;
+                member.argumentIndex = (unsigned)index;
+            }
+            i += 2;
+        }
+        member.hasStructInfo = nested != nullptr;
+        if (nested &&
+            !parseStructMembers(nested, &member.members, depth + 1))
+            return false;
+        member.elementDataType =
+            nested ? 1 /* MTLDataTypeStruct */ : dataTypeForName(member.typeName);
+        member.dataType = member.elementCount > 1
+                              ? 2 /* MTLDataTypeArray */
+                              : member.elementDataType;
+        members.push_back(member);
+    }
+    *out = members;
+    return true;
+}
+
 } /* namespace detail */
 
 /* Read one function's reflection out of its module bytes. functionName
@@ -329,6 +427,23 @@ inline FunctionReflection extract(const uint8_t *bytes, size_t length,
                 a.bufferDataSize = air_type_alloc_size(m, pointee);
             if (!a.bufferAlignment && pointee)
                 a.bufferAlignment = air_type_abi_align(m, pointee);
+            /* glmetal34: SceneKit read scn_node's bufferDataType (struct)
+             * and bufferStructType, got nil, and bound no vertex uniform,
+             * while the fragment argument it binds never asks for a struct
+             * type at all. The member table is in the module, in
+             * air.struct_type_info; answer it, and name its absence. */
+            if (const air_md *sti = mdKeyNode(node, "air.struct_type_info")) {
+                a.structTypeKnown =
+                    parseStructMembers(sti, &a.structMembers, 0);
+                if (!a.structTypeKnown)
+                    out.notes.push_back("buffer argument " + a.name +
+                                        " air.struct_type_info does not "
+                                        "parse as a member table");
+            } else if (a.bufferDataType == 1) {
+                out.notes.push_back("struct buffer argument " + a.name +
+                                    " carries no air.struct_type_info, "
+                                    "members unknown");
+            }
             if (!hasIndex)
                 out.notes.push_back("buffer argument " + a.name +
                                     " carries no air.location_index");

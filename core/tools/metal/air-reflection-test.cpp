@@ -5,6 +5,7 @@
  *
  *   llvm-as -o /tmp/argbuf_direct.bc tools/air/argbuf_direct.ll
  *   llvm-as -o /tmp/reflection_vertex.bc tools/air/reflection_vertex.ll
+ *   llvm-as -o /tmp/reflection_struct.bc tools/air/reflection_struct.ll
  *   (an llvm-as whose bitcode the AIR reader takes: LLVM 18 does, a much
  *   newer clang -x ir emits module records the reader refuses by name)
  *   for f in tools/mesa/air/air_bitcode.c tools/mesa/air/air_module.c \
@@ -16,7 +17,8 @@
  *       tools/metal/air-reflection-test.cpp /tmp/air_bitcode.c.o \
  *       /tmp/air_module.c.o /tmp/air_layout.c.o /tmp/ralloc.c.o \
  *       -o /tmp/air-reflection-test
- *   /tmp/air-reflection-test /tmp/argbuf_direct.bc /tmp/reflection_vertex.bc
+ *   /tmp/air-reflection-test /tmp/argbuf_direct.bc /tmp/reflection_vertex.bc \
+ *       /tmp/reflection_struct.bc
  *
  * (run from core/; llvm-as assembles the .ll fixtures the same way) */
 #include <cstdio>
@@ -52,8 +54,9 @@ static std::vector<uint8_t> readFile(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        printf("usage: %s argbuf_direct.bc reflection_vertex.bc\n", argv[0]);
+    if (argc != 3 && argc != 4) {
+        printf("usage: %s argbuf_direct.bc reflection_vertex.bc "
+               "[reflection_struct.bc]\n", argv[0]);
         return 2;
     }
 
@@ -127,6 +130,42 @@ int main(int argc, char **argv) {
         check(c.name == "mode" && c.index == 0 && c.dataType == 33 &&
                   c.required,
               "mode constant uint index 0 required");
+    }
+
+    /* reflection_struct: buffer(1) of struct type, member table from
+     * air.struct_type_info -- the answer glmetal34's SceneKit asked
+     * bufferStructType for and got nil */
+    if (argc == 4) {
+        std::vector<uint8_t> bytes = readFile(argv[3]);
+        nb_reflection::FunctionReflection s = nb_reflection::extract(
+            bytes.data(), bytes.size(), "reflection_struct");
+        check(s.ok, "reflection_struct extracts: " + s.error);
+        check(s.arguments.size() == 1, "1 struct buffer argument");
+        if (s.arguments.size() == 1) {
+            const auto &a = s.arguments[0];
+            check(a.index == 1 && a.name == "node" &&
+                      a.bufferDataType == 1 && a.structTypeKnown,
+                  "node is buffer 1, struct, member table known");
+            check(a.structMembers.size() == 4, "4 struct members");
+            if (a.structMembers.size() == 4) {
+                const auto &m = a.structMembers;
+                check(m[0].name == "tint" && m[0].offset == 0 &&
+                          m[0].size == 16 && m[0].dataType == 6,
+                      "tint float4 at 0");
+                check(m[1].name == "intensity" && m[1].offset == 16 &&
+                          m[1].dataType == 3,
+                      "intensity float at 16");
+                check(m[2].name == "inner" && m[2].offset == 24 &&
+                          m[2].dataType == 1 && m[2].members.size() == 1 &&
+                          m[2].members[0].name == "scale" &&
+                          m[2].members[0].dataType == 4,
+                      "inner struct with scale float2");
+                check(m[3].name == "weights" && m[3].offset == 32 &&
+                          m[3].elementCount == 2 && m[3].dataType == 2 &&
+                          m[3].elementDataType == 3,
+                      "weights float[2] array at 32");
+            }
+        }
     }
 
     if (failures) {

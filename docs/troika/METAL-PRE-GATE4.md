@@ -3800,3 +3800,70 @@ de vértice e de fragmento do `commonprofile`, incluindo `scn_node` ativo no
 índice 1, e mesmo assim seguiu branco com 4 updates no `scenekit.default`.
 Pré-Gate 4 segue aberto por SceneKit desenhando e SpriteKit estável;
 Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal34`: o vértice pede `bufferStructType`, o fragmento não (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Análise do log da `glmetal34`
+nas duas criações do pipeline `commonprofile` (a view do
+`scenekit.default` e o snapshot do `metal.scenekit`, sequências idênticas)
+e correção menor nas duas cópias do frontend onde a causa é nomeável.
+
+Visto no log: depois de ler a reflexão, o SceneKit faz duas passadas. Na
+primeira, por argumento ativo, ele lê `isActive`, `type` e `name` muitas
+vezes seguidas de callers consecutivos, o desenho de comparar o nome
+contra uma lista de uniformes conhecidos, e aí os dois estágios divergem.
+Para o `scn_node` do vértice, ativo no índice 1, ele lê ainda
+`bufferDataType` (1, struct) e `bufferStructType`, recebe `nil`, lê o nome
+mais uma vez e o `index`, e segue. Para o `scn_commonprofile` do
+fragmento, ativo no índice 0, ele nunca lê `bufferDataType` nem
+`bufferStructType`: depois dos nomes lê só `index` e `type`. Na segunda
+passada os dois estágios são simétricos, `isActive`/`type`/`index` por
+argumento, registrando `scn_node` no índice 1 do vértice. No draw, só o
+fragmento é relido por nome e ligado no estágio 2 índice 0, junto do
+índice 18 do vertex descriptor no estágio 1; nenhum uniforme de vértice é
+ligado em nenhum quadro, nas duas criações. Nenhuma query de capacidade
+do device aparece entre a reflexão e o draw, as três da janela
+(`maxViewportCount`, `supportsVertexAmplificationCount:`,
+`supportsMemorylessRenderTargets`) são anteriores ao pipeline, e
+`bufferAlignment`, `bufferDataSize`, `access`, `arrayLength` e
+`textureType` nunca são lidos pelo SceneKit. Ou seja, das respostas do
+frontend, `isActive`, `type`, `index` e `dataType` chegam corretos e são
+usados nos dois estágios, e a única resposta divergente entre o argumento
+que liga e o que não liga é o `bufferStructType` `nil`, que só o caminho
+do vértice consulta. A hipótese anterior de que o fragmento também struct
+com `nil` enfraquecia essa causa cai: o fragmento nunca pergunta. O que
+se encaixa é o SceneKit montar os uniformes do nó por membro da struct,
+nome e offset, e sem a tabela de membros não ter o que registrar para o
+vértice, enquanto o bloco do fragmento ele liga inteiro pela arena.
+
+Correção implementada nas duas cópias do frontend, sem inventar membro:
+o extrator compartilhado (`bridge/NBAirReflection.h`) passou a ler o
+`air.struct_type_info` do nó do buffer, a tabela que o próprio módulo
+carrega, com offset, tamanho, contagem de elementos, nome do tipo e nome
+do membro, struct aninhada pelo nó que precede o membro e
+`argumentIndex` do descritor `air.indirect_argument`, no formato que
+`tools/air/kinput.py` e o `air_to_nir.c` já leem da saída da Apple; nó
+que não parseia é recusado inteiro e nomeado nas notas, e struct sem
+`air.struct_type_info` segue com membros desconhecidos, nomeado. O
+frontend responde `bufferStructType` com um `MTLStructType` real cujos
+`MTLStructMember` trazem `name`, `dataType`, `offset`, `structType` e
+`arrayType` aninhados e `argumentIndex`, todos da tabela, e a linha de
+census da reflexão passou a nomear os membros com offset em vez de
+`(structType-nil)` quando a tabela existe. A sonda de leitura passou a
+observar também `structType.members` e os getters do membro, para a
+próxima sessão nomear se o SceneKit lê os membros e quais. Fixture novo
+`tools/air/reflection_struct.ll` e checks no `air-reflection-test.cpp`
+cobrem a tabela com membro aninhado e array; neste host o teste compila e
+o fixture monta, mas não roda, porque o `llvm-as` daqui é o 23 e o leitor
+AIR recusa o bitcode dele por nome, como o cabeçalho do teste já avisa, e
+o parser foi provado aqui só com nós de metadados sintéticos. Conformidade
+do frontend verde nas duas cópias e `docs-check` aprovado; a alteração
+pré-existente em `frontend-conformance-check.py` segue fora.
+
+Só compila até a sessão: não sabido se o módulo do `commonprofile` carrega
+`air.struct_type_info` para o `scn_node` (o census da próxima sessão nomeia
+os membros ou mantém o `(structType-nil)` com a nota), nem se, com a
+tabela respondida, o SceneKit passa a ligar o índice 1 do vértice e a cena
+desenha. O `spritekit.texture` PASS da `glmetal34` segue intermitente sem
+causa nomeada. Critério pré-Gate 4 segue aberto por SceneKit desenhando e
+SpriteKit estável, e o Gate 4 segue fechado.
