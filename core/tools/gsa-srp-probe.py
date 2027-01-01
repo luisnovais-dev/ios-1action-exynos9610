@@ -482,9 +482,12 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             continue
         h2 = dict(h)
         h2.update(extra_headers)
-        st, raw, rh = http(target_url, h2, body, "POST")
-        line = "  native auth [%s] -> HTTP %d (%d bytes) amd-action=%s retry-after=%s" % (
-            label, st, len(raw), rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
+        # fairplay-100: "signed /fast" came back 302 (not 404/200-empty) -- the first real
+        # response difference on this endpoint in dozens of tries. http_post_keep_method() follows
+        # it without degrading the POST into a GET, the same fix fairplay-91 made for mzfinance.
+        st, raw, rh, final_url = http_post_keep_method(target_url, h2, body)
+        line = "  native auth [%s] -> HTTP %d (%d bytes) url=%s amd-action=%s retry-after=%s" % (
+            label, st, len(raw), final_url, rh.get("X-Apple-AMD-Action"), rh.get("Retry-After"))
         if raw:
             try:
                 r = plistlib.loads(raw)
