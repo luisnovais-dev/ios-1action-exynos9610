@@ -381,22 +381,47 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         "passwordSettings": {"free": True, "paid": True},
     }
     url = "https://auth.itunes.apple.com/auth/v1/native"
-    # the device's own capture shows this body the same way as every GSA request (a nested dict
-    # with passwordSettings={free,paid}), not flat form keys -- try the plist encodings this
-    # ecosystem actually uses before form-urlencoded, which answered an empty 200 (fairplay-85)
+    # fairplay-86 (host): four body encodings (xml-plist, binary-plist, json, form-urlencoded) all
+    # answered BYTE-IDENTICAL empty 200s with the same edge headers (apple-tk, b3, daiquiri) -- the
+    # edge is short-circuiting before the body is even parsed, which points at a missing/wrong
+    # HEADER, not encoding. Two things the device does that we had not replicated: (1) a GET
+    # bag.itunes.apple.com/bag.xml first (device capture line 264), which may seed a cookie/session
+    # this endpoint expects; (2) loginDelegates (fairplay-78) took the password as
+    # "Authorization: Basic base64(email:password)", not a body field -- try that shape here too,
+    # since auth/v1/native is the same storefront-auth family.
+    bag_bh = {"User-Agent": h.get("User-Agent", "itunesstored/1.0"), "Accept-Language": "en-us",
+              "Cookie": ""}
+    st0, _, rh0 = http("https://bag.itunes.apple.com/bag.xml?"
+                        "deviceClass=iPhone&format=json&os=iOS&osVersion=16.5&product=com.apple.accountsd"
+                        "&productVersion=113&profile=Accounts&profileVersion=1&storefront=143503-2,29",
+                        bag_bh, None, "GET")
+    print("  native auth: bag.xml -> HTTP %d set-cookie=%s jar=%s" %
+          (st0, [p.split("=")[0].strip() for p in rh0.get("Set-Cookie", "").split(",") if "=" in p],
+           jar_names()))
+    auth_basic = "Basic " + b64((email + ":" + password).encode())
+    request_dict_no_pw = {k: v for k, v in request_dict.items() if k != "password"}
     attempts = [
-        ("xml-plist", "text/x-xml-plist", plistlib.dumps(request_dict, fmt=plistlib.FMT_XML)),
-        ("binary-plist", "application/x-apple-plist", plistlib.dumps(request_dict, fmt=plistlib.FMT_BINARY)),
-        ("json", "application/json", json.dumps(request_dict).encode()),
+        ("xml-plist", "text/x-xml-plist", plistlib.dumps(request_dict, fmt=plistlib.FMT_XML), None),
+        ("binary-plist", "application/x-apple-plist", plistlib.dumps(request_dict, fmt=plistlib.FMT_BINARY), None),
+        ("json", "application/json", json.dumps(request_dict).encode(), None),
         ("form-urlencoded", "application/x-www-form-urlencoded", urllib.parse.urlencode({
             "appleId": email, "password": password, "createSession": "true",
             "credentialSource": "local", "deviceOffersCheck": "true", "guid": guid,
             "isSilentAuthentication": "false", "rmp": "0", "serialNumber": serial,
-            "passwordSettings[free]": "true", "passwordSettings[paid]": "true"}).encode()),
+            "passwordSettings[free]": "true", "passwordSettings[paid]": "true"}).encode(), None),
+        ("xml-plist+authz-basic", "text/x-xml-plist",
+         plistlib.dumps(request_dict_no_pw, fmt=plistlib.FMT_XML), auth_basic),
+        ("form-urlencoded+authz-basic", "application/x-www-form-urlencoded", urllib.parse.urlencode({
+            "appleId": email, "createSession": "true", "credentialSource": "local",
+            "deviceOffersCheck": "true", "guid": guid, "isSilentAuthentication": "false", "rmp": "0",
+            "serialNumber": serial, "passwordSettings[free]": "true",
+            "passwordSettings[paid]": "true"}).encode(), auth_basic),
     ]
-    for label, content_type, body in attempts:
+    for label, content_type, body, authz in attempts:
         h2 = dict(h)
         h2["Content-Type"] = content_type
+        if authz is not None:
+            h2["Authorization"] = authz
         st, raw, rh = http(url, h2, body, "POST")
         line = "  native auth [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
         if raw:
