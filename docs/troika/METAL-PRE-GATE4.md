@@ -4039,3 +4039,47 @@ Metal `done` 107/21/1/8, só o SIGABRT nomeado do `mps.scale`,
 novo nomeia fatores de blend e `depthStencil` por draw para a análise
 separar estado a jusante. Pré-Gate 4 aberto só pelo SpriteKit estável;
 Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal37`: blend e depth default refutados no `spritekit.texture` (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Janela do `spritekit.texture`
+do log da `glmetal37`: um draw `FastSingle` indexado de 6, alvo formato 70
+96x96 com clear transparente, profundidade/stencil formato 260 com
+`clearDepth0.000`, viewport `0,96 96x-96 z=1.000..0.000`, posição z 0.5
+(profundidade de fragmento 0.5), `depthStencil=unset(default)` e
+`blend=blend1 rgb1/5 op0 alpha1/5 op0`, com o `uchar4` magenta
+`255,0,255,255` nos quatro vértices; resultado transparente. O Jet chegou a
+criar um estado `compare7 write0` antes da view, mas nunca o pôs neste
+encoder, nem no da view.
+
+Visto no código: blend `1/5` é `One`/`OneMinusSourceAlpha` com operação
+`Add` (premultiplicado), em RGB e em alfa; com fonte magenta opaca o
+resultado é magenta qualquer que seja o destino, e mesmo com alfa de fonte
+zerado o RGB da fonte entraria inteiro, então o blend nomeado não zera o
+sprite. O default também não descarta: o descritor default do Metal é
+`depthCompareFunction` `Always` (7) sem escrita de profundidade, não
+`Less`, e o runtime pinado do metal2vulkan trata encoder sem estado como
+esse descritor (`EncoderState::vk_depth_stencil` com `None` vira
+`DepthStencilDescriptor::default()`, compare `Always`, teste de
+profundidade desligado no Vulkan); a bridge só repassa
+`setDepthStencilState` quando o app chama, e o patch WIP não muda esse
+default. Com `clearDepth0.000` e fragmento em 0.5, só um `Less` descartaria,
+e nenhum dos dois lados o aplica. As duas hipóteses determinísticas caem,
+o que combina com o PASS intermitente de sessões anteriores com a mesma
+janela nomeada: a causa segue a jusante, em estado que vaza ou varia sem
+aparecer no censo (variante de pipeline, estado dinâmico do Vulkan ou a
+tradução do `uchar4`/textura), e não há correção de comportamento nomeável
+no frontend nesta rodada; fixar um estado `Always` explícito seria
+semanticamente o mesmo default que o runtime já aplica.
+
+Mudança mínima nas duas cópias do frontend, só de nomeação: o censo passa a
+dizer `depthStencil=unset(default-compare7-write0)` quando o encoder nunca
+recebeu estado, para o próximo log nomear o default verificado em vez de
+só `default`. Conformidade do frontend e `docs-check` rodados nesta
+rodada; a alteração pré-existente em `frontend-conformance-check.py` segue
+não tocada e fora deste commit.
+
+Só compila nesta rodada, e nem isso neste host, que não tem o SDK: a
+conformidade estática é a prova daqui. Não sabido até a sessão: qual estado
+a jusante separa o PASS do FAIL transparente. Critério pré-Gate 4 segue
+aberto só pelo SpriteKit desenhando de forma estável; Gate 4 fechado.

@@ -2424,7 +2424,7 @@ static void waitForResource(id resource) {
 @property(nonatomic) BOOL pipelineInvalid;   // nil/foreign pipeline set: draws skip until a valid one, buffer not refused
 @property(nonatomic,copy) NSString *currentPipelineSummary;
 @property(nonatomic,copy) NSString *currentBlendSummary;   // blend of the pipeline last set, for the draw census
-@property(nonatomic,copy) NSString *depthStencilSummary;   // depth/stencil state last set; nil means never set on this encoder
+@property(nonatomic,copy) NSString *depthStencilSummary;   // depth/stencil state last set; nil means never set: the runtime then uses Metal's default descriptor (compare Always, no depth write), named as such in the census
 @property(nonatomic,copy) NSString *stateSummary;   // viewport/scissor/raster/depth/blend as last set, for the draw census
 @property(nonatomic) NSUInteger drawCount;
 - (void)censusDraw:(NSString *)what;
@@ -2472,7 +2472,7 @@ static void logForeignPipelineCallers() {
      @"native-metal: draw census pipeline id=%llu %@ target id%llu pass %@ state %@ depthStencil=%@ blend=%@ bindings %@ caller %@",
      (unsigned long long)self.currentPipelineID,what,(unsigned long long)self.passTargetID,
      self.passSummary?:@"-",self.stateSummary?:@"default",
-     self.depthStencilSummary?:@"unset(default)",self.currentBlendSummary?:@"-",self.bindingSummary?:@"-",
+     self.depthStencilSummary?:@"unset(default-compare7-write0)",self.currentBlendSummary?:@"-",self.bindingSummary?:@"-",
      nbFirstForeignCaller()]);
 }
 - (void)endEncoding {
