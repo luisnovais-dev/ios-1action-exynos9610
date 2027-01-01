@@ -181,11 +181,24 @@ tem dois controles e a contagem simples deslocava os rótulos. O estágio fica n
 leitura, sem merecer sessão só para ele: para bússola e TMD3702 ele não muda decisão nenhuma, e o valor dele é
 separar trilho desligado de chip em outro barramento para os dois que faltam.
 
+### Terceira sessão (2027-01-01, noite): o iOS caiu antes de publicar
+
+A terceira fila rodou com trava das 20:40:11 às 20:41:56 -03 e parou no primeiro estágio pelo critério
+documentado. No `tsens=3` com o iOS, boot às 20:40:40 -03 e retorno ao fastboot às 20:40:50 -03, log bruto de
+81.373 bytes fora do repositório, o driver leu o hub em reset e as identidades do MMC5603NJ em `tsens-usi01`
+`0x30` e do TMD3702 em `tsens-i2c01` `0x49`, e o `/dev/hakios-sensors` existia no ramdisk, mas o `initproc`
+caiu em panic com `failed to query hardware target: 22` antes de qualquer linha de primeira amostra, sem System
+Check para ler. O `tsens=4` não rodou nesta sessão. Visto: as duas identidades de novo e o panic da imagem
+completa. Só compila: o `tsens=4` e a publicação no iOS. Não sabido: a causa do `hardware target`, que é da
+receita da imagem completa e não do driver de sensores, além do LSM6DSM, do BH1726 e dos LDOs, que o
+`tsens=4` pronto e hasheado ainda vai separar. Detalhe e critério em [SENSORES-TESTES.md](SENSORES-TESTES.md).
+
 ## Falta medir no aparelho
 
-1. O caminho do LSM6DSM, acelerômetro e giroscópio, possivelmente em SPI para o hub, e o do BH1726 de luz.
+1. O caminho do LSM6DSM, acelerômetro e giroscópio, possivelmente em SPI para o hub, e o do BH1726 de luz,
+   pelo `tsens=4` já pronto.
 2. O `tsens=3` com o iOS: System Check com bússola, luz e proximidade, e acelerômetro e giroscópio esperando
-   enquanto o LSM6DSM não responder.
+   enquanto o LSM6DSM não responder, depois de a imagem completa sustentar o `initproc`.
 3. A orientação da bússola e, quando houver, do acelerômetro (deitar o aparelho e virar em cada eixo).
 4. O limiar da proximidade e a escala da luz (hoje são contagens cruas, não lux).
 5. Se o iOS gira a tela e apaga no ouvido, o que também decide o portrait sem esticar, que depende do giroscópio.

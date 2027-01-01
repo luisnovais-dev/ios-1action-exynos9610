@@ -235,3 +235,30 @@ traz o lado do iOS dos sensores) com `tsens=3` acrescentado, retorno em 1800 s; 
 | `xnu-troika-sensores-tsens4.img` (`tsens=4 tsens_ldo=1 troika_pm=2`) | 27.963.392 bytes | `9b5ffdb9e7db23a3f471de87057e8ccdd0e3e221d71bc33c3f09784965d044de` |
 
 As duas foram copiadas para a máquina do aparelho em 2027-01-01, para uma pasta própria da frente, com tamanho e SHA-256 idênticos dos dois lados e sem apagar imagem de outra frente. Nenhuma trava foi adquirida e nada bootou nesta rodada off-line.
+
+## Terceira sessão (2027-01-01, noite): a fila parou no `tsens=3` com o iOS
+
+Pré-voo: branch conferida no remoto, imagens com tamanho e SHA-256 conferindo com a tabela acima, 8,6 GiB
+livres na máquina do aparelho, aparelho em fastboot com `current-slot: b` e trava ausente. Trava adquirida às
+20:40:11 -03 e liberada às 20:41:56 -03, depois do retorno ao fastboot com slot `b` conferido e com a ausência
+da trava registrada. Nenhuma partição foi escrita e nenhum passo dependeu do mantenedor.
+
+1. `tsens=3` com o iOS, boot pela RAM às 20:40:40 -03, retorno ao fastboot às 20:40:50 -03, log bruto de
+   81.373 bytes preservado fora do repositório. O driver leu o hub em reset (opção `00000000`, bit 15 limpo) e
+   as identidades dos dois chips já conhecidos, MMC5603NJ em `tsens-usi01` endereço `0x30` com `0x39 = 0x10` e
+   TMD3702 em `tsens-i2c01` endereço `0x49` com `0x92 = 0x10`, e o `/dev/hakios-sensors` existia no ramdisk.
+   O iOS caiu antes de publicar amostra nenhuma: panic do `initproc` com `failed to query hardware target: 22`,
+   sem linha de primeira amostra e sem System Check para ler. Pelo critério documentado, a fila parou aqui e o
+   `tsens=4` não rodou nesta sessão. O log separa o defeito do driver de sensores, que identificou os chips,
+   do defeito da imagem completa, que não sustentou o `initproc`; a causa do `hardware target` segue não sabida
+   e é da receita da imagem, não dos sensores.
+
+Visto no aparelho nesta sessão: as identidades da bússola e do TMD3702 de novo, nos mesmos barramentos, e o
+panic do `initproc` na imagem completa com `tsens=3`. Só compila: o estágio `tsens=4` inteiro e a publicação no
+iOS como serviços HID. Não sabido: a causa do `failed to query hardware target: 22`, o LSM6DSM por SPI, o
+barramento e o trilho do BH1726, os LDOs que o bootloader deixa ligados, eixos, limiar, escala de luz e
+rotação.
+
+O que falta: corrigir ou remontar a imagem completa até o `initproc` sustentar e repetir o `tsens=3` com o iOS
+no System Check; rodar o `tsens=4 tsens_ldo=1 troika_pm=2`, que segue pronto e hasheado; e, com o mantenedor,
+orientação dos eixos, limiar de proximidade, escala de luz e rotação da tela.
