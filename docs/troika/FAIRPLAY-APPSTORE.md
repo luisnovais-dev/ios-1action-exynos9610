@@ -2784,3 +2784,27 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   `otp/1.5/finish`, H4) -- o bloqueio e anterior a qualquer validacao da assinatura.
 - **Creditos**: github.com/majd/ipatool (MIT) -- so a invocacao de `internal/sap`, nenhum codigo copiado.
 
+
+
+### fairplay-107 (aparelho, 2027-01-01): Content-Length lido sem corte -- continua vazio depois do fix da H2
+
+- **O que faltava**: a sessao anterior (fairplay-105) nao conseguiu ler o `Content-Length` da resposta
+  do `accountsd` ao `auth/v1/native` porque a linha de log estourava o limite do console serial antes
+  de chegar nesse campo. O fix ja estava commitado (`inject_anisette.mm`, `Content-Length=`/
+  `x-apple-reason-code` movidos para ANTES de `resp-h=[...]`); faltava recompilar e testar de novo.
+- **Metodo**: `libhakios.anisette.dylib` e `libhakios.store.dylib` recompilados no checkout de build
+  separado; os dois trocados por cima do `root.apfs` da fairplay-98/105 (mesmo metodo: `apfs.py` como
+  API para extrair, `mkapfs.py -z --slack 240` para remontar no mesmo tamanho exato, patch binario
+  direto no `.img`). `fastboot boot`, quatro capturas de log ate pegar uma tentativa de login completa.
+- **Resultado**: a linha agora sai inteira, sem corte:
+  `accountsd: auth-capture reply: POST .../auth/v1/native ... HTTP=200 Content-Length=0 resp-h=[...]`.
+  **O corpo continua vazio** -- exatamente a mesma resposta de toda tentativa desde a fairplay-86, com
+  ou sem o hook de GUID alcancando o `accountsd`.
+- **Conclusao**: a H2 (GUID ausente no processo certo) **tambem cai nesta forma**, no mesmo sentido que
+  a H1 caiu no teste do host (fairplay-106, acima, sessao paralela): mudar *onde* o `store_guid` e lido
+  nao mudou a resposta da Apple. As duas hipoteses mais concretas da lista de quatro (fairplay-104) estao
+  descartadas; sobra identidade/dispositivo mais fundo (H3, que so tinha sido "refinada sem bug
+  encontrado") e o fato de o `SP` nunca ser oferecido (H4) -- ou uma quinta variavel ainda nao
+  levantada. O bloqueio parece ser decidido pelo servidor antes de examinar a assinatura ou o guid do
+  corpo, possivelmente por algo no proprio par de identidade GSA/AMD ou no estado da conta do lado
+  Apple que nenhum dos dois lados consegue ver de fora.
