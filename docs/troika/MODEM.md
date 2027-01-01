@@ -1819,6 +1819,43 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   FMT1 aguardando a compilação da sessão de aparelho. Não sabido: se a Claro registra, a causa e o
   estado do slot 2 com chip presente, o formato do RFS, `SimState` e `NsStartupFullService`. Portão da
   fase 1 segue aberto.
+- **Isolamento de SIM, sessão `modem84`–`87` (2026-12-31, 22:46–23:15): sintoma invertido, nenhum
+  registro, fila interrompida por decisão do mantenedor.** O `modem84` rodou com o kernel anterior a
+  esta preparação, porque a fila começou antes de ela empurrar; os demais rodaram com o kernel novo
+  compilado na sessão, SHA-256 `3cf7f2961c81330f79088ed08708227367c93b76d37153aa37f47de363605ae9`,
+  marcadores da variante presentes. Imagens de 28.098.560 bytes, `restart_to=fastboot` conferido
+  dentro, hash igual dos dois lados antes de cada boot, trava por boot liberada após retorno ao
+  fastboot no slot `b`, só boot pela RAM, nenhuma partição escrita. No disco do MacBook ficaram a
+  atual `modem87` e a anterior `modem86`, removidas as antigas da própria frente superadas e com
+  hash registrado, 1,9 GiB livres ao fim. A trava foi liberada às 23:15 e conferida ausente; o
+  `modem88` não rodou, por decisão do mantenedor de focar o Metal, e fica pendente com a imagem já
+  montada e conferida.
+  Visto no aparelho: no `modem84`, `uicc=0`, imagem `982ba3cd…`, o SIM do slot 1 estava READY
+  (`appState 5`), a assinatura respondeu causa 0, o `appState` caiu para 1 e o rádio **não acampou**,
+  CS 0, PS 0 e RAT 0 em todos os polls, diferente da linha de base com a Vivo no slot 1, que acampava
+  em serviço limitado com o mesmo byte. A repetição da mesma imagem reproduziu os dois lados. No
+  `modem85`, `uicc=1`, imagem `6f842f6c…`, o estado do SIM já veio com 0 aplicativos e `appState 0`
+  antes da assinatura, a assinatura foi recusada com causa `0xb` e o rádio **acampou** na Claro
+  `72405`, CS 3, PS 0 e RAT 3 a −89 dBm, sem registrar; a repetição reproduziu. No `modem86`,
+  `uicc=1` com `uicc2=0`, imagem `7ec59e4d…`, os dois canais recusaram com `0xb`, o estado no FMT1
+  veio com 0 aplicativos e o acampamento na Claro seguiu igual. No `modem87`, `uicc=0` com
+  `uicc2=1`, imagem `1864f7cf…`, os dois canais também recusaram com `0xb` e o acampamento seguiu
+  igual. Nos seis boots, os mesmos três pedidos RFS no canal `0x29` sem resposta e com a mesma forma
+  de corpo, e nenhuma linha decodificada do DBT com `IMEI Certi`, `PROTECTED`, `Default registry`
+  ou `Protected corrupted` apareceu nos logs sanitizados; o `NsStartupFullService` segue não lido.
+  Leitura: com os dois chips presentes, nenhum dos dois canais aceita assinatura nos testes com o
+  kernel novo e o CP acampa na rede da Claro sem registrar, enquanto a única assinatura aceita foi a
+  do `modem84`, que derrubou o SIM e o acampamento. Isso não separa chip, rede e slot como a fila
+  desenhava, porque o estado do SIM já difere antes da assinatura entre o kernel anterior e o novo,
+  e a diferença de kernel entre o `modem84` e os demais é uma variável não isolada. A hipótese de
+  verificação de certificado do IMEI e NV protegido dentro do CP, com os pedidos RFS como leituras
+  de arquivo de NV, segue de pé sem evidência nova nestes logs. Pendente: `modem88` com o conteúdo da
+  Claro, repetir a linha de base `uicc=0` com o kernel novo para isolar a variável de kernel e, se
+  algum mudar sem fechar, o `modem89`. Logs sanitizados
+  `2026-12-31-modem84clarou0-console.log`, `2026-12-31-modem84bclarou0-console.log`,
+  `2026-12-31-modem85clarou1-console.log`, `2026-12-31-modem85bclarou1-console.log`,
+  `2026-12-31-modem86u1u2zero-console.log` e `2026-12-31-modem87u0u2um-console.log`. Portão da
+  fase 1 segue aberto, sem CS/PS registrados.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
