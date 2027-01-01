@@ -482,6 +482,15 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 # Retry it, like mzfinance, to see if a real body ever comes through.
                 ("unsigned /fast", url + "/fast", {}, 3),
                 ("signed /fast", url + "/fast",
+                 {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 3),
+                # fairplay-102: two independent sources read after fairplay-101 (majd/ipatool#485,
+                # a real closed issue -- k1rp14's comment says the endpoint needs a TRAILING SLASH,
+                # "/auth/v1/native/fast/", without which they got 301/403; and tiann/iauth's real
+                # compatibility.md, which independently describes the same rewrite with the same
+                # trailing slash) converge on a detail we were missing: "/fast" alone, no slash.
+                # Cheap to test before anything else.
+                ("unsigned /fast/", url + "/fast/", {}, 3),
+                ("signed /fast/", url + "/fast/",
                  {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None, 3)]
     for label, target_url, extra_headers, tries in attempts:
         if extra_headers is None:
