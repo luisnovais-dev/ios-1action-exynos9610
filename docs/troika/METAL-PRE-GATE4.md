@@ -2517,3 +2517,69 @@ de `c` e o HUNG de 30,2 s antes de copiar de novo, sem fingir
 capacidade. Critério pré-Gate 4 segue não fechado, porque CoreImage e
 SpriteKit não desenham, houve SIGABRT do `mps.scale` e respring, e o
 SceneKit segue branco; Gate 4 continua fechado.
+
+## Iteração pós-`glmetal22`: slot 21 preenche `c` q0/q1 e imagem `glmetal23`
+
+Só compila até a próxima sessão, com o aparelho livre para o restante da
+fila, sem trava tomada e sem boot por cima. A revisão dos qwords de `c`
+na `glmetal22` nomeia a forma: nas 20 chamadas do slot 21, `c` esteve
+sempre a 256 bytes de deslocamento de página, com `q0=q1=0` e
+`q2`/`q3`/`q4` ponteiros constantes dentro de cada teste, e o ponteiro
+devolvido no retorno não mudou nada, sem grafo de stitching, CoreImage
+preto rápido no `coreimage.software` e HUNG de 30,2 s no
+`coreimage.default` depois dos slots, não dentro deles. Como `c` é
+gravável, a cópia da `glmetal21` escreveu 3.584 bytes nele antes da
+fronteira de página, a leitura que cabe na evidência é estrutura de
+saída a preencher com ponteiro e tamanho em `q0`/`q1`, com o retorno do
+slot ignorado e o chamador seguindo com dados vazios nas
+`glmetal18` e `glmetal22`.
+
+A sonda desta iteração preenche exatamente `q0` e `q1`, só quando ambos
+chegam zero, com ponteiro para os bytes reais carregados em `a` e o
+tamanho limitado ao comprimento carregado, logando a forma antes e o
+preenchimento, e mantém o retorno da `glmetal22` para mudar uma
+variável só. Se o chamador analisar o módulo assim entregue, o grafo de
+stitching pode finalmente aparecer e CoreImage e SpriteKit podem
+desenhar; se `q0`/`q1` não forem ponteiro e tamanho, a queda ou o preto
+inalterado nomeia isso. Nada é fingido: os bytes são os da própria
+função, retidos por ela, e a recusa com `a` além do fim segue
+devolvendo zero. Conformidade verde neste computador nas duas cópias,
+com o trecho do stub idêntico entre elas. A alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue não tocada nem
+incluída, como única modificação local fora deste commit.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da
+cópia `metal-wip`, que é a que sobe na imagem, tem 985.640 bytes e
+SHA-256
+`571006fee4591a6c69667d575a02c785c94b4672fb8d173e8f16d404ab0fc2a8`; o
+da cópia `core`, só compilada, tem 965.128 bytes e SHA-256
+`69ca1189cd5c18c034a5e4edc1cb5f7f499fe32395ccf2de78dfe8b4d8e4c4a1`. O
+ramdisk `glmetal-root23.apfs` tem 24.195.072 bytes e SHA-256
+`0a59ddb70a4de321b0aed8b081d359c9a224a59375e2412f1bf72995283a4cc9`,
+diferindo da árvore da `glmetal22` em exatamente um dos 505 arquivos, o
+plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal23.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada10-20261231/`,
+arquivo novo, 53.164.032 bytes, SHA-256
+`571083397f1d07b01c70466c5dfcfb62fbbb25a814ae3aed2f03fb960a0e9e8e`, com
+`restart_to=fastboot` confirmado dentro dela e o mesmo conjunto de
+boot-args da `glmetal22`.
+
+Fila curta da próxima sessão, só quando a fila permitir, sem teste que
+dependa de interação do mantenedor, com `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android: pré-voo com cópia em arquivo
+novo e hash dos dois lados, espaço conferido e limpeza só de imagens
+próprias superadas, `restart_to=fastboot` dentro da cópia e slot `b`;
+aba GPU primeiro e inteira, para o `coreimage.software` nomear se o
+preenchimento de `q0`/`q1` entrega o módulo, com o grafo de stitching
+aparecendo se o pedido acontecer, CoreImage e SpriteKit desenhando ou
+caindo com causa nomeada, e o HUNG do `coreimage.default` repetindo ou
+não; aba Metal em seguida, com o `metal.mem.room` por último em
+abertura fresca depois de colhidos os demais resultados, MPS, SceneKit
+e `metal.perf` com clock e temperatura durante a medição; retorno ao
+fastboot, slot `b` conferido e liberação imediata da trava ao terminar
+ou travar, sem segurar o aparelho para análise. Não sabido até a
+sessão: se `q0`/`q1` são ponteiro e tamanho, se o grafo aparece e se
+CoreImage e SpriteKit desenham. Critério pré-Gate 4 segue aberto e o
+Gate 4 continua fechado.

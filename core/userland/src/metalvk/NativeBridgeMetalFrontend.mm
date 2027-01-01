@@ -888,6 +888,16 @@ struct NBLibraryDataObject {
 // a count or a partial read into c, the qword log names what c actually is and the
 // partial-read probe is next. Nothing is faked: the pointer is to the function's own
 // bytes, retained by the function, and the refusal case (a past the end) returns 0.
+// glmetal22 named what c is: in all twenty slot 21 calls c sat at page offset 256 with
+// q0=q1=0 and q2/q3/q4 pointers constant within each test, the returned pointer changed
+// nothing (no graph, CoreImage black fast in software, HUNG 30.2 s in default after the
+// slots, not inside them), and c is writable (glmetal21 wrote 3584 bytes into it before
+// the page boundary). That is an out-structure to fill, pointer plus size in q0/q1, with
+// the slot return ignored and the caller moving on with empty data. This probe fills
+// exactly q0/q1, only when both arrive zero, with the real bytes at a and their bounded
+// size, and keeps the glmetal22 return value so one variable changes. If the caller then
+// parses the module, the graph can appear; if q0/q1 are not pointer/size, the fall or
+// the unchanged black names it. Nothing is faked: same retained bytes, refusal returns 0.
 static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,uintptr_t c) {
  NBLibraryDataObject *object=(NBLibraryDataObject *)self;
  uint64_t before=object->position;uintptr_t result=0;
@@ -910,9 +920,17 @@ static uintptr_t nbLibraryDataStub(int slot,void *self,uintptr_t a,uintptr_t b,u
   }
   if(take) {
    uint64_t sum=0;for(uint64_t i=0;i<take;i++)sum+=object->bytes[a+i];
-   NSLog(@"native-metal: libraryData slot 21 source-ok %llu bytes at %llu sum %llu first 0x%x last 0x%x returning bytes pointer, nothing written to c",
+   NSLog(@"native-metal: libraryData slot 21 source-ok %llu bytes at %llu sum %llu first 0x%x last 0x%x returning bytes pointer, filling c q0/q1 when both zero",
        (unsigned long long)take,(unsigned long long)a,(unsigned long long)sum,
        object->bytes[a],object->bytes[a+take-1]);
+   if(c>0x10000 && ((uint64_t *)c)[0]==0 && ((uint64_t *)c)[1]==0) {
+    ((uint64_t *)c)[0]=(uint64_t)(uintptr_t)(object->bytes+a);
+    ((uint64_t *)c)[1]=take;
+    NSLog(@"native-metal: libraryData slot 21 c filled q0=bytes+%llu q1=%llu",
+        (unsigned long long)a,(unsigned long long)take);
+   } else if(c>0x10000) {
+    NSLog(@"native-metal: libraryData slot 21 c not filled: q0/q1 not both zero");
+   }
    object->position=a+take;result=(uintptr_t)(object->bytes+a);
   }
  }
