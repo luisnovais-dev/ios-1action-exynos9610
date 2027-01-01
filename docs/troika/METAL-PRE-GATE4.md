@@ -4642,3 +4642,23 @@ censo seguinte for montado.
 
 Critério pré-Gate 4 segue aberto só pelo `metal.spritekit`. Próximo passo: censo do primeiro
 quadro fresco, sem correção.
+
+### Censo off-line do quadro fresco (log da glmetal43) e rota de compilação parada
+
+Lido no log, sem aparelho. O draw fresco do `metal.spritekit` chega completo: clear preto alfa 1,
+alvo formato 80 64x64 uso 5, `load2 store1`, sem depth nem stencil, `rt=0x0->64x64`, viewport não
+posto, pipeline `FastSingle` com blend 1/5, textura 2x2 formato 70 uso 23 preenchida por
+`replaceRegion`, cor `255,0,255,255` nos quatro vértices usados, posições de -0,5 a 0,5, seis índices
+válidos e nenhuma constante de função. **Não medido: os bytes da textura 2x2 amostrada.** Se ela for
+lida como zero, o blend sobre o preto dá exatamente o quadro visto; é hipótese, não prova.
+
+O pixel lido é `0,0,0,255`, e não zeros: o clear com alfa 1 foi armazenado e lido pelo `getBytes`.
+Isso já responde boa parte do primeiro toggle previsto (clear magenta), que fica para depois do
+toggle de textura sólida.
+
+A comparação com o quadro que desenha não se faz só com este log: o censo é uma linha por processo
+e o trecho da aba GPU não traz os draws do `spritekit.texture`.
+
+Bloqueio de rota: o desktop pelo Tailscale pede uma verificação interativa do Tailscale SSH antes de
+abrir a sessão, e o endereço da rede local não respondeu. Nenhuma imagem nova foi compilada. Aparelho
+em fastboot, trava livre.
