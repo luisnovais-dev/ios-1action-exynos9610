@@ -16,7 +16,7 @@ Metal fechando `done` com único crash o SIGABRT nomeado do Lanczos e pré-Gate 
 pelo SpriteKit estável. Estado, falta exata e próximos Gate 4 e Gate 5 em
 [METAL-PRE-GATE4.md](METAL-PRE-GATE4.md); desenho em [METAL-GATE3.md](METAL-GATE3.md).
 Depois dela, as imagens de diagnóstico `glmetal43` e `glmetal44` mostraram que o draw do
-`metal.spritekit` não escreve nada no alvo; novas imagens estão pausadas.
+`metal.spritekit` não escreve nada no alvo.
 
 ## O caminho
 
