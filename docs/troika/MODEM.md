@@ -1856,6 +1856,71 @@ energia do SIM OFF→ON):** logs [modem11](logs/2026-12-30-modem11-console.log),
   `2026-12-31-modem85clarou1-console.log`, `2026-12-31-modem85bclarou1-console.log`,
   `2026-12-31-modem86u1u2zero-console.log` e `2026-12-31-modem87u0u2um-console.log`. Portão da
   fase 1 segue aberto, sem CS/PS registrados.
+- **Hipótese do mantenedor, certificado do IMEI, NV protegido e RFS (rodada off-line de
+  2026-12-31, noite): formato do RFS provado na MAIN, palpite do nome corrigido, lacuna de
+  evidência declarada.** A direção foi: a fila de boot-args varia comandos do AP e tudo cai no
+  mesmo estado, indicando bloqueio antes desses comandos, em algo que o CP precisa e não
+  recebe; a verificação de certificado do IMEI dentro do CP falharia, possivelmente por NV
+  protegido lido errado, carregando registro padrão; os três pedidos RFS sem resposta seriam
+  leituras de arquivo do CP. Visto no aparelho nesta rodada: nada, rodada sem aparelho e sem
+  trava, em worktree separada enquanto o isolamento de SIM roda na branch. Só compila: o
+  teste off-line novo `core/tools/troika-rfs-test.py` passa sobre os três cabeçalhos gravados
+  e as formas de corpo. Não sabido: se o certificado falha por NV, relógio, registro padrão
+  ou outra causa, e a contagem e o CRC que o CP valida no NV protegido.
+  1. **Evidência DBT: lacuna declarada, sem trecho inventado.** Salvo em
+     `logs/2026-12-31-dbt-imei-nv-evidencia.md`: os trechos transcritos neste documento com
+     origem (`IMEI Certi(2)` em falha no início do `modem37`; `MM_NO_IMSI`,
+     `MM_LIMITED_SERVICE`, `NsStartupFullService = 0` e demais campos no DBT do
+     `modem38-sdm`), a busca textual zero nos logs sanitizados por `IMEI Certi`, `pal_Reg`,
+     `Default registry`, `Protected corrupted`, `NsStartupFullService`, `MM_NO_IMSI` e
+     `PROTECTED`, a destruição do hex contínuo do `modem38` pela sanitização e a ausência dos
+     ponteiros alvo nos logs recentes com hex espaçado, com descartes do buffer de captura
+     como causa provável. Captura futura precisa preservar o início do CP sem inundar a
+     serial, atrás de boot-arg seguro.
+  2. **RFS desmontado na MAIN, só fatos e layouts, sem material do fabricante no git.** Correção
+     ao palpite inicial: `vcgApi_sendRfsRequest` é caminho de áudio e tuning, não prova de
+     leitura de NV; o protocolo real é o NV_RFS de `pkthndNvRfsHnd.c`. Cabeçalho de fio
+     provado no código de envio: comando `u16`, id de transação `u16` crescente, comprimento
+     do corpo `u32` alinhado a 4, corpo com preenchimento. Pedidos do CP ao AP: 4 abrir
+     `{u32 fileID, u32 comprimento do nome mais 1, nome terminado em zero}`, 5 fechar
+     `{u32 fileID}`, 6 ler `{u32 fileID, u32 offset, u32 tamanho, u32 rw}`, 7, 8 e `0x101`
+     `{u32 fileID}`. Respostas que o despacho do CP aceita: 1 dados de leitura
+     `{u32 fileID, u32 offset, u32 tamanho, dados}`, 2 confirmação de escrita e 3 status
+     `{u32 errorStatus, u32 fileID}`. Confronto com os três pedidos vistos, por cabeçalho,
+     tamanho e forma, sem corpo logado: `(4, 0, 28)` é abrir com nome de 17 caracteres, pois
+     8 mais 18 alinha para 28 com 17 imprimíveis em sequência; `CP_AUDIO_SLSI.bin`, nome do
+     leitor de áudio na MAIN e arquivo presente no EFS com 338.730 bytes, tem exatamente 17
+     caracteres, enquanto `NV_PROTECTED.bin` tem 16 e daria corpo 24, e o nome minúsculo com
+     barra não aparece na MAIN. `(7, 1, 4)` é o pedido de um `u32` e `(6, 2, 16)` é ler com
+     quatro `u32`. Ou seja, o primeiro pedido casa com arquivo de áudio, não com NV, e a
+     hipótese de que os três pedidos são a leitura do NV protegido fica enfraquecida; o que
+     fica provado é que o CP espera um serviço de arquivos no canal `0x29` que nós não
+     respondemos.
+  3. **NV protegido conferido sem expor conteúdo.** Na MAIN constam os nomes de função e
+     strings curtas já citados pelo mantenedor, `pal_ReadProtectedFromFlash`, registro
+     protegido com contagem e tamanho esperados, `Protected corrupted`, checksum, tabela de
+     índices e descompressão, e os itens de registro ligados ao certificado só pelo nome, sem
+     valor lido nem registrado. No EFS, somente leitura: `nv_protected.bin` e `nv_normal.bin`
+     com 524.288 bytes cada, dados úteis só até cerca de 67.668 e 26.564 bytes, resto
+     `0xff`, sem marcadores textuais de registro, coerente com conteúdo empacotado ou
+     comprimido. O CRC32 do arquivo inteiro calculado nesta rodada difere do CRC registrado
+     na sonda `cp3p`, por cobertura ou algoritmo diferentes, e não se conclui sem conferir a
+     cobertura que o CP valida. O driver já copia os dois arquivos byte a byte para a RAM do
+     CP, somente leitura, logando só tamanho e CRC. Contagem de itens e CRC validados pelo CP
+     seguem não sabidos.
+  4. **Desenho da resposta, atrás de boot-arg desligado, sem implementar serviço.** Com o
+     formato provado pelo próprio CP, o desenho é `troika_modem_rfs=1`, padrão desligado e
+     comportamento atual byte a byte sem ele: responder no canal RAW `0x29` só leitura, abrir
+     com status 3 e `errorStatus` 0 para nome conhecido no EFS lido somente leitura, ler com
+     dados 1 no offset e tamanho pedidos com teto por quadro, fechar e pedidos 7, 8 e `0x101`
+     com status 3, nome desconhecido com `errorStatus` não zero, nunca escrever no EFS e
+     logar só comando, id, tamanho e causa, sem nome de arquivo sensível nem conteúdo. O teste
+     off-line `core/tools/troika-rfs-test.py` valida cabeçalhos gravados, formas de abrir,
+     comando 7 e ler, e as respostas de status e dados. Implementação e sessão no aparelho
+     só com autorização e fila própria, depois do isolamento de SIM: se responder ao RFS
+     mudar o sintoma, o bloqueio estava no serviço de arquivos; se não mudar, o certificado e
+     o NV voltam ao centro, com captura DBT que preserve o início do CP. Portão da fase 1
+     segue aberto, sem CS e PS registrados e sem `NsStartupFullService=1` visto.
 - **Caminho de dados (esboço offline, 2026-12-30 05:15):** novo `core/drivers/modem/hakios.troika_cell.c`
   (no `TROIKA_MODEM`, `drivers/map` e `conf`) adapta o `en1` + ARP/DHCP do `hakios.cell.c` para o troika. O
   `raw_pump_rx` agora entrega os payloads IP dos canais RAW **1..10** (`EXYNOS_CH_ID_PDP_0..9`, IP puro após o
