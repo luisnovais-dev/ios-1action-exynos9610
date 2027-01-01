@@ -39,17 +39,17 @@ Detalhe completo, com logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md).
 | Área | Estado |
 |---|---|
 | Boot | Liga sozinho pelo `boot_b`, sem cabo; imagens de teste vão primeiro pela RAM (`fastboot boot`) |
-| Sistema | iOS 16.5 até a tela inicial com **7 núcleos**, SpringBoard em 13 a 21 s; 4 GB de RAM |
+| Sistema | iOS 16.5 até a tela inicial com **7 núcleos**, SpringBoard em 13 a 21 s; 4 GB de RAM. 8 núcleos vistos numa branch de teste |
 | Armazenamento | Sistema do iOS em `system_b`; `/private/var` persistente em `userdata`, mantido entre boots |
 | Tela | Desenho pela GPU via Mesa/Panfrost (Mali-G72), clock variável visto até 1053 MHz; desenho por software também funciona |
-| OpenGL ES nos aplicativos | Funciona em parte: contextos ES1/ES2/ES3, texturas, shaders de aplicativo e desenho na tela; 69 PASS / 5 FAIL / 10 SKIP / 0 CRASHED nos 84 testes do GPU Check |
-| Metal | Na `main`: o sistema sobe estável com `metal=2`, a tela inicial desenha e a checagem vê o dispositivo; CoreImage/SpriteKit e MPS ainda têm falhas abertas |
+| OpenGL ES nos aplicativos | Funciona em parte: contextos ES1/ES2/ES3, texturas, shaders de aplicativo e desenho na tela; 70 PASS / 4 FAIL / 10 SKIP / 0 CRASHED nos 84 testes do GPU Check |
+| Metal | Estável com `metal=2`; CoreImage e SceneKit desenham e a aba Metal fecha com 106 de 137 testes; SpriteKit e MPS ainda têm falhas abertas |
 | Toque | Toque físico (Himax) confirmado no aparelho |
 | Brilho | Controle de brilho do iOS funciona; power apaga o painel e o bloqueio automático funciona |
 | Wi-Fi | Entra em redes WPA2 pelos Ajustes e navega (Safari em HTTPS); 2,4 GHz e 5 GHz conectaram em testes, com IP/DNS/HTTP 200 |
-| Bluetooth | Em andamento: o `bluetoothd` completa o init HCI, o scan LE roda e uma conexão ACL foi estabelecida; faltam pareamento pelos Ajustes, áudio e coexistência longa |
+| Bluetooth | Em andamento: init HCI, scan LE e uma conexão ACL vistos; a lista dos Ajustes fica vazia, sem pareamento nem áudio |
 | Bateria | Nível mostrado no iOS; ícone de carregando ainda parcial |
-| Clock da CPU | Clock por carga visto no iOS até 2314/1950 MHz, por poucos minutos |
+| Clock da CPU | Clock por carga até 2314/1950 MHz; 20 min de carga sustentada a 1898/1638 MHz numa branch de teste |
 | Controle por USB | Log, captura de tela, toque simulado e reinício pela USB |
 
 ---
@@ -58,16 +58,16 @@ Detalhe completo, com logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md).
 
 | Área | Estado |
 |---|---|
-| Áudio, vibração, lanterna | Drivers com imagens prontas, **não testados** no aparelho |
+| Áudio, vibração, lanterna | **Nenhum som ainda**: o codec responde, o amplificador não; vibração e lanterna só confirmadas no log |
 | Câmeras e sensores | Drivers novos, **só compilados** |
 | Impressão digital | Sem driver |
-| Modem | Última etapa; sem rede móvel |
-| Sono com núcleos desligados | **Só compilado**, consumo não medido |
-| 8º núcleo no iOS | Imagem pronta, não iniciada (o núcleo 0 fica com o loader vigiando travamentos) |
+| Modem | O processador de modem sobe e lê SIM e sinal, mas **não registra na rede**: sem dados, SMS ou chamadas |
+| Sono com núcleos desligados | Imagens prontas, **nunca exercitado**; consumo não medido |
+| 8º núcleo no iOS | Visto no aparelho com o watchdog de hardware; falta juntar à `main` |
 | Carga / USB-PD | O kernel não controla a carga; **a temperatura da bateria não é lida nem vigiada** |
 | Parada por temperatura (85 °C) | Nunca exercitada |
-| Margens da tela | O furo da câmera cobre o relógio |
-| App Store / Apple ID / iCloud | Não funciona; a loja não conecta |
+| Margens da tela | Corrigidas numa branch de teste; na `main` o furo da câmera ainda cobre o relógio |
+| App Store / Apple ID / iCloud | O catálogo abre sem conta em imagens de teste; nenhum login completou |
 
 ---
 
@@ -77,29 +77,28 @@ Detalhe completo, com logs: [docs/troika/ESTADO.md](docs/troika/ESTADO.md).
 |---|---|---|
 | Boot até a tela inicial | ✅ Funciona | Sozinho pelo `boot_b`, 7 núcleos, SpringBoard em 13–21 s |
 | Tela / composição por GPU | ✅ Funciona | Mesa/Panfrost na Mali-G72, clock variável até 1053 MHz |
-| OpenGL ES nos aplicativos | ◐ Parcial | 69 PASS / 5 FAIL / 10 SKIP / 0 CRASHED em 84 testes do GPU Check |
-| Metal | ◐ Parcial | Sobe estável, dispositivo visível; aba Metal não fechou, MPS/CoreImage/SpriteKit abertos |
+| OpenGL ES nos aplicativos | ◐ Parcial | 70 PASS / 4 FAIL / 10 SKIP / 0 CRASHED em 84 testes do GPU Check |
+| Metal | ◐ Parcial | 106 PASS / 22 FAIL / 8 SKIP / 1 CRASHED em 137 testes; SpriteKit e MPS abertos |
 | Toque + botões | ✅ Funciona | Toque físico Himax confirmado; power acorda e bloqueia |
 | Brilho | ✅ Funciona | Controle de brilho do iOS, painel apagando e bloqueio automático vistos |
 | Wi-Fi | ✅ Funciona | WPA2 2,4/5 GHz, IP/DNS/HTTP 200 nos testes |
-| Bluetooth | ◐ Parcial | Init HCI, scan LE e conexão ACL; sem pareamento pela UI nem áudio ainda |
+| Bluetooth | ◐ Parcial | Init HCI, scan LE e conexão ACL; lista vazia nos Ajustes, sem pareamento nem áudio |
 | Bateria | ◐ Parcial | Nível mostrado; ícone de carregando parcial, temperatura não vigiada |
-| Áudio / vibração / lanterna | ✕ Não testado | Drivers e imagens prontos, não testados no aparelho |
+| Áudio / vibração / lanterna | ✕ Não funciona | Codec responde, amplificador não; nenhum som |
 | Câmeras / sensores | ✕ Só compila | Drivers novos, não vistos funcionando |
 | Impressão digital | ✕ Falta | Sem driver |
-| Modem / celular | ✕ Falta | Última etapa; sem registro, dados, SMS ou chamadas |
-| Sono com núcleos desligados | ✕ Só compila | Consumo não medido |
-| App Store / Apple ID | ✕ Não funciona | A loja não conecta |
+| Modem / celular | ✕ Não funciona | Lê SIM e sinal, mas não registra; sem dados, SMS ou chamadas |
+| Sono com núcleos desligados | ✕ Não testado | Imagens prontas; consumo não medido |
+| App Store / Apple ID | ◐ Parcial | Catálogo abre sem conta; login não completa |
 
 ### GPU em números (System Check, no aparelho)
 
 - **OpenGL ES:** contextos ES1/ES2/ES3, texturas, shaders de aplicativo e desenho na tela. O GPU Check fechou
-  em **69 PASS, 5 FAIL, 10 SKIP, 0 CRASHED** em 84 testes (38,7 s). Falhas restantes: um caso FBO do Mesa ES1
-  e CoreImage/SpriteKit pelo Metal; os pulados são extensões que o Mesa/Panfrost não anuncia (PVRTC, DXT, MSAA).
-- **Metal:** na `main`, sistema estável com `metal=2`, SceneKit em Metal passando a 31 updates/s. A aba Metal
-  ainda não fechou uma execução completa: execuções caíram no MPS, e CoreImage/SpriteKit esperam o
-  `MTLFunctionStitching` no frontend. Medido a quente (69–71 °C): control 2,34 ms PASS, arrays 920,49 ms FAIL,
-  toon 42,97 ms FAIL.
+  em **70 PASS, 4 FAIL, 10 SKIP, 0 CRASHED** em 84 testes, com CoreImage e SceneKit desenhando; os pulados são
+  extensões que o Mesa/Panfrost não anuncia (PVRTC, DXT, MSAA).
+- **Metal:** a aba Metal agora fecha: **106 PASS, 22 FAIL, 8 SKIP, 1 CRASHED** em 137 testes (imagem `glmetal42`).
+  O crash é o `mps.scale`; o `metal.spritekit` nunca passou. Detalhe:
+  [docs/troika/METAL-PRE-GATE4.md](docs/troika/METAL-PRE-GATE4.md).
 - **Clock e fluidez:** clock variável da GPU visto até **1053 MHz** sem job falho; o tempo de GPU por quadro caiu
   de ~32 ms para ~13 ms entre 338 e 1053 MHz, mas o movimento ficou em **20–24 fps** porque a thread de desenho
   gasta **~31 ms de CPU por quadro**. O gargalo é a CPU alimentando a GPU, não a GPU. Detalhe:

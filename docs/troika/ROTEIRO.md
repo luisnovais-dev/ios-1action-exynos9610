@@ -1,5 +1,9 @@
 # Roteiro do troika (2026-12-28)
 
+**Atualização de 2027-01-01:** a tela sem esticar e os 8 núcleos com watchdog de hardware, descritos abaixo como
+propostas, já foram vistos no aparelho, em branches ainda fora da `main`. O modem está em andamento e não registra.
+Situação de cada frente: [ESTADO.md](ESTADO.md#frentes-abertas-conferido-em-2027-01-01).
+
 Ordem pedida pelo mantenedor. O que já funciona está em [ESTADO.md](ESTADO.md).
 
 Objetivo (decisão do mantenedor, 2026-12-28): **aparelho utilizável, com fluidez**. O XNU vai morar em
