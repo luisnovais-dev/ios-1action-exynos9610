@@ -25,6 +25,7 @@ todas as falhas restantes da base, está em [METAL-PRE-GATE4.md](METAL-PRE-GATE4
 Metal fechando `done` com único crash o SIGABRT nomeado do Lanczos e pré-Gate 4 aberto só
 pelo SpriteKit estável. Estado, falta exata e próximos Gate 4 e Gate 5 em
 [METAL-PRE-GATE4.md](METAL-PRE-GATE4.md); desenho em [METAL-GATE3.md](METAL-GATE3.md).
+O que a branch de investigação tem além da `main` está em [METAL-CONCILIACAO.md](METAL-CONCILIACAO.md).
 
 ## O caminho
 

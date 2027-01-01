@@ -3126,19 +3126,6 @@ extern "C" void NBWaitInFlight(uint64_t beforeUs);
   pass.colors[i].clear[0]=c.clearColor.red;pass.colors[i].clear[1]=c.clearColor.green;pass.colors[i].clear[2]=c.clearColor.blue;pass.colors[i].clear[3]=c.clearColor.alpha;
  }
  if(!attachment(d.depthAttachment,pass.depth) || !attachment(d.stencilAttachment,pass.stencil)){[self refuse:@"foreign depth/stencil attachment"];return nil;}
- // Toggle (glmetal44), diagnostic only and not a fix: the fresh SKRenderer pass clears to black, so a
- // draw that rasterises black and one that rasterises nothing read back the same. Clear that one pass
- // (SpriteKit's own, 64x64 BGRA8, no depth, black) to green: a green middle means nothing was written,
- // a black middle means the draw wrote black. metal.spritekit's black corner then fails by design.
- {
-  MTLRenderPassColorAttachmentDescriptor *c=d.colorAttachments[0];
-  if(c.texture && c.texture.pixelFormat==MTLPixelFormatBGRA8Unorm && c.texture.width==64 && c.texture.height==64 &&
-     !d.depthAttachment.texture && c.loadAction==MTLLoadActionClear && c.clearColor.red==0 && c.clearColor.green==0 &&
-     c.clearColor.blue==0 && c.clearColor.alpha==1 && [nbFirstForeignCaller() hasPrefix:@"SpriteKit+"]) {
-   pass.colors[0].clear[1]=1;
-   nbCensusLog(@"native-metal: toggle green clear applied to SpriteKit's 64x64 pass");
-  }
- }
  pass.depth.clear[0]=d.depthAttachment.clearDepth;pass.stencil.clear[0]=d.stencilAttachment.clearStencil;
  pass.width=d.renderTargetWidth;pass.height=d.renderTargetHeight;pass.array_length=d.renderTargetArrayLength;pass.samples=d.defaultRasterSampleCount;
  /* Metal's descriptor default is 0 for renderTargetWidth/Height, and 0 means the size of the pass's attachments, not a
