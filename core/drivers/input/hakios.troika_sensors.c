@@ -23,6 +23,13 @@
  *      written to a chip
  *   3  also the chips found configured and read for as long as the phone runs, their samples on /dev/hakios-sensors
  *      (sys/hakios.sensors.h: iOS's side is userland/src/inject.c)
+ *   4  the two chips step 2 did not find, looked for where the board says they may be instead (2027-01-01: the
+ *      MMC5603NJ and the TMD3702 answered on the corrected buses and publish; the LSM6DSM and the BH1726 did not):
+ *      the BH1726's identity on the CMGP I2C buses not yet probed (0x11D50000, the SAR pins gpm10/11, and
+ *      0x11D90000, gpm18/19, whose DAT read 1), and the LSM6DSM's WHO_AM_I by bit-banged SPI on the SHUB pins
+ *      gph0-0..3 (ACC_SPI_CLK/MOSI/MISO/CS_N in the board's sleep names; pinctrl@11080000), mode 3, slow, the
+ *      pins put back as found. Nothing is written to a chip. With tsens_ldo=1 troika_pm=2 the LDO controls are
+ *      read too (without troika_pm=2 the ACPM is passive and every read is ENXIO, as the second session saw).
  * tsens_force=1: go on although the hub seems to be running. tsens_accel=, tsens_mag=: how the chip's axes turn into
  * the phone's (Android's frame: x right, y up, z out of the screen), three signed letters, "+x+y+z" by default (not
  * measured yet). tsens_near=N: proximity counts above N are "near" (default 100, not calibrated).
@@ -305,9 +312,10 @@ look(void)
 static void
 look_ldos(void)
 {
+	/* the registers are named by address: L2 has two controls (0x3a, 0x3b), so a plain count would drift */
 	for (uint32_t reg = 0x39; reg <= 0x65; reg += 8) {
 		char line[200];
-		int at = snprintf(line, sizeof(line), "tsens: 1: LDO%u.. control:", reg - 0x38);
+		int at = snprintf(line, sizeof(line), "tsens: 1: LDO control %02x..:", reg);
 
 		for (uint32_t r = reg; r < reg + 8 && r <= 0x65; r++) {
 			uint8_t v = 0;
@@ -327,7 +335,8 @@ look_ldos(void)
 		uint8_t v = 0;
 		int error = hakios_acpm_pmic_read(HAKIOS_ACPM_PMIC_PMIC, 0xad, &v);
 
-		say("tsens: 1: EXT_EN (ad) = %02x (error %d)\n", v, error);
+		say("tsens: 1: EXT_EN (ad) = %02x (error %d)%s\n", v, error,
+		    error == ENXIO ? " (ENXIO: the ACPM is passive, nothing was sent; troika_pm=2 lets reads through)" : "");
 	}
 }
 
@@ -387,6 +396,128 @@ scan(void)
 	for (int c = 0; c < NCHIP; c++) {
 		say("tsens: 2: %s: %s\n", chips[c].name, found[c].bus ? found[c].bus->name : "not found");
 	}
+}
+
+/*
+ * Step 4a: the BH1726 (and, for completeness, the LSM6DSM) on the two CMGP I2C buses step 2 did not probe.
+ * The BH1726's datasheet closes its address (0x29 or 0x39 by its ADDR pin), its command byte (0x80 + register)
+ * and its PART ID (0x12 = 0x72, as the hub's log showed under Android), so silence so far is the bus or its
+ * 2.3 V or more supply, not the protocol. The board comment puts it on CMGP_I2C, the clock every dedicated
+ * CMGP I2C shares; of those, 0x11D50000 (gpm10/11, the SAR pins) and 0x11D90000 (gpm18/19, DAT 1 in step 1)
+ * are the ones never probed. Gates, Q-channel and mode words follow the same CMU and SYSREG pattern as the
+ * four buses above and the SAR and backlight buses other drivers here use. Identity reads only.
+ */
+static struct hakios_hsi2c probe_buses[2] = {
+	{ .name = "tsens-i2c02", .regs_pa = 0x11D50000, .usi_mode_pa = 0x11C12024, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2028, 0x202c, 0x2044 }, .ngates = 3, .qch = 0x301c, .div = 0x1804, .mux = 0x1004,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+	{ .name = "tsens-i2c04", .regs_pa = 0x11D90000, .usi_mode_pa = 0x11C12044, .cmu_pa = CMU_CMGP_PA, .cmu_size = 0x4000,
+	  .gates = { 0x2038, 0x203c, 0x2044 }, .ngates = 3, .qch = 0x3024, .div = 0x1804, .mux = 0x1004,
+	  .ipclk_mhz = 200, .bus_hz = 100000 },
+};
+static const struct { uint8_t first, function; } probe_pins[2] = { { 10, 3 }, { 18, 3 } };
+
+static void
+probe_bh(void)
+{
+	static const int want[2] = { BH, LSM };
+
+	for (int i = 0; i < 2; i++) {
+		vm_offset_t a = pinctrl + probe_pins[i].first * 0x20;
+
+		say("tsens: 4: %s as found: gpm%u CON %x DAT %x PUD %x, gpm%u CON %x DAT %x PUD %x\n", probe_buses[i].name,
+		    probe_pins[i].first, rd(a), rd(a + 4), rd(a + 8), probe_pins[i].first + 1, rd(a + 0x20), rd(a + 0x24),
+		    rd(a + 0x28));
+		if (!hakios_hsi2c_map(&probe_buses[i], say)) {
+			continue;
+		}
+		hakios_hsi2c_power(&probe_buses[i]);
+		for (int p = 0; p < 2; p++) {
+			vm_offset_t b = pinctrl + (probe_pins[i].first + p) * 0x20;
+
+			wr(b, (rd(b) & ~0xfu) | probe_pins[i].function);
+			wr(b + 8, rd(b + 8) & ~0xfu);
+		}
+		hakios_hsi2c_reset(&probe_buses[i]);
+		for (int w = 0; w < 2; w++) {
+			int c = want[w];
+
+			for (int k = 0; k < 3 && chips[c].addr[k] != 0; k++) {
+				uint8_t reg = c == BH ? chips[c].id_reg | 0x80 : chips[c].id_reg, id = 0;
+				uint32_t error = hakios_hsi2c_read_reg(&probe_buses[i], chips[c].addr[k], reg, &id, 1);
+
+				say("tsens: 4: %s address %02x register %02x: error %x, value %02x (%s wants %02x)\n",
+				    probe_buses[i].name, chips[c].addr[k], reg, error, id, chips[c].name, chips[c].id);
+			}
+		}
+		say("tsens: 4: %s: %llu transfers, %llu errors, last error %x\n", probe_buses[i].name,
+		    probe_buses[i].transfers, probe_buses[i].errors, probe_buses[i].last_error);
+	}
+}
+
+/*
+ * Step 4b: the LSM6DSM's WHO_AM_I by bit-banged SPI on the SHUB pins. The board's sleep names are
+ * ACC_SPI_CLK/MOSI/MISO/CS_N on gph0-0..3 and ACCEL_GRY0_INT1/INT2 on gph1-0/1 (pinctrl@11080000, the SHUB
+ * block; gph0 bank +0x00, gph1 +0x20, CON +0, DAT +4, PUD +8, a pin's function in CON's nibble: 0 in, 1 out).
+ * The chip's datasheet: SPI up to 10 MHz, clock idle high, data driven on the falling edge and captured on
+ * the rising one (mode 3), a read is 0x80 + register then a byte clocked back; WHO_AM_I is 0x0f = 0x6a.
+ * Slow on purpose (about 100 kHz), three reads, the pins restored as found, nothing written to the chip.
+ * Silence here is a result: no supply, pins the AP cannot drive with the hub in reset, or the 3-wire bit a
+ * previous firmware left set. It does not by itself prove the chip absent.
+ */
+#define PINCTRL_SHUB_PA 0x11080000UL
+
+static void
+probe_lsm_spi(void)
+{
+	vm_offset_t gpio = ml_io_map(PINCTRL_SHUB_PA, 0x1000);
+	uint32_t con, pud, dat;
+
+	if (!gpio) {
+		say("tsens: 4: the SHUB pin block could not be mapped\n");
+		return;
+	}
+	con = rd(gpio);
+	pud = rd(gpio + 8);
+	dat = rd(gpio + 4);
+	say("tsens: 4: gph0 as found: CON %08x DAT %x PUD %08x; gph1 CON %08x DAT %x PUD %08x\n", con, dat & 0xf, pud,
+	    rd(gpio + 0x20), rd(gpio + 0x24) & 0x7, rd(gpio + 0x28));
+	/* CLK, MOSI, CS_N out (function 1), MISO in (function 0), no pull on any of the four */
+	wr(gpio, (con & ~0xffffu) | 0x1101u);
+	wr(gpio + 8, pud & ~0xffffu);
+	for (int t = 0; t < 3; t++) {
+		uint8_t tx[2] = { 0x8f, 0x00 }, rx[2] = { 0, 0 };
+
+		/* CS_N high, CLK high, MOSI low: the idle the datasheet asks for */
+		wr(gpio + 4, (rd(gpio + 4) & ~0xfu) | 0x9u);
+		sleep_ms(1);
+		wr(gpio + 4, rd(gpio + 4) & ~0x8u);     /* CS_N low */
+		for (int byte = 0; byte < 2; byte++) {
+			for (int bit = 7; bit >= 0; bit--) {
+				uint32_t v = rd(gpio + 4) & ~0x3u;
+
+				if (tx[byte] & (1u << bit)) {
+					v |= 0x2u;      /* MOSI, set while CLK is high */
+				}
+				wr(gpio + 4, v | 0x1u);
+				delay_for_interval(5, NSEC_PER_USEC);
+				wr(gpio + 4, v & ~0x1u);        /* falling edge: the chip drives MISO */
+				delay_for_interval(5, NSEC_PER_USEC);
+				wr(gpio + 4, v | 0x1u);         /* rising edge: capture */
+				if (rd(gpio + 4) & 0x4u) {
+					rx[byte] |= 1u << bit;
+				}
+				delay_for_interval(5, NSEC_PER_USEC);
+			}
+		}
+		wr(gpio + 4, rd(gpio + 4) | 0x9u);      /* CS_N and CLK back high */
+		say("tsens: 4: LSM6DSM SPI WHO_AM_I try %d: sent 8f 00, back %02x %02x (wants 6a in the second byte)\n",
+		    t + 1, rx[0], rx[1]);
+		sleep_ms(1);
+	}
+	wr(gpio, con);
+	wr(gpio + 8, pud);
+	say("tsens: 4: gph0 put back: CON %08x PUD %08x\n", rd(gpio), rd(gpio + 8));
 }
 
 /* step 3: what is written to the chips (all volatile: gone at power off) */
@@ -502,6 +633,12 @@ tsens_thread(void *argument, __unused wait_result_t result)
 		say("tsens: the hub is out of reset and would be on these buses too: stopped here (tsens_force=1 goes on)\n");
 		return;
 	}
+	if (step == 4) {
+		probe_bh();
+		probe_lsm_spi();
+		say("tsens: 4: done\n");
+		return;
+	}
 	scan();
 	if (step < 3) {
 		return;
@@ -542,7 +679,7 @@ hakios_troika_sensors_init(void)
 	parse_axes("tsens_accel", axes_accel);
 	parse_axes("tsens_mag", axes_mag);
 	PE_parse_boot_argn("tsens_near", &near_counts, sizeof(near_counts));
-	if (step >= 3) {
+	if (step == 3) {
 		/* now, so that backboardd finds it when it starts */
 		int major = cdevsw_add(-1, &tsens_cdevsw);
 
