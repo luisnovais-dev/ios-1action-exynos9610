@@ -2468,12 +2468,27 @@ header e corpo — sem assinatura SAP nem identidade extra.
   duas respostas iguais, nunca um corpo de verdade.** Implementada a repetição (até 3x, 3 s, como no
   `mzfinance`).
 
-**Honesto**: `/auth/v1/native/fast` é um achado real (o repositório e o commit existem, e o roteamento para
-um pod diferente prova que o caminho é genuíno, não inventado) — mas pelo host, com esta conta, ele mostra
-**o mesmo padrão de gate probabilístico já visto no `mzfinance` (fairplay-92)**, não uma rota que destrava.
-Não dá para dizer que resolve o P3 com o que foi testado até aqui. Continua valendo como hipótese a
-perseguir (talvez precise do contexto real de `accountsd` — cookies/sessão acumulados ao longo do boot —
-que o host não reproduz), não como solução confirmada.
+- **fairplay-102**: o usuário colou mais quatro fontes; duas reais e relevantes (`majd/ipatool#485`,
+  issue real fechada, e `tiann/iauth/docs/compatibility.md`, doc real de outro projeto) convergem num
+  detalhe específico: o caminho seria `/auth/v1/native/fast/` **com barra final**, não `/fast` como
+  testamos — sem a barra, um dos relatos (`k1rp14`) diz receber `301`/`403`. As outras duas fontes
+  (`j1ans/IPADown/PROTOCOL.md` e `akshaynexus/OneiOS/docs/sapd.md`) existem mas não trazem nada sobre
+  `/fast`, `X-Apple-ActionSignature` ou NAC — não relevantes aqui (a segunda é doc de build/signing
+  interno de outro projeto, não documentação do protocolo da Apple, ao contrário do que uma citação
+  anterior, não confirmada, havia alegado). Testado pelo host, conta real, 3 tentativas x2 (`unsigned`/
+  `signed`) em `/fast/`: `404`, `404`, `404`, `204`, `204`, `404` — **nem melhor nem pior que sem a
+  barra** (`404`, `400`, `204` / `204`, `301`, `301` na mesma rodada).
+
+**Honesto**: `/auth/v1/native/fast` (com ou sem barra) é um achado real — o repositório/commit e as duas
+fontes que convergem na barra final existem de verdade, e o roteamento para um pod diferente
+(`-sketchy-int-001-st`) prova que o caminho é genuíno, não inventado. Mas depois de **mais de 12
+tentativas** (com/sem assinatura, com/sem barra, várias rodadas, conta real), pelo host, o resultado
+continua sendo **ruído de gate probabilístico indistinguível do `mzfinance`** — nunca um corpo de verdade,
+nunca duas respostas iguais. Este ramo (replicar o `native auth` pelo host, só com variações de
+path/header/assinatura) está **exaurido**: qualquer hipótese nova deveria vir de ver a resposta real que o
+`accountsd` recebe no aparelho (gancho de captura, fairplay-97/98, ainda não testado no aparelho) — o host,
+sem o contexto de sessão/cookies acumulado ao vivo pelo `accountsd`, pode simplesmente não reproduzir o que
+o servidor distingue.
 
 ### fairplay-93 a 96 (host, 2027-01-01): lendo o código real do `ipatool` — `apple-tk` descartado, "store AMD" era hipótese errada, endpoint legado já não existe no bag
 
