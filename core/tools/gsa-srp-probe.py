@@ -436,6 +436,46 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 line += " body (first 200): %r" % raw[:200]
         print(line)
 
+    # fairplay-90 (host): majd/ipatool#525 does NOT sign auth/v1/native at all -- it dropped that
+    # endpoint entirely ("shouldRetryWithLegacyAuthenticate" removed) and signs only the legacy
+    # buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate POST. Try that endpoint/body
+    # shape instead, signed the same way, in case auth/v1/native is simply retired/edge-blocked
+    # and MZFinance is still the one a signed client is expected to use.
+    mz_url = "https://buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate"
+    mz_body = plistlib.dumps({
+        "appleId": email, "attempt": 1, "guid": guid, "password": password,
+        "rmp": "0", "why": "signIn",
+    }, fmt=plistlib.FMT_XML)
+    mz_signature_b64 = None
+    if os.path.exists(signer):
+        try:
+            result = subprocess.run([signer], input=mz_body, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, timeout=40)
+            if result.returncode == 0 and result.stdout:
+                mz_signature_b64 = result.stdout.decode()
+        except Exception as exc:
+            print("  mzfinance: sap-sign-probe error: %s" % exc)
+    for label, extra_headers in (("unsigned", {}),
+                                  ("signed", {"X-Apple-ActionSignature": mz_signature_b64}
+                                   if mz_signature_b64 else None)):
+        if extra_headers is None:
+            continue
+        h3 = dict(h)
+        h3["Content-Type"] = "application/x-apple-plist"
+        h3.update(extra_headers)
+        st, raw, rh = http(mz_url, h3, mz_body, "POST")
+        line = "  mzfinance authenticate [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
+        if raw:
+            try:
+                r = plistlib.loads(raw)
+            except Exception:
+                r = None
+            if isinstance(r, dict):
+                line += " top=%s" % sorted(r.keys())
+            else:
+                line += " body (first 200): %r" % raw[:200]
+        print(line)
+
 
 def probe_mme_stage(hdrs, cpd, session, email):
     """fairplay-72 / P5: the MobileMe delegate login on this host (ehmo/imsg docs05).
