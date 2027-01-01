@@ -53,7 +53,7 @@ case " $ARGS " in *" hello_wait="*) ;; *) ARGS="hello_wait=90 $ARGS" ;; esac
 # here rather than discovered after a restart into the wrong slot
 case " $ARGS " in
 *" restart_to=fastboot "*) ;;
-*" restart_to="*) echo "mkimage.sh: restart_to must be fastboot in a test image" >&2; exit 1 ;;
+*" restart_to="*) echo "mkimage.sh: restart_to= must be fastboot in a test image" >&2; exit 1 ;;
 *) ARGS="restart_to=fastboot $ARGS" ;;
 esac
 # the watchdog stays off unless asked for by name: a wdt= given here is kept, and no wdt=0 is put beside it
