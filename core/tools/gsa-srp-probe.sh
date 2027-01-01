@@ -22,5 +22,12 @@ xcrun clang++ -std=c++20 -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-dec
 	$(find "$vendor/src/adi" -name '*.cpp' | sort) \
 	"$root/userland/src/inject_anisette_crypto.cpp" "$here/gsa-probe-adi.cpp" \
 	-framework Security -lcurl -o "$dir/gsa-probe-adi"
-GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_STATE="$state" \
+# fairplay-89: real SAP-200 X-Apple-ActionSignature for the auth/v1/native host probe (GSA_PROBE_NATIVE=1).
+xcrun clang++ -std=c++20 -O1 -Wno-deprecated-declarations \
+	-I "$vendor/include" -I "$vendor/src" -I "$root/userland/src" \
+	$(find "$vendor/src/adi" -name '*.cpp' | sort) \
+	"$vendor/src/sap/session.cpp" "$root/userland/src/sap_certificate.cpp" \
+	"$root/userland/src/inject_anisette_crypto.cpp" "$here/sap-sign-probe.cpp" \
+	-framework Security -o "$dir/sap-sign-probe"
+GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_SAP_SIGNER="$dir/sap-sign-probe" GSA_PROBE_STATE="$state" \
 	python3 "$here/gsa-srp-probe.py" "${2:-old}" "${1:-test@example.com}" "${3:-}"

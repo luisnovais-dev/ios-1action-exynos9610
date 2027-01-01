@@ -13,7 +13,9 @@
 # adsid, tokens and sk are never shown. GSA_PROBE_POSTDATA=1 then exercises gsas.../Gsservice2/
 # postData (the endpoint every public client skips; akd calls it and our device logs stop there)
 # and lookup/v2. GSA_PROBE_NATIVE=1 replays auth.itunes.apple.com/auth/v1/native (the store-level
-# sign-in accountsd does, whose reply our on-device capture hook cannot read). GSA_PROBE_2FA=1
+# sign-in accountsd does, whose reply our on-device capture hook cannot read), signing the body
+# with GSA_PROBE_SAP_SIGNER (core/tools/sap-sign-probe.cpp, a real SAP-200 X-Apple-ActionSignature)
+# when that helper is present, for an unsigned-vs-signed comparison. GSA_PROBE_2FA=1
 # drives the trusted-device code (stdin) and re-logins once.
 # Credits: SRP-6a over the RFC 5054 2048-bit group with SHA-256 (the group apple-auth's srp.cpp uses);
 # the request shape follows apple-auth (MIT) and what gsa-probe-adi.hpp documents.
@@ -374,51 +376,65 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
     devid = h.get("X-Mme-Device-Id", str(uuid.uuid4()).upper())
     serial = h.get("X-Apple-I-SRL-NO", "")
     url = "https://auth.itunes.apple.com/auth/v1/native"
-    # fairplay-86 (host): four body encodings (xml-plist, binary-plist, json, form-urlencoded),
-    # with or without "Authorization: Basic", all answered BYTE-IDENTICAL empty 200s with the same
-    # Daiquiri edge headers -- the edge routed and short-circuited before any app-layer parsing,
-    # so it is not about the body's shape or the credential's placement. What we had NOT varied:
-    # User-Agent (we were sending akd's own "akd/1.0 CFNetwork/..." -- the AuthKit/GSA identity --
-    # to the iTunes/AMS storefront stack, a different service family) and the storefront id's exact
-    # form, and guid as a random value instead of the device's own X-Mme-Device-Id. Try combinations
-    # of those three next; the password still never appears in any printed line.
-    uas = [
-        ("akd", h.get("User-Agent", "akd/1.0")),
-        ("accounts", "Accounts/113 CFNetwork/1240.0.4 Darwin/20.6.0"),
-        ("itunesstored", "itunesstored/1.0 CFNetwork/1240.0.4 Darwin/20.6.0"),
-        ("appstore", "AppStore/3.0 iOS/16.5 model/iPhone10,4 hwp/t8015 build/20F66 (6; dt:142)"),
-    ]
-    storefronts = ["143503-2,29", "143503-1,29", "143441-1,29"]
-    guids = [("sha1-email", hashlib.sha1(email.encode()).hexdigest()[:12].upper()),
-             ("device-id", devid.replace("-", "").upper()[:12])]
-    for ua_label, ua in uas:
-        for sf in storefronts:
-            for guid_label, guid in guids:
-                h2 = dict(h)
-                h2["User-Agent"] = ua
-                h2["X-Apple-Store-Front"] = sf
-                h2["Content-Type"] = "text/x-xml-plist"
-                body = plistlib.dumps({
-                    "appleId": email, "password": password, "createSession": True,
-                    "credentialSource": "local", "deviceOffersCheck": True, "guid": guid,
-                    "isSilentAuthentication": False, "rmp": 0, "serialNumber": serial,
-                    "passwordSettings": {"free": True, "paid": True},
-                }, fmt=plistlib.FMT_XML)
-                st, raw, rh = http(url, h2, body, "POST")
-                label = "ua=%s sf=%s guid=%s" % (ua_label, sf, guid_label)
-                line = "  native auth [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
-                if raw:
-                    try:
-                        r = plistlib.loads(raw)
-                    except Exception:
-                        r = None
-                    if isinstance(r, dict):
-                        fail = (r.get("failureType"), r.get("customerMessage"))
-                        line += " top=%s failureType=%s customerMessage=%s" % (
-                            sorted(r.keys()), fail[0], fail[1])
-                    else:
-                        line += " body (first 200): %r" % raw[:200]
-                print(line)
+    # fairplay-86/87 (host): 30+ variants of body encoding, Authorization, User-Agent, storefront
+    # and guid all answered BYTE-IDENTICAL empty 200s with the same Daiquiri edge headers -- not a
+    # client-identity or body-shape problem. fairplay-88/89: majd/ipatool#522/#525 point at a
+    # missing SAP-200 "X-Apple-ActionSignature" header instead; see below.
+    guid = devid.replace("-", "").upper()[:12]
+    h["User-Agent"] = h.get("User-Agent", "akd/1.0")
+    h["X-Apple-Store-Front"] = "143503-2,29"
+    h["Content-Type"] = "text/x-xml-plist"
+    body = plistlib.dumps({
+        "appleId": email, "password": password, "createSession": True,
+        "credentialSource": "local", "deviceOffersCheck": True, "guid": guid,
+        "isSilentAuthentication": False, "rmp": 0, "serialNumber": serial,
+        "passwordSettings": {"free": True, "paid": True},
+    }, fmt=plistlib.FMT_XML)
+
+    # fairplay-89 (host): majd/ipatool#522/#525 -- auth/v1/native (and the legacy MZFinance
+    # authenticate it replaced) now requires a SAP-200 "X-Apple-ActionSignature" header, a
+    # signature over the exact serialized body. This fork's apple-auth SapSession engine already
+    # does that protocol in pure software (confirmed live against Apple in
+    # core/tools/sap-online-host-test.sh); sign the real body with it here via the
+    # GSA_PROBE_SAP_SIGNER helper (core/tools/sap-sign-probe.cpp) and compare signed vs. unsigned.
+    signer = os.environ.get("GSA_PROBE_SAP_SIGNER", "/private/tmp/sap-sign-probe")
+    signature_b64 = None
+    if os.path.exists(signer):
+        try:
+            result = subprocess.run([signer], input=body, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, timeout=40)
+            if result.returncode == 0 and result.stdout:
+                signature_b64 = result.stdout.decode()
+                print("  native auth: sap-sign-probe signed the body (%d bytes -> %d b64 chars)" %
+                      (len(body), len(signature_b64)))
+            else:
+                print("  native auth: sap-sign-probe failed: %s" %
+                      result.stderr.decode(errors="replace").strip().splitlines()[-1:])
+        except Exception as exc:
+            print("  native auth: sap-sign-probe error: %s" % exc)
+    else:
+        print("  native auth: no GSA_PROBE_SAP_SIGNER at %s -- skipping signed attempt" % signer)
+
+    for label, extra_headers in (("unsigned", {}),
+                                  ("signed", {"X-Apple-ActionSignature": signature_b64} if signature_b64 else None)):
+        if extra_headers is None:
+            continue
+        h2 = dict(h)
+        h2.update(extra_headers)
+        st, raw, rh = http(url, h2, body, "POST")
+        line = "  native auth [%s] -> HTTP %d (%d bytes)" % (label, st, len(raw))
+        if raw:
+            try:
+                r = plistlib.loads(raw)
+            except Exception:
+                r = None
+            if isinstance(r, dict):
+                fail = (r.get("failureType"), r.get("customerMessage"))
+                line += " top=%s failureType=%s customerMessage=%s" % (
+                    sorted(r.keys()), fail[0], fail[1])
+            else:
+                line += " body (first 200): %r" % raw[:200]
+        print(line)
 
 
 def probe_mme_stage(hdrs, cpd, session, email):
