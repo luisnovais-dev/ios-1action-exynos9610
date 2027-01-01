@@ -3024,3 +3024,40 @@ imagem própria superada, aba GPU inteira primeiro, aba Metal com
 `metal.mem.room` por último em abertura fresca, retorno ao fastboot
 slot `b` e liberação imediata. Critério pré-Gate 4 aberto e Gate 4
 fechado.
+
+## Sessão `glmetal27` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida à 01:06:43 -03 gravando frente, hora e imagem, e
+liberada ao fim após retorno ao fastboot com slot `b` conferido. Só
+`fastboot boot` pela RAM, nenhuma partição escrita e nunca Android. A
+imagem foi copiada ao MacBook com 53.164.032 bytes e SHA-256
+`fd9376c5751131f12fa7c7d83b0e7b794eefca25957a49189bf7757e4dcf6d7e`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,9 GiB livres; removida só a imagem própria superada
+`glmetal25`, com hash já registrado, mantidas `glmetal26` e
+`glmetal27`. Log filtrado em
+`logs/2027-01-01-pregate4-glmetal27-usb.log`.
+
+Visto no aparelho: a recusa `incompatible module` sumiu, zero
+ocorrências, e o CoreImage desenhou pela primeira vez nesta frente:
+`coreimage.software` PASS e `coreimage.default` PASS, inversão de
+vermelho em ciano nos dois caminhos. O campo do objeto
+`MTLLibraryData` emulado depois dos bytes era mesmo lido onde o alvo do
+módulo pertence, e anunciar o alvo verdadeiro destravou a criação da
+biblioteca. A aba GPU fechou `done` em 71 PASS, 3 FAIL, 0 CRASHED,
+0 HUNG e 10 SKIP em 84 testes em 39,1 s, contra 69/5/0/0/10 da
+`glmetal26`. As três falhas são `es1.fbo.d24s8` e os dois testes do
+SpriteKit: `spritekit.view` com 12 chamadas de atualização em 1,1 s e
+`spritekit.texture` transparente. Ou seja, CoreImage fechou e o
+SpriteKit segue sem desenhar, agora sem a recusa de módulo no caminho,
+portanto a causa dele é outra e nomeável na próxima iteração.
+
+A aba Metal fechou `done` em 103 PASS, 23 FAIL, 3 CRASHED e 8 SKIP em
+137 testes, com progressão por aberturas: `metal.mps` passou,
+`mps.scale` segue no SIGABRT conhecido, `metal.scenekit` segue branco
+e o respring por jetsam repetiu após o `metal.mem.room`. Critério
+pré-Gate 4 segue não fechado, porque o SpriteKit não desenha, houve
+SIGABRT do `mps.scale` e respring, e o SceneKit segue branco; Gate 4
+continua fechado. Próxima iteração off-line: nomear a causa do
+SpriteKit no log desta sessão antes de nova imagem.
