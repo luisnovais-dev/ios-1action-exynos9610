@@ -2295,3 +2295,18 @@ perfil (export/import do apple-auth) alem do UUID fixo.
 - **Run com hardware alinhado (NAC_PUUID=D0A791F0..., SERIAL=0, PROD=MacBookPro13,3, OS=16G29)**
   bateu 503 no complete (rate limit do GSA) — repetir depois de alguns minutos. O helper foi
   recompilado e copiado em /private/tmp/nac_v7_helper.
+### fairplay-82 (2026-12-31 22:15): selo real + hardware alinhado ainda 409
+
+- **Run MME com hardware alinhado ao servidor remoto** (NAC_PUUID=D0A791F0..., NAC_SERIAL=0,
+  NAC_PROD=MacBookPro13,3, NAC_OS=16G29): cert 2385 B verificado, request 338 B, session-info
+  698 B, established 592+85, **v7 613 B** com client-info de 83 chars -> v2 com stamp real ->
+  **HTTP 409 reason=3001 ErrorID=ICLOUD_UNSUPPORTED_DEVICE** (igual ao selo falso e ao CI moderno).
+  Alinhar hardware/UUID ao servidor remoto nao destravou. v1 loginDelegates 200 e
+  get_account_settings email:pet 200 seguem ok.
+- **Probe (6e27ee4)**: dump do `Header` do 409 (ids opacos do servidor), delegate
+  `com.apple.gamecenter` no v2 (o aparelho manda), e replica do corpo do 1o postdata do aparelho
+  (17 campos, sem cfuids/noptkn, sn nativo divergente).
+- **Hipotese restante do 409**: o 409 ocorre depois do parse do selo (era 400/3005 sem selo): o
+  servidor quer coerencia entre o selo e o estado da sessao/conta (ex.: selo v7 emitido para
+  outro hardware/OS nao vinculado, ou o v2 exige um fluxo anterior). Prox run: ver o Header do
+  409 e o resultado das novas variantes do postdata.
