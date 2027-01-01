@@ -2938,3 +2938,52 @@ e liberação imediata da trava ao terminar ou travar, sem segurar o
 aparelho para análise. Não sabido até a sessão: se a forma do span era
 a recusa, se o grafo aparece e se CoreImage e SpriteKit desenham.
 Critério pré-Gate 4 segue aberto e o Gate 4 continua fechado.
+
+## Sessão `glmetal26` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida à 00:43:41 -03 gravando frente, hora e imagem, e
+liberada ao fim da sessão após retorno ao fastboot com slot `b`
+conferido e ausência da trava conferida. Só `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android. Rota VM ao desktop pelo proxy
+Tailscale e desktop ao MacBook pelo Tailscale com a mesma chave. A
+imagem foi copiada ao MacBook com 53.164.032 bytes e SHA-256
+`5feeea8927bf72d21fec5c4000e579d5a02aed68aa5bf119275f84dc674dc0ac`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,9 GiB livres; removida só a imagem própria superada
+`glmetal24`, com hash já registrado, mantidas `glmetal25` e
+`glmetal26`. Log filtrado em
+`logs/2027-01-01-pregate4-glmetal26-usb.log`, SHA-256
+`f0df8044a76eda5bda0a81313428a7e6c56b221d39444429391e60b3011c53cc`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`. O wrapper validou nas 20 chamadas do slot 21,
+offset interno 20 em todas, span interno começando `42 43 c0 de` e
+carregando `air64` perto do fim de cada módulo, e a cópia do slot 22
+completou nas 20. Mesmo assim a recusa repetiu igual, uma vez em cada
+um dos três testes: `incompatible module, module was built for
+'_ci_early_out' which is not compatible with the target
+(air64-apple-ios16.5.0)`. Ou seja, a forma do span, com ou sem wrapper,
+não é a causa, ou não sozinha: o módulo interno carrega o alvo e o
+compilador segue lendo o identificador da função onde o alvo deveria
+estar. A aba GPU fechou `done` em 69 PASS, 5 FAIL, 0 CRASHED, 0 HUNG e
+10 SKIP em 84 testes em 38,6 s, os mesmos números da `glmetal25`, com
+CoreImage preto, SpriteKit transparente e nenhum grafo de stitching.
+
+A aba Metal fechou `done` em 104 PASS, 23 FAIL, 2 CRASHED e 8 SKIP em
+137 testes, os mesmos números das `glmetal22`, `glmetal23` e
+`glmetal25`, com progressão por aberturas: `metal.mps` passou,
+`mps.scale` segue no SIGABRT conhecido, `metal.scenekit` segue branco,
+`metal.perf.control` passou com 2,31 ms e o respring por jetsam
+repetiu após o `metal.mem.room` com footprint de 2.574 MB.
+
+Não sabido: por que o compilador lê `_ci_early_out` como alvo se o span
+interno carrega `air64`, se o alvo anunciado pelo frontend, família ou
+perfil do device, diverge do que a biblioteca espera, ou se falta um
+campo no objeto `libraryData` emulado, hash, nome ou outro slot, que o
+caminho de criação consulta antes de montar o módulo. A próxima
+iteração off-line é rever a recusa contra o alvo anunciado e os campos
+do objeto, sem fingir capacidade. Critério pré-Gate 4 segue não
+fechado, porque CoreImage e SpriteKit não desenham, houve SIGABRT do
+`mps.scale` e respring, e o SceneKit segue branco; Gate 4 continua
+fechado.
