@@ -4348,3 +4348,70 @@ sessão: se o runtime usa o `rt` para o viewport default em algum
 caminho, e por que os draws próprios `default` sem viewport e com
 `rt=0x0` desenham e o fresco não. Critério pré-Gate 4 segue aberto só
 pelo SpriteKit desenhando de forma estável; Gate 4 fechado.
+
+### Sessão glmetal41 (2027-01-01): `rt` derivado, fresco segue preto, panic no `metal.mem.room`
+
+Imagem `xnu-troika-glmetal41.img`, 53.010.432 bytes, SHA-256
+`45fe9cb4df58c109ad1fa75d236f650684679eca878f0031eab04b728687ad63`,
+`restart_to=fastboot` confirmado dentro da imagem, frontend e bridge do
+commit `c86da96` (derivação do `rt=0` nas duas cópias do frontend e na
+bridge). A receita foi a das imagens anteriores, descoberta nos registros
+do desktop: worktree da branch, conformidade aprovada, bridge recompilada
+pela receita da rodada19 (patches AdrenoMetal e `m2v/*.patch`, pool de
+16 MiB, `aarch64-apple-ios`), frontend compilado nas duas cópias com 289
+avisos cada e nenhum erro (a cópia `metal-wip`, que entra na imagem, com
+1.205.904 bytes e SHA-256
+`9bf5d1454ec9eb6e19f0b86cddd6cac104878b67c599f50d1af3093424b93d6a`; a
+cópia `core` com 1.201.576 bytes e SHA-256
+`90aca58b8e8a9a322addce8de75bc9ef3d91de921af1c68ed7927c9592ff334c`; a
+bridge recompilada com 22.934.128 bytes e SHA-256
+`3b3b889941720455533400dc3f2955930406d12a90c1bce4d47b622238cf4adf`),
+ramdisk novo a partir da árvore da `glmetal40` com diferença de exatamente
+dois arquivos, o plug-in e a `libmetal2vulkan.dylib`, reextração idêntica,
+kernel e loader recompilados e `mkimage.sh` com `-s 1800`, 8 núcleos e
+teto 2314/1950. O ramdisk `glmetal-root41.apfs` tem 25.055.232 bytes e
+SHA-256 `f606a36ec2033fd4aadf63d2939b313ca259e745ce59160acdabbf5f338985aa`.
+A imagem foi copiada para o Mac como arquivo novo, com o mesmo SHA-256 dos
+dois lados; removida só a `glmetal39` superada, mantidas a `glmetal40` e a
+`glmetal41`. Trava atômica às 08:37:19 -03 gravando frente, hora e imagem,
+só `fastboot boot` pela RAM, slot `b` conferido antes, nenhuma partição
+escrita e nenhum Android iniciado. Log filtrado
+`logs/2027-01-01-pregate4-glmetal41-usb.log`, sem serial, UUID nem
+endereço.
+
+Visto: o censo do passe fresco saiu `rt=0x0->64x64`, provando a derivação
+enviada ao runtime, e mesmo assim o `metal.spritekit` seguiu FAIL preto
+nas duas aberturas frescas, o que refuta o viewport default 0x0 como causa
+do fresco preto. O `metal.scenekit` passou magenta nas duas aberturas e o
+`mps.scale` caiu com o SIGABRT nomeado na primeira, marcado e pulado na
+segunda, como antes. A segunda abertura não fechou: morreu dentro do
+`metal.mem.room`, depois da linha de footprint inicial e antes do
+resultado, com panic do kernel `ram_banks: unmanaged physical address 0x0`,
+e o aparelho retornou sozinho ao fastboot, slot `b`. Não houve `done` da
+aba Metal nem aba GPU nesta sessão, portanto `spritekit.texture`,
+CoreImage e os números fechados das abas não foram medidos na `glmetal41`;
+a sessão automática ficou esperando timeouts com o aparelho já em
+fastboot, foi encerrada manualmente e a trava foi liberada e conferida
+ausente, com o slot `b` reconfirmado. O panic é crash novo fora do SIGABRT
+nomeado e bloqueia o gate por si: nas sessões `glmetal39` e `glmetal40` o
+`metal.mem.room` passou sem respring e a aba fechou `done` 107/21/1/8.
+
+Não sabido: se o panic do `metal.mem.room` vem da derivação do `rt` na
+bridge recompilada, da derivação no frontend, de outra diferença da
+bridge recompilada ou de instabilidade de memória que as sessões
+anteriores não dispararam; a `glmetal41` mudou frontend e bridge juntos,
+então ela não separa os dois. Também não sabido o estado do
+`spritekit.texture` nesta imagem, porque a aba GPU não rodou.
+
+Próximo passo nomeado, em duas frentes separadas. Primeiro isolar a
+regressão do `metal.mem.room` com imagem só do frontend novo sobre a
+bridge antiga da `glmetal40`: se o `mem.room` voltar a passar e a aba
+fechar `done`, a derivação na bridge é a suspeita e ela sai ou é corrigida
+antes de qualquer nova hipótese de SpriteKit; se o panic repetir, a
+suspeita passa ao frontend ou à instabilidade de memória. Depois, com o
+gate de novo fechável, a hipótese seguinte para o fresco preto é
+coerência/layout do alvo e da textura do passe fresco (formato 80 64x64
+uso 5, sem depth, leitura imediata), comparando o que o passe que desenha
+na aba GPU tem de sincronização e layout que o fresco não tem. Critério
+pré-Gate 4 segue aberto pelo SpriteKit estável e, nesta sessão, também
+pelo panic novo no `metal.mem.room`; Gate 4 fechado.
