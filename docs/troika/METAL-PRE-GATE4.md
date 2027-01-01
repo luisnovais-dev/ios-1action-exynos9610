@@ -3779,3 +3779,24 @@ Só compila até a sessão: não sabido se o SceneKit lê a reflexão de
 vértice e o que o faz não ligar, nem qual etapa a jusante apaga o quad
 do SpriteKit com valores e bindings corretos. Critério pré-Gate 4 segue
 aberto por SpriteKit e SceneKit desenhando, e o Gate 4 segue fechado.
+
+### Sessão glmetal34 (2027-01-01): SpriteKit desenha, SceneKit lê reflexão e não liga vértice
+
+Imagem `xnu-troika-glmetal34.img`, SHA-256
+`fdbcd22aaed317a9b4a77133f931a592c7352a44af7388852eb1fa4aaa51a047`,
+`restart_to=fastboot`, frontend do commit `b3571d0` (sonda decodificando
+`uchar4`, teto por formato, observação da reflexão do `commonprofile`).
+Trava às 04:19:19 -03, só `fastboot boot` pela RAM, slot `b` antes e
+depois, nenhuma partição escrita, trava liberada e conferida ausente;
+removida só a `glmetal32` superada. Log filtrado
+`logs/2027-01-01-pregate4-glmetal34-usb.log`, SHA-256
+`6305ae5fb395afddc4ce0586c1030aeb89372a6fdea3020dab49f17ec845154b`.
+
+Visto: aba GPU `done` 71/3/0/0/10 com `spritekit.texture` PASS magenta de
+novo, intermitente entre sessões com o mesmo frontend, e `spritekit.view`
+com 5 updates. Aba Metal `done` 106/22/1/8, só o SIGABRT nomeado do
+`mps.scale`, `metal.mem.room` PASS sem respring. O SceneKit lê a reflexão
+de vértice e de fragmento do `commonprofile`, incluindo `scn_node` ativo no
+índice 1, e mesmo assim seguiu branco com 4 updates no `scenekit.default`.
+Pré-Gate 4 segue aberto por SceneKit desenhando e SpriteKit estável;
+Gate 4 fechado.
