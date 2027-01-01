@@ -27,7 +27,7 @@ is recorded in docs/troika/METAL-PRE-GATE4.md with the image that carries it.
 diff --git a/crates/metal2vulkan-runtime/src/memory.rs b/crates/metal2vulkan-runtime/src/memory.rs
 --- a/crates/metal2vulkan-runtime/src/memory.rs
 +++ b/crates/metal2vulkan-runtime/src/memory.rs
-@@ -49,7 +49,10 @@ use std::sync::Mutex;
+@@ -49,6 +49,9 @@ use std::sync::Mutex;
  
  /// The size of a pooled block, at most the device's `maxMemoryAllocationSize`.
 -pub(super) const BLOCK_BYTES: u64 = 64 << 20;
@@ -38,7 +38,7 @@ diff --git a/crates/metal2vulkan-runtime/src/memory.rs b/crates/metal2vulkan-run
  
  /// What memory a resource needs.
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-@@ -1443,7 +1446,10 @@ fn place(
+@@ -1443,6 +1446,8 @@ fn place(
                  false => (whole, align_whole),
              };
 -            let dedicated = fit == Fit::Apart || size > maker.block_bytes / 2;
@@ -51,7 +51,7 @@ diff --git a/crates/metal2vulkan-runtime/src/memory.rs b/crates/metal2vulkan-run
 diff --git a/crates/metal2vulkan-runtime/src/buffer.rs b/crates/metal2vulkan-runtime/src/buffer.rs
 --- a/crates/metal2vulkan-runtime/src/buffer.rs
 +++ b/crates/metal2vulkan-runtime/src/buffer.rs
-@@ -935,7 +935,9 @@ pub(super) fn placed(requirements: vk::MemoryRequirements) -> vk::MemoryRequirements {
+@@ -935,6 +935,8 @@ pub(super) fn placed(requirements: vk::MemoryRequirements) -> vk::MemoryRequirements {
      let alignment = requirements.alignment.max(LINEAR_IMAGE_ALIGNMENT);
 -    let size = if requirements.size > BLOCK_BYTES / 2 {
 +    // Scion (troika): the exact size past a quarter of a block, matching memory.rs's
