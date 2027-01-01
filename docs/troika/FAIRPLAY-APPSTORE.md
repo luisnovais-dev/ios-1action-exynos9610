@@ -2310,3 +2310,27 @@ perfil (export/import do apple-auth) alem do UUID fixo.
   servidor quer coerencia entre o selo e o estado da sessao/conta (ex.: selo v7 emitido para
   outro hardware/OS nao vinculado, ou o v2 exige um fluxo anterior). Prox run: ver o Header do
   409 e o resultado das novas variantes do postdata.
+### fairplay-83 (host, sem aparelho): a causa real do `postdata` vazio, e a correção (2026-12-31/2027-01-01)
+
+**Decisivo, fora do aparelho**, com `gsa-srp-probe.py GSA_PROBE_POSTDATA=1` e a conta real (login completo:
+`init ec=0` com desafio, `complete ec=0` com `M2` verificado, sem pedir 2FA desta vez):
+
+- A réplica exata do 1º corpo do `postdata` do aparelho (sem `cfuids`/`noptkn`, com o `sn` nativo divergente do
+  `X-Apple-I-SRL-NO` do cabeçalho) deu **`HTTP 200` com 0 bytes** — reproduz o sintoma do aparelho fora dele.
+- Comparando todos os experimentos da matriz: **`cfuids`/`noptkn` não são a causa.** O que decide é se os
+  cabeçalhos `X-Apple-I-MD`/`-MD-M`/`-MD-RINFO` (o Anisette) estão **presentes** no pedido — com eles, a Apple
+  sempre responde certo (`{interval: ...}`), não importa o resto do corpo nem se o `sn` bate.
+
+**O bug**, achado lendo `postdata_add_anisette_headers()` em `inject_anisette.mm`: ela só preenchia os três
+cabeçalhos quando estavam **ausentes** (`valueForHTTPHeaderField: == nil`), e a linha de log dizia "headers
+added" **incondicionalmente**, mesmo quando nada foi sobrescrito. No aparelho (`fairplay-81`), esse log
+apareceu e mesmo assim a resposta ficou vazia — sinal de que o `akd` já tinha posto algo ali (mesmo que
+errado ou de outra sessão) antes do gancho rodar, e o gancho, por só agir quando `nil`, não substituiu.
+
+**Correção**: os três cabeçalhos agora são sempre forçados ao valor da identidade provisionada, e o log diz
+se havia algo do `akd` ali antes (`akd had MD=yes/no ...`) em vez de afirmar "added" sempre.
+
+**Imagem de teste**: `xnu-troika-fairplay-75.img`, SHA-256
+`dfd7abc2869034affb09c048355ca645a275827e3e9c849ab385c42ab0dc7d5b`. Montada sobre a mesma base da
+`fairplay-74` (kernel e loader idênticos, conferido por `cmp`), só com o `libhakios.anisette.dylib`
+recompilado. **Nunca iniciada.**

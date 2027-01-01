@@ -2019,7 +2019,18 @@ our_task_cancel(id self, SEL cmd)
  * SRL-NO, Client-Info, Device-Id -- but NOT X-Apple-I-MD/MD-M/MD-RINFO; host run fairplay-79:
  * dropping those three turns 200/interval into 200 {ec=-22410, sec=-1}, the payload StoreServices
  * cannot map (Unknown dialog). The akd asked anisetteDataForURLRequest for this URL but never
- * copied the OTP/MID/rinfo into the headers: put them there at task creation. */
+ * copied the OTP/MID/rinfo into the headers: put them there at task creation.
+ *
+ * fairplay-83 (host, gsa-srp-probe.py GSA_PROBE_POSTDATA=1, real account): confirmed off-device
+ * that the three headers being PRESENT is what turns the server's answer into 200/interval,
+ * independent of the rest of the body -- and that replaying the device's own first postdata body
+ * (no cfuids/noptkn) reproduces its exact 200/empty symptom. On the device (fairplay-81) this
+ * function logged "headers added" yet the reply stayed empty: the old code only set a header when
+ * `valueForHTTPHeaderField:` was nil, so if akd had already put ANY value there -- even one that
+ * does not match the session the request is actually going out for -- ours was skipped, while the
+ * log below fired unconditionally either way and claimed "added" regardless. Now the three headers
+ * are always forced to the provisioning identity's own values for this request, and the log says
+ * plainly whether each one replaced akd's own or filled an empty slot. */
 static id
 postdata_add_anisette_headers(id request)
 {
@@ -2033,18 +2044,18 @@ postdata_add_anisette_headers(id request)
 			return request;
 		}
 		const auto ah = AnisetteProvider::shared().headers();
-		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD"] == nil) {
-			set_request_header(rq, ns(ah.one_time_password), @"X-Apple-I-MD");
-		}
-		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD-M"] == nil) {
-			set_request_header(rq, ns(ah.machine_id), @"X-Apple-I-MD-M");
-		}
-		if ([rq valueForHTTPHeaderField:@"X-Apple-I-MD-RINFO"] == nil) {
-			set_request_header(rq, [NSString stringWithFormat:@"%llu", (unsigned long long)ah.routing_info],
-			                   @"X-Apple-I-MD-RINFO");
-		}
-		say("postdata: anisette headers added (MD %lu chars, MID %lu chars, rinfo present)",
-		    (unsigned long)ns(ah.one_time_password).length, (unsigned long)ns(ah.machine_id).length);
+		NSString *had_md = [rq valueForHTTPHeaderField:@"X-Apple-I-MD"];
+		NSString *had_mid = [rq valueForHTTPHeaderField:@"X-Apple-I-MD-M"];
+		NSString *had_rinfo = [rq valueForHTTPHeaderField:@"X-Apple-I-MD-RINFO"];
+
+		set_request_header(rq, ns(ah.one_time_password), @"X-Apple-I-MD");
+		set_request_header(rq, ns(ah.machine_id), @"X-Apple-I-MD-M");
+		set_request_header(rq, [NSString stringWithFormat:@"%llu", (unsigned long long)ah.routing_info],
+		                   @"X-Apple-I-MD-RINFO");
+		say("postdata: anisette headers forced (MD %lu chars, MID %lu chars, rinfo present; akd had "
+		    "MD=%s MID=%s RINFO=%s before)",
+		    (unsigned long)ns(ah.one_time_password).length, (unsigned long)ns(ah.machine_id).length,
+		    had_md != nil ? "yes" : "no", had_mid != nil ? "yes" : "no", had_rinfo != nil ? "yes" : "no");
 	} @catch (NSException *exception) {
 		say("postdata: anisette header add failed: %s", exception.reason.UTF8String ?: "(no reason)");
 	}
