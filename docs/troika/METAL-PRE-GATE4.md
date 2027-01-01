@@ -3720,3 +3720,62 @@ SpriteKit seguiu transparente; a sonda de valores mostrou no draw
 (`-1.71e+38` e `nan`, 8 não zeros em 160 bytes) enquanto posição e
 coordenada de textura chegam plausíveis. Pré-Gate 4 segue aberto só por
 SpriteKit e SceneKit desenhando; Gate 4 fechado.
+
+## Rodada off-line pós-`glmetal33`: degenerado era a sonda, uniforme de vértice do SceneKit segue sem ligar (2027-01-01)
+
+Sem aparelho, sem trava, sem PR e sem merge. Análise do log inteiro da
+`glmetal33` nas janelas do SpriteKit e do SceneKit, e correção menor nas
+duas cópias do frontend onde a causa é nomeável no código e no log.
+
+Visto no log, SpriteKit: o buffer do índice 0 não está degenerado. A
+reflexão do `FastSingle_VertexFunc` nomeia `buffer0:a_color:uchar4`
+(dataType 52, tamanho 4), e 160 bytes são 40 vértices de `uchar4`; a
+sonda lia esse buffer como `float`, e laranja (255,165,0,255) lido como
+float é exatamente `-1.71e+38`, enquanto magenta e branco são `nan`. Os
+8 não zeros são os 8 vértices usados de 40 (dois quads: o quadrado
+laranja e o texto do FPS em branco, na view; no processo fresco do
+`metal.spritekit`, 4 não zeros são o quad magenta), e posição e
+coordenada de textura têm a mesma contagem de usados. Quem escreve o
+índice 0 é o SpriteKit via `contents` (`SpriteKit+b10e4` na abertura,
+`SpriteKit+b1a90` por quadro), antes do encoder; o Jet só liga os
+índices 1, 0 e 2 (`Jet+efd0`) e desenha (`Jet+f47c`), e os `contents`
+entre a linha do draw e a da sonda são a própria sonda lendo. No
+processo fresco, valores, bindings e draw de 6 índices estão corretos
+para o alvo 64x64 de clear preto, e o pixel segue preto: a causa do
+transparente/preto está a jusante do frontend (conversão do `uchar4`,
+textura ou blend, nenhum nomeável neste log), não nos valores. A sonda
+tinha ainda um segundo defeito: o teto global de 8 draws foi gasto pela
+view (formato 80) antes do `spritekit.texture` (formato 70, 96x96), e o
+draw que falha nunca foi sondado na aba GPU.
+
+Visto no log, SceneKit: a reflexão respondida não ligou os uniformes de
+vértice. O vértice declara `buffer0:scn_frame` (unused),
+`buffer1:scn_node` (ativo, 64 bytes) e `buffer2:scn_commonprofile`
+(unused), mas todo draw `commonprofile` liga só o fragmento índice 0
+(arena de 262144 bytes, `SceneKit+10be70`) e o vértice índice 18 do
+vertex descriptor; nenhum índice 0, 1 ou 2 de vértice, nenhum `bytes`.
+O draw válido executa (census com contagem 900 na view, 36 no snapshot
+192x192, sem recusa do command buffer) e o branco é o clear: sem
+`scn_node`, a matriz do nó não chega ao vértice. O `nil` persiste todo
+quadro na view (o total do encoder fecha com pipeline id 0 nos quatro
+quadros), mas não envenena mais o buffer: o segundo draw é pulado e o
+válido pousa, e no snapshot nem `nil` aparece. Por que o SceneKit não
+liga o vértice não é nomeável ainda: a sonda de leitura de reflexão só
+observava `FastSingle`, então se ele lê `vertexArguments` era invisível;
+e `bufferStructType` responde `nil` para os structs, mas o fragmento
+`scn_commonprofile`, também struct com `nil`, foi ligado, o que enfraquece
+essa hipótese sozinha. Ligar a arena no índice 1 por conta própria seria
+inventar offset e conteúdo, e não foi feito.
+
+Correção implementada nas duas cópias do frontend, só sonda honesta: o
+índice 0 do `FastSingle` é decodificado como `uchar4` (primeiros 8 quads
+e contagem de quads não zeros), o teto da sonda passou a ser por formato
+de cor, para o draw do `spritekit.texture` ser sondado, e a sonda de
+leitura de reflexão passou a observar também `commonprofile`, para a
+próxima sessão nomear se o SceneKit lê `vertexArguments` e quais campos.
+Conformidade do frontend verde nas duas cópias e `docs-check` aprovado; a
+alteração pré-existente em `frontend-conformance-check.py` segue fora.
+Só compila até a sessão: não sabido se o SceneKit lê a reflexão de
+vértice e o que o faz não ligar, nem qual etapa a jusante apaga o quad
+do SpriteKit com valores e bindings corretos. Critério pré-Gate 4 segue
+aberto por SpriteKit e SceneKit desenhando, e o Gate 4 segue fechado.

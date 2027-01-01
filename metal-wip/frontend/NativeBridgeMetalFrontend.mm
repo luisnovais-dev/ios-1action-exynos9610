@@ -1309,7 +1309,11 @@ static BOOL nbReflectionBool(id object,NSString *key) {
 static bool nbReflectionProbeWanted(id object) {
  NSDictionary *values=objc_getAssociatedObject(object,&nbReflectionValuesKey);
  for(id value in values.allValues)
-  if([value isKindOfClass:[NSString class]] && [value containsString:@"FastSingle"])return true;
+  // glmetal33: SceneKit's commonprofile reflection is answered now, but it still binds no
+  // vertex uniform (only fragment idx0 and the vertex-descriptor idx18), and this probe only
+  // watched FastSingle, so whether SceneKit reads vertexArguments at all was invisible.
+  if([value isKindOfClass:[NSString class]] &&
+     ([value containsString:@"FastSingle"] || [value containsString:@"commonprofile"]))return true;
  return false;
 }
 static NSString *nbReflectionProbeDetail(id object) {
@@ -2608,25 +2612,54 @@ static void logForeignPipelineCallers() {
  }
  // glmetal31 vs 32 spritekit.texture: identical FastSingle bindings, order and contents calls,
  // magenta once and transparent once, so what differs is after the draw or in the values Jet
- // wrote. Name the values: first floats and nonzero count of each bound vertex buffer, capped.
+ // wrote. Name the values of each bound vertex buffer, capped. glmetal33: idx0 is a_color
+ // uchar4 (reflection dataType52; 160 bytes = 40 vertices x 4), so reading it as float named
+ // orange (255,165,0,255) -1.71e38 and magenta/white nan -- the values were right and the
+ // probe was wrong; decode idx0 as bytes, idx1/idx2 stay float. The cap is per colour format:
+ // the view (fmt80) spent the old global cap of 8 before spritekit.texture (fmt70, 96x96)
+ // drew, so the failing draw itself was never probed.
  if([self.currentPipelineSummary containsString:@"FastSingle"]) {
-  static std::atomic<uint64_t> fastDraws;
-  if(fastDraws.fetch_add(1)<8) {
+  static NSMutableDictionary *fastDrawsByFormat;
+  static dispatch_once_t fastOnce;
+  dispatch_once(&fastOnce,^{fastDrawsByFormat=[NSMutableDictionary dictionary];});
+  NSNumber *formatKey=@(self.passColor0Format);
+  NSUInteger fastSeen=0;
+  @synchronized(fastDrawsByFormat) {
+   fastSeen=[fastDrawsByFormat[formatKey] unsignedIntegerValue];
+   fastDrawsByFormat[formatKey]=@(fastSeen+1);
+  }
+  if(fastSeen<8) {
    NSMutableString *values=[NSMutableString string];
    NSDictionary *bound=self.probeBoundBuffers;
    for(NSNumber *slot in [bound.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-    NBBuffer *boundBuffer=bound[slot];const float *floats=(const float *)[boundBuffer contents];
-    NSUInteger count=[(id<MTLBuffer>)boundBuffer length]/4,nonzero=0;
+    NBBuffer *boundBuffer=bound[slot];
+    NSUInteger length=[(id<MTLBuffer>)boundBuffer length];
+    if([slot unsignedIntegerValue]==0) {
+     const uint8_t *bytes=(const uint8_t *)[boundBuffer contents];
+     NSUInteger quads=length/4,nonzero=0;
+     for(NSUInteger k=0;k<quads;k++)
+      if(bytes && (bytes[4*k]||bytes[4*k+1]||bytes[4*k+2]||bytes[4*k+3]))nonzero++;
+     NSMutableString *head=[NSMutableString string];
+     for(NSUInteger k=0;k<MIN(quads,(NSUInteger)8);k++)
+      [head appendFormat:@"%s%u,%u,%u,%u",k?" ":"",
+          bytes?bytes[4*k]:0,bytes?bytes[4*k+1]:0,bytes?bytes[4*k+2]:0,bytes?bytes[4*k+3]:0];
+     [values appendFormat:@" idx%@ len%lu nonzero%lu uchar4[%@]",
+         slot,(unsigned long)length,(unsigned long)nonzero,head];
+     continue;
+    }
+    const float *floats=(const float *)[boundBuffer contents];
+    NSUInteger count=length/4,nonzero=0;
     for(NSUInteger k=0;k<count;k++)if(floats && floats[k]!=0)nonzero++;
     [values appendFormat:@" idx%@ len%lu nonzero%lu head[%.3g %.3g %.3g %.3g %.3g %.3g %.3g %.3g]",
-        slot,(unsigned long)[(id<MTLBuffer>)boundBuffer length],(unsigned long)nonzero,
+        slot,(unsigned long)length,(unsigned long)nonzero,
         floats&&count>7?floats[0]:0,floats&&count>7?floats[1]:0,floats&&count>7?floats[2]:0,floats&&count>7?floats[3]:0,
         floats&&count>7?floats[4]:0,floats&&count>7?floats[5]:0,floats&&count>7?floats[6]:0,floats&&count>7?floats[7]:0];
    }
    nbCensusLog([NSString stringWithFormat:
-       @"native-metal: jet probe FastSingle draw values t=%llu ms target id%llu%@ caller %@",
+       @"native-metal: jet probe FastSingle draw values t=%llu ms target id%llu fmt%lu%@ caller %@",
        (unsigned long long)(gJournalBegan?(nowUs()-gJournalBegan)/1000:0),
-       (unsigned long long)self.passTargetID,values,nbFirstForeignCaller()]);
+       (unsigned long long)self.passTargetID,(unsigned long)self.passColor0Format,
+       values,nbFirstForeignCaller()]);
   }
  }
  [self censusDraw:[NSString stringWithFormat:@"indexed prim%lu count%lu type%lu indexBuffer id%llu off%lu inst%lu baseVertex%ld base%lu",
