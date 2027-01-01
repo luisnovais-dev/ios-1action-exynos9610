@@ -2819,3 +2819,61 @@ ou travar, sem segurar o aparelho para análise. Não sabido até a
 sessão: se `a` é destino de cópia do span, se o grafo aparece e se
 CoreImage e SpriteKit desenham. Critério pré-Gate 4 segue aberto e o
 Gate 4 continua fechado.
+
+## Sessão `glmetal25` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida à 00:24:04 -03 gravando frente, hora e imagem, e
+liberada ao fim da sessão após retorno ao fastboot com slot `b`
+conferido e ausência da trava conferida. Só `fastboot boot` pela RAM,
+nenhuma partição escrita e nunca Android. Rota VM ao desktop pelo proxy
+Tailscale e desktop ao MacBook pelo Tailscale com a mesma chave. A
+imagem foi copiada ao MacBook com 53.164.032 bytes e SHA-256
+`fd12137bae17dbf85803050f81b5c5533c20b30eda26e471e7cb407d5a516651`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 1,7 GiB livres; removida só a imagem própria superada
+`glmetal23`, com hash conferido antes, mantidas `glmetal24` e
+`glmetal25`. Log filtrado em
+`logs/2027-01-01-pregate4-glmetal25-usb.log`, SHA-256
+`f047e03b575626db712e64f9000441c13356994fbc159ea09df3a511306fbf13`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`, e o job de boot removeu os logs das duas abas. A
+cópia do slot 22 completou nas 20 chamadas, sem queda: na primeira, os
+oito qwords de `a` chegaram zero; nas seguintes, `a` já continha os
+bytes do módulo anterior, ou seja, `a` é mesmo um buffer de destino
+reutilizado que a cópia sobrescreve. A aba GPU rodou primeiro e
+inteira e fechou `done` em 69 PASS, 5 FAIL, 0 CRASHED, 0 HUNG e 10
+SKIP em 84 testes em 39,1 s, contra 69/3/0/2/10 em 96,1 s da
+`glmetal24`: os dois HUNG viraram FAIL rápidos, sem espera de 30,2 s
+nem de 26,2 s. CoreImage e SpriteKit seguem sem desenhar,
+`coreimage.software` e `coreimage.default` pretos e
+`spritekit.texture` transparente, e nenhum grafo de stitching
+apareceu no censo. O caminho depois dos slots ganhou nome no log:
+depois das oito funções, a criação de biblioteca é tentada e recusada
+com `Metal library creation failed`, domínio `MTLLibraryErrorDomain`
+código 3, `incompatible module, module was built for '_ci_early_out'
+which is not compatible with the target (air64-apple-ios16.5.0)`, uma
+vez em cada um dos três testes, junto do `Failed to load
+'ci_filters_stitchable' Metal library`. Ou seja, com o destino
+preenchido o chamador sai dos slots e tenta montar a biblioteca, e a
+recusa mora no módulo entregue ou no alvo anunciado, não mais no par
+21/22 sem efeito.
+
+A aba Metal fechou `done` em 104 PASS, 23 FAIL, 2 CRASHED e 8 SKIP em
+137 testes, os mesmos números das `glmetal22` e `glmetal23`, com
+progressão por aberturas: `metal.mps` passou, `mps.scale` segue no
+SIGABRT conhecido, `metal.scenekit` segue branco,
+`metal.perf.control` passou com 2,30 ms e o respring por jetsam
+repetiu após o `metal.mem.room` com footprint de 2.572 MB, que na
+abertura seguinte consta como marcador CRASHED antes do `done`.
+
+Não sabido: por que o módulo entregue é lido como construído para
+`_ci_early_out` e incompatível com o alvo `air64-apple-ios16.5.0`, se
+o span do slot 21 começa no ponto certo do módulo, se o destino `a`
+esperava outra forma dos bytes, ou se o alvo anunciado pelo frontend
+diverge do que a biblioteca espera. A próxima iteração off-line é
+rever essa recusa contra o span entregue e o alvo, sem fingir
+capacidade. Critério pré-Gate 4 segue não fechado, porque CoreImage e
+SpriteKit não desenham, houve SIGABRT do `mps.scale` e respring, e o
+SceneKit segue branco; Gate 4 continua fechado.
