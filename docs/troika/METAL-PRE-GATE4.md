@@ -4283,3 +4283,19 @@ runtime descarta back face no triple default explícito, qual
 depende de o setter default chegar ao runtime por efeito colateral fora
 da semântica do Metal. Critério pré-Gate 4 segue aberto só pelo SpriteKit
 desenhando de forma estável; Gate 4 fechado.
+
+### Sessão glmetal40 (2027-01-01): triple raster omitido, fresco segue preto, rt=0x0
+
+Imagem `xnu-troika-glmetal40.img`, SHA-256
+`44cfe1ae3e09999976994a49a7825ac8318baad94e380ac10f924e0f4c1c4390`,
+`restart_to=fastboot`, frontend do commit `8b3bdee`, aba Metal primeiro.
+Trava às 06:10:37 -03, só `fastboot boot` pela RAM, slot `b` antes e
+depois, nenhuma partição escrita, trava liberada e conferida ausente;
+removida só a `glmetal38` superada.
+
+Visto: o draw fresco saiu com `cull=0 winding=0 fill=0(default-not-sent)`,
+`viewport=unset` e `rt=0x0 array0 samples0`, e o `metal.spritekit` seguiu
+preto nas duas aberturas, refutando o triple raster explícito. Aba Metal
+`done` 107/21/1/8 só com o SIGABRT nomeado, `metal.scenekit` PASS; depois
+`spritekit.texture` PASS e aba GPU 70/4/0/0/10. Pré-Gate 4 aberto só pelo
+SpriteKit estável; Gate 4 fechado.
