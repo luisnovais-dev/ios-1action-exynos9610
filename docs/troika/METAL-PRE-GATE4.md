@@ -4570,3 +4570,21 @@ GPU neste caminho, se o flush fecha o fresco preto nas duas aberturas e
 se o custo dele aparece no `metal.perf.control`. Critério pré-Gate 4
 segue aberto só pelo SpriteKit desenhando de forma estável; Gate 4
 fechado.
+
+### Tentativa da glmetal43, 2027-01-01: bloqueada sem boot
+
+Luis autorizou testar a `glmetal43` pronta. Pré-voo fechou: imagem de
+52.961.280 bytes, SHA-256 `2f4e4f19…`, `restart_to=fastboot` na linha de
+boot-args, copiada ao MacBook em arquivo novo com tamanho e hash
+idênticos dos dois lados, aparelho em fastboot no slot `b`, trava livre e
+2,3 GiB livres no MacBook; só a `glmetal41` superada foi removida, com
+hash conferido antes, mantidas `glmetal42` e `glmetal43`. A trava foi
+adquirida às 09:24:45 -03 gravando frente, hora e imagem. O roteiro de
+sessão não encontrou o aparelho em fastboot, não emitiu boot nenhum e
+não gerou log serial; conferências seguintes mostraram o aparelho
+ausente do USB do MacBook, sem fastboot e sem porta serial. A trava foi
+liberada com essa evidência, nenhuma partição foi escrita e nada foi
+visto no aparelho nesta tentativa. A `glmetal43` segue só compilada e
+não provada; o critério pré-Gate 4 segue aberto só pelo SpriteKit
+estável e o Gate 4 segue fechado. Retomar exige o aparelho presente no
+USB do MacBook em fastboot no slot `b`.
