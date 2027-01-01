@@ -3377,3 +3377,57 @@ até a sessão: quais argumentos os módulos `FastSingle` declaram, se o
 Jet lê a reflexão entregue e passa a ligar os buffers de 640, 320 e
 160 bytes e a textura, e se o SpriteKit desenha. Critério pré-Gate 4
 aberto e Gate 4 fechado.
+
+## Sessão `glmetal30` (2027-01-01, madrugada, aparelho pela trava)
+
+Sessão curta sem teste que dependa de interação do mantenedor. A trava
+atômica foi adquirida às 02:26:01 -03 gravando frente, hora e imagem, e
+liberada ao fim após retorno ao fastboot com slot `b` conferido e
+ausência da trava conferida. Só `fastboot boot` pela RAM, nenhuma
+partição escrita e nunca Android. A imagem foi copiada ao MacBook com
+53.217.280 bytes e SHA-256
+`ab3dc0fb75e37d05541bae8be7eaaddfa96efbf791625a12f57fce8c02a2a130`
+idênticos dos dois lados, `restart_to=fastboot` confirmado dentro da
+cópia e disco com 2,1 GiB livres depois da cópia; removida só a imagem
+própria superada `glmetal28`, com hash conferido antes, mantidas
+`glmetal29` e `glmetal30`. Log filtrado em
+`logs/2027-01-01-pregate4-glmetal30-usb.log`, SHA-256
+`def12f561a51ead2b52c8fd7bb69d957c09b9286cb2a9d0ea15fb6d2357aca98`.
+
+Visto no aparelho: boot estável com zero `hakios-guard` e zero
+`MESA: error: mmap`. A reflexão foi entregue e nomeada no log: o
+`FastSingle_VertexFunc` declara `buffer0:a_color:uchar4`,
+`buffer1:a_position:float4` e `buffer2:a_tex_coord:float2`, que casam
+exatamente com os buffers de 160, 640 e 320 bytes que o Jet aloca e
+preenche, e o `FastSingle_FragFunc` declara `texture0:u_texture` e
+`sampler0:u_texture_sampler`; o pipeline foi criado com
+`reflectionrequested-answered`. Mesmo assim o Jet não ligou nada: os
+draws `FastSingle` seguem com bindings vazios, `spritekit.texture`
+segue transparente e `spritekit.view` falhou com 13 updates em 1,1 s.
+Ou seja, a hipótese de que faltava só a reflexão está refutada como
+suficiente; a peça que falta está entre a reflexão entregue e a
+decisão de ligar, e ainda não tem nome provado. A reflexão dos kernels
+do MPS também foi respondida dos metadados reais, com os buffers de
+struct nomeados `(structType-nil)`; a do pipeline `commonprofile` do
+SceneKit seguiu recusada e sem linha de motivo no log, o que é defeito
+do censo a corrigir na próxima rodada.
+
+A aba GPU fechou `done` em 71 PASS, 3 FAIL, 0 CRASHED, 0 HUNG e
+10 SKIP em 84 testes em 38,2 s, com `coreimage.software` e
+`coreimage.default` PASS, `scenekit.default` PASS com 32 updates em
+1,0 s e as falhas `es1.fbo.d24s8`, `spritekit.view` e
+`spritekit.texture`. A aba Metal fechou `done` em 103 PASS, 23 FAIL,
+3 CRASHED e 8 SKIP em 137 testes em 70,4 s, com `metal.mps`,
+`mps.histogram`, `mps.blur`, `mps.convolution` e `mps.probe`
+passando, `mps.scale` no SIGABRT conhecido, `metal.scenekit` branco,
+`metal.spritekit` falhando, `metal.perf.control` com 2,31 ms na
+abertura quente e 8,01 ms na fria seguinte, e respring por jetsam após
+o `metal.mem.room` com footprint de 2.572 MB. Critério pré-Gate 4
+segue não fechado, porque o SpriteKit não desenha, houve SIGABRT do
+`mps.scale` e respring, e o SceneKit segue branco; Gate 4 continua
+fechado. Próxima iteração off-line: nomear o que o Jet confere entre
+receber a reflexão e ligar os buffers, começando pelos campos dos
+objetos de argumento entregues, pelas queries de capacidade do device
+na janela do SpriteKit e por qualquer caminho de binding fora dos
+seletores já censurados, e corrigir o censo para nomear o motivo de
+toda reflexão recusada.
