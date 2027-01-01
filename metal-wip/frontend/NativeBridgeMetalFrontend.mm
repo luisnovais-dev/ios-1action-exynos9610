@@ -1152,7 +1152,10 @@ static void **nbLibraryDataVtable() {
  CC_SHA256(module,(CC_LONG)moduleLength,object->hash);
  object->refcount=1;
  object->bytesObject=(void *)CFBridgingRetain(_libraryDataBytes);
- object->nameObject=(void *)CFBridgingRetain(_libraryDataFunctionName.length?_libraryDataFunctionName:(_name?:@""));
+ // glmetal26: inner span carrying air64 was still refused as built for '_ci_early_out',
+ // the first function name, so the caller reads this field where the module target
+ // belongs. Announce the carried module's true target instead of the function name.
+ object->nameObject=(void *)CFBridgingRetain(@"air64-apple-ios16.5.0");
  object->bytesLength=_libraryDataBytes.length;
  object->bytes=(const uint8_t *)_libraryDataBytes.bytes;
  objc_setAssociatedObject(self,&key,[NSValue valueWithPointer:object],OBJC_ASSOCIATION_RETAIN_NONATOMIC);

@@ -2987,3 +2987,40 @@ do objeto, sem fingir capacidade. Critério pré-Gate 4 segue não
 fechado, porque CoreImage e SpriteKit não desenham, houve SIGABRT do
 `mps.scale` e respring, e o SceneKit segue branco; Gate 4 continua
 fechado.
+
+## Iteração pós-`glmetal26`: alvo anunciado no objeto e imagem `glmetal27`
+
+Só compila até a próxima sessão. A recusa nomeia `_ci_early_out`, a
+primeira função, onde o triple do módulo deveria estar, e o span
+interno carrega `air64` perto do fim, provado na `glmetal26`. O campo
+de objeto depois dos bytes no objeto `MTLLibraryData` emulado carregava
+o nome da função; se o chamador lê esse campo onde o alvo do módulo
+pertence, o erro é exatamente o visto. A sonda muda uma variável só:
+esse campo passa a anunciar `air64-apple-ios16.5.0`, o alvo verdadeiro
+do módulo carregado, mantendo span interno, cópia do slot 22 e resto
+iguais. Recusa mudando ou sumindo nomeia o campo; recusa igual mata
+essa leitura e aponta para os campos seguintes do objeto ou para o
+caminho depois dos slots. Conformidade verde neste computador nas duas
+cópias e a alteração pré-existente em
+`core/tools/metal/frontend-conformance-check.py` segue fora.
+
+As duas cópias compilaram no desktop com o theos, SDK iPhoneOS 16.5,
+alvo `arm64-apple-ios16.0` e `-O1`, 295 avisos em cada. O plug-in da
+cópia `metal-wip` tem 985.688 bytes e SHA-256
+`b6f2a2547fe31cacf0511f64f5630927ae3faea852791b98e512de8731ec7e79`; o
+da cópia `core`, só compilada, tem 981.560 bytes e SHA-256
+`a1df72e606477bcd11b471de2cbcf6fb85a0b8b88f0b55ef0a7f52e3efc37d68`. O
+ramdisk `glmetal-root27.apfs` tem 24.195.072 bytes e SHA-256
+`0d3a7dffa961b852f9b73da78e75a741a3b520518f62f4ad2eab2622b8d6ae3f`,
+diferindo da árvore da `glmetal26` em exatamente um dos 505 arquivos,
+o plug-in, com reextração idêntica. A imagem `xnu-troika-glmetal27.img`
+está no desktop em
+`~/Documentos/ios-sweet/metal-nativo-pregate4-rodada14-20270101/`,
+arquivo novo, 53.164.032 bytes, SHA-256
+`fd9376c5751131f12fa7c7d83b0e7b794eefca25957a49189bf7757e4dcf6d7e`, com
+`restart_to=fastboot` confirmado dentro dela. Fila curta igual à da
+`glmetal26`: trava, pré-voo com hash dos dois lados e limpeza só de
+imagem própria superada, aba GPU inteira primeiro, aba Metal com
+`metal.mem.room` por último em abertura fresca, retorno ao fastboot
+slot `b` e liberação imediata. Critério pré-Gate 4 aberto e Gate 4
+fechado.
