@@ -239,6 +239,16 @@ def probe_postdata_stage(hdrs, cpd, urls, session, gs_url):
         ("device shape hb+urlswitch+md+ptkn", no_token,
          {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
          {"Header": {}, "Request": {"ptkn": "AB" * 32, "sn": "MISMATCH00000"}}),
+        # fairplay-82: the device's FIRST postdata carries NO cfuids/noptkn, but 17 fields; the
+        # second adds cfuids+noptkn and answers interval. Reproduce the first body: all the
+        # device keys (with the native sn != header SRL-NO) and no cfuids/noptkn.
+        ("first-body replica (no cfuids/noptkn, native sn)", dev_hdrs,
+         {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
+         {"Header": {},
+          "Request": {"cdpStatus": 0, "circleStatus": 0, "clbg": 0, "clcg": 0, "clhs": 0,
+                       "dc": 0, "dec": 0, "dn": 0, "event": 0, "loc": 0, "otStatus": 0,
+                       "prkgen": 0, "prtn": 0, "rep": 0, "services": 0,
+                       "sn": "MISMATCH00000", "ut": 0, "ptkn": "AB" * 32}}),
         ("device shape without sn mismatch", no_token,
          {"X-Apple-HB-Token": hb_hdr, "X-Apple-I-UrlSwitch-Info": urlswitch_idms},
          {"Header": {}, "Request": {"ptkn": "AB" * 32, "sn": hdr_serial}}),
@@ -321,8 +331,10 @@ def probe_mme_stage(hdrs, cpd, session, email):
         print("  mme: the session has no adsid/com.apple.gs.idms.pet token")
         return
     device = hdrs.get("X-Mme-Device-Id", "")
+    # the device's own v2 body carries com.apple.gamecenter too (captured req-keys); mirror it
     delegates = {"com.apple.mobileme": {},
-                 "com.apple.private.ids": {"protocol-version": "4"}}
+                 "com.apple.private.ids": {"protocol-version": "4"},
+                 "com.apple.gamecenter": {}}
 
     def mme_headers(content_type):
         h = dict(hdrs)
@@ -344,6 +356,10 @@ def probe_mme_stage(hdrs, cpd, session, email):
             print("    top=%s" % type(r).__name__)
             return None
         print("    top=%s" % sorted(r.keys()))
+        # fairplay-82: the 409's Header dictionary carries the server's opaque error ids
+        hdr = r.get("Header")
+        if isinstance(hdr, dict):
+            print("    Header={%s}" % ", ".join("%s=%r" % (k, str(v)[:80]) for k, v in sorted(hdr.items())))
         # Apple's error dialogs carry the reason in these fields (text, no account data)
         for k in ("ErrorID", "DialogType", "localizedError", "description", "Body"):
             v = r.get(k)
