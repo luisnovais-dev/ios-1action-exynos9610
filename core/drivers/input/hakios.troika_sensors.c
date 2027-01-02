@@ -1718,10 +1718,34 @@ tchub_ipc_query(struct tchub_hw *hw, uint32_t reason, const uint8_t *data, uint3
 				got[at + i] = (uint8_t)(word >> (8 * i));
 			}
 		}
-		if (!tchub_packet_ok(got, size, &got_seq, &got_reason, &payload)) {
-			say("tchub: %u: a hub packet of %u bytes failed sync, length or CRC (first bytes %02x %02x %02x %02x)\n",
-			    hw->stage, size, got[0], size > 1 ? got[1] : 0, size > 2 ? got[2] : 0, size > 3 ? got[3] : 0);
-			continue;
+		{
+			/* replies arrive with a leading ff byte before the sync; the CRC decides the framing */
+			uint32_t off = 0;
+			bool ok = tchub_packet_ok(got, size, &got_seq, &got_reason, &payload);
+
+			if (!ok && size > 1 && got[1] == TCHUB_PACKET_SYNC) {
+				if (tchub_packet_ok(got + 1, size - 1, &got_seq, &got_reason, &payload)) {
+					off = 1;
+					ok = true;
+				} else if (size > 2 &&
+				    tchub_packet_ok(got + 1, size - 2, &got_seq, &got_reason, &payload)) {
+					off = 1;
+					ok = true;
+				}
+			}
+			if (!ok) {
+				say("tchub: %u: a hub packet of %u bytes failed sync, length or CRC:", hw->stage, size);
+				for (uint32_t i = 0; i < size && i < 32; i++) {
+					say(" %02x", got[i]);
+				}
+				say("\n");
+				continue;
+			}
+			if (off) {
+				for (uint32_t i = 0; i + off < size; i++) {
+					got[i] = got[i + off];
+				}
+			}
 		}
 		say("tchub: %u: hub packet seq %u reason %x payload %u bytes\n", hw->stage, got_seq, got_reason, payload);
 		if (got_seq != seq) {
