@@ -3094,3 +3094,28 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   foi decodificado por este agente.
 - **Creditos**: github.com/majd/ipatool (MIT) -- execucao do cliente de referencia; nenhum codigo copiado
   para este repositorio, so a invocacao externa e a leitura do seu wire para documentar o protocolo.
+
+### fairplay-116 (host, 2027-01-01): cadeia validada do ipatool portada para o nosso probe/helper
+
+- **Fonte**: a sessao completa da fairplay-115 (`RP -> SP -> otp/1.5/finish -> native ->
+  BadLogin(2FA) -> native`, com `LOGIN_SUCCESS`), diff de wire no log do mantenedor.
+- **Helper** (`native-provision-probe.mm`): o payload do `otp/1.5/finish` agora e
+  `{clientData, guid, kbsync}`, com `kbsync = generate_kbsync(^0, hardware6)` base64
+  (apple-auth `store_core`; dsid `^uint64(0)` = `storeAnisetteDSID` do ipatool). Build do
+  wrapper inclui `store/core.cpp` + `sap_store_crypto.cpp` (o `aes_cbc` do transport).
+- **Probe** (`gsa-srp-probe.py`, bloco de acoes do native): `RP` -> retry sem
+  `X-Apple-I-MD/-MD-M/-MD-RINFO` (mantem `-LU`); `SP` -> provisioning via helper (agora
+  com kbsync) -> retry com o par AMD persistido; `SM` continua a reutilizar o perfil;
+  `MZFinance.BadLogin.Configurator_message` pos-provisioning e tratado como **pedido de
+  2FA**: com `GSA_PROBE_2FA_CODE` (fornecido pelo mantenedor **no disparo**, nunca antes),
+  retry unico na mesma sessao com `password+code` reassinado, reportando
+  `passwordToken_present` sem nunca imprimir valor.
+- **Validacao pendente, nao concluida**: duas rodadas do probe completo morreram **antes**
+  do native, no GSA SRP (`503`, depois `ec=-22406` "correct password") -- cooldown da
+  borda apos a sessao validada de hoje, nao falha da cadeia portada (o helper compila e o
+  py_compile passa; o finish com kbsync nao foi exercitado ao vivo nesta rodada).
+  **Nao enviar codigo 2FA ate a borda esfriar**; a sessao de validacao deve ser uma so:
+  disparar -> aguardar o pedido -> mantenedor envia os 6 digitos -> retry automatico.
+- **Creditos**: github.com/majd/ipatool (MIT, cadeia RP/SP/kbsync/finish); apple-auth (MIT,
+  `generate_kbsync`/`ProvisioningSession`).
+

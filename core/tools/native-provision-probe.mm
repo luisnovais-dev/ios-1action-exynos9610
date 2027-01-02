@@ -21,6 +21,7 @@
 // vendored apple-auth (MIT). No Apple asset is embedded or committed.
 #import <Foundation/Foundation.h>
 #include "apple_auth/core.hpp"
+#include "apple_auth/store_core.hpp"
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -145,7 +146,12 @@ static int run(int argc, char **argv)
 		                                        static_cast<std::uint32_t>(time(nullptr)),
 		                                        apple_auth::ProfileKind::store);
 		NSString *clientData = @(apple_auth::base64(session.request()).c_str());
-		NSDictionary *payload = @{@"clientData" : clientData, @"guid" : guid};
+		// fairplay-116 (host): the validated ipatool chain (fairplay-115) sends
+		// {clientData, kbsync} to otp/1.5/finish, with kbsync generated for dsid ^0
+		// (storeAnisetteDSID) over the same 6-byte hardware id. Our finish omitted it.
+		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(hw));
+		NSString *kbsync64 = @(apple_auth::base64(kbsync).c_str());
+		NSDictionary *payload = @{@"clientData" : clientData, @"guid" : guid, @"kbsync" : kbsync64};
 		NSError *serError = nil;
 		NSData *body = [NSPropertyListSerialization dataWithPropertyList:payload format:NSPropertyListXMLFormat_v1_0 options:0 error:&serError];
 		if (body == nil) {

@@ -596,7 +596,18 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         # our account never gets offered SP in the first place (see FAIRPLAY-APPSTORE.md fairplay-98).
         # fairplay-110: the action header arrives lowercase (x-apple-amd-action) and the
         # challenge in x-apple-amd-data; SM is the same provisioning family as SP.
-        rh_lower = {str(k).lower(): v for k, v in rh.items()}
+        # fairplay-116 (host): RP (validated chain, fairplay-115): re-provision -- drop the
+        # AuthKit I-MD headers and retry the same signed body once; SP then arrives.
+        if rh_lower.get("x-apple-amd-action") == "RP":
+            h_rp = {k: v for k, v in h2.items() if k.lower() not in (
+                "x-apple-i-md", "x-apple-i-md-m", "x-apple-i-md-rinfo")}
+            st_rp, raw_rp, rh_rp = http(url, h_rp, req_body, "POST")
+            low_rp = {str(k).lower(): v for k, v in rh_rp.items()}
+            print("  native auth [%s]: RP -> retry without I-MD* -> HTTP %d (%d bytes) amd-action=%s" %
+                  (label, st_rp, len(raw_rp), low_rp.get("x-apple-amd-action")))
+            # feed the SP that follows into the provisioning handling below
+            rh = rh_rp
+            rh_lower = low_rp
         if rh_lower.get("x-apple-amd-action") in ("SP", "SM"):
             amd_data = rh_lower.get("x-apple-amd-data") or ""
             print("  native auth [%s]: amd-action=%s data=%d chars" % (label, rh_lower.get("x-apple-amd-action"), len(amd_data)))
@@ -645,7 +656,38 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 # (ErrAuthCodeRequired on the reference client). If the body asks for a code and
                 # no code was supplied yet, a fresh GSA_PROBE_2FA_CODE retry is the step-3 flow;
                 # log the ask explicitly so the maintainer knows when to send the code.
-                if raw3 and b"Configurator" in raw3 or (extra and "BadLogin" in extra):
+                # fairplay-116: MZFinance.BadLogin.Configurator_message after provisioning is
+                # the server's "2FA required" signal (fairplay-115), not a credential failure.
+                # With GSA_PROBE_2FA_CODE present (maintainer-supplied, at trigger time only),
+                # retry once in this same session with password+code, re-signed.
+                if extra and "BadLogin" in extra:
+                    print("  native auth [%s]: 2FA required (BadLogin after provisioning)" % label)
+                    code_2fa = os.environ.get("GSA_PROBE_2FA_CODE", "")
+                    if code_2fa:
+                        body_2fa = plistlib.dumps({
+                            "appleId": email, "attempt": "1", "guid": guid,
+                            "password": password + code_2fa, "rmp": "0", "why": "signIn",
+                        }, fmt=plistlib.FMT_XML)
+                        sig_2fa = (_sign_with(signer, [], body_2fa) if os.path.exists(signer) else None) or (
+                            _sign_with(ipatool_signer, [guid], body_2fa) if os.path.exists(ipatool_signer) else None)
+                        h4 = dict(h3)
+                        if sig_2fa:
+                            h4["X-Apple-ActionSignature"] = sig_2fa
+                        st4, raw4, rh4 = http(url, h4, body_2fa, "POST")
+                        low4 = {str(k).lower(): v for k, v in rh4.items()}
+                        has_token = False
+                        extra4 = ""
+                        try:
+                            r4 = plistlib.loads(raw4)
+                            if isinstance(r4, dict):
+                                has_token = bool(r4.get("passwordToken"))
+                                extra4 = " top=%s customerMessage=%s passwordToken_present=%s" % (
+                                    sorted(r4.keys()), r4.get("customerMessage"), has_token)
+                        except Exception:
+                            extra4 = " bytes=%d" % len(raw4)
+                        print("  native auth [%s]: 2FA retry -> HTTP %d (%d bytes) amd-action=%s%s" %
+                              (label, st4, len(raw4), low4.get("x-apple-amd-action"), extra4))
+                elif raw3 and b"Configurator" in raw3:
                     print("  native auth [%s]: server is asking for the 2FA step -- supply the code now" % label)
 
     # fairplay-90 (host): majd/ipatool#525 does NOT sign auth/v1/native at all -- it dropped that

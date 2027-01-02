@@ -39,7 +39,8 @@ xcrun clang++ -std=c++20 -O1 -fobjc-arc -Wno-deprecated-declarations \
 xcrun clang++ -std=c++20 -O1 -fobjc-arc -Wno-deprecated-declarations \
 	-I "$vendor/include" -I "$vendor/src" -I "$root/userland/src" \
 	"$vendor/src/adi/core.cpp" $(find "$vendor/src/adi" -name '*.cpp' ! -name 'core.cpp' | sort) \
-	"$root/userland/src/inject_anisette_crypto.cpp" "$here/native-provision-probe.mm" \
+	"$vendor/src/store/core.cpp" \
+	"$root/userland/src/inject_anisette_crypto.cpp" "$root/userland/src/sap_store_crypto.cpp" "$here/native-provision-probe.mm" \
 	-framework Foundation -framework Security -o "$dir/native-provision-probe"
 GSA_PROBE_HELPER="$dir/gsa-probe-adi" GSA_PROBE_SAP_SIGNER="$dir/sap-sign-probe" \
 	GSA_PROBE_STORE_AMD_HELPER="$dir/store-amd-probe" GSA_PROBE_NATIVE_PROVISION_HELPER="$dir/native-provision-probe" GSA_PROBE_NATIVE_STATE_DIR="$state/native" GSA_PROBE_STATE="$state" \
