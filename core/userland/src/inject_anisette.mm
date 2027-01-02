@@ -2366,6 +2366,11 @@ our_aias_did_complete(id self, SEL cmd, id session, id task, id error)
  * for the auth hosts -- pass-through, the request and the response are only read -- and the plain
  * (delegate) constructor logs the request body, which is all it can see. */
 static const char kAuthCaptureWrappedKey = 0;
+/* fairplay-124b: X-DSID captured pre-strip on the plain/delegate path (the wrapped path
+ * already passes it via capturedDsid); keyed on the TASK here (the complete callback only
+ * has the task, whose originalRequest may be an immutable copy without our headers).
+ * Declared here, BEFORE our_data_task_plain, so the association compiles in order. */
+static const char kNativeStoreDsidKey = 0;
 
 static bool
 auth_capture_want(id request)
@@ -2747,14 +2752,18 @@ native_handle_store_sm(NSURLRequest *request, id response, id data, NSString *ds
 			say("store SM: sync answered RP -- profile erased, next attempt re-provisions via SP");
 			return;
 		}
-		/* Refresh AMD headers from the (now synced) persisted profile so the caller's retry --
-		 * which reuses this request object -- carries a fresh OTP counter pair. */
+		/* Refresh AMD headers from the (now synced) persisted profile. On the WRAPPED path this
+		 * mutates the live NSMutableURLRequest the caller may re-send. On the DELEGATE path the
+		 * request here is task.originalRequest (immutable copy) so the mutation is a no-op --
+		 * and that is fine, because the caller's NEXT attempt rebuilds its headers through
+		 * our_ams_add_anisette, which reads store_headers() i.e. this same synced profile.
+		 * The mutation stays as a best-effort for the wrapped path. */
 		auto amd = AnisetteProvider::shared().store_headers();
 		if ([request isKindOfClass:[NSMutableURLRequest class]]) {
 			[(NSMutableURLRequest *)request setValue:ns(amd.one_time_password) forHTTPHeaderField:@"X-Apple-Amd"];
 			[(NSMutableURLRequest *)request setValue:ns(amd.machine_id) forHTTPHeaderField:@"X-Apple-Amd-M"];
 		}
-		say("store SM: sync done (synced=%d), real attempt AMD refreshed for the caller's retry", sync.synced ? 1 : 0);
+		say("store SM: sync done (synced=%d); next attempt reads AMD from the synced profile", sync.synced ? 1 : 0);
 		} catch (const std::exception &error) {
 			/* fairplay-123 (re-review ALTA-2): C++ exceptions (HttpError) must never escape the
 			 * completion handler -- the caller's original handler runs after this function. */
@@ -2815,13 +2824,22 @@ our_data_task_plain(id self, SEL cmd, id request)
 {
 	request = mme_v1_rewrite(request);
 	request = postdata_add_anisette_headers(request);
+	/* fairplay-124b: capture X-DSID pre-strip for the SM handler on this path (see
+	 * kNativeStoreDsidKey); associated to the TASK below once it exists. Never logged. */
+	NSString *dsidPreStripPlain = [request isKindOfClass:[NSURLRequest class]]
+	                                  ? [(NSURLRequest *)request valueForHTTPHeaderField:@"X-DSID"] : nil;
 	request = native_login_strip_extra_headers(request);
 	if (auth_capture_want(request) &&
 	    objc_getAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey) == nil) {
 		auth_capture_log(request, nil, nil, nil, nil, "sent");
 		auth_capture_watch(self, request);
 	}
-	return ((id (*)(id, SEL, id))original_data_task_plain)(self, cmd, request);
+	id task = ((id (*)(id, SEL, id))original_data_task_plain)(self, cmd, request);
+	if (task != nil && dsidPreStripPlain != nil) {
+		objc_setAssociatedObject(task, (const void *)&kNativeStoreDsidKey, dsidPreStripPlain,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	return task;
 }
 
 /* fairplay-62: the akd sign-in tasks (lookup/v2, postdata) are built with the plain, delegate-based
@@ -3014,6 +3032,16 @@ our_aic_complete(id self, SEL cmd, id session, id task, id error)
 			request = nil;
 		}
 		if (auth_capture_want(request)) {
+			/* fairplay-124b: handle store SM on THIS path too (delegate/plain is what accountsd
+			 * actually uses -- the wrapped completion handler never sees its reply). Runs BEFORE
+			 * the original complete below, exactly like the wrapped handler; exceptions are
+			 * contained inside native_handle_store_sm. */
+			id storedDsid = objc_getAssociatedObject(task, (const void *)&kNativeStoreDsidKey);
+			id preStripDsid = storedDsid ?: [(NSURLRequest *)request valueForHTTPHeaderField:@"X-DSID"];
+			id completeResponse = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
+			id completeData = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
+			if (completeResponse == nil) { @try { completeResponse = [(NSURLSessionTask *)task response]; } @catch (NSException *e) { completeResponse = nil; } }
+			native_handle_store_sm(request, completeResponse, completeData, preStripDsid);
 			id buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
 			id response = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
 			if (response == nil) {
@@ -3031,6 +3059,7 @@ our_aic_complete(id self, SEL cmd, id session, id task, id error)
 	}
 	objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(task, (const void *)&kNativeStoreDsidKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	IMP original = NULL;
 	{
 		std::lock_guard<std::mutex> guard(auth_capture_mu);
