@@ -3625,3 +3625,12 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   caminho para substituir o consumo inteiro pelo ADI real no aparelho; boot só com
   autorização, lock, imagem `restart_to=fastboot` e uma sonda por vez.
 
+
+- **fairplay-136 (sonda runner, imagem montada, NAO bootada)**: binario /bin/adihelper
+  (iom clone iOS arm64, 19,9 MB) sobre a raiz f120; ramdisk APFS -z --slack 238 = 23.289.856 B
+  (payload 40.135.784 B < tecto 64 MiB-1 MiB do loader); imagem /private/tmp/fairplay-136-sonda.img
+  SHA256 127a1bdb010fde70dd5983c6ab98bef6f7c5089e73f378169fa6ecf402c10cfb, com restart_to=fastboot,
+  rc.jobs so corre `adihelper vector 001122334455 AA==` (fixture invalida proposital: prova exec/
+  JIT/assets sem login) para /private/var/hakios-store/fp136.txt. Assets NAO vao no ramdisk:
+  UserCacheDir iOS = $HOME/Library/Caches e HOME=/var/mobile no guest (RAM); entrega posterior
+  via /var. Boot pendente de autorizacao explicita + lock.
