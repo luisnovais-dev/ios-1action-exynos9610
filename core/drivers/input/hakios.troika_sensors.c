@@ -1250,15 +1250,22 @@ tchub_fw_ok(uint32_t stage)
 		};
 		for (int i = 0; i < 3; i++) {
 			unsigned char got[32];
+			int bad_want = 0, bad_header = 0;
 			tchub_sha256(fw[i].data, fw[i].length, got);
-			if (!tchub_hash_is(fw[i].data, fw[i].length, fw[i].want) ||
-			    !tchub_hash_is(fw[i].data, fw[i].length, fw[i].header)) {
-				say("tchub: %u: embedded %s (%u bytes) hash %02x%02x%02x%02x%02x%02x%02x%02x "
-				    "header %02x%02x%02x%02x want %02x%02x%02x%02x does not match stage 0; "
-				    "nothing written\n", stage, fw[i].name, fw[i].length,
-				    got[0], got[1], got[2], got[3], got[28], got[29], got[30], got[31],
-				    fw[i].header[0], fw[i].header[1], fw[i].header[2], fw[i].header[3],
-				    fw[i].want[0], fw[i].want[1], fw[i].want[2], fw[i].want[3]);
+			for (int j = 0; j < 32; j++) {
+				if (got[j] != fw[i].want[j]) {
+					bad_want++;
+				}
+				if (got[j] != fw[i].header[j]) {
+					bad_header++;
+				}
+			}
+			if (bad_want || bad_header) {
+				say("tchub: %u: embedded %s hash mismatch: %d bytes vs stage 0, %d vs header\n",
+				    stage, fw[i].name, bad_want, bad_header);
+				say("tchub: %u: got %02x%02x%02x%02x .. %02x%02x%02x%02x\n", stage,
+				    got[0], got[1], got[2], got[3], got[28], got[29], got[30], got[31]);
+				say("tchub: %u: nothing written\n", stage);
 				return false;
 			}
 		}
