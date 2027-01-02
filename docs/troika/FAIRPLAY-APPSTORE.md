@@ -3424,3 +3424,18 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   reminta o par ADI no instante do retry e assina o corpo senha+codigo; ate 2 tentativas, com o
   codigo da env consumido apos a 1a (a 2a pede o codigo novo). Revisor independente VALIDADO.
 
+
+- **Corrida manual com prompt 2FA na mesma sessao (host, ADI real)**: SRP/M2 ok;
+  `SM -> SP -> finish -> par fresco -> 3-authed(326B BadLogin)`; prompt no momento certo,
+  remint do par e retry `senha+codigo` -> **1067 B, sem amd-action, sem customerMessage**;
+  a deteccao por plist claro leu `passwordToken_present=False` so porque a resposta vem
+  comprimida (validado: 1064 B gzip). A corrida seguinte, sem codigo pre-carregado, voltou a
+  pedir 2FA e a tentativa autenticada respondeu **1066 B sem acao/erro** -- o tamanho e o
+  perfil da resposta de sessao, nao de BadLogin (326 B) nem de SM (261 B). Leitura honesta:
+  o login fechou na cadeia com ADI real; a confirmacao criptografica do token exige descompactar
+  a resposta e procurar a chave (so presenca, nunca o valor), nao repetir logins a esmo.
+- **Fix de deteccao (a seguir)**: o ramo 2FA deve descomprimir quando `Content-Encoding`/`magic`
+  gzip o indicar e so entao procurar chaves; ate la, `False` sobre corpo comprimido nao e prova.
+- **Creditos**: GiordanoSconti/vphone-icloud e hyperion-cs/appleseum (SM/RP como syncState),
+  tiann/iauth (resend), majd/ipatool (ADI/SAP reais sob Unicorn) -- leitura, sem codigo importado.
+
