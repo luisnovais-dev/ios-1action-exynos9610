@@ -3325,3 +3325,16 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
 - **Prova pendente**: boot seguinte deve ler `needs_reprovision=1, syncState_len=2` se for RP,
   seguido de erase e novo SP; se ler outro comprimento_marcador, o log distingue sem expor valor.
 
+
+- **Resultado do boot 126 (mesma entrada)**: imagem `2725b162...`, captura continua desde o
+  arranque. A cadeia ate a tentativa real repetiu (rewritten, `matches=1`, finish 797 B, strip 11)
+  e a resposta `SM` disparou o sync no caminho delegate/plain: `POST .../otp/1.5/sync` (headers
+  `Accept, Content-Type, User-Agent, X-Dsid`; corpo `{clientData, dsId, machineId}`) -> 200/230 B.
+  A leitura nova classificou certo: `SM sync answered (needs_reprovision=1, refused=0,
+  syncState_present=1, syncState_len=2)` + `sync answered RP -- profile erased, next attempt
+  re-provisions via SP`. Ou seja: o marcador de 2 caracteres era mesmo o literal RP e o perfil
+  foi apagado pelo caminho certo. Nao houve resend (delegate = sync-only por desenho; o caminho
+  wrapped nao e o que o accountsd usa aqui), e sem uma nova tentativa do utilizador o ciclo nao
+  recomeca nesta sessao -- App Store: `Authentication Failed` outra vez. Proximo teste: esperar
+  que um segundo login na mesma sessao (perfil apagado) volte a pedir SP do zero, em vez de SM.
+
