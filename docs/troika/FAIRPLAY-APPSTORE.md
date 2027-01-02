@@ -3551,3 +3551,27 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   fora do que esta sessao pode executar. Se `single` tambem nao sair de `SM`, o runner ADI-real no
   aparelho deixa de ser opcao de ultimo recurso e passa a ser a leitura mais defensavel.
 
+### fairplay-133c (host, 2027-01-02): sessao unica de transporte corrida de verdade -- ainda SM
+
+- **Dois bugs de host encontrados e corrigidos antes desta corrida** (fairplay-133, fairplay-133b):
+  o modo `finish` falhava na validacao de argumento (rc=2, placeholder nao-base64 decodificado
+  incondicionalmente) e, depois disso, no layout da sessao persistida (rc=6, offset assumia
+  selector de 48 bytes; `ProvisioningEntropy::random()` gera 32). Ambos revisados por agente
+  independente antes do commit, testados offline (begin real -> 483 B -> finish chega na logica
+  real de cripto) antes de qualquer corrida contra a conta.
+- **Corrida real**: `validated-chain: provisioned via single-session finish (amd=32, amd_m=80
+  chars)` -- desta vez o finish rodou de verdade na sessao HTTP continua (nao caiu no fallback
+  do helper legado como nas duas tentativas anteriores, que falhavam antes de testar a hipotese).
+  `validated-chain:3-authed -> HTTP 200 (261 bytes) amd-action=SM` -- **ainda SM**.
+- **Leitura**: continuidade de sessao/transporte tambem NAO e a causa. Isso fecha, de forma limpa
+  (nao por bug de ferramenta), mais uma hipotese da lista: SAP, sessao SAP, timing do par AMD,
+  layout/plataforma do CPIM, criptografia completa do CPIM (roundtrip byte a byte, fairplay-132) e
+  agora continuidade HTTP do finish -- todas eliminadas como causa isolada do `SM`.
+- **Estado honesto**: o que sobra, sem mais hipoteses de host baratas para testar, e exatamente o
+  que o fairplay-129b/129c ja apontava -- campos dependentes de entropia/sessao do ADI real
+  (selector cifrado, hardware tag) que nao se comparam sem entropia controlada nos dois runtimes
+  (que nao existe hoje na API do `ModernADI`), ou algo no CoreADI real nao capturado pela
+  engenharia reversa do protocolo. Com isso, o runner ADI-real no aparelho deixa de ser opcao de
+  ultimo recurso por eliminacao e passa a ser a leitura mais defensavel -- nao um atalho, e sim o
+  que sobrou depois de esgotar o que dava para testar no host.
+
