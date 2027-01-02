@@ -3712,3 +3712,11 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   (uefi/u-boot/apply+build redwood) ou usar XL_FIRMWARE com shim UEFI existente,
   antes de novo boot — nao repetir o enter as cegas.
 
+
+- **Boot xl silicium (autorizado) bloqueado no enter**: `XL_FIRMWARE=silicium ./xl enter`
+  falhou em mkxnuimg por `devices/redwood/prebuilt/BootShim.bin not found` — o xl nao
+  define UEFI_TARGET, o mkxnuimg assume redwood por omissao. A imagem USB troika
+  existe e constroi offline (UEFI_TARGET=troika: shim a50 + payload --usb, 12 MB,
+  d59cc18e...). Aparelho em fastboot, captura 0 bytes, nada executado. Lock libertado.
+  Falta ligar o enter a essa imagem (env TARGET ou patch minimo ao xl) antes de novo boot.
+
