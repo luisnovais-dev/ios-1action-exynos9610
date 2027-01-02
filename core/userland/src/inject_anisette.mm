@@ -60,6 +60,10 @@ static const char *who = "?";
  * (docs/troika/FAIRPLAY-APPSTORE.md; same sequence as apple-auth's StoreClient::provision). */
 static const char *const kStoreAgent =
     "MacAppStore/3.0 TestFlight/4.4.0 (Macintosh; OS X 13.1; 22C65) AppleWebKit/8614.3.7.1.5 AMS/1 (dt:1)";
+/* fairplay-107/109: the exact UA the ipatool reference client sends on auth/v1/native
+ * (appstore_login.go) -- read from its source, not inferred. */
+static const char *const kIpatoolAgent =
+    "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6";
 static const char *const kIdentityFile = "/private/var/hakios-store/identity.json";
 
 __attribute__((format(printf, 1, 2))) static void
@@ -1163,6 +1167,38 @@ our_set_http_body(id self, SEL cmd, id body)
 			NSURL *url = [(NSMutableURLRequest *)self URL];
 			if (url != nil && [url.host isEqualToString:@"auth.itunes.apple.com"] &&
 			    [url.path containsString:@"/auth/v1/native"]) {
+				/* fairplay-109: fairplay-107 (host) found the blocker was the SHAPE of the body, not
+				 * the signature -- our device sends 10 fields (passwordSettings/serialNumber/...) as
+				 * text/x-xml-plist and the edge answers empty before validating anything; the
+				 * ipatool-shape minimal body (6 fields, application/x-apple-plist) got a real
+				 * AMD-Action::SM response on the host. Rewrite to that shape here, then sign it. */
+				id plist = [NSPropertyListSerialization propertyListWithData:body options:0 format:NULL error:NULL];
+				id appleId = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"appleId") : nil;
+				id guid = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"guid") : nil;
+				id password = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"password") : nil;
+				if ([appleId isKindOfClass:[NSString class]] && [guid isKindOfClass:[NSString class]] &&
+				    [password isKindOfClass:[NSString class]]) {
+					NSDictionary *minimal = @{
+						@"appleId" : appleId,
+						@"attempt" : @"1",
+						@"guid" : guid,
+						@"password" : password,
+						@"rmp" : @"0",
+						@"why" : @"signIn",
+					};
+					NSData *rewritten = [NSPropertyListSerialization dataWithPropertyList:minimal
+					    format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+					if (rewritten != nil) {
+						say("auth/v1/native: body rewritten to ipatool shape (%lu -> %lu bytes, fairplay-109)",
+						    (unsigned long)[(NSData *)body length], (unsigned long)rewritten.length);
+						body = rewritten;
+						[(NSMutableURLRequest *)self setValue:@"application/x-apple-plist"
+						                    forHTTPHeaderField:@"Content-Type"];
+						[(NSMutableURLRequest *)self setValue:@(kIpatoolAgent) forHTTPHeaderField:@"User-Agent"];
+					}
+				} else {
+					say("auth/v1/native: body rewrite skipped (appleId/guid/password missing/non-string)");
+				}
 				NSData *signature = sapd_sign_action(body);
 				if (signature != nil) {
 					[(NSMutableURLRequest *)self setValue:[signature base64EncodedStringWithOptions:0]

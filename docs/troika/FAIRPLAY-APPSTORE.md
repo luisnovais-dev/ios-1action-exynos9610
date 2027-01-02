@@ -2981,3 +2981,38 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   `otp/1.5/finish` ou via outro caminho do native -- sem martelar repetidamente o mesmo
   retry.
 
+
+### fairplay-114 (aparelho, 2027-01-01): corpo minimo + assinatura no accountsd real -- confirma que falta o handshake AMD, nao so a forma do corpo
+
+- **O que foi testado**: antes de saber do achado fairplay-110/113 (o `SM` exige um desafio de
+  provisionamento AMD via `x-apple-amd-data`, nao so um corpo menor), levei a forma minima do corpo
+  (fairplay-107, host) para o `our_set_http_body` (`inject_anisette.mm`) -- intercepta o `setHTTPBody:`
+  real do `accountsd` para `auth/v1/native`, reescreve para `{appleId, attempt, guid, password, rmp,
+  why}`, troca `Content-Type` para `application/x-apple-plist` e `User-Agent` para a string exata do
+  ipatool, e so entao assina com `sapd` (mesmo fluxo de sempre).
+- **Bug de build encontrado e corrigido no processo**: o primeiro teste (imagem fairplay-109) saiu com
+  `HTTP 200` vazio e `hakios-mescal: ... sign(...) failed: sapd: malformed answer` espalhado pelo boot --
+  o `sapd` dentro do overlay ainda era o binario ANTIGO (da fairplay-98/105), porque só os dois dylibs
+  (`libhakios.anisette.dylib`/`libhakios.store.dylib`) tinham sido trocados no overlay, não o binário
+  `sapd` recompilado junto. Corrigido trocando também `obj/sapd` no overlay antes de remontar
+  (imagem fairplay-109b). Também descoberto nesse teste: **múltiplos processos `cat` antigos ainda
+  disputavam a mesma porta serial ao mesmo tempo**, fazendo linhas decisivas da captura sumirem
+  aleatoriamente entre um leitor e outro -- resolvido matando os processos extras e usando um único
+  `cat`/`timeout` contínuo por sessão de captura.
+- **Resultado (fairplay-109b, log limpo)**: a reescrita funcionou -- `accountsd: auth/v1/native: body
+  rewritten to ipatool shape (1277 -> 984 bytes)`, `sapd signed the body (984 bytes -> 501 byte
+  signature)`, `req-keys=appleId,attempt,guid,password,rmp,why` no pedido real. Mesmo assim, a resposta
+  saiu **`HTTP=200 Content-Length=0`**, igual a sempre -- diferente do que o probe pelo host
+  (fairplay-107) tinha achado (`AMD-Action::SM`, 261 bytes).
+- **Por que a diferenca**: o achado paralelo da fairplay-110/111 (host) explica: o servidor só oferece
+  o `SM` quando reconhece uma tentativa "elegivel" para o desafio, e completar esse desafio exige
+  provisionar um perfil ADI de loja (`otp/1.5/finish` com `clientData`/`kbsync`) e responder com
+  `X-Apple-AMD`/`-AMD-M` calculados a partir desse perfil persistido -- nada disso está implementado
+  no `inject_anisette.mm` ainda. O corpo minimo assinado sozinho, sem esse handshake, não é suficiente
+  nem no aparelho nem (seguindo a mesma logica) de forma confiavel no host.
+- **Conclusao**: o rewrite do corpo fica no código (é coerente com o que o cliente real manda e não
+  quebra nada), mas **não é a correção por si** -- confirma, do lado do aparelho, a mesma conclusão do
+  host: falta a cadeia completa de provisionamento AMD (SP/SM + `otp/1.5/finish` + sessão ADI
+  persistida) antes de qualquer tentativa de login no `accountsd` ter chance de sair do vazio. Esse
+  trabalho (traduzir a sequência SP/SM/ADI para os hooks nativos) fica para depois que o lado do host
+  (fairplay-111 em diante) fechar a sequência completa com 2FA de verdade.
