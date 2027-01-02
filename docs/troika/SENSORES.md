@@ -722,3 +722,97 @@ inteiros. Sucesso pelo critério desenhado: a SRAM do hub é escrevível pelo AP
 mapa de offsets está certo e nada foi executado. Não sabido segue o que só a liberação prova:
 domínio, isolamento e TZPC prontos para a CPU rodar, DLL do APM, taxa de `chub_bus`, payload
 do HAL dos estágios 5 e 6, eixos, limiar, luz e rotação.
+
+### Estágios 3 e 4 implementados off-line, imagens prontas, sem boot (2027-01-02, manhã)
+
+Com o estágio 2 visto no aparelho, os estágios 3 e 4 foram implementados e as imagens montadas sem bootar
+e sem pegar trava, na autorização do mantenedor das 10:26 -03. Os offsets que faltavam fecharam na fonte do
+fabricante (kernel GPL `LineageOS/android_kernel_motorola_exynos9610`, `drivers/staging/nanohub`, o CAL do
+Exynos 9610 e o device tree da placa, só fatos, sem cópia de código), e os dois bloqueios registrados antes
+fecharam também, então nenhum caminho para antes da escrita que dependia deles.
+
+**Offsets e valores fechados.** No bootargs em SRAM+256, `chubclk` é a palavra em +68 e `bootmode` e
+`runtimelog` são os 16 bits baixos e altos da palavra em +72; o firmware embutido traz `chubclk` 0,
+`bootmode` 1 e `runtimelog` 0, e o estágio escreve `bootmode = 0x7733` e `runtimelog = 2` nessa palavra.
+No mailbox em `0x11980000`: geração `INTGR0` em +0x008 e `INTGR1` em +0x01c, limpeza `INTCR0` em +0x00c e
+`INTCR1` em +0x020, status `INTSR0` em +0x014 e `INTSR1` em +0x028, versão em +0x070 no Exynos 9610 e os
+registradores compartilhados `ISSR0` a `ISSR3` em +0x080 a +0x08c. A janela BAAW em `0x11100000` são
+quatro palavras em +0, +4, +8 e +0xc, com `0x40300`, `0x40800`, `0x11900` e `0x80000003`, os três primeiros
+do device tree da placa e o último a habilitação de leitura e escrita do driver. O dump de registradores é
+`1` em `0x111f0000`. O QCH do CM4 é a palavra em `0x11003018`, com bits de habilitação, pedido de clock e
+ignorar o desligamento forçado nos bits 0, 1 e 2, e a sequência `003f0002` para `003f0004`, liberação com
+o bit 15 da opção em `0x11863d28`, espera do bit 0 da configuração em `0x11863d20` por até quatro leituras
+de 1000 ms, e QCH para `003f0006` e de volta a `003f0002`. O alive é o evento 15 com `ISSR3 = 1`, geração
+no bit 15 de `INTGR1`, resposta no bit 31 de `INTSR0` limpa em `INTCR0`, até quatro envios a cada 100 ms
+com espera de 200 ms, e onze envios no caminho multi-OS, como o driver faz depois de baixar a variante.
+
+**DLL do APM e `chubclk`: resolvidos na fonte, sem chute.** A DLL fica em `0x118b0000`, com `n_dco` em +4
+escrito `0x1574`; o controle fica no SYSREG do APM em `0x11810000`, com `0x111` em +0x440 e o bit de trava
+em +0x444, esperado por até 1000 tentativas de 10 µs; depois o mux do usuário da DLL em `0x11800120` ganha
+o bit 4, com o bit ocupado 7 esperado limpar, e o mux do barramento do SHUB em `0x11801000` ganha o bit 0,
+com o bit ocupado 16 esperado limpar, exatamente a ordem e os valores da função do CAL que o probe chama.
+A taxa não é um número fixo do driver: ele lê a taxa de `chub_bus` do clock framework e a repassa ao
+firmware. Essa cadeia fecha nas tabelas do CAL: o mux do usuário do SHUB em `0x11000100`, bit 4, escolhe
+entre o RCO de 26 MHz e o ramo dividido; o divisor fica em `0x11801800`, razão nos bits 0 a 2; e a taxa da
+DLL é `(n_dco + 1) × 65536` Hz, ou seja 359989248 Hz com o `n_dco` do fabricante, sem arredondar para
+360 MHz. O estágio lê mux, divisor e `n_dco` como encontrados depois de habilitar a DLL, computa a taxa
+desses campos e escreve esse valor em `chubclk`, com os três campos no log para a conferência. Ligar clock
+no probe não escolhe mux nem divisor, então o estágio também não escolhe: habilita só os gates folha, na
+ordem `chub_bus`, `cmgp_usi01`, `cmgp_usi03` e `cmgp_i2c` do device tree da placa. O gate do `chub_bus`
+fica em `0x11802010`; os gates e Q-channels do CMGP são os mesmos que o caminho direto já provou nesses
+barramentos, com mux e divisor lidos e logados sem alteração, nenhum controlador resetado e nenhum pino
+tocado, porque o firmware configura os próprios barramentos. Os offsets de mux e divisor do CMGP conferem
+com as tabelas do CAL: USI01 em +0x100c e +0x180c, USI03 em +0x1014 e +0x1814 e o I2C compartilhado em
++0x1004 e +0x1804, na base `0x11c00000`.
+
+**O que o `tchub=3` faz e onde para.** Estado completo lido antes (reset, QCH, mailbox, BAAW, dump, DLL,
+muxes, divisores, gates e Q-channels do CMGP), recusa se a CPU já estiver fora do reset, firmware conferido
+contra o estágio 0 antes de qualquer escrita, e o caminho direto parado nesta imagem, sem `tsens` junto:
+se os dois argumentos vierem, o log diz que o direto fica parado e o hub assume os barramentos. Depois, na
+ordem do fabricante: DLL do APM, clocks do probe, janela BAAW, carga igual à do estágio 2 com leitura de
+volta dos 256 KiB, mapa de IPC inicializado na SRAM (magia em ipc+96, tamanho do log e do log cru nos
+campos que o driver escreve), `ISSR0 = 1`, `chubclk` computado, `bootmode` e `runtimelog`, dump ligado,
+QCH do CM4 ajustado, bit 15 da opção uma única vez, espera do bit 0 da configuração, QCH reajustado e a
+prova de vida. O `bootmode` embutido ser 1 é o que o driver lê como multi-OS: o primeiro OS pede a
+variante pelo interrupt de alive com o número em `ISSR1`/`ISSR2`, e o AP baixa essa variante por cima,
+escreve `ISSR0 = 1` e o pronto 99 em `ISSR1`/`ISSR2` e repete o alive. Só o `os.checked_0` está embutido
+nesta imagem, porque só ele foi extraído do vendor até aqui e extrair outra variante exige o aparelho, que
+esta rodada não toca. Se o pedido for a variante 0, ela é baixada de novo e o alive fecha o estágio; se for
+outra, o estágio nomeia o número pedido e para ali, sem repetir a liberação, e esse número é o que a
+próxima imagem precisa embutir. Falha em qualquer passo é nomeada com o estado relido, e nenhuma liberação
+se repete atrás de resultado melhor.
+
+**O que o `tchub=4` faz e onde para.** A mesma subida do estágio 3 e, só com o alive respondido, leitura
+sem ligar sensor nenhum: o registrador de versão do mailbox, o `SensorMap` na área de IPC (magia, índice e
+cada tipo com id de fabricante diferente de zero) e dois pacotes host-hub pelo transporte IPC em SRAM, filas
+de dados e de eventos nos offsets que as estruturas do fabricante definem. O pacote é sync `0x31`,
+sequência, razão, comprimento e CRC próprio do fabricante, com vetores fixados na bancada; as consultas são
+versões pela razão `0x1000`, sem carga, com tipo de hardware, hardware, bootloader, OS e variante na
+resposta, e a lista de apps pela razão `0x1002`, índice na ida e id, versão e tamanho na volta, até ela
+parar de responder. Nenhuma razão de leitura ou escrita de sensor, nenhum comando de ligar, nenhuma
+calibração. Se a subida parar no pedido multi-OS ou no alive, o estágio 4 para no mesmo lugar nomeado e
+não tenta falar com um hub que não provou vida.
+
+**Imagens, bancada e compilação.** Bancada de conversões com 586 conferências sem falha nesta máquina e na
+geração, incluindo o CRC do pacote, pacote montado conferido inteiro, byte virado, comprimento errado e
+sync errado recusados, e a taxa do barramento nos dois ramos. Compilação no desktop pelo caminho de geração
+existente, firmware embutido só na imagem por cabeçalho gerado fora do repositório e apagado depois, strings
+do kernel conferindo o caminho novo. Imagem `xnu-troika-sensores-tchub3.img`, `hello` com
+`restart_to=fastboot` e `tchub=3`, retorno em 120 s, 28.110.848 bytes, SHA-256
+`cc0f76efec3d296259c0cb98dd3ff9e90a7521fa6c805acf5ec5602b3fb63435`. Imagem
+`xnu-troika-sensores-tchub4.img`, idem com `tchub=4`, 28.110.848 bytes, SHA-256
+`89305b1f99285f6dea329d0514f5f57ee4cafbacbf42b20aa4602dd19b29d815`. As duas foram copiadas à máquina do
+aparelho em pasta própria, com tamanho e SHA-256 idênticos dos dois lados e 6,1 GiB livres depois, sem
+apagar imagem de outra frente. Nenhum boot foi feito, nenhuma trava foi pega e o aparelho não foi tocado
+nesta rodada; só compila, portanto, tudo o que os estágios 3 e 4 fazem.
+
+**Critério do boot de cada um e o que falta para a sessão.** No `tchub=3`, sucesso é bit 0 da configuração
+subindo, QCH reajustado, pedido multi-OS atendido da variante embutida ou ausente, alive respondido e
+estado depois coerente com a CPU fora do reset; pedido de variante não embutida é resultado nomeado que
+fecha o número a extrair e embutir, não sucesso do estágio, e timeout de configuração ou de alive é falha
+sem repetir a liberação. No `tchub=4`, sucesso é o do estágio 3 mais versão do mailbox, `SensorMap`
+coerente com os chips nomeados pelo log do Android e versões e apps respondendo aos pacotes, sem sensor
+ligado. Para a sessão falta só a vez do aparelho: pré-voo de tamanho e hash na máquina dele, trava, um boot
+pela RAM de cada imagem parando na primeira divergência, log bruto fora do repositório e retorno ao
+fastboot no slot `b` conferido. Se o pedido multi-OS nomear outra variante, a sessão seguinte extrai essa
+variante do vendor somente leitura, embute, regenera e repete o estágio antes do 4.

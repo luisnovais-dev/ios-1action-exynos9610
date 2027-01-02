@@ -672,3 +672,42 @@ inteiros da SRAM; estado depois idêntico ao de antes, CPU não liberada, nenhum
 mailbox, modo de boot, clock do hub e QCH intocados. A SRAM responde à escrita do AP com o
 domínio como encontrado. Seguem os estágios 3 e 4 com os valores fechados registrados em
 [SENSORES.md](SENSORES.md), sem inventar DLL do APM nem taxa de `chub_bus`.
+
+## Décima segunda fila (estágios 3 e 4 implementados off-line, imagens prontas, sem boot, 2027-01-02, manhã)
+
+Na autorização do mantenedor das 10:26 -03 e com o estágio 2 visto no aparelho, os estágios 3 e 4 foram
+implementados off-line e as imagens montadas, sem bootar, sem pegar trava e sem tocar no aparelho. Os
+offsets que faltavam e os dois bloqueios, registradores da DLL do APM e taxa de `chub_bus` no campo
+`chubclk`, fecharam na fonte do fabricante só como fatos, com o raciocínio em [SENSORES.md](SENSORES.md):
+bootargs com `chubclk` em +68 e `bootmode`/`runtimelog` em +72, mailbox com geração, limpeza, status,
+versão e `ISSR0` a `ISSR3` nos offsets nomeados, BAAW em quatro palavras com os valores da placa, DLL com
+`n_dco`, controle, trava e os dois muxes na ordem do CAL, e `chubclk` computado dos registradores como
+encontrados, 359989248 Hz no ramo da DLL sem divisor, em vez de um número assumido.
+
+Implementado atrás de `tchub=3`: estado lido antes e depois, recusa com a CPU já fora do reset, firmware
+conferido antes de qualquer escrita, caminho direto parado nesta imagem mesmo se `tsens` vier junto, DLL,
+clocks do probe na ordem da placa só com gates folha, BAAW, carga igual à do estágio 2 com leitura de volta
+inteira, mapa de IPC na SRAM, `ISSR0 = 1`, `chubclk`, `bootmode = 0x7733`, `runtimelog = 2`, dump, QCH do
+CM4, bit 15 uma única vez, espera do bit 0 da configuração, QCH reajustado e alive. O `bootmode` embutido
+1 faz o primeiro OS pedir a variante multi-OS em `ISSR1`/`ISSR2`; só o `os.checked_0` está embutido, então
+pedido da variante 0 é baixado de novo com o pronto 99 e o alive fecha, e pedido de outra variante é
+nomeado e para o estágio sem segunda liberação. Implementado atrás de `tchub=4`, só depois do alive:
+versão do mailbox, `SensorMap` e os pacotes de versões (`0x1000`) e de apps (`0x1002`) pelo transporte IPC
+em SRAM, sem ligar sensor, sem razão de leitura ou escrita de sensor e sem calibração. Bancada com 586
+conferências sem falha nesta máquina e na geração, incluindo CRC e pacote host-hub e a taxa do barramento.
+
+Imagens geradas no desktop pelo caminho existente, firmware embutido só na imagem e cabeçalho apagado
+depois: `xnu-troika-sensores-tchub3.img`, `hello` com `restart_to=fastboot` e `tchub=3`, retorno em 120 s,
+28.110.848 bytes, SHA-256 `cc0f76efec3d296259c0cb98dd3ff9e90a7521fa6c805acf5ec5602b3fb63435`, e
+`xnu-troika-sensores-tchub4.img`, idem com `tchub=4`, 28.110.848 bytes, SHA-256
+`89305b1f99285f6dea329d0514f5f57ee4cafbacbf42b20aa4602dd19b29d815`. Copiadas à máquina do aparelho em
+pasta própria com tamanho e hash idênticos dos dois lados e 6,1 GiB livres depois, sem apagar imagem de
+outra frente. Nenhuma partição foi escrita, nenhum boot foi feito e nenhuma trava foi pega.
+
+A sessão, na vez do aparelho, é um boot pela RAM de cada imagem com pré-voo, trava e log bruto fora do
+repositório, parando na primeira divergência. Sucesso do `tchub=3` é configuração bit 0, QCH reajustado,
+multi-OS atendido ou ausente, alive respondido e estado depois com a CPU fora do reset; variante pedida não
+embutida fecha o número a extrair do vendor somente leitura e embutir na imagem seguinte, antes de repetir
+o estágio e só então rodar o 4. Sucesso do `tchub=4` é o do 3 mais versão, `SensorMap` coerente e versões e
+apps respondendo, sem sensor ligado. Timeout, watchdog ou panic param a fila sem repetir liberação, e o
+caminho direto só volta depois de reinício que devolva o hub ao reset ou de desligamento ordenado provado.
