@@ -19,7 +19,7 @@
 # drives the trusted-device code (stdin) and re-logins once.
 # Credits: SRP-6a over the RFC 5054 2048-bit group with SHA-256 (the group apple-auth's srp.cpp uses);
 # the request shape follows apple-auth (MIT) and what gsa-probe-adi.hpp documents.
-import os, sys, time, uuid, base64, hashlib, hmac, plistlib, urllib.request, urllib.error, urllib.parse, subprocess, json
+import os, sys, time, uuid, base64, hashlib, hmac, plistlib, urllib.request, urllib.error, urllib.parse, subprocess, json, select, threading, atexit
 from http import cookiejar
 
 GROUP_PRIME = (
@@ -728,9 +728,83 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         chain_signer_mode = os.environ.get("GSA_PROBE_CHAIN_SIGNER", "apple-auth")
         if chain_signer_mode == "ipatool":
             print("  validated-chain: signer=ipatool (%s)" % ("present" if os.path.exists(ipatool_signer) else "MISSING -- falling back to apple-auth"))
+        # fairplay-127f: continuous apple-auth SAP session (signer --serve): ONE subprocess for
+        # the whole chain, setup once, sign per attempt over a line protocol. Started lazily on
+        # first use; closed at the end of the chain block. Falls back to per-call signing on error.
+        _vc_serve = {"proc": None, "ready": False, "stderr_lines": []}
+        def _vc_serve_drain(proc):
+            # fairplay-127f (re-review ALTA): drain stderr continuously so the pipe never fills;
+            # lines are only kept in memory (never printed -- may contain curl diagnostics).
+            try:
+                for _line in proc.stderr:
+                    _vc_serve["stderr_lines"].append(_line)
+            except Exception:
+                pass
+        def _vc_readline_timeout(stream, timeout_s):
+            # select()-bounded readline for the continuous signer's stdout (text mode buffered
+            # reader: select on the raw fd, then readline once data is ready).
+            fd = stream.fileno()
+            r, _, _ = select.select([fd], [], [], timeout_s)
+            if not r:
+                return None
+            return stream.readline()
+        def _vc_sign_continuous(body_bytes):
+            try:
+                if _vc_serve["proc"] is None:
+                    _vc_serve["proc"] = subprocess.Popen([signer, "--serve"], stdin=subprocess.PIPE,
+                                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+                    print("  validated-chain: continuous SAP signer started")
+                    t = threading.Thread(target=_vc_serve_drain, args=(_vc_serve["proc"],), daemon=True)
+                    t.start()
+                    # wait for READY (setup includes 2 curls, up to ~80s) before first write
+                    deadline = time.time() + 90
+                    ready = False
+                    while time.time() < deadline:
+                        if any("READY" in ln for ln in _vc_serve["stderr_lines"]):
+                            ready = True; break
+                        if _vc_serve["proc"].poll() is not None:
+                            break
+                        time.sleep(0.2)
+                    _vc_serve["ready"] = ready
+                    if not ready:
+                        print("  validated-chain: continuous signer not READY in 90s -- falling back to per-call")
+                        _vc_close_signer()
+                        return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
+                    print("  validated-chain: continuous SAP session ready")
+                p = _vc_serve["proc"]
+                p.stdin.write(base64.b64encode(body_bytes).decode() + "\n"); p.stdin.flush()
+                out_line = _vc_readline_timeout(p.stdout, 45)
+                if out_line is None:
+                    print("  validated-chain: continuous signer timeout/EOF -- falling back to per-call")
+                    _vc_close_signer()
+                    return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
+                if not out_line:
+                    print("  validated-chain: continuous signer EOF -- falling back to per-call")
+                    _vc_serve["proc"] = None
+                    return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
+                sig = out_line.strip()
+                return sig or None
+            except Exception as exc:
+                print("  validated-chain: continuous signer error: %s" % exc)
+                _vc_serve["proc"] = None
+                return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
+        def _vc_close_signer():
+            p = _vc_serve.get("proc")
+            if p is not None:
+                try:
+                    p.stdin.close(); p.wait(timeout=10)
+                except Exception:
+                    try: p.kill()
+                    except Exception: pass
+                _vc_serve["proc"] = None
+        # fairplay-127f (re-review MÉDIA-1): guarantee the continuous signer is reaped even if
+        # the chain block raises (URLError etc.) before its explicit close at the block end.
+        atexit.register(_vc_close_signer)
         def vc_sign(body_bytes):
             if chain_signer_mode == "ipatool" and os.path.exists(ipatool_signer):
                 return _sign_with(ipatool_signer, [guid], body_bytes)
+            if chain_signer_mode == "apple-auth-continuous":
+                return _vc_sign_continuous(body_bytes)
             return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
         def vc_headers(extra=None, amd_pair=None, minimal_final=False):
             hh = {
@@ -842,6 +916,7 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                         print("  validated-chain: 2FA retry done, passwordToken_present=%s (bytes=%d)" % (has_token_vc, len(raw4_vc)))
                 elif cm3 and "SM" in str(cm3):
                     print("  validated-chain: still SM after finish -- divergence remains (see doc)")
+        _vc_close_signer()
 
     # fairplay-90 (host): majd/ipatool#525 does NOT sign auth/v1/native at all -- it dropped that
     # endpoint entirely ("shouldRetryWithLegacyAuthenticate" removed) and signs only the legacy
