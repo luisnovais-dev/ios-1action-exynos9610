@@ -1862,7 +1862,7 @@ tchub_sensor_cmd(struct tchub_hw *hw, uint8_t sensor_type, uint8_t cmd, uint32_t
 	uint32_t seq = ++hw->seq;
 	uint32_t len;
 
-	tchub_config_cmd(config, sensor_type, cmd, rate_hz, 0);
+	tchub_config_cmd(config, sensor_type, cmd, rate_hz, cmd == 0 ? ~0ULL : 1000000000ULL);
 	len = tchub_packet_build(packet, seq, TCHUB_REASON_WRITE, config, sizeof(config));
 	if (len == 0 || !tchub_ipc_send(hw, packet, len)) {
 		say("tchub: %u: sensor type %u cmd %u could not be sent\n", hw->stage, sensor_type, cmd);
