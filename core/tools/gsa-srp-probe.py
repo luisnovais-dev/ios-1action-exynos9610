@@ -718,8 +718,19 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 "passwordSettings": {"free": "always", "paid": "always"},
                 "rmp": "0", "why": "signIn",
             }, fmt=plistlib.FMT_XML)
+        # fairplay-127e: signer selection for THIS chain only (GSA_PROBE_CHAIN_SIGNER):
+        # 'apple-auth' (default, vendored reimplementation, same as the device) or 'ipatool'
+        # (real Apple CommerceKit/CommerceCore/CoreFP under Unicorn via GSA_PROBE_IPATOOL_SIGNER).
+        # Everything else -- body, headers, endpoint, AMD mint -- stays identical, so a pass/fail
+        # flip isolates the SAP signer implementation. NOTE: ipatool_signer creates a FRESH SAP
+        # session per call (subprocess per attempt), like apple-auth here; a truly continuous
+        # session would need a persistent signer process, not tested by this switch.
+        chain_signer_mode = os.environ.get("GSA_PROBE_CHAIN_SIGNER", "apple-auth")
+        if chain_signer_mode == "ipatool":
+            print("  validated-chain: signer=ipatool (%s)" % ("present" if os.path.exists(ipatool_signer) else "MISSING -- falling back to apple-auth"))
         def vc_sign(body_bytes):
-            # fresh SAP session per attempt, apple-auth signer first (pure software, no Unicorn)
+            if chain_signer_mode == "ipatool" and os.path.exists(ipatool_signer):
+                return _sign_with(ipatool_signer, [guid], body_bytes)
             return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
         def vc_headers(extra=None, amd_pair=None, minimal_final=False):
             hh = {
