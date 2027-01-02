@@ -1911,6 +1911,13 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 		say("\n");
 		return;
 	}
+	if (stats->batches == 0) {
+		say("tchub: %u: first batch payload %u bytes:", hw->stage, len);
+		for (uint32_t i = 0; i < len && i < 80; i++) {
+			say(" %02x", payload[i]);
+		}
+		say("\n");
+	}
 	stats->batches++;
 	stats->flushes += flushes;
 	for (uint32_t i = 0; i < num; i++) {
@@ -2128,31 +2135,20 @@ static void
 tchub_stage5_read(struct tchub_hw *hw)
 {
 	/*
-	 * The LSM6DSM first. Its first boots (2027-01-02) were accepted (WRITE reply 01, the success
-	 * byte the manufacturer driver checks) and produced no sample, and neither did the three
-	 * chips the direct path proved powered, so a handshake is missing. This sequence reads the
-	 * firmware's own log between attempts: WAKEUP event, then calibration data, then the
-	 * magnetometer as the powered control.
+	 * One sensor at a time, LSM6DSM first: accelerometer, gyroscope, magnetometer, light,
+	 * proximity. The READ poll carries the AP boot time; without it the firmware log showed
+	 * hostIntfFindHandler failing on every poll and no sample ever arrived.
 	 */
-	struct tchub_batch_stats stats = { 0 };
-
-	tchub_log_dump(hw, "before any sensor command");
-	tchub_wakeup_event(hw);
-	tchub_collect(hw, 1, false, &stats);
-	bool accel_wake = tchub_stage5_one(hw, 1, "accelerometer after WAKEUP", 50);
-
-	tchub_log_dump(hw, "after accelerometer with WAKEUP");
-	tchub_sensor_cfg_data(hw, 1);
-	tchub_collect(hw, 1, false, &stats);
-	bool accel_cfg = tchub_stage5_one(hw, 1, "accelerometer after cfg data", 50);
-
-	tchub_log_dump(hw, "after accelerometer with cfg data");
+	bool accel = tchub_stage5_one(hw, 1, "accelerometer", 50);
+	bool gyro = tchub_stage5_one(hw, 4, "gyroscope", 50);
 	bool mag = tchub_stage5_one(hw, 2, "magnetometer", 10);
+	bool light = tchub_stage5_one(hw, 5, "light", 5);
+	bool prox = tchub_stage5_one(hw, 8, "proximity", 5);
 
 	tchub_log_dump(hw, "at the end");
-	say("tchub: 5: summary: accelerometer after WAKEUP %s, after cfg data %s, magnetometer %s\n",
-	    accel_wake ? "samples" : "no sample", accel_cfg ? "samples" : "no sample",
-	    mag ? "samples" : "no sample");
+	say("tchub: 5: summary: accelerometer %s, gyroscope %s, magnetometer %s, light %s, proximity %s\n",
+	    accel ? "samples" : "no sample", gyro ? "samples" : "no sample", mag ? "samples" : "no sample",
+	    light ? "samples" : "no sample", prox ? "samples" : "no sample");
 }
 
 static void
