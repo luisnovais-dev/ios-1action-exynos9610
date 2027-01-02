@@ -1236,14 +1236,29 @@ tchub_fw_ok(uint32_t stage)
 		    "nothing written\n", stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH);
 		return false;
 	}
-	if (!tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, bl_sha_want) ||
-	    !tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, tchub_bl_sha256) ||
-	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, os_sha_want) ||
-	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, tchub_os_sha256) ||
-	    !tchub_hash_is(tchub_os1, TCHUB_OS1_LENGTH, os1_sha_want) ||
-	    !tchub_hash_is(tchub_os1, TCHUB_OS1_LENGTH, tchub_os1_sha256)) {
-		say("tchub: %u: embedded firmware hash does not match stage 0; nothing written\n", stage);
-		return false;
+	{
+		struct {
+			const char *name;
+			const unsigned char *data;
+			uint32_t length;
+			const unsigned char *want;
+			const unsigned char *header;
+		} fw[3] = {
+			{ "bl.unchecked", tchub_bl, TCHUB_BL_LENGTH, bl_sha_want, tchub_bl_sha256 },
+			{ "os.checked_0", tchub_os, TCHUB_OS_LENGTH, os_sha_want, tchub_os_sha256 },
+			{ "os.checked_1", tchub_os1, TCHUB_OS1_LENGTH, os1_sha_want, tchub_os1_sha256 },
+		};
+		for (int i = 0; i < 3; i++) {
+			unsigned char got[32];
+			tchub_sha256(fw[i].data, fw[i].length, got);
+			if (!tchub_hash_is(fw[i].data, fw[i].length, fw[i].want) ||
+			    !tchub_hash_is(fw[i].data, fw[i].length, fw[i].header)) {
+				say("tchub: %u: embedded %s (%u bytes) hash %02x%02x%02x%02x does not match stage 0; "
+				    "nothing written\n", stage, fw[i].name, fw[i].length,
+				    got[0], got[1], got[2], got[3]);
+				return false;
+			}
+		}
 	}
 	say("tchub: %u: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os.checked_0 %d bytes, "
 	    "os.checked_1 %d bytes)\n", stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH);
