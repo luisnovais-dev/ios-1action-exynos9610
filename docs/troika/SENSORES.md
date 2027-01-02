@@ -663,3 +663,49 @@ de volta da SRAM inteira. Só compila por enquanto: a sessão não rodou porque 
 com outra frente sob trava durante toda a rodada, sem boot desta frente e sem partição escrita.
 Não sabido segue se a SRAM responde à escrita com o domínio como encontrado, que é justamente a
 prova do estágio. Detalhe e critério na nona fila de [SENSORES-TESTES.md](SENSORES-TESTES.md).
+
+### Estágio 2: extração e imagem prontas, boot aguardando o aparelho voltar (2027-01-02, manhã)
+
+O mantenedor autorizou tudo às 10:26 -03 e declarou o aparelho disponível. A trava
+`fairplay-126` seguia no MacBook desde 23:42:39 -03 da véspera, sem processo de sessão ativo e
+com o aparelho em fastboot no slot `b`; com a declaração do mantenedor, ela foi tratada como
+resíduo e substituída pela trava desta frente às 10:29:48 -03. Extração somente leitura pelo
+TWRP temporário bootado só pela RAM, `vendor_a` e `vendor_b` montados `ro`: os dois slots
+trazem `bl.unchecked.bin` de 1016 bytes com SHA-256
+`14b1f13afe621d87cf3e8b9cc94a0429c94dc17268f539b305e2bff276840483`, igual ao estágio 0, e
+`os.checked_0.bin` de 113340 bytes com SHA-256
+`2c7726601b58854e35772fcb84067078c23b7cfa9be4ef84651885af72fee7d5`, idênticos slot a slot.
+Aparelho devolvido ao fastboot no slot `b` e trava liberada com ausência conferida às
+10:30:54 -03, para gerar off-line sem prender o aparelho.
+
+A primeira geração produziu imagem sem firmware embutido: o cabeçalho gerado ia para
+`core/drivers/input/`, mas o fonte compilado é a cópia em `xnu-src/bsd/dev/`, e o kernel não
+recompilava. Corrigido o script de geração no desktop para pôr o cabeçalho nos dois lugares e
+tocar a cópia compilada, com as strings do kernel conferindo o caminho com firmware. Imagem
+`xnu-troika-sensores-tchub2.img`, `hello` com `restart_to=fastboot` e `tchub=2`, retorno em
+120 s, 28.078.080 bytes, SHA-256
+`92e6169b11e4cb8d37a2a8a1f4738e160296169cedd87edddeb68fa341a67c22`, bancada de conversões com
+570 conferências sem falha, copiada à máquina do aparelho com tamanho e hash idênticos e
+6,2 GiB livres. O boot do estágio 2 não rodou: às 10:34 -03 o
+aparelho saiu do USB do MacBook, sem fastboot, sem ADB e sem serial, e seguiu ausente nas
+reconferências. Nenhuma partição foi escrita e nada foi escrito na SRAM. Falta o mantenedor
+reconectar o aparelho em fastboot no slot `b`; a sessão roda então com pré-voo e trava, sem
+regerar a imagem.
+
+Pesquisa off-line dos estágios seguintes, no kernel GPL do fabricante só como fonte de fatos:
+o estágio 3 fechou em ordem e valores, exceto os registradores da DLL do APM e a taxa em Hz
+de `chub_bus` no estado herdado, que o driver lê do clock framework e repassa ao firmware no
+campo `chubclk` do bootargs. Fechados: BAAW em `0x11100000` com `0x40300`, `0x40800`,
+`0x11900` e `0x80000003`; clocks do probe `chub_bus`, `cmgp_usi01`, `cmgp_usi03` e
+`cmgp_i2c` nesta ordem; `ISSR0` com `os_load = 1`; `bootmode = 0x7733` e `runtimelog = 2` no
+bootargs; dump de registradores com `1` em `0x111f0000`; QCH do CM4 de `003f0002` para
+`003f0004`, liberação com bit 15 da opção, espera do bit 0 da configuração e QCH reajustado
+para `003f0006` e de volta a `003f0002`; alive pelo evento 15 com `ISSR3 = 1`, geração em
+`INTGR1` bit 15, resposta em `INTSR0` bit 31 limpa em `INTCR0`, até 4 envios a cada 100 ms
+com espera de 200 ms; caminho multi-OS com número do OS em `ISSR1`/`ISSR2` e pronto com 99.
+O estágio 4 fechou: transporte IPC em SRAM com filas de dados e eventos, pacote host-hub com
+sync `0x31`, sequência, razão, comprimento e CRC próprio, versão pela razão `0x1000`, apps
+pela `0x1002` e lista de sensores pelo `SensorMap` na área IPC sem ligar sensor. Os estágios
+5 e 6 não fecharam: o payload de ligar e configurar sensor vive no HAL do vendor e o kernel
+só transporta bytes opacos nas razões `WRITE 0x1091` e `READ 0x1090`; formato de lote,
+unidades e timestamps seguem não sabidos sem essa fonte ou observação controlada autorizada.

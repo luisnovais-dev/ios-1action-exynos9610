@@ -150,3 +150,18 @@ da Apple com Secure Enclave, continua fora do alcance.
 - Se o leitor responde sem o serviço do Android que o acompanha, e se presença de dedo dá para ler sem capturar
   imagem.
 - Se o dado selado sobrevive a reinício, que é justamente o problema conhecido aberto no S9.
+
+## Etapa 2: protocolo fechado off-line, chamada ainda não feita (2027-01-02, manhã)
+
+Pesquisa no driver GPL do MobiCore deste SoC, só como fonte de fatos: pedir informação do TEE
+é uma fastcall SMC direta, `x0 = 0xBF000002` (`MC_FC_INFO`), `x1` com o ID da informação,
+`x2 = x3 = 0`, resposta em `x0..x3` com retorno, estado e informação estendida. IDs úteis sem
+carregar trustlet: 0 versão da interface MCI, 1 flags de controle, 16 configurado pelo daemon,
+17 status de escalonamento e 18 status de runtime. Estados: 0 não inicializado, 1 init ruim,
+2 inicializado e 3 halt. A chamada não usa memória compartilhada, não carrega trustlet, não
+alimenta o ET320 e não toca RPMB, e o desenho prevê responder estado 0 antes de qualquer
+inicialização. `MC_FC_INIT` e as trocas de mundo normais ficam fora, porque são mudança de
+estado. Não sabido: versão do Kinibi propriamente dita, que não tem ID nesta lista, e se o
+monitor seguro neste ambiente roteia a fastcall antes da inicialização, que é justamente a
+prova da etapa. Nada foi implementado ou bootado nesta rodada; a chamada entra num boot pela
+RAM com registradores de retorno registrados, sem LDO do leitor e sem dado de dedo.

@@ -617,3 +617,37 @@ registrados e cópia conferida, e o boot curto pela RAM com pré-voo e trava fic
 aparelho, parando na primeira divergência. Sucesso segue sendo leitura de volta idêntica, CPU
 ainda em reset e opção intocada; falha é divergência nomeada por offset, SRAM que não responde
 ou estado que muda, sem repetir a carga atrás de resultado melhor.
+
+## Décima fila (tudo autorizado, estágio 2 pronto e aparelho fora do USB, 2027-01-02, manhã)
+
+O mantenedor autorizou tudo às 10:26 -03, com o aparelho disponível e otimização do uso dele,
+incluindo estágios 3 a 6 condicionados ao sucesso do anterior e a etapa 2 da digital somente
+leitura, sem escrever em partição, sem PR, sem merge e sem cadastrar ou desbloquear com dedo.
+A trava `fairplay-126` da véspera às 23:42:39 -03 seguia presente sem processo de sessão ativo
+e com o aparelho em fastboot no slot `b`; com a declaração do mantenedor ela foi tratada como
+resíduo e substituída às 10:29:48 -03 pela trava da extração. TWRP temporário só pela RAM,
+`vendor_a` e `vendor_b` montados somente leitura, `bl.unchecked.bin` de 1016 bytes e
+`os.checked_0.bin` de 113340 bytes extraídos dos dois slots com hashes idênticos slot a slot e
+o do bootloader igual ao estágio 0, aparelho de volta ao fastboot no slot `b` e trava liberada
+com ausência conferida às 10:30:54 -03.
+
+Geração no desktop pelo script pronto, com uma correção: o cabeçalho de firmware ia só para
+`core/drivers/input/`, mas o fonte compilado é a cópia em `xnu-src/bsd/dev/`, e a primeira
+imagem saiu sem firmware embutido, conferido pelas strings do kernel antes de qualquer boot.
+Script corrigido para pôr o cabeçalho nos dois lugares e tocar a cópia compilada. Imagem
+`xnu-troika-sensores-tchub2.img`, `hello` com `restart_to=fastboot` e `tchub=2`, retorno em
+120 s, 28.078.080 bytes, SHA-256
+`92e6169b11e4cb8d37a2a8a1f4738e160296169cedd87edddeb68fa341a67c22`, bancada com 570
+conferências sem falha, copiada à máquina do aparelho com tamanho e hash idênticos.
+
+O boot do estágio 2 não rodou: na conferência seguinte o aparelho tinha saído do USB, sem
+fastboot, sem ADB e sem serial, e seguiu ausente às 10:35 -03. Nenhuma partição foi escrita,
+nada foi escrito na SRAM e nenhuma trava ficou adquirida. Próximo passo é o mantenedor
+reconectar o aparelho em fastboot no slot `b`; então pré-voo, trava, boot curto da imagem
+acima sem regenerar, leitura de volta da SRAM inteira e estado relido, parando na primeira
+divergência. Sucesso segue leitura de volta idêntica, CPU em reset e opção intocada.
+
+Estágios 3 e 4 fecharam em valores na pesquisa off-line registrada em
+[SENSORES.md](SENSORES.md), exceto registradores da DLL do APM e taxa em Hz de `chub_bus` no
+estado herdado; estágios 5 e 6 seguem bloqueados no payload do HAL do vendor, que o kernel só
+transporta opaco. Nenhum deles foi implementado ou bootado nesta rodada.
