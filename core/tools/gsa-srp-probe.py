@@ -690,6 +690,122 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                 elif raw3 and b"Configurator" in raw3:
                     print("  native auth [%s]: server is asking for the 2FA step -- supply the code now" % label)
 
+    # fairplay-123 (host): dedicated reproduction of the VALIDATED chain (fairplay-115), in one
+    # continuous session of its own. Divergences this fixes vs the generic attempts above:
+    # (a) body is the full 11-field shape, re-signed on EVERY attempt (fresh SAP session per
+    # attempt like the reference; a reused signature over a changed header set is not the same);
+    # (b) the authenticated attempt carries only the final minimal header set from the wirelog
+    # (Accept-Encoding/Language, ActionSignature, Amd/-M, Client-Application, Tz -- no session
+    # excess, no I-MD/Lu/Rinfo/Srl-No/TimeZone/Locale/Client-Time, no ADSID/DSID/Cookie);
+    # (c) RP (with stale AMD) -> SP (Md-Lu only, plus Client-Time/Srl-No) -> finish -> retry.
+    # Runs by default in this stage; GSA_PROBE_VALIDATED_CHAIN=0 skips it. No 2FA code is read
+    # until the server actually asks (BadLogin), and then only from GSA_PROBE_2FA_CODE.
+    if os.environ.get("GSA_PROBE_VALIDATED_CHAIN", "1") == "1":
+        jar_vc = cookiejar.CookieJar()
+        opener_vc = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar_vc), _NoRedirect())
+        def vc_post(u, hdrs, body_bytes):
+            req = urllib.request.Request(u, data=body_bytes, headers=hdrs, method="POST")
+            try:
+                with opener_vc.open(req, timeout=30) as r:
+                    return r.status, r.read(), dict(r.headers)
+            except urllib.error.HTTPError as e:
+                return e.code, e.read(), dict(e.headers)
+        def vc_body(pw):
+            return plistlib.dumps({
+                "appleId": email, "attempt": "1", "createSession": True,
+                "credentialSource": 0, "deviceOffersCheck": "true", "guid": guid,
+                "isSilentAuthentication": False, "password": pw,
+                "passwordSettings": {"free": "always", "paid": "always"},
+                "rmp": "0", "why": "signIn",
+            }, fmt=plistlib.FMT_XML)
+        def vc_sign(body_bytes):
+            # fresh SAP session per attempt, apple-auth signer first (pure software, no Unicorn)
+            return _sign_with(signer, [], body_bytes) if os.path.exists(signer) else None
+        def vc_headers(extra=None, amd_pair=None, minimal_final=False):
+            hh = {
+                "Content-Type": "application/x-apple-plist",
+                "User-Agent": "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
+                "Accept-Encoding": "br, gzip, deflate",
+                "Accept-Language": "en",
+                "X-Apple-Client-Application": "me.majd.ipatool",
+                "X-Apple-Tz": "0",
+            }
+            if not minimal_final:
+                # attempts 1-2 of the validated wire: client-time/locale/timezone/srl-no/Md-Lu(+Rinfo)
+                hh["X-Apple-I-Client-Time"] = now_utc()
+                hh["X-Apple-Locale"] = "en_US"
+                hh["X-Apple-I-TimeZone"] = "Local"
+                hh["X-Apple-I-Srl-No"] = "0"
+                lu = h.get("X-Apple-I-MD-LU") or h.get("X-Apple-I-MD")  # AuthKit machine hash if present
+                if lu: hh["X-Apple-I-Md-Lu"] = lu
+            if amd_pair:
+                hh["X-Apple-Amd"] = amd_pair["AMD"]
+                hh["X-Apple-Amd-M"] = amd_pair["AMD_M"]
+            if extra: hh.update(extra)
+            return hh
+        def vc_attempt(label_vc, pw, headers_vc):
+            b = vc_body(pw)
+            sig = vc_sign(b)
+            if sig: headers_vc = dict(headers_vc); headers_vc["X-Apple-ActionSignature"] = sig
+            st_vc, raw_vc, rh_vc = vc_post(url, headers_vc, b)
+            low_vc = {str(k).lower(): v for k, v in rh_vc.items()}
+            cm = None
+            try:
+                d_vc = plistlib.loads(raw_vc)
+                if isinstance(d_vc, dict): cm = d_vc.get("customerMessage")
+            except Exception:
+                pass
+            print("  validated-chain:%s -> HTTP %d (%d bytes) amd-action=%s customerMessage=%s" %
+                  (label_vc, st_vc, len(raw_vc), low_vc.get("x-apple-amd-action"), cm))
+            return st_vc, raw_vc, rh_vc, low_vc, cm
+        # stale AMD pair (from the store-amd-probe above, already in h) for attempt 1 -> RP
+        stale_pair = None
+        if h.get("X-Apple-AMD") and h.get("X-Apple-AMD-M"):
+            stale_pair = {"AMD": h["X-Apple-AMD"], "AMD_M": h["X-Apple-AMD-M"]}
+        head1 = vc_headers(amd_pair=stale_pair)
+        # validated attempt 1 also carried Md-Rinfo; include it when available
+        rinfo_v = h.get("X-Apple-I-MD-RINFO")
+        if rinfo_v: head1["X-Apple-I-Md-Rinfo"] = rinfo_v
+        _, _, _, low1, cm1 = vc_attempt("1-rp?", password, head1)
+        if low1.get("x-apple-amd-action") == "RP" or (cm1 and "RP" in str(cm1)):
+            head2 = vc_headers()  # Lu+Client-Time+Srl-No, no Amd stale (SP)
+            _, _, _, low2, cm2 = vc_attempt("2-sp?", password, head2)
+        else:
+            low2, cm2 = low1, cm1
+        if low2.get("x-apple-amd-action") in ("SP", "SM") or (cm2 and ("SP" in str(cm2) or "SM" in str(cm2))):
+            challenge_vc = low2.get("x-apple-amd-data") or ""
+            prov_helper_vc = os.environ.get("GSA_PROBE_NATIVE_PROVISION_HELPER", "/private/tmp/native-provision-probe")
+            prov_env_vc = dict(os.environ); prov_env_vc.setdefault("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state")
+            fresh_vc = None
+            if challenge_vc and os.path.exists(prov_helper_vc):
+                try:
+                    pres = subprocess.run([prov_helper_vc, guid, challenge_vc], stdout=subprocess.PIPE,
+                                           stderr=subprocess.PIPE, timeout=120, env=prov_env_vc)
+                    pd = dict(line.split("=", 1) for line in pres.stdout.decode().splitlines() if "=" in line)
+                    if pres.returncode == 0 and pd.get("AMD") and pd.get("AMD_M"):
+                        fresh_vc = pd
+                        print("  validated-chain: provisioned via helper (amd=%d, amd_m=%d chars)" % (len(pd["AMD"]), len(pd["AMD_M"])))
+                    else:
+                        print("  validated-chain: helper failed rc=%d %s" % (pres.returncode, pres.stderr.decode(errors="replace").strip().splitlines()[-1:]))
+                except Exception as exc:
+                    print("  validated-chain: helper error: %s" % exc)
+            if fresh_vc:
+                _, raw3_vc, _, low3, cm3 = vc_attempt("3-authed", password, vc_headers(amd_pair=fresh_vc, minimal_final=True))
+                if cm3 and "BadLogin" in str(cm3):
+                    print("  validated-chain: 2FA required (BadLogin) -- supply GSA_PROBE_2FA_CODE now")
+                    code_vc = os.environ.get("GSA_PROBE_2FA_CODE", "")
+                    if code_vc:
+                        _, raw4_vc, _, low4, cm4 = vc_attempt("4-2fa", password + code_vc, vc_headers(amd_pair=fresh_vc, minimal_final=True))
+                        has_token_vc = False
+                        try:
+                            d4 = plistlib.loads(raw4_vc)
+                            if isinstance(d4, dict): has_token_vc = bool(d4.get("passwordToken"))
+                        except Exception:
+                            pass
+                        print("  validated-chain: 2FA retry done, passwordToken_present=%s (bytes=%d)" % (has_token_vc, len(raw4_vc)))
+                elif cm3 and "SM" in str(cm3):
+                    print("  validated-chain: still SM after finish -- divergence remains (see doc)")
+
     # fairplay-90 (host): majd/ipatool#525 does NOT sign auth/v1/native at all -- it dropped that
     # endpoint entirely ("shouldRetryWithLegacyAuthenticate" removed) and signs only the legacy
     # buy.itunes.apple.com/WebObjects/MZFinance.woa/wa/authenticate POST. Try that endpoint/body

@@ -3264,3 +3264,25 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   a ser o contexto da sessao/tentativa real (headers/sessao que a sonda nao tem e o strip nao
   calibra igual ao validado) ou o significado proprio do `SM` apos um `SP` ja completado.
 
+
+### fairplay-123 (host, 2027-01-01): cadeia validada dedicada no probe -- SM mapeado como divergencia de transporte/sessao
+
+- **Diagnostico do SM (host)**: o probe generico recebia `SM` pos-`SP` porque (a) carre-
+  gava o excesso de sessao do GSA (`ADSID/DSID/Cookie`, `I-Md/Rinfo/Srl-No/TimeZone/Locale/`
+  `Client-Time`) em TODAS as tentativas, nao so nas de provisioning; (b) reassinava uma vez so
+  e reutilizava a assinatura; (c) a tentativa pos-finish nao voltava ao conjunto final minimo do
+  wire validado (so `Amd/-M + Client-Application + Tz`). No ipatool essas tres coisas nao
+  acontecem -- daí `BadLogin`, nao `SM`.
+- **Mudanca**: bloco `validated-chain` no probe (`GSA_PROBE_VALIDATED_CHAIN=1` default, `0`
+  desliga) com opener/jar proprios (sessao continua so da cadeia), corpo de 11 campos REASSINADO
+  a cada tentativa, sequencia `RP(stale Amd+Lu+Rinfo) -> SP(Lu) -> finish(kbsync) -> retry` com
+  o conjunto final minimo; `BadLogin` e tratado como pedido de 2FA e, com
+  `GSA_PROBE_2FA_CODE` presente no disparo, retry unico `password+code` na mesma sessao
+  reportando so `passwordToken_present`.
+- **Validacao pendente**: a rodada de hoje morreu no GSA SRP (`ec=-22406`) antes do native --
+  cooldown/throttle da borda apos as sessões repetidas (mesmo padrao das fairplay-116/123 host),
+  nao falha da cadeia nova (py_compile limpo; cadeia nao exercitada ao vivo). **Nao enviar
+  codigo 2FA ate a borda esfriar**; a sessao de validacao e uma so: disparar -> aguardar o
+  pedido `BadLogin` -> mantenedor envia os 6 digitos -> retry automatico na mesma cadeia.
+- **Creditos**: github.com/majd/ipatool (MIT, cadeia validada fairplay-115).
+
