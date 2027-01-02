@@ -866,6 +866,18 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             low2, cm2 = low1, cm1
         if low2.get("x-apple-amd-action") == "SP" or (cm2 and "SP" in str(cm2)):
             challenge_vc = low2.get("x-apple-amd-data") or ""
+            # fairplay-129: optionally save the public SP challenge for the offline ADI vector
+            # comparison (347B server nonce -- no account material in it). Off by default.
+            _sp_capture = os.environ.get("GSA_PROBE_CAPTURE_SP", "")
+            if _sp_capture and challenge_vc:
+                try:
+                    _raw = base64.b64decode(challenge_vc)
+                    if len(_raw) == 347:
+                        fd_cap = os.open(_sp_capture, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                        os.write(fd_cap, challenge_vc.encode()); os.close(fd_cap)
+                        print("  validated-chain: SP challenge captured (%d bytes) to %s" % (len(_raw), _sp_capture))
+                except Exception:
+                    pass
             prov_helper_vc = os.environ.get("GSA_PROBE_NATIVE_PROVISION_HELPER", "/private/tmp/native-provision-probe")
             prov_env_vc = dict(os.environ); prov_env_vc.setdefault("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state")
             # fairplay-127c: identity headers for the helper's finish (ipatool copies identity

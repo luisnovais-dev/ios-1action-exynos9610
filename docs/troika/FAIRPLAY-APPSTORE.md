@@ -3439,3 +3439,17 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
 - **Creditos**: GiordanoSconti/vphone-icloud e hyperion-cs/appleseum (SM/RP como syncState),
   tiann/iauth (resend), majd/ipatool (ADI/SAP reais sob Unicorn) -- leitura, sem codigo importado.
 
+
+### fairplay-129 (host, 2027-01-02): harness de comparacao ADI nosso-vs-real sobre o mesmo SP
+
+- **Captura do SP**: `GSA_PROBE_CAPTURE_SP=<path>` (opt-in) grava o `x-apple-amd-data` de
+  347 B (nonce publico do servidor, 0600, so quando a tentativa ganha SP) para vector offline.
+- **Vector nosso** (`core/tools/adi-vector-probe.cpp`): entropia fixa + HW sintetico; imprime so
+  estrutura (cpim_len/version/lenfield) e as constantes do construtor store (dsid=-1, platform=2
+  [windows]). O start body nao e exposto pela API publica -- sem fingir diff byte-a-byte.
+- **Vector real**: modo `vector` do `cmd/adihelper` local (nunca commitado): so
+  `StartProvisioning(^0, spim)` com identifier sintetico, sem finish/rede/estado; mesma estrutura.
+- **Leitura**: sem um SP real capturado, qualquer alteracao ao vendor seria palpite. A corrida
+  seguinte alimenta os dois vectores com o MESMO SP; divergencia de `cpim_len`/`lenfield` e o sinal.
+- **Revisao**: revisor independente VALIDADO (captura 0600 sem valores, vector honesto, sem rede).
+
