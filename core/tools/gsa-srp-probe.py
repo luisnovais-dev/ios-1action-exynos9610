@@ -19,7 +19,7 @@
 # drives the trusted-device code (stdin) and re-logins once.
 # Credits: SRP-6a over the RFC 5054 2048-bit group with SHA-256 (the group apple-auth's srp.cpp uses);
 # the request shape follows apple-auth (MIT) and what gsa-probe-adi.hpp documents.
-import os, sys, time, uuid, base64, hashlib, hmac, plistlib, urllib.request, urllib.error, urllib.parse, subprocess, json, select, threading, atexit
+import os, sys, time, uuid, base64, hashlib, hmac, plistlib, urllib.request, urllib.error, urllib.parse, subprocess, json, select, threading, atexit, gzip
 from http import cookiejar
 
 GROUP_PRIME = (
@@ -989,12 +989,20 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                                 pass
                         _, raw4_vc, _, low4, cm4 = vc_attempt("4-2fa", password + code_vc, vc_headers(amd_pair=_pair4, minimal_final=True))
                         has_token_vc = False
+                        keys4 = []
+                        enc4 = ""
                         try:
-                            d4 = plistlib.loads(raw4_vc)
-                            if isinstance(d4, dict): has_token_vc = bool(d4.get("passwordToken"))
+                            plain4 = raw4_vc
+                            if raw4_vc[:2] == b"\x1f\x8b":
+                                enc4 = "gzip"
+                                plain4 = gzip.decompress(raw4_vc)
+                            d4 = plistlib.loads(plain4)
+                            if isinstance(d4, dict):
+                                keys4 = sorted(str(k) for k in d4.keys())
+                                has_token_vc = bool(d4.get("passwordToken"))
                         except Exception:
                             pass
-                        print("  validated-chain: 2FA retry %d done, passwordToken_present=%s (bytes=%d)" % (_try4, has_token_vc, len(raw4_vc)))
+                        print("  validated-chain: 2FA retry %d done, passwordToken_present=%s (bytes=%d, encoding=%s, top_keys=%s)" % (_try4, has_token_vc, len(raw4_vc), enc4 or "identity", ",".join(keys4)))
                         if has_token_vc:
                             break
                         if not (cm4 and "BadLogin" in str(cm4)):
