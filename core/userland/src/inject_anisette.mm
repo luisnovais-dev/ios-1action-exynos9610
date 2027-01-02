@@ -721,19 +721,27 @@ class AnisetteProvider {
 		id syncAction = dict_get_ci(tls_last_plist_response_headers(), @"x-apple-amd-action");
 		id syncMsg = sync[@"customerMessage"];
 		id syncFail = sync[@"failureType"];
+		id newSyncState = sync[@"syncState"];
+		/* fairplay-125c (device 125b): the store sync answer can carry RP AS the syncState value
+		 * itself (230-byte plist => value is ~1-2 chars, not an opaque blob) -- the header/body
+		 * checks above never see it, so it used to fall into accepted/synced. Compare literally
+		 * (case-insensitive like the header path); log only length, never the value. */
+		bool syncState_says_rp = [newSyncState isKindOfClass:[NSString class]] &&
+		                        [(NSString *)newSyncState caseInsensitiveCompare:@"RP"] == NSOrderedSame;
+		unsigned long syncState_len = [newSyncState isKindOfClass:[NSString class]] ? [(NSString *)newSyncState length]
+		                        : ([newSyncState isKindOfClass:[NSData class]] ? [(NSData *)newSyncState length] : 0);
 		/* fairplay-125c: literal validated form AMD-Action::RP only -- the loose two-substring
 		 * match could false-positive on a refusal mentioning both tokens and erase a valid
 		 * profile. Header RP (exact compare above) remains the other path. */
 		bool body_says_rp = [syncMsg isKindOfClass:[NSString class]] &&
 		                    [syncMsg rangeOfString:@"AMD-Action::RP" options:NSCaseInsensitiveSearch].location != NSNotFound;
 		bool says_rp = ([syncAction isKindOfClass:[NSString class]] &&
-		                [syncAction caseInsensitiveCompare:@"RP"] == NSOrderedSame) || body_says_rp;
+		                [syncAction caseInsensitiveCompare:@"RP"] == NSOrderedSame) || body_says_rp || syncState_says_rp;
 		bool body_is_action = [syncMsg isKindOfClass:[NSString class]] &&
 		                      [syncMsg rangeOfString:@"AMD-Action" options:NSCaseInsensitiveSearch].location != NSNotFound;
 		bool refused = !says_rp && !body_is_action &&
 		               (([syncFail isKindOfClass:[NSString class]] && [(NSString *)syncFail length] > 0) ||
 		                ([syncMsg isKindOfClass:[NSString class]] && [(NSString *)syncMsg length] > 0));
-		id newSyncState = sync[@"syncState"];
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (says_rp) {
@@ -751,8 +759,8 @@ class AnisetteProvider {
 		}
 		out.needs_reprovision = says_rp;
 		out.synced = !says_rp && !refused;
-		say("store AMD: SM sync answered (reply keys=%s, needs_reprovision=%d, refused=%d, syncState_present=%d)",
-		    keys_of(sync).UTF8String, says_rp ? 1 : 0, refused ? 1 : 0, newSyncState != nil ? 1 : 0);
+		say("store AMD: SM sync answered (reply keys=%s, needs_reprovision=%d, refused=%d, syncState_present=%d, syncState_len=%lu)",
+		    keys_of(sync).UTF8String, says_rp ? 1 : 0, refused ? 1 : 0, newSyncState != nil ? 1 : 0, syncState_len);
 		return out;
 	}
 

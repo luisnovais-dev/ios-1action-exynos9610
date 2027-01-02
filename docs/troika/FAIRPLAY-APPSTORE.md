@@ -3309,3 +3309,19 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   o `SM` seguinte traz um SIM novo que deve ser sincronizado outra vez (guarda anti-repeticao
   por SIM deve desbloquear esse caso -- a confirmar no proximo log, sem novo boot ate la).
 
+
+### fairplay-125c (aparelho/host, 2027-01-01): RP pode vir como valor de syncState -- detecção literal
+
+- **Evidencia (boot 125b)**: sync aceite com resposta de 230 B so com a chave `syncState`
+  (sem header AMD, sem `customerMessage`). O tamanho implica valor de ~1-2 chars, nao blob.
+  Revisao externa (hyperion-cs/appleseum) indica que `syncState == "RP"` (string literal) e a
+  instrucao de erase+reprovision; o nosso codigo so procurava RP no header/body e por isso
+  tratava um possivel RP como synced.
+- **Mudanca**: `store_sync_from_challenge` le `newSyncState` antes de classificar; RP se o
+  valor for literalmente "RP" (case-insensitive), alem do header e de `AMD-Action::RP`; limpa
+  perfil/SIM/syncState e sinaliza `needs_reprovision`. Log so com `syncState_len`, nunca valor.
+  Nao-RP curto continua accepted/persistido; blob NSData idem.
+- **Revisao**: revisor independente VALIDADO final (sem regressao nos ramos refused/accepted/RP).
+- **Prova pendente**: boot seguinte deve ler `needs_reprovision=1, syncState_len=2` se for RP,
+  seguido de erase e novo SP; se ler outro comprimento_marcador, o log distingue sem expor valor.
+
