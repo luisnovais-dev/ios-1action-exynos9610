@@ -3295,3 +3295,17 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   loga `sent`/`reply` via `auth_capture_watch`), logo `native_handle_store_sm` nunca corre para
   esta tentativa. O `SM` continua por responder; nada foi sincronizado nesta rodada.
 
+
+- **Resultado do boot 125b (mesma entrada)**: imagem `8400a3f8...`, captura continua desde o
+  arranque. A cadeia ate a tentativa real repetiu (rewritten, `matches=1`, finish 797 B, strip 11)
+  e a resposta da tentativa real disparou o sync da loja no caminho delegate/plain:
+  `POST .../auth/v1/otp/1.5/sync` (headers `Accept, Content-Type, User-Agent, X-Dsid`; corpo
+  `{clientData, dsId, machineId}`) -> `HTTP 200 Content-Length=230, top=syncState`, logado como
+  `SM sync answered (needs_reprovision=0, refused=0, syncState_present=1)` +
+  `sync done (synced=1)`. **Mas a tentativa seguinte voltou `AMD-Action::SM` (261 B)** e o App
+  Store falhou igual (`Authentication Failed`). Ou seja: o sync e aceite e o estado e guardado,
+  mas o servidor volta a pedir `SM` -- falta provavelmente reenviar/echo do `syncState` na
+  tentativa autenticada seguinte (o nosso retry parte do `accountsd`, nao do nosso handler), ou
+  o `SM` seguinte traz um SIM novo que deve ser sincronizado outra vez (guarda anti-repeticao
+  por SIM deve desbloquear esse caso -- a confirmar no proximo log, sem novo boot ate la).
+
