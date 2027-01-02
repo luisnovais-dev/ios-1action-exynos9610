@@ -2107,6 +2107,9 @@ tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uin
 	struct tchub_batch_stats stats = { 0 };
 
 	say("tchub: 5: %s (type %u) alone at %u Hz, latency 0\n", name, sensor_type, rate_hz);
+	/* the boot that first sampled the accelerometer sent WAKEUP before enabling it */
+	tchub_wakeup_event(hw);
+	sleep_ms(500);
 	if (!tchub_sensor_cmd(hw, sensor_type, 1, rate_hz)) {
 		return false;
 	}
@@ -2154,12 +2157,15 @@ tchub_stage5_read(struct tchub_hw *hw)
 static void
 tchub_stage6_publish(struct tchub_hw *hw)
 {
+	/* proven sensors first: enabling a not-ready LSM6DSM first left even these silent */
 	static const struct { uint8_t type; const char *name; uint32_t rate; } sensors[5] = {
-		{ 1, "accelerometer", 50 }, { 6, "gyroscope", 50 }, { 8, "magnetometer", 10 },
-		{ 12, "light", 5 }, { 13, "proximity", 5 },
+		{ 8, "magnetometer", 10 }, { 13, "proximity", 5 }, { 12, "light", 5 },
+		{ 6, "gyroscope", 50 }, { 1, "accelerometer", 50 },
 	};
 	struct tchub_batch_stats stats = { 0 };
 
+	tchub_wakeup_event(hw);
+	sleep_ms(500);
 	for (int i = 0; i < 5; i++) {
 		if (!tchub_sensor_cmd(hw, sensors[i].type, 1, sensors[i].rate)) {
 			say("tchub: 6: %s could not be enabled; publishing what is on\n", sensors[i].name);
@@ -2170,6 +2176,11 @@ tchub_stage6_publish(struct tchub_hw *hw)
 		uint32_t before = stats.samples;
 
 		tchub_collect(hw, 10, true, &stats);
+		/* stage 5 samples arrived in the flush window; flush every cycle */
+		for (int i = 0; i < 5; i++) {
+			tchub_sensor_cmd(hw, sensors[i].type, 2, sensors[i].rate);
+		}
+		tchub_collect(hw, 2, true, &stats);
 		say("tchub: 6: %u batches, %u samples so far (%u in the last 10 s), %u flushes\n",
 		    stats.batches, stats.samples, stats.samples - before, stats.flushes);
 	}
