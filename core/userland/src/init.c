@@ -293,6 +293,12 @@ system_root(const char *dev)
 	if (!ok) {
 		return;
 	}
+	/* fairplay-138: mount the whole resident boot volume (md0) under /flash/assets
+	 * before the switch, so it survives as /assets after switch_root (same idiom
+	 * as the /flash binds above). Best-effort: a plain payload boot has no md0
+	 * resident and this simply fails the check visibly. */
+	check(synthetic_dir("/flash/assets") && mount("apfs", "/flash/assets", MNT_RDONLY, "/dev/md0") == 0,
+	      "mount the resident boot volume on /assets (fairplay-138)");
 	ok = sysctlbyname("kern.hakios_switch_root", NULL, NULL, "/flash redwood", 14) == 0;
 	if (!ok) {
 		printf("  switching the root: %s\n", strerror(errno));
@@ -1707,6 +1713,20 @@ main(int argc, char **argv, char **envp)
 
 	show_system();
 	mount_writable();
+	/* fairplay-138: expose resident assets at the cache path the runner expects.
+	 * HOME=/var/mobile for rc jobs, so UserCacheDir = /var/mobile/Library/Caches.
+	 * Only when /assets/ipatool exists (resident second image present). */
+	{
+		struct stat st;
+		if (stat("/assets/ipatool", &st) == 0) {
+			mkdir("/var/mobile", 0755);
+			mkdir("/var/mobile/Library", 0755);
+			mkdir("/var/mobile/Library/Caches", 0755);
+			mkdir("/private/var/hakios-store", 0755);
+			check(symlink("/assets/ipatool", "/var/mobile/Library/Caches/ipatool") == 0 || errno == 17 /* EEXIST */,
+			      "symlink resident assets into the cache path (fairplay-138)");
+		}
+	}
 	restore_seed();
 	restore_var();
 	test_files();

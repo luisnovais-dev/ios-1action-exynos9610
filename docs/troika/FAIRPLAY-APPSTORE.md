@@ -3685,3 +3685,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   exercita LoadStoreAMD+Unicorn; assets vao por /var/mobile/Library/Caches (HOME do guest,
   RAM), nao no ramdisk. Imagem/log: fairplay-137b-sonda.img 45ba42d5..., log 1,3 MB.
 
+
+- **fairplay-138 (desenho resident corrigido, VALIDADO, nao bootado)**: payload pequeno
+  40.143.480B (kernel/loader/cmdline identicos a 126) com init patchado (+20 linhas):
+  system_root monta /dev/md0 em /flash/assets pre-switch; apos mount_writable, symlink
+  /var/mobile/Library/Caches/ipatool -> /assets/ipatool (+ mkdirs). Assets subset-6 vao
+  numa imagem separada f138-assets.apfs (42.004.480B) com sbin/launchd=stage0, entregue
+  por download oem ramdisk (canal loader-fb), nao no payload (tecto 66MB). rc.jobs:
+  vector-probe com SPIM real, redirect >> sem 2>&1. Imagens: sonda c789c022..., assets
+  cf7466d7.... Riscos restantes so provaveis em boot: double-mount md0 EBUSY e win_size.
+
