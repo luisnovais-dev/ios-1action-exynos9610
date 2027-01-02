@@ -651,3 +651,24 @@ Estágios 3 e 4 fecharam em valores na pesquisa off-line registrada em
 [SENSORES.md](SENSORES.md), exceto registradores da DLL do APM e taxa em Hz de `chub_bus` no
 estado herdado; estágios 5 e 6 seguem bloqueados no payload do HAL do vendor, que o kernel só
 transporta opaco. Nenhum deles foi implementado ou bootado nesta rodada.
+
+## Décima primeira fila (estágio 2 bootado e aprovado, 2027-01-02, manhã)
+
+O mantenedor reconectou o aparelho e disse "conectado" às 10:37 -03. Pré-voo sem regenerar:
+imagem `xnu-troika-sensores-tchub2.img` na máquina do aparelho com 28.078.080 bytes e SHA-256
+`92e6169b11e4cb8d37a2a8a1f4738e160296169cedd87edddeb68fa341a67c22` conferidos, aparelho em
+fastboot no slot `b`, trava ausente, 6,2 GiB livres. Trava adquirida atomicamente, boot só pela
+RAM às 10:38:32 -03, captura serial em log bruto de 57.717 bytes fora do repositório, retorno ao
+fastboot no slot `b` conferido e trava liberada com ausência conferida, log encerrado às
+10:40:07 -03. Nenhuma partição foi escrita.
+
+Resultado visto no aparelho, aprovado pelo critério: estado antes configuração `00000001`,
+status `00010000`, opção `00000000` com o bit 15 em reset, QCH e QCH do CM4 `003f0002`;
+tamanhos e SHA-256 do firmware conferindo com o estágio 0 (bootloader 1016 bytes, OS 113340
+bytes); bootargs com `ipc_version` 190128 e mapa bl `0..800`, code `800..2a800`, ipc
+`2a800..2ec00`, ram `2ec00..40000`, shared vazia e dump `0..40000`; SRAM zerada, bootloader na
+base e OS em `800`, registrador de opção não tocado; leitura de volta idêntica nos 256 KiB
+inteiros da SRAM; estado depois idêntico ao de antes, CPU não liberada, nenhum evento de
+mailbox, modo de boot, clock do hub e QCH intocados. A SRAM responde à escrita do AP com o
+domínio como encontrado. Seguem os estágios 3 e 4 com os valores fechados registrados em
+[SENSORES.md](SENSORES.md), sem inventar DLL do APM nem taxa de `chub_bus`.

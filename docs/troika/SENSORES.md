@@ -709,3 +709,16 @@ pela `0x1002` e lista de sensores pelo `SensorMap` na área IPC sem ligar sensor
 5 e 6 não fecharam: o payload de ligar e configurar sensor vive no HAL do vendor e o kernel
 só transporta bytes opacos nas razões `WRITE 0x1091` e `READ 0x1090`; formato de lote,
 unidades e timestamps seguem não sabidos sem essa fonte ou observação controlada autorizada.
+
+### Estágio 2 visto no aparelho (2027-01-02, manhã)
+
+Com o aparelho reconectado em fastboot no slot `b`, o boot curto da imagem do estágio 2 rodou só
+pela RAM às 10:38:32 -03, com trava, pré-voo de tamanho e hash conferidos e log bruto de
+57.717 bytes fora do repositório, retorno ao fastboot no slot `b` e trava liberada com ausência
+conferida. Visto: configuração `00000001`, status `00010000` e opção `00000000` com o bit 15 em
+reset antes e depois, QCH e QCH do CM4 `003f0002` intocados, firmware conferindo com o estágio
+0, SRAM zerada com bootloader na base e OS em `0x800` e leitura de volta idêntica nos 256 KiB
+inteiros. Sucesso pelo critério desenhado: a SRAM do hub é escrevível pelo AP neste estado, o
+mapa de offsets está certo e nada foi executado. Não sabido segue o que só a liberação prova:
+domínio, isolamento e TZPC prontos para a CPU rodar, DLL do APM, taxa de `chub_bus`, payload
+do HAL dos estágios 5 e 6, eixos, limiar, luz e rotação.
