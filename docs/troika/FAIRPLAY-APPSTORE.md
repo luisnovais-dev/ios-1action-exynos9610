@@ -3119,3 +3119,73 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
 - **Creditos**: github.com/majd/ipatool (MIT, cadeia RP/SP/kbsync/finish); apple-auth (MIT,
   `generate_kbsync`/`ProvisioningSession`).
 
+
+<!-- nota: "fairplay-116" nesta entrada (aparelho) coincide em numero com a fairplay-116 do host
+(commit 8578c65, sessao paralela, "cadeia RP/SP/kbsync/finish/2FA portada para o host") -- sao
+trabalhos independentes, numerados em paralelo; o prefixo (aparelho) nesta entrada e o que distingue. -->
+### fairplay-116 a 119 (aparelho, 2027-01-01): a cadeia RP/SP/AMD roda reativa e correta no accountsd real -- a resposta ainda vem vazia, e isso isola o problema fora do corpo/headers
+
+Continuação direta da fairplay-115 (login completo pelo `ipatool` no host, com 2FA real): traduzir
+a mesma cadeia reativa para os hooks nativos do aparelho (`inject_anisette.mm`), pedido explícito do
+mantenedor ("Faça. Indique quando pudermos fazer o boot.").
+
+- **fairplay-116 -- a sonda reativa RP/SP funciona no aparelho de verdade, pela primeira vez**: até
+  aqui (fairplay-109/114), o `X-Apple-Amd`/`-Amd-M` enviados vinham de um provisionamento PRÓPRIO,
+  iniciado sozinho por `ams_addAnisetteHeadersForAccount:type:bag:` via a bag
+  `amd-finish-provisioning` -- um perfil genérico, não o que a tentativa de login específica pede.
+  Adicionado a `our_set_http_body` (hook de `-setHTTPBody:` em `auth/v1/native`): depois de reescrever
+  o corpo pro formato mínimo do `ipatool` (já existia, fairplay-109), uma sonda síncrona própria
+  (`post_native_signed`, com guarda de reentrância `g_native_probe_in_flight` pra não recursar nos
+  mesmos swizzles) envia esse corpo assinado SEM nenhum header `X-Apple-I-MD*`/`X-Apple-Amd*`
+  antigo, lê o `x-apple-amd-action` da resposta (`dict_get_ci`, case-insensitive -- o header vem em
+  minúsculas) e segue `RP` (retenta limpo) ou `SP` (decodifica o desafio de `x-apple-amd-data`, roda
+  `apple_auth::ProvisioningSession(.... ProfileKind::store)`, completa com
+  `POST auth/v1/native/otp/1.5/finish {clientData, guid}` -- novo método
+  `AnisetteProvider::store_headers_from_challenge`, o mesmo desenho já provado em
+  `core/tools/native-provision-probe.mm`, fairplay-111/113, agora rodando em processo em vez de
+  subprocesso). **Resultado no aparelho**: a sonda pegou `AMD-Action::SP` de verdade, completou o
+  desafio, e o perfil AMD ficou provisionado e persistido -- nunca tinha acontecido no aparelho.
+- **fairplay-117 (tentativa que não bastou)**: mesmo com o AMD correto, a tentativa real ainda veio
+  vazia (`HTTP 200 Content-Length=0`). Hipótese: o `accountsd` real carrega, além do AMD, o pacote
+  inteiro de headers de identidade/sessão do AuthKit (`Cookie`, `X-DSID`, `X-Apple-Store-Front`,
+  `X-Apple-ADSID`, `X-Apple-Client-Application`, `X-Apple-Ignore-Account-Conversion`,
+  fuso/locale/relógio) -- nenhum deles presente no corpo mínimo do `ipatool` que funcionou no host
+  (fairplay-115). Removidos dentro do mesmo hook de `-setHTTPBody:`, antes da assinatura. **Não
+  resolveu**: o log confirmou que removi, mas a requisição que de fato saiu (`auth-capture sent`,
+  lido no ponto de criação da tarefa de rede, depois de tudo) trazia os mesmos headers de volta.
+- **fairplay-118 (causa raiz do porquê fairplay-117 não bastou, e a correção real)**: o `accountsd`
+  decora a requisição de novo DEPOIS que `-setHTTPBody:` retorna e ANTES de criar a tarefa de rede --
+  prova: o strip dentro de `-setHTTPBody:` nunca sobrevivia até o fio. A correção certa tem que rodar
+  no ÚLTIMO ponto possível: nova função `native_login_strip_extra_headers`, chamada dentro dos três
+  hooks de criação de tarefa (`our_data_task_wrapped`, `our_upload_task_wrapped`,
+  `our_data_task_plain`) logo depois de `postdata_add_anisette_headers`, o mesmo padrão que esse
+  helper já usava pra outro endpoint. Removido o strip duplicado (e que não funcionava) de dentro do
+  `-setHTTPBody:`, deixando só a sonda reativa lá -- um único lugar faz a limpeza final, não dois que
+  podem divergir.
+- **fairplay-119 -- confirmado no aparelho: a correção funcionou, e isso muda a conclusão**: o log da
+  tentativa seguinte mostra exatamente o que se queria: `auth-capture sent` com
+  `req-h=[Accept-Encoding, Content-Length, Content-Type, User-Agent, X-Apple-ActionSignature,
+  X-Apple-Amd, X-Apple-Amd-M]` -- praticamente idêntico ao conjunto que funcionou no host
+  (fairplay-115: o mesmo conjunto + `Accept-Language`, inofensivo). Corpo, assinatura, AMD e headers
+  batem com o que a fairplay-115 provou funcionar, byte a byte até onde dá pra comparar. **A resposta
+  ainda veio `HTTP 200 Content-Length=0`.** Isso fecha, com evidência direta (não mais inferência),
+  as três hipóteses que vinham sendo tentadas desde a fairplay-88: não é o corpo, não é a assinatura,
+  não é o AMD, não são os headers de identidade/sessão extras. O que sobra é algo do lado da conexão
+  em si -- TLS, IP, alguma reputação de rede ou de dispositivo que o Safari/CFNetwork real do host
+  carrega e a pilha deste fork, rodando num RAM disk recém-ligado sem histórico nenhum, não tem como
+  replicar só ajustando o que vai no corpo da requisição HTTP. **Não sabido ainda**: qual sinal
+  exatamente é esse, nem se dá pra contornar sem identidade real de hardware Apple (fora do escopo
+  deste fork, por regra do projeto).
+- **O que ficou provado no aparelho** (visto direto, com hash de imagem e log, não só compilado):
+  `xnu-troika-fairplay-116.img` (sha256 `6e0443f6...`, montada, não testada sozinha -- a 117 já
+  incluía o mesmo código), `xnu-troika-fairplay-117.img` (sha256 não registrado à parte, superada
+  pela 118), `xnu-troika-fairplay-118.img` (sha256 `36e78b39...`) -- essa é a que rodou a tentativa
+  que deu o resultado acima. Três ciclos de `fastboot boot` + captura serial contínua (sem o bug de
+  leitores simultâneos desta vez), um por imagem, lock do aparelho (`/private/tmp/troika-device-
+  lock`) registrado e liberado em cada ciclo.
+- **Próximo passo, fora do escopo de hoje**: investigar o sinal de rede/TLS que diferencia o host do
+  aparelho -- comparar o `ClientHello`/pilha TLS usada por este fork (provavelmente a
+  `NSURLSession`/CFNetwork real do iOS 16.5, mas rodando sobre a pilha de rede HakiOS) contra a do
+  Mac que rodou o `ipatool`, e considerar se algum cabeçalho de rede (não de aplicação) ou
+  comportamento do `Content-Encoding`/`Accept-Encoding` explica o corte. Sem isso, a cadeia RP/SP/AMD
+  em si -- a parte que cabia a este fork reproduzir -- está completa e correta.
