@@ -579,3 +579,41 @@ Próximo passo, decisão do mantenedor: estágio 2, carga do firmware na SRAM se
 escrita que exige decisão registrada dele sobre o estágio desenhado. Nenhum estágio de escrita está
 autorizado por esta fila. Seguem o olho do mantenedor no System Check e, só com o giroscópio
 respondendo, a sessão de eixos, limiar, luz e rotação que decide o portrait sem esticar.
+
+## Nona fila (estágio 2 do CHUB liberado, 2027-01-01, noite)
+
+O mantenedor liberou o estágio 2 às 23:07 -03, nas palavras dele: carga na SRAM sem liberar.
+Isso autoriza exatamente a escrita desenhada: firmware do vendor do próprio aparelho na SRAM,
+leitura de volta conferida e parada antes do registrador de opção. Não autoriza liberar a CPU,
+gerar evento de mailbox, ajustar QCH, escrever modo de boot ou clock do hub, parar o caminho
+direto dos sensores já provados, PR ou merge.
+
+O mapa da SRAM fechou off-line contra a estrutura do driver do fabricante
+(`drivers/staging/nanohub/chub_ipc.h`, só fatos, sem cópia de código) e as palavras do bootargs
+lidas no estágio 0: a palavra `0002e6b0` é 190128 em decimal, a versão de IPC que o driver
+exige, e os pares seguintes são bl `0..0x800`, code `0x800..0x2a800`, ipc `0x2a800..0x2ec00`,
+ram `0x2ec00..0x40000`, shared `0x40000..0x40000` e dump `0..0x40000`. O OS vai portanto para
+SRAM+`0x800`, região de 172032 bytes que comporta os 113340 bytes do `os.checked_0.bin`, e o
+bootloader de 1016 bytes cabe na região bl de 2048 bytes com o bootargs em SRAM+256.
+
+Implementado atrás de `tchub=2`, separado do `tchub=1`: estado herdado lido antes e recusa se o
+bit 15 estiver liberado; firmware embutido só na imagem de teste por cabeçalho gerado na máquina
+de geração a partir do vendor do próprio aparelho, fora do repositório e ignorado pelo git, sem
+o qual o estágio recusa e nada escreve; tamanhos e SHA-256 conferidos no kernel antes de qualquer
+escrita na SRAM, com o hash do bootloader contra o registrado no estágio 0; mapa do bootargs
+conferido campo a campo; SRAM de 256 KiB zerada, bootloader na base, OS em `0x800`, leitura de
+volta da SRAM inteira comparada palavra a palavra com as imagens e zero no restante, sem repetir
+a carga; estado relido ao final. Modo de boot, clock do hub, QCH, dump de registradores, mailbox
+e registrador de opção não são tocados, porque são o estágio 3. Bancada de conversões com 570
+conferências sem falha e kernel compilando sem o cabeçalho de firmware, no caminho de recusa.
+
+A sessão no aparelho não rodou nesta rodada: desde a liberação o aparelho esteve com outra
+frente, trava `fairplay-125`, depois `fairplay-125b` e `fairplay-126` na máquina do aparelho,
+com uma passagem breve pelo fastboot no slot `b` ainda sob a trava dela. Nenhum boot desta
+frente foi feito, nenhuma trava de outra frente foi removida e nenhuma partição foi escrita. A
+extração somente leitura do firmware dos dois slots do vendor, a geração da imagem
+`xnu-troika-sensores-tchub2.img` com `restart_to=fastboot` e `tchub=2`, tamanho e SHA-256
+registrados e cópia conferida, e o boot curto pela RAM com pré-voo e trava ficam para a vez do
+aparelho, parando na primeira divergência. Sucesso segue sendo leitura de volta idêntica, CPU
+ainda em reset e opção intocada; falha é divergência nomeada por offset, SRAM que não responde
+ou estado que muda, sem repetir a carga atrás de resultado melhor.

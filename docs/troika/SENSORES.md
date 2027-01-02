@@ -647,3 +647,19 @@ handles e wakeup da lista nominal e se o `LSM6DS3-C` da HAL é o mesmo silício 
 LSM6DSM. A decisão que fica para o mantenedor é o estágio 2, carga do firmware na SRAM sem liberar
 a CPU, escrita que exige decisão registrada dele; nenhum estágio de escrita está autorizado por
 esta sequência.
+
+### Estágio 2 do CHUB liberado e implementado, sessão aguardando a vez (2027-01-01, noite)
+
+O mantenedor liberou o estágio 2 às 23:07 -03: carga do firmware na SRAM sem liberar a CPU,
+leitura de volta conferida e parada antes do registrador de opção, sem mailbox, sem QCH, sem
+modo de boot ou clock do hub e sem parar o caminho direto, que são o estágio 3. O mapa da SRAM
+fechou contra a estrutura do driver do fabricante e as palavras do estágio 0: `0002e6b0` é
+190128, a versão de IPC exigida, e os pares são bl `0..0x800`, code `0x800..0x2a800`, ipc
+`0x2a800..0x2ec00`, ram `0x2ec00..0x40000`, shared vazia em `0x40000` e dump `0..0x40000`, então
+o OS vai para SRAM+`0x800`. Implementado atrás de `tchub=2` com firmware embutido só na imagem
+de teste por cabeçalho gerado do vendor do próprio aparelho, fora do repositório, tamanhos e
+SHA-256 conferidos antes de escrever, SRAM zerada, bootloader na base, OS em `0x800` e leitura
+de volta da SRAM inteira. Só compila por enquanto: a sessão não rodou porque o aparelho esteve
+com outra frente sob trava durante toda a rodada, sem boot desta frente e sem partição escrita.
+Não sabido segue se a SRAM responde à escrita com o domínio como encontrado, que é justamente a
+prova do estágio. Detalhe e critério na nona fila de [SENSORES-TESTES.md](SENSORES-TESTES.md).
