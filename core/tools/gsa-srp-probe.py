@@ -947,17 +947,59 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             if authed_pair:
                 _, raw3_vc, _, low3, cm3 = vc_attempt("3-authed", password, vc_headers(amd_pair=authed_pair, minimal_final=True))
                 if cm3 and "BadLogin" in str(cm3):
-                    print("  validated-chain: 2FA required (BadLogin) -- supply GSA_PROBE_2FA_CODE now")
-                    code_vc = os.environ.get("GSA_PROBE_2FA_CODE", "")
-                    if code_vc:
-                        _, raw4_vc, _, low4, cm4 = vc_attempt("4-2fa", password + code_vc, vc_headers(amd_pair=authed_pair, minimal_final=True))
+                    # fairplay-128b (host runs): the code belongs to THIS server challenge, so it
+                    # must be asked NOW, in this same run, and the AMD pair reminted at resend
+                    # time (the 3-authed pair may be near its 30s OTP edge by now). Env code is
+                    # still accepted as a pre-seeded value. Up to 2 attempts: a BadLogin after a
+                    # code usually means THAT code was for a previous challenge -- the server
+                    # has issued a new one, so ask again instead of declaring failure.
+                    print("  validated-chain: 2FA required (BadLogin) -- enter the NEW 6-digit code now")
+                    _pair4 = authed_pair
+                    for _try4 in (1, 2):
+                        code_vc = os.environ.get("GSA_PROBE_2FA_CODE", "")
+                        if code_vc:
+                            # consumed: a retry must ask again (a fresh BadLogin means a NEW code)
+                            os.environ.pop("GSA_PROBE_2FA_CODE", None)
+                        if not code_vc:
+                            try:
+                                import getpass as _gp
+                                code_vc = _gp.getpass("  codigo 2FA (oculto): ").strip()
+                            except Exception:
+                                code_vc = ""
+                        if not (len(code_vc) == 6 and code_vc.isdigit()):
+                            print("  validated-chain: no valid code entered -- stopping 2FA retry")
+                            break
+                        # remint at send time (ADI real or apple-auth headers-only)
+                        if chain_adi_real and os.path.exists(adi_helper_vc):
+                            try:
+                                _pr = subprocess.run([adi_helper_vc, "headers", guid], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180, env=prov_env_vc)
+                                _pd = dict(_l.split("=", 1) for _l in _pr.stdout.decode().splitlines() if "=" in _l)
+                                if _pr.returncode == 0 and _pd.get("AMD") and _pd.get("AMD_M"):
+                                    _pair4 = _pd
+                                    print("  validated-chain: REAL-ADI pair reminted for 2FA retry")
+                            except Exception:
+                                pass
+                        elif os.path.exists(prov_helper_vc):
+                            try:
+                                _pr = subprocess.run([prov_helper_vc, guid, "headers-only"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, env=prov_env_vc)
+                                _pd = dict(_l.split("=", 1) for _l in _pr.stdout.decode().splitlines() if "=" in _l)
+                                if _pr.returncode == 0 and _pd.get("AMD") and _pd.get("AMD_M"):
+                                    _pair4 = _pd
+                            except Exception:
+                                pass
+                        _, raw4_vc, _, low4, cm4 = vc_attempt("4-2fa", password + code_vc, vc_headers(amd_pair=_pair4, minimal_final=True))
                         has_token_vc = False
                         try:
                             d4 = plistlib.loads(raw4_vc)
                             if isinstance(d4, dict): has_token_vc = bool(d4.get("passwordToken"))
                         except Exception:
                             pass
-                        print("  validated-chain: 2FA retry done, passwordToken_present=%s (bytes=%d)" % (has_token_vc, len(raw4_vc)))
+                        print("  validated-chain: 2FA retry %d done, passwordToken_present=%s (bytes=%d)" % (_try4, has_token_vc, len(raw4_vc)))
+                        if has_token_vc:
+                            break
+                        if not (cm4 and "BadLogin" in str(cm4)):
+                            break
+                        print("  validated-chain: still BadLogin -- server issued a NEW code; enter it")
                 elif cm3 and "SM" in str(cm3):
                     print("  validated-chain: still SM after finish -- divergence remains (see doc)")
         _vc_close_signer()

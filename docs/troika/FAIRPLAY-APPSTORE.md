@@ -3414,3 +3414,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   (sessão/headers/endpoint), não da cripto ADI; se sair para BadLogin, isola o bug na nossa
   reimplementação `apple_auth::adi`.
 
+
+- **Corridas manuais com ADI real (host)**: a cadeia passou do SM para
+  `MZFinance.BadLogin.Configurator_message` (326 B) na 3-authed -- ou seja, a implementacao
+  `apple_auth::adi` era o bloqueio, nao o SAP nem a sessao. Na tentativa com codigo pre-carregado
+  de uma corrida anterior, o retry voltou BadLogin outra vez (`passwordToken_present=False`):
+  cada corrida emite um codigo novo, logo codigo de sessao anterior e stale por construcao.
+- **Fix do fluxo 2FA no probe**: sem codigo em env, pede no momento do BadLogin (getpass oculto),
+  reminta o par ADI no instante do retry e assina o corpo senha+codigo; ate 2 tentativas, com o
+  codigo da env consumido apos a 1a (a 2a pede o codigo novo). Revisor independente VALIDADO.
+
