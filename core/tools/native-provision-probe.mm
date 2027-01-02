@@ -120,9 +120,14 @@ static int run(int argc, char **argv)
 		NSString *guid = @(argv[1 + argBase]);
 		NSString *challenge = @(argv[2 + argBase]);
 		NSString *finishURL = (argc > 3 + argBase) ? @(argv[3 + argBase]) : @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish";
-		NSData *spim = [challenge isEqualToString:@"headers-only"] ? nil
+		/* fairplay-133 fix: split --finish never uses argv's challenge (it reloads the
+		 * persisted session below); gsa-srp-probe.py passes a non-base64 placeholder ("x")
+		 * there on purpose. Decoding/validating it unconditionally made every single-session
+		 * finish call fail at argument parsing, before ever reaching the finish logic. */
+		const bool isFinishMode = modePrefix != nil && [modePrefix isEqualToString:@"finish"];
+		NSData *spim = (isFinishMode || [challenge isEqualToString:@"headers-only"]) ? nil
 		                 : [[NSData alloc] initWithBase64EncodedString:challenge options:NSDataBase64DecodingIgnoreUnknownCharacters];
-		if (![challenge isEqualToString:@"headers-only"] && (spim == nil || spim.length == 0)) {
+		if (!isFinishMode && ![challenge isEqualToString:@"headers-only"] && (spim == nil || spim.length == 0)) {
 			fprintf(stderr, "native-provision-probe: bad challenge base64\n");
 			return 2;
 		}
@@ -200,23 +205,32 @@ static int run(int argc, char **argv)
 			fprintf(stderr, "native-provision-probe: headers-only fresh pair\n");
 			return 0;
 		}
-		const bool is_spim = spim.length == 347;
-		if (!is_spim && persisted.has_value()) {
-			std::uint32_t counter = apple_auth::time_counter((std::int64_t)time(nullptr));
-			printf("AMD=%s\nAMD_M=%s\n", persisted->otp_header(counter).c_str(), persisted->machine_id_header().c_str());
-			fprintf(stderr, "native-provision-probe: reused persisted profile for %lu-byte challenge\n", (unsigned long)spim.length);
-			return 0;
-		}
-		if (!is_spim) {
-			fprintf(stderr, "native-provision-probe: %lu-byte challenge is not a 347-byte SPIM and no persisted profile exists; provision SP first\n", (unsigned long)spim.length);
-			return 6;
+		/* fairplay-133 fix (continued): this whole block assumes argv's challenge is meaningful
+		 * (either a real SPIM or "headers-only"); split --finish has neither, so it must skip
+		 * straight to the finish-specific block below, which never looks at `spim`. */
+		if (!isFinishMode) {
+			const bool is_spim = spim.length == 347;
+			if (!is_spim && persisted.has_value()) {
+				std::uint32_t counter = apple_auth::time_counter((std::int64_t)time(nullptr));
+				printf("AMD=%s\nAMD_M=%s\n", persisted->otp_header(counter).c_str(), persisted->machine_id_header().c_str());
+				fprintf(stderr, "native-provision-probe: reused persisted profile for %lu-byte challenge\n", (unsigned long)spim.length);
+				return 0;
+			}
+			if (!is_spim) {
+				fprintf(stderr, "native-provision-probe: %lu-byte challenge is not a 347-byte SPIM and no persisted profile exists; provision SP first\n", (unsigned long)spim.length);
+				return 6;
+			}
 		}
 		/* fairplay-130 split --finish: never build a fresh session here; the persisted session
 		 * (challenge+entropy+seconds) is reloaded below and closed with stdin settingInfo/transportKey. */
 		if (modePrefix != nil && [modePrefix isEqualToString:@"finish"]) {
 			NSString *sessPath = stateDir != nil ? [stateDir stringByAppendingPathComponent:@"adi-session.bin"] : nil;
 			std::vector<std::uint8_t> sess;
-			if (sessPath == nil || !read_all(sessPath, &sess) || sess.size() < 347) {
+			/* fairplay-133 fix: the layout below reads fixed offsets up to
+			 * 347+48+84+16+4 = 499 bytes; a guard of only ">= 347" let a truncated/corrupt
+			 * file read past the vector's end (undefined behavior). begin() always writes
+			 * exactly 499 bytes, so require that exact size here too. */
+			if (sessPath == nil || !read_all(sessPath, &sess) || sess.size() != 499) {
 				fprintf(stderr, "native-provision-probe: finish without persisted session\n");
 				return 6;
 			}
