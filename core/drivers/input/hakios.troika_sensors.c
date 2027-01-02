@@ -36,6 +36,11 @@
  *   6  the LSM6DSM after step 5 (pins drivable, MISO holding 0, I2C NACK at both addresses): the line
  *      levels of gph0 and gph1 against the SoC pulls, SPI modes 3 and 0 capturing MISO and MOSI both
  *      (the 3-wire SIM bit returns data on MOSI), and I2C with SCL/SDA swapped. Identity reads only.
+ * tchub=1: stage 1 of the CHUB bring-up design (docs/troika/SENSORES.md): read only the hub's inherited state,
+ * without releasing its CPU and without generating a mailbox event. Only the PMU reset registers the tsens steps
+ * already read and the CMU QCH words the design names are read; the mailbox version/status and the SRAM are left
+ * unread because their offsets and read side effects are not closed in a manufacturer source, and no clock or gate
+ * is turned on to reach them. Nothing is written anywhere.
  * tsens_force=1: go on although the hub seems to be running. tsens_accel=, tsens_mag=: how the chip's axes turn into
  * the phone's (Android's frame: x right, y up, z out of the screen), three signed letters, "+x+y+z" by default (not
  * measured yet). tsens_near=N: proximity counts above N are "near" (default 100, not calibrated).
@@ -84,6 +89,7 @@ say(const char *format, ...)
 
 /* ---- where things are ---- */
 #define PMU_CHUB_PA     0x11863000UL    /* +0xD20 configuration, +0xD24 status, +0xD28 option (bit 15: released) */
+#define CMU_QCH_PA      0x11003000UL    /* +0x10 QCH of the hub block, +0x18 QCH of its CM4 (design inventory) */
 #define SYSREG_CMGP_PA  0x11C10000UL
 #define PINCTRL_PA      0x11C20000UL    /* gpm(n) at n * 0x20: CON +0, DAT +4, PUD +8 */
 #define CMU_CMGP_PA     0x11C00000UL
@@ -1044,12 +1050,46 @@ tsens_thread(void *argument, __unused wait_result_t result)
 	}
 }
 
+/*
+ * tchub=1, stage 1 of the CHUB design: the hub's inherited state, read only. The PMU reset registers are the ones
+ * every tsens step already read with the CPU in reset (configuration, status, option with bit 15 clear), read twice
+ * so a changing value is seen as changing. The CMU QCH words are read because the design names them and a CMU read
+ * turns nothing on. The mailbox at 0x11980000 and the SRAM at 0x11200000 are deliberately not read: which mailbox
+ * offsets hold version and status, and whether reading them clears an interrupt, is not closed in a manufacturer
+ * source, and whether the SRAM answers with the domain as found is the very thing not known. No event is generated,
+ * the CPU is not released and nothing is written.
+ */
+static void
+tchub_look(void)
+{
+	vm_offset_t pmu_block = ml_io_map(PMU_CHUB_PA, 0x1000);
+	vm_offset_t qch = ml_io_map(CMU_QCH_PA, 0x1000);
+
+	if (!pmu_block || !qch) {
+		say("tchub: 1: a block could not be mapped\n");
+		return;
+	}
+	for (int i = 0; i < 2; i++) {
+		say("tchub: 1: read %d: configuration %08x, status %08x, option %08x (bit 15: %s), "
+		    "QCH %08x, QCH CM4 %08x\n", i, rd(pmu_block + 0xd20), rd(pmu_block + 0xd24),
+		    rd(pmu_block + 0xd28), (rd(pmu_block + 0xd28) & 0x8000) ? "released" : "in reset",
+		    rd(qch + 0x10), rd(qch + 0x18));
+		sleep_ms(100);
+	}
+	say("tchub: 1: mailbox and SRAM not read (offsets and read side effects not closed); nothing written\n");
+	say("tchub: 1: done\n");
+}
+
 void
 hakios_troika_sensors_init(void)
 {
-	uint32_t step = 0;
+	uint32_t step = 0, tchub = 0;
 	thread_t thread;
 
+	if (PE_parse_boot_argn("tchub", &tchub, sizeof(tchub)) && tchub == 1) {
+		tchub_look();
+		return;
+	}
 	if (!PE_parse_boot_argn("tsens", &step, sizeof(step)) || step == 0) {
 		return;
 	}
