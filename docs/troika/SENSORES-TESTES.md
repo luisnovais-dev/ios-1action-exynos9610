@@ -392,3 +392,46 @@ controlador USI do SHUB e subir o CHUB como caminhos desenhados que exigem decis
 olho do mantenedor no System Check com a imagem `tsens3-ios2`; e, com o mantenedor, orientação dos
 eixos, limiar de proximidade, escala de luz e rotação da tela. A impressão digital segue fora, com a
 etapa 1b somente leitura ainda por fazer.
+
+## Sexta fila (preparada off-line em 2027-01-01, depois do `tsens=5`)
+
+As hipóteses que sobram estão separadas em [SENSORES.md](SENSORES.md): `I2C_disable` gravado explica
+só o NACK do I2C e nunca o MISO mudo, porque com ele gravado o SPI continua respondendo; o que
+explica os dois silêncios com um fato só é alimentação, mapeamento trocado ou SIM de 3 fios gravado
+junto com `I2C_disable`. O estágio novo é só leitura e identidade, atrás de boot-arg próprio, sem
+depender do mantenedor e sem escrita em chip, regulador, gate ou pinmux além de função e pull dos
+pinos `gph0` e `gph1`, restaurados ao final.
+
+| Imagem | Tamanho | SHA-256 |
+|---|---|---|
+| `xnu-troika-sensores-tsens6.img` (`tsens=6`, `hello`, `restart_to=fastboot` conferido nos boot-args) | 27.963.392 bytes | `af9f16820aa88c8e32fcbeaab12427b950923584fca01a9d03f4fa751b24ebef` |
+
+Montada no desktop a partir do commit do estágio, com a bancada de 570 conferências sem falha na
+mesma geração, e copiada para a máquina do aparelho em pasta própria da frente, com tamanho e
+SHA-256 idênticos dos dois lados, 7,7 GiB livres antes e 7,6 GiB depois, sem apagar imagem de outra
+frente. Sem trava e sem boot nesta rodada: a imagem espera a vez da fila.
+
+1. `tsens=6`, boot pela RAM, um boot curto. Sucesso e falha por parte: a matriz de linhas, cada
+   linha de `gph0` e `gph1` como entrada contra pull-up, pull-down e nenhum pull, com linha
+   seguindo o pull provando que nada do lado do chip a dirige, INT1 e INT2 segurando nível provando
+   saída do chip alimentada, e todas as linhas presas em 0 contra pull-up apontando trilho morto;
+   no SPI modos 3 e 0, `WHO_AM_I = 0x6a` no MISO fecha o caminho de 4 fios, `0x6a` no MOSI prova o
+   SIM de 3 fios gravado e fecha o caminho por 3 fios, `ff` numa linha é alta impedância sob o
+   pull-up e `00` é linha presa em baixo; no I2C, o nível de repouso de SCL e SDA impresso antes do
+   start separa barramento que nunca sobe de chip que não responde, e ACK com `0x6a` na variante
+   com SCL e SDA trocados prova mapeamento trocado. Nenhuma resposta em linha nenhuma, com as
+   linhas seguindo o pull, aponta alimentação do núcleo ou mapeamento além da troca testada, sem
+   provar ausência, e o passo seguinte passa a ser o controlador USI do SHUB ou subir o CHUB, com
+   decisão registrada antes de qualquer escrita em registrador, regulador ou gate. Hub fora do
+   reset sem explicação ou panic para a fila.
+2. Passo do mantenedor, sem boot novo de sensores: olhar o System Check com a imagem
+   `xnu-troika-sensores-tsens3-ios2.img` já na máquina do aparelho, bússola, luz e proximidade com
+   dados e acelerômetro, giroscópio, barômetro e pedômetro esperando.
+3. Se o LSM6DSM responder no item 1, a sessão seguinte liga ele no `tsens=3` pelo transporte que
+   respondeu, com gravidade perto de 4098 contagens em módulo e giroscópio publicando no `hello` e
+   depois no iOS. Só com o giroscópio respondendo entra a sessão com o mantenedor de eixos da
+   bússola e do acelerômetro, limiar de proximidade, escala de luz e rotação da tela, que também
+   decide o portrait sem esticar.
+
+A impressão digital segue fora desta fila: a etapa 1b somente leitura ainda está por fazer e não
+entra num boot de sensores.

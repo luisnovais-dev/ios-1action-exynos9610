@@ -61,6 +61,7 @@ As amostras saem em `/dev/hakios-sensors`, a mesma interface do driver do Galaxy
 | `tsens=3` | configura os chips encontrados e publica as amostras; uma linha `tsens: accel raw …` a cada 5 s |
 | `tsens=4` | os dois chips que o `tsens=2` não achou: identidade do BH1726 nos I2C do CMGP nunca sondados e `WHO_AM_I` do LSM6DSM por bit-bang SPI nos pinos `gph0`, restaurando os pinos; nada escrito nos chips |
 | `tsens=5` | o LSM6DSM depois do MISO mudo do `tsens=4`: se o AP dirige os pinos `gph0` com o hub em reset, se o MISO segue o pull do SoC e a variante I2C nos mesmos pinos com CS alto (`WHO_AM_I`, `CTRL3_C` e `CTRL4_C` crus); só leitura, pinos restaurados |
+| `tsens=6` | o LSM6DSM depois do `tsens=5`: nível de cada linha de `gph0` e `gph1` contra pull-up, pull-down e nenhum pull, SPI modos 3 e 0 capturando MISO e MOSI (o SIM de 3 fios responde no MOSI) e I2C com nível de repouso impresso e com SCL/SDA trocados; só leitura, pinos restaurados |
 
 Outros: `tsens_ldo=1` (com o `tsens=1` ou o `tsens=4`, lê os registradores de controle dos LDOs do S2MPU09 via
 ACPM, sem escrever em registrador do PMIC; a imagem precisa levar `troika_pm=2`, senão o ACPM passivo devolve
@@ -299,3 +300,75 @@ desenhados que exigem decisão registrada antes de qualquer escrita em registrad
 Só compila: acelerômetro e giroscópio, que dependem do LSM6DSM responder, e a ligação dele no `tsens=3`
 pelo transporte que responder, com gravidade perto de 4098 contagens e giroscópio publicando. Não sabido
 segue qual LDO alimenta o chip e se o MISO baixo é direção do chip ou linha segurada sem alimentação.
+
+### Alimentação, `I2C_disable` e mapeamento, separados off-line (2027-01-01, depois do `tsens=5`)
+
+O `tsens=5` provou os pinos e deixou três hipóteses. A separação abaixo usa o datasheet do LSM6DSM
+(DocID028165), o device tree da placa e o kernel GPL da Motorola só como fonte de fatos, sem cópia.
+Nenhuma hipótese está provada; o estágio `tsens=6`, só leitura, existe para separar as três num boot
+curto, e nenhuma escrita em registrador, regulador ou gate entra sem decisão registrada do mantenedor.
+
+**`I2C_disable` sozinho não explica os dois silêncios.** O bit 2 do `CTRL4_C` (`0x13`) tem padrão 0,
+com os dois barramentos habilitados, e gravado desabilita só o I2C: o SPI continua respondendo, porque
+é o caminho por onde o bit se grava e se limpa. Quem o gravaria é um firmware que fala SPI com o chip
+e quer o I2C fora do caminho, plausível no firmware do hub, e ele só persiste enquanto o chip segue
+alimentado, porque registrador volátil volta ao padrão sem alimentação. Como o SPI também voltou
+`00 00`, `I2C_disable` gravado explica no máximo o NACK do I2C, nunca o MISO mudo. O que explica os
+dois silêncios com um fato só é alimentação ausente ou insuficiente, mapeamento errado, ou a
+combinação SIM gravado com `I2C_disable` gravado: o SIM, bit 3 do `CTRL3_C` (`0x12`), padrão 0 para
+4 fios, faz a leitura SPI responder pelo pino MOSI e deixa o MISO mudo, que é exatamente o que o
+`tsens=4` viu sem olhar o MOSI. O `tsens=6` captura MISO e MOSI ao mesmo tempo, nos modos 3 e 0, com
+o MOSI liberado com pull-up no segundo byte: `0x6a` no MOSI prova SIM gravado e chip alimentado, e
+fecha o caminho por SPI de 3 fios sem escrita nenhuma.
+
+**Alimentação: o MISO baixo não prova nem refuta, mas o estado como encontrado aponta trilho vivo.**
+Com CS alto o pino SDO/SA0 é entrada de endereço no I2C e saída em alta impedância no SPI, então um
+chip alimentado não deveria dirigir essa linha baixo contra o pull-up do SoC; segurar 0 contra
+pull-up, pull-down e nenhum pull é mais compatível com pull-down externo da placa, com SA0 amarrado
+ao terra para o endereço `0x6a`, ou com chip sem alimentação segurando a linha pelo caminho de
+proteção para um trilho morto, do que com o chip dirigindo. Contra a falta total de alimentação, o
+estado como encontrado do `tsens=5` tem linhas altas contra pull-down do SoC: `gph0` DAT 2, o MOSI
+alto, e `gph1` DAT 5, o INT1 alto, os dois com PUD de pull-down nos pinos. Linha de entrada do chip
+alta contra pull-down pede pull-up externo para um trilho vivo, e INT1 é saída push-pull do chip se
+ele estiver alimentado. Isso sustenta `Vdd_IO` ou o trilho dos pull-ups vivo, sem provar `Vdd`: o
+datasheet pede `Vdd` de 1,71 V a 3,6 V e `Vdd_IO` de 1,62 V até `Vdd + 0,1 V`, então os dois trilhos
+são separados e um pode estar vivo sem o outro. Segue sem LDO nomeável, como já registrado, e os
+valores de LDO lidos provam o ACPM, não tensão em pino. A leitura que separa é a matriz de linhas do
+`tsens=6`: cada linha de `gph0` e `gph1` como entrada contra pull-up, pull-down e nenhum pull.
+Linha que segue o pull não é dirigida do lado do chip; INT1 e INT2 segurando nível contra os pulls
+provam saída do chip alimentada; todas as linhas presas em 0 contra pull-up apontam trilho morto
+segurando as linhas; MOSI e INT1 altos contra pull-down e o resto seguindo o pull apontam pull-ups
+externos vivos com o chip sem responder, o que empurra a causa para `Vdd`, SIM com `I2C_disable` ou
+mapeamento.
+
+**Mapeamento: confirmado nas fontes públicas da placa, sem evidência de troca.** Os nomes
+`ACC_SPI_CLK/MOSI/MISO/CS_N` em `gph0-0` a `gph0-3` e `ACCEL_GRY0_INT1/INT2` em `gph1-0/1` vêm do
+arquivo comum da família da placa, que esta placa inclui, e o controlador USI do SHUB em função 2
+nos mesmos pinos é consistente com essa ordem. DAT dirigível prova os pinos do SoC, não a rede até
+o chip, então uma troca CLK e MOSI ainda explicaria os dois silêncios com um fato só, mas ela não
+tem evidência a favor e fica atrás de alimentação e de SIM com `I2C_disable`. O `tsens=6` testa
+essa permutação sem escrita mesmo assim, porque é barata: I2C com SCL e SDA trocados, nível de
+repouso das linhas impresso antes do start, porque barramento que nunca sobe dá NACK por motivo
+que não é o chip, e os dois endereços sondados de novo. ACK com `WHO_AM_I = 0x6a` na variante
+trocada provaria mapeamento trocado contra as fontes e chip alimentado. Permutações que envolvem
+CS ou MISO não entram neste estágio: dirigir um pino que pode ser saída do chip arrisca contenção,
+e a matriz de linhas diz antes quais linhas são dirigidas do lado do chip.
+
+**Caminhos seguintes, comparados, nenhum executado.** O estágio somente leitura `tsens=6` é o
+menor custo e risco, um boot curto sem escrita, e separa SIM, troca SCL/SDA, linha presa e saída
+INT alimentada; falha dele, com todas as linhas seguindo o pull e nenhum `0x6a` em linha nenhuma,
+aponta alimentação do núcleo ou mapeamento além da troca testada, sem provar ausência. O controlador
+USI do SHUB em `0x110C0000` segue levantado e bloqueado: falta fechar domínio alimentado e liberado
+neste boot, semântica de QCH e HWACG em bare-metal e a escolha do CS entre nSS do controlador e
+GPIO, e sucesso dele provaria a cadeia inteira do AP ao chip, mas ele não separa SIM nem alimentação
+melhor que o bit-bang, porque usa os mesmos pinos e o mesmo protocolo. Subir o CHUB com o firmware
+do vendor exige memória reservada com base e tamanho do fabricante, carga do binário sem copiar
+proprietário para o repositório, mailbox e protocolo do nanohub levantados do driver GPL como fatos,
+e ordem de domínio, clocks, isolamento e reset fechada antes; sucesso provaria a cadeia do jeito do
+fabricante e entregaria os sensores do hub, mas falha dele separa quase nada e o custo é um
+subsistema inteiro com binário fechado. Escrita em regulador ou registrador segue fechada: sem LDO
+nomeável, sem nome, faixa, ordem e modo de fonte do fabricante e sem decisão registrada do
+mantenedor, ela não entra. A recomendação é rodar o `tsens=6` na vez do aparelho e decidir o passo
+seguinte pelo resultado dele: `0x6a` em qualquer linha fecha o transporte e liga o chip no
+`tsens=3`; linhas presas ou seguindo o pull sem resposta empurram para alimentação e para o desenho
+do USI ou do CHUB, com a decisão registrada antes de qualquer escrita.
