@@ -1874,7 +1874,7 @@ tchub_sensor_cmd(struct tchub_hw *hw, uint8_t sensor_type, uint8_t cmd, uint32_t
 }
 
 struct tchub_batch_stats {
-	uint32_t batches, samples, flushes;
+	uint32_t batches, samples, flushes, expected;
 	int32_t first[3], last[3];
 	bool have;
 };
@@ -1898,9 +1898,19 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 	uint32_t num = payload[12], flushes = payload[13];
 	bool three = (num > 0 && len >= 12 + num * 16);
 	uint32_t sample_len = three ? 16 : 8;
+	/* accelerometer batches (event 0x220) carry raw int16 counts, 10 bytes a sample */
+	if (type == 32) {
+		three = true;
+		sample_len = 10;
+	}
 
 	for (int i = 0; i < 8; i++) {
 		reference |= (uint64_t)payload[4 + i] << (8 * i);
+	}
+	if (stats->expected != 0 && type != stats->expected) {
+		say("tchub: %u: leftover batch of type %u while reading type %u; not counted\n", hw->stage,
+		    type, stats->expected);
+		return;
 	}
 	if (evt < 0x200 || evt >= 0x300 || len < 12 + num * sample_len) {
 		say("tchub: %u: a READ payload is not a sensor batch (event %x, %u bytes, %u samples claimed):",
@@ -1924,8 +1934,14 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 		const uint8_t *sample = payload + 12 + i * sample_len;
 		int32_t v[3] = { 0, 0, 0 };
 
-		for (int axis = 0; axis < (three ? 3 : 1); axis++) {
-			v[axis] = tchub_f32_milli(tchub_le32(sample + 4 + axis * 4));
+		if (type == 32) {
+			for (int axis = 0; axis < 3; axis++) {
+				v[axis] = (int16_t)(sample[4 + axis * 2] | sample[5 + axis * 2] << 8);
+			}
+		} else {
+			for (int axis = 0; axis < (three ? 3 : 1); axis++) {
+				v[axis] = tchub_f32_milli(tchub_le32(sample + 4 + axis * 4));
+			}
 		}
 		stats->samples++;
 		if (!stats->have) {
@@ -1943,8 +1959,8 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 		if (publish) {
 			switch (type) {
 			case 32:
-				post(HAKIOS_SENSOR_ACCEL, TSENS_ACCEL_RANGE_G, tchub_accel_counts(v[0]),
-				    tchub_accel_counts(v[1]), tchub_accel_counts(v[2]));
+				/* raw counts as the direct path publishes them, 4098 counts a g at +-8 g */
+				post(HAKIOS_SENSOR_ACCEL, TSENS_ACCEL_RANGE_G, v[0], v[1], v[2]);
 				break;
 			case 6:
 				post(HAKIOS_SENSOR_GYRO, 0, tchub_gyro_counts(v[0]), tchub_gyro_counts(v[1]),
@@ -2106,6 +2122,7 @@ tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uin
 {
 	struct tchub_batch_stats stats = { 0 };
 
+	stats.expected = sensor_type == 1 ? 32 : sensor_type;
 	say("tchub: 5: %s (type %u) alone at %u Hz, latency 0\n", name, sensor_type, rate_hz);
 	/* the boot that first sampled the accelerometer sent WAKEUP before enabling it */
 	tchub_wakeup_event(hw);
@@ -2119,6 +2136,8 @@ tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uin
 	tchub_sensor_cmd(hw, sensor_type, 0, 0);
 	{
 		struct tchub_batch_stats drain = { 0 };
+
+		drain.expected = stats.expected;
 
 		tchub_collect(hw, 1, false, &drain);
 		stats.batches += drain.batches;
@@ -2166,10 +2185,16 @@ tchub_stage6_publish(struct tchub_hw *hw)
 
 	tchub_wakeup_event(hw);
 	sleep_ms(500);
+	/* one at a time with a collect between: enabling all at once left every sensor silent */
 	for (int i = 0; i < 5; i++) {
 		if (!tchub_sensor_cmd(hw, sensors[i].type, 1, sensors[i].rate)) {
 			say("tchub: 6: %s could not be enabled; publishing what is on\n", sensors[i].name);
 		}
+		tchub_collect(hw, 3, true, &stats);
+		tchub_sensor_cmd(hw, sensors[i].type, 2, sensors[i].rate);
+		tchub_collect(hw, 2, true, &stats);
+		say("tchub: 6: after %s: %u batches, %u samples\n", sensors[i].name, stats.batches,
+		    stats.samples);
 	}
 	say("tchub: 6: publishing on /dev/%s for as long as the phone runs\n", HAKIOS_SENSORS_NAME);
 	for (;;) {
