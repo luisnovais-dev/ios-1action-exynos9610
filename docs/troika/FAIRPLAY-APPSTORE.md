@@ -3695,3 +3695,12 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   vector-probe com SPIM real, redirect >> sem 2>&1. Imagens: sonda c789c022..., assets
   cf7466d7.... Riscos restantes so provaveis em boot: double-mount md0 EBUSY e win_size.
 
+
+- **Tentativa de boot 138 pelo canal loader (autorizado)**: aparelho em fastboot stock
+  recusou `oem ramdisk`/`oem run` (`not a supported oem command`) — o loader residente
+  xnuloader nao estava a correr; so `stage` da sonda foi aceite (sem efeito). Captura USB
+  0 bytes (guest nunca subiu). Nada foi executado no aparelho; lock libertado. O canal
+  loader-fb exige primeiro `./xl enter` (upload do loader a partir do stock fastboot),
+  e o `xl run` monta cmdline propria (nao a da 126) — o proximo passo e confirmar o
+  enter sem perder a cmdline validada, antes de novo boot.
+
