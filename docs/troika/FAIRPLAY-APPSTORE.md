@@ -3575,3 +3575,23 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   ultimo recurso por eliminacao e passa a ser a leitura mais defensavel -- nao um atalho, e sim o
   que sobrou depois de esgotar o que dava para testar no host.
 
+
+- **fairplay-134 (offline, entropia sincronizada — tentada de verdade)**: decifrado o start
+  body real (capturado e seed134) com a derivação do vendor; determinísticos iguais
+  (word0/36=32, dsid=-1, plataforma=1). **Nenhum candidato simples de hardware bate na
+  hardware tag real**: guid6+zeros, zero20, guid6 repetido, fill52, UUID16 do `vector`
+  (`hw[i%6]^(i+1)`, 16B e 20B), e o caminho `HardwareInputs` (vazio, vol0, UUID/GUID6 em
+  bios+processor) — todos `diff`. Logo a tag do runtime real não é função só do GUID/UUID
+  que testámos; consome entradas/shim que ainda não reproduzimos.
+- **Corrida semeada não é determinística entre processos**: `ADI_VECTOR_SEED=fairplay134`
+  em 3 processos deu 2 hashes iguais e 1 diferente (61 bytes a partir do offset 152 do
+  CPIM) — há entropia/relógio fora do shim semeado a variar entre boots do emulador.
+  E o stream SplitMix local da seed **não aparece cru** em nenhum campo do corpo
+  decifrado (nonce/session/selector/hwtag/nonces/padding: count=0) — os campos são
+  transformados (CBC/mixer) antes de entrar, por isso procurar bytes crus não sincroniza.
+- **Conclusão honesta**: entropia sincronizada byte-a-byte entre runtimes exige injetar
+  no ponto de consumo de cada campo (não no PRNG do shim), o que ainda não existe dos
+  dois lados. A matriz cruzada 2×2 no host (quem gera × quem consome, numa sessão SRP)
+  continua a ser o teste discriminante viável; a spec do runner ADI-real no aparelho
+  está em `/private/tmp/runner-adi-real-spec.md` (opção A nativa vs B Unicorn).
+
