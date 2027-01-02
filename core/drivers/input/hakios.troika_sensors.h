@@ -68,4 +68,103 @@ tsens_near(bool near, uint32_t counts, uint32_t threshold)
 	return near ? counts > threshold * 3 / 4 : counts > threshold;
 }
 
+/*
+ * The CHUB host packet (stage 4, docs/troika/SENSORES.md): sync 0x31, sequence and reason as little-endian
+ * 32-bit words, a length byte, the payload, and a CRC word. The CRC is the manufacturer's variant, restated
+ * as facts: start from all ones, take the packet a little-endian word at a time (the last word zero-padded),
+ * xor each word in and run eight nibble steps of the 0x04c11db7 polynomial. It is not the usual reflected
+ * CRC-32, so the host test pins vectors for it.
+ */
+static inline uint32_t
+tchub_crc32(const uint8_t *buf, uint32_t len)
+{
+	static const uint32_t table[16] = {
+		0x00000000, 0x04c11db7, 0x09823b6e, 0x0d4326d9, 0x130476dc, 0x17c56b6b, 0x1a864db2, 0x1e475005,
+		0x2608edb8, 0x22c9f00f, 0x2f8ad6d6, 0x2b4bcb61, 0x350c9b64, 0x31cd86d3, 0x3c8ea00a, 0x384fbdbd
+	};
+	uint32_t crc = 0xffffffffu;
+
+	for (uint32_t at = 0; at < len; at += 4) {
+		uint32_t word = 0;
+
+		for (uint32_t i = 0; i < 4 && at + i < len; i++) {
+			word |= (uint32_t)buf[at + i] << (8 * i);
+		}
+		crc ^= word;
+		for (int i = 0; i < 8; i++) {
+			crc = (crc << 4) ^ table[crc >> 28];
+		}
+	}
+	return crc;
+}
+
+#define TCHUB_PACKET_SYNC 0x31
+#define TCHUB_PACKET_HEADER 10	/* sync, sequence, reason, length */
+#define TCHUB_PACKET_MAX (TCHUB_PACKET_HEADER + 255 + 4)
+
+/* build one packet into out (TCHUB_PACKET_MAX bytes); returns its length, or 0 if the payload cannot fit */
+static inline uint32_t
+tchub_packet_build(uint8_t *out, uint32_t seq, uint32_t reason, const uint8_t *data, uint32_t len)
+{
+	uint32_t crc;
+
+	if (len > 255) {
+		return 0;
+	}
+	out[0] = TCHUB_PACKET_SYNC;
+	for (int i = 0; i < 4; i++) {
+		out[1 + i] = (uint8_t)(seq >> (8 * i));
+		out[5 + i] = (uint8_t)(reason >> (8 * i));
+	}
+	out[9] = (uint8_t)len;
+	for (uint32_t i = 0; i < len; i++) {
+		out[TCHUB_PACKET_HEADER + i] = data[i];
+	}
+	crc = tchub_crc32(out, TCHUB_PACKET_HEADER + len);
+	for (int i = 0; i < 4; i++) {
+		out[TCHUB_PACKET_HEADER + len + i] = (uint8_t)(crc >> (8 * i));
+	}
+	return TCHUB_PACKET_HEADER + len + 4;
+}
+
+/* check one received packet whole: sync, exact length for its length byte, and CRC */
+static inline bool
+tchub_packet_ok(const uint8_t *buf, uint32_t len, uint32_t *seq, uint32_t *reason, uint32_t *payload_len)
+{
+	uint32_t crc = 0;
+
+	if (len < TCHUB_PACKET_HEADER + 4 || buf[0] != TCHUB_PACKET_SYNC ||
+	    len != TCHUB_PACKET_HEADER + (uint32_t)buf[9] + 4) {
+		return false;
+	}
+	for (int i = 0; i < 4; i++) {
+		crc |= (uint32_t)buf[TCHUB_PACKET_HEADER + buf[9] + i] << (8 * i);
+	}
+	if (crc != tchub_crc32(buf, TCHUB_PACKET_HEADER + buf[9])) {
+		return false;
+	}
+	*seq = *reason = 0;
+	for (int i = 0; i < 4; i++) {
+		*seq |= (uint32_t)buf[1 + i] << (8 * i);
+		*reason |= (uint32_t)buf[5 + i] << (8 * i);
+	}
+	*payload_len = buf[9];
+	return true;
+}
+
+/*
+ * The hub bus rate the firmware is told (the bootargs chubclk field), from the registers as found after the
+ * APM DLL is enabled: the user mux in the SHUB CMU selects either the 26 MHz RCO or the divided DLL branch,
+ * and the DLL rate is (n_dco + 1) * 65536 Hz, divided by divratio + 1. With the manufacturer's n_dco of
+ * 0x1574 the DLL is 359989248 Hz, so divratio 0 tells the firmware that, not a rounded 360 MHz.
+ */
+static inline uint32_t
+tchub_clock_hz(bool user_mux_takes_divided, uint32_t divratio, uint32_t n_dco)
+{
+	if (!user_mux_takes_divided) {
+		return 26000000u;
+	}
+	return ((n_dco & 0x3fffu) + 1) * 65536u / ((divratio & 7u) + 1);
+}
+
 #endif /* HAKIOS_TROIKA_SENSORS_H */

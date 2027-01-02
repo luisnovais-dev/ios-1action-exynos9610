@@ -1197,11 +1197,117 @@ tchub_le32(const unsigned char *p)
 }
 
 static void
-tchub_state(const char *when, vm_offset_t pmu_block, vm_offset_t qch)
+tchub_state(uint32_t stage, const char *when, vm_offset_t pmu_block, vm_offset_t qch)
 {
-	say("tchub: 2: %s: configuration %08x, status %08x, option %08x (bit 15: %s), QCH %08x, QCH CM4 %08x\n",
-	    when, rd(pmu_block + 0xd20), rd(pmu_block + 0xd24), rd(pmu_block + 0xd28),
+	say("tchub: %u: %s: configuration %08x, status %08x, option %08x (bit 15: %s), QCH %08x, QCH CM4 %08x\n",
+	    stage, when, rd(pmu_block + 0xd20), rd(pmu_block + 0xd24), rd(pmu_block + 0xd28),
 	    (rd(pmu_block + 0xd28) & 0x8000) ? "released" : "in reset", rd(qch + 0x10), rd(qch + 0x18));
+}
+
+/* the embedded firmware against stage 0, before anything is written anywhere */
+static bool
+tchub_fw_ok(uint32_t stage)
+{
+#ifndef TCHUB_HAVE_FW
+	say("tchub: %u: no firmware embedded in this image (hakios.troika_chub_fw.h absent); nothing written\n", stage);
+	return false;
+#else
+	/* Stage 0 sizes, and the bootloader hash stage 0 recorded; the OS hash is the one the build checked. */
+	static const unsigned char bl_sha_want[32] = {
+		0x14, 0xb1, 0xf1, 0x3a, 0xfe, 0x62, 0x1d, 0x87, 0xcf, 0x3e, 0x8b, 0x9c, 0xc9, 0x4a, 0x04, 0x29,
+		0xc9, 0x4d, 0xc1, 0x72, 0x68, 0xf5, 0x39, 0xb3, 0x05, 0xe2, 0xbf, 0xf2, 0x76, 0x84, 0x04, 0x83
+	};
+	if (TCHUB_BL_LENGTH != 1016 || TCHUB_OS_LENGTH != 113340) {
+		say("tchub: %u: embedded sizes %d and %d do not match stage 0 (1016 and 113340); nothing written\n",
+		    stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+		return false;
+	}
+	if (!tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, bl_sha_want) ||
+	    !tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, tchub_bl_sha256) ||
+	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, tchub_os_sha256)) {
+		say("tchub: %u: embedded firmware hash does not match stage 0; nothing written\n", stage);
+		return false;
+	}
+	say("tchub: %u: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os %d bytes)\n",
+	    stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+
+	/* The bootargs inside the bootloader image declare the map; check it before trusting any offset. */
+	const unsigned char *map = tchub_bl + 256;
+	static const char magic[11] = "Nanohub OS";
+	for (int i = 0; i < 10; i++) {
+		if (map[i] != (unsigned char)magic[i]) {
+			say("tchub: %u: bootargs magic is not Nanohub OS; nothing written\n", stage);
+			return false;
+		}
+	}
+	uint32_t ipc_version = tchub_le32(map + 16);
+	uint32_t bl_start = tchub_le32(map + 20), bl_end = tchub_le32(map + 24);
+	uint32_t code_start = tchub_le32(map + 28), code_end = tchub_le32(map + 32);
+	uint32_t ipc_start = tchub_le32(map + 36), ipc_end = tchub_le32(map + 40);
+	uint32_t ram_start = tchub_le32(map + 44), ram_end = tchub_le32(map + 48);
+	uint32_t shared_start = tchub_le32(map + 52), shared_end = tchub_le32(map + 56);
+	uint32_t dump_start = tchub_le32(map + 60), dump_end = tchub_le32(map + 64);
+	uint32_t bootmode_word = tchub_le32(map + 72);
+	say("tchub: %u: bootargs ipc_version %u, bl %x..%x, code %x..%x, ipc %x..%x, ram %x..%x, shared %x..%x, dump %x..%x, "
+	    "chubclk %u, bootmode %u, runtimelog %u as embedded\n",
+	    stage, ipc_version, bl_start, bl_end, code_start, code_end, ipc_start, ipc_end, ram_start, ram_end,
+	    shared_start, shared_end, dump_start, dump_end, tchub_le32(map + 68),
+	    bootmode_word & 0xffff, bootmode_word >> 16);
+	if (ipc_version != 190128 || bl_start != 0 || bl_end != 0x800 || code_start != 0x800 || code_end != 0x2a800 ||
+	    ipc_start != 0x2a800 || ipc_end != 0x2ec00 || ram_start != 0x2ec00 || ram_end != CHUB_SRAM_SIZE ||
+	    shared_start != CHUB_SRAM_SIZE || shared_end != CHUB_SRAM_SIZE || dump_start != 0 ||
+	    dump_end != CHUB_SRAM_SIZE || TCHUB_BL_LENGTH > bl_end - bl_start ||
+	    TCHUB_OS_LENGTH > code_end - code_start) {
+		say("tchub: %u: bootargs map does not match the stage 0 map; nothing written\n", stage);
+		return false;
+	}
+	return true;
+#endif
+}
+
+/* zero the SRAM, bootloader at its base, OS at the code offset, whole SRAM read back; no second load */
+static bool
+tchub_load_sram(uint32_t stage, vm_offset_t sram)
+{
+#ifdef TCHUB_HAVE_FW
+	for (uint32_t at = 0; at < CHUB_SRAM_SIZE; at += 4) {
+		wr(sram + at, 0);
+	}
+	for (uint32_t at = 0; at < TCHUB_BL_LENGTH; at += 4) {
+		wr(sram + at, tchub_le32(tchub_bl + at));
+	}
+	for (uint32_t at = 0; at < TCHUB_OS_LENGTH; at += 4) {
+		wr(sram + 0x800 + at, tchub_le32(tchub_os + at));
+	}
+	say("tchub: %u: SRAM zeroed, bootloader at 0 (%d bytes), OS at %x (%d bytes); option register not touched yet\n",
+	    stage, TCHUB_BL_LENGTH, 0x800, TCHUB_OS_LENGTH);
+
+	uint32_t bad = 0, first_bad = 0;
+	for (uint32_t at = 0; at < CHUB_SRAM_SIZE; at += 4) {
+		uint32_t want = 0;
+		if (at < TCHUB_BL_LENGTH) {
+			want = tchub_le32(tchub_bl + at);
+		} else if (at >= 0x800 && at < 0x800 + TCHUB_OS_LENGTH) {
+			want = tchub_le32(tchub_os + (at - 0x800));
+		}
+		if (rd(sram + at) != want) {
+			if (bad == 0) {
+				first_bad = at;
+			}
+			bad++;
+		}
+	}
+	if (bad) {
+		say("tchub: %u: read-back differs in %u words, first at SRAM+%x; not loading again\n", stage, bad, first_bad);
+		return false;
+	}
+	say("tchub: %u: read-back identical over the whole %u KiB SRAM\n", stage, CHUB_SRAM_SIZE / 1024);
+	return true;
+#else
+	(void)sram;
+	say("tchub: %u: no firmware embedded; SRAM not written\n", stage);
+	return false;
+#endif
 }
 
 static void
@@ -1214,104 +1320,600 @@ tchub_load(void)
 		say("tchub: 2: a block could not be mapped; nothing written\n");
 		return;
 	}
-	tchub_state("before", pmu_block, qch);
+	tchub_state(2, "before", pmu_block, qch);
 	if (rd(pmu_block + 0xd28) & 0x8000) {
 		say("tchub: 2: the hub CPU is not in reset; refusing to load, nothing written\n");
 		return;
 	}
-#ifndef TCHUB_HAVE_FW
-	say("tchub: 2: no firmware embedded in this image (hakios.troika_chub_fw.h absent); nothing written\n");
-	return;
-#else
-	/* Stage 0 sizes, and the bootloader hash stage 0 recorded; the OS hash is the one the build checked. */
-	static const unsigned char bl_sha_want[32] = {
-		0x14, 0xb1, 0xf1, 0x3a, 0xfe, 0x62, 0x1d, 0x87, 0xcf, 0x3e, 0x8b, 0x9c, 0xc9, 0x4a, 0x04, 0x29,
-		0xc9, 0x4d, 0xc1, 0x72, 0x68, 0xf5, 0x39, 0xb3, 0x05, 0xe2, 0xbf, 0xf2, 0x76, 0x84, 0x04, 0x83
-	};
-	if (TCHUB_BL_LENGTH != 1016 || TCHUB_OS_LENGTH != 113340) {
-		say("tchub: 2: embedded sizes %d and %d do not match stage 0 (1016 and 113340); nothing written\n",
-		    TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+	if (!tchub_fw_ok(2)) {
 		return;
 	}
-	if (!tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, bl_sha_want) ||
-	    !tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, tchub_bl_sha256) ||
-	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, tchub_os_sha256)) {
-		say("tchub: 2: embedded firmware hash does not match stage 0; nothing written\n");
-		return;
-	}
-	say("tchub: 2: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os %d bytes)\n",
-	    TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
-
-	/* The bootargs inside the bootloader image declare the map; check it before trusting any offset. */
-	const unsigned char *map = tchub_bl + 256;
-	static const char magic[11] = "Nanohub OS";
-	for (int i = 0; i < 10; i++) {
-		if (map[i] != (unsigned char)magic[i]) {
-			say("tchub: 2: bootargs magic is not Nanohub OS; nothing written\n");
-			return;
-		}
-	}
-	uint32_t ipc_version = tchub_le32(map + 16);
-	uint32_t bl_start = tchub_le32(map + 20), bl_end = tchub_le32(map + 24);
-	uint32_t code_start = tchub_le32(map + 28), code_end = tchub_le32(map + 32);
-	uint32_t ipc_start = tchub_le32(map + 36), ipc_end = tchub_le32(map + 40);
-	uint32_t ram_start = tchub_le32(map + 44), ram_end = tchub_le32(map + 48);
-	uint32_t shared_start = tchub_le32(map + 52), shared_end = tchub_le32(map + 56);
-	uint32_t dump_start = tchub_le32(map + 60), dump_end = tchub_le32(map + 64);
-	say("tchub: 2: bootargs ipc_version %u, bl %x..%x, code %x..%x, ipc %x..%x, ram %x..%x, shared %x..%x, dump %x..%x\n",
-	    ipc_version, bl_start, bl_end, code_start, code_end, ipc_start, ipc_end, ram_start, ram_end,
-	    shared_start, shared_end, dump_start, dump_end);
-	if (ipc_version != 190128 || bl_start != 0 || bl_end != 0x800 || code_start != 0x800 || code_end != 0x2a800 ||
-	    ipc_start != 0x2a800 || ipc_end != 0x2ec00 || ram_start != 0x2ec00 || ram_end != CHUB_SRAM_SIZE ||
-	    shared_start != CHUB_SRAM_SIZE || shared_end != CHUB_SRAM_SIZE || dump_start != 0 ||
-	    dump_end != CHUB_SRAM_SIZE || TCHUB_BL_LENGTH > bl_end - bl_start ||
-	    TCHUB_OS_LENGTH > code_end - code_start) {
-		say("tchub: 2: bootargs map does not match the stage 0 map; nothing written\n");
-		return;
-	}
-
 	vm_offset_t sram = ml_io_map(CHUB_SRAM_PA, CHUB_SRAM_SIZE);
 	if (!sram) {
 		say("tchub: 2: the SRAM could not be mapped; nothing written\n");
 		return;
 	}
-	for (uint32_t at = 0; at < CHUB_SRAM_SIZE; at += 4) {
-		wr(sram + at, 0);
-	}
-	for (uint32_t at = 0; at < TCHUB_BL_LENGTH; at += 4) {
-		wr(sram + at, tchub_le32(tchub_bl + at));
-	}
-	for (uint32_t at = 0; at < TCHUB_OS_LENGTH; at += 4) {
-		wr(sram + code_start + at, tchub_le32(tchub_os + at));
-	}
-	say("tchub: 2: SRAM zeroed, bootloader at 0 (%d bytes), OS at %x (%d bytes); option register not touched\n",
-	    TCHUB_BL_LENGTH, code_start, TCHUB_OS_LENGTH);
+	bool ok = tchub_load_sram(2, sram);
 
-	/* Read the whole SRAM back: the two images where they were put, zero everywhere else. No second load. */
-	uint32_t bad = 0, first_bad = 0;
-	for (uint32_t at = 0; at < CHUB_SRAM_SIZE; at += 4) {
-		uint32_t want = 0;
-		if (at < TCHUB_BL_LENGTH) {
-			want = tchub_le32(tchub_bl + at);
-		} else if (at >= code_start && at < code_start + TCHUB_OS_LENGTH) {
-			want = tchub_le32(tchub_os + (at - code_start));
-		}
-		if (rd(sram + at) != want) {
-			if (bad == 0) {
-				first_bad = at;
-			}
-			bad++;
-		}
-	}
-	if (bad) {
-		say("tchub: 2: read-back differs in %u words, first at SRAM+%x; not loading again\n", bad, first_bad);
-	} else {
-		say("tchub: 2: read-back identical over the whole %u KiB SRAM\n", CHUB_SRAM_SIZE / 1024);
-	}
-	tchub_state("after", pmu_block, qch);
+	tchub_state(2, "after", pmu_block, qch);
 	say("tchub: 2: %s; CPU not released, no mailbox event, boot mode, hub clock and QCH untouched\n",
-	    bad ? "failed" : "done");
+	    ok ? "done" : "failed");
+}
+
+/*
+ * tchub=3 and tchub=4, stages 3 and 4 of the CHUB design: release the hub CPU in the manufacturer's order and
+ * prove it alive, then (stage 4) read what it announces without turning any sensor on. The direct tsens path
+ * is not started in this image: one owner per chip, and the firmware takes the buses it configures.
+ *
+ * Every offset and value is a fact from the manufacturer's GPL kernel (LineageOS/android_kernel_motorola_
+ * exynos9610, drivers/staging/nanohub and the Exynos 9610 CAL tables), read for facts, no code copied; the
+ * reasoning is in docs/troika/SENSORES.md. The probe order there: enable the APM DLL and switch the SHUB bus
+ * mux to it, prepare and enable chub_bus, cmgp_usi01, cmgp_usi03 and cmgp_i2c in that order, and configure
+ * the BAAW window. The power-on order: zero and load the SRAM, initialise the IPC map in it, ISSR0 with
+ * os_load, chubclk, bootmode and runtimelog in the bootargs, the register dump on, the CM4 QCH adjusted,
+ * bit 15 of the option register, wait for bit 0 of the configuration, the QCH readjusted, and the alive
+ * event. The embedded bootargs bootmode is 1, which the driver reads as multi-OS: the first OS asks for the
+ * variant it wants in ISSR1/ISSR2 and the AP downloads that variant over it and writes 99 back. Only
+ * os.checked_0 is embedded in this image, so a request for another variant is named and the stage stops
+ * there, without releasing again; that number is what the next image must embed.
+ */
+#define CHUB_MAILBOX_PA 0x11980000UL
+#define CHUB_DUMP_PA    0x111f0000UL
+#define CHUB_BAAW_PA    0x11100000UL
+#define CMU_APM_PA      0x11800000UL
+#define SYSREG_APM_PA   0x11810000UL
+#define DLL_APM_PA      0x118b0000UL
+#define CMU_SHUB_PA     0x11000000UL
+/* mailbox offsets: generation, clear and status for the two directions, version, the shared registers */
+#define MBOX_INTGR0 0x008
+#define MBOX_INTCR0 0x00c
+#define MBOX_INTSR0 0x014
+#define MBOX_INTGR1 0x01c
+#define MBOX_INTCR1 0x020
+#define MBOX_INTSR1 0x028
+#define MBOX_VERSION 0x070
+#define MBOX_ISSR(n) (0x080 + 4 * (n))
+/* the IPC map inside the SRAM, at the bootargs ipc offset: sizes from the manufacturer's structures */
+#define IPC_BASE 0x2a800
+#define IPC_DATA_C2A (IPC_BASE + 116)
+#define IPC_DATA_A2C (IPC_BASE + 4548)
+#define IPC_EVT_C2A (IPC_BASE + 8980)
+#define IPC_EVT_A2C (IPC_BASE + 9616)
+#define IPC_SENSORMAP (IPC_BASE + 10264)
+#define IPC_MAGIC_AT (IPC_BASE + 96)
+#define IPC_LOGBUF_SIZE_AT (IPC_BASE + 10320 + 6728)
+#define IPC_LOGBUF_RAW_SIZE_AT (IPC_BASE + 10320 + 6760)
+
+struct tchub_hw {
+	vm_offset_t pmu, qch, sram, mailbox, dump, baaw, cmu_apm, sysreg_apm, dll_apm, cmu_shub, cmu_cmgp;
+	uint32_t stage;
+	uint32_t seq;
+};
+
+static bool
+tchub_wait_bit(vm_offset_t at, uint32_t mask, bool want, uint32_t tries, uint32_t usec)
+{
+	for (uint32_t i = 0; i < tries; i++) {
+		if (((rd(at) & mask) != 0) == want) {
+			return true;
+		}
+		delay_for_interval(usec, NSEC_PER_USEC);
+	}
+	return ((rd(at) & mask) != 0) == want;
+}
+
+static void
+tchub_hw_state(struct tchub_hw *hw, const char *when)
+{
+	tchub_state(hw->stage, when, hw->pmu, hw->qch);
+	say("tchub: %u: %s: mailbox INTSR0 %08x INTSR1 %08x ISSR %08x %08x %08x %08x, BAAW %08x %08x %08x %08x, "
+	    "dump %08x\n", hw->stage, when, rd(hw->mailbox + MBOX_INTSR0), rd(hw->mailbox + MBOX_INTSR1),
+	    rd(hw->mailbox + MBOX_ISSR(0)), rd(hw->mailbox + MBOX_ISSR(1)), rd(hw->mailbox + MBOX_ISSR(2)),
+	    rd(hw->mailbox + MBOX_ISSR(3)), rd(hw->baaw), rd(hw->baaw + 4), rd(hw->baaw + 8), rd(hw->baaw + 12),
+	    rd(hw->dump));
+	say("tchub: %u: %s: DLL n_dco %08x, DLL ctrl %08x lock %08x, mux dll user %08x, mux shub bus %08x, "
+	    "div shub bus %08x, gate shub bus %08x, user mux shub %08x\n", hw->stage, when,
+	    rd(hw->dll_apm + 4), rd(hw->sysreg_apm + 0x440), rd(hw->sysreg_apm + 0x444),
+	    rd(hw->cmu_apm + 0x120), rd(hw->cmu_apm + 0x1000), rd(hw->cmu_apm + 0x1800),
+	    rd(hw->cmu_apm + 0x2010), rd(hw->cmu_shub + 0x100));
+	say("tchub: %u: %s: cmgp mux/div usi01 %08x/%08x usi03 %08x/%08x i2c %08x/%08x, gates usi01 %08x %08x %08x, "
+	    "usi03 %08x %08x %08x, i2c %08x %08x %08x, QCH usi01 %08x usi03 %08x i2c01 %08x\n", hw->stage, when,
+	    rd(hw->cmu_cmgp + 0x100c), rd(hw->cmu_cmgp + 0x180c), rd(hw->cmu_cmgp + 0x1014),
+	    rd(hw->cmu_cmgp + 0x1814), rd(hw->cmu_cmgp + 0x1004), rd(hw->cmu_cmgp + 0x1804),
+	    rd(hw->cmu_cmgp + 0x2080), rd(hw->cmu_cmgp + 0x2084), rd(hw->cmu_cmgp + 0x204c),
+	    rd(hw->cmu_cmgp + 0x2090), rd(hw->cmu_cmgp + 0x2094), rd(hw->cmu_cmgp + 0x2054),
+	    rd(hw->cmu_cmgp + 0x2020), rd(hw->cmu_cmgp + 0x2024), rd(hw->cmu_cmgp + 0x2044),
+	    rd(hw->cmu_cmgp + 0x3048), rd(hw->cmu_cmgp + 0x3050), rd(hw->cmu_cmgp + 0x3018));
+}
+
+/* the APM DLL, in the manufacturer's order and values; the rate it makes is read back, not assumed */
+static bool
+tchub_dll_enable(struct tchub_hw *hw)
+{
+	wr(hw->dll_apm + 4, 0x1574);
+	wr(hw->sysreg_apm + 0x440, 0x111);
+	if (!tchub_wait_bit(hw->sysreg_apm + 0x444, 1, true, 1000, 10)) {
+		say("tchub: %u: the APM DLL did not lock (lock register %08x); stopping before the release\n",
+		    hw->stage, rd(hw->sysreg_apm + 0x444));
+		return false;
+	}
+	wr(hw->cmu_apm + 0x120, rd(hw->cmu_apm + 0x120) | (1u << 4));
+	if (!tchub_wait_bit(hw->cmu_apm + 0x120, 1u << 7, false, 100, 1)) {
+		say("tchub: %u: the DLL user mux stayed busy (%08x); stopping before the release\n",
+		    hw->stage, rd(hw->cmu_apm + 0x120));
+		return false;
+	}
+	wr(hw->cmu_apm + 0x1000, rd(hw->cmu_apm + 0x1000) | 1u);
+	if (!tchub_wait_bit(hw->cmu_apm + 0x1000, 1u << 16, false, 100, 1)) {
+		say("tchub: %u: the SHUB bus mux stayed busy (%08x); stopping before the release\n",
+		    hw->stage, rd(hw->cmu_apm + 0x1000));
+		return false;
+	}
+	say("tchub: %u: APM DLL enabled and locked, SHUB bus mux on the DLL branch (n_dco %08x, muxes %08x %08x)\n",
+	    hw->stage, rd(hw->dll_apm + 4), rd(hw->cmu_apm + 0x120), rd(hw->cmu_apm + 0x1000));
+	return true;
+}
+
+/*
+ * The probe clocks, enabled in the manufacturer's order. Enabling a clock there turns its leaf gates on;
+ * it does not choose muxes or dividers, so none is chosen here either: mux and divider values are read and
+ * logged, and the bus rate told to the firmware is computed from them as found. The CMGP gates and
+ * Q-channels are the ones the direct path already proved on these buses; no controller is reset and no pin
+ * is touched, because the firmware configures its own buses.
+ */
+static uint32_t
+tchub_clocks_enable(struct tchub_hw *hw)
+{
+	static const uint32_t cmgp_gates[] = { 0x2080, 0x2084, 0x204c, 0x2090, 0x2094, 0x2054, 0x2020, 0x2024, 0x2044 };
+	static const uint32_t cmgp_qch[] = { 0x3048, 0x3050, 0x3018 };
+	uint32_t user_mux, div, rate;
+
+	wr(hw->cmu_apm + 0x2010, rd(hw->cmu_apm + 0x2010) | (3u << 20));	/* chub_bus gate */
+	for (uint32_t i = 0; i < sizeof(cmgp_gates) / sizeof(cmgp_gates[0]); i++) {
+		wr(hw->cmu_cmgp + cmgp_gates[i], rd(hw->cmu_cmgp + cmgp_gates[i]) | (3u << 20));
+	}
+	for (uint32_t i = 0; i < sizeof(cmgp_qch) / sizeof(cmgp_qch[0]); i++) {
+		wr(hw->cmu_cmgp + cmgp_qch[i], rd(hw->cmu_cmgp + cmgp_qch[i]) | 3u);
+	}
+	user_mux = rd(hw->cmu_shub + 0x100);
+	div = rd(hw->cmu_apm + 0x1800);
+	rate = tchub_clock_hz((user_mux & (1u << 4)) != 0, div & 7, rd(hw->dll_apm + 4));
+	say("tchub: %u: clocks enabled in probe order chub_bus, cmgp_usi01, cmgp_usi03, cmgp_i2c; user mux %08x "
+	    "(%s branch), divider %08x, so chubclk is %u Hz as found\n", hw->stage, user_mux,
+	    (user_mux & (1u << 4)) ? "divided DLL" : "RCO", div, rate);
+	return rate;
+}
+
+static void
+tchub_baaw_config(struct tchub_hw *hw)
+{
+	wr(hw->baaw, 0x40300);
+	wr(hw->baaw + 4, 0x40800);
+	wr(hw->baaw + 8, 0x11900);
+	wr(hw->baaw + 12, 0x80000003);
+	say("tchub: %u: BAAW window %08x %08x %08x %08x read back\n", hw->stage, rd(hw->baaw), rd(hw->baaw + 4),
+	    rd(hw->baaw + 8), rd(hw->baaw + 12));
+}
+
+/* the IPC map the driver initialises in the SRAM before the OS is downloaded; the area is zeroed by the load */
+static void
+tchub_ipc_map_init(struct tchub_hw *hw)
+{
+	static const char magic[10] = "IPC magic";
+
+	for (uint32_t i = 0; i < 10; i += 4) {
+		uint32_t word = 0;
+
+		for (uint32_t j = 0; j < 4 && i + j < 10; j++) {
+			word |= (uint32_t)(uint8_t)magic[i + j] << (8 * j);
+		}
+		wr(hw->sram + IPC_MAGIC_AT + i, word);
+	}
+	wr(hw->sram + IPC_LOGBUF_SIZE_AT, 84 * 80);
+	wr(hw->sram + IPC_LOGBUF_RAW_SIZE_AT, 0x4400 - 17088);
+	say("tchub: %u: IPC map initialised at SRAM+%x (magic, log buffer %u, raw log %u)\n", hw->stage, IPC_BASE,
+	    rd(hw->sram + IPC_LOGBUF_SIZE_AT), rd(hw->sram + IPC_LOGBUF_RAW_SIZE_AT));
+}
+
+/* one alive event: ISSR3 = 1, generation bit 15, answer bit 31 of INTSR0, cleared in INTCR0 */
+static bool
+tchub_alive_once(struct tchub_hw *hw, uint32_t wait_ms)
+{
+	wr(hw->mailbox + MBOX_ISSR(3), 1);
+	wr(hw->mailbox + MBOX_INTGR1, 1u << 15);
+	for (uint32_t waited = 0; waited < wait_ms; waited += 10) {
+		if (rd(hw->mailbox + MBOX_INTSR0) & (1u << 31)) {
+			wr(hw->mailbox + MBOX_INTCR0, 1u << 31);
+			return true;
+		}
+		sleep_ms(10);
+	}
+	return false;
+}
+
+static bool
+tchub_alive(struct tchub_hw *hw, uint32_t sends)
+{
+	for (uint32_t i = 0; i < sends; i++) {
+		sleep_ms(100);
+		if (tchub_alive_once(hw, 200)) {
+			say("tchub: %u: alive answered on send %u of %u\n", hw->stage, i + 1, sends);
+			return true;
+		}
+		say("tchub: %u: alive send %u of %u unanswered (INTSR0 %08x, ISSR %08x %08x %08x %08x)\n",
+		    hw->stage, i + 1, sends, rd(hw->mailbox + MBOX_INTSR0), rd(hw->mailbox + MBOX_ISSR(0)),
+		    rd(hw->mailbox + MBOX_ISSR(1)), rd(hw->mailbox + MBOX_ISSR(2)), rd(hw->mailbox + MBOX_ISSR(3)));
+	}
+	return false;
+}
+
+/*
+ * Stage 4 only, after alive: what the firmware announces, read without turning any sensor on. The mailbox
+ * version register, the SensorMap in the IPC area, and two host packets over the IPC queues: OS/HW versions
+ * (reason 0x1000, no payload) and the app list (reason 0x1002, an index in, id/version/size out, until it
+ * stops answering). No READ or WRITE reason, no sensor command, no calibration.
+ */
+static void
+tchub_drain_events(struct tchub_hw *hw)
+{
+	vm_offset_t evt = hw->sram + IPC_EVT_C2A;
+	uint32_t eq = rd(evt + 600), dq = rd(evt + 604);
+
+	for (uint32_t guard = 0; dq != eq && guard < 64; guard++) {
+		vm_offset_t entry = evt + (dq % 50) * 12;
+		uint32_t irq = rd(entry + 4);
+
+		say("tchub: %u: hub event %u on irq %u (status %u)\n", hw->stage, rd(entry), irq, rd(entry + 8));
+		wr(entry + 8, 0);
+		if (irq < 16) {
+			/* the pending byte for this irq in the event control, after eq/dq/full/empty/irq */
+			vm_offset_t pending = evt + 620 + irq;
+			uint32_t word = rd(pending & ~3u);
+
+			wr(pending & ~3u, word & ~(0xffu << (8 * (pending & 3))));
+			wr(hw->mailbox + MBOX_INTCR0, 1u << (16 + irq));
+		}
+		dq = (dq + 1) % 50;
+		wr(evt + 604, dq);
+	}
+	uint32_t status = rd(hw->mailbox + MBOX_INTSR0);
+
+	if (status & 0xffff0000u) {
+		wr(hw->mailbox + MBOX_INTCR0, status & 0xffff0000u);
+	}
+}
+
+static bool
+tchub_ipc_send(struct tchub_hw *hw, const uint8_t *packet, uint32_t len)
+{
+	vm_offset_t data = hw->sram + IPC_DATA_A2C;
+	vm_offset_t evt = hw->sram + IPC_EVT_A2C;
+	uint32_t eq = rd(data), dq = rd(data + 4);
+
+	if (eq >= 16 || dq >= 16 || (eq + 1) % 16 == dq) {
+		say("tchub: %u: the AP-to-hub data queue is full or corrupt (eq %u, dq %u)\n", hw->stage, eq, dq);
+		return false;
+	}
+	vm_offset_t channel = data + 16 + eq * 276;
+
+	for (uint32_t at = 0; at < len; at += 4) {
+		uint32_t word = 0;
+
+		for (uint32_t i = 0; i < 4 && at + i < len; i++) {
+			word |= (uint32_t)packet[at + i] << (8 * i);
+		}
+		wr(channel + 4 + at, word);
+	}
+	wr(channel, len);
+	wr(data, (eq + 1) % 16);
+
+	/* one event, data channel 0, on the first generation bit the hub has not taken */
+	uint32_t evt_eq = rd(evt + 600), evt_dq = rd(evt + 604);
+
+	if (evt_eq >= 50 || evt_dq >= 50 || (evt_eq + 1) % 50 == evt_dq) {
+		say("tchub: %u: the AP-to-hub event queue is full or corrupt (eq %u, dq %u)\n", hw->stage, evt_eq, evt_dq);
+		return false;
+	}
+	vm_offset_t entry = evt + evt_eq * 12;
+
+	wr(entry, 0);
+	wr(entry + 8, 1);
+	wr(evt + 600, (evt_eq + 1) % 50);
+	for (uint32_t irq = 0; irq < 14; irq++) {
+		vm_offset_t pending = evt + 620 + irq;
+		uint32_t byte = (rd(pending & ~3u) >> (8 * (pending & 3))) & 0xff;
+
+		if (byte == 0 && (rd(hw->mailbox + MBOX_INTSR1) & (1u << irq)) == 0) {
+			uint32_t word = rd(pending & ~3u);
+
+			wr(pending & ~3u, word | (1u << (8 * (pending & 3))));
+			wr(entry + 4, irq);
+			wr(hw->mailbox + MBOX_INTGR1, 1u << irq);
+			return true;
+		}
+	}
+	say("tchub: %u: no free generation bit for the data event (INTSR1 %08x)\n", hw->stage,
+	    rd(hw->mailbox + MBOX_INTSR1));
+	return false;
+}
+
+/* collect packets for a while; returns the reply payload length, or -1, naming what arrived */
+static int
+tchub_ipc_query(struct tchub_hw *hw, uint32_t reason, const uint8_t *data, uint32_t data_len,
+    uint8_t *reply, uint32_t reply_max)
+{
+	uint8_t packet[TCHUB_PACKET_MAX];
+	uint32_t seq = ++hw->seq;
+	uint32_t len = tchub_packet_build(packet, seq, reason, data, data_len);
+	bool acked = false;
+
+	if (len == 0 || !tchub_ipc_send(hw, packet, len)) {
+		say("tchub: %u: query reason %x seq %u could not be sent\n", hw->stage, reason, seq);
+		return -1;
+	}
+	say("tchub: %u: query reason %x seq %u sent (%u bytes)\n", hw->stage, reason, seq, len);
+	for (uint32_t waited = 0; waited < 2000; waited += 10) {
+		vm_offset_t queue = hw->sram + IPC_DATA_C2A;
+		uint32_t eq = rd(queue), dq = rd(queue + 4);
+
+		tchub_drain_events(hw);
+		if (eq >= 16 || dq >= 16) {
+			say("tchub: %u: the hub-to-AP data queue is corrupt (eq %u, dq %u)\n", hw->stage, eq, dq);
+			return -1;
+		}
+		if (eq == dq) {
+			sleep_ms(10);
+			continue;
+		}
+		vm_offset_t channel = queue + 16 + dq * 276;
+		uint32_t size = rd(channel);
+		uint8_t got[TCHUB_PACKET_MAX];
+		uint32_t got_seq = 0, got_reason = 0, payload = 0;
+
+		wr(queue + 4, (dq + 1) % 16);
+		if (size > sizeof(got)) {
+			say("tchub: %u: a hub packet of %u bytes does not fit; dropped\n", hw->stage, size);
+			continue;
+		}
+		for (uint32_t at = 0; at < size; at += 4) {
+			uint32_t word = rd(channel + 4 + at);
+
+			for (uint32_t i = 0; i < 4 && at + i < size; i++) {
+				got[at + i] = (uint8_t)(word >> (8 * i));
+			}
+		}
+		if (!tchub_packet_ok(got, size, &got_seq, &got_reason, &payload)) {
+			say("tchub: %u: a hub packet of %u bytes failed sync, length or CRC (first bytes %02x %02x %02x %02x)\n",
+			    hw->stage, size, got[0], size > 1 ? got[1] : 0, size > 2 ? got[2] : 0, size > 3 ? got[3] : 0);
+			continue;
+		}
+		say("tchub: %u: hub packet seq %u reason %x payload %u bytes\n", hw->stage, got_seq, got_reason, payload);
+		if (got_seq != seq) {
+			continue;
+		}
+		if (got_reason == 0) {
+			acked = true;
+			continue;
+		}
+		if (got_reason == 1 || got_reason == 2) {
+			say("tchub: %u: query reason %x was %s\n", hw->stage, reason, got_reason == 1 ? "NACKed" : "busy");
+			return -1;
+		}
+		uint32_t copy = payload < reply_max ? payload : reply_max;
+
+		for (uint32_t i = 0; i < copy; i++) {
+			reply[i] = got[TCHUB_PACKET_HEADER + i];
+		}
+		if (!acked) {
+			say("tchub: %u: the reply came without an ACK first; taken as the reply\n", hw->stage);
+		}
+		return (int)payload;
+	}
+	say("tchub: %u: query reason %x seq %u timed out (acked %d, INTSR0 %08x)\n", hw->stage, reason, seq,
+	    acked, rd(hw->mailbox + MBOX_INTSR0));
+	return -1;
+}
+
+static void
+tchub_stage4_read(struct tchub_hw *hw)
+{
+	uint8_t reply[64];
+	int got;
+
+	say("tchub: %u: mailbox version register %08x\n", hw->stage, rd(hw->mailbox + MBOX_VERSION));
+	{
+		char magic[17] = { 0 };
+		uint32_t index = rd(hw->sram + IPC_SENSORMAP + 16);
+
+		for (uint32_t i = 0; i < 16; i++) {
+			magic[i] = (char)(rd(hw->sram + IPC_SENSORMAP + (i & ~3u)) >> (8 * (i & 3)));
+		}
+		say("tchub: %u: SensorMap magic \"%s\", index %u\n", hw->stage, magic, index);
+		for (uint32_t type = 0; type < 36; type++) {
+			uint32_t at = IPC_SENSORMAP + 20 + type;
+			uint32_t id = (rd(hw->sram + (at & ~3u)) >> (8 * (at & 3))) & 0xff;
+
+			if (id != 0) {
+				say("tchub: %u: SensorMap type %u has vendor id %u\n", hw->stage, type, id);
+			}
+		}
+	}
+	got = tchub_ipc_query(hw, 0x1000, NULL, 0, reply, sizeof(reply));
+	if (got >= 12) {
+		uint16_t v[6];
+
+		for (int i = 0; i < 6; i++) {
+			v[i] = (uint16_t)(reply[2 * i] | reply[2 * i + 1] << 8);
+		}
+		say("tchub: %u: versions hw type %04x, hw %04x, bootloader %04x, OS %04x, variant %08x\n",
+		    hw->stage, v[0], v[1], v[2], v[3], (uint32_t)v[5] << 16 | v[4]);
+	} else {
+		say("tchub: %u: the versions query gave %d bytes, not the 12 expected\n", hw->stage, got);
+	}
+	for (uint32_t i = 0; i < 32; i++) {
+		uint8_t index[4] = { (uint8_t)i, 0, 0, 0 };
+
+		got = tchub_ipc_query(hw, 0x1002, index, 4, reply, sizeof(reply));
+		if (got < 16) {
+			say("tchub: %u: the app list ends at index %u (%d bytes)\n", hw->stage, i, got);
+			break;
+		}
+		uint64_t app_id = 0;
+		uint32_t app_ver = 0, app_size = 0;
+
+		for (int j = 0; j < 8; j++) {
+			app_id |= (uint64_t)reply[j] << (8 * j);
+		}
+		for (int j = 0; j < 4; j++) {
+			app_ver |= (uint32_t)reply[8 + j] << (8 * j);
+			app_size |= (uint32_t)reply[12 + j] << (8 * j);
+		}
+		say("tchub: %u: app %u id %016llx version %08x size %08x\n", hw->stage, i,
+		    (unsigned long long)app_id, app_ver, app_size);
+	}
+	say("tchub: %u: nothing was turned on: no sensor command was sent\n", hw->stage);
+}
+
+static void
+tchub_release(uint32_t stage)
+{
+	struct tchub_hw hw = { .stage = stage, .seq = 0 };
+	uint32_t rate;
+	bool alive = false;
+
+	hw.pmu = ml_io_map(PMU_CHUB_PA, 0x1000);
+	hw.qch = ml_io_map(CMU_QCH_PA, 0x1000);
+	hw.sram = ml_io_map(CHUB_SRAM_PA, CHUB_SRAM_SIZE);
+	hw.mailbox = ml_io_map(CHUB_MAILBOX_PA, 0x1000);
+	hw.dump = ml_io_map(CHUB_DUMP_PA, 0x1000);
+	hw.baaw = ml_io_map(CHUB_BAAW_PA, 0x1000);
+	hw.cmu_apm = ml_io_map(CMU_APM_PA, 0x4000);
+	hw.sysreg_apm = ml_io_map(SYSREG_APM_PA, 0x1000);
+	hw.dll_apm = ml_io_map(DLL_APM_PA, 0x1000);
+	hw.cmu_shub = ml_io_map(CMU_SHUB_PA, 0x1000);
+	hw.cmu_cmgp = ml_io_map(CMU_CMGP_PA, 0x4000);
+	if (!hw.pmu || !hw.qch || !hw.sram || !hw.mailbox || !hw.dump || !hw.baaw || !hw.cmu_apm ||
+	    !hw.sysreg_apm || !hw.dll_apm || !hw.cmu_shub || !hw.cmu_cmgp) {
+		say("tchub: %u: a block could not be mapped; nothing written\n", stage);
+		return;
+	}
+	tchub_hw_state(&hw, "before");
+	if (rd(hw.pmu + 0xd28) & 0x8000) {
+		say("tchub: %u: the hub CPU is not in reset; refusing, nothing written and no second release\n", stage);
+		return;
+	}
+	if (!tchub_fw_ok(stage)) {
+		return;
+	}
+	say("tchub: %u: the direct tsens path is not started in this image; the hub takes its buses\n", stage);
+	if (!tchub_dll_enable(&hw)) {
+		tchub_hw_state(&hw, "after the DLL failure");
+		return;
+	}
+	rate = tchub_clocks_enable(&hw);
+	tchub_baaw_config(&hw);
+	if (!tchub_load_sram(stage, hw.sram)) {
+		tchub_hw_state(&hw, "after the load failure");
+		return;
+	}
+	tchub_ipc_map_init(&hw);
+
+	/* the power-on writes, in the manufacturer's order */
+	wr(hw.mailbox + MBOX_ISSR(0), 1);
+	wr(hw.sram + 256 + 68, rate);
+	wr(hw.sram + 256 + 72, 0x7733 | (2u << 16));
+	say("tchub: %u: ISSR0 os_load 1, bootargs chubclk %u, bootmode 7733, runtimelog 2 read back %u %08x\n",
+	    stage, rate, rd(hw.sram + 256 + 68), rd(hw.sram + 256 + 72));
+	wr(hw.dump, 1);
+	{
+		uint32_t qch_cm4 = rd(hw.qch + 0x18);
+
+		wr(hw.qch + 0x18, (qch_cm4 & ~7u) | 4u);
+		say("tchub: %u: register dump on (%08x), QCH CM4 %08x -> %08x\n", stage, rd(hw.dump),
+		    qch_cm4, rd(hw.qch + 0x18));
+	}
+	wr(hw.pmu + 0xd28, rd(hw.pmu + 0xd28) | 0x8000);
+	say("tchub: %u: option bit 15 set, option now %08x; this release is not repeated\n", stage,
+	    rd(hw.pmu + 0xd28));
+	{
+		bool configured = false;
+
+		for (uint32_t i = 0; i < 4 && !configured; i++) {
+			sleep_ms(1000);
+			configured = (rd(hw.pmu + 0xd20) & 1) != 0;
+			say("tchub: %u: configuration %08x after %u s (bit 0 %s)\n", stage, rd(hw.pmu + 0xd20),
+			    i + 1, configured ? "set" : "still clear");
+		}
+		if (!configured) {
+			say("tchub: %u: configuration bit 0 never set; stopping, no second release\n", stage);
+			tchub_hw_state(&hw, "after");
+			return;
+		}
+	}
+	{
+		uint32_t qch_cm4 = rd(hw.qch + 0x18);
+
+		wr(hw.qch + 0x18, (qch_cm4 & ~7u) | 6u);
+		qch_cm4 = rd(hw.qch + 0x18);
+		wr(hw.qch + 0x18, (qch_cm4 & ~7u) | 2u);
+		say("tchub: %u: QCH CM4 readjusted through %08x to %08x\n", stage, qch_cm4, rd(hw.qch + 0x18));
+	}
+
+	/*
+	 * Multi-OS first: the embedded bootmode is 1, so the first OS asks for its variant with the alive
+	 * interrupt and the number in ISSR1/ISSR2. Wait for that request as the driver waits, then either
+	 * answer it from what is embedded or name the variant this image does not carry.
+	 */
+	{
+		bool requested = false;
+
+		for (uint32_t waited = 0; waited < 2000 && !requested; waited += 10) {
+			if (rd(hw.mailbox + MBOX_INTSR0) & (1u << 31)) {
+				requested = true;
+			} else {
+				sleep_ms(10);
+			}
+		}
+		if (requested) {
+			uint32_t want = rd(hw.mailbox + MBOX_ISSR(1));
+
+			wr(hw.mailbox + MBOX_INTCR0, 1u << 31);
+			say("tchub: %u: multi-OS request: variant %u (ISSR1 %08x, ISSR2 %08x)\n", stage, want,
+			    want, rd(hw.mailbox + MBOX_ISSR(2)));
+			if (want != 0) {
+				say("tchub: %u: variant %u is not embedded in this image (only os.checked_0 is); "
+				    "stopping here without a second release, the number is what the next image embeds\n",
+				    stage, want);
+				tchub_hw_state(&hw, "after");
+				say("tchub: %u: failed at the multi-OS request; the CPU was released once\n", stage);
+				return;
+			}
+#ifdef TCHUB_HAVE_FW
+			for (uint32_t at = 0; at < TCHUB_OS_LENGTH; at += 4) {
+				wr(hw.sram + 0x800 + at, tchub_le32(tchub_os + at));
+			}
 #endif
+			wr(hw.mailbox + MBOX_ISSR(0), 1);
+			wr(hw.mailbox + MBOX_ISSR(1), 99);
+			wr(hw.mailbox + MBOX_ISSR(2), 0);
+			say("tchub: %u: variant 0 downloaded again, ISSR0 1 and ready 99 written\n", stage);
+			alive = tchub_alive(&hw, 11);
+		} else {
+			say("tchub: %u: no multi-OS request in 2 s; proving alive directly\n", stage);
+			alive = tchub_alive(&hw, 4);
+		}
+	}
+	tchub_hw_state(&hw, "after");
+	if (!alive) {
+		say("tchub: %u: failed: no alive answer; no second release\n", stage);
+		return;
+	}
+	say("tchub: %u: done: the hub CPU is out of reset and alive answered\n", stage);
+	if (stage == 4) {
+		tchub_stage4_read(&hw);
+		tchub_hw_state(&hw, "after stage 4 reads");
+		say("tchub: 4: done\n");
+	}
 }
 
 void
@@ -1326,6 +1928,18 @@ hakios_troika_sensors_init(void)
 	}
 	if (tchub == 2) {
 		tchub_load();
+		return;
+	}
+	if (tchub == 3 || tchub == 4) {
+		if (PE_parse_boot_argn("tsens", &step, sizeof(step)) && step != 0) {
+			say("tchub: %u: tsens=%u also given: the direct path stays stopped, the hub takes its buses\n",
+			    tchub, step);
+		}
+		tchub_release(tchub);
+		return;
+	}
+	if (tchub != 0) {
+		say("tchub: %u is not a stage this driver knows (1 to 4); nothing written\n", tchub);
 		return;
 	}
 	if (!PE_parse_boot_argn("tsens", &step, sizeof(step)) || step == 0) {

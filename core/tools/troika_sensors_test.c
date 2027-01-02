@@ -17,7 +17,11 @@
  *     scale does not overflow int32;
  *   - the magnetometer: offset 32768, 1024 counts a gauss, 0.015 uT a count on iOS's side; zero field is zero, and
  *     the 6510/1000 factor is within a tenth of a percent of 100 / 1024 / 0.015 over the whole range;
- *   - proximity: above the threshold is near, a quarter below it again to leave near, no flapping on the threshold.
+ *   - proximity: above the threshold is near, a quarter below it again to leave near, no flapping on the threshold;
+ *   - the CHUB host packet: its CRC variant pinned by vectors, a built packet checked whole, and a flipped
+ *     byte, a wrong length and a wrong sync each refused;
+ *   - the hub bus rate told to the firmware: the RCO branch, and the DLL branch at the manufacturer's n_dco
+ *     divided by divratio + 1, unrounded.
  * What this cannot check, and the phone must: which bus each chip is on, the axes' real orientation, the proximity
  * threshold and the light scale (docs/troika/SENSORES.md).
  */
@@ -114,6 +118,42 @@ main(void)
 	CHECK(!tsens_near(true, 75, 100), "proximity leaves near at three quarters");
 	CHECK(!tsens_near(false, 0, 100), "proximity zero is far");
 	CHECK(tsens_near(false, 65535, 100), "proximity full scale is near");
+
+	/* the CHUB host packet and its CRC variant (stage 4) */
+	{
+		uint8_t packet[TCHUB_PACKET_MAX];
+		uint32_t seq = 0, reason = 0, payload = 0, len;
+		const uint8_t index3[4] = { 3, 0, 0, 0 };
+
+		CHECK(tchub_crc32(packet, 0) == 0xffffffffu, "crc of nothing");
+		packet[0] = 0x31;
+		CHECK(tchub_crc32(packet, 1) == 0x17f7ad5cu, "crc of the sync byte %08x", tchub_crc32(packet, 1));
+		len = tchub_packet_build(packet, 1, 0x1000, NULL, 0);
+		CHECK(len == 14, "version query packet is %u bytes", len);
+		CHECK(packet[0] == 0x31 && packet[1] == 1 && packet[5] == 0x00 && packet[6] == 0x10 && packet[9] == 0,
+		    "version query header");
+		CHECK(tchub_crc32(packet, 10) == 0xb5b1858bu, "version query crc %08x", tchub_crc32(packet, 10));
+		CHECK(tchub_packet_ok(packet, len, &seq, &reason, &payload) && seq == 1 && reason == 0x1000 && payload == 0,
+		    "version query checks whole");
+		len = tchub_packet_build(packet, 2, 0x1002, index3, 4);
+		CHECK(len == 18 && tchub_crc32(packet, 14) == 0xf7c5a7e1u, "app query crc %08x", tchub_crc32(packet, 14));
+		CHECK(tchub_packet_ok(packet, len, &seq, &reason, &payload) && seq == 2 && reason == 0x1002 && payload == 4,
+		    "app query checks whole");
+		packet[10] ^= 1;
+		CHECK(!tchub_packet_ok(packet, len, &seq, &reason, &payload), "a flipped payload byte is refused");
+		packet[10] ^= 1;
+		CHECK(!tchub_packet_ok(packet, len - 1, &seq, &reason, &payload), "a short packet is refused");
+		packet[0] = 0x32;
+		CHECK(!tchub_packet_ok(packet, len, &seq, &reason, &payload), "a wrong sync is refused");
+		CHECK(tchub_packet_build(packet, 1, 0x1000, index3, 256) == 0, "an oversize payload is refused");
+	}
+
+	/* the hub bus rate told to the firmware (stage 3) */
+	CHECK(tchub_clock_hz(false, 0, 0x1574) == 26000000u, "RCO branch");
+	CHECK(tchub_clock_hz(true, 0, 0x1574) == 359989248u, "DLL branch undivided %u",
+	    tchub_clock_hz(true, 0, 0x1574));
+	CHECK(tchub_clock_hz(true, 1, 0x1574) == 179994624u, "DLL branch divided by two");
+	CHECK(tchub_clock_hz(true, 7, 0x1574) == 44998656u, "DLL branch divided by eight");
 
 	printf("%s: %d checks, %d failures\n", failures ? "FAIL" : "ok", checks, failures);
 	return failures ? EXIT_FAILURE : EXIT_SUCCESS;
