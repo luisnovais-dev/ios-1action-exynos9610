@@ -3704,3 +3704,11 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   e o `xl run` monta cmdline propria (nao a da 126) — o proximo passo e confirmar o
   enter sem perder a cmdline validada, antes de novo boot.
 
+
+- **Boot xl 138 (autorizado) bloqueado no enter**: `./xl enter` falhou a construir a
+  imagem USB: `mkubootimg.py: no u-boot.bin for redwood` (firmware=u-boot por omissao
+  nesta copia). Aparelho continua em fastboot stock, captura USB 0 bytes, nada executado
+  no guest. Lock libertado. Proximo passo e construir o u-boot.bin que falta
+  (uefi/u-boot/apply+build redwood) ou usar XL_FIRMWARE com shim UEFI existente,
+  antes de novo boot — nao repetir o enter as cegas.
+
