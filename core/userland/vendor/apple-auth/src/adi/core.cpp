@@ -426,16 +426,20 @@ ProvisioningSession::ProvisioningSession(ByteView challenge,
         std::copy_n(entropy.body.begin() + 32, 20, body_entropy.first_nonce.begin());
         std::copy_n(entropy.body.begin() + 52, 20, body_entropy.second_nonce.begin());
         std::copy_n(entropy.body.begin() + 72, 12, body_entropy.padding.begin());
+        /* fairplay-129b: platform word measured from the real ADI's start body
+         * (decrypted offline with the same SP derivation: platform=1/mac, dsid=-1).
+         * The vendored store path hardcoded 2 (windows); align to the measured 1. */
         impl_->start.body = detail::make_provisioning_start_body(
-            selector, hardware, body_entropy, -1, seconds, parameters, 2);
+            selector, hardware, body_entropy, -1, seconds, parameters, 1);
         /* fairplay-129 (fork deviation from vendored apple-auth, minimal):
          * the vendored store path built a 260-byte CPIM v4 carrying only the first
          * 144 bytes of the 160-byte start body plus a loose SHA256 tag. The real
          * ADI (measured with the same 347-byte SP challenge, host vector 2027-01-02)
          * emits 276 bytes, version byte 8, length field 160 -- i.e. the FULL start
          * body through the shared make_provisioning_cpim assembly, exactly like the
-         * GrandSlam path above. Selector/start-body/dsid/platform are unchanged;
-         * only the packet assembly is aligned to the measured real layout. */
+         * GrandSlam path above. Selector/start-body/dsid are unchanged; the packet
+         * assembly and (fairplay-129b) the platform word are aligned to the measured
+         * real layout/values. */
         auto packet = detail::make_provisioning_cpim(
             challenge, impl_->start.body, entropy.nonce, parameters.response);
         /* fairplay-129 (re-review MÉDIA): the shared assembly writes version byte 5 (its

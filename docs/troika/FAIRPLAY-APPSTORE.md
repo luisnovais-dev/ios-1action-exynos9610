@@ -3465,3 +3465,18 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   sem regressao no GrandSlam). Falta a prova funcional: corrida no host com o helper nosso
   recompilado a chegar a BadLogin (sem ADI real) -- sem boot ate la.
 
+
+- **Corrida com o nosso ADI corrigido (platform=1)**: SRP/M2 ok; cadeia `SM -> SP -> finish ->
+  par fresco -> 3-authed` voltou **`SM`** outra vez. Logo, plataforma 1 sozinha nao fecha -- tal
+  como o layout 276B/v8 sozinho nao fechou (fairplay-129).
+- **Comparacao offline sobre o mesmo SP real capturado**: decifrando os dois start bodies com a
+  derivacao do mesmo desafio, os campos deterministicos batem dos dois lados -- `word0=32`,
+  `word36=32`, `dsid=-1 (0xFFFF...FF)`, `platform=1`; o real tambem decifra limpo com a nossa
+  derivacao (prova que chave/framing estao certos). Selector/session_random/nonces/padding
+  diferem por construcao (entropias independentes dos dois runtimes), pelo que um diff byte-a-byte
+  nao isola bug sem entropia controlada no runtime real (a API nao a expoe).
+- **Estado honesto**: a divergencia restante esta nos campos dependentes de entropia/parametros
+  de sessao (selector cifrado, hardware tag) ou fora do start body (finish/sessao/headers da
+  tentativa autenticada). Nao vou repetir corridas de login a esmo para a sondar: o proximo passo
+  e um vector com entropia injetavel dos dois lados, ou a leitura do harness externo disponivel.
+

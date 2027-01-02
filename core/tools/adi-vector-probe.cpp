@@ -41,7 +41,7 @@ int main(int argc,char**argv){
   // constants of the store constructor (dsid=-1, platform=2) -- report them as such, plus the
   // packet framing words that ARE observable on the wire packet.
   std::printf("store_start_dsid_int64=-1\n");
-  std::printf("store_start_platform=2\n");
+  std::printf("store_start_platform=1\n");
   std::printf("session_ok=1\n");
  }catch(const std::exception& e){ std::printf("session_error=%s\n", e.what()); return 1; }
  return 0;
