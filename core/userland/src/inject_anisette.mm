@@ -2751,22 +2751,88 @@ native_login_strip_extra_headers(id request)
 }
 
 
-/* fairplay-123: store SM handling on the REAL attempt's reply. The SM arrives on the accountsd
- * task's own response (not the probe's), with its SIM in x-apple-amd-data. We sync the persisted
- * store profile against the bag's amd-sync-machine endpoint and let the caller retry naturally:
- * we do NOT re-send from inside the completion handler (that would race the caller's own retry
- * and double-submit the password). Instead: sync now, refresh the AMDpair on the captured request
- * object for any identical re-send the caller makes, and log. RP on the sync reply already reset
- * the profile; the next attempt will re-provision via SP. dsId is read from the request's own
- * X-DSID header (never logged); the SIM guard inside store_sync_from_challenge prevents loops. */
-static void
-native_handle_store_sm(NSURLRequest *request, id response, id data, NSString *dsidPreStrip)
+/* fairplay-126: store SM handling with RESEND (maintainer decision, following tiann/iauth's
+ * post_with_amd_retry precedent -- same NSURLSession layer). The SM arrives on the real
+ * attempt's own response with its SIM in x-apple-amd-data. We sync the persisted store profile,
+ * then RE-SEND the identical body ourselves (fresh AMD from the synced profile, re-signed, on
+ * the continuous probe session, synchronously) and return THAT response -- the caller sees
+ * exactly one response. Explicit trade-off: the same password body goes out twice within one
+ * user attempt (server attempt-counting, not credential exposure); the caller's own retry
+ * policy still applies to the delivered response. Guarded to once per request OBJECT via
+ * kNativeSmResentKey, so a second SM is delivered as-is instead of looping. Returns nil when
+ * there is no resend (not SM / RP / refused / error): deliver the original response. */
+static const char kNativeSmResentKey = 0;
+static const char kNativeReqBodyKey = 0;
+
+static NSDictionary *
+native_sm_resend(NSURLRequest *request, NSData *body)
+{
+	NSDictionary *result = nil;
+	@try {
+		if (body == nil || body.length == 0) {
+			say("store SM resend: no captured body for this request -- resend skipped (first response delivered)");
+			return nil;
+		}
+		NSMutableURLRequest *retry = [request mutableCopy];
+		if (retry == nil) return nil;
+		retry.HTTPBody = body;
+		retry = native_login_strip_extra_headers(retry);
+		if (![retry isKindOfClass:[NSMutableURLRequest class]]) return nil;
+		const auto amd = AnisetteProvider::shared().store_headers();
+		[retry setValue:ns(amd.one_time_password) forHTTPHeaderField:@"X-Apple-Amd"];
+		[retry setValue:ns(amd.machine_id) forHTTPHeaderField:@"X-Apple-Amd-M"];
+		NSData *sig = sapd_sign_action(body);
+		if (sig != nil) {
+			[retry setValue:[sig base64EncodedStringWithOptions:0] forHTTPHeaderField:@"X-Apple-ActionSignature"];
+		}
+		objc_setAssociatedObject(retry, (const void *)&kNativeSmResentKey, @YES,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		__block NSData *rData = nil;
+		__block NSInteger rStatus = 0;
+		__block NSDictionary *rHeaders = nil;
+		__block NSError *rError = nil;
+		dispatch_semaphore_t done = dispatch_semaphore_create(0);
+		NSURLSessionDataTask *task = [native_probe_session()
+		    dataTaskWithRequest:retry
+		      completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+			      rData = d; rError = e;
+			      if ([r isKindOfClass:[NSHTTPURLResponse class]]) {
+				      rStatus = ((NSHTTPURLResponse *)r).statusCode;
+				      rHeaders = ((NSHTTPURLResponse *)r).allHeaderFields;
+			      }
+			      dispatch_semaphore_signal(done);
+		      }];
+		[task resume];
+		bool ok = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC)) == 0 &&
+		          rError == nil && rStatus > 0;
+		if (!ok) {
+			say("store SM resend: no usable second response (status=%ld)", (long)rStatus);
+			return nil;
+		}
+		NSMutableDictionary *info = [NSMutableDictionary dictionary];
+		info[@"__status"] = @(rStatus);
+		if (rData != nil) info[@"__data"] = rData;
+		if (rHeaders != nil) info[@"__headers"] = rHeaders;
+		result = info;
+	} @catch (NSException *exception) {
+		say("store SM resend failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		return nil;
+	}
+	return result;
+}
+
+static NSDictionary *
+native_handle_store_sm(NSURLRequest *request, id response, id data, NSString *dsidPreStrip, NSData *reqBody)
 {
 	@try {
-		if (![response isKindOfClass:[NSHTTPURLResponse class]] || data == nil) return;
+		if (![response isKindOfClass:[NSHTTPURLResponse class]] || data == nil) return nil;
 		NSURL *url = [(NSURLRequest *)request URL];
 		if (url == nil || ![url.host isEqualToString:@"auth.itunes.apple.com"] ||
-		    ![url.path containsString:@"/auth/v1/native"]) return;
+		    ![url.path containsString:@"/auth/v1/native"]) return nil;
+		if (objc_getAssociatedObject(request, (const void *)&kNativeSmResentKey) != nil) {
+			say("store SM resend: already resent for this request object; delivering as-is");
+			return nil;
+		}
 		NSHTTPURLResponse *resp = (NSHTTPURLResponse *)response;
 		NSString *action = nil;
 		id challengeB64 = nil;
@@ -2775,51 +2841,38 @@ native_handle_store_sm(NSURLRequest *request, id response, id data, NSString *ds
 			if ([name caseInsensitiveCompare:@"x-apple-amd-data"] == NSOrderedSame) challengeB64 = resp.allHeaderFields[name];
 		}
 		if (![action isKindOfClass:[NSString class]] ||
-		    [action caseInsensitiveCompare:@"SM"] != NSOrderedSame) return;
+		    [action caseInsensitiveCompare:@"SM"] != NSOrderedSame) return nil;
 		NSData *sim = [challengeB64 isKindOfClass:[NSString class]]
-		                  ? [[NSData alloc] initWithBase64EncodedString:challengeB64
-		                                                      options:NSDataBase64DecodingIgnoreUnknownCharacters]
-		                  : nil;
+		                  ? [[NSData alloc] initWithBase64EncodedString:challengeB64 options:NSDataBase64DecodingIgnoreUnknownCharacters] : nil;
 		if (sim == nil || sim.length != 32) {
-			say("store SM: action SM but data is %lu bytes, need 32 -- not syncing",
-			    (unsigned long)(sim != nil ? sim.length : 0));
-			return;
+			say("store SM: action SM but data is %lu bytes, need 32 -- not syncing", (unsigned long)(sim != nil ? sim.length : 0));
+			return nil;
 		}
-		/* fairplay-123 (re-review ALTA-1): X-DSID was already stripped from the captured request
-		 * before this handler runs; use the value captured pre-strip in the wrapper instead. */
 		NSString *dsid = dsidPreStrip;
+		/* fairplay-126 (re-review ALTA): mark the ENTRY request as resent BEFORE sync/resend,
+		 * so a reused original request object can never trigger a second resend. The retry
+		 * object keeps its own mark as before. */
+		objc_setAssociatedObject(request, (const void *)&kNativeSmResentKey, @YES,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		try {
-		auto sync = AnisetteProvider::shared().store_sync_from_challenge(sim, dsid);
-		if (sync.needs_reprovision) {
-			say("store SM: sync answered RP -- profile erased, next attempt re-provisions via SP");
-			return;
-		}
-		if (!sync.synced) {
-			/* fairplay-125c (re-review ALTA): refused is neither synced nor reprovision -- do NOT
-			 * refresh headers from the unsynced profile and do not log success. */
-			say("store SM: sync refused by server -- keeping profile as-is, no AMD refresh");
-			return;
-		}
-		/* Refresh AMD headers from the (now synced) persisted profile. On the WRAPPED path this
-		 * mutates the live NSMutableURLRequest the caller may re-send. On the DELEGATE path the
-		 * request here is task.originalRequest (immutable copy) so the mutation is a no-op --
-		 * and that is fine, because the caller's NEXT attempt rebuilds its headers through
-		 * our_ams_add_anisette, which reads store_headers() i.e. this same synced profile.
-		 * The mutation stays as a best-effort for the wrapped path. */
-		auto amd = AnisetteProvider::shared().store_headers();
-		if ([request isKindOfClass:[NSMutableURLRequest class]]) {
-			[(NSMutableURLRequest *)request setValue:ns(amd.one_time_password) forHTTPHeaderField:@"X-Apple-Amd"];
-			[(NSMutableURLRequest *)request setValue:ns(amd.machine_id) forHTTPHeaderField:@"X-Apple-Amd-M"];
-		}
-		say("store SM: sync done (synced=%d); next attempt reads AMD from the synced profile", sync.synced ? 1 : 0);
+			auto sync = AnisetteProvider::shared().store_sync_from_challenge(sim, dsid);
+			if (sync.needs_reprovision) {
+				say("store SM: sync answered RP -- profile erased, next attempt re-provisions via SP");
+				return nil;
+			}
+			if (!sync.synced) {
+				say("store SM: sync refused by server -- keeping profile as-is, no resend, no AMD refresh");
+				return nil;
+			}
+			say("store SM: sync done (synced=1); resending the same body once with fresh AMD");
 		} catch (const std::exception &error) {
-			/* fairplay-123 (re-review ALTA-2): C++ exceptions (HttpError) must never escape the
-			 * completion handler -- the caller's original handler runs after this function. */
 			say("store SM handling failed (C++): %s", error.what());
-			return;
+			return nil;
 		}
+		return native_sm_resend(request, reqBody);
 	} @catch (NSException *exception) {
 		say("store SM handling failed: %s", exception.reason.UTF8String ?: "(no reason)");
+		return nil;
 	}
 }
 
@@ -2839,9 +2892,24 @@ our_data_task_wrapped(id self, SEL cmd, id request, id handler)
 		void (^original)(id, id, id) = (void (^)(id, id, id))handler;
 		id captured = request;
 		NSString *capturedDsid = dsidPreStrip;
+		/* fairplay-126: capture the exact body bytes to resend (never logged). */
+		NSData *capturedBody = [(NSURLRequest *)request HTTPBody];
 		handler = [^(id data, id response, id error) {
 			auth_capture_log(captured, data, response, error, nil, "reply");
-			native_handle_store_sm(captured, response, data, capturedDsid);
+			NSDictionary *resent = native_handle_store_sm(captured, response, data, capturedDsid, capturedBody);
+			if (resent != nil) {
+				NSData *data2 = resent[@"__data"] ?: data;
+				id response2 = response;
+				NSDictionary *hdrs2 = resent[@"__headers"];
+				NSNumber *status2 = resent[@"__status"];
+				if ([hdrs2 isKindOfClass:[NSDictionary class]] && status2 != nil) {
+					NSURL *u2 = [(NSURLRequest *)captured URL];
+					response2 = [[NSHTTPURLResponse alloc] initWithURL:u2 statusCode:[status2 integerValue] HTTPVersion:@"HTTP/1.1" headerFields:hdrs2];
+				}
+				say("store SM resend delivered (status=%ld, bytes=%lu); original completion gets the second response", (long)(status2 ? [status2 integerValue] : 0), (unsigned long)(data2 ? data2.length : 0));
+				original(data2, response2, nil);
+				return;
+			}
 			original(data, response, error);
 		} copy];
 	}
@@ -2885,6 +2953,13 @@ our_data_task_plain(id self, SEL cmd, id request)
 	id task = ((id (*)(id, SEL, id))original_data_task_plain)(self, cmd, request);
 	if (task != nil && dsidPreStripPlain != nil) {
 		objc_setAssociatedObject(task, (const void *)&kNativeStoreDsidKey, dsidPreStripPlain,
+		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+	/* fairplay-126: exact body bytes for a possible SM resend on this path (never logged);
+	 * associated to the TASK because originalRequest.HTTPBody may be nil/stripped by then. */
+	NSData *reqBodyPlain = [request isKindOfClass:[NSURLRequest class]] ? [(NSURLRequest *)request HTTPBody] : nil;
+	if (task != nil && reqBodyPlain != nil) {
+		objc_setAssociatedObject(task, (const void *)&kNativeReqBodyKey, reqBodyPlain,
 		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	}
 	return task;
@@ -3089,7 +3164,31 @@ our_aic_complete(id self, SEL cmd, id session, id task, id error)
 			id completeResponse = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
 			id completeData = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
 			if (completeResponse == nil) { @try { completeResponse = [(NSURLSessionTask *)task response]; } @catch (NSException *e) { completeResponse = nil; } }
-			native_handle_store_sm(request, completeResponse, completeData, preStripDsid);
+			/* fairplay-126 (re-review MÉDIA-1): the delegate path CANNOT deliver a second response
+			 * (didReceiveData already ran with the first body's bytes; task.response is fixed).
+			 * So here we sync ONLY (reqBody=nil => handler never resends) and let the caller's next
+			 * attempt read the synced profile via our_ams_add_anisette. The buffer/response swap
+			 * below is kept only for the auth-capture LOG, not for delivery, and is a no-op in
+			 * practice (resentInfo is nil on this path). Resend delivery lives in the wrapped path. */
+			id reqBodyStored = objc_getAssociatedObject(task, (const void *)&kNativeReqBodyKey);
+			(void)reqBodyStored;
+			id resentInfo = native_handle_store_sm(request, completeResponse, completeData, preStripDsid, nil);
+			if (resentInfo != nil) {
+				id data2 = resentInfo[@"__data"];
+				NSDictionary *hdrs2 = resentInfo[@"__headers"];
+				NSNumber *status2 = resentInfo[@"__status"];
+				id response2 = completeResponse;
+				if ([hdrs2 isKindOfClass:[NSDictionary class]] && status2 != nil) {
+					response2 = [[NSHTTPURLResponse alloc] initWithURL:[(NSURLRequest *)request URL] statusCode:[status2 integerValue] HTTPVersion:@"HTTP/1.1" headerFields:hdrs2];
+				}
+				if ([data2 isKindOfClass:[NSData class]]) {
+					objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, [data2 mutableCopy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				}
+				if (response2 != nil) {
+					objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, response2, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+				}
+				say("store SM resend delivered on delegate path (status=%ld, bytes=%lu)", (long)(status2 ? [status2 integerValue] : 0), (unsigned long)(data2 ? [data2 length] : 0));
+			}
 			id buffer = objc_getAssociatedObject(task, (const void *)&kAuthCaptureDataKey);
 			id response = objc_getAssociatedObject(task, (const void *)&kAuthCaptureResponseKey);
 			if (response == nil) {
@@ -3108,6 +3207,7 @@ our_aic_complete(id self, SEL cmd, id session, id task, id error)
 	objc_setAssociatedObject(task, (const void *)&kAuthCaptureDataKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	objc_setAssociatedObject(task, (const void *)&kAuthCaptureResponseKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	objc_setAssociatedObject(task, (const void *)&kNativeStoreDsidKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	objc_setAssociatedObject(task, (const void *)&kNativeReqBodyKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 	IMP original = NULL;
 	{
 		std::lock_guard<std::mutex> guard(auth_capture_mu);
