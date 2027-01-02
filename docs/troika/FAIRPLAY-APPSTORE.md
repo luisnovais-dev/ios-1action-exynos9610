@@ -3498,3 +3498,19 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   Sem injecao de entropia *identica e sincronizada* nos dois runtimes, nao ha diff util a extrair
   daqui; repetir corridas de login nao muda isso. Nada foi commitado do clone (vive em /tmp).
 
+
+### fairplay-130 (host, 2027-01-02): transporte único finish-native na mesma sessão HTTP
+
+- **Hipótese isolada**: depois de layout/plataforma/ADI-real/sessões SAP eliminados como causa
+  isolada, resta a continuidade de transporte: no host, o finish corria num subprocesso com
+  sessão NSURL própria, enquanto as tentativas native corriam na sessão contínua do probe.
+- **Split do helper**: `begin` persiste a sessão ADI (entropia explícita, `adi-session.bin` 0600)
+  e imprime só `CLIENTDATA`/`KBSYNC`; `finish` recarrega a mesma sessão e fecha o perfil a partir
+  de `settingInfo`/`transportKey` dados por stdin. Sem prefixo, o caminho legado fica intacto.
+- **Probe single**: com `GSA_PROBE_CHAIN_TRANSPORT=single` (e sem ADI real), o POST ao
+  `otp/1.5/finish` corre no mesmo opener/jar das tentativas native, com os headers de identidade;
+  fallback legado só se o single falhar. Revisor independente VALIDADO (mesma entropia guardada,
+  sem valores logados, sem regressão).
+- **Prova pendente**: corrida manual com `CHAIN_TRANSPORT=single` e ADI nosso corrigido;
+  esperado sair do `SM` para `BadLogin` se a continuidade era a peça que faltava.
+

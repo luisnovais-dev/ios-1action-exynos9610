@@ -894,8 +894,48 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             if chain_adi_real:
                 prov_env_vc["GSA_PROBE_NATIVE_STATE_DIR"] = prov_env_vc.get("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state") + "-real"
                 print("  validated-chain: ADI=real (%s)" % ("present" if os.path.exists(adi_helper_vc) else "MISSING -- falling back to apple-auth ADI"))
+            # fairplay-130: GSA_PROBE_CHAIN_TRANSPORT=single runs the finish POST on THIS chain's
+            # continuous opener (same jar/session as the native attempts) instead of the helper's
+            # own ephemeral session: begin (crypto only) -> vc_post(finish) -> finish (crypto only).
+            chain_single = os.environ.get("GSA_PROBE_CHAIN_TRANSPORT", "") == "single" and not chain_adi_real
             fresh_vc = None
-            if challenge_vc and chain_adi_real and os.path.exists(adi_helper_vc):
+            if challenge_vc and chain_single and os.path.exists(prov_helper_vc):
+                try:
+                    pb = subprocess.run([prov_helper_vc, "begin", guid, challenge_vc],
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=prov_env_vc)
+                    bd = dict(_l.split("=", 1) for _l in pb.stdout.decode().splitlines() if "=" in _l)
+                    if pb.returncode == 0 and bd.get("CLIENTDATA") and bd.get("KBSYNC"):
+                        fin_body = plistlib.dumps({"clientData": bd["CLIENTDATA"], "kbsync": bd["KBSYNC"]}, fmt=plistlib.FMT_XML)
+                        fin_hdrs = {"User-Agent": "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
+                                    "Content-Type": "application/x-apple-plist", "Accept": "*/*", "Connection": "close"}
+                        for _hn in ("X-Apple-I-MD-LU", "X-Mme-Device-Id", "X-Mme-Client-Info", "X-Apple-I-Client-Time", "X-Apple-I-Srl-No", "X-Apple-Locale", "X-Apple-I-TimeZone"):
+                            _hv3 = prov_env_vc.get("GSA_PROBE_NATIVE_FINISH_" + _hn.upper())
+                            if _hv3: fin_hdrs[_hn] = _hv3
+                        st_f, raw_f, _rh_f = vc_post("https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", fin_hdrs, fin_body)
+                        fin_ok = False
+                        try:
+                            df = plistlib.loads(raw_f)
+                            fin = df.get("Response") if isinstance(df, dict) else None
+                            if not isinstance(fin, dict): fin = df if isinstance(df, dict) else {}
+                            if st_f == 200 and fin.get("settingInfo") and fin.get("transportKey"):
+                                stdin_txt = "SETTINGINFO=" + str(fin["settingInfo"]) + "\nTRANSPORTKEY=" + str(fin["transportKey"]) + "\n"
+                                pf = subprocess.run([prov_helper_vc, "finish", guid, "x"], input=stdin_txt.encode(),
+                                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=prov_env_vc)
+                                pdf = dict(_l.split("=", 1) for _l in pf.stdout.decode().splitlines() if "=" in _l)
+                                if pf.returncode == 0 and pdf.get("AMD") and pdf.get("AMD_M"):
+                                    fresh_vc = pdf; fin_ok = True
+                                    print("  validated-chain: provisioned via single-session finish (amd=%d, amd_m=%d chars)" % (len(pdf["AMD"]), len(pdf["AMD_M"])))
+                                else:
+                                    print("  validated-chain: single-session finish crypto failed rc=%d" % pf.returncode)
+                        except Exception as exc:
+                            print("  validated-chain: single-session finish parse error: %s" % exc)
+                        if not fin_ok:
+                            print("  validated-chain: single-session finish failed (HTTP %d, %d bytes)" % (st_f, len(raw_f)))
+                    else:
+                        print("  validated-chain: begin failed rc=%d %s" % (pb.returncode, pb.stderr.decode(errors="replace").strip().splitlines()[-1:]))
+                except Exception as exc:
+                    print("  validated-chain: single-session error: %s" % exc)
+            if fresh_vc is None and challenge_vc and chain_adi_real and os.path.exists(adi_helper_vc):
                 # identity headers for the real finish: KEY=VALUE file (0600, deleted after; values never printed)
                 env_path = None
                 try:
@@ -921,7 +961,7 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                     if env_path:
                         try: os.unlink(env_path)
                         except Exception: pass
-            elif challenge_vc and os.path.exists(prov_helper_vc):
+            elif fresh_vc is None and challenge_vc and os.path.exists(prov_helper_vc):
                 try:
                     pres = subprocess.run([prov_helper_vc, guid, challenge_vc], stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, timeout=120, env=prov_env_vc)

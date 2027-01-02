@@ -3,6 +3,11 @@
 // ipatool's ProvisionStoreAnisette does but with this fork's apple-auth ADI.
 //
 //   challenge (x-apple-amd-data, base64) + guid (12 hex) from argv
+//     mode split (fairplay-130): 'begin' builds the session, persists it (0600) and prints
+//     CLIENTDATA=/KBSYNC= without any network; 'finish' loads it, posts via the CALLER's
+//     session only if invoked that way by the probe -- the helper itself still only does
+//     crypto: begin/finish are split so the probe can run the finish POST on ITS continuous
+//     opener (same jar/session as the native attempts) instead of a fresh ephemeral session.
 //     -> ProvisioningSession(challenge, HardwareId(guid), now, ProfileKind::store)
 //     -> request() = CPIM (base64) -> {clientData, kbsync} -> POST otp/1.5/finish
 //     -> settingInfo/transportKey -> finish() -> Profile
@@ -27,6 +32,8 @@
 #include <ctime>
 #include <string>
 #include <optional>
+#include <sstream>
+#include <iostream>
 #include <vector>
 #include <exception>
 
@@ -100,9 +107,19 @@ static int run(int argc, char **argv)
 			fprintf(stderr, "usage: native-provision-probe <guid12hex> <challenge-b64> [finishURL]\n");
 			return 2;
 		}
-		NSString *guid = @(argv[1]);
-		NSString *challenge = @(argv[2]);
-		NSString *finishURL = (argc > 3) ? @(argv[3]) : @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish";
+		/* fairplay-130: split modes. argv[1] may be 'begin'/'finish' as a MODE PREFIX only when
+		 * argv[2] is the guid -- detected by argv[1] equality, so the legacy form (guid first)
+		 * is untouched. begin: build session, persist it, print CLIENTDATA=/KBSYNC=. finish:
+		 * load session, take settingInfo/transportKey from stdin key=value lines, close+print. */
+		NSString *modePrefix = nil;
+		int argBase = 0;
+		if (argc > 3 && ([@(argv[1]) isEqualToString:@"begin"] || [@(argv[1]) isEqualToString:@"finish"])) {
+			modePrefix = @(argv[1]);
+			argBase = 1;
+		}
+		NSString *guid = @(argv[1 + argBase]);
+		NSString *challenge = @(argv[2 + argBase]);
+		NSString *finishURL = (argc > 3 + argBase) ? @(argv[3 + argBase]) : @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish";
 		NSData *spim = [challenge isEqualToString:@"headers-only"] ? nil
 		                 : [[NSData alloc] initWithBase64EncodedString:challenge options:NSDataBase64DecodingIgnoreUnknownCharacters];
 		if (![challenge isEqualToString:@"headers-only"] && (spim == nil || spim.length == 0)) {
@@ -116,7 +133,7 @@ static int run(int argc, char **argv)
 		apple_auth::HardwareId hw{};
 		for (size_t i = 0; i < 6; ++i) {
 			unsigned int byte = 0;
-			if (sscanf(argv[1] + i * 2, "%2x", &byte) != 1) {
+			if (sscanf(argv[1 + argBase] + i * 2, "%2x", &byte) != 1) {
 				fprintf(stderr, "native-provision-probe: guid is not hex\n");
 				return 2;
 			}
@@ -160,10 +177,75 @@ static int run(int argc, char **argv)
 			fprintf(stderr, "native-provision-probe: %lu-byte challenge is not a 347-byte SPIM and no persisted profile exists; provision SP first\n", (unsigned long)spim.length);
 			return 6;
 		}
+		/* fairplay-130 split --finish: never build a fresh session here; the persisted session
+		 * (challenge+entropy+seconds) is reloaded below and closed with stdin settingInfo/transportKey. */
+		if (modePrefix != nil && [modePrefix isEqualToString:@"finish"]) {
+			NSString *sessPath = stateDir != nil ? [stateDir stringByAppendingPathComponent:@"adi-session.bin"] : nil;
+			std::vector<std::uint8_t> sess;
+			if (sessPath == nil || !read_all(sessPath, &sess) || sess.size() < 347) {
+				fprintf(stderr, "native-provision-probe: finish without persisted session\n");
+				return 6;
+			}
+			std::string inAll((std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>());
+			std::string settingB64, transportB64;
+			{
+				std::istringstream iss(inAll); std::string ln;
+				while (std::getline(iss, ln)) {
+					if (ln.rfind("SETTINGINFO=", 0) == 0) settingB64 = ln.substr(12);
+					if (ln.rfind("TRANSPORTKEY=", 0) == 0) transportB64 = ln.substr(13);
+				}
+			}
+			if (settingB64.empty() || transportB64.empty()) { fprintf(stderr, "native-provision-probe: finish stdin missing SETTINGINFO/TRANSPORTKEY\n"); return 5; }
+			/* rebuild the identical session from persisted bytes: layout = spim(347) || entropy.selector(48) || entropy.body(84) || entropy.nonce(16) || seconds(4BE) */
+			std::vector<std::uint8_t> sp2(sess.begin(), sess.begin() + 347);
+			apple_auth::ProvisioningEntropy ent2;
+			ent2.selector.assign(sess.begin() + 347, sess.begin() + 347 + 48);
+			std::copy_n(sess.begin() + 347 + 48, 84, ent2.body.begin());
+			std::copy_n(sess.begin() + 347 + 48 + 84, 16, ent2.nonce.begin());
+			uint32_t secs2 = ((uint32_t)sess[sess.size()-4] << 24) | ((uint32_t)sess[sess.size()-3] << 16) | ((uint32_t)sess[sess.size()-2] << 8) | (uint32_t)sess[sess.size()-1];
+			apple_auth::ProvisioningSession session2(sp2, hw, secs2, apple_auth::ProfileKind::store, ent2);
+			NSData *ptm2 = [[NSData alloc] initWithBase64EncodedString:@(settingB64.c_str()) options:NSDataBase64DecodingIgnoreUnknownCharacters];
+			NSData *trust2 = [[NSData alloc] initWithBase64EncodedString:@(transportB64.c_str()) options:NSDataBase64DecodingIgnoreUnknownCharacters];
+			if (ptm2 == nil || trust2.length != 16) { fprintf(stderr, "native-provision-probe: finish bad ptm/trust sizes\n"); return 5; }
+			apple_auth::Block tk2{}; [trust2 getBytes:tk2.data() length:16];
+			std::vector<std::uint8_t> ptmB((const std::uint8_t *)ptm2.bytes, (const std::uint8_t *)ptm2.bytes + ptm2.length);
+			apple_auth::Profile profile2 = session2.finish(ptmB, tk2);
+			if (stateDir != nil) {
+				NSError *de = nil;
+				if (![[NSFileManager defaultManager] createDirectoryAtPath:stateDir withIntermediateDirectories:YES attributes:nil error:&de]) return 7;
+				if (!write_all([stateDir stringByAppendingPathComponent:@"hw.bin"], hw.data(), hw.size())) return 7;
+				const auto enc2 = profile2.export_file(hw, "adi.pb");
+				if (!write_all(profilePath, enc2.data(), enc2.size())) return 7;
+			}
+			std::uint32_t counter2 = apple_auth::time_counter((std::int64_t)time(nullptr));
+			printf("AMD=%s\nAMD_M=%s\n", profile2.otp_header(counter2).c_str(), profile2.machine_id_header().c_str());
+			fprintf(stderr, "native-provision-probe: split finish ok (ptm %lu bytes)\n", (unsigned long)ptm2.length);
+			return 0;
+		}
 		std::vector<std::uint8_t> spimBytes((const std::uint8_t *)spim.bytes, (const std::uint8_t *)spim.bytes + spim.length);
-		apple_auth::ProvisioningSession session(spimBytes, hw,
-		                                        static_cast<std::uint32_t>(time(nullptr)),
-		                                        apple_auth::ProfileKind::store);
+		/* fairplay-130: build with explicit entropy so 'begin' can persist/reload the identical
+		 * session; legacy mode passes ProvisioningEntropy::random() exactly as before. */
+		const uint32_t sessSeconds = static_cast<uint32_t>(time(nullptr));
+		apple_auth::ProvisioningEntropy sessEntropy = apple_auth::ProvisioningEntropy::random();
+		apple_auth::ProvisioningSession session(spimBytes, hw, sessSeconds,
+		                                        apple_auth::ProfileKind::store, sessEntropy);
+		/* fairplay-130 begin: persist session bytes (spim||selector||body||nonce||secondsBE, 0600
+		 * via write_all+chmod by createFile defaults umask) and emit only CLIENTDATA=/KBSYNC= below.
+		 * No network happens in begin mode. */
+		const bool split_begin = modePrefix != nil && [modePrefix isEqualToString:@"begin"];
+		if (split_begin) {
+			if (stateDir == nil) { fprintf(stderr, "native-provision-probe: begin needs GSA_PROBE_NATIVE_STATE_DIR\n"); return 6; }
+			NSError *de = nil;
+			if (![[NSFileManager defaultManager] createDirectoryAtPath:stateDir withIntermediateDirectories:YES attributes:nil error:&de]) return 7;
+			std::vector<std::uint8_t> sess = spimBytes;
+			sess.insert(sess.end(), sessEntropy.selector.begin(), sessEntropy.selector.end());
+			sess.insert(sess.end(), sessEntropy.body.begin(), sessEntropy.body.end());
+			sess.insert(sess.end(), sessEntropy.nonce.begin(), sessEntropy.nonce.end());
+			for (int shift = 24; shift >= 0; shift -= 8) sess.push_back((uint8_t)(sessSeconds >> shift));
+			NSString *sessPathBeg = [stateDir stringByAppendingPathComponent:@"adi-session.bin"];
+			if (!write_all(sessPathBeg, sess.data(), sess.size())) return 7;
+			[[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions : @0600} ofItemAtPath:sessPathBeg error:nil];
+		}
 		NSString *clientData = @(apple_auth::base64(session.request()).c_str());
 		// fairplay-116 (host): the validated ipatool chain (fairplay-115) sends
 		// {clientData, kbsync} to otp/1.5/finish, with kbsync generated for dsid ^0
@@ -171,6 +253,11 @@ static int run(int argc, char **argv)
 		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(hw.data(), 6));
 		NSString *kbsync64 = @(apple_auth::base64(kbsync).c_str());
 		NSDictionary *payload = @{@"clientData" : clientData, @"kbsync" : kbsync64};
+		if (split_begin) {
+			printf("CLIENTDATA=%s\nKBSYNC=%s\n", clientData.UTF8String, kbsync64.UTF8String);
+			fprintf(stderr, "native-provision-probe: begin ok (session persisted, no network)\n");
+			return 0;
+		}
 		NSError *serError = nil;
 		NSData *body = [NSPropertyListSerialization dataWithPropertyList:payload format:NSPropertyListXMLFormat_v1_0 options:0 error:&serError];
 		if (body == nil) {
