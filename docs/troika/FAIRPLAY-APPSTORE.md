@@ -3749,3 +3749,11 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   /private/tmp/fairplay-140-copia.img SHA256 6d70f42eb20878d8146d809720db0e5abf9eaf8ccf2c0881a8035eda3800dc26.
   Apos este boot, a imagem 137b/138 pequena le os assets ja persistidos (sem rede/TWRP/xl).
 
+
+- **Boot da copia 140 (autorizado): SUCEDEU.** O iOS descartavel subiu (esperado), o job
+  correu e o log USB (1,3 MB) mostra os 6 assets copiados com tamanho certo e `done fails=0`:
+  commerce/adid/AppleMediaServices/CoreFP/CoreFP.icxs/FairPlayIOKit -> /private/var/mobile/
+  Library/Caches/ipatool/sap/apple-assets-macos-27-26A434-arm64-v5/ (userdata persistente).
+  Aparelho regressou a fastboot sozinho (restart_to). Os ficheiros ficam no telefone;
+  o proximo boot e a sonda pequena (137b/138) le-os dai, sem rede/TWRP/xl.
+
