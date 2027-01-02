@@ -3349,3 +3349,37 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   um finish fresco (provavelmente a mesma classe de divergencia que o probe do host ainda tem
   face ao wire validado -- a investigar no host, sem novo boot ate la).
 
+
+### fairplay-127 (analise, 2027-01-02): estado consolidado, cookies refutados, vphone como oraculo de protocolo (nao executavel aqui)
+
+- **Cookies refutados para o passo finish/sync**: nos logs do aparelho (125b/126/126b) as
+  respostas de finish e sync nao emitem nenhum `Set-Cookie`. No wire validado (hpatool) o
+  finish tambem nao emite; cookies so na ultima resposta native com sucesso, e nenhuma request
+  da cadeia leva `Cookie:` explicito. O jar unico do ipatool esta vazio durante RP/SP/finish --
+  logo nao ha cookie do finish para encaminhar. A hipotese que sobra e continuidade de
+  sessao HTTP/TLS e frescura do par AMD no instante da tentativa autenticada, nao jar.
+- **Loop actual (aparelho, 126/126b)**: `SP -> finish(797) -> SM -> sync(230, syncState="RP")
+  -> erase -> SP ...` -- o servidor aceita cada passo isolado mas nunca a tentativa autenticada
+  seguinte. No wire validado a mesma sequencia vai `SP -> finish -> native(BadLogin/2FA) -> token`
+  sem nenhum SM. A divergencia restante esta entre o finish fresco e a apresentacao da tentativa
+  autenticada (sessao, timing OTP, conjunto final de headers) -- a testar no host antes de boot.
+- **Terceiro oraculo independente -- GiordanoSconti/vphone-icloud** (clonado para inspecao em
+  `/private/tmp/vphone-icloud`, nunca importado): VM iOS (vphone-cli/Tart) com Frida ligado a
+  um iPhone jailbroken real; `deploy/fp_sap_bridge.py` faz ponte de `AMSMescalFairPlay` guest->
+  telefone e empresta o par type-2 (`X-Apple-AMD/-AMD-M`) **live, a cada pedido**, em vez de
+  provisionar o guest. `docs/STATUS.md:154-157`: `auth/v1/native` -> SP -> `otp/1.5/finish` 200 ->
+  `AMSAnisette` devolve o par -> segunda `native` 200 com cookies de sessao, sem Authentication
+  Failed; Media & Purchases deixa de pedir Set up. Corrobora a sequencia e o desenho "par live na
+  tentativa", mas **nao e executavel como oraculo aqui**: exige iPhone jailbroken fisico + Frida
+  no guest + VM Tart pre-feita -- tres dependencias que nao temos. Serve como especificacao, nao
+  como bancada. Alternativas QEMU iOS pesquisadas (`gh search`): `Lakr233/vphone-cli`,
+  `atomsprout/vphone-windows`, `zqxwce/vphone-ws`, `wh1te4ever/super-tart-vphone-writeup` --
+  nenhum e um login-oraculo pronto sem aparelho doador; o ecossistema VM-iOS depende do telefone
+  real como raiz de identidade FairPlay, que e exactamente o que nao temos no troika.
+- **Ordem de trabalho que fica**: (1) host -- cadeia com sessao HTTP unica do finish a tentativa
+  autenticada, par AMD recalculado no instante do envio e assinatura fresca por tentativa, ate
+  sair do `SM` para `BadLogin`; (2) so entao portar esse desenho para o hook do aparelho;
+  (3) boot+login como validacao final, nao como descoberta.
+- **Creditos**: GiordanoSconti/vphone-icloud (leitura do STATUS/bridge, sem codigo importado);
+  Lakr233/vphone-cli e restantes (pesquisa de existencia).
+
