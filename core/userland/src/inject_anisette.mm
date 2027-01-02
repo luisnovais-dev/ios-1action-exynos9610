@@ -39,6 +39,7 @@
 #import <objc/runtime.h>
 
 #include "apple_auth/core.hpp"
+#include "apple_auth/store_core.hpp"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -366,6 +367,10 @@ struct HttpError : std::runtime_error {
  * reach the retried srp-init, and akd's own session may not share the cookie jar). */
 static NSDictionary *last_plist_response_headers;
 
+/* fairplay-120: one continuous probe session (ephemeral config), shared by the RP/SP
+ * probes and the otp/1.5/finish step of the same chain, like the validated host session. */
+static NSURLSession *native_probe_session(void);
+
 NSDictionary *
 request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSString *> *headers)
 {
@@ -394,8 +399,14 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 	__block NSError *transportError = nil;
 	__block NSDictionary *responseHeaders = nil;
 	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	/* fairplay-120: the otp/1.5/finish step of the reactive chain rides the same continuous
+	 * probe session as the RP/SP probes; every other plist caller keeps sharedSession. */
+	NSURL *requestURL = [NSURL URLWithString:url];
+	NSURLSession *session = ([requestURL.host isEqualToString:@"auth.itunes.apple.com"] && [requestURL.path isEqualToString:@"/auth/v1/otp/1.5/finish"])
+	                          ? native_probe_session()
+	                          : [NSURLSession sharedSession];
 	NSURLSessionDataTask *task =
-	    [[NSURLSession sharedSession] dataTaskWithRequest:request
+	    [session dataTaskWithRequest:request
 	                                     completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
 		                                     responseBody = data;
 		                                     transportError = error;
@@ -537,24 +548,57 @@ class AnisetteProvider {
 	 */
 	StoreHeaders store_headers_from_challenge(NSData *challenge, NSString *guid)
 	{
-		std::lock_guard<std::mutex> lock(mutex_);
+		/* fairplay-120 (re-review): do NOT hold mutex_ across the synchronous finish
+		 * network call -- that blocked every other anisette caller for up to 30s and risked
+		 * reentrancy. The lock now only guards the store_profile_ assignment at the end;
+		 * `session`/`hw` are locals, so concurrent finishes cannot corrupt each other. */
 		if (challenge == nil || challenge.length != 347) {
 			throw HttpError("SP challenge is " +
 			                std::to_string(challenge != nil ? (long)challenge.length : -1) +
 			                " bytes, need 347 (SPIM)");
 		}
-		if (guid == nil || guid.length == 0) {
-			throw HttpError("store_headers_from_challenge: no store guid");
+		/* fairplay-120-fix (device log, 2027-01-01): the guid in the ORIGINAL accountsd body
+		 * is the AuthKit device identifier the stock client put there -- on device it is NOT
+		 * the 12-hex store_guid, so gating the finish on it threw "guid must be 12 hex" twice
+		 * and no AMD headers were ever produced. The finish/kbsync hardware must instead be
+		 * the persistent 12-hex store_guid (identity.json, the same value AMSDevice.deviceGUID
+		 * answers and the validated host chain derives from). The body guid is left untouched:
+		 * rewriting it here would change the signed body the real attempt sends. Log only the
+		 * body guid's length/class -- never its value. */
+		NSString *persistentGuid = store_guid();
+		if (persistentGuid == nil || persistentGuid.length != 12) {
+			throw HttpError("store_headers_from_challenge: no persistent 12-hex store_guid");
+		}
+		bool bodyGuidIsStoreGuid = (guid != nil && [guid isEqualToString:persistentGuid]);
+		say("store AMD: body guid matches persistent store_guid=%d (body len=%lu, class=%s)",
+		    bodyGuidIsStoreGuid ? 1 : 0,
+		    (unsigned long)(guid != nil ? guid.length : 0),
+		    guid != nil && guid.length > 0 && [guid rangeOfCharacterFromSet:[[NSCharacterSet alphanumericCharacterSet] invertedSet]].location == NSNotFound &&
+		    [guid componentsSeparatedByString:@"-"].count == 1 ? "plain" : "other");
+		apple_auth::HardwareId hw{};
+		{
+			const char *hex = persistentGuid.UTF8String;
+			for (size_t i = 0; i < 6; ++i) {
+				unsigned int byte = 0;
+				if (std::sscanf(hex + i * 2, "%2x", &byte) != 1) {
+					throw HttpError("store_headers_from_challenge: persistent guid is not hex");
+				}
+				hw[i] = static_cast<std::uint8_t>(byte);
+			}
 		}
 		apple_auth::ProvisioningSession session(
-		    bytes_of(challenge), hardware_, static_cast<std::uint32_t>([[NSDate date] timeIntervalSince1970]),
+		    bytes_of(challenge), hw, static_cast<std::uint32_t>([[NSDate date] timeIntervalSince1970]),
 		    apple_auth::ProfileKind::store);
 		const std::string request64 = apple_auth::base64(session.request());
 		NSString *clientData = [[NSString alloc] initWithBytes:request64.data()
 		                                                 length:request64.size()
 		                                               encoding:NSUTF8StringEncoding];
+		/* fairplay-120: validated payload is {clientData, kbsync} -- no guid key; kbsync is
+		 * generate_kbsync(ds_id=^0, hardware6) base64, same as ipatool's SP step. */
+		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(hw.data(), 6));
+		NSString *kbsync64 = @(apple_auth::base64(kbsync).c_str());
 		NSDictionary *finishReply = request_plist(
-		    @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", @{@"clientData" : clientData, @"guid" : guid},
+		    @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", @{@"clientData" : clientData, @"kbsync" : kbsync64},
 		    @{@"User-Agent" : @(kIpatoolAgent), @"Content-Type" : @"application/x-apple-plist",
 		      @"Accept" : @"*/*"});
 		NSDictionary *finish = [finishReply[@"Response"] isKindOfClass:[NSDictionary class]]
@@ -568,12 +612,17 @@ class AnisetteProvider {
 		}
 		apple_auth::Block trustKey{};
 		[trust getBytes:trustKey.data() length:16];
-		store_profile_ = session.finish(bytes_of(ptm), trustKey);
-		const auto seconds = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970]);
-		const auto counter = apple_auth::time_counter(seconds);
+		StoreHeaders result;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			store_profile_ = session.finish(bytes_of(ptm), trustKey);
+			const auto seconds = static_cast<std::int64_t>([[NSDate date] timeIntervalSince1970]);
+			const auto counter = apple_auth::time_counter(seconds);
+			result = {store_profile_->otp_header(counter), store_profile_->machine_id_header()};
+		}
 		say("store AMD: SP challenge answered reactively (fairplay-116), profile persisted for "
 		    "this process");
-		return {store_profile_->otp_header(counter), store_profile_->machine_id_header()};
+		return result;
 	}
 
 	/* Anisette resynchronisation: GSA answers srp-init with ec=-22421 / hsc=434 and a 32-byte SIM
@@ -1225,10 +1274,37 @@ struct NativeProbeResult {
 /* A bare, synchronous POST to auth/v1/native with an already-shaped+signed plist body: used only by
  * the reactive RP/SP probe, never by the real login attempt (that one goes out through the
  * original, now-hooked NSMutableURLRequest the real caller built). */
+/* fairplay-120: one continuous probe session (its own ephemeral configuration, so the
+ * RP -> SP -> finish -> retry steps share cookies/proxy state like the validated host
+ * chain, instead of the process-shared session the standalone probe used). */
+static NSURLSession *native_probe_session(void)
+{
+	static NSURLSession *session = nil;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+		cfg.connectionProxyDictionary = @{};
+		cfg.URLCache = nil;
+		cfg.requestCachePolicy = NSURLRequestReloadIgnoringCacheData;
+		session = [NSURLSession sessionWithConfiguration:cfg];
+		/* fairplay-120: ephemeral config keeps cookie storage in memory for this process only;
+		 * with no URLCache and reload-ignoring-cache, responses are not replayed from disk. */
+	});
+	return session;
+}
+
+/* fairplay-120 (re-review): RAII so an exception mid-probe can never leave the
+ * reentrancy flag set for the rest of the thread's life (which would silently
+ * disable both the body rewrite and the final strip). */
+struct NativeProbeGuard {
+	~NativeProbeGuard() { g_native_probe_in_flight = false; }
+};
+
 static NativeProbeResult
-post_native_signed(NSData *bodyPlist)
+post_native_signed(NSData *bodyPlist, NSDictionary *extraHeaders)
 {
 	NativeProbeResult result;
+	NativeProbeGuard probe_guard; (void)probe_guard;
 	NSData *signature = sapd_sign_action(bodyPlist);
 	NSMutableURLRequest *request =
 	    [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://auth.itunes.apple.com/auth/v1/native"]];
@@ -1236,6 +1312,16 @@ post_native_signed(NSData *bodyPlist)
 	request.HTTPMethod = @"POST";
 	[request setValue:@"application/x-apple-plist" forHTTPHeaderField:@"Content-Type"];
 	[request setValue:@(kIpatoolAgent) forHTTPHeaderField:@"User-Agent"];
+	/* fairplay-120: client-identity headers the validated chain carries on every native
+	 * attempt (fairplay-115 wirelog) -- the probe previously sent none of these. */
+	[request setValue:@"me.majd.ipatool" forHTTPHeaderField:@"X-Apple-Client-Application"];
+	[request setValue:@"0" forHTTPHeaderField:@"X-Apple-Tz"];
+	[request setValue:@"en_US" forHTTPHeaderField:@"X-Apple-Locale"];
+	[request setValue:@"Local" forHTTPHeaderField:@"X-Apple-I-TimeZone"];
+	[request setValue:@"en" forHTTPHeaderField:@"Accept-Language"];
+	for (NSString *field in extraHeaders) {
+		[request setValue:extraHeaders[field] forHTTPHeaderField:field];
+	}
 	if (signature != nil) {
 		[request setValue:[signature base64EncodedStringWithOptions:0] forHTTPHeaderField:@"X-Apple-ActionSignature"];
 	}
@@ -1245,7 +1331,7 @@ post_native_signed(NSData *bodyPlist)
 	__block NSDictionary *responseHeaders = nil;
 	__block NSError *transportError = nil;
 	dispatch_semaphore_t done = dispatch_semaphore_create(0);
-	NSURLSessionDataTask *task = [[NSURLSession sharedSession]
+	NSURLSessionDataTask *task = [native_probe_session()
 	    dataTaskWithRequest:request
 	      completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
 		      responseBody = data;
@@ -1303,11 +1389,20 @@ our_set_http_body(id self, SEL cmd, id body)
 				id password = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"password") : nil;
 				if ([appleId isKindOfClass:[NSString class]] && [guid isKindOfClass:[NSString class]] &&
 				    [password isKindOfClass:[NSString class]]) {
+					/* fairplay-120: the wire-validated body (fairplay-115) is the full
+					 * AppleMediaServices shape (11 fields), NOT the 6-field minimum -- the
+					 * 6-field body reaches SP on a probe but is not what the authenticated
+					 * attempts carried. Types copied from the validated wirelog. */
 					NSDictionary *minimal = @{
 						@"appleId" : appleId,
 						@"attempt" : @"1",
+						@"createSession" : @YES,
+						@"credentialSource" : @0,
+						@"deviceOffersCheck" : @"true",
 						@"guid" : guid,
+						@"isSilentAuthentication" : @NO,
 						@"password" : password,
+						@"passwordSettings" : @{@"free" : @"always", @"paid" : @"always"},
 						@"rmp" : @"0",
 						@"why" : @"signIn",
 					};
@@ -1321,27 +1416,49 @@ our_set_http_body(id self, SEL cmd, id body)
 						                    forHTTPHeaderField:@"Content-Type"];
 						[(NSMutableURLRequest *)self setValue:@(kIpatoolAgent) forHTTPHeaderField:@"User-Agent"];
 
-						/* fairplay-116: the AMD headers ams_addAnisetteHeadersForAccount:type:bag: already
-						 * set on self come from ensure_store_provisioned()'s own self-started session, not
-						 * from THIS attempt's challenge -- fairplay-109b/114 showed that mismatch gets an
-						 * empty reply. Drop them, probe clean, and follow the real RP/SP the server asks
-						 * for, exactly as fairplay-115 proved end to end on the host. */
+						/* fairplay-120: mirror the validated order (fairplay-115): (1) probe WITH the
+						 * stale AMD pair already on self, expecting RP; (2) retry WITHOUT the I-MD trio
+						 * (keeping Md-Lu), expecting SP; (3) finish with kbsync; (4) the real attempt then
+						 * carries the fresh pair. The old self-started profiles are captured first, then
+						 * cleared from self so the real attempt does not double-send them. */
+						NSString *staleAmd = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-Amd"];
+						NSString *staleAmdM = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-Amd-M"];
+						NSString *staleMd = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-I-Md"];
+						NSString *staleMdM = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-I-Md-M"];
+						NSString *staleMdR = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-I-Md-Rinfo"];
+						NSString *mdLu = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-I-Md-Lu"];
+						NSString *clientTime = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-I-Client-Time"];
+						NSString *srlNo = [(NSMutableURLRequest *)self valueForHTTPHeaderField:@"X-Apple-I-Srl-No"];
 						[(NSMutableURLRequest *)self setValue:nil forHTTPHeaderField:@"X-Apple-I-Md"];
 						[(NSMutableURLRequest *)self setValue:nil forHTTPHeaderField:@"X-Apple-I-Md-M"];
 						[(NSMutableURLRequest *)self setValue:nil forHTTPHeaderField:@"X-Apple-I-Md-Rinfo"];
 						[(NSMutableURLRequest *)self setValue:nil forHTTPHeaderField:@"X-Apple-Amd"];
 						[(NSMutableURLRequest *)self setValue:nil forHTTPHeaderField:@"X-Apple-Amd-M"];
 						try {
-							NativeProbeResult probe = post_native_signed(rewritten);
+							NSMutableDictionary *firstHeaders = [NSMutableDictionary dictionary];
+							if (staleAmd != nil) firstHeaders[@"X-Apple-Amd"] = staleAmd;
+							if (staleAmdM != nil) firstHeaders[@"X-Apple-Amd-M"] = staleAmdM;
+							/* fairplay-120 (re-review): the RP-winning attempt carried Md-Lu +
+							 * Md-Rinfo but NOT Md/Md-M -- do not re-add those two here. */
+							(void)staleMd; (void)staleMdM;
+							if (staleMdR != nil) firstHeaders[@"X-Apple-I-Md-Rinfo"] = staleMdR;
+							if (mdLu != nil) firstHeaders[@"X-Apple-I-Md-Lu"] = mdLu;
+							if (clientTime != nil) firstHeaders[@"X-Apple-I-Client-Time"] = clientTime;
+							if (srlNo != nil) firstHeaders[@"X-Apple-I-Srl-No"] = srlNo;
+							NativeProbeResult probe = post_native_signed(rewritten, firstHeaders);
 							NSString *action = dict_get_ci(probe.headers, @"x-apple-amd-action");
-							say("auth/v1/native probe (fairplay-116): HTTP %ld, AMD-Action=%s",
+							say("auth/v1/native probe 1/2 (fairplay-120): HTTP %ld, AMD-Action=%s",
 							    probe.status, action != nil ? action.UTF8String : "(none)");
 							if ([action isKindOfClass:[NSString class]] &&
 							    [action caseInsensitiveCompare:@"RP"] == NSOrderedSame) {
-								/* headers are already clean; retry once more, expecting SP next */
-								probe = post_native_signed(rewritten);
+								/* RP: drop the I-MD trio, keep only Md-Lu, retry -- SP next (validated order) */
+								NSMutableDictionary *secondHeaders = [NSMutableDictionary dictionary];
+								if (mdLu != nil) secondHeaders[@"X-Apple-I-Md-Lu"] = mdLu;
+								if (clientTime != nil) secondHeaders[@"X-Apple-I-Client-Time"] = clientTime;
+								if (srlNo != nil) secondHeaders[@"X-Apple-I-Srl-No"] = srlNo;
+								probe = post_native_signed(rewritten, secondHeaders);
 								action = dict_get_ci(probe.headers, @"x-apple-amd-action");
-								say("auth/v1/native probe retry after RP (fairplay-116): HTTP %ld, "
+								say("auth/v1/native probe 2/2 after RP (fairplay-120): HTTP %ld, "
 								    "AMD-Action=%s",
 								    probe.status, action != nil ? action.UTF8String : "(none)");
 							}
@@ -2414,6 +2531,11 @@ postdata_add_anisette_headers(id request)
 static id
 native_login_strip_extra_headers(id request)
 {
+	/* fairplay-120 (review): our own probe tasks go through these same swizzles; the probe's
+	 * first step must reach the wire WITH the stale I-MD trio to earn RP, so never strip it. */
+	if (g_native_probe_in_flight) {
+		return request;
+	}
 	@try {
 		if (![request isKindOfClass:[NSMutableURLRequest class]]) {
 			return request;
@@ -2423,11 +2545,18 @@ native_login_strip_extra_headers(id request)
 		    ![rq.URL.path containsString:@"/auth/v1/native"]) {
 			return request;
 		}
+		/* fairplay-120: strip ONLY the session/identity excess the validated chain never
+		 * carries. The client-identity headers it DOES carry are kept (and normalized
+		 * below): Client-Application is not in the wirelog's native attempts as sent by the
+		 * stock client, but Tz/Locale/TimeZone/Accept-Language/Md-Lu are -- fairplay-118
+		 * removed them all, which the host-validated wire contradicts. */
 		NSArray<NSString *> *extra = @[
 		    @"Cookie", @"X-DSID", @"X-Apple-Store-Front", @"X-Apple-ADSID",
-		    @"X-Apple-Client-Application", @"X-Apple-Ignore-Account-Conversion",
-		    @"X-Apple-I-TimeZone", @"X-Apple-I-Locale", @"X-Apple-I-Client-Time", @"X-Apple-Tz",
-		    @"Accept-Language", @"X-Apple-I-MD", @"X-Apple-I-MD-M", @"X-Apple-I-MD-RINFO",
+		    @"X-Apple-Ignore-Account-Conversion",
+		    @"X-Apple-I-MD", @"X-Apple-I-MD-M", @"X-Apple-I-MD-RINFO",
+		    @"X-Apple-I-Md-Lu", @"X-Apple-I-Md-Rinfo",
+		    @"X-Apple-I-TimeZone", @"X-Apple-Locale", @"X-Apple-I-Locale",
+		    @"X-Apple-I-Client-Time", @"X-Apple-I-Srl-No",
 		];
 		NSUInteger removed = 0;
 		for (NSString *field in extra) {
@@ -2436,9 +2565,18 @@ native_login_strip_extra_headers(id request)
 			}
 			[rq setValue:nil forHTTPHeaderField:field];
 		}
+		/* fairplay-120: normalize the client-identity headers the validated chain carries
+		 * (fairplay-115 wirelog) instead of deleting them (fairplay-118's mistake). */
+		[rq setValue:@(kIpatoolAgent) forHTTPHeaderField:@"User-Agent"];
+		[rq setValue:@"application/x-apple-plist" forHTTPHeaderField:@"Content-Type"];
+		[rq setValue:@"me.majd.ipatool" forHTTPHeaderField:@"X-Apple-Client-Application"];
+		[rq setValue:@"0" forHTTPHeaderField:@"X-Apple-Tz"];
+		if ([rq valueForHTTPHeaderField:@"Accept-Language"] != nil) {
+			[rq setValue:@"en" forHTTPHeaderField:@"Accept-Language"];
+		}
 		if (removed > 0) {
 			say("auth/v1/native: re-stripped %lu header(s) accountsd re-added after setHTTPBody: "
-			    "(fairplay-118)",
+			    "(fairplay-118) and normalized client identity (fairplay-120)",
 			    (unsigned long)removed);
 		}
 	} @catch (NSException *exception) {

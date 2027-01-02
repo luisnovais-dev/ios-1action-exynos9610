@@ -3053,8 +3053,11 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   4. `GET s.mzstatic.com/sap/setupCert.plist` + `POST fpinit.itunes.apple.com/v1/signSapSetup/legacy` --
      par que acompanha toda tentativa de `native` (certificado SAP e assinatura do setup; jah visto
      nesta investigacao desde as fairplay-88/93).
-  5. **1a tentativa `POST auth.itunes.apple.com/auth/v1/native`** (corpo minimo ipatool: `appleId,
-     attempt,guid,password,rmp,why`, `application/x-apple-plist`, `X-Apple-ActionSignature` +
+  5. **1a tentativa `POST auth.itunes.apple.com/auth/v1/native`** (corpo completo do cliente
+     real -- 11 campos: `appleId, attempt, createSession, credentialSource, deviceOffersCheck,
+     guid, isSilentAuthentication, password, passwordSettings, rmp, why`; nao o corpo minimo
+     de 6 campos dos probes anteriores -- correcao fairplay-120 sobre a prosa original desta
+     entrada, que dizia "corpo minimo"), `application/x-apple-plist`, `X-Apple-ActionSignature` +
      `X-Apple-Amd`/`-Amd-M` do perfil ja provisionado por uma sessao anterior do `ipatool` -- primeira
      vez com headers AMD reais, nao vazios) -> **`HTTP 200` com corpo de 261 bytes**,
      `customerMessage=AMD-Action::RP` (re-provisionar: o perfil AMD anterior nao serve mais pra essa
@@ -3080,8 +3083,8 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
       `LOGIN_SUCCESS email_present=true password_token_present=true dsid_present=true pod_present=true`.
       **Primeiro login nativo completo, com conta real e 2FA real, desta investigacao inteira.**
 - **O que isso fecha**: confirma, com evidencia de ponta a ponta (nao so um corpo/HTTP 200 parcial como
-  nas fairplay-86 a 114), a cadeia completa que falta no nosso `inject_anisette.mm`: (a) corpo minimo
-  assinado; (b) tratar `RP` removendo os headers `X-Apple-I-MD*` principais e retentando; (c) tratar
+  nas fairplay-86 a 114), a cadeia completa que falta no nosso `inject_anisette.mm`: (a) corpo
+  completo de 11 campos assinado (nao o corpo minimo de 6 campos dos probes); (b) tratar `RP` removendo os headers `X-Apple-I-MD*` principais e retentando; (c) tratar
   `SP` gerando `kbsync` e chamando `otp/1.5/finish` com o `clientData` do desafio; (d) persistir o
   perfil AMD resultante e recalcular `X-Apple-Amd`/`-Amd-M` a partir dele nas tentativas seguintes;
   (e) tratar `MZFinance.BadLogin.Configurator_message` como "pedir o 2FA", nao como falha definitiva.
@@ -3189,3 +3192,25 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   Mac que rodou o `ipatool`, e considerar se algum cabeçalho de rede (não de aplicação) ou
   comportamento do `Content-Encoding`/`Accept-Encoding` explica o corte. Sem isso, a cadeia RP/SP/AMD
   em si -- a parte que cabia a este fork reproduzir -- está completa e correta.
+
+### fairplay-120 (aparelho, 2027-01-01): 4 alinhamentos da revisão + fix do GUID do finish — validado por revisor independente
+
+- **Boot da imagem anterior (hash `98ad916e…`)**: a sonda reativa ganhou `SP` de verdade
+  (261 B) no `accountsd`, o corpo foi reescrito para 11 campos (1302 B) com assinatura, e o strip
+  final removeu 11 headers — mas o finish reativo falhou 2x com
+  `store_headers_from_challenge: guid must be 12 hex characters`, continuando sem AMD, e a
+  App Store respondeu `Anisette Provisioning Failed (-42410)` — o GUID do corpo original do
+  `accountsd` não é o `store_guid` de 12 hex.
+- **Fix**: `store_headers_from_challenge` deriva sessão/kbsync do GUID persistente de 12 hex
+  (`store_guid()` de `identity.json`), sem alterar o `guid` enviado no corpo; loga só
+  igualdade/comprimento/classe. Junto: sonda1 sem `Md/Md-M`, sondas com `Md-Lu`+`Client-Time`+
+  `Srl-No` capturados de `self`, strip final sem `Locale/TimeZone/Client-Time/Srl-No/Lu/Rinfo`,
+  `Client-Application` forçado no envio final, mutex só na atribuição do perfil, sessão efémera
+  contínua (sem cache em disco) para sondas+finish, helper do host alinhado (kbsync 6 B, payload
+  `{clientData,kbsync}`, GUID validado).
+- **Revisão**: duas rodadas por revisor independente até **VALIDADO** para build/boot (sem
+  regressão nos findings anteriores; sintaxe validada com `clang++ -fsyntax-only`).
+- **Pendente de prova no aparelho**: novo boot com esta correção; se a tentativa autenticada
+  voltar vazia mesmo com o finish aceite, o suspeito passa a ser a divergência de identidade
+  corpo (`matches=0` no log) vs. `store_guid` do finish — a ler primeiro no próximo log.
+

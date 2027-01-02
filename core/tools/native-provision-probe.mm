@@ -4,7 +4,7 @@
 //
 //   challenge (x-apple-amd-data, base64) + guid (12 hex) from argv
 //     -> ProvisioningSession(challenge, HardwareId(guid), now, ProfileKind::store)
-//     -> request() = CPIM (base64) -> {clientData, guid} -> POST otp/1.5/finish
+//     -> request() = CPIM (base64) -> {clientData, kbsync} -> POST otp/1.5/finish
 //     -> settingInfo/transportKey -> finish() -> Profile
 //     -> prints AMD=<otp_header> / AMD_M=<machine_id_header> to stdout.
 //
@@ -108,12 +108,17 @@ static int run(int argc, char **argv)
 			fprintf(stderr, "native-provision-probe: bad challenge base64\n");
 			return 2;
 		}
+		if ([guid length] != 12) {
+			fprintf(stderr, "native-provision-probe: guid must be 12 hex characters\n");
+			return 2;
+		}
 		apple_auth::HardwareId hw{};
-		NSData *hwData = [[NSData alloc] initWithBase64EncodedString:guid options:0];
-		(void)hwData;
-		for (size_t i = 0; i < hw.size() && i * 2 + 1 < strlen(argv[1]); ++i) {
+		for (size_t i = 0; i < 6; ++i) {
 			unsigned int byte = 0;
-			sscanf(argv[1] + i * 2, "%2x", &byte);
+			if (sscanf(argv[1] + i * 2, "%2x", &byte) != 1) {
+				fprintf(stderr, "native-provision-probe: guid is not hex\n");
+				return 2;
+			}
 			hw[i] = (std::uint8_t)byte;
 		}
 		NSString *stateRoot = @((getenv("GSA_PROBE_NATIVE_STATE_DIR") ?: ""));
@@ -149,9 +154,9 @@ static int run(int argc, char **argv)
 		// fairplay-116 (host): the validated ipatool chain (fairplay-115) sends
 		// {clientData, kbsync} to otp/1.5/finish, with kbsync generated for dsid ^0
 		// (storeAnisetteDSID) over the same 6-byte hardware id. Our finish omitted it.
-		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(hw));
+		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(hw.data(), 6));
 		NSString *kbsync64 = @(apple_auth::base64(kbsync).c_str());
-		NSDictionary *payload = @{@"clientData" : clientData, @"guid" : guid, @"kbsync" : kbsync64};
+		NSDictionary *payload = @{@"clientData" : clientData, @"kbsync" : kbsync64};
 		NSError *serError = nil;
 		NSData *body = [NSPropertyListSerialization dataWithPropertyList:payload format:NSPropertyListXMLFormat_v1_0 options:0 error:&serError];
 		if (body == nil) {
