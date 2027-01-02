@@ -1,6 +1,6 @@
 # Impressão digital: desenho e limites
 
-**Estado (2027-01-01): sem driver, nada testado no aparelho; a etapa 1, de identificação, foi feita off-line.**
+**Estado (2027-01-01): sem driver, nada testado no aparelho; a etapa 1, de identificação, foi feita off-line e a etapa 1b, somente leitura no vendor do próprio aparelho, foi executada na sequência só de leitura da noite.**
 O sistema seguro é o Kinibi 410/MobiCore da Trustonic, o leitor é o ET320 da EgisTec ligado por SPI com pinos
 nomeados, e há um trustlet exposto com nome de fingerprint no vendor. Este documento é o desenho off-line da
 frente de sensores e impressão digital, com fluxo próprio separado da fila `tsens`, porque a digital não é
@@ -100,6 +100,24 @@ bootloader seleciona para o XT2013-1. Sucesso é a lista do aparelho coincidir c
 overlay conter o nó `et320` com os pinos acima; qualquer divergência de nome, tamanho ou pino é registrada e
 para a frente até ser entendida, sem alimentar o leitor e sem enviar comando a trustlet nenhum. Só depois
 disso entra a etapa 2 da tabela abaixo.
+
+**Etapa 1b executada (2027-01-01, noite), somente leitura.** Pelo TWRP temporário bootado só pela RAM, com
+`vendor_a` e `vendor_b` montados somente leitura e nenhuma partição escrita, `/vendor/app/mcRegistry/` traz
+exatamente os oito `.tlbin` nomeados, sem `.drbin`: `00060308060501020000000000000000.tlbin` com 66519 bytes,
+`07010000000000000000000000000000.tlbin` com 25735, `0706000000000000000000000000004d.tlbin` com 159667,
+`07061000000000000000000000000000.tlbin` com 14779, `09090000070100010000000000000000.tlbin` com 6911,
+`FFFFFFFFD00000000000000000000016.tlbin` com 29179, `ffffffff00000000000000000000000e.tlbin` com 799985 e
+`ffffffffd0000000000000000000000e.tlbin` com 12527, contagem igual nos dois slots. Não há
+`/vendor/firmware/mcRegistry/` nem `/vendor/etc/mcRegistry/` nesta unidade, então o link público que expõe o
+trustlet da digital não se confirmou aqui e a exposição segue só pelo nome em `app/mcRegistry`. O daemon sobe
+por `mobicore.rc` como `mcDriverDaemon -r FFFFFFFF000000000000000000000001 -r
+/vendor/app/mcRegistry/FFFFFFFFD00000000000000000000016.tlbin`, usuário `drmrpc`, com
+`MC_AUTH_TOKEN_PATH` em `/mnt/vendor/persist/mobicore`. O device tree vivo no aparelho tem modelo `troika` e
+nó `et320` com `compatible = "egistec,et320"`, e os dois `dtbo` trazem o fragmento `et320` com os GPIOs de
+IRQ, reset e habilitações de LDO nomeados, confirmando o leitor neste aparelho; os pinos exatos seguem os do
+desenho da família, sem leitura pino a pino nesta etapa. Sucesso pelo critério da 1b, sem alimentar o leitor,
+sem comando a trustlet e sem dado de dedo. A etapa 2, subir o sistema seguro só leitura, segue sem autorização
+e sem boot.
 
 ## As etapas, nesta ordem, e o que cada uma prova
 

@@ -550,3 +550,32 @@ giroscópio respondendo entra a sessão com o mantenedor de eixos da bússola e 
 de proximidade, escala de luz e rotação da tela, que também decide o portrait sem esticar. A
 impressão digital segue fora desta fila, com a etapa 1b somente leitura ainda por fazer e sem
 misturar com o CHUB de sensores.
+
+## Oitava fila (sequência somente leitura executada, 2027-01-01, noite)
+
+Autorizada pelo mantenedor como sequência só de leitura, parando na primeira divergência. Estágio 0
+e etapa 1b da digital na mesma passada pelo vendor, pelo TWRP temporário bootado só pela RAM com
+`vendor_a` e `vendor_b` montados somente leitura, trava adquirida às 22:55:35 -03 e liberada às
+22:56:49 -03 com o aparelho em fastboot no slot `b`: firmware do hub presente nos dois slots com
+`bl.unchecked.bin` de 1016 bytes e as nove variantes `os.checked_0.bin` a `os.checked_8.bin` entre
+113340 e 151308 bytes, hashes conferidos, bootargs em SRAM+256 com magia `Nanohub OS` e offsets
+plausíveis sem papel fechado por palavra, HAL declarando `sensors.rp.so` e `sensors.chub.so` e
+nomes de sensores e virtuais lidos da biblioteca do hub, sem handles nem wakeup. Sem divergência
+que parasse a sequência; a divergência de nome `LSM6DS3-C` na HAL contra `LSM6DSM` no log do hub
+ficou registrada em [SENSORES.md](SENSORES.md).
+
+Estágio 1 implementado atrás de `tchub=1`, somente leitura dos registradores de reset do PMU e das
+palavras QCH do CMU, mailbox e SRAM fora com motivo registrado, bancada de conversões com 570
+conferências sem falha nesta máquina e na geração. Imagem `xnu-troika-sensores-tchub1.img`, `hello`
+com `restart_to=fastboot` e `tchub=1`, retorno em 120 s, 27.963.392 bytes, SHA-256
+`fc0cc55b8fdadd0e402f5006e15849c19065473c068670053ffd8a2084bd3e4a`, tamanho e hash idênticos na
+máquina do aparelho, espaço de 6,2 GiB livres antes e depois. Boot só pela RAM com trava adquirida
+às 22:58:29 -03, retorno ao fastboot no slot `b` conferido às 23:00:14 -03, trava liberada com
+ausência conferida, nenhuma partição escrita e log bruto de 33.874 bytes fora do repositório. As
+duas leituras foram idênticas: configuração `00000001`, status `00010000`, opção `00000000` com o
+bit 15 limpo e QCH e QCH do CM4 ambos `003f0002`. Sucesso pelo critério da sétima fila.
+
+Próximo passo, decisão do mantenedor: estágio 2, carga do firmware na SRAM sem liberar a CPU,
+escrita que exige decisão registrada dele sobre o estágio desenhado. Nenhum estágio de escrita está
+autorizado por esta fila. Seguem o olho do mantenedor no System Check e, só com o giroscópio
+respondendo, a sessão de eixos, limiar, luz e rotação que decide o portrait sem esticar.

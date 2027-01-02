@@ -600,3 +600,50 @@ desenho. Seguem o olho do mantenedor no System Check com a imagem `tsens3-ios2` 
 giroscópio respondendo, a sessão de eixos, limiar de proximidade, escala de luz e rotação da tela
 que decide o portrait sem esticar. A impressão digital segue fora, com a etapa 1b somente leitura
 ainda por fazer e sem misturar com o CHUB de sensores.
+
+### Sequência somente leitura executada (2027-01-01, noite)
+
+O mantenedor autorizou a sequência só de leitura: estágio 0 do CHUB e etapa 1b da digital na mesma
+passada pelo vendor, implementação e montagem da imagem do estágio 1 e boot curto dela pela RAM,
+parando na primeira divergência. Nenhuma partição foi escrita, nenhum binário proprietário foi
+copiado para o repositório e nenhum estágio de escrita foi executado.
+
+**Estágio 0, visto no aparelho.** Pelo TWRP temporário bootado só pela RAM, com `vendor_a` e
+`vendor_b` montados somente leitura, os dois slots trazem o mesmo firmware: `bl.unchecked.bin` com
+1016 bytes e SHA-256 `14b1f13afe621d87cf3e8b9cc94a0429c94dc17268f539b305e2bff276840483`, e as nove
+variantes `os.checked_0.bin` a `os.checked_8.bin` com 113340, 144476, 151308, 136828, 143660,
+142412, 149244, 134740 e 141572 bytes, na faixa pública registrada, hashes lidos e conferidos no
+relatório da sessão. O bootargs em SRAM+256 dentro do bootloader lê, em palavras de 32 bits, a
+magia `Nanohub OS` seguida de `00000000`, `0002e6b0`, `00000000`, `00000800`, `00000800`,
+`0002a800`, `0002a800`, `0002ec00`, `0002ec00`, `00040000`, `00040000`, `00040000`, `00000000`,
+`00040000`, `00000000` e `00000001`: offsets plausíveis dentro dos 256 KiB da SRAM, sem que o papel
+de cada palavra feche em fonte pública, então o mapa segue parcialmente não sabido. A HAL de
+sensores do vendor declara `sensors.rp.so` e `sensors.chub.so`; os nomes na biblioteca do hub
+incluem acelerômetro e giroscópio `LSM6DS3-C`, magnetômetro `MMC5603NJL`, luz `BH1726` e
+proximidade `TMD3702`, ao lado de alternativas de outros aparelhos da família, e os virtuais
+significant motion, step counter, step detector, ChopChop e Glance, sem handles nem wakeup
+fechados por esta fonte. O nome `LSM6DS3-C` da HAL difere do `LSM6DSM` do log do hub e fica
+registrado como divergência de nome, não de presença.
+
+**Estágio 1, visto no aparelho.** Implementado atrás de `tchub=1`, somente leitura: registradores
+de configuração, status e opção do reset no PMU, lidos duas vezes, e as palavras QCH do CMU que o
+desenho nomeia. Mailbox e SRAM ficaram fora, com motivo registrado no código: offsets de versão e
+status do mailbox e efeitos colaterais de leitura não fecham em fonte do fabricante, e se a SRAM
+responde com o domínio como encontrado é justamente o não sabido. Imagem
+`xnu-troika-sensores-tchub1.img`, `hello` com `restart_to=fastboot` e `tchub=1`, 27.963.392 bytes,
+SHA-256 `fc0cc55b8fdadd0e402f5006e15849c19065473c068670053ffd8a2084bd3e4a`, copiada à máquina do
+aparelho com tamanho e hash idênticos. Boot só pela RAM às 22:58:29 -03 com trava adquirida, retorno
+ao fastboot no slot `b` conferido às 23:00:14 -03, trava liberada com ausência conferida e log
+bruto de 33.874 bytes fora do repositório. As duas leituras foram idênticas: configuração
+`00000001`, status `00010000`, opção `00000000` com o bit 15 limpo, CPU em reset como nas sessões
+`tsens`, e QCH e QCH do CM4 ambos `003f0002`. Sucesso do estágio pelo critério desenhado, sem
+gerar evento de mailbox e sem escrever nada.
+
+**Só compila e não sabido.** Só compila: carga do firmware, liberação da CPU, mailbox, leitura
+pelo hub e publicação, estágios 2 a 6 desenhados e não executados. Não sabido: papel de cada
+palavra do bootargs, quem deixa domínio, isolamento e TZPC prontos antes da primeira subida fora
+do Android, significado de “checked”, protocolo acima do mailbox, calibração, matriz de eixos,
+handles e wakeup da lista nominal e se o `LSM6DS3-C` da HAL é o mesmo silício que o log chama de
+LSM6DSM. A decisão que fica para o mantenedor é o estágio 2, carga do firmware na SRAM sem liberar
+a CPU, escrita que exige decisão registrada dele; nenhum estágio de escrita está autorizado por
+esta sequência.
