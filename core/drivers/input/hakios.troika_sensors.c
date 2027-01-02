@@ -1101,8 +1101,10 @@ tchub_look(void)
  * event, which this stage does not do either.
  *
  * The firmware bytes are embedded only in the test image, through hakios.troika_chub_fw.h generated on the build
- * machine from this phone's own vendor and never committed. Without that header, or with a size or SHA-256 that
- * does not match stage 0, nothing is written.
+ * machine from this phone's own vendor and never committed: the bootloader, os.checked_0 and, since the stage 3
+ * boot on 2027-01-02 asked for it by number, os.checked_1 for the multi-OS request stages 3 and 4 answer.
+ * Without that header, or with a size or SHA-256 that does not match stage 0 and the read-only extraction,
+ * nothing is written.
  */
 #if __has_include("hakios.troika_chub_fw.h")
 #include "hakios.troika_chub_fw.h"
@@ -1212,24 +1214,39 @@ tchub_fw_ok(uint32_t stage)
 	say("tchub: %u: no firmware embedded in this image (hakios.troika_chub_fw.h absent); nothing written\n", stage);
 	return false;
 #else
-	/* Stage 0 sizes, and the bootloader hash stage 0 recorded; the OS hash is the one the build checked. */
+	/*
+	 * Stage 0 sizes, and the hashes stage 0 and the read-only extraction of both vendor slots recorded:
+	 * the bootloader, os.checked_0 and os.checked_1, the variant the stage 3 boot asked for. Each embedded
+	 * array must match both the hash recorded here and the one the build wrote into the generated header.
+	 */
 	static const unsigned char bl_sha_want[32] = {
 		0x14, 0xb1, 0xf1, 0x3a, 0xfe, 0x62, 0x1d, 0x87, 0xcf, 0x3e, 0x8b, 0x9c, 0xc9, 0x4a, 0x04, 0x29,
 		0xc9, 0x4d, 0xc1, 0x72, 0x68, 0xf5, 0x39, 0xb3, 0x05, 0xe2, 0xbf, 0xf2, 0x76, 0x84, 0x04, 0x83
 	};
-	if (TCHUB_BL_LENGTH != 1016 || TCHUB_OS_LENGTH != 113340) {
-		say("tchub: %u: embedded sizes %d and %d do not match stage 0 (1016 and 113340); nothing written\n",
-		    stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+	static const unsigned char os_sha_want[32] = {
+		0x2c, 0x77, 0x26, 0x60, 0x1b, 0x58, 0x85, 0x4e, 0x35, 0x72, 0xfc, 0xb8, 0x40, 0x67, 0x07, 0x8c,
+		0x23, 0xb7, 0xcf, 0xa9, 0xbe, 0x4e, 0xf8, 0x46, 0x51, 0x88, 0x5a, 0xf7, 0x2f, 0xee, 0x7d, 0x5d
+	};
+	static const unsigned char os1_sha_want[32] = {
+		0x1e, 0x9e, 0x96, 0xca, 0x1d, 0xfd, 0x90, 0xd6, 0x55, 0x1b, 0x1b, 0x58, 0xc6, 0x4e, 0x0f, 0xd7,
+		0x43, 0xe2, 0xb3, 0x51, 0xae, 0xad, 0xd2, 0xce, 0x72, 0x05, 0x3f, 0x5d, 0xb4, 0xc4, 0x01, 0xac
+	};
+	if (TCHUB_BL_LENGTH != 1016 || TCHUB_OS_LENGTH != 113340 || TCHUB_OS1_LENGTH != 144476) {
+		say("tchub: %u: embedded sizes %d, %d and %d do not match stage 0 (1016, 113340 and 144476); "
+		    "nothing written\n", stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH);
 		return false;
 	}
 	if (!tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, bl_sha_want) ||
 	    !tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, tchub_bl_sha256) ||
-	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, tchub_os_sha256)) {
+	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, os_sha_want) ||
+	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, tchub_os_sha256) ||
+	    !tchub_hash_is(tchub_os1, TCHUB_OS1_LENGTH, os1_sha_want) ||
+	    !tchub_hash_is(tchub_os1, TCHUB_OS1_LENGTH, tchub_os1_sha256)) {
 		say("tchub: %u: embedded firmware hash does not match stage 0; nothing written\n", stage);
 		return false;
 	}
-	say("tchub: %u: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os %d bytes)\n",
-	    stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+	say("tchub: %u: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os.checked_0 %d bytes, "
+	    "os.checked_1 %d bytes)\n", stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH);
 
 	/* The bootargs inside the bootloader image declare the map; check it before trusting any offset. */
 	const unsigned char *map = tchub_bl + 256;
@@ -1257,7 +1274,8 @@ tchub_fw_ok(uint32_t stage)
 	    ipc_start != 0x2a800 || ipc_end != 0x2ec00 || ram_start != 0x2ec00 || ram_end != CHUB_SRAM_SIZE ||
 	    shared_start != CHUB_SRAM_SIZE || shared_end != CHUB_SRAM_SIZE || dump_start != 0 ||
 	    dump_end != CHUB_SRAM_SIZE || TCHUB_BL_LENGTH > bl_end - bl_start ||
-	    TCHUB_OS_LENGTH > code_end - code_start) {
+	    TCHUB_OS_LENGTH > code_end - code_start || TCHUB_OS1_LENGTH > code_end - code_start ||
+	    !tchub_variant_fits(TCHUB_OS_LENGTH) || !tchub_variant_fits(TCHUB_OS1_LENGTH)) {
 		say("tchub: %u: bootargs map does not match the stage 0 map; nothing written\n", stage);
 		return false;
 	}
@@ -1353,9 +1371,12 @@ tchub_load(void)
  * os_load, chubclk, bootmode and runtimelog in the bootargs, the register dump on, the CM4 QCH adjusted,
  * bit 15 of the option register, wait for bit 0 of the configuration, the QCH readjusted, and the alive
  * event. The embedded bootargs bootmode is 1, which the driver reads as multi-OS: the first OS asks for the
- * variant it wants in ISSR1/ISSR2 and the AP downloads that variant over it and writes 99 back. Only
- * os.checked_0 is embedded in this image, so a request for another variant is named and the stage stops
- * there, without releasing again; that number is what the next image must embed.
+ * variant it wants in ISSR1/ISSR2 and the AP downloads that variant over the code region, writes ISSR0 with
+ * os_load and the ready value 99 as the pair ISSR1 = 99, ISSR2 = 0, and proves alive again. The stage 3 boot
+ * on 2027-01-02 asked for variant 1 (ISSR1 00000001, ISSR2 00000000) and stopped there, because only
+ * os.checked_0 was embedded; os.checked_1 is embedded now too, 144476 bytes in the 172032-byte code region,
+ * and a request for a variant other than 0 and 1 is still named and stops the stage there, without releasing
+ * again; that number is what the next image must embed.
  */
 #define CHUB_MAILBOX_PA 0x11980000UL
 #define CHUB_DUMP_PA    0x111f0000UL
@@ -1880,23 +1901,33 @@ tchub_release(uint32_t stage)
 			wr(hw.mailbox + MBOX_INTCR0, 1u << 31);
 			say("tchub: %u: multi-OS request: variant %u (ISSR1 %08x, ISSR2 %08x)\n", stage, want,
 			    want, rd(hw.mailbox + MBOX_ISSR(2)));
-			if (want != 0) {
-				say("tchub: %u: variant %u is not embedded in this image (only os.checked_0 is); "
-				    "stopping here without a second release, the number is what the next image embeds\n",
-				    stage, want);
+			if (!tchub_variant_embedded(want)) {
+				say("tchub: %u: variant %u is not embedded in this image (os.checked_0 and "
+				    "os.checked_1 are); stopping here without a second release, the number is what "
+				    "the next image embeds\n", stage, want);
 				tchub_hw_state(&hw, "after");
 				say("tchub: %u: failed at the multi-OS request; the CPU was released once\n", stage);
 				return;
 			}
+			{
+				/* the manufacturer's order: download over the code region, ISSR0, ready, alive */
+				const unsigned char *variant = NULL;
+				uint32_t variant_length = 0;
+
 #ifdef TCHUB_HAVE_FW
-			for (uint32_t at = 0; at < TCHUB_OS_LENGTH; at += 4) {
-				wr(hw.sram + 0x800 + at, tchub_le32(tchub_os + at));
-			}
+				variant = want == 1 ? tchub_os1 : tchub_os;
+				variant_length = want == 1 ? TCHUB_OS1_LENGTH : TCHUB_OS_LENGTH;
+				for (uint32_t at = 0; at < variant_length; at += 4) {
+					wr(hw.sram + 0x800 + at, tchub_le32(variant + at));
+				}
 #endif
-			wr(hw.mailbox + MBOX_ISSR(0), 1);
-			wr(hw.mailbox + MBOX_ISSR(1), 99);
-			wr(hw.mailbox + MBOX_ISSR(2), 0);
-			say("tchub: %u: variant 0 downloaded again, ISSR0 1 and ready 99 written\n", stage);
+				(void)variant;
+				wr(hw.mailbox + MBOX_ISSR(0), 1);
+				wr(hw.mailbox + MBOX_ISSR(1), 99);
+				wr(hw.mailbox + MBOX_ISSR(2), 0);
+				say("tchub: %u: variant %u downloaded over the code region (%u bytes), ISSR0 1 and "
+				    "ready 99 in ISSR1 with ISSR2 0 written\n", stage, want, variant_length);
+			}
 			alive = tchub_alive(&hw, 11);
 		} else {
 			say("tchub: %u: no multi-OS request in 2 s; proving alive directly\n", stage);

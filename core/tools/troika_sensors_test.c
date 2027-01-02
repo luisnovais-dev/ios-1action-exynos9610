@@ -21,7 +21,10 @@
  *   - the CHUB host packet: its CRC variant pinned by vectors, a built packet checked whole, and a flipped
  *     byte, a wrong length and a wrong sync each refused;
  *   - the hub bus rate told to the firmware: the RCO branch, and the DLL branch at the manufacturer's n_dco
- *     divided by divratio + 1, unrounded.
+ *     divided by divratio + 1, unrounded;
+ *   - the multi-OS variants embedded (0 and 1, no other) and that each fits the bootargs code region
+ *     SRAM+0x800..0x2a800, os.checked_1's 144476 bytes included, with the region's exact end fitting and
+ *     one byte past it refused.
  * What this cannot check, and the phone must: which bus each chip is on, the axes' real orientation, the proximity
  * threshold and the light scale (docs/troika/SENSORES.md).
  */
@@ -154,6 +157,17 @@ main(void)
 	    tchub_clock_hz(true, 0, 0x1574));
 	CHECK(tchub_clock_hz(true, 1, 0x1574) == 179994624u, "DLL branch divided by two");
 	CHECK(tchub_clock_hz(true, 7, 0x1574) == 44998656u, "DLL branch divided by eight");
+
+	/* the multi-OS variants embedded, and the code region each is downloaded over (stages 3 and 4) */
+	CHECK(tchub_variant_embedded(0), "variant 0 is embedded");
+	CHECK(tchub_variant_embedded(1), "variant 1 is embedded");
+	CHECK(!tchub_variant_embedded(2), "variant 2 is not embedded");
+	CHECK(!tchub_variant_embedded(8), "variant 8 is not embedded");
+	CHECK(!tchub_variant_embedded(99), "the ready value 99 is not a variant");
+	CHECK(tchub_variant_fits(113340), "os.checked_0 fits the code region");
+	CHECK(tchub_variant_fits(144476), "os.checked_1 fits the code region");
+	CHECK(tchub_variant_fits(0x2a800 - 0x800), "the whole code region fits");
+	CHECK(!tchub_variant_fits(0x2a800 - 0x800 + 1), "one byte past the code region does not fit");
 
 	printf("%s: %d checks, %d failures\n", failures ? "FAIL" : "ok", checks, failures);
 	return failures ? EXIT_FAILURE : EXIT_SUCCESS;

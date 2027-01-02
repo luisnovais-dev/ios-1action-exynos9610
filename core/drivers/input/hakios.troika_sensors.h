@@ -167,4 +167,22 @@ tchub_clock_hz(bool user_mux_takes_divided, uint32_t divratio, uint32_t n_dco)
 	return ((n_dco & 0x3fffu) + 1) * 65536u / ((divratio & 7u) + 1);
 }
 
+/*
+ * The multi-OS variants this image embeds (stages 3 and 4): the first OS asks for the variant it wants, and
+ * only os.checked_0 and os.checked_1 are carried, so a request for any other number is named and the stage
+ * stops without a second release. Whichever variant is downloaded goes over the bootargs code region,
+ * SRAM+0x800..0x2a800, so its length must fit those 172032 bytes; os.checked_1 is 144476 bytes and fits.
+ */
+static inline bool
+tchub_variant_embedded(uint32_t variant)
+{
+	return variant == 0 || variant == 1;
+}
+
+static inline bool
+tchub_variant_fits(uint32_t length)
+{
+	return length <= 0x2a800u - 0x800u;
+}
+
 #endif /* HAKIOS_TROIKA_SENSORS_H */
