@@ -3480,3 +3480,21 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   tentativa autenticada). Nao vou repetir corridas de login a esmo para a sondar: o proximo passo
   e um vector com entropia injetavel dos dois lados, ou a leitura do harness externo disponivel.
 
+
+- **Harness de entropia controlada (fairplay-129c, so no clone local + /private/tmp)**: o shim
+  do ModernADI ganhou um PRNG deterministico opt-in (`ADI_VECTOR_SEED`, SplitMix64) nos quatro
+  pontos de random, e o modo `vector` do adihelper passou a gravar o cpim (0600) sem rede.
+  Duas corridas reais com a mesma seed produzem cpim **identico** (hash igual) -- repetibilidade
+  provada. O relogio do guest nao e fixavel por essa via (ts continua real), pelo que o campo
+  tempo nunca bate em comparacao offline, dos dois lados.
+- **Corpos decifrados dos dois lados (mesmo SP real)**: campos deterministicos iguais --
+  `word0=32, word36=32, dsid=-1, platform=1` nos dois. Selector/hardware tag/session_random/
+  nonces/padding diferem por construcao (entropias independentes e ordem de consumo nao
+  equivalivel so com seed igual nos dois runtimes), pelo que um diff byte-a-byte nao isola bug
+  nenhum aqui. O que esta provado: framing/chave/derivaçao do desafio estao certos nos dois.
+- **Leitura honesta**: com layout, plataforma, dsid, framing e decrypt a bater, a divergencia
+  restante entre o nosso ADI e o real esta nos campos dependentes de sessao (selector cifrado,
+  hardware tag, ou o estado da sessao de provisioning) -- ou fora do start body (finish/sessao).
+  Sem injecao de entropia *identica e sincronizada* nos dois runtimes, nao ha diff util a extrair
+  daqui; repetir corridas de login nao muda isso. Nada foi commitado do clone (vive em /tmp).
+
