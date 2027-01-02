@@ -3595,3 +3595,18 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   continua a ser o teste discriminante viável; a spec do runner ADI-real no aparelho
   está em `/private/tmp/runner-adi-real-spec.md` (opção A nativa vs B Unicorn).
 
+
+- **fairplay-134c (desenho executável): `finish_provisioning_profile` aceita start body
+  externo** — valida só `word0/36=32`, dsid `^0`, plataforma e o eco de `session_random` no
+  payload; copia `body[72..92]` (hwtag) e `body[4..36]` (selector cifrado) para o perfil.
+  Logo a **célula B (geração real × consumo nosso)** é: `adihelper start-real` emite o CPIM
+  real; decifra-se esse corpo com a derivação já provada (round-trip); alimenta-se
+  `finish_provisioning_profile` com **esse** corpo e o `settingInfo/transportKey` da resposta
+  `finish` real. Se a tentativa seguinte passar de `SM`, o nosso consumo está certo e a
+  divergência está na nossa **geração**. Se der `SM`, o nosso consumo (ou a montagem do
+  perfil a partir de corpo alheio) está implicado. A célula C simétrica (nossa geração ×
+  finish real) é a aproximação `finish-real` do clone local — válida só como indício,
+  porque a sessão Unicorn é fresca. Ambos os modos estão no clone local (fora do repo),
+  fora de qualquer commit. O runner iOS (opção B) está a compilar em background em
+  `/private/tmp/ipatool-ios-build`; ver `/private/tmp/runner-ios-build.log`.
+
