@@ -376,3 +376,57 @@ mantenedor, ela não entra. A recomendação é rodar o `tsens=6` na vez do apar
 seguinte pelo resultado dele: `0x6a` em qualquer linha fecha o transporte e liga o chip no
 `tsens=3`; linhas presas ou seguindo o pull sem resposta empurram para alimentação e para o desenho
 do USI ou do CHUB, com a decisão registrada antes de qualquer escrita.
+
+### O `tsens=6` no aparelho (2027-01-01, noite)
+
+Sessão autorizada pelo mantenedor, um boot só pela RAM com a imagem registrada em
+[SENSORES-TESTES.md](SENSORES-TESTES.md), tamanho e SHA-256 conferidos antes do boot, trava adquirida
+às 21:22:09 -03, boot às 21:22:09 -03, retorno ao fastboot no slot `b` conferido às 21:23:47 -03 e
+trava liberada às 21:23:50 -03 com a ausência conferida. Nenhuma partição foi escrita, nenhum passo
+dependeu do mantenedor e o log bruto, de 61.195 bytes, ficou fora do repositório. O `hello` subiu e o
+panic do `initproc` ao sair é o caminho de retorno do loader, depois do estágio fechar. O hub leu os
+mesmos valores das sessões anteriores, configuração `00000001`, status `00010000` e opção
+`00000000`, e o estado como encontrado repetiu o do `tsens=5`: `gph0` CON `00000000`, DAT 2 e PUD
+`00001111`, `gph1` CON `00000000`, DAT 5 e PUD `00000111`.
+
+**Matriz de linhas: trilho de pull-ups vivo, nem tudo segue o pull.** Com pull-up, `gph0` leu DAT 3 e
+`gph1` DAT 7; com pull-down, `gph0` DAT 2 e `gph1` DAT 5; sem pull, `gph0` DAT 3 e `gph1` DAT 7. Na
+ordem CLK, MOSI, MISO e CS_N, o CLK segue o pull e o INT2 também, então nada do lado do chip dirige
+essas duas linhas neste estado. MOSI, INT1 e o terceiro pino de `gph1` seguram 1 contra o pull-down,
+o que pede pull-up externo para um trilho vivo ou saída alimentada, e MISO e CS_N seguram 0 contra o
+pull-up. Não é o quadro de todas as linhas presas em 0 contra pull-up, então trilho morto segurando
+tudo está refutado e `Vdd_IO` ou o trilho dos pull-ups vivo segue sustentado, sem provar `Vdd`. O
+CS_N preso em 0 como entrada pede pull-down externo da placa ou linha segurada do lado do chip; ele
+não impediu os testes, porque o AP já provou dirigir esse pino alto no `tsens=5`.
+
+**SPI: nenhum `0x6a` em linha nenhuma.** Nos modos 3 e 0, o `WHO_AM_I` voltou MISO `00` e MOSI `ff`.
+O `ff` é alta impedância sob o pull-up, então o chip não dirigiu o MOSI: SIM de 3 fios gravado com o
+chip alimentado está refutado como explicação, porque nesse caso a resposta viria pelo MOSI. A
+combinação SIM com `I2C_disable` só continua de pé junto com núcleo sem alimentação ou mapeamento
+errado, e sozinha não explica mais os silêncios. O MISO segue preso em 0.
+
+**I2C: repouso alto e NACK nas duas orientações.** No repouso liberado, SCL e SDA leram 1 e o SA0 leu
+0, tanto na orientação normal quanto na trocada, então o barramento sobe e não é linha presa que dá
+o NACK. Os endereços `0x6a` e `0x6b` deram ACKs `0 0 0` e valor `00` nas duas orientações, sem
+`WHO_AM_I = 0x6a`: a troca SCL e SDA está testada e não fecha o mapeamento. Função, pull e DAT de
+`gph0` e `gph1` foram restaurados ao final, com leitura de volta CON `00000000` e PUD `00001111` e
+`00000111`. Nada foi escrito no chip, em regulador, em gate ou em pinmux além de função e pull.
+
+Visto no aparelho nesta sessão: matriz de linhas com MOSI, INT1 e o terceiro pino de `gph1` segurando
+1, MISO e CS_N segurando 0, CLK e INT2 seguindo o pull, SPI sem resposta no MISO nem no MOSI nos
+modos 3 e 0, e I2C em NACK nos dois endereços e nas duas orientações com repouso alto, somando ao
+que já estava visto de bússola, proximidade e luz publicando no `hello` e no iOS e BH1726 em NACK. Só
+compila: acelerômetro e giroscópio, que dependem do LSM6DSM responder, a ligação dele no `tsens=3`
+pelo transporte que responder e o controlador USI do SHUB desenhado e bloqueado. Não sabido: se falta
+`Vdd` do núcleo com `Vdd_IO` vivo, se o mapeamento difere além da troca testada, se o chip está
+presente e íntegro, qual LDO alimenta cada trilho, eixos, limiar de proximidade, escala de luz em
+lux e se a tela gira e apaga no ouvido.
+
+O que sobra é alimentação do núcleo, mapeamento além da troca SCL e SDA ou chip sem responder por
+motivo ainda não separado, sem provar ausência. O passo seguinte é decisão do mantenedor entre
+desenhar o controlador USI do SHUB até fechar domínio, clocks, QCH, HWACG e CS, ou desenhar a
+subida do CHUB com memória reservada, carga e mailbox, sempre com a decisão registrada antes de
+qualquer escrita em registrador, regulador ou gate. Seguem faltando o olho do mantenedor no System
+Check com a imagem `tsens3-ios2` e, só com o giroscópio respondendo, a sessão de eixos, limiar, luz e
+rotação que decide o portrait sem esticar. A impressão digital segue fora, com a etapa 1b somente
+leitura ainda por fazer.

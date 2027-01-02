@@ -435,3 +435,47 @@ frente. Sem trava e sem boot nesta rodada: a imagem espera a vez da fila.
 
 A impressão digital segue fora desta fila: a etapa 1b somente leitura ainda está por fazer e não
 entra num boot de sensores.
+
+## Sexta sessão (2027-01-01, noite): `tsens=6` no aparelho
+
+Sessão autorizada pelo mantenedor, um boot só pela RAM, nenhum passo dependendo dele e nenhuma
+partição escrita. Pré-voo na máquina do aparelho: 7,4 GiB livres, trava ausente, aparelho em fastboot
+`current-slot: b` e a imagem `xnu-troika-sensores-tsens6.img` com 27.963.392 bytes e SHA-256
+`af9f16820aa88c8e32fcbeaab12427b950923584fca01a9d03f4fa751b24ebef`, conferindo com a tabela da sexta
+fila. Trava adquirida atomicamente às 21:22:09 -03 com frente, hora e fila gravadas, boot pela RAM
+às 21:22:09 -03, retorno ao fastboot no slot `b` conferido às 21:23:47 -03, trava liberada às
+21:23:50 -03 com a ausência conferida e espaço ao fim de 7,3 GiB. Log bruto de 61.195 bytes
+preservado fora do repositório. O `hello` subiu e o panic do `initproc` ao sair é o caminho de
+retorno do loader, depois do estágio fechar, não uma falha do estágio.
+
+Por parte do critério: o estado como encontrado repetiu o do `tsens=5`, `gph0` CON `00000000`, DAT 2
+e PUD `00001111`, `gph1` CON `00000000`, DAT 5 e PUD `00000111`, com o hub nos mesmos valores das
+sessões anteriores. Na matriz de linhas, pull-up leu `gph0` DAT 3 e `gph1` DAT 7, pull-down leu
+`gph0` DAT 2 e `gph1` DAT 5 e sem pull leu `gph0` DAT 3 e `gph1` DAT 7: CLK e INT2 seguem o pull,
+MOSI, INT1 e o terceiro pino de `gph1` seguram 1 contra o pull-down e MISO e CS_N seguram 0 contra o
+pull-up. Não é trilho morto segurando todas as linhas em 0; `Vdd_IO` ou o trilho dos pull-ups vivo
+segue sustentado, sem provar `Vdd` do núcleo. No SPI, modos 3 e 0 voltaram MISO `00` e MOSI `ff`,
+alta impedância sob o pull-up, sem `0x6a` em linha nenhuma: SIM de 3 fios gravado com o chip
+alimentado está refutado como explicação, porque a resposta viria pelo MOSI. No I2C, o repouso
+liberado leu SCL e SDA em 1 e SA0 em 0 nas orientações normal e trocada, e os endereços `0x6a` e
+`0x6b` deram ACKs `0 0 0` e valor `00` nas duas, sem `WHO_AM_I = 0x6a`: a troca SCL e SDA não fecha
+o mapeamento e o NACK não é barramento que nunca sobe. Função, pull e DAT de `gph0` e `gph1` foram
+restaurados ao final, com leitura de volta CON `00000000` e PUD `00001111` e `00000111`. Nada foi
+escrito no chip, em regulador, em gate ou em pinmux além de função e pull.
+
+Visto no aparelho: matriz de linhas como acima, SPI sem resposta no MISO nem no MOSI e I2C em NACK
+nos dois endereços e nas duas orientações, somando ao que já estava visto de bússola, proximidade e
+luz publicando no `hello` e no iOS e BH1726 em NACK. Só compila: acelerômetro e giroscópio, que
+dependem do LSM6DSM responder, a ligação dele no `tsens=3` pelo transporte que responder e o
+controlador USI do SHUB desenhado e bloqueado. Não sabido: se falta `Vdd` do núcleo com `Vdd_IO`
+vivo, se o mapeamento difere além da troca testada, se o chip está presente e íntegro, qual LDO
+alimenta cada trilho, eixos, limiar de proximidade, escala de luz e rotação da tela.
+
+Próximo passo, decisão do mantenedor: desenhar o controlador USI do SHUB em `0x110C0000` até fechar
+domínio alimentado e liberado, clocks e gates com QCH e HWACG e a escolha do CS, ou desenhar a
+subida do CHUB com memória reservada, carga do firmware sem copiar proprietário para o repositório e
+mailbox, sempre com a decisão registrada antes de qualquer escrita em registrador, regulador ou
+gate. Repetir boot igual não separa nada. Seguem o olho do mantenedor no System Check com a imagem
+`xnu-troika-sensores-tsens3-ios2.img` e, só com o giroscópio respondendo, a sessão de eixos, limiar
+de proximidade, escala de luz e rotação da tela. A impressão digital segue fora, com a etapa 1b
+somente leitura ainda por fazer.
