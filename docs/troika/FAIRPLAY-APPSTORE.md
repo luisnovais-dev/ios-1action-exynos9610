@@ -3741,3 +3741,11 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   regressou a fastboot. Sem log nao ha veredito de descarga nem de vector-probe; nada
   afirmado sobre escrita em userdata. Lock libertado apos paragem de captura/servidor.
 
+
+- **fairplay-140 (imagem descartavel de copia, VALIDADA, nao bootada)**: base 126 expurgada
+  (testes/GL fora, net_test/wifi intactos) + bin/copy140 + share/adiassets/ (6 assets crus) +
+  rc.jobs de copia para /private/var/.../apple-assets-... (userdata persistente). Payload
+  60.455.544B < tecto 66.060.288B; kernel/loader/cmdline identicos a 126. Imagem
+  /private/tmp/fairplay-140-copia.img SHA256 6d70f42eb20878d8146d809720db0e5abf9eaf8ccf2c0881a8035eda3800dc26.
+  Apos este boot, a imagem 137b/138 pequena le os assets ja persistidos (sem rede/TWRP/xl).
+
