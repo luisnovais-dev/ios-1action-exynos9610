@@ -364,8 +364,17 @@ struct HttpError : std::runtime_error {
 };
 
 /* Headers of the last response through request_plist (fairplay-51: the syncMachine Set-Cookie has to
- * reach the retried srp-init, and akd's own session may not share the cookie jar). */
+ * reach the retried srp-init, and akd's own session may not share the cookie jar).
+ * fairplay-125b: also kept per-thread via NSThreadDictionary (thread_local does not compile
+ * under ARC for __strong) -- the store sync reads its OWN response headers right after its POST,
+ * so a concurrent request_plist on another thread cannot overwrite the RP check (review BAIXA-1).
+ * The global above stays for the legacy readers. */
 static NSDictionary *last_plist_response_headers;
+static NSString *const kTlsLastPlistHeadersKey = @"hakios.lastPlistResponseHeaders";
+static NSDictionary *tls_last_plist_response_headers(void)
+{
+	return [[NSThread currentThread].threadDictionary objectForKey:kTlsLastPlistHeadersKey];
+}
 
 /* fairplay-120: one continuous probe session (ephemeral config), shared by the RP/SP
  * probes and the otp/1.5/finish step of the same chain, like the validated host session. */
@@ -435,6 +444,8 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 		throw HttpError("the response was not a plist dictionary");
 	}
 	last_plist_response_headers = responseHeaders;
+	[[NSThread currentThread].threadDictionary setObject:(responseHeaders ?: @{})
+	                                                 forKey:kTlsLastPlistHeadersKey];
 	return plist;
 }
 
@@ -638,8 +649,8 @@ class AnisetteProvider {
 	 * accountsd request's X-DSID header when present (never logged); without it we do not invent
 	 * one. Response handling follows the reference hierarchy: an RP action on the sync reply means
 	 * erase + reprovision from SP (signalled to the caller); anything else keeps the synced profile
-	 * and re-sends the attempt. syncState: the reply may carry a fresh settings blob -- we keep only
-	 * its presence/length in a log line and do not persist unknown fields. The mutex is NOT held
+	 * and re-sends the attempt. syncState: a fresh blob on an ACCEPTED reply is persisted and echoed
+	 * on later syncs; a refused reply keeps the previous state. The mutex is NOT held
 	 * across the network call (same rule as the SP finish); a per-SIM guard prevents re-sync loops.
 	 */
 	struct StoreSyncResult {
@@ -689,38 +700,59 @@ class AnisetteProvider {
 		apple_auth::Bytes srm = profile->synchronize(challenge, seconds);
 		NSString *clientData = @(apple_auth::base64(srm).c_str());
 		NSString *machineId = @(apple_auth::base64(profile->machine_id()).c_str());
+		/* fairplay-125b: reference sends dsId in body AND as X-Dsid header when it is a real dsId
+		 * (never the anonymous sentinel); ours is always a real value here (absent -> throw above). */
+		NSMutableDictionary *syncBody = [@{@"clientData" : clientData, @"machineId" : machineId, @"dsId" : dsid} mutableCopy];
+		{ std::lock_guard<std::mutex> lock(mutex_); if (last_store_sync_state_ != nil) syncBody[@"syncState"] = last_store_sync_state_; }
 		NSDictionary *syncReply = request_plist(
-		    amdSync, @{@"clientData" : clientData, @"machineId" : machineId, @"dsId" : dsid},
+		    amdSync, syncBody,
 		    @{@"User-Agent" : @(kIpatoolAgent), @"Content-Type" : @"application/x-apple-plist",
-		      @"Accept" : @"*/*"});
+		      @"Accept" : @"*/*", @"X-Dsid" : dsid});
 		NSDictionary *sync = [syncReply[@"Response"] isKindOfClass:[NSDictionary class]]
 		                       ? syncReply[@"Response"] : syncReply;
 		if (![sync isKindOfClass:[NSDictionary class]]) {
 			throw HttpError("amd-sync-machine answered without a dictionary");
 		}
-		/* RP on the sync reply (header or body) = erase + reprovision -- signal the caller instead
-		 * of retrying with a stale profile. Headers of the last plist response are in
-		 * last_plist_response_headers (case-insensitive lookup). */
-		id syncAction = dict_get_ci(last_plist_response_headers, @"x-apple-amd-action");
+		/* fairplay-125b: RP (header or AMD-Action::RP in body) = erase + reprovision. Any other
+		 * failureType/customerMessage (not an AMD action) is a REFUSAL -- distinct from synced:
+		 * do not mark the SIM synced and do not claim success. Headers come from the thread-local
+		 * copy of THIS call's response, never the shared global (which concurrent calls overwrite).
+		 * The reply's syncState (when present) is persisted and echoed on later syncs. */
+		id syncAction = dict_get_ci(tls_last_plist_response_headers(), @"x-apple-amd-action");
 		id syncMsg = sync[@"customerMessage"];
+		id syncFail = sync[@"failureType"];
+		/* fairplay-125c: literal validated form AMD-Action::RP only -- the loose two-substring
+		 * match could false-positive on a refusal mentioning both tokens and erase a valid
+		 * profile. Header RP (exact compare above) remains the other path. */
+		bool body_says_rp = [syncMsg isKindOfClass:[NSString class]] &&
+		                    [syncMsg rangeOfString:@"AMD-Action::RP" options:NSCaseInsensitiveSearch].location != NSNotFound;
 		bool says_rp = ([syncAction isKindOfClass:[NSString class]] &&
-		                [syncAction caseInsensitiveCompare:@"RP"] == NSOrderedSame) ||
-		               ([syncMsg isKindOfClass:[NSString class]] &&
-		                [syncMsg rangeOfString:@"RP" options:NSCaseInsensitiveSearch].location != NSNotFound &&
-		                [syncMsg rangeOfString:@"AMD-Action" options:NSCaseInsensitiveSearch].location != NSNotFound);
+		                [syncAction caseInsensitiveCompare:@"RP"] == NSOrderedSame) || body_says_rp;
+		bool body_is_action = [syncMsg isKindOfClass:[NSString class]] &&
+		                      [syncMsg rangeOfString:@"AMD-Action" options:NSCaseInsensitiveSearch].location != NSNotFound;
+		bool refused = !says_rp && !body_is_action &&
+		               (([syncFail isKindOfClass:[NSString class]] && [(NSString *)syncFail length] > 0) ||
+		                ([syncMsg isKindOfClass:[NSString class]] && [(NSString *)syncMsg length] > 0));
+		id newSyncState = sync[@"syncState"];
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (says_rp) {
 				store_profile_.reset();
 				last_store_synced_sim_ = nil;
+				last_store_sync_state_ = nil;
+			} else if (refused) {
+				/* keep profile + previous syncState; do NOT mark this SIM synced */
 			} else {
 				last_store_synced_sim_ = [sim copy];
+				if ([newSyncState isKindOfClass:[NSString class]] || [newSyncState isKindOfClass:[NSData class]]) {
+					last_store_sync_state_ = [newSyncState copy];
+				}
 			}
 		}
 		out.needs_reprovision = says_rp;
-		out.synced = !says_rp;
-		say("store AMD: SM sync answered (reply keys=%s, needs_reprovision=%d)",
-		    keys_of(sync).UTF8String, says_rp ? 1 : 0);
+		out.synced = !says_rp && !refused;
+		say("store AMD: SM sync answered (reply keys=%s, needs_reprovision=%d, refused=%d, syncState_present=%d)",
+		    keys_of(sync).UTF8String, says_rp ? 1 : 0, refused ? 1 : 0, newSyncState != nil ? 1 : 0);
 		return out;
 	}
 
@@ -824,6 +856,8 @@ class AnisetteProvider {
 	std::uint64_t routing_info_ = 0;
 	apple_auth::HardwareId hardware_{};
 	std::string sync_url_; /* midSyncMachine from the provisioning lookup (anisette resync) */
+	id last_store_sync_state_ = nil; /* fairplay-125b: syncState echoed by the last accepted store sync;
+	                                  * sent back on later syncs (reference behaviour). Values never logged. */
 	NSData *last_store_synced_sim_ = nil; /* fairplay-123: last SIM accepted by the STORE sync (amd-sync-machine);
 	                                  * separate from the GSA resync guard below, never shared with it */
 	NSData *last_synced_sim_ = nil; /* a SIM already accepted by midSyncMachine: fairplay-49 syncs every
@@ -2750,6 +2784,12 @@ native_handle_store_sm(NSURLRequest *request, id response, id data, NSString *ds
 		auto sync = AnisetteProvider::shared().store_sync_from_challenge(sim, dsid);
 		if (sync.needs_reprovision) {
 			say("store SM: sync answered RP -- profile erased, next attempt re-provisions via SP");
+			return;
+		}
+		if (!sync.synced) {
+			/* fairplay-125c (re-review ALTA): refused is neither synced nor reprovision -- do NOT
+			 * refresh headers from the unsynced profile and do not log success. */
+			say("store SM: sync refused by server -- keeping profile as-is, no AMD refresh");
 			return;
 		}
 		/* Refresh AMD headers from the (now synced) persisted profile. On the WRAPPED path this
