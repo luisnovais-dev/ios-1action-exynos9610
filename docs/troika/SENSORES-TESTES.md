@@ -823,7 +823,20 @@ publicou em `/dev/hakios-sensors` com amostras crescendo a cada sensor ligado e 
 Imagem final do iOS com `tchub=6`, receita completa, loader com identidade real e retorno em 1800 s:
 `xnu-troika-sensores-tchub6-ios.img`, 53.452.800 bytes, SHA-256
 `9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`, copiada à máquina do aparelho com
-hash idêntico, junto da mesma imagem com retorno em 300 s para verificação. System Check por último e só
+hash idêntico, junto da mesma imagem com retorno em 300 s para verificação, 53.452.800 bytes e SHA-256
+`ef308919e01a81f8ae181672a09d2cfc4c006e77015befb26adfb332504ad95d`.
+
+Verificação no iOS bootada só pela RAM às 14:00:38 -03, trava das 14:00:37 -03, slot `b` e hash
+conferidos antes: variante 1 pedida e só proximidade amostrou, com primeira amostra de 5000
+milli-unidades e 1 amostra no total, retorno ao fastboot no slot `b` às 14:05:49 -03 e trava liberada
+às 14:05:51 -03. Depois de boot temporário do TWRP só pela RAM, sem montar nem escrever, retorno ao
+fastboot no slot `b` e trava liberada às 14:06:32 -03, a mesma imagem de verificação bootou às
+14:07:08 -03, pediu a variante 2 e publicou os cinco no iOS: bússola com 22 amostras após ligar e
+primeira amostra no iOS -3858, -15304 e -15538, proximidade com 38 e primeira 5000, luz com 65 e
+primeira 1776, giroscópio com 155 e primeira 46043, 22551 e -24431, acelerômetro com 263 e primeira
+-302, -72 e 4290 em escala 8, módulo perto de 1 g. O último ciclo lido antes do retorno tinha 9572
+amostras, retorno ao fastboot no slot `b` às 14:12:27 -03, trava liberada às 14:12:29 -03 com
+ausência conferida e log bruto de 2.387.086 bytes fora do repositório. System Check por último e só
 com o olho do mantenedor: bússola, luz, proximidade, acelerômetro e giroscópio com dados esperados,
 barômetro e pedômetro esperando por desenho, e na sequência eixos, limiar de proximidade, escala de
 luz, rotação e apagar no ouvido. Nenhum resultado de tela foi inventado.

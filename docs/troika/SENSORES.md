@@ -960,6 +960,13 @@ variante 2 e publicou em `/dev/hakios-sensors` com amostras crescendo a cada sen
 amostras no último ciclo lido, retorno ao fastboot no slot `b` às 13:32:24 -03 e trava liberada com
 ausência conferida. A imagem final do iOS com `tchub=6`, receita completa e retorno em 1800 s, está
 pronta na máquina do aparelho com 53.452.800 bytes e SHA-256
-`9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`; a publicação no iOS e o System Check
-seguem para a sessão com o mantenedor, sem resultado de tela inventado. Eixos, limiar de proximidade,
-escala de luz, rotação e apagar no ouvido seguem dessa sessão.
+`9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`.
+
+A publicação no iOS foi vista no aparelho na verificação de retorno em 300 s. O boot das 14:00 -03
+pediu a variante 1 e só proximidade amostrou; depois do reinício temporário pelo TWRP só pela RAM,
+sem montar nem escrever, o boot das 14:07 -03 pediu a variante 2 e os cinco publicaram no iOS, com
+primeiras amostras de bússola -3858, -15304 e -15538, proximidade 5000, luz 1776, giroscópio 46043,
+22551 e -24431 e acelerômetro -302, -72 e 4290 em escala 8, módulo perto de 1 g, e 9572 amostras no
+último ciclo lido antes do retorno ao fastboot no slot `b` às 14:12:27 -03. O System Check segue para
+a sessão com o mantenedor, sem resultado de tela inventado. Eixos, limiar de proximidade, escala de
+luz, rotação e apagar no ouvido seguem dessa sessão.
