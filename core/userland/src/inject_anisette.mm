@@ -1389,6 +1389,23 @@ our_set_http_body(id self, SEL cmd, id body)
 				id password = [plist isKindOfClass:[NSDictionary class]] ? dict_get_ci(plist, @"password") : nil;
 				if ([appleId isKindOfClass:[NSString class]] && [guid isKindOfClass:[NSString class]] &&
 				    [password isKindOfClass:[NSString class]]) {
+					/* fairplay-122 (Option A, decided with the maintainer): rewrite the body's
+					 * guid to the persistent 12-hex store_guid BEFORE serializing/signing, so body,
+					 * SAP session, kbsync and finish all bind one hardware identity -- the validated
+					 * host chain (fairplay-115) has exactly one guid everywhere (synthetic but
+					 * consistent). Without a persistent guid we keep the original field and log it;
+					 * we never invent an identity. The finish already derives from store_guid(), so
+					 * after this the log line in store_headers_from_challenge should read matches=1. */
+					NSString *persistentGuid = store_guid();
+					id bodyGuid = guid;
+					if (persistentGuid != nil && persistentGuid.length == 12) {
+						bodyGuid = persistentGuid;
+						say("auth/v1/native: body guid rewritten to persistent store_guid "
+						    "(was len=%lu, fairplay-122)", (unsigned long)[guid length]);
+					} else {
+						say("auth/v1/native: no persistent store_guid; keeping original body guid "
+						    "(len=%lu, fairplay-122)", (unsigned long)[guid length]);
+					}
 					/* fairplay-120: the wire-validated body (fairplay-115) is the full
 					 * AppleMediaServices shape (11 fields), NOT the 6-field minimum -- the
 					 * 6-field body reaches SP on a probe but is not what the authenticated
@@ -1399,7 +1416,7 @@ our_set_http_body(id self, SEL cmd, id body)
 						@"createSession" : @YES,
 						@"credentialSource" : @0,
 						@"deviceOffersCheck" : @"true",
-						@"guid" : guid,
+						@"guid" : bodyGuid,
 						@"isSilentAuthentication" : @NO,
 						@"password" : password,
 						@"passwordSettings" : @{@"free" : @"always", @"paid" : @"always"},
@@ -1473,7 +1490,7 @@ our_set_http_body(id self, SEL cmd, id body)
 								        : nil;
 								if (challenge != nil) {
 									auto amd = AnisetteProvider::shared().store_headers_from_challenge(
-									    challenge, guid);
+									    challenge, bodyGuid);
 									[(NSMutableURLRequest *)self setValue:ns(amd.one_time_password)
 									                    forHTTPHeaderField:@"X-Apple-Amd"];
 									[(NSMutableURLRequest *)self setValue:ns(amd.machine_id)

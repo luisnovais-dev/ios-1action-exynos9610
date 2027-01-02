@@ -3234,3 +3234,22 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   `store_guid` antes da assinatura, ou o finish passa a usar o hardware do GUID do corpo quando
   este tiver 6 bytes deriváveis; decidir com o log `matches=0` à vista, sem apagar o diagnóstico.
 
+
+### fairplay-122 (aparelho, 2027-01-01): Opcao A -- guid do corpo = store_guid persistente (identidade unica)
+
+- **Decisao (mantenedor)**: Opcao A emparelhada com o wire validado (fairplay-115): uma so
+  identidade de hardware em corpo/SAP/kbsync/finish. A Opcao B (finish derivado do GUID de 40
+  chars do corpo) espalharia a divergencia para bag/deviceGUID/downloads, que ja usam o
+  `store_guid`.
+- **Mudanca (so no ponto de reescrita do `auth/v1/native`)**: o campo `guid` do corpo de 11 campos
+  passa a ser o `store_guid()` persistente (12 hex) quando disponivel, ANTES de serializar e
+  assinar com o `sapd` -- a assinatura cobre o corpo ja alinhado. Sem persistente, mantem o guid
+  original e loga so o comprimento; o finish continua a derivar do persistente e a comparacao
+  `matches` passa a receber o `bodyGuid` efetivamente enviado (deve ler `matches=1, len=12`).
+  Nenhum valor de guid e logado (so len/classe/booleano).
+- **Revisao**: revisor independente em duas rodadas ate **VALIDADO final** (escopo, ordem de
+  assinatura, fallback honesto, sem regressao nos findings da fairplay-120; sintaxe validada).
+- **Prova pendente**: boot da imagem 122 + login do mantenedor com captura serial reorganizada
+  (serial aberto antes do `fastboot boot`, janela longa) -- ler, por ordem: `body guid rewritten`,
+  `matches=1`, finish 797 B, resposta da tentativa real (esperado sair do `SM`).
+
