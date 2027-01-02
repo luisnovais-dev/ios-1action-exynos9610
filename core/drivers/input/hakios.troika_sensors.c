@@ -1896,7 +1896,7 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 	uint32_t type = evt - 0x200;
 	uint64_t reference = 0;
 	uint32_t num = payload[12], flushes = payload[13];
-	bool three = (type == 1 || type == 2 || type == 4 || type == 14 || type == 16 || type == 35);
+	bool three = (num > 0 && len >= 12 + num * 16);
 	uint32_t sample_len = three ? 16 : 8;
 
 	for (int i = 0; i < 8; i++) {
