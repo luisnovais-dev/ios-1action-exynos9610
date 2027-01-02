@@ -48,6 +48,11 @@
  * is zeroed, the bootloader goes to its base and the OS to the code offset its bootargs declare, and the whole
  * SRAM is read back and compared. Boot mode, hub clock, QCH, the register dump and the option register are stage
  * 3 and are not touched here.
+ * tchub=3 releases the hub CPU in the manufacturer's order and proves alive; tchub=4 also reads the
+ * mailbox version, the SensorMap and the app list without turning a sensor on. tchub=5 turns the
+ * sensors on through the hub one at a time (accelerometer and gyroscope first) with the contexthub
+ * ConfigCmd and reads their batches; tchub=6 turns all five on and publishes them on
+ * /dev/hakios-sensors. The direct tsens path stays stopped whenever tchub runs: one owner per chip.
  * tsens_force=1: go on although the hub seems to be running. tsens_accel=, tsens_mag=: how the chip's axes turn into
  * the phone's (Android's frame: x right, y up, z out of the screen), three signed letters, "+x+y+z" by default (not
  * measured yet). tsens_near=N: proximity counts above N are "near" (default 100, not calibrated).
@@ -1774,6 +1779,305 @@ tchub_ipc_query(struct tchub_hw *hw, uint32_t reason, const uint8_t *data, uint3
 	return -1;
 }
 
+/*
+ * Stages 5 and 6: sensors through the hub. The command is the contexthub ConfigCmd (see the header
+ * file for the format and its source), sent as a WRITE packet; batches arrive as READ packets, either
+ * pushed by the firmware or answering a READ poll, and both are taken as they come. One sensor at a
+ * time in stage 5, LSM6DSM first (accelerometer, then gyroscope), then the three the direct path
+ * already proved, for comparison. Stage 6 enables all five and publishes them on
+ * /dev/hakios-sensors for as long as the phone runs.
+ */
+static int
+tchub_ipc_recv(struct tchub_hw *hw, uint32_t timeout_ms, uint8_t *payload, uint32_t payload_max,
+    uint32_t *reason_out, uint32_t *seq_out)
+{
+	for (uint32_t waited = 0; waited < timeout_ms; waited += 10) {
+		vm_offset_t queue = hw->sram + IPC_DATA_C2A;
+		uint32_t eq = rd(queue), dq = rd(queue + 4);
+
+		tchub_drain_events(hw);
+		if (eq >= 16 || dq >= 16) {
+			say("tchub: %u: the hub-to-AP data queue is corrupt (eq %u, dq %u)\n", hw->stage, eq, dq);
+			return -1;
+		}
+		if (eq == dq) {
+			sleep_ms(10);
+			continue;
+		}
+		vm_offset_t channel = queue + 16 + dq * 276;
+		uint32_t size = rd(channel);
+		uint8_t got[TCHUB_PACKET_MAX];
+		uint32_t got_seq = 0, got_reason = 0, got_payload = 0;
+
+		wr(queue + 4, (dq + 1) % 16);
+		if (size > sizeof(got)) {
+			say("tchub: %u: a hub packet of %u bytes does not fit; dropped\n", hw->stage, size);
+			continue;
+		}
+		for (uint32_t at = 0; at < size; at += 4) {
+			uint32_t word = rd(channel + 4 + at);
+
+			for (uint32_t i = 0; i < 4 && at + i < size; i++) {
+				got[at + i] = (uint8_t)(word >> (8 * i));
+			}
+		}
+		/* replies arrive with a leading ff byte before the sync; the CRC decides the framing */
+		uint32_t off = 0;
+		bool ok = tchub_packet_ok(got, size, &got_seq, &got_reason, &got_payload);
+
+		if (!ok && size > 1 && got[1] == TCHUB_PACKET_SYNC) {
+			if (tchub_packet_ok(got + 1, size - 1, &got_seq, &got_reason, &got_payload)) {
+				off = 1;
+				ok = true;
+			} else if (size > 2 && tchub_packet_ok(got + 1, size - 2, &got_seq, &got_reason, &got_payload)) {
+				off = 1;
+				ok = true;
+			}
+		}
+		if (!ok) {
+			say("tchub: %u: a hub packet of %u bytes failed sync, length or CRC:", hw->stage, size);
+			for (uint32_t i = 0; i < size && i < 32; i++) {
+				say(" %02x", got[i]);
+			}
+			say("\n");
+			continue;
+		}
+		uint32_t copy = got_payload < payload_max ? got_payload : payload_max;
+
+		for (uint32_t i = 0; i < copy; i++) {
+			payload[i] = got[off + TCHUB_PACKET_HEADER + i];
+		}
+		*reason_out = got_reason;
+		*seq_out = got_seq;
+		return (int)got_payload;
+	}
+	return -1;
+}
+
+static bool
+tchub_sensor_cmd(struct tchub_hw *hw, uint8_t sensor_type, uint8_t cmd, uint32_t rate_hz)
+{
+	uint8_t config[TCHUB_CONFIG_CMD_LEN];
+	uint8_t packet[TCHUB_PACKET_MAX];
+	uint32_t seq = ++hw->seq;
+	uint32_t len;
+
+	tchub_config_cmd(config, sensor_type, cmd, rate_hz, 0);
+	len = tchub_packet_build(packet, seq, TCHUB_REASON_WRITE, config, sizeof(config));
+	if (len == 0 || !tchub_ipc_send(hw, packet, len)) {
+		say("tchub: %u: sensor type %u cmd %u could not be sent\n", hw->stage, sensor_type, cmd);
+		return false;
+	}
+	say("tchub: %u: sensor type %u cmd %u at %u Hz sent (WRITE seq %u)\n", hw->stage, sensor_type, cmd,
+	    rate_hz, seq);
+	return true;
+}
+
+struct tchub_batch_stats {
+	uint32_t batches, samples, flushes;
+	int32_t first[3], last[3];
+	bool have;
+};
+
+/* one READ payload: parse it as a sensor batch, publish it if asked, and say what it carried */
+static void
+tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publish,
+    struct tchub_batch_stats *stats)
+{
+	if (len < 16) {
+		say("tchub: %u: a READ payload of %u bytes is too short for a batch:", hw->stage, len);
+		for (uint32_t i = 0; i < len && i < 32; i++) {
+			say(" %02x", payload[i]);
+		}
+		say("\n");
+		return;
+	}
+	uint32_t evt = tchub_le32(payload);
+	uint32_t type = evt - 0x200;
+	uint64_t reference = 0;
+	uint32_t num = payload[12], flushes = payload[13];
+	bool three = (type == 1 || type == 2 || type == 4 || type == 14 || type == 16 || type == 35);
+	uint32_t sample_len = three ? 16 : 8;
+
+	for (int i = 0; i < 8; i++) {
+		reference |= (uint64_t)payload[4 + i] << (8 * i);
+	}
+	if (evt < 0x200 || evt >= 0x300 || len < 12 + num * sample_len) {
+		say("tchub: %u: a READ payload is not a sensor batch (event %x, %u bytes, %u samples claimed):",
+		    hw->stage, evt, len, num);
+		for (uint32_t i = 0; i < len && i < 32; i++) {
+			say(" %02x", payload[i]);
+		}
+		say("\n");
+		return;
+	}
+	stats->batches++;
+	stats->flushes += flushes;
+	for (uint32_t i = 0; i < num; i++) {
+		const uint8_t *sample = payload + 12 + i * sample_len;
+		int32_t v[3] = { 0, 0, 0 };
+
+		for (int axis = 0; axis < (three ? 3 : 1); axis++) {
+			v[axis] = tchub_f32_milli(tchub_le32(sample + 4 + axis * 4));
+		}
+		stats->samples++;
+		if (!stats->have) {
+			stats->first[0] = v[0];
+			stats->first[1] = v[1];
+			stats->first[2] = v[2];
+			stats->have = true;
+			say("tchub: %u: sensor type %u first sample %d %d %d milli-units (reference %llu ns, "
+			    "%u in batch, %u flushes)\n", hw->stage, type, v[0], v[1], v[2],
+			    (unsigned long long)reference, num, flushes);
+		}
+		stats->last[0] = v[0];
+		stats->last[1] = v[1];
+		stats->last[2] = v[2];
+		if (publish) {
+			switch (type) {
+			case 1:
+				post(HAKIOS_SENSOR_ACCEL, TSENS_ACCEL_RANGE_G, tchub_accel_counts(v[0]),
+				    tchub_accel_counts(v[1]), tchub_accel_counts(v[2]));
+				break;
+			case 4:
+				post(HAKIOS_SENSOR_GYRO, 0, tchub_gyro_counts(v[0]), tchub_gyro_counts(v[1]),
+				    tchub_gyro_counts(v[2]));
+				break;
+			case 2:
+				post(HAKIOS_SENSOR_MAG, 0, tchub_mag_counts(v[0]), tchub_mag_counts(v[1]),
+				    tchub_mag_counts(v[2]));
+				break;
+			case 5:
+				post(HAKIOS_SENSOR_LIGHT, 0, v[0] / 1000, 0, 0);
+				break;
+			case 8:
+				/* distance in milli-cm as reported; near is under 5 cm until measured */
+				post(HAKIOS_SENSOR_PROXIMITY, 0, v[0] < 5000 ? 1 : 0, v[0], 0);
+				break;
+			default:
+				break;
+			}
+		}
+	}
+}
+
+/* collect whatever the hub sends for a while, polling with READ when it is quiet */
+static void
+tchub_collect(struct tchub_hw *hw, uint32_t seconds, bool publish, struct tchub_batch_stats *stats)
+{
+	uint32_t quiet_ms = 0;
+
+	for (uint32_t waited = 0; waited < seconds * 1000; waited += 100) {
+		uint8_t payload[255];
+		uint32_t reason = 0, seq = 0;
+		int got = tchub_ipc_recv(hw, 100, payload, sizeof(payload), &reason, &seq);
+
+		if (got < 0) {
+			quiet_ms += 100;
+			if (quiet_ms >= 1000) {
+				uint8_t packet[TCHUB_PACKET_MAX];
+				uint32_t poll_seq = ++hw->seq;
+				uint32_t len = tchub_packet_build(packet, poll_seq, TCHUB_REASON_READ, NULL, 0);
+
+				if (len != 0 && tchub_ipc_send(hw, packet, len)) {
+					say("tchub: %u: quiet for 1 s; READ poll seq %u sent\n", hw->stage, poll_seq);
+				}
+				quiet_ms = 0;
+			}
+			continue;
+		}
+		quiet_ms = 0;
+		if (reason == 0) {
+			say("tchub: %u: ACK for seq %u\n", hw->stage, seq);
+		} else if (reason == 1 || reason == 2) {
+			say("tchub: %u: seq %u was %s\n", hw->stage, seq, reason == 1 ? "NACKed" : "busy");
+		} else if (reason == TCHUB_REASON_READ) {
+			tchub_batch(hw, payload, (uint32_t)got, publish, stats);
+		} else {
+			say("tchub: %u: a hub packet seq %u reason %x payload %d bytes:", hw->stage, seq, reason, got);
+			for (int i = 0; i < got && i < 32; i++) {
+				say(" %02x", payload[i]);
+			}
+			say("\n");
+		}
+	}
+}
+
+static bool
+tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uint32_t rate_hz)
+{
+	struct tchub_batch_stats stats = { 0 };
+
+	say("tchub: 5: %s (type %u) alone at %u Hz, latency 0\n", name, sensor_type, rate_hz);
+	if (!tchub_sensor_cmd(hw, sensor_type, 1, rate_hz)) {
+		return false;
+	}
+	tchub_collect(hw, 5, false, &stats);
+	tchub_sensor_cmd(hw, sensor_type, 0, 0);
+	{
+		struct tchub_batch_stats drain = { 0 };
+
+		tchub_collect(hw, 1, false, &drain);
+		stats.batches += drain.batches;
+		stats.samples += drain.samples;
+	}
+	if (!stats.have) {
+		say("tchub: 5: %s gave no sample (%u batches); stopping here\n", name, stats.batches);
+		return false;
+	}
+	say("tchub: 5: %s: %u batches, %u samples, %u flushes, first %d %d %d, last %d %d %d milli-units\n",
+	    name, stats.batches, stats.samples, stats.flushes, stats.first[0], stats.first[1], stats.first[2],
+	    stats.last[0], stats.last[1], stats.last[2]);
+	return true;
+}
+
+static void
+tchub_stage5_read(struct tchub_hw *hw)
+{
+	/* the LSM6DSM first, one sensor at a time, stopping at the first failure */
+	if (!tchub_stage5_one(hw, 1, "accelerometer", 10)) {
+		return;
+	}
+	if (!tchub_stage5_one(hw, 4, "gyroscope", 10)) {
+		return;
+	}
+	if (!tchub_stage5_one(hw, 2, "magnetometer", 10)) {
+		return;
+	}
+	if (!tchub_stage5_one(hw, 5, "light", 5)) {
+		return;
+	}
+	if (!tchub_stage5_one(hw, 8, "proximity", 5)) {
+		return;
+	}
+	say("tchub: 5: done: all five sensors answered through the hub, one at a time\n");
+}
+
+static void
+tchub_stage6_publish(struct tchub_hw *hw)
+{
+	static const struct { uint8_t type; const char *name; uint32_t rate; } sensors[5] = {
+		{ 1, "accelerometer", 50 }, { 4, "gyroscope", 50 }, { 2, "magnetometer", 10 },
+		{ 5, "light", 5 }, { 8, "proximity", 5 },
+	};
+	struct tchub_batch_stats stats = { 0 };
+
+	for (int i = 0; i < 5; i++) {
+		if (!tchub_sensor_cmd(hw, sensors[i].type, 1, sensors[i].rate)) {
+			say("tchub: 6: %s could not be enabled; publishing what is on\n", sensors[i].name);
+		}
+	}
+	say("tchub: 6: publishing on /dev/%s for as long as the phone runs\n", HAKIOS_SENSORS_NAME);
+	for (;;) {
+		uint32_t before = stats.samples;
+
+		tchub_collect(hw, 10, true, &stats);
+		say("tchub: 6: %u batches, %u samples so far (%u in the last 10 s), %u flushes\n",
+		    stats.batches, stats.samples, stats.samples - before, stats.flushes);
+	}
+}
+
+
 static void
 tchub_stage4_read(struct tchub_hw *hw)
 {
@@ -1994,6 +2298,14 @@ tchub_release(uint32_t stage)
 		tchub_hw_state(&hw, "after stage 4 reads");
 		say("tchub: 4: done\n");
 	}
+	if (stage == 5) {
+		tchub_stage5_read(&hw);
+		tchub_hw_state(&hw, "after stage 5");
+		say("tchub: 5: done\n");
+	}
+	if (stage == 6) {
+		tchub_stage6_publish(&hw);
+	}
 }
 
 /*
@@ -2023,6 +2335,12 @@ tkinibi_info(void)
 	say("tkinibi: done: no trustlet loaded, reader not powered, nothing written\n");
 }
 
+static void
+tchub_thread(void *arg, __unused wait_result_t result)
+{
+	tchub_release((uint32_t)(uintptr_t)arg);
+}
+
 void
 hakios_troika_sensors_init(void)
 {
@@ -2042,16 +2360,29 @@ hakios_troika_sensors_init(void)
 		tchub_load();
 		return;
 	}
-	if (tchub == 3 || tchub == 4) {
+	if (tchub >= 3 && tchub <= 6) {
 		if (PE_parse_boot_argn("tsens", &step, sizeof(step)) && step != 0) {
 			say("tchub: %u: tsens=%u also given: the direct path stays stopped, the hub takes its buses\n",
 			    tchub, step);
+		}
+		if (tchub == 6) {
+			/* now, so that backboardd finds it when it starts; the hub comes up in its thread */
+			int major = cdevsw_add(-1, &tsens_cdevsw);
+
+			if (major < 0 || devfs_make_node(makedev(major, 0), DEVFS_CHAR, UID_ROOT, GID_WHEEL,
+			    0666, HAKIOS_SENSORS_NAME) == NULL) {
+				say("tchub: 6: /dev/%s could not be made\n", HAKIOS_SENSORS_NAME);
+			}
+			if (kernel_thread_start(tchub_thread, (void *)(uintptr_t)tchub, &thread) == KERN_SUCCESS) {
+				thread_deallocate(thread);
+			}
+			return;
 		}
 		tchub_release(tchub);
 		return;
 	}
 	if (tchub != 0) {
-		say("tchub: %u is not a stage this driver knows (1 to 4); nothing written\n", tchub);
+		say("tchub: %u is not a stage this driver knows (1 to 6); nothing written\n", tchub);
 		return;
 	}
 	if (!PE_parse_boot_argn("tsens", &step, sizeof(step)) || step == 0) {

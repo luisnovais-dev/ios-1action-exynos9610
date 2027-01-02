@@ -171,6 +171,44 @@ main(void)
 	CHECK(tchub_variant_fits(0x2a800 - 0x800), "the whole code region fits");
 	CHECK(!tchub_variant_fits(0x2a800 - 0x800 + 1), "one byte past the code region does not fit");
 
+	/* stage 5: the ConfigCmd payload and the hub's float samples (AOSP contexthub facts) */
+	{
+		uint8_t cmd[TCHUB_CONFIG_CMD_LEN];
+
+		tchub_config_cmd(cmd, 1, 1, 10, 0);
+		CHECK(cmd[0] == 0x00 && cmd[1] == 0x03 && cmd[2] == 0 && cmd[3] == 0, "config event 0x300 little-endian");
+		CHECK(cmd[4] == 0 && cmd[11] == 0, "latency zero");
+		/* 10 Hz in q10 is 10240 = 0x2800 */
+		CHECK(cmd[12] == 0x00 && cmd[13] == 0x28 && cmd[14] == 0 && cmd[15] == 0, "rate 10 Hz q10");
+		CHECK(cmd[16] == 1 && cmd[17] == 1 && cmd[18] == 0 && cmd[19] == 0, "accel enable, flags zero");
+		tchub_config_cmd(cmd, 4, 0, 25, 1000000000ULL);
+		CHECK(cmd[16] == 4 && cmd[17] == 0, "gyro disable");
+		/* 25 Hz q10 = 25600 = 0x6400; latency 1e9 ns = 0x3b9aca00 */
+		CHECK(cmd[12] == 0x00 && cmd[13] == 0x64, "rate 25 Hz q10");
+		CHECK(cmd[4] == 0x00 && cmd[5] == 0xca && cmd[6] == 0x9a && cmd[7] == 0x3b, "latency 1 s in ns");
+	}
+	/* float32 bits to milli-units: 9.81, -9.81, 1.0, 0.5, 0, -0.25, 100.0 */
+	CHECK(tchub_f32_milli(0x411cf5c3u) == 9810, "9.81 -> %d", tchub_f32_milli(0x411cf5c3u));
+	CHECK(tchub_f32_milli(0xc11cf5c3u) == -9810, "-9.81 -> %d", tchub_f32_milli(0xc11cf5c3u));
+	CHECK(tchub_f32_milli(0x3f800000u) == 1000, "1.0 -> %d", tchub_f32_milli(0x3f800000u));
+	CHECK(tchub_f32_milli(0x3f000000u) == 500, "0.5 -> %d", tchub_f32_milli(0x3f000000u));
+	CHECK(tchub_f32_milli(0) == 0, "0 -> %d", tchub_f32_milli(0));
+	CHECK(tchub_f32_milli(0xbe800000u) == -250, "-0.25 -> %d", tchub_f32_milli(0xbe800000u));
+	CHECK(tchub_f32_milli(0x42c80000u) == 100000, "100 -> %d", tchub_f32_milli(0x42c80000u));
+	CHECK(tchub_f32_milli(0x7f800000u) == 0, "inf is not a sample");
+	/* 1 g of hub accelerometer is 4096 counts at scale 8, which iOS reads back as 1 g */
+	CHECK(tchub_accel_counts(9807) == 4096, "1 g counts %d", tchub_accel_counts(9807));
+	CHECK(tchub_accel_counts(-9807) == -4096, "-1 g counts %d", tchub_accel_counts(-9807));
+	CHECK(tchub_accel_counts(0) == 0, "accel zero");
+	/* 1 rad/s is 57.296 dps, 939655 of iOS's counts; 2000 dps (34.907 rad/s) fits int32 */
+	CHECK(tchub_gyro_counts(1000) == 939654, "1 rad/s counts %d", tchub_gyro_counts(1000));
+	CHECK(tchub_gyro_counts(34907) > 32700000 && tchub_gyro_counts(34907) < 32900000,
+	    "2000 dps counts %d", tchub_gyro_counts(34907));
+	CHECK(tchub_gyro_counts(0) == 0, "gyro zero");
+	/* 50 uT is 3333 of iOS's 0.015 uT counts */
+	CHECK(tchub_mag_counts(50000) == 3333, "50 uT counts %d", tchub_mag_counts(50000));
+	CHECK(tchub_mag_counts(-15000) == -1000, "-15 uT counts %d", tchub_mag_counts(-15000));
+
 	printf("%s: %d checks, %d failures\n", failures ? "FAIL" : "ok", checks, failures);
 	return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

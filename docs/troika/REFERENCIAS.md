@@ -67,3 +67,14 @@ troika é o desenho, registrado em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md).
 |---|---|---|
 | [jacobjjcc/s9-ios-fingerprint](https://github.com/jacobjjcc/s9-ios-fingerprint) | o leitor do Galaxy S9 Exynos no iOS 16.5 sobre o kernel do Scion: driver que sobe o sistema seguro (Kinibi), lê os trustlets da partição VENDOR do próprio aparelho, página Touch ID nos Ajustes, tela de bloqueio abrindo com o dedo visto no aparelho e as regras de quando o dedo pode desbloquear, com o custo de segurança declarado (cópia das chaves na memória do kernel, sem Secure Enclave). Serve de arquitetura para a digital do troika; o hardware é outro (ET320 da EgisTec por SPI, sistema seguro Kinibi 410 identificado off-line em 2027-01-01) e nenhum arquivo foi copiado | kernel APSL 2.0, restante MIT, conforme o `LICENSE` dele; arquivos da Samsung não incluídos |
 | [LineageOS/android_device_motorola_exynos9610-common](https://github.com/LineageOS/android_device_motorola_exynos9610-common) e o kernel da família acima | identificação da digital em 2027-01-01, só fatos e nomes públicos: Kinibi 410/MobiCore como sistema seguro, nó `et320` por SPI com pinos nomeados, HAL EgisTec 4.0 e os oito nomes de trustlet `.tlbin` do vendor, um exposto como fingerprint; nenhum arquivo proprietário baixado ou copiado | árvores LineageOS (Apache-2.0 nos arquivos de device, GPL-2.0 no kernel) |
+
+## Sensores pelo hub (2027-01-02)
+
+O firmware do hub é o nanohub do AOSP (magia `Nanohub OS`, lista de apps e razões de pacote lidos no aparelho nos
+estágios 3 e 4). O formato de ligar e configurar um sensor e o dos lotes que voltam foram fechados por leitura do
+projeto contexthub do AOSP; agradecemos ao projeto. Nenhum código foi copiado: só os fatos do formato (campos, ordem,
+unidades), reimplementados em `core/drivers/input/hakios.troika_sensors.h` e conferidos na bancada.
+
+| Projeto | O que foi usado | Licença vista |
+|---|---|---|
+| [AOSP device/google/contexthub](https://android.googlesource.com/device/google/contexthub/) | `sensorhal/hubconnection.h` e `hubconnection.cpp`: o `ConfigCmd` de 20 bytes (evento `0x300`, latência em ns, taxa em Hz q10, tipo Android do sensor, comando ligar/desligar, flags zeradas), o lote `nAxisEvent` (evento `0x200` + tipo, tempo de referência, amostras float em unidades SI) e as razões READ/WRITE do pacote host-hub | Apache-2.0, conferida no cabeçalho dos arquivos lidos |

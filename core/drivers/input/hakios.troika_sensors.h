@@ -185,4 +185,94 @@ tchub_variant_fits(uint32_t length)
 	return length <= 0x2a800u - 0x800u;
 }
 
+/*
+ * Stage 5: turning a sensor on through the hub. The payload the vendor HAL sends is the contexthub
+ * ConfigCmd (AOSP device/google/contexthub, Apache-2.0, sensorhal/hubconnection.h and firmware
+ * eventnums.h; facts restated, no code copied): a packed 20-byte command whose first word is the
+ * sensor-config event 0x300, then the report latency in ns (u64), the rate in Hz in q10 (u32, ten
+ * fraction bits), the Android sensor type (u8: 1 accelerometer, 2 magnetometer, 4 gyroscope, 5 light,
+ * 8 proximity, as the SensorMap read in stage 4 lists them), the command (u8: 0 disable, 1 enable,
+ * 2 flush) and flags (u16, left zero as the AOSP HAL leaves them). It travels as the payload of a
+ * host packet with reason WRITE (0x1091); sensor batches come back with reason READ (0x1090).
+ */
+#define TCHUB_REASON_READ       0x1090u
+#define TCHUB_REASON_WRITE      0x1091u
+#define TCHUB_EVT_SENSOR_CONFIG 0x300u
+#define TCHUB_CONFIG_CMD_LEN    20u
+
+static inline void
+tchub_config_cmd(uint8_t out[TCHUB_CONFIG_CMD_LEN], uint8_t sensor_type, uint8_t cmd, uint32_t rate_hz,
+    uint64_t latency_ns)
+{
+	uint32_t rate_q10 = rate_hz * 1024u;
+
+	for (int i = 0; i < 4; i++) {
+		out[i] = (uint8_t)(TCHUB_EVT_SENSOR_CONFIG >> (8 * i));
+		out[12 + i] = (uint8_t)(rate_q10 >> (8 * i));
+	}
+	for (int i = 0; i < 8; i++) {
+		out[4 + i] = (uint8_t)(latency_ns >> (8 * i));
+	}
+	out[16] = sensor_type;
+	out[17] = cmd;
+	out[18] = 0;
+	out[19] = 0;
+}
+
+/*
+ * A sensor batch in a READ payload (the AOSP nAxisEvent): the event word 0x200 + sensor type, the
+ * reference time in ns (u64), then numSamples samples. A three-axis sample is 16 bytes (delta time
+ * u32, then x, y, z as float32 in SI units: m/s2, rad/s, uT); a one-axis sample is 8 bytes (delta,
+ * then a float32: lux, or proximity distance). The first sample's delta slot carries the batch
+ * header instead (numSamples, numFlushes, accuracy and bias bits), so sample i's values start at
+ * 12 + i * sample_len + 4. Later deltas are encoded: an even delta is ns >> 9, an odd one raw ns.
+ * The kernel does no floating point here, so floats are read by their bits into milli-units.
+ */
+static inline int32_t
+tchub_f32_milli(uint32_t bits)
+{
+	uint32_t sign = bits >> 31, exp = (bits >> 23) & 0xff, frac = bits & 0x7fffffu;
+	int64_t mant;
+	int shift;
+
+	if (exp == 0xff) {
+		return 0;	/* inf/nan: not a sample */
+	}
+	if (exp == 0) {
+		return 0;	/* zero or denormal: under a milli-unit either way at these scales */
+	}
+	mant = (int64_t)(frac | 0x800000u) * 1000;
+	shift = (int)exp - 127 - 23;
+	if (shift >= 0) {
+		mant <<= shift;
+	} else {
+		mant = (mant + ((int64_t)1 << (-shift - 1))) >> -shift;
+	}
+	if (mant > 0x7fffffffLL) {
+		mant = 0x7fffffffLL;
+	}
+	return sign ? -(int32_t)mant : (int32_t)mant;
+}
+
+/* hub accelerometer milli-m/s2 to /dev/hakios-sensors counts at scale 8 (4096 counts a g, g = 9.807) */
+static inline int32_t
+tchub_accel_counts(int32_t milli_ms2)
+{
+	return (int32_t)((int64_t)milli_ms2 * 4096 / 9807);
+}
+
+/* hub gyroscope milli-rad/s to iOS's 1/16400 degree-a-second counts (rad/s * 180/pi * 16400) */
+static inline int32_t
+tchub_gyro_counts(int32_t milli_rad_s)
+{
+	return (int32_t)((int64_t)milli_rad_s * 16400 * 57296 / 1000000LL);
+}
+
+/* hub magnetometer milli-uT to iOS's 0.015 uT counts */
+static inline int32_t
+tchub_mag_counts(int32_t milli_ut)
+{
+	return milli_ut / 15;
+}
+
 #endif /* HAKIOS_TROIKA_SENSORS_H */
