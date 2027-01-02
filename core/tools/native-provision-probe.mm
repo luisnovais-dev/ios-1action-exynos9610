@@ -177,10 +177,20 @@ static int run(int argc, char **argv)
 			fprintf(stderr, "native-provision-probe: serialize: %s\n", serError.localizedDescription.UTF8String);
 			return 3;
 		}
+		/* fairplay-127c (host): carry the caller's identity headers on the finish, exactly as
+		 * ipatool's finishStoreProvisioning does (identity minus I-MD/I-MD-M/I-MD-RINFO) plus
+		 * Accept star-slash-star and Connection close. Values arrive via GSA_PROBE_NATIVE_FINISH_* env
+		 * (set by the probe from its own header set); none are logged here. */
+		NSMutableDictionary *finishHeaders = [@{@"User-Agent" : @"Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
+		                                        @"Content-Type" : @"application/x-apple-plist",
+		                                        @"Accept" : @"*/*", @"Connection" : @"close"} mutableCopy];
+		for (NSString *name in @[@"X-Apple-I-MD-LU", @"X-Mme-Device-Id", @"X-MMe-Client-Info", @"X-Apple-I-Client-Time", @"X-Apple-I-Srl-No", @"X-Apple-Locale", @"X-Apple-I-TimeZone"]) {
+			NSString *envName = [NSString stringWithFormat:@"GSA_PROBE_NATIVE_FINISH_%@", [name uppercaseString]];
+			const char *val = getenv(envName.UTF8String);
+			if (val != NULL && val[0] != '\0') finishHeaders[name] = @(val);
+		}
 		long status = 0;
-		NSData *replyData = post_plist_data(finishURL, body,
-		    @{@"User-Agent" : @"Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
-		      @"Content-Type" : @"application/x-apple-plist", @"Accept" : @"*/*"}, &status);
+		NSData *replyData = post_plist_data(finishURL, body, finishHeaders, &status);
 		NSDictionary *reply = parse_plist(replyData);
 		NSDictionary *finish = [reply[@"Response"] isKindOfClass:[NSDictionary class]] ? reply[@"Response"] : reply;
 		if (replyData == nil || status != 200 || ![finish isKindOfClass:[NSDictionary class]]) {
