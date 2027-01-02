@@ -2003,6 +2003,89 @@ tchub_collect(struct tchub_hw *hw, uint32_t seconds, bool publish, struct tchub_
 	}
 }
 
+/* the firmware's own log buffer in the IPC area, printable runs only */
+static void
+tchub_log_dump(struct tchub_hw *hw, const char *when)
+{
+	vm_offset_t base = hw->sram + IPC_BASE + 10320;
+	uint32_t lines = 0;
+
+	say("tchub: %u: firmware log %s:\n", hw->stage, when);
+	for (uint32_t at = 0; at < 6720 && lines < 40; at += 80) {
+		char line[81];
+		uint32_t len = 0;
+
+		for (uint32_t i = 0; i < 80; i++) {
+			uint32_t word = rd(base + at + (i & ~3u));
+			uint8_t byte = (uint8_t)(word >> (8 * (i & 3)));
+
+			if (byte == 0) {
+				break;
+			}
+			line[len++] = (byte >= 32 && byte < 127) ? (char)byte : '.';
+		}
+		line[len] = 0;
+		if (len >= 4) {
+			say("tchub: %u: log: %s\n", hw->stage, line);
+			lines++;
+		}
+	}
+	if (lines == 0) {
+		say("tchub: %u: log: (empty)\n", hw->stage);
+	}
+}
+
+/* one mailbox event on the AP-to-hub event queue (20 is WAKEUP in the manufacturer's enum) */
+static void
+tchub_wakeup_event(struct tchub_hw *hw)
+{
+	vm_offset_t evt = hw->sram + IPC_EVT_A2C;
+	uint32_t eq = rd(evt + 600), dq = rd(evt + 604);
+
+	if (eq >= 50 || dq >= 50 || (eq + 1) % 50 == dq) {
+		say("tchub: %u: event queue full or corrupt (eq %u, dq %u); no wakeup sent\n", hw->stage, eq, dq);
+		return;
+	}
+	vm_offset_t entry = evt + eq * 12;
+
+	wr(entry, 20);
+	wr(entry + 8, 1);
+	wr(evt + 600, (eq + 1) % 50);
+	for (uint32_t irq = 0; irq < 14; irq++) {
+		vm_offset_t pending = evt + 620 + irq;
+		uint32_t byte = (rd(pending & ~(vm_offset_t)3) >> (8 * (pending & 3))) & 0xff;
+
+		if (byte == 0 && (rd(hw->mailbox + MBOX_INTSR1) & (1u << irq)) == 0) {
+			uint32_t word = rd(pending & ~(vm_offset_t)3);
+
+			wr(pending & ~(vm_offset_t)3, word | (1u << (8 * (pending & 3))));
+			wr(entry + 4, irq);
+			wr(hw->mailbox + MBOX_INTGR1, 1u << irq);
+			say("tchub: %u: WAKEUP event sent on irq %u\n", hw->stage, irq);
+			return;
+		}
+	}
+	say("tchub: %u: no free generation bit for WAKEUP\n", hw->stage);
+}
+
+static bool
+tchub_sensor_cfg_data(struct tchub_hw *hw, uint8_t sensor_type)
+{
+	uint8_t payload[TCHUB_CONFIG_CMD_LEN + 12] = { 0 };
+	uint8_t packet[TCHUB_PACKET_MAX];
+	uint32_t seq = ++hw->seq;
+	uint32_t len;
+
+	tchub_config_cmd(payload, sensor_type, 3, 0, 0);
+	len = tchub_packet_build(packet, seq, TCHUB_REASON_WRITE, payload, sizeof(payload));
+	if (len == 0 || !tchub_ipc_send(hw, packet, len)) {
+		say("tchub: %u: cfg data for type %u could not be sent\n", hw->stage, sensor_type);
+		return false;
+	}
+	say("tchub: %u: cfg data (12 zero bytes) for type %u sent (WRITE seq %u)\n", hw->stage, sensor_type, seq);
+	return true;
+}
+
 static bool
 tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uint32_t rate_hz)
 {
@@ -2037,20 +2120,31 @@ static void
 tchub_stage5_read(struct tchub_hw *hw)
 {
 	/*
-	 * The LSM6DSM first. Its first boot (2027-01-02) was accepted (WRITE reply 01, the success
-	 * byte the manufacturer driver checks) and produced no sample, so the three chips the direct
-	 * path proved powered are tried after it either way: if they flow, the protocol is right and
-	 * the LSM6DSM's silence is its own; if none flow, a handshake is missing.
+	 * The LSM6DSM first. Its first boots (2027-01-02) were accepted (WRITE reply 01, the success
+	 * byte the manufacturer driver checks) and produced no sample, and neither did the three
+	 * chips the direct path proved powered, so a handshake is missing. This sequence reads the
+	 * firmware's own log between attempts: WAKEUP event, then calibration data, then the
+	 * magnetometer as the powered control.
 	 */
-	bool accel = tchub_stage5_one(hw, 1, "accelerometer", 50);
-	bool gyro = accel && tchub_stage5_one(hw, 4, "gyroscope", 50);
-	bool mag = tchub_stage5_one(hw, 2, "magnetometer", 10);
-	bool light = tchub_stage5_one(hw, 5, "light", 5);
-	bool prox = tchub_stage5_one(hw, 8, "proximity", 5);
+	struct tchub_batch_stats stats = { 0 };
 
-	say("tchub: 5: summary: accelerometer %s, gyroscope %s, magnetometer %s, light %s, proximity %s\n",
-	    accel ? "samples" : "no sample", gyro ? "samples" : "no sample", mag ? "samples" : "no sample",
-	    light ? "samples" : "no sample", prox ? "samples" : "no sample");
+	tchub_log_dump(hw, "before any sensor command");
+	tchub_wakeup_event(hw);
+	tchub_collect(hw, 1, false, &stats);
+	bool accel_wake = tchub_stage5_one(hw, 1, "accelerometer after WAKEUP", 50);
+
+	tchub_log_dump(hw, "after accelerometer with WAKEUP");
+	tchub_sensor_cfg_data(hw, 1);
+	tchub_collect(hw, 1, false, &stats);
+	bool accel_cfg = tchub_stage5_one(hw, 1, "accelerometer after cfg data", 50);
+
+	tchub_log_dump(hw, "after accelerometer with cfg data");
+	bool mag = tchub_stage5_one(hw, 2, "magnetometer", 10);
+
+	tchub_log_dump(hw, "at the end");
+	say("tchub: 5: summary: accelerometer after WAKEUP %s, after cfg data %s, magnetometer %s\n",
+	    accel_wake ? "samples" : "no sample", accel_cfg ? "samples" : "no sample",
+	    mag ? "samples" : "no sample");
 }
 
 static void
