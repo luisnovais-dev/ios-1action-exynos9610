@@ -1975,9 +1975,17 @@ tchub_collect(struct tchub_hw *hw, uint32_t seconds, bool publish, struct tchub_
 		if (got < 0) {
 			quiet_ms += 100;
 			if (quiet_ms >= 1000) {
+				/* the READ poll carries the AP boot time; an empty payload fails in the firmware */
 				uint8_t packet[TCHUB_PACKET_MAX];
+				uint8_t boottime[8];
+				uint64_t ns = 0;
 				uint32_t poll_seq = ++hw->seq;
-				uint32_t len = tchub_packet_build(packet, poll_seq, TCHUB_REASON_READ, NULL, 0);
+
+				absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+				for (int i = 0; i < 8; i++) {
+					boottime[i] = (uint8_t)(ns >> (8 * i));
+				}
+				uint32_t len = tchub_packet_build(packet, poll_seq, TCHUB_REASON_READ, boottime, 8);
 
 				if (len != 0 && tchub_ipc_send(hw, packet, len)) {
 					say("tchub: %u: quiet for 1 s; READ poll seq %u sent\n", hw->stage, poll_seq);
