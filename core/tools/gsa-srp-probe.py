@@ -789,13 +789,27 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                         print("  validated-chain: helper failed rc=%d %s" % (pres.returncode, pres.stderr.decode(errors="replace").strip().splitlines()[-1:]))
                 except Exception as exc:
                     print("  validated-chain: helper error: %s" % exc)
-            if fresh_vc:
-                _, raw3_vc, _, low3, cm3 = vc_attempt("3-authed", password, vc_headers(amd_pair=fresh_vc, minimal_final=True))
+            # fairplay-127 (host): mint the AMD pair LIVE at send time (headers-only from the
+            # persisted profile) instead of reusing the finish-time pair -- the vphone pattern:
+            # pair borrowed at the moment of the attempt. Falls back to the finish pair if the
+            # helper/state is unavailable. Same continuous opener (jar_vc) throughout.
+            authed_pair = fresh_vc
+            if os.path.exists(prov_helper_vc):
+                try:
+                    pres2 = subprocess.run([prov_helper_vc, guid, "headers-only"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, env=prov_env_vc)
+                    pd2 = dict(line.split("=", 1) for line in pres2.stdout.decode().splitlines() if "=" in line)
+                    if pres2.returncode == 0 and pd2.get("AMD") and pd2.get("AMD_M"):
+                        authed_pair = pd2
+                        print("  validated-chain: fresh AMD pair minted at send time (amd=%d, amd_m=%d chars)" % (len(pd2["AMD"]), len(pd2["AMD_M"])))
+                except Exception:
+                    pass
+            if authed_pair:
+                _, raw3_vc, _, low3, cm3 = vc_attempt("3-authed", password, vc_headers(amd_pair=authed_pair, minimal_final=True))
                 if cm3 and "BadLogin" in str(cm3):
                     print("  validated-chain: 2FA required (BadLogin) -- supply GSA_PROBE_2FA_CODE now")
                     code_vc = os.environ.get("GSA_PROBE_2FA_CODE", "")
                     if code_vc:
-                        _, raw4_vc, _, low4, cm4 = vc_attempt("4-2fa", password + code_vc, vc_headers(amd_pair=fresh_vc, minimal_final=True))
+                        _, raw4_vc, _, low4, cm4 = vc_attempt("4-2fa", password + code_vc, vc_headers(amd_pair=authed_pair, minimal_final=True))
                         has_token_vc = False
                         try:
                             d4 = plistlib.loads(raw4_vc)

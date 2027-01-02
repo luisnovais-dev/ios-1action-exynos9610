@@ -103,8 +103,9 @@ static int run(int argc, char **argv)
 		NSString *guid = @(argv[1]);
 		NSString *challenge = @(argv[2]);
 		NSString *finishURL = (argc > 3) ? @(argv[3]) : @"https://auth.itunes.apple.com/auth/v1/otp/1.5/finish";
-		NSData *spim = [[NSData alloc] initWithBase64EncodedString:challenge options:NSDataBase64DecodingIgnoreUnknownCharacters];
-		if (spim == nil || spim.length == 0) {
+		NSData *spim = [challenge isEqualToString:@"headers-only"] ? nil
+		                 : [[NSData alloc] initWithBase64EncodedString:challenge options:NSDataBase64DecodingIgnoreUnknownCharacters];
+		if (![challenge isEqualToString:@"headers-only"] && (spim == nil || spim.length == 0)) {
 			fprintf(stderr, "native-provision-probe: bad challenge base64\n");
 			return 2;
 		}
@@ -134,6 +135,19 @@ static int run(int argc, char **argv)
 					fprintf(stderr, "native-provision-probe: persisted profile ignored: %s\n", ex.what());
 				}
 			}
+		}
+		/* fairplay-127: headers-only mode (challenge arg "headers-only"): emit a FRESH AMD pair from
+		 * the persisted profile at this instant, no network -- the vphone/live-from-phone pattern:
+		 * the pair must be minted at send time, not reused from provision time. */
+		if ([challenge isEqualToString:@"headers-only"]) {
+			if (!persisted.has_value()) {
+				fprintf(stderr, "native-provision-probe: headers-only but no persisted profile\n");
+				return 6;
+			}
+			std::uint32_t counter = apple_auth::time_counter((std::int64_t)time(nullptr));
+			printf("AMD=%s\nAMD_M=%s\n", persisted->otp_header(counter).c_str(), persisted->machine_id_header().c_str());
+			fprintf(stderr, "native-provision-probe: headers-only fresh pair\n");
+			return 0;
 		}
 		const bool is_spim = spim.length == 347;
 		if (!is_spim && persisted.has_value()) {
