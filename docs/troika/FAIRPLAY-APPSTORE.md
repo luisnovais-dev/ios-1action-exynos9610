@@ -3794,3 +3794,11 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   Imagem /private/tmp/fairplay-138c-sonda.img SHA256 48141e37bdb173379ec0f71ab6df1b92f73aaa4c53f5db770484a63ae06a868e.
   Proximo: consumo ADI real completo no guest (finish+persistir+par fresco), host-test primeiro.
 
+
+- **fairplay-141 guest: boot NAO enviado (aparelho nao estava em fastboot).** Apos a validacao,
+  o `fastboot boot` ficou pendurado em `<waiting for any device>` porque o aparelho estava no
+  iOS da execucao anterior (138c), nao em fastboot. A captura apanhou so logs desse iOS antigo
+  (timestamps 16:44/17:02, wifid), 0 linhas fp141/cycle, 0 panic. Processo fastboot pendurado
+  foi morto; lock mantido ate confirmacao. Nenhum veredito guest. Para repetir: aparelho tem de
+  estar visivel em fastboot (`fastboot devices`) antes do envio, com captura ja aberta.
+
