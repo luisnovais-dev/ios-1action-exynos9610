@@ -840,3 +840,33 @@ ausência conferida e log bruto de 2.387.086 bytes fora do repositório. System 
 com o olho do mantenedor: bússola, luz, proximidade, acelerômetro e giroscópio com dados esperados,
 barômetro e pedômetro esperando por desenho, e na sequência eixos, limiar de proximidade, escala de
 luz, rotação e apagar no ouvido. Nenhum resultado de tela foi inventado.
+
+## Sessão final do SystemCheck (2027-01-02, tarde)
+
+Imagem final `xnu-troika-sensores-tchub6-ios.img`, 53.452.800 bytes, SHA-256
+`9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`, conferida antes do boot.
+Trava adquirida às 14:17:43 -03, boot só pela RAM às 14:17:44 -03, variante 2 pedida direto, sem
+reinício temporário pelo TWRP e sem nenhuma partição escrita. Primeiras amostras no iOS:
+proximidade 5000, bússola -3811, -14449 e -15418, luz 1057, giroscópio 43224, 21612 e -21612 e
+acelerômetro -235, 145 e 4253 em escala 8. Último contador lido às 14:47:37 -03 com 70.310
+amostras em 3.256 lotes. Retorno automático ao fastboot no slot `b` às 14:47:55 -03, trava
+liberada às 14:47:57 -03 com ausência conferida e log bruto de 5.901.501 bytes fora do
+repositório.
+
+Relato do mantenedor, separado do log: ambient light, Proximity, magnetometer, acelerômetro e
+gyroscope apresentaram valores no `SystemCheck`; barômetro e pedômetro ficaram em waiting for
+data; mão em cima da tela sem mudança vista nos valores, mas com 8 changes; interface girando com
+demora de cerca de 10 s, dos dois lados e voltando ao retrato ao endireitar; números do
+acelerômetro mudando ao mudar a posição; ambient light mudando de tempos em tempos; tampar o topo
+não mudando o ambient light, sem duração nem posição exata presumidas; e brilho automático não
+reparado, registrado como não observado.
+
+Log, separado do relato: último near da sequência da mão no contexto das 14:24:27 -03, fator de
+backlight zero, blanked e painel dormindo às 14:24:28 -03; far no contexto das 14:32:30 -03,
+fator um, painel acordado e blanked não às 14:32:31 -03, cerca de 8 minutos depois, mesmo com
+nada em cima e topo livre relatados antes da volta. Pares near/far posteriores nos contextos das
+14:33:48, 14:34:09 e 14:37:39 -03, total de 10 near e 11 far contando o far inicial. Orientação
+efetiva com paisagem e `portrait (1)` às 14:34:13 -03, última `faceUp (5)` às 14:36:58 -03.
+Fator de backlight só em zero e um no período relevante, sem intermediário registrado. Defeitos
+abertos sem causa provada: far demorando cerca de 8 minutos, rotação demorando cerca de 10 s e
+tampar o topo sem mudar o ambient light; brilho automático não observado.

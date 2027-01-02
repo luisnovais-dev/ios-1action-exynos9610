@@ -970,3 +970,48 @@ primeiras amostras de bússola -3858, -15304 e -15538, proximidade 5000, luz 177
 último ciclo lido antes do retorno ao fastboot no slot `b` às 14:12:27 -03. O System Check segue para
 a sessão com o mantenedor, sem resultado de tela inventado. Eixos, limiar de proximidade, escala de
 luz, rotação e apagar no ouvido seguem dessa sessão.
+
+
+### SystemCheck com o mantenedor (2027-01-02, tarde)
+
+A imagem final `xnu-troika-sensores-tchub6-ios.img`, com `tchub=6`, receita completa, retorno em
+1800 s, 53.452.800 bytes e SHA-256
+`9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`, bootou só pela RAM às
+14:17:44 -03, com trava adquirida às 14:17:43 -03. O firmware pediu direto a variante 2, sem
+reinício temporário pelo TWRP. As primeiras amostras publicadas no iOS foram proximidade 5000,
+bússola -3811, -14449 e -15418, luz 1057, giroscópio 43224, 21612 e -21612 e acelerômetro -235,
+145 e 4253 em escala 8, com módulo perto de 1 g. O último contador lido, às 14:47:37 -03, tinha
+70.310 amostras em 3.256 lotes. O retorno automático ao fastboot no slot `b` foi registrado às
+14:47:55 -03, a trava foi liberada às 14:47:57 -03 com ausência conferida, o log bruto ficou fora
+do repositório com 5.901.501 bytes e nenhuma partição foi escrita.
+
+Pelo olho do mantenedor no `SystemCheck`, ambient light, Proximity, magnetometer, acelerômetro e
+gyroscope apresentaram valores. Barômetro e pedômetro ficaram em waiting for data, como esperado
+por desenho. Com a mão em cima da tela, ele não viu mudança nos valores, mas viu 8 changes. A
+interface girou com demora de cerca de 10 s; perguntado se girou dos dois lados e voltou ao
+retrato ao endireitar, ele respondeu sim. Os números do acelerômetro mudaram ao mudar a posição.
+O ambient light mudou de tempos em tempos, mas tampar o topo não mudou o ambient light, sem
+duração nem posição exata presumidas. Ele não reparou brilho automático no dispositivo, o que
+fica como não observado, não como ausência provada.
+
+Separado do relato, o log registra o último `proximity near` dessa sequência no contexto das
+14:24:27 -03 e, às 14:24:28 -03, fator de backlight zero, display blanked e painel dormindo. O
+`proximity far` seguinte aparece no contexto das 14:32:30 -03 e, às 14:32:31 -03, o fator voltou
+a um, o painel acordou e o blanked foi para não. Entre o near que apagou e o far que reacendeu
+passaram cerca de 8 minutos, inclusive com o mantenedor relatando nada em cima do aparelho e topo
+livre antes de a tela voltar. Depois disso o log ainda registra pares near/far nos contextos das
+14:33:48, 14:34:09 e 14:37:39 -03, fechando a sessão com 10 eventos near e 11 far, contando o far
+inicial. A orientação efetiva registrou paisagem e retrato, com `portrait (1)` às 14:34:13 -03 e
+`faceUp (5)` como última orientação efetiva às 14:36:58 -03. No período relevante, o fator de
+backlight só consta em zero e um, sem fator intermediário registrado, compatível com o brilho
+automático não ter sido reparado, sem provar que ele esteja ausente. Os valores individuais
+recentes de luz não são registrados linha a linha, só as primeiras amostras e os contadores.
+
+Visto no aparelho: os cinco sensores com valores no `SystemCheck`, barômetro e pedômetro
+esperando por desenho, proximidade apagando e reacendendo a tela, eixos respondendo, rotação dos
+dois lados com volta ao retrato e ambient light variando de tempos em tempos. Defeitos abertos: a
+demora de cerca de 8 minutos para voltar a far depois da mão, a demora de cerca de 10 s para a
+interface girar e tampar o topo não mudar o ambient light. Causas não provadas: limiar ou
+histerese, valor preso abaixo do limiar ou evento far tardio para a proximidade; onde nasce a
+demora de rotação; e posição, escala, amostragem ou tradução da luz para o tampar sem mudança.
+Brilho automático segue não observado.
