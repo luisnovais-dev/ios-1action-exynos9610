@@ -3784,3 +3784,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   do vector-probe. Correcao: remover o bloco md0 do init (assets ja estao persistidos pela 140)
   ou nao montar md0 quando ele ja e a raiz. Sem boot ate revisao.
 
+
+- **fairplay-138c boot (VALIDADA, autorizado): SUCESSO — Frente C provada no guest.**
+  init/launchd stock repostos (54b8954f; sem o bloco md0 de 0436d08 que fazia panic).
+  Log USB 1,4 MB, 0 panics, launchd completo. fp138.txt lido no log:
+  `spim_len=347 cpim_len=276 cpim_version_byte=8 cpim_lenfield=160`. Ou seja: os assets
+  persistidos pela copia 140 foram lidos de userdata, o Unicorn JIT correu no guest e o ADI
+  real da Apple gerou o provisioning CPIM dentro do aparelho, byte-layout correto.
+  Imagem /private/tmp/fairplay-138c-sonda.img SHA256 48141e37bdb173379ec0f71ab6df1b92f73aaa4c53f5db770484a63ae06a868e.
+  Proximo: consumo ADI real completo no guest (finish+persistir+par fresco), host-test primeiro.
+
