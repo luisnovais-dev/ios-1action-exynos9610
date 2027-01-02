@@ -3757,3 +3757,10 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   Aparelho regressou a fastboot sozinho (restart_to). Os ficheiros ficam no telefone;
   o proximo boot e a sonda pequena (137b/138) le-os dai, sem rede/TWRP/xl.
 
+
+- **Boot sonda 138 com assets persistidos (autorizado) sem leitura**: imagem aceite
+  (Sending/Booting OKAY), mas a captura fpcap abriu /dev/cu.usbmodem01 repetidamente
+  (reopen a cada ~6s) e gravou 0 bytes; ficheiro fp138 nao lido. Aparelho regressou a
+  fastboot. Sem log nao ha veredito de JIT/Unicorn/assets — nada afirmado sobre o
+  vector-probe. A copia 140 anterior permanece valida (assets no userdata). Lock libertado.
+
