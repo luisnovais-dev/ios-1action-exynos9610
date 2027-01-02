@@ -2003,19 +2003,20 @@ tchub_collect(struct tchub_hw *hw, uint32_t seconds, bool publish, struct tchub_
 	}
 }
 
-/* the firmware's own log buffer in the IPC area, printable runs only */
+/* the firmware's own log buffer in the IPC area: 80 entries of 84 bytes, text first */
 static void
 tchub_log_dump(struct tchub_hw *hw, const char *when)
 {
 	vm_offset_t base = hw->sram + IPC_BASE + 10320;
-	uint32_t lines = 0;
+	uint32_t eq = rd(base + 6720), dq = rd(base + 6724);
 
-	say("tchub: %u: firmware log %s:\n", hw->stage, when);
-	for (uint32_t at = 0; at < 6720 && lines < 40; at += 80) {
-		char line[81];
+	say("tchub: %u: firmware log %s (eq %u, dq %u):\n", hw->stage, when, eq, dq);
+	for (uint32_t n = 0; n < 80; n++) {
+		uint32_t at = ((dq + n) % 80) * 84;
+		char line[75];
 		uint32_t len = 0;
 
-		for (uint32_t i = 0; i < 80; i++) {
+		for (uint32_t i = 0; i < 74; i++) {
 			uint32_t word = rd(base + at + (i & ~3u));
 			uint8_t byte = (uint8_t)(word >> (8 * (i & 3)));
 
@@ -2027,11 +2028,10 @@ tchub_log_dump(struct tchub_hw *hw, const char *when)
 		line[len] = 0;
 		if (len >= 4) {
 			say("tchub: %u: log: %s\n", hw->stage, line);
-			lines++;
 		}
-	}
-	if (lines == 0) {
-		say("tchub: %u: log: (empty)\n", hw->stage);
+		if ((dq + n + 1) % 80 == eq % 80 && n > 0) {
+			break;
+		}
 	}
 }
 
