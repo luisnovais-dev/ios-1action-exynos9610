@@ -1215,63 +1215,54 @@ tchub_fw_ok(uint32_t stage)
 	return false;
 #else
 	/*
-	 * Stage 0 sizes, and the hashes stage 0 and the read-only extraction of both vendor slots recorded:
-	 * the bootloader, os.checked_0 and os.checked_1, the variant the stage 3 boot asked for. Each embedded
-	 * array must match both the hash recorded here and the one the build wrote into the generated header.
+	 * Stage 0 sizes and the hashes the read-only extraction of both vendor slots recorded, checked
+	 * against the generated header, which the build script makes from those same files with slot to
+	 * slot comparison. All nine OS variants are embedded because the variant the firmware asks for
+	 * changed between boots (1, then 2).
 	 */
-	static const unsigned char bl_sha_want[32] = {
-		0x14, 0xb1, 0xf1, 0x3a, 0xfe, 0x62, 0x1d, 0x87, 0xcf, 0x3e, 0x8b, 0x9c, 0xc9, 0x4a, 0x04, 0x29,
-		0xc9, 0x4d, 0xc1, 0x72, 0x68, 0xf5, 0x39, 0xb3, 0x05, 0xe2, 0xbf, 0xf2, 0x76, 0x84, 0x04, 0x83
-	};
-	static const unsigned char os_sha_want[32] = {
-		0x2c, 0x77, 0x26, 0x60, 0x1b, 0x58, 0x85, 0x4e, 0x35, 0x77, 0x2f, 0xcb, 0x84, 0x06, 0x70, 0x78,
-		0xc2, 0x3b, 0x7c, 0xfa, 0x9b, 0xe4, 0xef, 0x84, 0x65, 0x18, 0x85, 0xaf, 0x72, 0xfe, 0xe7, 0xd5
-	};
-	static const unsigned char os1_sha_want[32] = {
-		0x1e, 0x9e, 0x96, 0xca, 0x1d, 0xfd, 0x90, 0xd6, 0x55, 0x1b, 0x1b, 0x58, 0xc6, 0x4e, 0x0f, 0xd7,
-		0x43, 0xe2, 0xb3, 0x51, 0xae, 0xad, 0xd2, 0xce, 0x72, 0x05, 0x3f, 0x5d, 0xb4, 0xc4, 0x01, 0xac
-	};
-	if (TCHUB_BL_LENGTH != 1016 || TCHUB_OS_LENGTH != 113340 || TCHUB_OS1_LENGTH != 144476) {
-		say("tchub: %u: embedded sizes %d, %d and %d do not match stage 0 (1016, 113340 and 144476); "
-		    "nothing written\n", stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH);
-		return false;
-	}
 	{
 		struct {
 			const char *name;
 			const unsigned char *data;
 			uint32_t length;
-			const unsigned char *want;
+			uint32_t want_length;
 			const unsigned char *header;
-		} fw[3] = {
-			{ "bl.unchecked", tchub_bl, TCHUB_BL_LENGTH, bl_sha_want, tchub_bl_sha256 },
-			{ "os.checked_0", tchub_os, TCHUB_OS_LENGTH, os_sha_want, tchub_os_sha256 },
-			{ "os.checked_1", tchub_os1, TCHUB_OS1_LENGTH, os1_sha_want, tchub_os1_sha256 },
+		} fw[10] = {
+			{ "bl.unchecked", tchub_bl, TCHUB_BL_LENGTH, 1016, tchub_bl_sha256 },
+			{ "os.checked_0", tchub_os, TCHUB_OS_LENGTH, 113340, tchub_os_sha256 },
+			{ "os.checked_1", tchub_os1, TCHUB_OS1_LENGTH, 144476, tchub_os1_sha256 },
+			{ "os.checked_2", tchub_os2, TCHUB_OS2_LENGTH, 151308, tchub_os2_sha256 },
+			{ "os.checked_3", tchub_os3, TCHUB_OS3_LENGTH, 136828, tchub_os3_sha256 },
+			{ "os.checked_4", tchub_os4, TCHUB_OS4_LENGTH, 143660, tchub_os4_sha256 },
+			{ "os.checked_5", tchub_os5, TCHUB_OS5_LENGTH, 142412, tchub_os5_sha256 },
+			{ "os.checked_6", tchub_os6, TCHUB_OS6_LENGTH, 149244, tchub_os6_sha256 },
+			{ "os.checked_7", tchub_os7, TCHUB_OS7_LENGTH, 134740, tchub_os7_sha256 },
+			{ "os.checked_8", tchub_os8, TCHUB_OS8_LENGTH, 141572, tchub_os8_sha256 },
 		};
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 10; i++) {
 			unsigned char got[32];
-			int bad_want = 0, bad_header = 0;
+			int bad = 0;
+			if (fw[i].length != fw[i].want_length || !tchub_variant_fits(fw[i].length)) {
+				say("tchub: %u: embedded %s is %u bytes, stage 0 recorded %u; nothing written\n",
+				    stage, fw[i].name, fw[i].length, fw[i].want_length);
+				return false;
+			}
 			tchub_sha256(fw[i].data, fw[i].length, got);
 			for (int j = 0; j < 32; j++) {
-				if (got[j] != fw[i].want[j]) {
-					bad_want++;
-				}
 				if (got[j] != fw[i].header[j]) {
-					bad_header++;
+					bad++;
 				}
 			}
-			if (bad_want || bad_header) {
-				say("tchub: %u: embedded %s hash mismatch: %d bytes vs stage 0, %d vs header\n",
-				    stage, fw[i].name, bad_want, bad_header);
-				say("tchub: %u: got %02x%02x%02x%02x .. %02x%02x%02x%02x\n", stage,
-				    got[0], got[1], got[2], got[3], got[28], got[29], got[30], got[31]);
+			if (bad) {
+				say("tchub: %u: embedded %s hash mismatch: %d bytes vs header\n",
+				    stage, fw[i].name, bad);
 				say("tchub: %u: nothing written\n", stage);
 				return false;
 			}
 		}
 	}
-	say("tchub: %u: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os.checked_0 %d bytes, "
-	    "os.checked_1 %d bytes)\n", stage, TCHUB_BL_LENGTH, TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH);
+	say("tchub: %u: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os.checked_0 to "
+	    "os.checked_8 embedded)\n", stage, TCHUB_BL_LENGTH);
 
 	/* The bootargs inside the bootloader image declare the map; check it before trusting any offset. */
 	const unsigned char *map = tchub_bl + 256;
@@ -1299,8 +1290,7 @@ tchub_fw_ok(uint32_t stage)
 	    ipc_start != 0x2a800 || ipc_end != 0x2ec00 || ram_start != 0x2ec00 || ram_end != CHUB_SRAM_SIZE ||
 	    shared_start != CHUB_SRAM_SIZE || shared_end != CHUB_SRAM_SIZE || dump_start != 0 ||
 	    dump_end != CHUB_SRAM_SIZE || TCHUB_BL_LENGTH > bl_end - bl_start ||
-	    TCHUB_OS_LENGTH > code_end - code_start || TCHUB_OS1_LENGTH > code_end - code_start ||
-	    !tchub_variant_fits(TCHUB_OS_LENGTH) || !tchub_variant_fits(TCHUB_OS1_LENGTH)) {
+	    TCHUB_OS_LENGTH > code_end - code_start || !tchub_variant_fits(TCHUB_OS_LENGTH)) {
 		say("tchub: %u: bootargs map does not match the stage 0 map; nothing written\n", stage);
 		return false;
 	}
@@ -1927,9 +1917,8 @@ tchub_release(uint32_t stage)
 			say("tchub: %u: multi-OS request: variant %u (ISSR1 %08x, ISSR2 %08x)\n", stage, want,
 			    want, rd(hw.mailbox + MBOX_ISSR(2)));
 			if (!tchub_variant_embedded(want)) {
-				say("tchub: %u: variant %u is not embedded in this image (os.checked_0 and "
-				    "os.checked_1 are); stopping here without a second release, the number is what "
-				    "the next image embeds\n", stage, want);
+				say("tchub: %u: variant %u is not embedded in this image (os.checked_0 to "
+				    "os.checked_8 are); stopping here without a second release\n", stage, want);
 				tchub_hw_state(&hw, "after");
 				say("tchub: %u: failed at the multi-OS request; the CPU was released once\n", stage);
 				return;
@@ -1940,8 +1929,19 @@ tchub_release(uint32_t stage)
 				uint32_t variant_length = 0;
 
 #ifdef TCHUB_HAVE_FW
-				variant = want == 1 ? tchub_os1 : tchub_os;
-				variant_length = want == 1 ? TCHUB_OS1_LENGTH : TCHUB_OS_LENGTH;
+				{
+					static const unsigned char *variants[9] = {
+						tchub_os, tchub_os1, tchub_os2, tchub_os3, tchub_os4,
+						tchub_os5, tchub_os6, tchub_os7, tchub_os8
+					};
+					static const uint32_t variant_lengths[9] = {
+						TCHUB_OS_LENGTH, TCHUB_OS1_LENGTH, TCHUB_OS2_LENGTH,
+						TCHUB_OS3_LENGTH, TCHUB_OS4_LENGTH, TCHUB_OS5_LENGTH,
+						TCHUB_OS6_LENGTH, TCHUB_OS7_LENGTH, TCHUB_OS8_LENGTH
+					};
+					variant = variants[want];
+					variant_length = variant_lengths[want];
+				}
 				for (uint32_t at = 0; at < variant_length; at += 4) {
 					wr(hw.sram + 0x800 + at, tchub_le32(variant + at));
 				}

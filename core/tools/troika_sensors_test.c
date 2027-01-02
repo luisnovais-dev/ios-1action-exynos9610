@@ -161,11 +161,13 @@ main(void)
 	/* the multi-OS variants embedded, and the code region each is downloaded over (stages 3 and 4) */
 	CHECK(tchub_variant_embedded(0), "variant 0 is embedded");
 	CHECK(tchub_variant_embedded(1), "variant 1 is embedded");
-	CHECK(!tchub_variant_embedded(2), "variant 2 is not embedded");
-	CHECK(!tchub_variant_embedded(8), "variant 8 is not embedded");
+	CHECK(tchub_variant_embedded(2), "variant 2 is embedded");
+	CHECK(tchub_variant_embedded(8), "variant 8 is embedded");
+	CHECK(!tchub_variant_embedded(9), "variant 9 is not embedded");
 	CHECK(!tchub_variant_embedded(99), "the ready value 99 is not a variant");
 	CHECK(tchub_variant_fits(113340), "os.checked_0 fits the code region");
 	CHECK(tchub_variant_fits(144476), "os.checked_1 fits the code region");
+	CHECK(tchub_variant_fits(151308), "os.checked_2, the largest, fits the code region");
 	CHECK(tchub_variant_fits(0x2a800 - 0x800), "the whole code region fits");
 	CHECK(!tchub_variant_fits(0x2a800 - 0x800 + 1), "one byte past the code region does not fit");
 

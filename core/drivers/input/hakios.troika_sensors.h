@@ -176,7 +176,7 @@ tchub_clock_hz(bool user_mux_takes_divided, uint32_t divratio, uint32_t n_dco)
 static inline bool
 tchub_variant_embedded(uint32_t variant)
 {
-	return variant == 0 || variant == 1;
+	return variant <= 8;
 }
 
 static inline bool
