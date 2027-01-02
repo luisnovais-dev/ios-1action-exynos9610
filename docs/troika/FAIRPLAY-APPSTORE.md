@@ -3734,3 +3734,10 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   A via TWRP para escrever userdata fica NAO provada neste aparelho; voltar ao metodo
   documentado e adb reboot recovery a partir do Android ja iniciado.
 
+
+- **Boot 139 rede local (autorizado) sem leitura**: imagem aceite (Sending/Booting OKAY),
+  captura fpcap abriu /dev/cu.usbmodem01 tres vezes com reopen mas gravou 0 bytes;
+  servidor HTTP do Mac recebeu 0 pedidos do guest (so o HEAD local de teste). Aparelho
+  regressou a fastboot. Sem log nao ha veredito de descarga nem de vector-probe; nada
+  afirmado sobre escrita em userdata. Lock libertado apos paragem de captura/servidor.
+
