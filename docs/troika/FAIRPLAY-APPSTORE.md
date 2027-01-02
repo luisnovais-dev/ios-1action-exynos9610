@@ -3214,3 +3214,23 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   voltar vazia mesmo com o finish aceite, o suspeito passa a ser a divergência de identidade
   corpo (`matches=0` no log) vs. `store_guid` do finish — a ler primeiro no próximo log.
 
+
+### fairplay-121 (aparelho, 2027-01-01): finish reativo com kbsync fecha pela primeira vez; tentativa real volta SM (identidade)
+
+- **Imagem**: overlay sobre a 118 trocando só `libhakios.anisette.dylib` (536 KB), ramdisk remonta-
+  do no mesmo tamanho exato (12.828.672 B), `mkimage.sh` no checkout principal com cmdline da 118
+  (saída redirecionada); hash `a5a24966…`. Boot válido pelo revisor (fairplay-120 `97e0fca`).
+- **O que o log prova (2 tentativas, log em `/private/tmp/fairplay-121-login.log`)**: sonda ganhou
+  `SP`; `body guid matches persistent store_guid=0 (body len=40, class=plain)`; finish reativo com
+  `{clientData,kbsync}` → `HTTP 200 Content-Length=797 (settingInfo,transportKey)`; perfil AMD
+  persistido; tentativa real com `X-Apple-Amd/-Amd-M` frescos + assinatura + corpo de 11 campos →
+  **`HTTP 200 Content-Length=261, customerMessage=AMD-Action::SM`** (não mais vazio, não mais
+  `Anisette Provisioning Failed`); App Store: `Authentication Failed (unrecognized)`.
+- **Leitura**: o bloqueio saiu do vazio para uma ação nomeada. O finish está bound ao
+  `store_guid`, mas o corpo carrega outro GUID (40 chars, `matches=0`) — a divergência de
+  identidade prevista pelo revisor é o suspeito direto do `SM` seguinte. **Não** é mais TLS/strip/
+  assinatura: tudo isso está byte-comparável com o validado e o servidor respondeu com corpo.
+- **Próximo passo (só com o mantenedor)**: reconciliar corpo/finish — ou o corpo passa a usar o
+  `store_guid` antes da assinatura, ou o finish passa a usar o hardware do GUID do corpo quando
+  este tiver 6 bytes deriváveis; decidir com o log `matches=0` à vista, sem apagar o diagnóstico.
+
