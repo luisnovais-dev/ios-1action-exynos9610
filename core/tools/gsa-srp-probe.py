@@ -873,8 +873,43 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             for _hn in ("X-Apple-I-MD-LU", "X-Mme-Device-Id", "X-MME-CLIENT-INFO", "X-Apple-I-Client-Time", "X-Apple-I-SRL-NO", "X-Apple-Locale", "X-Apple-I-TimeZone"):
                 _hv = h.get(_hn) or h.get(_hn.title()) or h.get(_hn.upper())
                 if _hv: prov_env_vc["GSA_PROBE_NATIVE_FINISH_" + _hn.upper()] = str(_hv)
+            # fairplay-128: GSA_PROBE_CHAIN_ADI=real swaps ONLY the ADI implementation (provision +
+            # mint) to the real-Apple helper (cmd/adihelper, Unicorn); signer/session/body/headers
+            # stay identical, so this isolates apple_auth::adi vs real CoreADI. State is kept in a
+            # SEPARATE dir (adi-state.json) so the two implementations never share a profile.
+            chain_adi_real = os.environ.get("GSA_PROBE_CHAIN_ADI", "") == "real"
+            adi_helper_vc = os.environ.get("GSA_PROBE_ADI_HELPER", "/private/tmp/ipatool-adihelper")
+            if chain_adi_real:
+                prov_env_vc["GSA_PROBE_NATIVE_STATE_DIR"] = prov_env_vc.get("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state") + "-real"
+                print("  validated-chain: ADI=real (%s)" % ("present" if os.path.exists(adi_helper_vc) else "MISSING -- falling back to apple-auth ADI"))
             fresh_vc = None
-            if challenge_vc and os.path.exists(prov_helper_vc):
+            if challenge_vc and chain_adi_real and os.path.exists(adi_helper_vc):
+                # identity headers for the real finish: KEY=VALUE file (0600, deleted after; values never printed)
+                env_path = None
+                try:
+                    import tempfile as _tf
+                    fd_env, env_path = _tf.mkstemp(prefix="adi-finish-env-", dir="/private/tmp")
+                    with os.fdopen(fd_env, "w") as ef:
+                        for _hn in ("X-Apple-I-MD-LU", "X-Mme-Device-Id", "X-Mme-Client-Info", "X-Apple-I-Client-Time", "X-Apple-I-Srl-No", "X-Apple-Locale", "X-Apple-I-TimeZone"):
+                            _hv2 = prov_env_vc.get("GSA_PROBE_NATIVE_FINISH_" + _hn.upper())
+                            if _hv2: ef.write(_hn.upper() + "=" + str(_hv2) + "\n")
+                    os.chmod(env_path, 0o600)
+                    pres = subprocess.run([adi_helper_vc, "provision", guid, challenge_vc,
+                                           "https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", env_path],
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300, env=prov_env_vc)
+                    pd = dict(line.split("=", 1) for line in pres.stdout.decode().splitlines() if "=" in line)
+                    if pres.returncode == 0 and pd.get("AMD") and pd.get("AMD_M"):
+                        fresh_vc = pd
+                        print("  validated-chain: provisioned via REAL ADI (amd=%d, amd_m=%d chars)" % (len(pd["AMD"]), len(pd["AMD_M"])))
+                    else:
+                        print("  validated-chain: REAL ADI helper failed rc=%d %s" % (pres.returncode, pres.stderr.decode(errors="replace").strip().splitlines()[-1:]))
+                except Exception as exc:
+                    print("  validated-chain: REAL ADI helper error: %s" % exc)
+                finally:
+                    if env_path:
+                        try: os.unlink(env_path)
+                        except Exception: pass
+            elif challenge_vc and os.path.exists(prov_helper_vc):
                 try:
                     pres = subprocess.run([prov_helper_vc, guid, challenge_vc], stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, timeout=120, env=prov_env_vc)
@@ -891,7 +926,16 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             # pair borrowed at the moment of the attempt. Falls back to the finish pair if the
             # helper/state is unavailable. Same continuous opener (jar_vc) throughout.
             authed_pair = fresh_vc
-            if os.path.exists(prov_helper_vc):
+            if chain_adi_real and os.path.exists(adi_helper_vc):
+                try:
+                    pres2 = subprocess.run([adi_helper_vc, "headers", guid], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180, env=prov_env_vc)
+                    pd2 = dict(line.split("=", 1) for line in pres2.stdout.decode().splitlines() if "=" in line)
+                    if pres2.returncode == 0 and pd2.get("AMD") and pd2.get("AMD_M"):
+                        authed_pair = pd2
+                        print("  validated-chain: fresh REAL-ADI pair minted at send time (amd=%d, amd_m=%d chars)" % (len(pd2["AMD"]), len(pd2["AMD_M"])))
+                except Exception:
+                    pass
+            elif os.path.exists(prov_helper_vc):
                 try:
                     pres2 = subprocess.run([prov_helper_vc, guid, "headers-only"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, env=prov_env_vc)
                     pd2 = dict(line.split("=", 1) for line in pres2.stdout.decode().splitlines() if "=" in line)

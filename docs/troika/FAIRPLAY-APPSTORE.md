@@ -3397,3 +3397,20 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   deve reutilizar o signer do ipatool (`GSA_PROBE_IPATOOL_SIGNER`) na validated-chain ou manter
   uma sessao sap-sign persistente entre tentativas, comparando so essa variavel.
 
+
+### fairplay-128 (host, 2027-01-02): sessão SAP contínua eliminada; ADI real como próxima variável
+
+- **Corrida manual apple-auth-continuous**: SRP ec=0/M2 ok; signer contínuo subiu (READY),
+  cadeia `SM -> SP -> finish -> par fresco -> 3-authed` voltou `SM`. Logo: nem a implementação
+  SAP fresca (fairplay-127e ipatool) nem a continuidade da sessão SAP explicam o SM.
+- **ADI real (`GSA_PROBE_CHAIN_ADI=real`)**: helper `cmd/adihelper` no clone local do ipatool
+  (nunca commitado; estado JSON por GUID fora do repo) usando APIs públicas reais
+  (`ProvisionStoreAnisette`, `GenerateKBSync ^0`, `StoreAMDHeaders`). O clone **não** expõe
+  primitiva de sync SM — o helper cobre só provision(SP)+mint(headers); o SM pós-provisionamento
+  fica fora deste modo, como declarado. Probe: só provision+mint trocam, com fallback explícito.
+- **Revisão**: revisor independente VALIDADO (APIs reais, ficheiro de identidade 0600 apagado
+  no finally sem logar valores, estado `-real` separado do `adi.pb`, default byte-idêntico).
+- **Leitura do teste**: se ADI-real também volta SM na 3-authed, o loop é do lado do consumo
+  (sessão/headers/endpoint), não da cripto ADI; se sair para BadLogin, isola o bug na nossa
+  reimplementação `apple_auth::adi`.
+
