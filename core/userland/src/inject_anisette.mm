@@ -402,7 +402,11 @@ request_plist(NSString *url, NSDictionary *body, NSDictionary<NSString *, NSStri
 	/* fairplay-120: the otp/1.5/finish step of the reactive chain rides the same continuous
 	 * probe session as the RP/SP probes; every other plist caller keeps sharedSession. */
 	NSURL *requestURL = [NSURL URLWithString:url];
-	NSURLSession *session = ([requestURL.host isEqualToString:@"auth.itunes.apple.com"] && [requestURL.path isEqualToString:@"/auth/v1/otp/1.5/finish"])
+	/* fairplay-123 (re-review): prefix match covers BOTH otp steps of the reactive chain
+	 * (/otp/1.5/finish and /otp/1.5/sync) on the continuous probe session; every other
+	 * plist caller keeps sharedSession. */
+	NSURLSession *session = ([requestURL.host isEqualToString:@"auth.itunes.apple.com"] &&
+	                         [requestURL.path hasPrefix:@"/auth/v1/otp/1.5/"])
 	                          ? native_probe_session()
 	                          : [NSURLSession sharedSession];
 	NSURLSessionDataTask *task =
@@ -625,6 +629,101 @@ class AnisetteProvider {
 		return result;
 	}
 
+
+	/*
+	 * fairplay-123: Store SM (sync) -- a NEW binding, not the GSA resync() above. The server's
+	 * post-SP SM carries a 32-byte SIM in x-apple-amd-data; AdiSynchronize over the PERSISTED store
+	 * profile (store_profile_, minted by the SP+finish step) produces the clientData for the bag's
+	 * amd-sync-machine endpoint, with body {clientData, machineId, dsId}. dsId comes from the real
+	 * accountsd request's X-DSID header when present (never logged); without it we do not invent
+	 * one. Response handling follows the reference hierarchy: an RP action on the sync reply means
+	 * erase + reprovision from SP (signalled to the caller); anything else keeps the synced profile
+	 * and re-sends the attempt. syncState: the reply may carry a fresh settings blob -- we keep only
+	 * its presence/length in a log line and do not persist unknown fields. The mutex is NOT held
+	 * across the network call (same rule as the SP finish); a per-SIM guard prevents re-sync loops.
+	 */
+	struct StoreSyncResult {
+		bool needs_reprovision = false; /* sync reply said RP: erase profile, redo SP */
+		bool synced = false;
+	};
+
+	StoreSyncResult store_sync_from_challenge(NSData *sim, NSString *dsid)
+	{
+		StoreSyncResult out;
+		if (sim == nil || sim.length != 32) {
+			throw HttpError("store SM: challenge is " +
+			                std::to_string(sim != nil ? (long)sim.length : -1) +
+			                " bytes, need 32 (SIM)");
+		}
+		if (dsid == nil || dsid.length == 0) {
+			throw HttpError("store SM: no dsId on the real request (X-DSID absent); not inventing one");
+		}
+		/* Snapshot the store profile (Profile copies are cheap shared_ptrs) without holding the
+		 * lock across the network; bail if this exact SIM was already synced. */
+		std::optional<apple_auth::Profile> profile;
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (last_store_synced_sim_ != nil && [last_store_synced_sim_ isEqualToData:sim]) {
+				say("store SM: this SIM was already synced; skipping duplicate sync");
+				out.synced = true;
+				return out;
+			}
+			profile = store_profile_;
+		}
+		if (!profile.has_value()) {
+			throw HttpError("store SM: no store profile provisioned yet (run SP first)");
+		}
+		/* Live bag for the sync endpoint (same fetch as ensure_store_provisioned's finish). */
+		NSDictionary *bag = request_plist(@"https://init.itunes.apple.com/bag.xml?ix=6", nil,
+		                                   @{@"User-Agent" : @(kStoreAgent), @"Accept-Language" : @"en-US"});
+		if ([bag[@"urlBag"] isKindOfClass:[NSDictionary class]]) {
+			bag = bag[@"urlBag"];
+		}
+		NSString *amdSync = bag[@"amd-sync-machine"];
+		if (![amdSync isKindOfClass:[NSString class]] || amdSync.length == 0) {
+			throw HttpError("bag has no amd-sync-machine (keys: " + std_string(keys_of(bag)) + ")");
+		}
+		const auto *sim_bytes = static_cast<const std::uint8_t *>(sim.bytes);
+		apple_auth::Bytes challenge(sim_bytes, sim_bytes + sim.length);
+		const auto seconds = static_cast<std::uint32_t>([[NSDate date] timeIntervalSince1970]);
+		apple_auth::Bytes srm = profile->synchronize(challenge, seconds);
+		NSString *clientData = @(apple_auth::base64(srm).c_str());
+		NSString *machineId = @(apple_auth::base64(profile->machine_id()).c_str());
+		NSDictionary *syncReply = request_plist(
+		    amdSync, @{@"clientData" : clientData, @"machineId" : machineId, @"dsId" : dsid},
+		    @{@"User-Agent" : @(kIpatoolAgent), @"Content-Type" : @"application/x-apple-plist",
+		      @"Accept" : @"*/*"});
+		NSDictionary *sync = [syncReply[@"Response"] isKindOfClass:[NSDictionary class]]
+		                       ? syncReply[@"Response"] : syncReply;
+		if (![sync isKindOfClass:[NSDictionary class]]) {
+			throw HttpError("amd-sync-machine answered without a dictionary");
+		}
+		/* RP on the sync reply (header or body) = erase + reprovision -- signal the caller instead
+		 * of retrying with a stale profile. Headers of the last plist response are in
+		 * last_plist_response_headers (case-insensitive lookup). */
+		id syncAction = dict_get_ci(last_plist_response_headers, @"x-apple-amd-action");
+		id syncMsg = sync[@"customerMessage"];
+		bool says_rp = ([syncAction isKindOfClass:[NSString class]] &&
+		                [syncAction caseInsensitiveCompare:@"RP"] == NSOrderedSame) ||
+		               ([syncMsg isKindOfClass:[NSString class]] &&
+		                [syncMsg rangeOfString:@"RP" options:NSCaseInsensitiveSearch].location != NSNotFound &&
+		                [syncMsg rangeOfString:@"AMD-Action" options:NSCaseInsensitiveSearch].location != NSNotFound);
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (says_rp) {
+				store_profile_.reset();
+				last_store_synced_sim_ = nil;
+			} else {
+				last_store_synced_sim_ = [sim copy];
+			}
+		}
+		out.needs_reprovision = says_rp;
+		out.synced = !says_rp;
+		say("store AMD: SM sync answered (reply keys=%s, needs_reprovision=%d)",
+		    keys_of(sync).UTF8String, says_rp ? 1 : 0);
+		return out;
+	}
+
 	/* Anisette resynchronisation: GSA answers srp-init with ec=-22421 / hsc=434 and a 32-byte SIM
 	 * challenge in Status.X-Apple-I-MD-DATA when the machine's anisette is out of sync. apple-auth
 	 * 0.1.7's Profile::synchronize builds the ADISynchronize SRM (adapted from hyperion-cs/Appleseum)
@@ -725,6 +824,8 @@ class AnisetteProvider {
 	std::uint64_t routing_info_ = 0;
 	apple_auth::HardwareId hardware_{};
 	std::string sync_url_; /* midSyncMachine from the provisioning lookup (anisette resync) */
+	NSData *last_store_synced_sim_ = nil; /* fairplay-123: last SIM accepted by the STORE sync (amd-sync-machine);
+	                                  * separate from the GSA resync guard below, never shared with it */
 	NSData *last_synced_sim_ = nil; /* a SIM already accepted by midSyncMachine: fairplay-49 syncs every
 	                                  * distinct challenge and skips only an identical SIM */
 
@@ -2602,19 +2703,88 @@ native_login_strip_extra_headers(id request)
 	return request;
 }
 
+
+/* fairplay-123: store SM handling on the REAL attempt's reply. The SM arrives on the accountsd
+ * task's own response (not the probe's), with its SIM in x-apple-amd-data. We sync the persisted
+ * store profile against the bag's amd-sync-machine endpoint and let the caller retry naturally:
+ * we do NOT re-send from inside the completion handler (that would race the caller's own retry
+ * and double-submit the password). Instead: sync now, refresh the AMDpair on the captured request
+ * object for any identical re-send the caller makes, and log. RP on the sync reply already reset
+ * the profile; the next attempt will re-provision via SP. dsId is read from the request's own
+ * X-DSID header (never logged); the SIM guard inside store_sync_from_challenge prevents loops. */
+static void
+native_handle_store_sm(NSURLRequest *request, id response, id data, NSString *dsidPreStrip)
+{
+	@try {
+		if (![response isKindOfClass:[NSHTTPURLResponse class]] || data == nil) return;
+		NSURL *url = [(NSURLRequest *)request URL];
+		if (url == nil || ![url.host isEqualToString:@"auth.itunes.apple.com"] ||
+		    ![url.path containsString:@"/auth/v1/native"]) return;
+		NSHTTPURLResponse *resp = (NSHTTPURLResponse *)response;
+		NSString *action = nil;
+		id challengeB64 = nil;
+		for (NSString *name in resp.allHeaderFields) {
+			if ([name caseInsensitiveCompare:@"x-apple-amd-action"] == NSOrderedSame) action = resp.allHeaderFields[name];
+			if ([name caseInsensitiveCompare:@"x-apple-amd-data"] == NSOrderedSame) challengeB64 = resp.allHeaderFields[name];
+		}
+		if (![action isKindOfClass:[NSString class]] ||
+		    [action caseInsensitiveCompare:@"SM"] != NSOrderedSame) return;
+		NSData *sim = [challengeB64 isKindOfClass:[NSString class]]
+		                  ? [[NSData alloc] initWithBase64EncodedString:challengeB64
+		                                                      options:NSDataBase64DecodingIgnoreUnknownCharacters]
+		                  : nil;
+		if (sim == nil || sim.length != 32) {
+			say("store SM: action SM but data is %lu bytes, need 32 -- not syncing",
+			    (unsigned long)(sim != nil ? sim.length : 0));
+			return;
+		}
+		/* fairplay-123 (re-review ALTA-1): X-DSID was already stripped from the captured request
+		 * before this handler runs; use the value captured pre-strip in the wrapper instead. */
+		NSString *dsid = dsidPreStrip;
+		try {
+		auto sync = AnisetteProvider::shared().store_sync_from_challenge(sim, dsid);
+		if (sync.needs_reprovision) {
+			say("store SM: sync answered RP -- profile erased, next attempt re-provisions via SP");
+			return;
+		}
+		/* Refresh AMD headers from the (now synced) persisted profile so the caller's retry --
+		 * which reuses this request object -- carries a fresh OTP counter pair. */
+		auto amd = AnisetteProvider::shared().store_headers();
+		if ([request isKindOfClass:[NSMutableURLRequest class]]) {
+			[(NSMutableURLRequest *)request setValue:ns(amd.one_time_password) forHTTPHeaderField:@"X-Apple-Amd"];
+			[(NSMutableURLRequest *)request setValue:ns(amd.machine_id) forHTTPHeaderField:@"X-Apple-Amd-M"];
+		}
+		say("store SM: sync done (synced=%d), real attempt AMD refreshed for the caller's retry", sync.synced ? 1 : 0);
+		} catch (const std::exception &error) {
+			/* fairplay-123 (re-review ALTA-2): C++ exceptions (HttpError) must never escape the
+			 * completion handler -- the caller's original handler runs after this function. */
+			say("store SM handling failed (C++): %s", error.what());
+			return;
+		}
+	} @catch (NSException *exception) {
+		say("store SM handling failed: %s", exception.reason.UTF8String ?: "(no reason)");
+	}
+}
+
 static id
 our_data_task_wrapped(id self, SEL cmd, id request, id handler)
 {
 	request = mme_v1_rewrite(request);
 	request = postdata_add_anisette_headers(request);
+	/* fairplay-123 (re-review ALTA-1): capture X-DSID BEFORE the strip removes it; the SM
+	 * handler needs it long after the strip has run. Never logged. */
+	NSString *dsidPreStrip = [request isKindOfClass:[NSURLRequest class]]
+	                             ? [(NSURLRequest *)request valueForHTTPHeaderField:@"X-DSID"] : nil;
 	request = native_login_strip_extra_headers(request);
 	if (handler != nil && auth_capture_want(request)) {
 		objc_setAssociatedObject(request, (const void *)&kAuthCaptureWrappedKey, @YES,
 		                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 		void (^original)(id, id, id) = (void (^)(id, id, id))handler;
 		id captured = request;
+		NSString *capturedDsid = dsidPreStrip;
 		handler = [^(id data, id response, id error) {
 			auth_capture_log(captured, data, response, error, nil, "reply");
+			native_handle_store_sm(captured, response, data, capturedDsid);
 			original(data, response, error);
 		} copy];
 	}
