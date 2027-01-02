@@ -3338,3 +3338,14 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   recomeca nesta sessao -- App Store: `Authentication Failed` outra vez. Proximo teste: esperar
   que um segundo login na mesma sessao (perfil apagado) volte a pedir SP do zero, em vez de SM.
 
+
+- **Segundo login na mesma sessao (fairplay-126b)**: repetiu o ciclo inteiro -- sonda `SP`
+  (347 B), finish 797 B, tentativa real `SM`, sync aceite com `syncState_len=2` classificado
+  `needs_reprovision=1` (RP), perfil apagado outra vez, `Authentication Failed`. Ou seja: o
+  erase+reprovision entre tentativas funciona como desenhado (a segunda tentativa volta a pedir
+  SP do zero, nao SM direto), mas o servidor, apos cada finish novo, volta a pedir SM e o sync
+  volta a responder RP -- loop `SP -> SM -> RP -> SP` do lado do servidor para esta identidade,
+  nao uma classificacao errada nossa. Fica em aberto o que o servidor quer ver diferente apos
+  um finish fresco (provavelmente a mesma classe de divergencia que o probe do host ainda tem
+  face ao wire validado -- a investigar no host, sem novo boot ate la).
+
