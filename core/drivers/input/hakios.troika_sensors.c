@@ -1253,9 +1253,12 @@ tchub_fw_ok(uint32_t stage)
 			tchub_sha256(fw[i].data, fw[i].length, got);
 			if (!tchub_hash_is(fw[i].data, fw[i].length, fw[i].want) ||
 			    !tchub_hash_is(fw[i].data, fw[i].length, fw[i].header)) {
-				say("tchub: %u: embedded %s (%u bytes) hash %02x%02x%02x%02x does not match stage 0; "
+				say("tchub: %u: embedded %s (%u bytes) hash %02x%02x%02x%02x%02x%02x%02x%02x "
+				    "header %02x%02x%02x%02x want %02x%02x%02x%02x does not match stage 0; "
 				    "nothing written\n", stage, fw[i].name, fw[i].length,
-				    got[0], got[1], got[2], got[3]);
+				    got[0], got[1], got[2], got[3], got[28], got[29], got[30], got[31],
+				    fw[i].header[0], fw[i].header[1], fw[i].header[2], fw[i].header[3],
+				    fw[i].want[0], fw[i].want[1], fw[i].want[2], fw[i].want[3]);
 				return false;
 			}
 		}
