@@ -316,8 +316,11 @@ alimentado, porque registrador volátil volta ao padrão sem alimentação. Como
 `00 00`, `I2C_disable` gravado explica no máximo o NACK do I2C, nunca o MISO mudo. O que explica os
 dois silêncios com um fato só é alimentação ausente ou insuficiente, mapeamento errado, ou a
 combinação SIM gravado com `I2C_disable` gravado: o SIM, bit 3 do `CTRL3_C` (`0x12`), padrão 0 para
-4 fios, faz a leitura SPI responder pelo pino MOSI e deixa o MISO mudo, que é exatamente o que o
-`tsens=4` viu sem olhar o MOSI. O `tsens=6` captura MISO e MOSI ao mesmo tempo, nos modos 3 e 0, com
+4 fios, faz a leitura SPI responder pelo pino MOSI e deixa o MISO sem dado, que é o que o `tsens=4`
+viu sem olhar o MOSI. A combinação não explica sozinha o MISO preso em 0 contra pull-up, porque o
+SIM gravado habilita pull-up interno de 30 kΩ a 50 kΩ no pino SDO/SA0 e o `I2C_disable` gravado só
+desabilita o pull-up interno do CS: o 0 forte pede ainda SA0 amarrado ao terra, linha segurada sem
+alimentação, saída dirigindo baixo ou mapeamento errado. O `tsens=6` captura MISO e MOSI ao mesmo tempo, nos modos 3 e 0, com
 o MOSI liberado com pull-up no segundo byte: `0x6a` no MOSI prova SIM gravado e chip alimentado, e
 fecha o caminho por SPI de 3 fios sem escrita nenhuma.
 
@@ -330,7 +333,8 @@ proteção para um trilho morto, do que com o chip dirigindo. Contra a falta tot
 estado como encontrado do `tsens=5` tem linhas altas contra pull-down do SoC: `gph0` DAT 2, o MOSI
 alto, e `gph1` DAT 5, o INT1 alto, os dois com PUD de pull-down nos pinos. Linha de entrada do chip
 alta contra pull-down pede pull-up externo para um trilho vivo, e INT1 é saída push-pull do chip se
-ele estiver alimentado. Isso sustenta `Vdd_IO` ou o trilho dos pull-ups vivo, sem provar `Vdd`: o
+ele estiver alimentado, embora o padrão do chip seja INT forçado ao terra em repouso, então INT1
+alto pede configuração deixada pelo firmware, pull-up externo ou mapeamento diferente do assumido. Isso sustenta `Vdd_IO` ou o trilho dos pull-ups vivo, sem provar `Vdd`: o
 datasheet pede `Vdd` de 1,71 V a 3,6 V e `Vdd_IO` de 1,62 V até `Vdd + 0,1 V`, então os dois trilhos
 são separados e um pode estar vivo sem o outro. Segue sem LDO nomeável, como já registrado, e os
 valores de LDO lidos provam o ACPM, não tensão em pino. A leitura que separa é a matriz de linhas do
