@@ -816,3 +816,73 @@ ligado. Para a sessão falta só a vez do aparelho: pré-voo de tamanho e hash n
 pela RAM de cada imagem parando na primeira divergência, log bruto fora do repositório e retorno ao
 fastboot no slot `b` conferido. Se o pedido multi-OS nomear outra variante, a sessão seguinte extrai essa
 variante do vendor somente leitura, embute, regenera e repete o estágio antes do 4.
+
+### Estágio 3 visto no aparelho: o primeiro OS pediu a variante 1 (2027-01-02, manhã)
+
+O boot do `tchub=3` rodou visto no aparelho, um boot só pela RAM: trava às 10:49:29 -03, boot às
+10:49:30 -03, retorno ao fastboot no slot `b` às 10:51:12 -03, trava liberada às 10:51:14 -03 e log
+bruto de 62.723 bytes guardado fora do repositório. Nenhuma partição foi escrita. A sequência inteira
+fechou na ordem do fabricante até o pedido multi-OS: DLL do APM habilitada e travada com `n_dco`
+`00001574`, clocks ligados na ordem do probe, `chubclk` computado dos registradores como encontrados em
+359989248 Hz, janela BAAW lida de volta, carga na SRAM com leitura de volta idêntica nos 256 KiB, mapa
+de IPC inicializado, `ISSR0` com `os_load` 1, `bootmode` 7733 e `runtimelog` 2 lidos de volta, dump de
+registradores ligado, QCH do CM4 de `003f0002` para `003f0004`, bit 15 da opção uma única vez com a opção
+em `00008000`, configuração `00000001` após 1 s com o bit 0 subido, QCH reajustado por `003f0006` de
+volta a `003f0002` e o pedido multi-OS da variante 1, com `ISSR1` `00000001` e `ISSR2` `00000000`. Como
+só o `os.checked_0` estava embutido, o estágio nomeou a variante e parou ali, sem segunda liberação e sem
+prova de vida. O estado depois foi configuração `00000001`, status `00000001`, opção `00000000` com o
+bit 15 em reset, `INTSR0` `40000000` e `ISSR` 0, 1, 0 e 0. Visto no aparelho, portanto: a DLL trava, os
+clocks e o BAAW aceitam a ordem do probe, a CPU sai do reset com o bit 15, a configuração sobe em 1 s e o
+primeiro OS roda o bastante para pedir a variante 1 pelo caminho multi-OS. Só compila segue o resto: a
+descida da variante pedida, o pronto e o alive, e tudo o que o estágio 4 lê depois do alive. Não sabido:
+se a variante 1 responde ao alive e anuncia os sensores, e o payload dos estágios 5 e 6, que segue no
+HAL do vendor.
+
+A variante pedida foi extraída somente leitura dos dois slots do vendor pelo TWRP temporário bootado só
+pela RAM: `os.checked_1.bin` e `os.checked_1.b.bin` com 144476 bytes cada e SHA-256
+`1e9e96ca1dfd90d6551b1b58c64e0fd743e2b351aeadd2ce72053f5db4c401ac` idêntico slot a slot, copiados para
+fora do repositório ao lado dos demais binários, no desktop e na máquina do aparelho. O aparelho ficou
+livre em fastboot no slot `b`, com a trava liberada às 10:55:38 -03.
+
+### Variante 1 embutida e imagens regeneradas, sem boot (2027-01-02, manhã)
+
+Os estágios 3 e 4 passaram a embutir também o `os.checked_1`, sem bootar e sem pegar trava nesta rodada.
+O cabeçalho gerado fora do repositório leva agora o bootloader, o `os.checked_0` e o `os.checked_1`, e o
+kernel confere tamanhos e SHA-256 dos três contra os valores registrados no estágio 0 e na extração
+somente leitura antes de qualquer escrita, incluindo o hash da variante 1 acima. Os 144476 bytes da
+variante 1 cabem na região code do bootargs, `0x800..0x2a800` com 172032 bytes, terminando em `0x23c5c`.
+Pedido multi-OS da variante 0 ou da 1 é atendido na ordem e nos valores já fechados do driver do
+fabricante: a variante pedida é baixada por cima na região code, `ISSR0 = 1`, o pronto 99 vai em
+`ISSR1 = 99` com `ISSR2 = 0` e a prova de vida segue pelo alive, até onze envios. Pedido de variante
+diferente de 0 e 1 segue nomeado e para o estágio sem segunda liberação, e esse número é o que a imagem
+seguinte precisa embutir. A bancada cobre as variantes embutidas e o encaixe na região code, com 595
+conferências sem falha nesta máquina e na geração.
+
+A regeneração no desktop pelo caminho existente teve uma tentativa parada nas strings, antes de imagem
+alguma sair: tocar a cópia compilada na árvore do kernel impedia a sincronização do fonte novo, e o
+kernel compilado ainda trazia o texto antigo, sem a variante 1. Corrigido o script para tocar o fonte em
+`drivers/`, a sincronização copiou o fonte novo e as strings conferiram o caminho novo, com a linha da
+variante baixada por cima da região code e a dos tamanhos e SHA-256 incluindo o `os.checked_1`. Firmware
+só na imagem, cabeçalho gerado apagado depois da geração e nenhum identificador no repositório nem nas
+imagens além do que a receita já leva. Imagens `hello` com `restart_to=fastboot` conferido nos boot-args
+impressos de cada uma e retorno em 120 s, em pasta própria nova no desktop e na máquina do aparelho, sem
+apagar nem sobrescrever as imagens anteriores nem imagem de outra frente, com tamanho e SHA-256 idênticos
+dos dois lados e 6,1 GiB livres na máquina do aparelho depois da cópia:
+
+| Imagem | Tamanho | SHA-256 |
+|---|---|---|
+| `xnu-troika-sensores-tchub3.img` (`tchub=3`) | 28.241.920 bytes | `2d92b637a72008a0de9ad00df0e8bc4ee162635e8705f0f76727238661dffdeb` |
+| `xnu-troika-sensores-tchub4.img` (`tchub=4`) | 28.241.920 bytes | `a6fe51b97f7a1008a763192293022f505f8105c9c1604be455b95a28c5dd5b0e` |
+
+**Critério do próximo boot de cada estágio.** No `tchub=3`, sucesso é repetir a sequência já vista até o
+pedido multi-OS e fechar o que faltou: variante 1 baixada por cima na região code com 144476 bytes,
+`ISSR0 = 1`, pronto `ISSR1 = 99` com `ISSR2 = 0`, alive respondido dentro dos onze envios, linha de
+conclusão do estágio e estado depois coerente com a CPU fora do reset, sem segunda liberação. Pedido de
+variante diferente de 0 e 1 é resultado nomeado que fecha o número a extrair e embutir, e timeout de
+configuração ou de alive, watchdog ou panic é falha que para a fila sem repetir a liberação. No
+`tchub=4`, que só roda depois do `tchub=3` fechar, sucesso é o do estágio 3 mais o registrador de versão
+do mailbox, o `SensorMap` coerente com os chips nomeados pelo log do Android e as consultas de versões e
+de apps respondendo aos pacotes host-hub, sem sensor ligado, sem razão de leitura ou escrita de sensor e
+sem calibração. Para a sessão falta só a vez do aparelho: pré-voo de tamanho e hash na máquina dele,
+trava, um boot pela RAM de cada imagem parando na primeira divergência, log bruto fora do repositório e
+retorno ao fastboot no slot `b` conferido.

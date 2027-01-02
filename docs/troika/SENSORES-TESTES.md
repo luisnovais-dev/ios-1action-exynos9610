@@ -711,3 +711,62 @@ embutida fecha o número a extrair do vendor somente leitura e embutir na imagem
 o estágio e só então rodar o 4. Sucesso do `tchub=4` é o do 3 mais versão, `SensorMap` coerente e versões e
 apps respondendo, sem sensor ligado. Timeout, watchdog ou panic param a fila sem repetir liberação, e o
 caminho direto só volta depois de reinício que devolva o hub ao reset ou de desligamento ordenado provado.
+
+## Décima terceira fila (estágio 3 bootado, variante 1 pedida e embutida, imagens novas sem boot, 2027-01-02, manhã)
+
+O boot do `tchub=3` rodou visto no aparelho, um boot só pela RAM com a imagem da fila anterior: trava às
+10:49:29 -03, boot às 10:49:30 -03, retorno ao fastboot no slot `b` às 10:51:12 -03, trava liberada às
+10:51:14 -03, log bruto de 62.723 bytes fora do repositório e nenhuma partição escrita. Resultado, na
+ordem: DLL do APM habilitada e travada com `n_dco` `00001574`; clocks ligados na ordem do probe;
+`chubclk` computado em 359989248 Hz como encontrado; janela BAAW lida de volta; carga na SRAM com leitura
+de volta idêntica nos 256 KiB; mapa de IPC inicializado; `ISSR0` com `os_load` 1; `bootmode` 7733 e
+`runtimelog` 2 lidos de volta; dump de registradores ligado; QCH do CM4 de `003f0002` para `003f0004`;
+bit 15 da opção uma única vez, com a opção em `00008000`; configuração `00000001` após 1 s, com o bit 0
+subido; QCH reajustado por `003f0006` de volta a `003f0002`; e o pedido multi-OS da variante 1, com
+`ISSR1` `00000001` e `ISSR2` `00000000`. Como só o `os.checked_0` estava embutido, o estágio nomeou a
+variante e parou ali, sem segunda liberação e sem prova de vida, que pelo critério da fila anterior é
+resultado nomeado e não sucesso do estágio. Estado depois: configuração `00000001`, status `00000001`,
+opção `00000000` com o bit 15 em reset, `INTSR0` `40000000` e `ISSR` 0, 1, 0 e 0. O `tchub=4` não rodou,
+porque a fila para na primeira divergência e ele só fala com um hub que provou vida.
+
+A variante 1 foi extraída somente leitura dos dois slots do vendor pelo TWRP temporário bootado só pela
+RAM: `os.checked_1.bin` e `os.checked_1.b.bin` com 144476 bytes cada e SHA-256
+`1e9e96ca1dfd90d6551b1b58c64e0fd743e2b351aeadd2ce72053f5db4c401ac` idêntico slot a slot, copiados para
+fora do repositório ao lado dos demais binários, no desktop e na máquina do aparelho. Aparelho livre em
+fastboot no slot `b`, com a trava liberada às 10:55:38 -03.
+
+Os estágios 3 e 4 foram atualizados off-line para embutir também a variante 1, sem bootar e sem pegar
+trava: cabeçalho gerado fora do repositório com o bootloader, o `os.checked_0` e o `os.checked_1`;
+tamanhos e SHA-256 dos três conferidos no kernel contra os valores registrados antes de qualquer escrita;
+144476 bytes conferidos dentro da região code `0x800..0x2a800`, de 172032 bytes; pedido da variante 0 ou
+da 1 atendido baixando a variante pedida por cima na região code, com `ISSR0 = 1`, pronto `ISSR1 = 99`
+com `ISSR2 = 0` e prova de vida pelo alive até onze envios, na ordem e nos valores já fechados do driver
+do fabricante; e pedido de variante diferente de 0 e 1 nomeado, parando sem segunda liberação. Bancada
+com 595 conferências sem falha nesta máquina e na geração, incluindo as variantes embutidas e o encaixe
+na região code. Na regeneração no desktop pelo caminho existente, a primeira tentativa parou nas strings
+antes de imagem alguma sair, porque tocar a cópia compilada na árvore do kernel impedia a sincronização
+do fonte novo; corrigido o script para tocar o fonte em `drivers/`, as strings do kernel conferiram o
+caminho novo. Firmware só na imagem, cabeçalho gerado apagado depois e nenhum identificador no
+repositório. Imagens `hello` com `restart_to=fastboot` conferido nos boot-args impressos de cada uma e
+retorno em 120 s, em pasta própria nova no desktop e na máquina do aparelho, sem apagar nem sobrescrever
+as imagens anteriores nem imagem de outra frente, com tamanho e SHA-256 idênticos dos dois lados e
+6,1 GiB livres na máquina do aparelho depois da cópia. Nenhum boot foi feito e nenhuma trava foi pega
+nesta rodada de regeneração.
+
+| Imagem | Tamanho | SHA-256 |
+|---|---|---|
+| `xnu-troika-sensores-tchub3.img` (`tchub=3`) | 28.241.920 bytes | `2d92b637a72008a0de9ad00df0e8bc4ee162635e8705f0f76727238661dffdeb` |
+| `xnu-troika-sensores-tchub4.img` (`tchub=4`) | 28.241.920 bytes | `a6fe51b97f7a1008a763192293022f505f8105c9c1604be455b95a28c5dd5b0e` |
+
+A sessão seguinte, na vez do aparelho, é um boot pela RAM de cada imagem com pré-voo de tamanho e hash na
+máquina dele, trava e log bruto fora do repositório, parando na primeira divergência e com retorno ao
+fastboot no slot `b` conferido. Sucesso do `tchub=3` é repetir a sequência já vista até o pedido multi-OS
+e fechar o que faltou: variante 1 baixada por cima na região code com 144476 bytes, `ISSR0 = 1`, pronto
+`ISSR1 = 99` com `ISSR2 = 0`, alive respondido dentro dos onze envios, linha de conclusão do estágio e
+estado depois coerente com a CPU fora do reset, sem segunda liberação. Pedido de variante diferente de 0
+e 1 fecha o número a extrair somente leitura e embutir, antes de repetir o estágio. Sucesso do
+`tchub=4`, só depois do `tchub=3` fechar, é o do estágio 3 mais o registrador de versão do mailbox, o
+`SensorMap` coerente com os chips nomeados pelo log do Android e as consultas de versões e de apps
+respondendo aos pacotes host-hub, sem sensor ligado. Timeout de configuração ou de alive, watchdog ou
+panic param a fila sem repetir liberação, e o caminho direto só volta depois de reinício que devolva o
+hub ao reset ou de desligamento ordenado provado.
