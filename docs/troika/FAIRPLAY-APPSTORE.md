@@ -3823,3 +3823,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   (ex: /private/var/hakios-store/... via GSA_PROBE_NATIVE_STATE_DIR ou default adequado ao guest),
   nova imagem cycle-only, revisao, boot. Lock libertado apos captura.
 
+
+- **fairplay-143 guest boot (VALIDADO): ciclo ADI real COMPLETO no aparelho.** Log 1,3 MB,
+  0 panic. fp143.txt: rede publicada, resolve/tcp ok; cycle_start cpim 276, kbsync 212, finish
+  HTTP 200 (setting 375/transport 16/keybag 0), cycle_end_ok, state 526B, cycle_persist_ok
+  envelope 779B em /private/var/hakios-store/gsa-probe-native-state, mint amd 32/amd_m 80,
+  persist2, REAL_CYCLE_OK. Segunda invocacao separada: mint_saved_ok=1 (amd 32/amd_m 80,
+  provisioning 526B recarregado do disco) + MINT_SAVED_OK. Ou seja, no guest e sem freshfaird:
+  Start->finish->End->State->persistir->reabrir->mint, incluindo reabertura a partir do estado
+  gravado. Keybag continua 0B (nao exercitado). Proximo: cadeia login (SRP nativa -> SP ->
+  cycle com SP real -> mint fresco -> tentativa autenticada) num orquestrador guest unico.
