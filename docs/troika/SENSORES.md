@@ -60,6 +60,7 @@ As amostras saem em `/dev/hakios-sensors`, a mesma interface do driver do Galaxy
 | `tsens=2` | liga os quatro barramentos e **lê** a identidade de cada chip, três tentativas por endereço com o erro de cada uma no log; nada é escrito nos chips |
 | `tsens=3` | configura os chips encontrados e publica as amostras; uma linha `tsens: accel raw …` a cada 5 s |
 | `tsens=4` | os dois chips que o `tsens=2` não achou: identidade do BH1726 nos I2C do CMGP nunca sondados e `WHO_AM_I` do LSM6DSM por bit-bang SPI nos pinos `gph0`, restaurando os pinos; nada escrito nos chips |
+| `tsens=5` | o LSM6DSM depois do MISO mudo do `tsens=4`: se o AP dirige os pinos `gph0` com o hub em reset, se o MISO segue o pull do SoC e a variante I2C nos mesmos pinos com CS alto (`WHO_AM_I`, `CTRL3_C` e `CTRL4_C` crus); só leitura, pinos restaurados |
 
 Outros: `tsens_ldo=1` (com o `tsens=1` ou o `tsens=4`, lê os registradores de controle dos LDOs do S2MPU09 via
 ACPM, sem escrever em registrador do PMIC; a imagem precisa levar `troika_pm=2`, senão o ACPM passivo devolve
@@ -218,3 +219,63 @@ LSM6DSM, trilho ou população do BH1726, eixos, limiar, escala de luz e rotaç�
 LSM6DSM é a variante I2C nos mesmos pinos ou o controlador USI do SHUB; se responder, ligá-lo no
 `tsens=3` com gravidade perto de 4098 contagens e giroscópio. Detalhe em
 [SENSORES-TESTES.md](SENSORES-TESTES.md).
+
+### O silêncio do LSM6DSM, hipóteses separadas off-line (2027-01-01, depois da quarta sessão)
+
+O `tsens=4` viu MISO em `00 00` nas três tentativas. Quatro hipóteses foram separadas off-line com o
+device tree e o kernel GPL da Motorola como fonte de fatos, sem cópia, e com o datasheet do chip. Nenhuma
+está provada; o estágio `tsens=5` existe para separar as três primeiras num boot curto, só leitura.
+
+**Alimentação: nenhum LDO pode ser nomeado.** O device tree da placa não tem nó do LSM6DSM nem
+`*-supply` para ele ou para o CHUB, e o driver do hub no kernel do AP não liga regulador de sensor
+nenhum, o que sustenta alimentação sempre ligada, pré-configurada ou comandada fora do caminho do AP,
+sem provar nenhuma das três. Os LDOs genéricos capazes de 1,8 V e marcados always-on (LDO3, LDO7,
+LDO13, LDO14 e LDO39) são candidatos só por eliminação, e o S2MPU09 tem ainda LDO15 a LDO32 com
+registradores definidos mas ausentes do device tree, então o trilho pode estar num LDO que o AP nem
+expõe. Os valores lidos no `tsens=4` (`LDO_CTRL1 = 15`, `LDO_CTRL2 = 01`, `EXT_EN = 00`, erro 0) provam
+o caminho ACPM, não tensão em pino nenhum: a semântica bit a bit desses três registradores não está nas
+fontes públicas consultadas, e `EXT_EN = 00` não prova LDO desligado. O chip aceita `Vdd` de 1,71 V a
+3,6 V e `Vdd_IO` de 1,62 V a 3,6 V, então um trilho só de 1,8 V serve aos dois, e bússola e TMD3702
+respondendo provam que existe trilho de sensor de 1,8 V ativo, sem provar que o LSM6DSM esteja nele.
+Não sabido: qual LDO alimenta `Vdd` e `Vdd_IO`, se compartilham trilho e se algum enable externo
+participa. Nenhuma escrita em regulador entra na fila sem essa identificação.
+
+**Pinos `gph0`: dirigíveis pelo AP é provável, não provado.** O bloco de pinos do SHUB
+(`pinctrl@11080000`) é nó do Linux do AP e o PMUCAL separa liberar a configuração do bloco de liberar a
+CPU do CHUB, então com só a CPU em reset e o domínio alimentado o AP deve dirigir os pinos. Se o reset
+for o do bloco inteiro, com power e bus desligados, não dirige. O `tsens=5` prova isso direto: dirige
+CLK, MOSI e CS_N em dois padrões e lê o DAT de volta, e testa o MISO contra pull-up, pull-down e nenhum
+pull do SoC. DAT seguindo o padrão prova pinos do AP; MISO seguindo o pull prova que nada do lado do
+chip o dirige naquele estado, o que aponta alimentação ou chip em I2C/3 fios; MISO segurando nível
+próprio contra o pull prova o chip dirigindo.
+
+**Variante I2C nos mesmos pinos: fechada no datasheet, implementada no `tsens=5`.** Com CS alto o chip
+seleciona I2C: SCL no pino de CLK (`gph0-0`), SDA no de MOSI (`gph0-1`) e o bit de endereço no pino
+SDO/SA0, que é o MISO (`gph0-2`), então os endereços são `0x6a` com SA0 baixo e `0x6b` com SA0 alto, e
+os dois são sondados com o nível do SA0 lido antes. SCL e SDA são open-drain por mão: puxados para
+baixo como saída e liberados como entrada com pull-up do SoC, devagar, com espera de clock stretching;
+o datasheet pede pull-up externo de referência 10 kΩ para `Vdd_IO`, e se o pull interno do SoC basta é
+parte do que o boot prova ou refuta. A leitura é só identidade: `WHO_AM_I` (`0x0f`, quer `0x6a`) e, se
+algo der ACK, `CTRL3_C` (`0x12`) e `CTRL4_C` (`0x13`) crus. ACK com `0x6a` prova chip alimentado e
+pinos certos, e o caminho fecha por I2C mesmo sem SPI. NACK nos dois endereços com pinos dirigíveis
+aponta alimentação, `I2C_disable` gravado ou mapeamento errado, sem provar ausência.
+
+**Bit de 3 fios: lê-se, não se escreve ainda.** O SIM é o bit 3 do `CTRL3_C`, padrão 0 para 4 fios; com
+SIM ativo o dado de leitura sai pelo MOSI e o MISO fica mudo, o que é consistente com o `00 00` sem ser
+prova. O `I2C_disable` é o bit 2 do `CTRL4_C` e, se estiver ativo, o I2C não limpa o próprio bit. O
+`tsens=5` lê os dois registradores crus sem escrever; limpar SIM só entra depois, com
+leitura-modificação-escrita preservando os demais bits e leitura de volta, se a leitura mostrar o bit.
+
+**Controlador USI do SHUB: levantado, desenhado e bloqueado.** O bloco em `0x110C0000` é o USI_SHUB00
+em modo SPI, núcleo Samsung da família `s3c64xx`, janela `0x100`, FIFO de 64 bytes; a palavra de modo
+em `0x11013000` vale `0x2` para SPI, CLK/MOSI/MISO usam função 2 em `gph0-0` a `gph0-2` e o CS em
+`gph0-3` pode ser nSS do controlador (função 2) ou GPIO (função 1), sem o device tree decidir. Os
+clocks foram levantados das fontes do fabricante: cadeia CMU_APM para o bus SHUB, mux de usuário e
+divisor do USI00 no CMU_SHUB (`0x11000000`), gates folha e QCH com endereços e campos nomeados, e SCK
+igual a um quarto do IPCLK no caminho `clk_from_cmu`. O que não fecha para implementar no escuro: se o
+domínio SHUB já vem alimentado e liberado neste estado de boot, a semântica prática de QCH/HWACG em
+bare-metal, se `USI_OPTION` precisa dos bits de HWACG e a escolha do CS. Esse estágio só entra depois
+que o `tsens=5` disser se pinos e chip respondem; se o chip responder por I2C, o USI nem é necessário
+para fechar sensores. Se responder, a ligação no `tsens=3` já está desenhada sem estar ligada: o
+transporte I2C do `tsens=5` é reutilizável, com gravidade perto de 4098 contagens em módulo e
+giroscópio publicando, para a sessão seguinte provar no `hello` e no iOS.
