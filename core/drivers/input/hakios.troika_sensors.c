@@ -1942,22 +1942,22 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 		stats->last[2] = v[2];
 		if (publish) {
 			switch (type) {
-			case 1:
+			case 32:
 				post(HAKIOS_SENSOR_ACCEL, TSENS_ACCEL_RANGE_G, tchub_accel_counts(v[0]),
 				    tchub_accel_counts(v[1]), tchub_accel_counts(v[2]));
 				break;
-			case 4:
+			case 6:
 				post(HAKIOS_SENSOR_GYRO, 0, tchub_gyro_counts(v[0]), tchub_gyro_counts(v[1]),
 				    tchub_gyro_counts(v[2]));
 				break;
-			case 2:
+			case 8:
 				post(HAKIOS_SENSOR_MAG, 0, tchub_mag_counts(v[0]), tchub_mag_counts(v[1]),
 				    tchub_mag_counts(v[2]));
 				break;
-			case 5:
+			case 12:
 				post(HAKIOS_SENSOR_LIGHT, 0, v[0] / 1000, 0, 0);
 				break;
-			case 8:
+			case 13:
 				/* distance in milli-cm as reported; near is under 5 cm until measured */
 				post(HAKIOS_SENSOR_PROXIMITY, 0, v[0] < 5000 ? 1 : 0, v[0], 0);
 				break;
@@ -2135,46 +2135,28 @@ static void
 tchub_stage5_read(struct tchub_hw *hw)
 {
 	/*
-	 * Type sweep: the configuration type is the firmware's internal sensType, not the Android
-	 * type (configuring 8 delivered magnetometer batches, event 0x208). Each type from 1 to 35
-	 * is enabled alone for two seconds and the event types and first values are logged, so the
-	 * mapping is observed on this device instead of guessed.
+	 * One sensor at a time, LSM6DSM first, with the firmware's internal types as observed in
+	 * the sweep of 2027-01-02: accelerometer config 1 (event 32), gyroscope 6, magnetometer 8,
+	 * light 12 in lux, proximity 13 in cm. Values are float SI milli-units as reported.
 	 */
-	for (uint8_t type = 1; type <= 35; type++) {
-		struct tchub_batch_stats stats = { 0 };
-		char name[16];
+	bool accel = tchub_stage5_one(hw, 1, "accelerometer", 50);
+	bool gyro = tchub_stage5_one(hw, 6, "gyroscope", 50);
+	bool mag = tchub_stage5_one(hw, 8, "magnetometer", 10);
+	bool light = tchub_stage5_one(hw, 12, "light", 5);
+	bool prox = tchub_stage5_one(hw, 13, "proximity", 5);
 
-		name[0] = 't'; name[1] = 'y'; name[2] = 'p'; name[3] = 'e'; name[4] = ' ';
-		name[5] = (char)('0' + type / 10); name[6] = (char)('0' + type % 10); name[7] = 0;
-		if (!tchub_sensor_cmd(hw, type, 1, 10)) {
-			continue;
-		}
-		tchub_collect(hw, 2, false, &stats);
-		tchub_sensor_cmd(hw, type, 0, 0);
-		{
-			struct tchub_batch_stats drain = { 0 };
-
-			tchub_collect(hw, 1, false, &drain);
-			stats.samples += drain.samples;
-			if (!stats.have && drain.have) {
-				stats.first[0] = drain.first[0];
-				stats.first[1] = drain.first[1];
-				stats.first[2] = drain.first[2];
-				stats.have = true;
-			}
-		}
-		say("tchub: 5: sweep %s: %u samples, first %d %d %d milli-units\n", name, stats.samples,
-		    stats.first[0], stats.first[1], stats.first[2]);
-	}
 	tchub_log_dump(hw, "at the end");
+	say("tchub: 5: summary: accelerometer %s, gyroscope %s, magnetometer %s, light %s, proximity %s\n",
+	    accel ? "samples" : "no sample", gyro ? "samples" : "no sample", mag ? "samples" : "no sample",
+	    light ? "samples" : "no sample", prox ? "samples" : "no sample");
 }
 
 static void
 tchub_stage6_publish(struct tchub_hw *hw)
 {
 	static const struct { uint8_t type; const char *name; uint32_t rate; } sensors[5] = {
-		{ 1, "accelerometer", 50 }, { 4, "gyroscope", 50 }, { 2, "magnetometer", 10 },
-		{ 5, "light", 5 }, { 8, "proximity", 5 },
+		{ 1, "accelerometer", 50 }, { 6, "gyroscope", 50 }, { 8, "magnetometer", 10 },
+		{ 12, "light", 5 }, { 13, "proximity", 5 },
 	};
 	struct tchub_batch_stats stats = { 0 };
 
