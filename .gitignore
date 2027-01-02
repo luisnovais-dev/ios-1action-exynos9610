@@ -46,3 +46,6 @@ core/apple-hal/
 # instalador do troika: cópias do aparelho
 troika-state/
 troika-build.conf
+
+# CHUB firmware from the phone vendor, embedded only in a local test image
+core/drivers/input/hakios.troika_chub_fw.h

@@ -41,6 +41,13 @@
  * already read and the CMU QCH words the design names are read; the mailbox version/status and the SRAM are left
  * unread because their offsets and read side effects are not closed in a manufacturer source, and no clock or gate
  * is turned on to reach them. Nothing is written anywhere.
+ * tchub=2: stage 2, load the hub firmware into its SRAM without releasing its CPU and without a mailbox event,
+ * stopping before the option register. The firmware comes from the phone's own vendor, embedded only in the test
+ * image through a generated header that is not in this repository (hakios.troika_chub_fw.h, git-ignored); without
+ * that header this step refuses and writes nothing. Sizes and SHA-256 are checked before any SRAM write, the SRAM
+ * is zeroed, the bootloader goes to its base and the OS to the code offset its bootargs declare, and the whole
+ * SRAM is read back and compared. Boot mode, hub clock, QCH, the register dump and the option register are stage
+ * 3 and are not touched here.
  * tsens_force=1: go on although the hub seems to be running. tsens_accel=, tsens_mag=: how the chip's axes turn into
  * the phone's (Android's frame: x right, y up, z out of the screen), three signed letters, "+x+y+z" by default (not
  * measured yet). tsens_near=N: proximity counts above N are "near" (default 100, not calibrated).
@@ -90,6 +97,8 @@ say(const char *format, ...)
 /* ---- where things are ---- */
 #define PMU_CHUB_PA     0x11863000UL    /* +0xD20 configuration, +0xD24 status, +0xD28 option (bit 15: released) */
 #define CMU_QCH_PA      0x11003000UL    /* +0x10 QCH of the hub block, +0x18 QCH of its CM4 (design inventory) */
+#define CHUB_SRAM_PA    0x11200000UL    /* the hub's SRAM, 256 KiB (design inventory) */
+#define CHUB_SRAM_SIZE  0x40000U
 #define SYSREG_CMGP_PA  0x11C10000UL
 #define PINCTRL_PA      0x11C20000UL    /* gpm(n) at n * 0x20: CON +0, DAT +4, PUD +8 */
 #define CMU_CMGP_PA     0x11C00000UL
@@ -1080,6 +1089,231 @@ tchub_look(void)
 	say("tchub: 1: done\n");
 }
 
+/*
+ * tchub=2, stage 2 of the CHUB design: load the firmware into the hub SRAM without releasing its CPU, without a
+ * mailbox event and stopping before the option register. The map is the bootargs inside the bootloader image at
+ * SRAM+256, read in stage 0 from this phone's vendor and closed against the manufacturer driver's structure
+ * (drivers/staging/nanohub/chub_ipc.h, facts only): magic "Nanohub OS", ipc_version 190128, then start/end pairs
+ * bl 0..0x800, code 0x800..0x2a800, ipc 0x2a800..0x2ec00, ram 0x2ec00..0x40000, shared 0x40000..0x40000 and
+ * dump 0..0x40000. The driver zeroes the SRAM, copies the bootloader to the base and the OS to code_start, and
+ * only later, in its power-on path, writes boot mode and hub clock, adjusts QCH and releases the CPU; those are
+ * stage 3 here and are not touched. Its IPC map initialisation also writes inside the SRAM and raises a mailbox
+ * event, which this stage does not do either.
+ *
+ * The firmware bytes are embedded only in the test image, through hakios.troika_chub_fw.h generated on the build
+ * machine from this phone's own vendor and never committed. Without that header, or with a size or SHA-256 that
+ * does not match stage 0, nothing is written.
+ */
+#if __has_include("hakios.troika_chub_fw.h")
+#include "hakios.troika_chub_fw.h"
+#define TCHUB_HAVE_FW 1
+#endif
+
+/* SHA-256, written here so the load can check the embedded firmware before writing any of it. */
+static const uint32_t tchub_sha_k[64] = {
+	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+	0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+	0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+	0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+	0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+	0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+	0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+	0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+};
+
+static uint32_t
+tchub_rotr(uint32_t x, int n)
+{
+	return (x >> n) | (x << (32 - n));
+}
+
+static void
+tchub_sha256(const unsigned char *data, uint32_t len, unsigned char out[32])
+{
+	uint32_t h[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+	uint64_t bits = (uint64_t)len * 8;
+	uint32_t total = ((len + 9 + 63) / 64) * 64;
+
+	for (uint32_t base = 0; base < total; base += 64) {
+		uint32_t w[64];
+		for (int i = 0; i < 16; i++) {
+			uint32_t v = 0;
+			for (int j = 0; j < 4; j++) {
+				uint32_t at = base + i * 4 + j;
+				unsigned char c = 0;
+				if (at < len) {
+					c = data[at];
+				} else if (at == len) {
+					c = 0x80;
+				} else if (at >= total - 8) {
+					c = (unsigned char)(bits >> (8 * (total - 1 - at)));
+				}
+				v = (v << 8) | c;
+			}
+			w[i] = v;
+		}
+		for (int i = 16; i < 64; i++) {
+			uint32_t s0 = tchub_rotr(w[i - 15], 7) ^ tchub_rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+			uint32_t s1 = tchub_rotr(w[i - 2], 17) ^ tchub_rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+			w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+		}
+		uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+		for (int i = 0; i < 64; i++) {
+			uint32_t s1 = tchub_rotr(e, 6) ^ tchub_rotr(e, 11) ^ tchub_rotr(e, 25);
+			uint32_t ch = (e & f) ^ (~e & g);
+			uint32_t t1 = hh + s1 + ch + tchub_sha_k[i] + w[i];
+			uint32_t s0 = tchub_rotr(a, 2) ^ tchub_rotr(a, 13) ^ tchub_rotr(a, 22);
+			uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+			uint32_t t2 = s0 + maj;
+			hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+		}
+		h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+	}
+	for (int i = 0; i < 8; i++) {
+		out[i * 4] = (unsigned char)(h[i] >> 24);
+		out[i * 4 + 1] = (unsigned char)(h[i] >> 16);
+		out[i * 4 + 2] = (unsigned char)(h[i] >> 8);
+		out[i * 4 + 3] = (unsigned char)h[i];
+	}
+}
+
+static bool
+tchub_hash_is(const unsigned char *data, uint32_t len, const unsigned char want[32])
+{
+	unsigned char got[32];
+	tchub_sha256(data, len, got);
+	for (int i = 0; i < 32; i++) {
+		if (got[i] != want[i]) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static uint32_t
+tchub_le32(const unsigned char *p)
+{
+	return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static void
+tchub_state(const char *when, vm_offset_t pmu_block, vm_offset_t qch)
+{
+	say("tchub: 2: %s: configuration %08x, status %08x, option %08x (bit 15: %s), QCH %08x, QCH CM4 %08x\n",
+	    when, rd(pmu_block + 0xd20), rd(pmu_block + 0xd24), rd(pmu_block + 0xd28),
+	    (rd(pmu_block + 0xd28) & 0x8000) ? "released" : "in reset", rd(qch + 0x10), rd(qch + 0x18));
+}
+
+static void
+tchub_load(void)
+{
+	vm_offset_t pmu_block = ml_io_map(PMU_CHUB_PA, 0x1000);
+	vm_offset_t qch = ml_io_map(CMU_QCH_PA, 0x1000);
+
+	if (!pmu_block || !qch) {
+		say("tchub: 2: a block could not be mapped; nothing written\n");
+		return;
+	}
+	tchub_state("before", pmu_block, qch);
+	if (rd(pmu_block + 0xd28) & 0x8000) {
+		say("tchub: 2: the hub CPU is not in reset; refusing to load, nothing written\n");
+		return;
+	}
+#ifndef TCHUB_HAVE_FW
+	say("tchub: 2: no firmware embedded in this image (hakios.troika_chub_fw.h absent); nothing written\n");
+	return;
+#else
+	/* Stage 0 sizes, and the bootloader hash stage 0 recorded; the OS hash is the one the build checked. */
+	static const unsigned char bl_sha_want[32] = {
+		0x14, 0xb1, 0xf1, 0x3a, 0xfe, 0x62, 0x1d, 0x87, 0xcf, 0x3e, 0x8b, 0x9c, 0xc9, 0x4a, 0x04, 0x29,
+		0xc9, 0x4d, 0xc1, 0x72, 0x68, 0xf5, 0x39, 0xb3, 0x05, 0xe2, 0xbf, 0xf2, 0x76, 0x84, 0x04, 0x83
+	};
+	if (TCHUB_BL_LENGTH != 1016 || TCHUB_OS_LENGTH != 113340) {
+		say("tchub: 2: embedded sizes %d and %d do not match stage 0 (1016 and 113340); nothing written\n",
+		    TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+		return;
+	}
+	if (!tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, bl_sha_want) ||
+	    !tchub_hash_is(tchub_bl, TCHUB_BL_LENGTH, tchub_bl_sha256) ||
+	    !tchub_hash_is(tchub_os, TCHUB_OS_LENGTH, tchub_os_sha256)) {
+		say("tchub: 2: embedded firmware hash does not match stage 0; nothing written\n");
+		return;
+	}
+	say("tchub: 2: firmware sizes and SHA-256 match stage 0 (bl %d bytes, os %d bytes)\n",
+	    TCHUB_BL_LENGTH, TCHUB_OS_LENGTH);
+
+	/* The bootargs inside the bootloader image declare the map; check it before trusting any offset. */
+	const unsigned char *map = tchub_bl + 256;
+	static const char magic[11] = "Nanohub OS";
+	for (int i = 0; i < 10; i++) {
+		if (map[i] != (unsigned char)magic[i]) {
+			say("tchub: 2: bootargs magic is not Nanohub OS; nothing written\n");
+			return;
+		}
+	}
+	uint32_t ipc_version = tchub_le32(map + 16);
+	uint32_t bl_start = tchub_le32(map + 20), bl_end = tchub_le32(map + 24);
+	uint32_t code_start = tchub_le32(map + 28), code_end = tchub_le32(map + 32);
+	uint32_t ipc_start = tchub_le32(map + 36), ipc_end = tchub_le32(map + 40);
+	uint32_t ram_start = tchub_le32(map + 44), ram_end = tchub_le32(map + 48);
+	uint32_t shared_start = tchub_le32(map + 52), shared_end = tchub_le32(map + 56);
+	uint32_t dump_start = tchub_le32(map + 60), dump_end = tchub_le32(map + 64);
+	say("tchub: 2: bootargs ipc_version %u, bl %x..%x, code %x..%x, ipc %x..%x, ram %x..%x, shared %x..%x, dump %x..%x\n",
+	    ipc_version, bl_start, bl_end, code_start, code_end, ipc_start, ipc_end, ram_start, ram_end,
+	    shared_start, shared_end, dump_start, dump_end);
+	if (ipc_version != 190128 || bl_start != 0 || bl_end != 0x800 || code_start != 0x800 || code_end != 0x2a800 ||
+	    ipc_start != 0x2a800 || ipc_end != 0x2ec00 || ram_start != 0x2ec00 || ram_end != CHUB_SRAM_SIZE ||
+	    shared_start != CHUB_SRAM_SIZE || shared_end != CHUB_SRAM_SIZE || dump_start != 0 ||
+	    dump_end != CHUB_SRAM_SIZE || TCHUB_BL_LENGTH > bl_end - bl_start ||
+	    TCHUB_OS_LENGTH > code_end - code_start) {
+		say("tchub: 2: bootargs map does not match the stage 0 map; nothing written\n");
+		return;
+	}
+
+	vm_offset_t sram = ml_io_map(CHUB_SRAM_PA, CHUB_SRAM_SIZE);
+	if (!sram) {
+		say("tchub: 2: the SRAM could not be mapped; nothing written\n");
+		return;
+	}
+	for (uint32_t at = 0; at < CHUB_SRAM_SIZE; at += 4) {
+		wr(sram + at, 0);
+	}
+	for (uint32_t at = 0; at < TCHUB_BL_LENGTH; at += 4) {
+		wr(sram + at, tchub_le32(tchub_bl + at));
+	}
+	for (uint32_t at = 0; at < TCHUB_OS_LENGTH; at += 4) {
+		wr(sram + code_start + at, tchub_le32(tchub_os + at));
+	}
+	say("tchub: 2: SRAM zeroed, bootloader at 0 (%d bytes), OS at %x (%d bytes); option register not touched\n",
+	    TCHUB_BL_LENGTH, code_start, TCHUB_OS_LENGTH);
+
+	/* Read the whole SRAM back: the two images where they were put, zero everywhere else. No second load. */
+	uint32_t bad = 0, first_bad = 0;
+	for (uint32_t at = 0; at < CHUB_SRAM_SIZE; at += 4) {
+		uint32_t want = 0;
+		if (at < TCHUB_BL_LENGTH) {
+			want = tchub_le32(tchub_bl + at);
+		} else if (at >= code_start && at < code_start + TCHUB_OS_LENGTH) {
+			want = tchub_le32(tchub_os + (at - code_start));
+		}
+		if (rd(sram + at) != want) {
+			if (bad == 0) {
+				first_bad = at;
+			}
+			bad++;
+		}
+	}
+	if (bad) {
+		say("tchub: 2: read-back differs in %u words, first at SRAM+%x; not loading again\n", bad, first_bad);
+	} else {
+		say("tchub: 2: read-back identical over the whole %u KiB SRAM\n", CHUB_SRAM_SIZE / 1024);
+	}
+	tchub_state("after", pmu_block, qch);
+	say("tchub: 2: %s; CPU not released, no mailbox event, boot mode, hub clock and QCH untouched\n",
+	    bad ? "failed" : "done");
+#endif
+}
+
 void
 hakios_troika_sensors_init(void)
 {
@@ -1088,6 +1322,10 @@ hakios_troika_sensors_init(void)
 
 	if (PE_parse_boot_argn("tchub", &tchub, sizeof(tchub)) && tchub == 1) {
 		tchub_look();
+		return;
+	}
+	if (tchub == 2) {
+		tchub_load();
 		return;
 	}
 	if (!PE_parse_boot_argn("tsens", &step, sizeof(step)) || step == 0) {
