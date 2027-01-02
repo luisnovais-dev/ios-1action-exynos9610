@@ -139,6 +139,40 @@ static int run(int argc, char **argv)
 			}
 			hw[i] = (std::uint8_t)byte;
 		}
+		/* fairplay-131 test: GSA_PROBE_HW20=1 derives the session hardware from a PERSISTED
+		 * random 20-byte HardwareId (the iauth shape: hw_ random once, saved as hardware_hex)
+		 * instead of GUID6+zeros. kbsync stays bound to the 6-byte GUID (validated): keep an
+		 * explicit guidHw copy BEFORE overwriting hw with the 20-byte value, and generate the
+		 * kbsync from guidHw only (re-review MÉDIA). State dir is REQUIRED in this mode so the
+		 * identity can never degrade to ephemeral-per-invocation. Never logged. Default off. */
+		const apple_auth::HardwareId guidHw = hw;
+		const bool hw20_mode = getenv("GSA_PROBE_HW20") != NULL && std::string(getenv("GSA_PROBE_HW20")) == "1";
+		if (hw20_mode) {
+			NSString *root20 = @((getenv("GSA_PROBE_NATIVE_STATE_DIR") ?: ""));
+			if (!root20.length) {
+				fprintf(stderr, "native-provision-probe: HW20 needs GSA_PROBE_NATIVE_STATE_DIR\n");
+				return 6;
+			}
+			NSString *dir20 = [root20 stringByAppendingPathComponent:[guid uppercaseString]];
+			NSString *hwPath = [dir20 stringByAppendingPathComponent:@"hw20.bin"];
+			std::vector<std::uint8_t> hw20;
+			bool loaded20 = read_all(hwPath, &hw20) && hw20.size() == 20;
+			if (!loaded20) {
+				hw20.assign(20, 0);
+				arc4random_buf(hw20.data(), hw20.size());
+			}
+			for (size_t i = 0; i < hw.size() && i < hw20.size(); ++i) hw[i] = hw20[i];
+			if (!loaded20) {
+				NSError *de20 = nil;
+				if (![[NSFileManager defaultManager] createDirectoryAtPath:dir20 withIntermediateDirectories:YES attributes:nil error:&de20] ||
+				    !write_all(hwPath, hw20.data(), hw20.size())) {
+					fprintf(stderr, "native-provision-probe: HW20 cannot persist hw20.bin\n");
+					return 7;
+				}
+				[[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions : @0600} ofItemAtPath:hwPath error:nil];
+			}
+			fprintf(stderr, "native-provision-probe: HW20 mode (%s)\n", loaded20 ? "loaded" : "generated");
+		}
 		NSString *stateRoot = @((getenv("GSA_PROBE_NATIVE_STATE_DIR") ?: ""));
 		NSString *stateDir = stateRoot.length ? [stateRoot stringByAppendingPathComponent:[guid uppercaseString]] : nil;
 		NSString *profilePath = stateDir ? [stateDir stringByAppendingPathComponent:@"adi.pb"] : nil;
@@ -250,7 +284,7 @@ static int run(int argc, char **argv)
 		// fairplay-116 (host): the validated ipatool chain (fairplay-115) sends
 		// {clientData, kbsync} to otp/1.5/finish, with kbsync generated for dsid ^0
 		// (storeAnisetteDSID) over the same 6-byte hardware id. Our finish omitted it.
-		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(hw.data(), 6));
+		const auto kbsync = apple_auth::generate_kbsync(~(std::uint64_t)0, apple_auth::ByteView(guidHw.data(), 6));
 		NSString *kbsync64 = @(apple_auth::base64(kbsync).c_str());
 		NSDictionary *payload = @{@"clientData" : clientData, @"kbsync" : kbsync64};
 		if (split_begin) {

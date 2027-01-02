@@ -880,6 +880,10 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
                     pass
             prov_helper_vc = os.environ.get("GSA_PROBE_NATIVE_PROVISION_HELPER", "/private/tmp/native-provision-probe")
             prov_env_vc = dict(os.environ); prov_env_vc.setdefault("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state")
+            # fairplay-131: HW20 test state must not mix with the GUID6 profile; suffix the dir.
+            if os.environ.get("GSA_PROBE_HW20") == "1":
+                prov_env_vc["GSA_PROBE_NATIVE_STATE_DIR"] = prov_env_vc["GSA_PROBE_NATIVE_STATE_DIR"] + "-hw20"
+                print("  validated-chain: HW20=1 (persisted 20-byte hardware, clean state dir)")
             # fairplay-127c: identity headers for the helper's finish (ipatool copies identity
             # minus I-MD/-M/-RINFO onto the finish POST). Values stay in env only, never printed.
             for _hn in ("X-Apple-I-MD-LU", "X-Mme-Device-Id", "X-MME-CLIENT-INFO", "X-Apple-I-Client-Time", "X-Apple-I-SRL-NO", "X-Apple-Locale", "X-Apple-I-TimeZone"):
