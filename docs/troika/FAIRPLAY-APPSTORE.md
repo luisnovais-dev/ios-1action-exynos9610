@@ -3727,3 +3727,10 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   assets NUNCA enviados. Nada da sonda executou. Lock libertado. Canal xl enter troika
   fica NAO provado neste aparelho/copia; nao repetir sem perceber porque o loader nao sobe.
 
+
+- **TWRP boot_b pela RAM (autorizado, tentativa de confirmacao sem escrita)**: imagem
+  aceite (Sending/Booting OKAY) mas nao abriu — confirmado pelo utilizador no ecra e por
+  adb vazio ao fim de 60s de polling; aparelho sumiu do USB. Nada escrito, lock libertado.
+  A via TWRP para escrever userdata fica NAO provada neste aparelho; voltar ao metodo
+  documentado e adb reboot recovery a partir do Android ja iniciado.
+
