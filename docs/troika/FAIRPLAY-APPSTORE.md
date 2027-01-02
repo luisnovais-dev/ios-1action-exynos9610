@@ -3675,3 +3675,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   45ba42d52acbc342aac03489628fe0fe1108c4bcfcec00573d7f33d16e8ebef4 (so muda rc.jobs).
   Log USB util: /private/tmp/fairplay-137-usb.log (captura fpcap antes do boot).
 
+
+- **Boot autorizado da 137b: runner EXECUTA no guest.** Log USB (fpcap antes do boot):
+  `adihelper: vector: challenge must be a 347-byte SPIM (got 1 bytes)` apos
+  `fpdec-probe --truncate` e a chamada via /redwood/bin/adihelper. Ou seja: binario
+  Mach-O arm64 iOS com ldid carrega por dyld e o Go arranca ate a validacao de argumentos
+  NESTE guest. Isto NAO prova JIT-Unicorn nem assets (o guard de tamanho sai antes de
+  OpenModernADI/Load). A seguir: mesmo vector com o SPIM real de 347 B (fixture publica)
+  exercita LoadStoreAMD+Unicorn; assets vao por /var/mobile/Library/Caches (HOME do guest,
+  RAM), nao no ramdisk. Imagem/log: fairplay-137b-sonda.img 45ba42d5..., log 1,3 MB.
+
