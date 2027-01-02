@@ -3253,3 +3253,14 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   (serial aberto antes do `fastboot boot`, janela longa) -- ler, por ordem: `body guid rewritten`,
   `matches=1`, finish 797 B, resposta da tentativa real (esperado sair do `SM`).
 
+
+- **Resultado do boot 122 (mesma entrada, apos a prova pendente)**: imagem `b1b00f1e…`, captura
+  serial continua aberta antes do boot (`/private/tmp/fairplay-122-login.log`). A reconciliacao
+  pegou: `body guid rewritten … (was len=40)`, `matches=1 (body len=12, class=plain)`, finish
+  `{clientData,kbsync}` 797 B, perfil persistido, tentativa real com AMD fresco → **ainda
+  `HTTP 200 Content-Length=261, customerMessage=AMD-Action::SM`** (Authentication Failed no
+  App Store). Ou seja: identidade body==finish esta reconciliada e o servidor mesmo assim pede
+  outro passo `SM` -- a divergencia corpo/finish NAO era o (unico) bloqueio; o suspeito passa
+  a ser o contexto da sessao/tentativa real (headers/sessao que a sonda nao tem e o strip nao
+  calibra igual ao validado) ou o significado proprio do `SM` apos um `SP` ja completado.
+
