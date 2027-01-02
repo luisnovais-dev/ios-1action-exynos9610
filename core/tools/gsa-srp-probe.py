@@ -901,8 +901,77 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
             # fairplay-130: GSA_PROBE_CHAIN_TRANSPORT=single runs the finish POST on THIS chain's
             # continuous opener (same jar/session as the native attempts) instead of the helper's
             # own ephemeral session: begin (crypto only) -> vc_post(finish) -> finish (crypto only).
-            chain_single = os.environ.get("GSA_PROBE_CHAIN_TRANSPORT", "") == "single" and not chain_adi_real
+            chain_single = os.environ.get("GSA_PROBE_CHAIN_TRANSPORT", "") == "single" and not chain_adi_real and os.environ.get("GSA_PROBE_CROSS_B", "") != "1"
+            # fairplay-134 cell B: GSA_PROBE_CROSS_B=1 -- REAL generation (adihelper start-real
+            # CPIM) x OUR finish (finish-external on the decrypted real body). Isolates whether
+            # our consumption/presentation is at fault. Falls through to normal paths on failure.
+            chain_cross_b = os.environ.get("GSA_PROBE_CROSS_B", "") == "1" and not chain_adi_real
+            if os.environ.get("GSA_PROBE_CROSS_B", "") == "1" and chain_adi_real:
+                print("  validated-chain: CROSS-B ignored (incompatible with GSA_PROBE_CHAIN_ADI=real)")
             fresh_vc = None
+            if challenge_vc and chain_cross_b and os.path.exists(adi_helper_vc) and os.path.exists(prov_helper_vc):
+                _td = "/private/tmp/cross-b-" + guid
+                _sp_f = os.path.join(_td, "sp.b64"); _cp_f = os.path.join(_td, "cpim.b64"); _bd_f = os.path.join(_td, "body.b64")
+                try:
+                    print("  validated-chain: CROSS-B (real start x our finish)")
+                    sr = subprocess.run([adi_helper_vc, "start-real", guid, challenge_vc],
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300, env=prov_env_vc)
+                    sd = dict(_l.split("=", 1) for _l in sr.stdout.decode().splitlines() if "=" in _l)
+                    if sr.returncode == 0 and sd.get("CPIM"):
+                        body_extract = os.environ.get("GSA_PROBE_BODY_EXTRACT", "/private/tmp/body-extract-probe")
+                        os.makedirs(_td, mode=0o700, exist_ok=True)
+                        try: os.chmod(_td, 0o700)
+                        except Exception: pass
+                        for _p, _v in ((_sp_f, challenge_vc), (_cp_f, sd["CPIM"])):
+                            try: os.unlink(_p)
+                            except FileNotFoundError: pass
+                            fd_x = os.open(_p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600); os.write(fd_x, _v.encode()); os.close(fd_x)
+                        be = subprocess.run([body_extract, _sp_f, _cp_f, _bd_f], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                        if be.returncode == 0:
+                            try: os.chmod(_bd_f, 0o600)
+                            except Exception: pass
+                            # kbsync exactly as the validated chain builds it (GUID6, dsid ^0)
+                            kb = subprocess.run([prov_helper_vc, "begin", guid, challenge_vc], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=prov_env_vc)
+                            kbd = dict(_l.split("=", 1) for _l in kb.stdout.decode().splitlines() if "=" in _l)
+                            kbsync_b = kbd.get("KBSYNC", "")
+                            if kb.returncode != 0 or not kbsync_b:
+                                print("  validated-chain: CROSS-B begin(KBSYNC) failed rc=%d" % kb.returncode)
+                                raise RuntimeError("cross-b kbsync")
+                            fin_body = plistlib.dumps({"clientData": sd["CPIM"], "kbsync": kbsync_b}, fmt=plistlib.FMT_XML)
+                            fin_hdrs = {"User-Agent": "Configurator/2.21 (Macintosh; OS X 27.0.1; 26A434) AppleWebKit/0625.2.5.11.6",
+                                        "Content-Type": "application/x-apple-plist", "Accept": "*/*", "Connection": "close"}
+                            for _hn in ("X-Apple-I-MD-LU", "X-Mme-Device-Id", "X-Mme-Client-Info", "X-Apple-I-Client-Time", "X-Apple-I-Srl-No", "X-Apple-Locale", "X-Apple-I-TimeZone"):
+                                _hv4 = prov_env_vc.get("GSA_PROBE_NATIVE_FINISH_" + _hn.upper())
+                                if _hv4: fin_hdrs[_hn] = _hv4
+                            st_f2, raw_f2, _rh2 = vc_post("https://auth.itunes.apple.com/auth/v1/otp/1.5/finish", fin_hdrs, fin_body)
+                            try:
+                                df2 = plistlib.loads(raw_f2)
+                                fin2 = df2.get("Response") if isinstance(df2, dict) else None
+                                if not isinstance(fin2, dict): fin2 = df2 if isinstance(df2, dict) else {}
+                                if st_f2 == 200 and fin2.get("settingInfo") and fin2.get("transportKey"):
+                                    stdin2 = "SETTINGINFO=" + str(fin2["settingInfo"]) + chr(10) + "TRANSPORTKEY=" + str(fin2["transportKey"]) + chr(10)
+                                    pf2 = subprocess.run([prov_helper_vc, "finish-external", guid, _sp_f, _bd_f], input=stdin2.encode(),
+                                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=prov_env_vc)
+                                    pdf2 = dict(_l.split("=", 1) for _l in pf2.stdout.decode().splitlines() if "=" in _l)
+                                    if pf2.returncode == 0 and pdf2.get("AMD") and pdf2.get("AMD_M"):
+                                        fresh_vc = pdf2
+                                        print("  validated-chain: CROSS-B provisioned (real start x our finish, amd=%d, amd_m=%d chars)" % (len(pdf2["AMD"]), len(pdf2["AMD_M"])))
+                                    else:
+                                        print("  validated-chain: CROSS-B finish-external failed rc=%d" % pf2.returncode)
+                                else:
+                                    print("  validated-chain: CROSS-B finish POST failed (HTTP %d, %d bytes)" % (st_f2, len(raw_f2)))
+                            except Exception as exc2:
+                                print("  validated-chain: CROSS-B finish parse error: %s" % type(exc2).__name__)
+                        else:
+                            print("  validated-chain: CROSS-B body extract failed rc=%d" % be.returncode)
+                    else:
+                        print("  validated-chain: CROSS-B start-real failed rc=%d" % sr.returncode)
+                except Exception as exc3:
+                    print("  validated-chain: CROSS-B error: %s" % type(exc3).__name__)
+                finally:
+                    for _p in (_sp_f, _cp_f, _bd_f):
+                        try: os.unlink(_p)
+                        except Exception: pass
             if challenge_vc and chain_single and os.path.exists(prov_helper_vc):
                 try:
                     pb = subprocess.run([prov_helper_vc, "begin", guid, challenge_vc],
