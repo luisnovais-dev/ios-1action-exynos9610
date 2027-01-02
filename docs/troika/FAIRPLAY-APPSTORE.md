@@ -3610,3 +3610,18 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   fora de qualquer commit. O runner iOS (opção B) está a compilar em background em
   `/private/tmp/ipatool-ios-build`; ver `/private/tmp/runner-ios-build.log`.
 
+
+- **Célula B corrida (host, 2027-01-02): geração real × finish nosso → ainda `SM`.**
+  SRP/M2 OK; `SM -> SP`; `start-real` emitiu CPIM real; o nosso `finish` (POST na sessão
+  contínua + `finish-external`) fechou e provisionou (`amd=32, amd_m=80`); par fresco
+  mintado pelo nosso helper; `3-authed` voltou **`SM`** outra vez. Temporários limpos.
+  Leitura: com start body real, o **consumo/apresentação nosso** continua implicado
+  (finish→perfil→par), não só a nossa geração. Isto estreita a divergência para
+  `make_provisioned/finish_provisioning_profile → Impl → otp/machine_id`, ou para a
+  forma como esse par é apresentado. O mint (`otp_header/machine_id_header` + counter
+  ao enviar) é o mesmo nos dois lados; o que resta comparar é o **perfil exportado**
+  (nosso `adi.pb` vs estado real) campo a campo, offline, antes de mais logins.
+- **Frente C**: `adihelper-ios-arm64` compilado (19 MB) em `/private/tmp` continua o
+  caminho para substituir o consumo inteiro pelo ADI real no aparelho; boot só com
+  autorização, lock, imagem `restart_to=fastboot` e uma sonda por vez.
+
