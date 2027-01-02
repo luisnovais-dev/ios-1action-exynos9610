@@ -1,6 +1,6 @@
 # Impressão digital: desenho e limites
 
-**Estado (2027-01-01): sem driver, nada testado no aparelho; a etapa 1, de identificação, foi feita off-line e a etapa 1b, somente leitura no vendor do próprio aparelho, foi executada na sequência só de leitura da noite.**
+**Estado (2027-01-02): sem driver de digital; a etapa 1 foi feita off-line, a etapa 1b foi somente leitura no vendor do próprio aparelho e a etapa 2 foi vista no aparelho, com o Kinibi respondendo sem inicialização. A etapa 3 está desenhada e implementada atrás de boot-arg, somente compilada em bancada isolada e ainda sem boot e sem autorização.**
 O sistema seguro é o Kinibi 410/MobiCore da Trustonic, o leitor é o ET320 da EgisTec ligado por SPI com pinos
 nomeados, e há um trustlet exposto com nome de fingerprint no vendor. Este documento é o desenho off-line da
 frente de sensores e impressão digital, com fluxo próprio separado da fila `tsens`, porque a digital não é
@@ -179,3 +179,71 @@ ET320 não foi alimentado, nenhum comando foi ao leitor, nenhum dado de dedo exi
 tocado. Visto: o Kinibi responde a este kernel sem inicialização. Não sabido: versão do Kinibi
 propriamente dita e tudo das etapas 3 a 6, que seguem fora sem decisão e ação futuras de Luis, com
 cadastro exigindo o dedo dele.
+
+## Etapa 3: desenho fechado e implementação somente compilada (2027-01-02)
+
+A etapa 3 foi dividida em dois boots, um passo por boot como nas outras frentes, e os dois estão implementados em
+`core/drivers/input/hakios.troika_sensors.c`, atrás de boot-arg, sem nenhum boot feito e sem autorização pedida ainda
+nesta rodada. No primeiro boot, `tkinibi=3`, os dois trustlets da digital são lidos da partição vendor do próprio
+aparelho e os cabeçalhos deles são conferidos, mas nenhum dos dois é carregado; depois o sistema seguro é iniciado
+com `MC_FC_INIT`, recebe os valores de inicialização, um `N-SIQ` vazio e tempo por `N_YIELD` até o estado ser 2, e
+responde a um `GET_VERSION` pelo MCP. No segundo boot, só se o primeiro passar pelo critério abaixo,
+`tkinibi=3 tkinibi_ta=1` repete isso e também abre e fecha os dois trustlets, primeiro o driver seguro
+`ffffffffd0000000000000000000000e.tlbin` e depois o aplicativo de impressão digital
+`ffffffff00000000000000000000000e.tlbin`, sem enviar comando a nenhum dos dois e sem alimentar o ET320. Em nenhum
+dos dois boots este kernel escreve em partição alguma, pede armazenamento ao sistema seguro ou responde a pedido de
+armazenamento dele. Se o próprio sistema seguro escreve no armazenamento protegido dele, o RPMB, ao iniciar ou ao
+carregar um trustlet, isso não se sabe e não se afirma em nenhum dos dois sentidos; é a decisão que o mantenedor
+toma ao autorizar o primeiro boot, sabendo que no Android esse mesmo sistema seguro inicia a cada boot com o daemon.
+
+Os fatos do protocolo vieram do driver GPL do MobiCore deste SoC, lido só como fonte de fatos e sem cópia de código,
+e cada um tem nome, valor e fonte. As chamadas são `MC_FC_INIT` em `0xBF000001` e `MC_FC_INFO` em `0xBF000002`, com
+`N_YIELD` em 3 e `N_SIQ` em 4, de `mci/mcifc.h`; a segunda é a que a etapa 2 já viu respondida neste aparelho. O bloco
+MCI segue a ordem e os tamanhos de `nq.c`: duas filas de notificação de 64 elementos, o buffer MCP de 160 bytes com
+16 de flags e 144 de mensagem, 256 sessões inter-mundos de 112 bytes e o tempo de 32 bytes, num bloco estático de
+32 KiB deste kernel, conferido contíguo página a página antes do `INIT`. Os valores de inicialização levam as flags
+de tempo e de sessões inter-mundos e o número GIC da interrupção S-SIQ, 486, que é o SPI 454 do nó `tee` do device
+tree do Exynos 9610 mais 32. Os comandos MCP são abrir sessão em 1, fechar em 3 e pedir a versão em 9, com o layout
+da mensagem de abertura e a palavra de login `GPA1` de `mci/mcimcp.h`. Um buffer vai como tabela L1 falsa de
+endereços físicos puros, 512 por tabela, que é o que o `mmu.c` deste SoC faz sempre; a página de controle, o TCI, é
+uma página zerada, como a dos drivers que o daemon carrega, e nenhuma quando o cabeçalho do trustlet diz que não há
+interface de controle. O cabeçalho MCLF e os tipos de serviço vêm de `mci/mcloadformat.h`: 1 é driver, 2 é trustlet
+SP e 3 é trustlet de sistema. Um trustlet SP precisa de contêineres que o daemon acrescenta, então ele é recusado
+antes de qualquer carga, e o estágio também para antes do `INIT` se o tamanho de um arquivo não for o da etapa 1b,
+12.527 bytes o driver e 799.985 o aplicativo, se a magia ou o UUID do cabeçalho não forem os do nome do arquivo, ou
+se o tipo de serviço não for o esperado, 1 no driver e 3 no aplicativo. Cada espera tem teto de 30 segundos, onde o
+driver do Android espera para sempre, uma thread vigia cada chamada e diz no log se uma não voltar em 30 segundos, e
+a thread do estágio fica presa ao núcleo em que começou, dizendo qual é pelo MPIDR, porque a do Android não é presa
+a núcleo nenhum e aqui a sequência inteira fica num núcleo só.
+
+A referência do S9 entrou só como arquitetura, um passo por boot, vigia e cada chamada registrada, e nenhum arquivo
+dela foi copiado nesta rodada, com a licença conferida no `LICENSE` dela: kernel sob APSL 2.0 e o restante sob MIT.
+As constantes dela não são as deste aparelho e não foram usadas: as fastcalls dela são `0xFF00000x`, a interrupção
+S-SIQ dela é o SPI 233, as tabelas dela levam flags de PTE e um tipo WSM_L2 que o driver deste SoC não usa, e o TCI
+de 36 bytes dela é o do aplicativo da Samsung, não o do aplicativo da EgisTec deste aparelho, cujo tamanho exato de
+TCI segue não sabido e é justamente uma das coisas que o segundo boot pode revelar pela recusa, registrada com o
+resultado MCP. Também não são abertos nesta etapa os drivers de partida que o daemon do Android registra, o UUID
+`FFFFFFFF000000000000000000000001` sem arquivo no vendor e o gerenciador de chaves
+`FFFFFFFFD00000000000000000000016.tlbin`; se a abertura de um trustlet for recusada por falta deles, o resultado fica
+registrado e a fila para, sem abrir mais nada no mesmo boot. Um driver seguro pode recusar o fechamento, como o
+comentário do `mcp.c` deste SoC avisa, então o fechamento do driver é registrado pelo resultado dele e não é critério
+de sucesso; o do aplicativo é.
+
+A fila, quando o mantenedor autorizar, é a mesma forma das sessões anteriores: imagem gerada na máquina do aparelho
+com a receita do troika, porque a imagem leva o boot de fábrica e os argumentos com o identificador do aparelho, que
+não entram no repositório nem no log; `restart_to=fastboot`, armazenamento somente leitura, `tkinibi=3` no primeiro
+boot e sem `tchub` nem `tsens` no mesmo boot; tamanho e SHA-256 da imagem conferidos dos dois lados antes do boot;
+trava da sessão, boot só pela RAM, retorno ao fastboot no slot `b` e ausência da trava conferidos ao fim; log bruto
+fora do repositório. O primeiro boot passa se o log mostrar os dois arquivos lidos com os tamanhos da etapa 1b e os
+cabeçalhos conferidos, o `INFO` antes do `INIT` com código 0, estado 0 e MCI `0x10007`, o `INIT` com código 0, o
+estado 2 alcançado e o `GET_VERSION` com resultado 0 e a linha de produto e versões, terminando na linha de fim do
+estágio que diz que nenhum trustlet foi carregado e o leitor não foi alimentado. Qualquer parada nomeada antes disso,
+estado 1 ou 3, código diferente de zero, teto de espera estourado ou chamada que não volta, encerra a fila sem
+repetir o boot e sem passar ao segundo. O segundo boot, com `tkinibi_ta=1` acrescentado e o resto igual, passa se os
+dois `OPEN_SESSION` voltarem com resultado 0 e sessão diferente de zero, nenhuma notificação de saída vier dos dois
+nos 500 milissegundos em que cada um recebe tempo sem comando, e o `CLOSE_SESSION` do aplicativo voltar com resultado
+0, terminando na linha de fim que diz que os dois abriram sem comando e o leitor não foi alimentado. Recusa de
+abertura com resultado MCP diferente de zero é resultado do estágio, registrado pelo número, e para a fila do mesmo
+jeito. Nada disto foi visto no aparelho: o que existe é o desenho, o código atrás de boot-arg e a compilação isolada
+do trecho novo para arm64 com as APIs simuladas, mais as bancadas de sensores, de drivers e de documentação verdes; a
+compilação do kernel inteiro e a imagem ficam para a máquina do aparelho, na autorização do primeiro boot.

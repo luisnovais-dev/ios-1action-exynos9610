@@ -2469,6 +2469,705 @@ tkinibi_info(void)
 	say("tkinibi: done: no trustlet loaded, reader not powered, nothing written\n");
 }
 
+
+/*
+ * Fingerprint stage 3 (docs/troika/IMPRESSAO-DIGITAL.md), design closed off-line 2027-01-02, compiled
+ * only: nothing here has run on the phone. tkinibi=3 starts the Kinibi secure OS (MC_FC_INIT, the init
+ * values, one empty N-SIQ, then INFO and N_YIELD until the state is 2) and asks it its version over MCP
+ * (GET_VERSION); the two fingerprint trustlets are first read from the phone's own vendor partition and
+ * their MCLF headers checked, but not loaded. tkinibi=3 tkinibi_ta=1 also opens and closes them, the
+ * secure driver first and the fingerprint application second, as Android's order has it: no command is
+ * sent to either, the ET320 reader is not powered, no finger data exists, and nothing is written to any
+ * partition. Whether the secure OS writes its own protected storage (RPMB) when it starts or when a
+ * trustlet loads is not known and is not claimed either way: this kernel asks for no storage and
+ * answers no storage request.
+ *
+ * Facts, each from the Exynos 9610's own GPL MobiCore driver (drivers/gud/gud-exynos9610, read for
+ * facts, no code copied) unless said: MC_FC_INIT 0xBF000001 and MC_FC_INFO 0xBF000002 (SMC32 fastcalls,
+ * mci/mcifc.h; INFO is the one stage 2 saw answered), N_YIELD 3, N_SIQ 4; the MCI block's order and
+ * sizes (nq.c: two 64-element notification queues, the 160-byte MCP buffer, 256 inter-world sessions
+ * of 112 bytes, the 32-byte time); the init values' flags TIME|IWP and the S-SIQ's GIC number 486
+ * (SPI 454 + 32, the tee node's interrupt in exynos9610.dtsi); MCP command numbers and the open
+ * message's layout (mci/mcimcp.h), the login word "GPA1"; a buffer passed as a fake L1 table of plain
+ * physical addresses, 512 to a table (mmu.c: WSM_L1 always, entries are page_to_phys and nothing
+ * else); a daemon-loaded driver's TCI is one page, and none at all when its header says no control
+ * interface (admin.c, mcp.c); the MCLF header's fields and service types (mci/mcloadformat.h: 1
+ * driver, 2 SP trustlet, 3 system trustlet). An SP trustlet needs containers the daemon appends, so
+ * one is refused here before any load. The stage's shape (one step per boot, a watcher, each call
+ * logged, a bound on every wait where Android's driver loops for ever) follows the Galaxy S9
+ * reference's architecture; no file of it was copied and its constants are not this phone's (its
+ * fastcalls are 0xFF00000x, its S-SIQ is SPI 233, its tables carry PTE flags).
+ *
+ * The buffers are this file's own and are never freed: once the secure OS knows them, a run that ends
+ * in a restart is what takes them back. The thread binds to the core it starts on, so the whole
+ * sequence is one core's, and says which (MPIDR affinity); Android's scheduler thread is not pinned.
+ */
+extern uint64_t kvtophys(vm_offset_t va);
+extern int cpu_number(void);
+extern void *cpu_to_processor(int cpu);
+extern void *thread_bind(void *processor);
+extern int thread_block(void *continuation);
+
+#define TK_FC_INIT		0xBF000001ull
+#define TK_FC_INFO		0xBF000002ull
+#define TK_N_YIELD		3ull
+#define TK_N_SIQ		4ull
+#define TK_STATE_NOT_INIT	0u
+#define TK_STATE_BAD_INIT	1u
+#define TK_STATE_INIT		2u
+#define TK_STATE_HALT		3u
+#define TK_MCI_VERSION		0x10007u	/* what stage 2 saw, and what this SoC's driver requires */
+#define TK_SSIQ_GIC		486u		/* SPI 454 + 32 */
+
+#define TK_MCI_BYTES		32768u
+#define TK_QUEUE_ELEMS		64u
+#define TK_QUEUE_RX		524u		/* 12 + 64 * 8 */
+#define TK_QUEUES_LEN		1048u
+#define TK_MCP			1048u
+#define TK_MCP_LEN		160u		/* 16 of flags, then the 144-byte message */
+#define TK_MESSAGE		(TK_MCP + 16)
+#define TK_MESSAGE_LEN		(TK_MCP_LEN - 16)
+#define TK_SESSIONS		1208u
+#define TK_SESSIONS_LEN		(256u * 112)
+#define TK_TIME			29880u
+#define TK_TIME_LEN		32u
+_Static_assert(TK_SESSIONS == TK_MCP + TK_MCP_LEN && TK_TIME == TK_SESSIONS + TK_SESSIONS_LEN &&
+    TK_TIME + TK_TIME_LEN <= TK_MCI_BYTES, "the MCI block's layout");
+
+#define TK_MCP_OPEN		1u
+#define TK_MCP_CLOSE		3u
+#define TK_MCP_GET_VERSION	9u
+#define TK_MCP_RESPONSE		(1u << 31)
+#define TK_MCP_CLOSE_FAILED	28u		/* close task failed: try again */
+#define TK_WSM_INVALID		0u
+#define TK_WSM_L1		3u
+#define TK_GP_LOGIN		0x47504131u	/* "GPA1" */
+#define TK_SERVICE_DRIVER	1u
+#define TK_SERVICE_SP		2u
+#define TK_SERVICE_SYSTEM	3u
+#define TK_FLAG_NO_CONTROL	(1u << 1)	/* MCLF header flags: no control interface */
+#define TK_WAIT_MS		30000u		/* one MCP answer, and the state after INIT */
+#define TK_HANG_MS		30000u		/* one SMC not back after this: the watcher says so */
+
+static uint8_t tk_mci[TK_MCI_BYTES] __attribute__((aligned(16384)));
+static volatile uint64_t tk_call_began;		/* mach_absolute_time of the SMC under way, 0: none */
+static const char *volatile tk_call_name;
+static volatile uint32_t tk_finished;		/* the watcher stops when this is set */
+
+/* The two trustlets of the fingerprint, as stage 1b listed them on this phone: name, size, service. */
+#define TK_TA_MAX_PAGES		196u		/* 799985 bytes */
+static uint8_t tk_driver_copy[16384] __attribute__((aligned(4096)));
+static uint8_t tk_ta_copy[TK_TA_MAX_PAGES * 4096] __attribute__((aligned(4096)));
+static uint64_t tk_tables[2][4][512] __attribute__((aligned(4096)));	/* image pmd/pte, TCI pmd/pte */
+static uint8_t tk_tci[2][4096] __attribute__((aligned(4096)));
+
+static struct tk_slot {
+	const char *what;
+	const char *path;
+	uint32_t size;			/* stage 1b's size on this phone: another size stops the stage */
+	uint32_t service;		/* the MCLF service type it must say */
+	uint8_t uuid[16];
+	uint8_t *copy;
+	uint32_t copy_max;
+	uint32_t session;
+	uint32_t flags;			/* its MCLF header flags, once read */
+} tk_slots[2] = {
+	{ "the fingerprint reader's secure driver", "/app/mcRegistry/ffffffffd0000000000000000000000e.tlbin",
+	    12527, TK_SERVICE_DRIVER,
+	    { 0xff, 0xff, 0xff, 0xff, 0xd0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0e },
+	    tk_driver_copy, sizeof(tk_driver_copy), 0, 0 },
+	{ "the fingerprint application", "/app/mcRegistry/ffffffff00000000000000000000000e.tlbin",
+	    799985, TK_SERVICE_SYSTEM,
+	    { 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0e },
+	    tk_ta_copy, sizeof(tk_ta_copy), 0, 0 },
+};
+
+static uint32_t
+tk_get32(uint32_t offset)
+{
+	return *(volatile uint32_t *)(void *)(tk_mci + offset);
+}
+
+static void
+tk_put32(uint32_t offset, uint32_t value)
+{
+	*(volatile uint32_t *)(void *)(tk_mci + offset) = value;
+}
+
+static void
+tk_put64(uint32_t offset, uint64_t value)
+{
+	*(volatile uint64_t *)(void *)(tk_mci + offset) = value;
+}
+
+static uint32_t
+tk_elapsed_ms(uint64_t began)
+{
+	uint64_t ns;
+
+	absolutetime_to_nanoseconds(mach_absolute_time() - began, &ns);
+	return (uint32_t)(ns / NSEC_PER_MSEC);
+}
+
+static void
+tk_time_now(void)
+{
+	clock_sec_t seconds;
+	clock_usec_t micro;
+	uint64_t ns;
+
+	clock_get_calendar_microtime(&seconds, &micro);
+	tk_put64(TK_TIME, (uint64_t)seconds);
+	tk_put64(TK_TIME + 8, (uint64_t)micro * 1000);
+	absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+	tk_put64(TK_TIME + 16, ns / NSEC_PER_SEC);
+	tk_put64(TK_TIME + 24, ns % NSEC_PER_SEC);
+}
+
+/* One SMC, logged with its four answers; with `last`, only when the answer differs from it. */
+static void
+tk_call(const char *name, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t answer[4],
+    uint64_t last[4])
+{
+	register uint64_t x0 __asm__("x0") = a0;
+	register uint64_t x1 __asm__("x1") = a1;
+	register uint64_t x2 __asm__("x2") = a2;
+	register uint64_t x3 __asm__("x3") = a3;
+	uint64_t began = mach_absolute_time();
+
+	tk_call_name = name;
+	__atomic_store_n(&tk_call_began, began, __ATOMIC_RELEASE);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	__asm__ volatile ("smc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : :
+	    "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16",
+	    "x17", "memory");
+	__atomic_store_n(&tk_call_began, 0, __ATOMIC_RELEASE);
+	answer[0] = x0;
+	answer[1] = x1;
+	answer[2] = x2;
+	answer[3] = x3;
+	if (last == NULL || memcmp(answer + 1, last + 1, 3 * sizeof(uint64_t)) != 0) {
+		uint64_t ns;
+
+		absolutetime_to_nanoseconds(mach_absolute_time() - began, &ns);
+		say("tkinibi: %s(x1 %#llx x2 %#llx x3 %#llx): %llu us: x0 %#llx x1 %#llx x2 %#llx x3 %#llx\n",
+		    name, (unsigned long long)a1, (unsigned long long)a2, (unsigned long long)a3,
+		    (unsigned long long)(ns / 1000), (unsigned long long)x0, (unsigned long long)x1,
+		    (unsigned long long)x2, (unsigned long long)x3);
+	}
+	if (last != NULL) {
+		memcpy(last, answer, 4 * sizeof(uint64_t));
+	}
+}
+
+static void
+tk_watch_thread(void *arg, __unused wait_result_t result)
+{
+	bool told = false;
+
+	(void)arg;
+	while (__atomic_load_n(&tk_finished, __ATOMIC_ACQUIRE) == 0) {
+		uint64_t began = __atomic_load_n(&tk_call_began, __ATOMIC_ACQUIRE);
+
+		if (began != 0 && tk_elapsed_ms(began) > TK_HANG_MS && !told) {
+			told = true;
+			say("tkinibi: %s has not come back after %u s: that core is inside the secure "
+			    "OS; nothing more is asked of it in this boot\n", tk_call_name, TK_HANG_MS / 1000);
+		}
+		if (began == 0) {
+			told = false;
+		}
+		sleep_ms(200);
+	}
+}
+
+/* Read both trustlets from the phone's own vendor and check their headers. False: stop, nothing loaded. */
+static bool
+tk_preflight(void)
+{
+	uint64_t bytes = 0;
+	int error = ENXIO;
+
+	for (unsigned int i = 0; i < 240 && error != 0; i++) {
+		error = hakios_ufs_read_partition("vendor", 0, NULL, 0, &bytes);
+		if (error != 0) {
+			sleep_ms(500);
+		}
+	}
+	if (error != 0) {
+		say("tkinibi: the vendor partition is not readable (%d): no INIT, nothing loaded\n", error);
+		return false;
+	}
+	say("tkinibi: vendor readable, %llu bytes (vendor_a first, as the storage driver resolves it)\n",
+	    (unsigned long long)bytes);
+	for (unsigned int i = 0; i < 2; i++) {
+		struct tk_slot *slot = &tk_slots[i];
+		const uint8_t *data = NULL;
+		uint64_t size = 0;
+		uint32_t service;
+
+		error = hakios_partition_file("vendor", "/vendor", slot->path, slot->copy_max, &data, &size);
+		if (error != 0 || data == NULL) {
+			say("tkinibi: %s could not be read from the vendor partition (%d, %llu bytes): "
+			    "no INIT, nothing loaded\n", slot->path, error, (unsigned long long)size);
+			return false;
+		}
+		if (size != slot->size) {
+			say("tkinibi: %s is %llu bytes, not stage 1b's %u: no INIT, nothing loaded\n",
+			    slot->path, (unsigned long long)size, slot->size);
+			return false;
+		}
+		memcpy(slot->copy, data, (size_t)size);
+		service = *(const uint32_t *)(const void *)(slot->copy + 0x10);
+		slot->flags = *(const uint32_t *)(const void *)(slot->copy + 8);
+		say("tkinibi: %s: %u bytes, MCLF version %#x flags %#x mem_type %#x service %u instances %u "
+		    "driver_id %#x threads %u text %#x+%#x data %#x+%#x bss %#x entry %#x service_version %#x\n",
+		    slot->path, slot->size,
+		    *(const uint32_t *)(const void *)(slot->copy + 4), slot->flags,
+		    *(const uint32_t *)(const void *)(slot->copy + 0xc), service,
+		    *(const uint32_t *)(const void *)(slot->copy + 0x14),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x28),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x2c),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x30),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x34),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x38),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x3c),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x40),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x44),
+		    *(const uint32_t *)(const void *)(slot->copy + 0x48));
+		if (memcmp(slot->copy, "MCLF", 4) != 0 || memcmp(slot->copy + 0x18, slot->uuid, 16) != 0) {
+			say("tkinibi: %s: its header's magic or uuid is not the file's name: no INIT\n", slot->path);
+			return false;
+		}
+		if (service == TK_SERVICE_SP) {
+			say("tkinibi: %s is an SP trustlet, which needs containers this stage does not "
+			    "make: no INIT, nothing loaded\n", slot->path);
+			return false;
+		}
+		if (service != slot->service) {
+			say("tkinibi: %s says service %u, not the %u this stage expects for %s: no INIT\n",
+			    slot->path, service, slot->service, slot->what);
+			return false;
+		}
+	}
+	return true;
+}
+
+/* The secure OS halted: its extended info, read only, as Android's driver reads it back. */
+static void
+tk_halted(void)
+{
+	static const uint32_t ids[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22 };
+	uint64_t answer[4];
+
+	for (unsigned int i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+		tk_call("INFO, extended", TK_FC_INFO, ids[i], 0, 0, answer, NULL);
+	}
+}
+
+/* INIT, the init values, an empty N-SIQ, then INFO/N_YIELD until state 2. False: stop this boot. */
+static bool
+tk_start(void)
+{
+	uint64_t answer[4], last_info[4] = { 0 }, last_yield[4] = { 0 };
+	uint64_t base = kvtophys((vm_offset_t)tk_mci), began;
+	uint32_t looks = 0, yields = 0;
+
+	tk_call("INFO", TK_FC_INFO, 0, 0, 0, answer, NULL);
+	if (answer[1] != 0 || (uint32_t)answer[2] != TK_STATE_NOT_INIT) {
+		say("tkinibi: before INIT: code %#llx state %#llx, not (0, 0): NO INIT\n",
+		    (unsigned long long)answer[1], (unsigned long long)answer[2]);
+		return false;
+	}
+	if ((uint32_t)answer[3] != TK_MCI_VERSION) {
+		say("tkinibi: MCI %#llx, not stage 2's %#x: NO INIT\n",
+		    (unsigned long long)answer[3], TK_MCI_VERSION);
+		return false;
+	}
+	for (uint32_t offset = 0; offset < TK_MCI_BYTES; offset += 4096) {
+		if (kvtophys((vm_offset_t)tk_mci + offset) != base + offset) {
+			say("tkinibi: the MCI block is not contiguous at +%u: NO INIT\n", offset);
+			return false;
+		}
+	}
+	if (base == 0 || (base & 0xfff) != 0 || (base >> 48) != 0) {
+		say("tkinibi: the MCI block at %#llx will not do: NO INIT\n", (unsigned long long)base);
+		return false;
+	}
+	bzero(tk_mci, TK_MCI_BYTES);
+	tk_put32(8, TK_QUEUE_ELEMS);
+	tk_put32(TK_QUEUE_RX + 8, TK_QUEUE_ELEMS);
+	tk_time_now();
+	__asm__ volatile ("dsb sy" ::: "memory");
+	say("tkinibi: the MCI block at %#llx, %u bytes; INIT next, the one state change of this stage\n",
+	    (unsigned long long)base, TK_MCI_BYTES);
+	tk_call("INIT", TK_FC_INIT, base & 0xffffffffull, ((base >> 32) << 16) | TK_QUEUES_LEN,
+	    ((uint64_t)TK_MCP << 16) | TK_MCP_LEN, answer, NULL);
+	if (answer[1] != 0) {
+		say("tkinibi: INIT returned code %#llx: stopping\n", (unsigned long long)answer[1]);
+		return false;
+	}
+	say("tkinibi: INIT's flags %#llx: %s\n", (unsigned long long)answer[2],
+	    (answer[2] & 1) != 0 ? "LPAE tables" : "not LPAE");
+	tk_put32(TK_MESSAGE, (1u << 1) | (1u << 2));	/* init values: TIME | IWP */
+	tk_put32(TK_MESSAGE + 4, TK_SSIQ_GIC);
+	tk_put32(TK_MESSAGE + 8, TK_TIME);
+	tk_put32(TK_MESSAGE + 12, TK_TIME_LEN);
+	tk_put32(TK_MESSAGE + 16, TK_SESSIONS);
+	tk_put32(TK_MESSAGE + 20, TK_SESSIONS_LEN);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	tk_call("N_SIQ", TK_N_SIQ, 0, 0, 0, answer, NULL);
+	if (answer[1] != 0) {
+		say("tkinibi: the first N-SIQ returned code %#llx: stopping\n", (unsigned long long)answer[1]);
+		return false;
+	}
+	began = mach_absolute_time();
+	for (;;) {
+		uint32_t state;
+
+		tk_call("INFO", TK_FC_INFO, 0, 0, 0, answer, last_info);
+		looks++;
+		state = (uint32_t)answer[2];
+		if (answer[1] != 0) {
+			say("tkinibi: INFO after INIT returned code %#llx: stopping\n",
+			    (unsigned long long)answer[1]);
+			return false;
+		}
+		if (state == TK_STATE_INIT) {
+			say("tkinibi: state 2 (initialised) after %u looks and %u yields; MCI %#llx\n",
+			    looks, yields, (unsigned long long)answer[3]);
+			return true;
+		}
+		if (state != TK_STATE_NOT_INIT) {
+			say("tkinibi: state %u after %u looks and %u yields: stopping\n", state, looks, yields);
+			if (state == TK_STATE_HALT) {
+				tk_halted();
+			}
+			return false;
+		}
+		if (tk_elapsed_ms(began) > TK_WAIT_MS) {
+			say("tkinibi: still state 0 after %u s, %u looks and %u yields: stopping\n",
+			    TK_WAIT_MS / 1000, looks, yields);
+			return false;
+		}
+		for (int i = 0; i < 10; i++) {
+			tk_call("N_YIELD", TK_N_YIELD, 0, 0, 0, answer, last_yield);
+			yields++;
+			if (answer[1] != 0) {
+				say("tkinibi: N_YIELD returned code %#llx: stopping\n",
+				    (unsigned long long)answer[1]);
+				return false;
+			}
+		}
+		sleep_ms(1);
+	}
+}
+
+/* Queue a notification to the secure OS: the element, a barrier, the counter. */
+static bool
+tk_notify(uint32_t session, uint32_t payload)
+{
+	uint32_t write = tk_get32(0);
+	uint32_t at = 12 + (write % TK_QUEUE_ELEMS) * 8;
+
+	if (write - tk_get32(4) >= TK_QUEUE_ELEMS) {
+		say("tkinibi: the queue to the secure OS is full\n");
+		return false;
+	}
+	tk_put32(at, session);
+	tk_put32(at + 4, payload);
+	__asm__ volatile ("dmb sy" ::: "memory");
+	tk_put32(0, write + 1);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	return true;
+}
+
+/* Drain the queue from the secure OS; a notification for `session` sets *got and *payload. */
+static void
+tk_drain(uint32_t session, bool *got, uint32_t *payload)
+{
+	__asm__ volatile ("dsb sy" ::: "memory");
+	while (tk_get32(TK_QUEUE_RX) != tk_get32(TK_QUEUE_RX + 4)) {
+		uint32_t read = tk_get32(TK_QUEUE_RX + 4);
+		uint32_t at = TK_QUEUE_RX + 12 + (read % TK_QUEUE_ELEMS) * 8;
+		uint32_t from = tk_get32(at), value = tk_get32(at + 4);
+
+		__asm__ volatile ("dmb sy" ::: "memory");
+		tk_put32(TK_QUEUE_RX + 4, read + 1);
+		__asm__ volatile ("dsb sy" ::: "memory");
+		say("tkinibi: notification from session %#x, payload %#x%s\n", from, value,
+		    (int32_t)value < 0 ? " (an exit code)" : "");
+		if (from == session && !*got) {
+			*payload = value;
+			*got = true;
+		}
+	}
+}
+
+/* Give the secure OS time until a notification for `session` comes back. False: none, or a call failed. */
+static bool
+tk_wait(uint32_t session, uint32_t *payload)
+{
+	static uint64_t last_yield[4], last_siq[4];
+	uint64_t answer[4], began = mach_absolute_time();
+	bool got = false;
+	int slice = 5;
+
+	*payload = 0;
+	for (;;) {
+		bool idle, yield;
+
+		tk_drain(session, &got, payload);
+		if (got) {
+			return true;
+		}
+		if (tk_elapsed_ms(began) > TK_WAIT_MS) {
+			say("tkinibi: no notification for session %#x after %u s\n", session, TK_WAIT_MS / 1000);
+			return false;
+		}
+		tk_time_now();
+		idle = tk_get32(TK_MCP) == 0;		/* MCP flags: schedule */
+		tk_put32(TK_MCP + 8, ~0u);		/* timeout_ms, as Android's before each call */
+		yield = !idle && slice-- > 0;
+		if (idle) {
+			sleep_ms(1);
+		}
+		if (yield) {
+			tk_call("N_YIELD", TK_N_YIELD, 0, 0, 0, answer, last_yield);
+		} else {
+			slice = 5;
+			tk_call("N_SIQ", TK_N_SIQ, 0, 0, 0, answer, last_siq);
+		}
+		if (answer[1] != 0) {
+			say("tkinibi: the scheduling call returned code %#llx: stopping\n",
+			    (unsigned long long)answer[1]);
+			return false;
+		}
+	}
+}
+
+/* The secure OS gets time for `ms` or until idle, draining notifications; an opened trustlet may exit. */
+static bool
+tk_let_run(uint32_t ms)
+{
+	static uint64_t last[4];
+	uint64_t answer[4], began = mach_absolute_time();
+	bool got = false;
+	uint32_t payload = 0;
+	int slice = 0;
+
+	do {
+		bool yield = slice-- > 0;
+
+		if (!yield) {
+			slice = 5;
+		}
+		tk_time_now();
+		tk_put32(TK_MCP + 8, ~0u);
+		tk_call(yield ? "N_YIELD" : "N_SIQ", yield ? TK_N_YIELD : TK_N_SIQ, 0, 0, 0, answer, last);
+		if (answer[1] != 0) {
+			say("tkinibi: it could not be given time (code %#llx)\n",
+			    (unsigned long long)answer[1]);
+			return false;
+		}
+		tk_drain(0xffffffffu, &got, &payload);
+	} while (tk_get32(TK_MCP) != 0 && tk_elapsed_ms(began) < ms);
+	return true;
+}
+
+static void
+tk_message_clear(void)
+{
+	for (uint32_t i = 0; i < TK_MESSAGE_LEN; i += 4) {
+		tk_put32(TK_MESSAGE + i, 0);
+	}
+}
+
+/* A command is at TK_MESSAGE; its MCP result in *result. False: no usable answer came back. */
+static bool
+tk_mcp(const char *name, uint32_t id, uint32_t *result)
+{
+	uint64_t answer[4];
+	uint32_t payload = 0;
+
+	tk_put32(TK_MESSAGE, id);
+	if (!tk_notify(0, 0)) {
+		return false;
+	}
+	tk_call(name, TK_N_SIQ, 0, 0, 0, answer, NULL);
+	if (answer[1] != 0 || !tk_wait(0, &payload)) {
+		say("tkinibi: %s: no answer\n", name);
+		return false;
+	}
+	if (tk_get32(TK_MESSAGE) != (id | TK_MCP_RESPONSE)) {
+		say("tkinibi: %s: the answer's id is %#x, not %#x\n", name, tk_get32(TK_MESSAGE),
+		    id | TK_MCP_RESPONSE);
+		return false;
+	}
+	*result = tk_get32(TK_MESSAGE + 4);
+	say("tkinibi: %s: MCP result %u\n", name, *result);
+	return true;
+}
+
+static bool
+tk_get_version(void)
+{
+	uint32_t result = 0;
+	char product[65];
+
+	tk_message_clear();
+	if (!tk_mcp("GET_VERSION", TK_MCP_GET_VERSION, &result)) {
+		return false;
+	}
+	for (uint32_t i = 0; i < 64; i++) {
+		char c = (char)tk_mci[TK_MESSAGE + 8 + i];
+
+		product[i] = c >= 0x20 && c < 0x7f ? c : '.';
+	}
+	product[64] = 0;
+	say("tkinibi: GET_VERSION: product \"%s\", MCI %#x, SO %#x, MCLF %#x, container %#x, "
+	    "mc_config %#x, tl_api %#x, dr_api %#x, nwd %#x\n", product,
+	    tk_get32(TK_MESSAGE + 8 + 64), tk_get32(TK_MESSAGE + 8 + 68), tk_get32(TK_MESSAGE + 8 + 72),
+	    tk_get32(TK_MESSAGE + 8 + 76), tk_get32(TK_MESSAGE + 8 + 80), tk_get32(TK_MESSAGE + 8 + 84),
+	    tk_get32(TK_MESSAGE + 8 + 88), tk_get32(TK_MESSAGE + 8 + 92));
+	return result == 0;
+}
+
+/* A buffer as a fake L1 table of plain physical addresses; the pmd page's address, 0 if it will not do. */
+static uint64_t
+tk_table(uint64_t *pmd, uint64_t *pte, const uint8_t *buffer, uint32_t length)
+{
+	uint32_t pages = (length + 4095) / 4096;
+
+	if (length == 0 || pages > 512) {
+		return 0;
+	}
+	bzero(pmd, 4096);
+	bzero(pte, 4096);
+	for (uint32_t i = 0; i < pages; i++) {
+		uint64_t pa = kvtophys((vm_offset_t)buffer + (vm_offset_t)i * 4096);
+
+		if (pa == 0 || (pa & 0xfff) != 0) {
+			return 0;
+		}
+		pte[i] = pa;
+	}
+	pmd[0] = kvtophys((vm_offset_t)pte);
+	__asm__ volatile ("dsb sy" ::: "memory");
+	return kvtophys((vm_offset_t)pmd);
+}
+
+/* Open one trustlet, no command to it. False: it did not open; the result above says why. */
+static bool
+tk_open(unsigned int which)
+{
+	struct tk_slot *slot = &tk_slots[which];
+	uint32_t result = 0;
+	uint64_t image = tk_table(tk_tables[which][0], tk_tables[which][1], slot->copy, slot->size);
+	uint64_t tci = 0;
+	bool control = (slot->flags & TK_FLAG_NO_CONTROL) == 0;
+
+	bzero(tk_tci[which], 4096);
+	if (control) {
+		tci = tk_table(tk_tables[which][2], tk_tables[which][3], tk_tci[which], 4096);
+	}
+	if (image == 0 || (control && tci == 0)) {
+		say("tkinibi: %s: its buffers' tables will not do: no load\n", slot->path);
+		return false;
+	}
+	say("tkinibi: opening %s (%s, %u bytes, TCI %s): no command will be sent to it\n", slot->what,
+	    slot->path, slot->size, control ? "one zeroed page" : "none, its header says no control interface");
+	tk_message_clear();
+	for (uint32_t i = 0; i < 16; i += 4) {
+		tk_put32(TK_MESSAGE + 4 + i, *(const uint32_t *)(const void *)(slot->copy + 0x18 + i));
+	}
+	tk_put64(TK_MESSAGE + 24, tci);			/* adr_tci_buffer */
+	tk_put64(TK_MESSAGE + 32, image);		/* adr_load_data */
+	tk_put32(TK_MESSAGE + 44, control ? 4096 : 0);	/* len_tci_buffer */
+	tk_put32(TK_MESSAGE + 48, control ? TK_WSM_L1 : TK_WSM_INVALID);
+	tk_put32(TK_MESSAGE + 52, TK_WSM_L1);		/* wsm_data_type */
+	tk_put32(TK_MESSAGE + 60, slot->size);		/* len_load_data */
+	tk_put32(TK_MESSAGE + 64, TK_GP_LOGIN);		/* login, identity all zero */
+	if (!tk_mcp("OPEN_SESSION", TK_MCP_OPEN, &result)) {
+		return false;
+	}
+	slot->session = tk_get32(TK_MESSAGE + 8);
+	say("tkinibi: OPEN_SESSION %s: result %u, session %#x\n", slot->what, result, slot->session);
+	if (result != 0 || slot->session == 0) {
+		slot->session = 0;
+		return false;
+	}
+	return true;
+}
+
+/* Close one trustlet. A secure driver may refuse to close; that is said, not hidden. */
+static bool
+tk_close(unsigned int which)
+{
+	struct tk_slot *slot = &tk_slots[which];
+	uint32_t result = 0;
+
+	if (slot->session == 0) {
+		return true;
+	}
+	for (int tries = 0; tries < 10; tries++) {
+		tk_message_clear();
+		tk_put32(TK_MESSAGE + 4, slot->session);
+		if (!tk_mcp("CLOSE_SESSION", TK_MCP_CLOSE, &result)) {
+			return false;
+		}
+		if (result != TK_MCP_CLOSE_FAILED) {
+			break;
+		}
+		sleep_ms(10);
+	}
+	say("tkinibi: CLOSE_SESSION %s: result %u\n", slot->what, result);
+	if (result == 0) {
+		slot->session = 0;
+	}
+	return result == 0;
+}
+
+static void
+tk_thread(void *arg, __unused wait_result_t result)
+{
+	bool with_ta = arg != NULL;
+	thread_t watcher;
+	int cpu = cpu_number();
+
+	(void)thread_bind(cpu_to_processor(cpu));
+	(void)thread_block(NULL);
+	say("tkinibi: stage 3%s on cpu %d, MPIDR affinity %#llx: the reader is not powered and no "
+	    "command goes to it\n", with_ta ? " with trustlets" : " (INIT and version only)", cpu,
+	    (unsigned long long)(__builtin_arm_rsr64("MPIDR_EL1") & 0xffffff));
+	if (kernel_thread_start(tk_watch_thread, NULL, &watcher) == KERN_SUCCESS) {
+		thread_deallocate(watcher);
+	}
+	if (tk_preflight() && tk_start() && tk_get_version()) {
+		if (!with_ta) {
+			say("tkinibi: done: the secure OS started and answered its version; no trustlet "
+			    "was loaded, the reader was not powered, nothing was written by this kernel\n");
+		} else if (tk_open(0) && tk_let_run(500) && tk_open(1) && tk_let_run(500)) {
+			bool closed_ta = tk_close(1);
+			bool closed_driver = tk_close(0);
+
+			say("tkinibi: done: both trustlets opened with no command sent; the application "
+			    "closed: %s, the secure driver closed: %s; the reader was not powered, "
+			    "nothing was written by this kernel\n", closed_ta ? "yes" : "NO",
+			    closed_driver ? "yes" : "NO (a driver may refuse)");
+		} else {
+			(void)tk_close(1);
+			(void)tk_close(0);
+			say("tkinibi: stopped at the step above; what was open was asked to close; the "
+			    "reader was not powered\n");
+		}
+	} else {
+		say("tkinibi: stopped at the step above; the reader was not powered\n");
+	}
+	__atomic_store_n(&tk_finished, 1, __ATOMIC_RELEASE);
+	(void)thread_bind(NULL);
+}
+
 static void
 tchub_thread(void *arg, __unused wait_result_t result)
 {
@@ -2483,6 +3182,22 @@ hakios_troika_sensors_init(void)
 
 	if (PE_parse_boot_argn("tkinibi", &tkinibi, sizeof(tkinibi)) && tkinibi == 2) {
 		tkinibi_info();
+		return;
+	}
+	if (tkinibi == 3) {
+		uint32_t tkinibi_ta = 0;
+
+		PE_parse_boot_argn("tkinibi_ta", &tkinibi_ta, sizeof(tkinibi_ta));
+		if (kernel_thread_start(tk_thread, (void *)(uintptr_t)(tkinibi_ta == 1), &thread) ==
+		    KERN_SUCCESS) {
+			thread_deallocate(thread);
+		} else {
+			say("tkinibi: the stage 3 thread could not be started; nothing was done\n");
+		}
+		return;
+	}
+	if (tkinibi != 0) {
+		say("tkinibi: %u is not a stage this driver knows (2 or 3); nothing done\n", tkinibi);
 		return;
 	}
 

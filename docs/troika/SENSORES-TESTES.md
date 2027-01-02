@@ -870,3 +870,15 @@ efetiva com paisagem e `portrait (1)` às 14:34:13 -03, última `faceUp (5)` às
 Fator de backlight só em zero e um no período relevante, sem intermediário registrado. Defeitos
 abertos sem causa provada: far demorando cerca de 8 minutos, rotação demorando cerca de 10 s e
 tampar o topo sem mudar o ambient light; brilho automático não observado.
+
+## Fila da digital etapa 3, preparada e sem boot (2027-01-02)
+
+Desenho e critérios completos em [IMPRESSAO-DIGITAL.md](IMPRESSAO-DIGITAL.md). Dois boots pela RAM, um passo por
+boot e o segundo só se o primeiro passar: `tkinibi=3` lê e confere os cabeçalhos dos dois trustlets no vendor sem
+carregar nenhum, inicia o Kinibi e pede a versão dele pelo MCP; `tkinibi=3 tkinibi_ta=1` repete e abre e fecha o
+driver seguro e o aplicativo de impressão digital, sem comando a nenhum dos dois e sem alimentar o leitor. Imagem
+gerada na máquina do aparelho com a receita do troika, `restart_to=fastboot`, armazenamento somente leitura, sem
+`tchub` nem `tsens` no mesmo boot, tamanho e SHA-256 conferidos dos dois lados antes de cada boot, trava por sessão,
+retorno ao fastboot no slot `b` e ausência da trava conferidos ao fim, log bruto fora do repositório e nenhuma
+partição escrita por este kernel. Parada nomeada em qualquer passo encerra a fila sem repetir o boot. Nada foi
+bootado nesta rodada e a autorização do primeiro boot é do mantenedor.
