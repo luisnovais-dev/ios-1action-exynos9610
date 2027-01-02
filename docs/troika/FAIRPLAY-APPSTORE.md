@@ -3764,3 +3764,12 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   fastboot. Sem log nao ha veredito de JIT/Unicorn/assets — nada afirmado sobre o
   vector-probe. A copia 140 anterior permanece valida (assets no userdata). Lock libertado.
 
+
+- **Re-run 138 com fpcap2 (paciente)**: captura aberta antes do boot apanhou 65 KB do
+  kernel mas cortou nos passos UFS (~236s de relogio do kernel) antes da fase de
+  utilizador/rc.jobs; aparelho voltou a fastboot (processo rapido, confirmado). Sem
+  linhas vector-probe/fp138 — sem veredito JIT/assets. Causa provavel da perda: a
+  janela util do job e curta e o fluxo longo do kernel satura a captura; o fpcap2
+  eliminou os reopens falsos (0 reopen) mas nao resolveu a perda no meio do fluxo.
+  Assets 140 continuam persistidos. Lock libertado; nao repetir boot sem leitura userland.
+
