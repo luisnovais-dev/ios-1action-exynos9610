@@ -3383,3 +3383,17 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
 - **Creditos**: GiordanoSconti/vphone-icloud (leitura do STATUS/bridge, sem codigo importado);
   Lakr233/vphone-cli e restantes (pesquisa de existencia).
 
+
+- **Corrida manual do mantenedor (host, borda fria)**: SRP `ec=0`/M2 ok; a cadeia fez
+  `SM -> retry limpo -> SP -> finish(kbsync, headers identidade) ->  par fresco -> 3-authed` e
+  voltou `AMD-Action::SM`. Ou seja: headers-only e finish-identidade nao fecharam sozinhos.
+  Comparacao com o validado: os headers da tentativa 3 batem campo a campo (so os 8 extras
+  das tentativas 1-2 somem), os endpoints SAP sao os mesmos da bag (`fpinit/.../legacy`,
+  `setupCert.plist`, v200) e o par e mintado no envio -- mas o **signer SAP difere em ciclo de
+  vida**: o validado cria UM `sap.Signer` (contexto SAP completo via `Exchange`) e assina as
+  tentativas 1-4 com ele (`Sign` repetido, `Close` so no fim); o nosso probe lanca um subprocesso
+  `sap-sign-probe` novo por tentativa, cada um com `SapSession` efemera (cert+setup+sign+exit).
+  A hipotese de trabalho passa a ser continuidade da sessao SAP (nao so HTTP): proxima corrida
+  deve reutilizar o signer do ipatool (`GSA_PROBE_IPATOOL_SIGNER`) na validated-chain ou manter
+  uma sessao sap-sign persistente entre tentativas, comparando so essa variavel.
+
