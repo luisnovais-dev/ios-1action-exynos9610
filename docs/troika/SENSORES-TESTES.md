@@ -791,3 +791,39 @@ Digital etapa 2 em boot próprio `tkinibi=2` 11:30:40 a 11:32:17 -03, log de 57.
 29.243.392 bytes SHA-256 `ceb4e297f0fc35799f44899b4bfa3b2acdc5f7a4c9cd755f51b61ddc0093b618`: fastcall
 `MC_FC_INFO` respondida nos ids 0, 1, 16, 17 e 18, sem trustlet, sem alimentar o leitor e sem dado de
 dedo. Estágios 5 e 6 seguem bloqueados no payload do HAL; a lista do estágio 4 não o fechou.
+
+## Décima quarta fila (estágios 5 e 6, 2027-01-02, tarde)
+
+Payload fechado por fonte e observação, sem formato inventado, e imagens `tchub=5` e `tchub=6` geradas
+no desktop com as nove variantes embutidas só na imagem e cabeçalho apagado depois, copiadas à máquina
+do aparelho com tamanho e SHA-256 idênticos dos dois lados antes de cada boot. Boots só pela RAM, trava
+por sessão, log bruto fora do repositório, nenhuma partição escrita e retorno ao fastboot no slot `b`
+com ausência da trava conferidos em cada sessão encerrada.
+
+Estágio 5 na forma final, boot das 13:06:57 -03 com imagem de 29.243.392 bytes e SHA-256
+`ae0d3687f769140189b2a8323c2ec63aa32e1806373b443ccf24ad48b1390b91`: variante 1 pedida, bússola com 59
+amostras e proximidade com 5 cm, acelerômetro, giroscópio e luz sem amostra e
+`Gyroscope not ready - skipping!` no log do firmware. Um boot diagnóstico com a mesma imagem às
+13:10:51 -03 repetiu variante 1 e o mesmo resumo, e a fila parou de repetir esse boot. Estágio 6 na
+mesma forma, boot das 13:13:48 -03, publicou zero amostras em 120 s. Com WAKEUP antes de ligar, ordem
+dos provados primeiro e flush por ciclo, imagens de 29.259.776 bytes, o estágio 5 das 13:19:28 -03
+repetiu variante 1 e o mesmo resumo, e o estágio 6 das 13:22:15 -03 seguiu com zero amostras.
+
+Depois de boot temporário do TWRP só pela RAM, sem montar nem escrever, retorno ao fastboot no slot
+`b` e trava liberada às 13:24:55 -03, o estágio 5 das 13:25:24 -03 pediu a variante 2 e fechou pelo
+critério com os cinco sensores amostrando no mesmo boot: acelerômetro 219 amostras em contagens cruas
+int16 com primeiro trio -67, -102 e 4190, giroscópio 176 amostras perto de zero parado, bússola 65,
+luz 369 lux e proximidade 5 cm, retorno às 13:27:31 -03. Parser corrigido para contagem crua e
+estágio 6 incremental, um sensor por vez com coleta e flush entre eles, bancada com 620 conferências
+sem falha. Depois do mesmo reinício pelo TWRP, o estágio 6 das 13:30:42 -03 com imagem de 29.259.776
+bytes e SHA-256 `84f4dcbb4af38c888547f2e3b69ca18c7b521c3989bb208415f8b6f82bffa8c7` pediu a variante 2,
+publicou em `/dev/hakios-sensors` com amostras crescendo a cada sensor ligado e 2613 amostras no
+último ciclo lido, retorno ao fastboot no slot `b` às 13:32:24 -03 e trava liberada às 13:32:26 -03.
+
+Imagem final do iOS com `tchub=6`, receita completa, loader com identidade real e retorno em 1800 s:
+`xnu-troika-sensores-tchub6-ios.img`, 53.452.800 bytes, SHA-256
+`9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`, copiada à máquina do aparelho com
+hash idêntico, junto da mesma imagem com retorno em 300 s para verificação. System Check por último e só
+com o olho do mantenedor: bússola, luz, proximidade, acelerômetro e giroscópio com dados esperados,
+barômetro e pedômetro esperando por desenho, e na sequência eixos, limiar de proximidade, escala de
+luz, rotação e apagar no ouvido. Nenhum resultado de tela foi inventado.

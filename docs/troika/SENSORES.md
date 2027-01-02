@@ -929,3 +929,37 @@ pedida mudou de 1 para 2 entre boots, o significado de “checked”, e o payloa
 acelerômetro e giroscópio, que vive no HAL do vendor com o kernel transportando bytes opacos nas razões
 `WRITE 0x1091` e `READ 0x1090`; os estágios 5 e 6 seguem bloqueados nesse payload, sem formato
 inventado. A lista do estágio 4 não fechou esse payload.
+
+### Estágios 5 e 6 vistos no aparelho (2027-01-02, tarde)
+
+O payload fechou por fonte e observação: `ConfigCmd` de 20 bytes com evento de configuração `0x300`,
+ligar, desligar e flush, taxa em q10 e lote com cabeçalho de 16 bytes e amostras de três ou um eixo,
+do `hubconnection.h` e `hubconnection.cpp` do AOSP contexthub sob Apache-2.0 conferida, confirmados na
+desmontagem da `libhubconnection.so` do próprio aparelho fora do repositório. O poll `READ` leva o
+boottime do AP em 8 bytes, fato do `nanohub_comms_rx_retrans_boottime` do kernel do fabricante lido só
+como fonte de fatos; sem ele o firmware responde `hostIntfFindHandler failed` e nenhuma amostra chega,
+com ele as amostras fluem. Tipos internos observados em varredura de 1 a 35 num boot: giroscópio 6 perto
+de zero parado, bússola 8 em µT, luz 12 em lux com 404 lux, proximidade 13 em cm com 5 cm e
+acelerômetro com configuração 1 e evento 32. O log do firmware provou os quatro chips inicializados sob
+o hub, LSM6DSM com sucesso e BH1726 identificado.
+
+A prontidão do LSM6DSM é intermitente entre boots e decide a variante pedida. Nos boots das 13:06,
+13:10 e 13:19 -03 o firmware pediu a variante 1, o log registrou `Gyroscope not ready - skipping!` na
+inicialização e só bússola e proximidade amostraram, com acelerômetro, giroscópio e luz sem amostra; o
+evento WAKEUP antes de ligar não mudou isso. Depois de um boot temporário do TWRP só pela RAM, sem
+montar nem escrever, o boot das 13:25 -03 pediu a variante 2 e os cinco sensores amostraram no mesmo
+boot do estágio 5: acelerômetro 219 amostras, giroscópio 176 com último 46, 24 e -23 milli-rad/s,
+bússola 65 com último -19770, -231230 e -227221 milli-µT, luz 369 lux e proximidade 5 cm. O lote do
+acelerômetro carrega contagens cruas int16, 10 bytes por amostra, primeiro trio -67, -102 e 4190
+contagens, módulo perto de 1 g a 4098 contagens por g; o parser e a publicação passaram a tratar
+contagem como contagem. Não sabido segue por que a prontidão some entre boots sem o reinício dos trilhos.
+
+O estágio 6 ligando os cinco de uma vez publicou zero amostras, nem bússola e proximidade; ligando um
+por vez com coleta e flush entre eles, depois do mesmo reinício pelo TWRP, o boot das 13:30 -03 pediu a
+variante 2 e publicou em `/dev/hakios-sensors` com amostras crescendo a cada sensor ligado e 2613
+amostras no último ciclo lido, retorno ao fastboot no slot `b` às 13:32:24 -03 e trava liberada com
+ausência conferida. A imagem final do iOS com `tchub=6`, receita completa e retorno em 1800 s, está
+pronta na máquina do aparelho com 53.452.800 bytes e SHA-256
+`9a04c6bbbec05954d1b2a77093a0ef6ef65e63fe5957943f3222ff71cb101c72`; a publicação no iOS e o System Check
+seguem para a sessão com o mantenedor, sem resultado de tela inventado. Eixos, limiar de proximidade,
+escala de luz, rotação e apagar no ouvido seguem dessa sessão.
