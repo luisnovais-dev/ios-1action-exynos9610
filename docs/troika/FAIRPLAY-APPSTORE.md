@@ -3812,3 +3812,14 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   veredito End/State/mint no guest. Correccao: esperar rede/DHCP (`net_test waitaddr en0`) antes
   do cycle-real, e/ou resolver via DNS do sistema. Lock libertado apos paragem da captura.
 
+
+- **fairplay-142 guest boot (VALIDADO): rede+finish+End+State OK; persistencia falhou.**
+  Log 1,3 MB, 0 panic. fp142.txt: wifi publicado (inet no en0), waitaddr ok, resolve ok, tcp 443
+  connected; cycle_start cpim 276, kbsync 212, finish HTTP 200 resp 797 (setting 375/transport 16/
+  keybag 0), cycle_end_ok=1, cycle_state_ok=1 state_len=526. Depois: `adihelper: mkdir state:
+  mkdir /private/tmp: read-only file system` — o state dir default do adihelper (/private/tmp/... )
+  e read-only no guest, por isso nao persistiu o envelope nem mintou apos reabrir. O consumo real
+  sem fairplayd esta provado ATÉ ao State() no aparelho. Correccao: state dir gravavel no guest
+  (ex: /private/var/hakios-store/... via GSA_PROBE_NATIVE_STATE_DIR ou default adequado ao guest),
+  nova imagem cycle-only, revisao, boot. Lock libertado apos captura.
+
