@@ -2013,6 +2013,8 @@ tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uin
 		return false;
 	}
 	tchub_collect(hw, 5, false, &stats);
+	tchub_sensor_cmd(hw, sensor_type, 2, rate_hz);
+	tchub_collect(hw, 2, false, &stats);
 	tchub_sensor_cmd(hw, sensor_type, 0, 0);
 	{
 		struct tchub_batch_stats drain = { 0 };
@@ -2034,23 +2036,21 @@ tchub_stage5_one(struct tchub_hw *hw, uint8_t sensor_type, const char *name, uin
 static void
 tchub_stage5_read(struct tchub_hw *hw)
 {
-	/* the LSM6DSM first, one sensor at a time, stopping at the first failure */
-	if (!tchub_stage5_one(hw, 1, "accelerometer", 10)) {
-		return;
-	}
-	if (!tchub_stage5_one(hw, 4, "gyroscope", 10)) {
-		return;
-	}
-	if (!tchub_stage5_one(hw, 2, "magnetometer", 10)) {
-		return;
-	}
-	if (!tchub_stage5_one(hw, 5, "light", 5)) {
-		return;
-	}
-	if (!tchub_stage5_one(hw, 8, "proximity", 5)) {
-		return;
-	}
-	say("tchub: 5: done: all five sensors answered through the hub, one at a time\n");
+	/*
+	 * The LSM6DSM first. Its first boot (2027-01-02) was accepted (WRITE reply 01, the success
+	 * byte the manufacturer driver checks) and produced no sample, so the three chips the direct
+	 * path proved powered are tried after it either way: if they flow, the protocol is right and
+	 * the LSM6DSM's silence is its own; if none flow, a handshake is missing.
+	 */
+	bool accel = tchub_stage5_one(hw, 1, "accelerometer", 50);
+	bool gyro = accel && tchub_stage5_one(hw, 4, "gyroscope", 50);
+	bool mag = tchub_stage5_one(hw, 2, "magnetometer", 10);
+	bool light = tchub_stage5_one(hw, 5, "light", 5);
+	bool prox = tchub_stage5_one(hw, 8, "proximity", 5);
+
+	say("tchub: 5: summary: accelerometer %s, gyroscope %s, magnetometer %s, light %s, proximity %s\n",
+	    accel ? "samples" : "no sample", gyro ? "samples" : "no sample", mag ? "samples" : "no sample",
+	    light ? "samples" : "no sample", prox ? "samples" : "no sample");
 }
 
 static void
