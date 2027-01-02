@@ -1604,9 +1604,9 @@ tchub_drain_events(struct tchub_hw *hw)
 		if (irq < 16) {
 			/* the pending byte for this irq in the event control, after eq/dq/full/empty/irq */
 			vm_offset_t pending = evt + 620 + irq;
-			uint32_t word = rd(pending & ~3u);
+			uint32_t word = rd(pending & ~(vm_offset_t)3);
 
-			wr(pending & ~3u, word & ~(0xffu << (8 * (pending & 3))));
+			wr(pending & ~(vm_offset_t)3, word & ~(0xffu << (8 * (pending & 3))));
 			wr(hw->mailbox + MBOX_INTCR0, 1u << (16 + irq));
 		}
 		dq = (dq + 1) % 50;
@@ -1657,12 +1657,12 @@ tchub_ipc_send(struct tchub_hw *hw, const uint8_t *packet, uint32_t len)
 	wr(evt + 600, (evt_eq + 1) % 50);
 	for (uint32_t irq = 0; irq < 14; irq++) {
 		vm_offset_t pending = evt + 620 + irq;
-		uint32_t byte = (rd(pending & ~3u) >> (8 * (pending & 3))) & 0xff;
+		uint32_t byte = (rd(pending & ~(vm_offset_t)3) >> (8 * (pending & 3))) & 0xff;
 
 		if (byte == 0 && (rd(hw->mailbox + MBOX_INTSR1) & (1u << irq)) == 0) {
-			uint32_t word = rd(pending & ~3u);
+			uint32_t word = rd(pending & ~(vm_offset_t)3);
 
-			wr(pending & ~3u, word | (1u << (8 * (pending & 3))));
+			wr(pending & ~(vm_offset_t)3, word | (1u << (8 * (pending & 3))));
 			wr(entry + 4, irq);
 			wr(hw->mailbox + MBOX_INTGR1, 1u << irq);
 			return true;
