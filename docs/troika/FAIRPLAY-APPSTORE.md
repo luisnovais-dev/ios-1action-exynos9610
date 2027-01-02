@@ -3634,3 +3634,16 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   JIT/assets sem login) para /private/var/hakios-store/fp136.txt. Assets NAO vao no ramdisk:
   UserCacheDir iOS = $HOME/Library/Caches e HOME=/var/mobile no guest (RAM); entrega posterior
   via /var. Boot pendente de autorizacao explicita + lock.
+
+- **Boot da sonda fairplay-136 (autorizado, RAM, uma vez)**: `fastboot boot` aceite
+  (`Sending OKAY 1.299s, Booting OKAY 0.173s`, exit 0) com lock adquirido e hash
+  `127a1bdb…` conferido. Depois: aparelho de volta a **fastboot** (return após 120s ou
+  falha cedo — sem log para distinguir), consola USB `/dev/cu.debug-console` **0 bytes**
+  em 22s de captura, e leitura via TWRP não respondeu (`adb reboot recovery` de fastboot:
+  no devices; recovery nunca apareceu por adb em 60s). **Não foi possível ler**
+  `/private/var/hakios-store/fp136.txt` — logo exec/JIT/assets do runner no guest ficam
+  **não-pro vados**; não afirmo sucesso nem falha do `vector`. O aparelho ficou em fastboot
+  (seguro, `restart_to=fastboot` na imagem), lock libertado após registo. Próxima leitura
+  precisa da consola que as imagens anteriores usaram (série do shim) ou de recovery
+  interativo — não repetir o boot sem resolver a leitura.
+
