@@ -350,3 +350,45 @@ e sem boot nesta rodada: a imagem espera a vez da fila.
 
 A impressão digital segue fora desta fila: a etapa 1b somente leitura, listar nomes e tamanhos dos
 trustlets e confirmar o overlay do leitor, ainda está por fazer e não entra num boot de sensores.
+
+## Quinta sessão (2027-01-01, noite): `tsens=5` no aparelho
+
+Pré-voo com a máquina do aparelho com 7,7 GiB livres, imagem
+`xnu-troika-sensores-tsens5.img` com 27.963.392 bytes e SHA-256
+`133d8d0002fe501e8b303b51e22a76279b4a07df9763a90f35e70549ef4657cd` conferindo com a tabela da quinta
+fila, trava ausente e aparelho em fastboot no slot `b`. Trava adquirida às 21:10:51 -03, boot só pela
+RAM às 21:10:51 -03, retorno ao fastboot conferido às 21:12:28 -03 no slot `b`, trava liberada às
+21:12:30 -03 com a ausência conferida, log bruto de 55.646 bytes fora do repositório, nenhuma partição
+escrita e nenhum passo dependendo do mantenedor. O `hello` subiu no log e o panic do `initproc` ao sair
+é o caminho de retorno do loader, depois do estágio fechar.
+
+Por parte do critério:
+
+1. Estado herdado: hub com configuração `00000001`, status `00010000`, opção `00000000` e bit 15 limpo,
+   ou seja, CPU do CHUB em reset como nas sessões anteriores; `gph0` como encontrado com CON
+   `00000000`, DAT 2 e PUD `00001111`, e `gph1` com CON `00000000`, DAT 5 e PUD `00000111`, os mesmos
+   pulls do `tsens=4`.
+2. Pinos dirigíveis: DAT dirigido 9 leu de volta 9 e DAT dirigido 2 leu de volta 2, com o MISO em 0 nos
+   dois padrões. Isso prova que o AP dirige CLK, MOSI e CS_N em `gph0` com a CPU do CHUB em reset, e
+   refuta a hipótese de bloco SHUB não liberado para os pinos neste estado de boot.
+3. MISO contra o pull: com CS alto, o MISO/SA0 leu 0 com pull-up, 0 com pull-down e 0 sem pull. Ele não
+   seguiu o pull: algo do lado do chip segura a linha em nível baixo contra o pull-up do SoC, o que é
+   compatível com o chip dirigindo baixo e também com chip sem alimentação segurando a linha; sozinho,
+   não prova alimentação.
+4. Variante I2C: endereço `0x6a` com ACKs `0 0 0` e valor `00`, endereço `0x6b` com ACKs `0 0 0` e valor
+   `00`, sem `WHO_AM_I = 0x6a` e sem leitura de `CTRL3_C` ou `CTRL4_C`, porque nada deu ACK. Com os pinos
+   provados dirigíveis, o NACK nos dois endereços aponta alimentação, `I2C_disable` gravado ou mapeamento
+   errado, sem provar ausência do chip. Função, pull e DAT de `gph0` foram restaurados ao final, com a
+   leitura de volta CON `00000000` e PUD `00001111`.
+
+Visto no aparelho nesta sessão: pinos `gph0` dirigíveis pelo AP com o hub em reset, MISO segurando 0
+contra os três pulls e NACK da variante I2C nos dois endereços. Só compila: acelerômetro e giroscópio,
+que seguem dependendo do LSM6DSM responder, e o controlador USI do SHUB desenhado e bloqueado. Não
+sabido: qual LDO alimenta o LSM6DSM, se o MISO baixo é o chip dirigindo ou chip sem alimentação
+segurando a linha, se `I2C_disable` está gravado, eixos, limiar de proximidade, escala de luz e rotação.
+
+O que falta: separar alimentação de `I2C_disable` e de mapeamento antes de qualquer escrita, com o
+controlador USI do SHUB e subir o CHUB como caminhos desenhados que exigem decisão registrada antes; o
+olho do mantenedor no System Check com a imagem `tsens3-ios2`; e, com o mantenedor, orientação dos
+eixos, limiar de proximidade, escala de luz e rotação da tela. A impressão digital segue fora, com a
+etapa 1b somente leitura ainda por fazer.

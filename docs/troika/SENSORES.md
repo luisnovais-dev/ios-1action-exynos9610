@@ -279,3 +279,23 @@ que o `tsens=5` disser se pinos e chip respondem; se o chip responder por I2C, o
 para fechar sensores. Se responder, a ligação no `tsens=3` já está desenhada sem estar ligada: o
 transporte I2C do `tsens=5` é reutilizável, com gravidade perto de 4098 contagens em módulo e
 giroscópio publicando, para a sessão seguinte provar no `hello` e no iOS.
+
+### O `tsens=5` no aparelho (2027-01-01, noite)
+
+O boot curto do `tsens=5` separou parte das hipóteses acima. Visto no aparelho: com a CPU do CHUB em
+reset (opção `00000000`, bit 15 limpo), o AP dirige CLK, MOSI e CS_N em `gph0`, porque DAT dirigido 9 leu
+de volta 9 e DAT dirigido 2 leu de volta 2; a hipótese de bloco SHUB não liberado para os pinos está
+refutada neste estado de boot. O MISO/SA0, com CS alto, leu 0 com pull-up, pull-down e nenhum pull: não
+seguiu o pull, então algo do lado do chip segura a linha em nível baixo, compatível com o chip dirigindo
+baixo e também com chip sem alimentação segurando a linha, sem provar alimentação sozinho. A variante
+I2C deu NACK nos dois endereços, `0x6a` e `0x6b` com ACKs `0 0 0` e valor `00`, sem `WHO_AM_I` e sem
+`CTRL3_C` ou `CTRL4_C` legíveis. Com os pinos provados, sobram alimentação, `I2C_disable` gravado e
+mapeamento errado como hipóteses, sem provar ausência do chip; o bit de 3 fios segue não sabido, porque
+ele só se lê se algo der ACK. Função, pull e DAT foram restaurados ao final.
+
+O próximo passo não é repetir boot atrás de resultado melhor: é separar alimentação de `I2C_disable` e
+de mapeamento off-line, com o controlador USI do SHUB em `0x110C0000` e subir o CHUB como caminhos
+desenhados que exigem decisão registrada antes de qualquer escrita em registrador, regulador ou gate.
+Só compila: acelerômetro e giroscópio, que dependem do LSM6DSM responder, e a ligação dele no `tsens=3`
+pelo transporte que responder, com gravidade perto de 4098 contagens e giroscópio publicando. Não sabido
+segue qual LDO alimenta o chip e se o MISO baixo é direção do chip ou linha segurada sem alimentação.
