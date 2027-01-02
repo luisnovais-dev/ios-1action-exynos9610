@@ -96,6 +96,13 @@ class Profile {
     export_file(const HardwareId& hardware,
                 std::string_view filename,
                 const FileEncoding& encoding = FileEncoding::random()) const;
+    // fairplay-134 cross-matrix (fork deviation, minimal): build a Profile from an
+    // EXTERNAL start body (decrypted from a real-ADI CPIM) plus settingInfo/transportKey.
+    // Validates exactly what finish() validates; enables cell B (real generation x our finish).
+    APPLE_AUTH_EXPORT static Profile from_external_start(ByteView spim,
+                                                         ByteView start_body_160,
+                                                         ByteView setting_info,
+                                                         ByteView transport_key);
 
   private:
     struct Impl;

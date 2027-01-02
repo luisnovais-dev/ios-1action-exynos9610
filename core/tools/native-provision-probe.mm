@@ -113,7 +113,7 @@ static int run(int argc, char **argv)
 		 * load session, take settingInfo/transportKey from stdin key=value lines, close+print. */
 		NSString *modePrefix = nil;
 		int argBase = 0;
-		if (argc > 3 && ([@(argv[1]) isEqualToString:@"begin"] || [@(argv[1]) isEqualToString:@"finish"])) {
+		if (argc > 3 && ([@(argv[1]) isEqualToString:@"begin"] || [@(argv[1]) isEqualToString:@"finish"] || [@(argv[1]) isEqualToString:@"finish-external"])) {
 			modePrefix = @(argv[1]);
 			argBase = 1;
 		}
@@ -124,7 +124,7 @@ static int run(int argc, char **argv)
 		 * persisted session below); gsa-srp-probe.py passes a non-base64 placeholder ("x")
 		 * there on purpose. Decoding/validating it unconditionally made every single-session
 		 * finish call fail at argument parsing, before ever reaching the finish logic. */
-		const bool isFinishMode = modePrefix != nil && [modePrefix isEqualToString:@"finish"];
+		const bool isFinishMode = modePrefix != nil && ([modePrefix isEqualToString:@"finish"] || [modePrefix isEqualToString:@"finish-external"]);
 		NSData *spim = (isFinishMode || [challenge isEqualToString:@"headers-only"]) ? nil
 		                 : [[NSData alloc] initWithBase64EncodedString:challenge options:NSDataBase64DecodingIgnoreUnknownCharacters];
 		if (!isFinishMode && ![challenge isEqualToString:@"headers-only"] && (spim == nil || spim.length == 0)) {
@@ -134,6 +134,49 @@ static int run(int argc, char **argv)
 		if ([guid length] != 12) {
 			fprintf(stderr, "native-provision-probe: guid must be 12 hex characters\n");
 			return 2;
+		}
+		/* fairplay-134 cell B: finish-external <guid> <spim-b64-file> <body160-b64-file>
+		 * Reads SETTINGINFO=/TRANSPORTKEY= (b64) from stdin, builds Profile via
+		 * Profile::from_external_start, persists adi.pb under the state dir if set,
+		 * prints AMD=/AMD_M=. No network. The body file is the decrypted start body. */
+		if (modePrefix != nil && [modePrefix isEqualToString:@"finish-external"]) {
+			if (argc < 4 + argBase) { fprintf(stderr, "native-provision-probe: finish-external needs <guid> <spim-file> <body-file>\n"); return 2; }
+			NSString *spimFile = @(argv[2 + argBase]);
+			NSString *bodyFile = @(argv[3 + argBase]);
+			NSString *spimTxt = [NSString stringWithContentsOfFile:spimFile encoding:NSUTF8StringEncoding error:nil];
+			NSString *bodyTxt = [NSString stringWithContentsOfFile:bodyFile encoding:NSUTF8StringEncoding error:nil];
+			if (spimTxt == nil || bodyTxt == nil) { fprintf(stderr, "native-provision-probe: finish-external cannot read spim/body files\n"); return 2; }
+			NSData *spimD = [[NSData alloc] initWithBase64EncodedString:[spimTxt stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] options:NSDataBase64DecodingIgnoreUnknownCharacters];
+			NSData *bodyD = [[NSData alloc] initWithBase64EncodedString:[bodyTxt stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] options:NSDataBase64DecodingIgnoreUnknownCharacters];
+			if (spimD.length != 347 || bodyD.length != 160) { fprintf(stderr, "native-provision-probe: finish-external needs SPIM 347B and body 160B (got %lu/%lu)\n", (unsigned long)spimD.length, (unsigned long)bodyD.length); return 2; }
+			std::string settingB64, transportB64;
+			{ std::string ln; while (std::getline(std::cin, ln)) { if (ln.rfind("SETTINGINFO=",0)==0) settingB64=ln.substr(12); if (ln.rfind("TRANSPORTKEY=",0)==0) transportB64=ln.substr(13); } }
+			if (settingB64.empty() || transportB64.empty()) { fprintf(stderr, "native-provision-probe: finish-external stdin missing SETTINGINFO/TRANSPORTKEY\n"); return 5; }
+			NSData *settingD = [[NSData alloc] initWithBase64EncodedString:@(settingB64.c_str()) options:NSDataBase64DecodingIgnoreUnknownCharacters];
+			NSData *trustD = [[NSData alloc] initWithBase64EncodedString:@(transportB64.c_str()) options:NSDataBase64DecodingIgnoreUnknownCharacters];
+			if (settingD == nil || trustD.length != 16) { fprintf(stderr, "native-provision-probe: finish-external bad setting/trust sizes\n"); return 5; }
+			apple_auth::HardwareId hwX{};
+			for (size_t i = 0; i < 6; ++i) { unsigned int byte = 0; if (sscanf(argv[1 + argBase] + i * 2, "%2x", &byte) != 1) return 2; hwX[i] = (std::uint8_t)byte; }
+			std::vector<std::uint8_t> spB((const std::uint8_t *)spimD.bytes, (const std::uint8_t *)spimD.bytes + spimD.length);
+			std::vector<std::uint8_t> bdB((const std::uint8_t *)bodyD.bytes, (const std::uint8_t *)bodyD.bytes + bodyD.length);
+			std::vector<std::uint8_t> stB((const std::uint8_t *)settingD.bytes, (const std::uint8_t *)settingD.bytes + settingD.length);
+			std::vector<std::uint8_t> tkB((const std::uint8_t *)trustD.bytes, (const std::uint8_t *)trustD.bytes + trustD.length);
+			apple_auth::Profile prof = apple_auth::Profile::from_external_start(apple_auth::ByteView(spB), apple_auth::ByteView(bdB), apple_auth::ByteView(stB), apple_auth::ByteView(tkB));
+			NSString *rootX = @((getenv("GSA_PROBE_NATIVE_STATE_DIR") ?: ""));
+			if (rootX.length) {
+				NSString *dirX = [rootX stringByAppendingPathComponent:[guid uppercaseString]];
+				NSError *de = nil;
+				if (![[NSFileManager defaultManager] createDirectoryAtPath:dirX withIntermediateDirectories:YES attributes:nil error:&de]) return 7;
+				if (!write_all([dirX stringByAppendingPathComponent:@"hw.bin"], hwX.data(), hwX.size())) return 7;
+				const auto encX = prof.export_file(hwX, "adi.pb");
+				if (!write_all([dirX stringByAppendingPathComponent:@"adi.pb"], encX.data(), encX.size())) return 7;
+				[[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions : @0600} ofItemAtPath:[dirX stringByAppendingPathComponent:@"hw.bin"] error:nil];
+				[[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions : @0600} ofItemAtPath:[dirX stringByAppendingPathComponent:@"adi.pb"] error:nil];
+			}
+			std::uint32_t counterX = apple_auth::time_counter((std::int64_t)time(nullptr));
+			printf("AMD=%s\nAMD_M=%s\n", prof.otp_header(counterX).c_str(), prof.machine_id_header().c_str());
+			fprintf(stderr, "native-provision-probe: finish-external ok (setting %lu bytes)\n", (unsigned long)settingD.length);
+			return 0;
 		}
 		apple_auth::HardwareId hw{};
 		for (size_t i = 0; i < 6; ++i) {

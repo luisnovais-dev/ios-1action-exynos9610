@@ -208,6 +208,21 @@ struct Profile::Impl {
 
 Profile::Profile(std::shared_ptr<const Impl> impl) : impl_(std::move(impl)) {}
 
+/* fairplay-134: see core.hpp declaration. No new crypto. */
+Profile Profile::from_external_start(ByteView spim, ByteView start_body_160, ByteView setting_info, ByteView transport_key) {
+    return checked([&] {
+        if (start_body_160.size() != 160 || transport_key.size() != 16) {
+            throw Error(ErrorCode::invalid_argument, "External start body must be 160 bytes, transport key 16 bytes");
+        }
+        std::array<std::uint8_t, 160> body{};
+        std::copy(start_body_160.begin(), start_body_160.end(), body.begin());
+        Block tk{};
+        std::copy(transport_key.begin(), transport_key.end(), tk.begin());
+        auto state = detail::finish_provisioning_profile(spim, body, setting_info, tk, detail::parameters::end());
+        return Profile(std::make_shared<Impl>(std::move(state)));
+    });
+}
+
 Profile Profile::import_file(ByteView file, const HardwareId& hardware, std::string_view name) {
     return checked([&] {
         const auto body = detail::decode_bound_state_file(
