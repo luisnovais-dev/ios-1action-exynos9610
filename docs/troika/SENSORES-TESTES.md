@@ -479,3 +479,74 @@ gate. Repetir boot igual não separa nada. Seguem o olho do mantenedor no System
 `xnu-troika-sensores-tsens3-ios2.img` e, só com o giroscópio respondendo, a sessão de eixos, limiar
 de proximidade, escala de luz e rotação da tela. A impressão digital segue fora, com a etapa 1b
 somente leitura ainda por fazer.
+
+## Sétima fila (desenho da subida do CHUB, 2027-01-01, noite)
+
+Depois do `tsens=6` sem resposta em linha nenhuma, o mantenedor decidiu desenhar a subida do CHUB em
+estágios, começando só de leitura, em vez do controlador USI do SHUB. O desenho completo, com
+inventário, comparação com o caminho direto e com o USI e o que não fecha, está em
+[SENSORES.md](SENSORES.md). Esta fila é desenho: nenhuma imagem nova foi montada nesta rodada,
+porque desenho não boota, nenhuma escrita em registrador, regulador ou gate foi implementada e
+nenhum estágio abaixo está autorizado por estar escrito aqui. Escrita só entra com decisão
+registrada do mantenedor sobre o estágio desenhado.
+
+1. Estágio 0, inventário somente leitura no vendor do próprio aparelho, sem boot de sensores:
+   nomes e tamanhos de `/vendor/firmware/` confirmando `bl.unchecked.bin` e as variantes
+   `os.checked_N.bin` nesta unidade, lista de sensores do Android com handles e wakeup e o mapa de
+   offsets da SRAM a partir do bootargs do bootloader do hub, sem copiar binário proprietário para
+   o repositório, só nomes, tamanhos, hashes e números. Sucesso é os dois binários presentes com
+   tamanhos compatíveis com a listagem pública e o mapa derivável. Falha é binário ausente ou mapa
+   ilegível, e a frente para e volta à decisão entre o USI desenhado e bloqueado e registrar
+   acelerômetro e giroscópio sem dados como decisão de escopo, sem afirmar ausência do chip.
+   Depende de acesso ao vendor, que é decisão do mantenedor. Nenhuma escrita.
+2. Estágio 1, leitura de estado do hub num boot curto pela RAM, sem liberar a CPU e sem gerar
+   evento de mailbox: configuração, status e opção do reset, com o bit 15 limpo como nas sessões
+   `tsens`, e versão e status do mailbox e primeiros bytes da SRAM somente se a leitura for segura
+   com o domínio como encontrado. Sucesso é valores coerentes com o mapa do estágio 0. Falha é
+   leitura travando, valor impossível ou bit 15 já liberado sem explicação, e a fila para ali.
+   Reversão é o retorno ao fastboot. Não depende do mantenedor durante o boot. Nenhuma escrita; se
+   alguma leitura exigir ligar clock ou gate antes, ela sai deste estágio e vira escrita a decidir.
+   A imagem deste estágio, se ele fechar com segurança, fica especificada aqui sem ser montada:
+   `hello` com boot-arg próprio do estágio, `restart_to=fastboot` conferido, tamanho e SHA-256
+   registrados antes de qualquer boot.
+3. Estágio 2, carga do firmware na SRAM sem liberar a CPU, somente com decisão registrada do
+   mantenedor sobre este estágio: binários lidos do vendor do próprio aparelho com tamanho e
+   SHA-256 conferidos, SRAM zerada, bootloader na base e OS no offset do bootargs, leitura de
+   volta conferida e parada antes do registrador de opção. Sucesso é leitura de volta idêntica.
+   Falha é SRAM não escrevível, leitura divergente ou tamanho fora da região do mapa, sem liberar
+   CPU. Reversão é reiniciar, com o hub ainda em reset. Nenhum binário proprietário entra no
+   repositório nem em imagem publicada.
+4. Estágio 3, liberação da CPU na ordem do driver, somente com decisão registrada do mantenedor
+   sobre a ordem inteira: antes, o caminho direto de bússola, proximidade e luz para, porque dono
+   único por chip é a regra; depois modo de boot e taxa de clock no bootargs, dump de registradores
+   ligado, QCH ajustado, bit 15 do registrador de opção, espera do bit 0 da configuração com
+   timeout, QCH reajustado e prova de vida pelo evento de alive do mailbox com timeout, incluindo
+   baixar a variante que o firmware pedir no caminho multi-OS se a decisão cobrir. Sucesso é alive
+   dentro das tentativas. Falha é timeout, watchdog do hub ou panic, sem repetir liberação atrás de
+   resultado melhor; o caminho direto só volta depois de desligamento ordenado provado ou de
+   reinício que devolva o hub ao reset.
+5. Estágio 4, mailbox e primeira mensagem somente leitura, somente com decisão registrada:
+   versão, estado e lista de sensores que o firmware anuncia, sem ligar sensor, sem calibração e
+   sem escrita em chip. Sucesso é lista coerente com os chips nomeados pelo log do Android. Falha é
+   sem resposta, formato divergente ou lista vazia, e o desenho volta ao inventário em vez de
+   chutar comando.
+6. Estágio 5, leitura dos sensores do hub um por vez, somente com decisão registrada: primeiro
+   acelerômetro e giroscópio com taxa baixa e latência zero, gravidade perto de 1 g em módulo e
+   giroscópio parado perto de zero, depois bússola, proximidade e luz pelo hub comparados com os
+   valores que o caminho direto já provou. Falha para naquele sensor sem desligar os que já
+   provaram. Eixos não se provam aqui, porque dependem do mantenedor deitar e virar o aparelho.
+7. Estágio 6, publicação no `hello` e no iOS: lotes expandidos em registros individuais de
+   `/dev/hakios-sensors` com timestamp preservado, unidades convertidas para o contrato do
+   `inject.c`, matriz de eixos medida com o mantenedor e contagem de referências no AP. Sucesso é
+   os cinco sensores publicando e o System Check com acelerômetro e giroscópio com dados, lido pelo
+   olho do mantenedor, sem quebrar bússola, proximidade e luz. Falha com regressão nos três já
+   provados reverte para o caminho direto neles, mantendo o hub só para o LSM6DSM somente se a
+   coexistência parcial for provada.
+
+Passo do mantenedor, sem boot novo de sensores, segue valendo em qualquer ponto da fila: olhar o
+System Check com a imagem `xnu-troika-sensores-tsens3-ios2.img` já na máquina do aparelho, bússola,
+luz e proximidade com dados e acelerômetro, giroscópio, barômetro e pedômetro esperando. Só com o
+giroscópio respondendo entra a sessão com o mantenedor de eixos da bússola e do acelerômetro, limiar
+de proximidade, escala de luz e rotação da tela, que também decide o portrait sem esticar. A
+impressão digital segue fora desta fila, com a etapa 1b somente leitura ainda por fazer e sem
+misturar com o CHUB de sensores.
