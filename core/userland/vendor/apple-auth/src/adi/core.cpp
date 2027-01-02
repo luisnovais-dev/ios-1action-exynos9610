@@ -355,6 +355,12 @@ Bytes Profile::export_file(const HardwareId& hardware,
 }
 
 ProvisioningEntropy ProvisioningEntropy::random() {
+    /* fairplay-133: selector is Bytes (variable-length), not a fixed-size array, but
+     * core/tools/native-provision-probe.mm persists a begin()-produced ProvisioningEntropy
+     * to disk assuming this function's selector is always exactly 32 bytes -- changing the
+     * length below silently breaks that tool's fixed-offset layout (it already happened once
+     * with a wrong hardcoded 48, copied from a different probe's own convention). Update that
+     * file's offsets if this ever changes. */
     ProvisioningEntropy result;
     result.selector = random_bytes(32, true);
     const auto body = random_bytes(result.body.size(), true);

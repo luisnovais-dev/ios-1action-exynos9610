@@ -227,10 +227,13 @@ static int run(int argc, char **argv)
 			NSString *sessPath = stateDir != nil ? [stateDir stringByAppendingPathComponent:@"adi-session.bin"] : nil;
 			std::vector<std::uint8_t> sess;
 			/* fairplay-133 fix: the layout below reads fixed offsets up to
-			 * 347+48+84+16+4 = 499 bytes; a guard of only ">= 347" let a truncated/corrupt
-			 * file read past the vector's end (undefined behavior). begin() always writes
-			 * exactly 499 bytes, so require that exact size here too. */
-			if (sessPath == nil || !read_all(sessPath, &sess) || sess.size() != 499) {
+			 * 347+32+84+16+4 = 483 bytes (begin() writes ProvisioningEntropy::random(),
+			 * whose selector is exactly 32 bytes -- core.cpp:359 -- not 48; an earlier
+			 * version of this fix and the offsets below both wrongly assumed 48, which
+			 * misaligned body/nonce/seconds and made every single-session finish fail
+			 * with rc=6). A guard of only ">= 347" let a truncated/corrupt file read past
+			 * the vector's end (undefined behavior); require the exact size instead. */
+			if (sessPath == nil || !read_all(sessPath, &sess) || sess.size() != 483) {
 				fprintf(stderr, "native-provision-probe: finish without persisted session\n");
 				return 6;
 			}
@@ -244,12 +247,12 @@ static int run(int argc, char **argv)
 				}
 			}
 			if (settingB64.empty() || transportB64.empty()) { fprintf(stderr, "native-provision-probe: finish stdin missing SETTINGINFO/TRANSPORTKEY\n"); return 5; }
-			/* rebuild the identical session from persisted bytes: layout = spim(347) || entropy.selector(48) || entropy.body(84) || entropy.nonce(16) || seconds(4BE) */
+			/* rebuild the identical session from persisted bytes: layout = spim(347) || entropy.selector(32) || entropy.body(84) || entropy.nonce(16) || seconds(4BE) */
 			std::vector<std::uint8_t> sp2(sess.begin(), sess.begin() + 347);
 			apple_auth::ProvisioningEntropy ent2;
-			ent2.selector.assign(sess.begin() + 347, sess.begin() + 347 + 48);
-			std::copy_n(sess.begin() + 347 + 48, 84, ent2.body.begin());
-			std::copy_n(sess.begin() + 347 + 48 + 84, 16, ent2.nonce.begin());
+			ent2.selector.assign(sess.begin() + 347, sess.begin() + 347 + 32);
+			std::copy_n(sess.begin() + 347 + 32, 84, ent2.body.begin());
+			std::copy_n(sess.begin() + 347 + 32 + 84, 16, ent2.nonce.begin());
 			uint32_t secs2 = ((uint32_t)sess[sess.size()-4] << 24) | ((uint32_t)sess[sess.size()-3] << 16) | ((uint32_t)sess[sess.size()-2] << 8) | (uint32_t)sess[sess.size()-1];
 			apple_auth::ProvisioningSession session2(sp2, hw, secs2, apple_auth::ProfileKind::store, ent2);
 			NSData *ptm2 = [[NSData alloc] initWithBase64EncodedString:@(settingB64.c_str()) options:NSDataBase64DecodingIgnoreUnknownCharacters];
