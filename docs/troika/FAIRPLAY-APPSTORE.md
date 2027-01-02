@@ -3016,3 +3016,81 @@ este fork sabe calcular tecnicamente mas ainda não conseguiu fazer a Apple acei
   persistida) antes de qualquer tentativa de login no `accountsd` ter chance de sair do vazio. Esse
   trabalho (traduzir a sequência SP/SM/ADI para os hooks nativos) fica para depois que o lado do host
   (fairplay-111 em diante) fechar a sequência completa com 2FA de verdade.
+
+### fairplay-115 (host, 2027-01-01): login nativo completo pelo ipatool -- a cadeia RP->SP->otp/1.5/finish->native valida, com 2FA real, fim a fim
+
+- **O que faltava**: as sessoes anteriores (fairplay-110 a 114) mapearam a cadeia SP/SM e montaram
+  probes parciais, mas nenhuma tinha rodado o `ipatool` (o cliente de referencia, codigo real da Apple
+  via `CommerceKit` emulado) ate o fim numa unica sessao com o mesmo estado de cookies/ADI do inicio
+  ao fim, com 2FA de verdade. O mantenedor pediu explicitamente esse fechamento, com o diff de wire
+  completo registrado.
+- **Metodo**: instrumentado um `http.RoundTripper` de log (`internal/store/wirelog.go`, so neste clone
+  do `ipatool` fora do repo -- nunca linkado ao nosso binario) no unico ponto de transporte HTTP
+  compartilhado por todo o SDK (`internal/store/backend.go`'s `requestTransport`, mais o cliente
+  separado de `internal/storeauth` usado por `AnisetteHeaders`/`ProvisionStoreAnisette`). Habilitado so
+  por `IPATOOL_WIRE_LOG=<arquivo>`; sem essa variavel, nao muda nada. Cada request/reply sai com
+  metodo, URL, headers ordenados, cookies e corpo completos, com `password`/`authCode`/`PasswordToken`/
+  `Set-Cookie` (valor)/`Authorization`/`DirectoryServicesID` redigidos por regex antes de gravar --
+  estrutura preservada (chave presente, tamanho do corpo), valor nunca ("estrutura apenas: nunca a
+  credencial em si", mesma convencao do resto desta investigacao). O helper `cmd/loginonce` (sessao
+  anterior) fez o login de fato, lendo email/senha de variavel de ambiente e o codigo 2FA do stdin --
+  nunca passados pela linha de comando nem por este agente (a entrada de senha/2FA ficou com o
+  mantenedor, por regra de seguranca deste agente: nunca autenticar em conta real de terceiro).
+- **Bug de assinatura de codigo encontrado e corrigido no processo**: a primeira tentativa do
+  mantenedor rodando o binario recompilado morreu com `zsh: killed`; o log do sistema
+  (`AMFI: '...' has no CMS blob?` / `Unrecoverable CT signature issue` / `load code signature error 2`)
+  mostrou que sobrescrever o binario antigo com `cp` corrompeu a validacao de assinatura do Gatekeeper
+  pro inode reaproveitado. Corrigido assinando ad-hoc o binario novo (`codesign --sign - --force`) e
+  apontando para o caminho novo, sem sobrescrever o antigo.
+- **Diff de wire completo da sessao validada** (guid sintetico, identidade AuthKit normal, sem nenhum
+  asset da Apple no repo):
+  1. `GET init.itunes.apple.com/bag.xml?ix=6` -- bag viva, `HTTP 200`.
+  2. `POST gsa.apple.com/grandslam/MidService/startMachineProvisioning` (corpo `{Header:{},Request:{}}`,
+     UA `akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0`) -- `ec=0`, devolve `spim` (o desafio de
+     provisionamento de maquina).
+  3. `POST .../finishMachineProvisioning` -- fecha o provisionamento da maquina (perfil AuthKit normal,
+     nao e o perfil de loja).
+  4. `GET s.mzstatic.com/sap/setupCert.plist` + `POST fpinit.itunes.apple.com/v1/signSapSetup/legacy` --
+     par que acompanha toda tentativa de `native` (certificado SAP e assinatura do setup; jah visto
+     nesta investigacao desde as fairplay-88/93).
+  5. **1a tentativa `POST auth.itunes.apple.com/auth/v1/native`** (corpo minimo ipatool: `appleId,
+     attempt,guid,password,rmp,why`, `application/x-apple-plist`, `X-Apple-ActionSignature` +
+     `X-Apple-Amd`/`-Amd-M` do perfil ja provisionado por uma sessao anterior do `ipatool` -- primeira
+     vez com headers AMD reais, nao vazios) -> **`HTTP 200` com corpo de 261 bytes**,
+     `customerMessage=AMD-Action::RP` (re-provisionar: o perfil AMD anterior nao serve mais pra essa
+     sessao).
+  6. **2a tentativa**, igual exceto sem `X-Apple-I-Md`/`-Md-M`/`-Md-Rinfo` (removidos ao receber `RP`,
+     mantendo so `X-Apple-I-Md-Lu`) -> `HTTP 200`, 261 bytes, `customerMessage=AMD-Action::SP` +
+     header `X-Apple-Amd-Data` (36 bytes base64 decodificados, o desafio de provisionamento real).
+  7. `POST auth.itunes.apple.com/auth/v1/otp/1.5/finish` com `{clientData, kbsync}` (o `clientData` vem
+     do desafio `X-Apple-Amd-Data`; `kbsync` gerado pelo `ipatool`) -> `HTTP 200`, 797 bytes,
+     `{settingInfo, transportKey}` -- o perfil AMD de loja fica provisionado e persistido.
+  8. **3a tentativa `native`**, agora com `X-Apple-Amd`/`-Amd-M` calculados do perfil recem-provisionado
+     -> `HTTP 200`, 326 bytes, `customerMessage=MZFinance.BadLogin.Configurator_message` -- **esse e o
+     sinal real de "2FA necessario"** (o `ipatool` traduz isso pra `2FA code is required` na CLI), nao
+     um erro; o AMD ja validou, falta so o segundo fator.
+  9. Pausa (mantenedor digita o codigo de 6 digitos no prompt do `cmd/loginonce`, nunca passado a este
+     agente em texto reutilizavel -- o codigo expira em minutos e ja foi consumido).
+  10. **4a tentativa `native`**, corpo identico (o 2FA nao vai no corpo nem em header desta chamada --
+      o `appstore.LoginInput.AuthCode` e usado em OUTRA etapa interna do SDK antes desta chamada, nao
+      reenviado aqui) -> **`HTTP 200`, corpo gzip de 1064 bytes, sem `customerMessage` de erro**,
+      bateria completa de `Set-Cookie` de sessao real (`X-Dsid`, `mz_at_ssl-*`, `mz_at0_fr*`, `itspod`,
+      `hsaccnt`, todas com valor redigido no log, nomes e presenca preservados), `Itspod`/`Pod: 71`,
+      `X-Set-Apple-Store-Front: 143503-2,34`. `cmd/loginonce` reporta
+      `LOGIN_SUCCESS email_present=true password_token_present=true dsid_present=true pod_present=true`.
+      **Primeiro login nativo completo, com conta real e 2FA real, desta investigacao inteira.**
+- **O que isso fecha**: confirma, com evidencia de ponta a ponta (nao so um corpo/HTTP 200 parcial como
+  nas fairplay-86 a 114), a cadeia completa que falta no nosso `inject_anisette.mm`: (a) corpo minimo
+  assinado; (b) tratar `RP` removendo os headers `X-Apple-I-MD*` principais e retentando; (c) tratar
+  `SP` gerando `kbsync` e chamando `otp/1.5/finish` com o `clientData` do desafio; (d) persistir o
+  perfil AMD resultante e recalcular `X-Apple-Amd`/`-Amd-M` a partir dele nas tentativas seguintes;
+  (e) tratar `MZFinance.BadLogin.Configurator_message` como "pedir o 2FA", nao como falha definitiva.
+  Isso bate exatamente com o que a fairplay-112 ja tinha esbocado, agora confirmado por uma sessao real
+  e completa em vez de inferido. **Falta traduzir essa cadeia para os hooks nativos do aparelho**
+  (`inject_anisette.mm`/`inject_store.c`) -- proximo passo, fora do escopo desta entrada.
+- **Nota de seguranca**: nenhuma credencial (senha, codigo 2FA, e-mail completo, DSID, valor de
+  cookie) foi escrita neste documento nem no repositorio; o log de wire completo (com redacao) ficou
+  fora do repo, em `/private/tmp`, e nao foi commitado. O corpo final (gzip, dados reais da conta) nao
+  foi decodificado por este agente.
+- **Creditos**: github.com/majd/ipatool (MIT) -- execucao do cliente de referencia; nenhum codigo copiado
+  para este repositorio, so a invocacao externa e a leitura do seu wire para documentar o protocolo.
