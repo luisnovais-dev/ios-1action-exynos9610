@@ -3720,3 +3720,10 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   d59cc18e...). Aparelho em fastboot, captura 0 bytes, nada executado. Lock libertado.
   Falta ligar o enter a essa imagem (env TARGET ou patch minimo ao xl) antes de novo boot.
 
+
+- **Boot xl troika (opcao 1, autorizado)**: enter construiu a imagem USB troika mas o
+  loader nao respondeu (`state: absent`); o aparelho, segundo o utilizador, arrancou o
+  sistema flashed (nao a sonda). Captura USB 0 bytes, sem fb/adb/xl a responder ja,
+  assets NUNCA enviados. Nada da sonda executou. Lock libertado. Canal xl enter troika
+  fica NAO provado neste aparelho/copia; nao repetir sem perceber porque o loader nao sobe.
+
