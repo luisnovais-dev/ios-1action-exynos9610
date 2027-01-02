@@ -33,6 +33,9 @@
  *   5  the LSM6DSM after step 4's mute MISO: whether the AP can drive the SHUB pins with the hub in reset,
  *      whether MISO follows the SoC pull, and the I2C variant on the same pins with CS high (SCL on CLK,
  *      SDA on MOSI, SA0 on MISO), WHO_AM_I, CTRL3_C and CTRL4_C read raw. Identity reads only, pins restored.
+ *   6  the LSM6DSM after step 5 (pins drivable, MISO holding 0, I2C NACK at both addresses): the line
+ *      levels of gph0 and gph1 against the SoC pulls, SPI modes 3 and 0 capturing MISO and MOSI both
+ *      (the 3-wire SIM bit returns data on MOSI), and I2C with SCL/SDA swapped. Identity reads only.
  * tsens_force=1: go on although the hub seems to be running. tsens_accel=, tsens_mag=: how the chip's axes turn into
  * the phone's (Android's frame: x right, y up, z out of the screen), three signed letters, "+x+y+z" by default (not
  * measured yet). tsens_near=N: proximity counts above N are "near" (default 100, not calibrated).
@@ -544,6 +547,7 @@ probe_lsm_spi(void)
  * transfer below is the transport step 3 would reuse if this answers; it is not wired into step 3 yet.
  */
 static vm_offset_t lsm_gpio;
+static int lsm_scl_pin = 0, lsm_sda_pin = 1;
 
 static void
 lsm_pin(int pin, int function, int pull)
@@ -571,7 +575,7 @@ static bool
 lsm_scl_high(void)
 {
 	for (int i = 0; i < 100; i++) {
-		if (rd(lsm_gpio + 4) & 0x1u) {
+		if (rd(lsm_gpio + 4) & (1u << lsm_scl_pin)) {
 			return true;
 		}
 		delay_for_interval(10, NSEC_PER_USEC);
@@ -583,21 +587,21 @@ static bool
 lsm_i2c_byte(uint8_t byte)
 {
 	for (int bit = 7; bit >= 0; bit--) {
-		lsm_line(1, (byte & (1u << bit)) != 0);
+		lsm_line(lsm_sda_pin, (byte & (1u << bit)) != 0);
 		delay_for_interval(5, NSEC_PER_USEC);
-		lsm_line(0, true);
+		lsm_line(lsm_scl_pin, true);
 		(void)lsm_scl_high();
 		delay_for_interval(5, NSEC_PER_USEC);
-		lsm_line(0, false);
+		lsm_line(lsm_scl_pin, false);
 	}
-	lsm_line(1, true);
+	lsm_line(lsm_sda_pin, true);
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(0, true);
+	lsm_line(lsm_scl_pin, true);
 	(void)lsm_scl_high();
 	delay_for_interval(5, NSEC_PER_USEC);
-	bool ack = (rd(lsm_gpio + 4) & 0x2u) == 0;
+	bool ack = (rd(lsm_gpio + 4) & (1u << lsm_sda_pin)) == 0;
 
-	lsm_line(0, false);
+	lsm_line(lsm_scl_pin, false);
 	return ack;
 }
 
@@ -606,48 +610,48 @@ lsm_i2c_read_byte(bool ack)
 {
 	uint8_t byte = 0;
 
-	lsm_line(1, true);
+	lsm_line(lsm_sda_pin, true);
 	for (int bit = 7; bit >= 0; bit--) {
 		delay_for_interval(5, NSEC_PER_USEC);
-		lsm_line(0, true);
+		lsm_line(lsm_scl_pin, true);
 		(void)lsm_scl_high();
 		delay_for_interval(5, NSEC_PER_USEC);
-		if (rd(lsm_gpio + 4) & 0x2u) {
+		if (rd(lsm_gpio + 4) & (1u << lsm_sda_pin)) {
 			byte |= 1u << bit;
 		}
-		lsm_line(0, false);
+		lsm_line(lsm_scl_pin, false);
 	}
-	lsm_line(1, !ack);
+	lsm_line(lsm_sda_pin, !ack);
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(0, true);
+	lsm_line(lsm_scl_pin, true);
 	(void)lsm_scl_high();
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(0, false);
-	lsm_line(1, true);
+	lsm_line(lsm_scl_pin, false);
+	lsm_line(lsm_sda_pin, true);
 	return byte;
 }
 
 static void
 lsm_i2c_start(void)
 {
-	lsm_line(1, true);
-	lsm_line(0, true);
+	lsm_line(lsm_sda_pin, true);
+	lsm_line(lsm_scl_pin, true);
 	(void)lsm_scl_high();
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(1, false);
+	lsm_line(lsm_sda_pin, false);
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(0, false);
+	lsm_line(lsm_scl_pin, false);
 }
 
 static void
 lsm_i2c_stop(void)
 {
-	lsm_line(1, false);
+	lsm_line(lsm_sda_pin, false);
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(0, true);
+	lsm_line(lsm_scl_pin, true);
 	(void)lsm_scl_high();
 	delay_for_interval(5, NSEC_PER_USEC);
-	lsm_line(1, true);
+	lsm_line(lsm_sda_pin, true);
 	sleep_ms(1);
 }
 
@@ -729,6 +733,159 @@ probe_lsm_i2c(void)
 	wr(lsm_gpio + 8, pud);
 	say("tsens: 5: gph0 put back: CON %08x PUD %08x\n", rd(lsm_gpio), rd(lsm_gpio + 8));
 }
+
+/*
+ * Step 6: the LSM6DSM after step 5 (2027-01-01: the AP drives CLK, MOSI and CS_N, MISO/SA0 holds 0
+ * against every SoC pull with CS high, and I2C NACKs at 0x6a and 0x6b). Still identity reads only,
+ * nothing written to the chip, pins restored. What this separates, in one short boot:
+ *   a) every gph0 and gph1 line as an input against pull-up, pull-down and no pull. A line that
+ *      follows the pull is driven by nothing on the chip side; a line that holds its level against
+ *      the pull is driven or clamped there. INT1/INT2 are chip outputs if it is powered, and the
+ *      step 5 state as found (gph1 DAT 5 with pull-downs, gph0 DAT 2) already hints some lines sit
+ *      high against a pull-down, which only an external pull-up on a live rail or a powered output
+ *      explains; this makes that a measurement instead of a hint.
+ *   b) SPI WHO_AM_I in modes 3 and 0 capturing MISO and MOSI both, MOSI released with a pull-up for
+ *      the second byte and MISO pulled up too: with the 3-wire SIM bit set the answer returns on
+ *      MOSI and MISO stays mute, which step 4 could not see; a hi-Z line reads back all ones under
+ *      the pull-up, a driven one reads its byte, a clamped one reads zero.
+ *   c) I2C again with the idle levels printed before the start (a bus that never rises NACKs for a
+ *      reason that is not the chip), and with SCL and SDA swapped, the one pin permutation a sleep
+ *      name order could hide. CS is held high as an output, as in step 5.
+ * Supply, I2C_disable and mapping stay the hypotheses; this only reads lines and identity.
+ */
+static void
+lsm_spi_capture(int mode)
+{
+	uint8_t rx_miso = 0, rx_mosi = 0;
+	int idle_clk = mode == 3 ? 1 : 0;
+
+	lsm_pin(0, 1, 0);       /* CLK out */
+	lsm_pin(1, 1, 0);       /* MOSI out */
+	lsm_pin(2, 0, 3);       /* MISO in, pull-up: hi-Z reads ones */
+	lsm_pin(3, 1, 0);       /* CS_N out */
+	wr(lsm_gpio + 4, (rd(lsm_gpio + 4) & ~0xbu) | (idle_clk ? 0x9u : 0x8u));
+	sleep_ms(1);
+	wr(lsm_gpio + 4, rd(lsm_gpio + 4) & ~0x8u);     /* CS_N low */
+	for (int bit = 7; bit >= 0; bit--) {            /* 0x8f: read WHO_AM_I */
+		uint32_t v = rd(lsm_gpio + 4) & ~0x3u;
+
+		if (0x8f & (1u << bit)) {
+			v |= 0x2u;
+		}
+		if (mode == 3) {
+			wr(lsm_gpio + 4, v | 0x1u);
+			delay_for_interval(5, NSEC_PER_USEC);
+			wr(lsm_gpio + 4, v & ~0x1u);
+		} else {
+			wr(lsm_gpio + 4, v & ~0x1u);
+			delay_for_interval(5, NSEC_PER_USEC);
+			wr(lsm_gpio + 4, v | 0x1u);
+		}
+		delay_for_interval(5, NSEC_PER_USEC);
+	}
+	/* second byte: MOSI released, so a 3-wire answer can drive it; capture both data lines */
+	wr(lsm_gpio + 4, (rd(lsm_gpio + 4) & ~0x1u) | (idle_clk ? 0x1u : 0u));
+	lsm_pin(1, 0, 3);
+	for (int bit = 7; bit >= 0; bit--) {
+		if (mode == 3) {
+			delay_for_interval(5, NSEC_PER_USEC);
+			wr(lsm_gpio + 4, rd(lsm_gpio + 4) & ~0x1u);    /* falling: the chip drives */
+			delay_for_interval(5, NSEC_PER_USEC);
+			wr(lsm_gpio + 4, rd(lsm_gpio + 4) | 0x1u);     /* rising: capture */
+		} else {
+			delay_for_interval(5, NSEC_PER_USEC);
+			wr(lsm_gpio + 4, rd(lsm_gpio + 4) | 0x1u);     /* rising: capture */
+		}
+		delay_for_interval(5, NSEC_PER_USEC);
+		if (rd(lsm_gpio + 4) & 0x4u) {
+			rx_miso |= 1u << bit;
+		}
+		if (rd(lsm_gpio + 4) & 0x2u) {
+			rx_mosi |= 1u << bit;
+		}
+		if (mode == 0) {
+			wr(lsm_gpio + 4, rd(lsm_gpio + 4) & ~0x1u);
+		}
+	}
+	wr(lsm_gpio + 4, rd(lsm_gpio + 4) | 0x9u);      /* CS_N and CLK high */
+	say("tsens: 6: LSM6DSM SPI mode %d WHO_AM_I: MISO %02x, MOSI %02x (wants 6a on one of them; ff is hi-Z under the pull-up)\n",
+	    mode, rx_miso, rx_mosi);
+	sleep_ms(1);
+}
+
+static void
+probe_lsm_lines(void)
+{
+	uint32_t con, pud, dat, con1, pud1, dat1;
+
+	lsm_gpio = ml_io_map(PINCTRL_SHUB_PA, 0x1000);
+	if (!lsm_gpio) {
+		say("tsens: 6: the SHUB pin block could not be mapped\n");
+		return;
+	}
+	con = rd(lsm_gpio);
+	pud = rd(lsm_gpio + 8);
+	dat = rd(lsm_gpio + 4);
+	con1 = rd(lsm_gpio + 0x20);
+	pud1 = rd(lsm_gpio + 0x28);
+	dat1 = rd(lsm_gpio + 0x24);
+	say("tsens: 6: gph0 as found: CON %08x DAT %x PUD %08x; gph1 CON %08x DAT %x PUD %08x\n", con,
+	    dat & 0xf, pud, con1, dat1 & 0x7, pud1);
+	/* a) every line an input, against each SoC pull in turn */
+	static const struct { int pull; const char *name; } pulls[3] = { { 3, "up" }, { 1, "down" }, { 0, "none" } };
+
+	for (int i = 0; i < 3; i++) {
+		uint32_t p = 0;
+
+		for (int pin = 0; pin < 4; pin++) {
+			lsm_pin(pin, 0, pulls[i].pull);
+		}
+		for (int pin = 0; pin < 3; pin++) {
+			p |= (uint32_t)pulls[i].pull << (2 * pin);
+		}
+		wr(lsm_gpio + 0x20, con1 & ~0xfffu);    /* gph1-0..2 in */
+		wr(lsm_gpio + 0x28, (pud1 & ~0x3fu) | p);
+		sleep_ms(1);
+		say("tsens: 6: pull %s: gph0 DAT %x (CLK MOSI MISO CS_N), gph1 DAT %x (INT1 INT2 -)\n",
+		    pulls[i].name, rd(lsm_gpio + 4) & 0xf, rd(lsm_gpio + 0x24) & 0x7);
+	}
+	/* b) SPI, both modes, both data lines */
+	lsm_spi_capture(3);
+	lsm_spi_capture(0);
+	/* c) I2C idle levels, then identity, normal and with SCL/SDA swapped; CS_N held high */
+	lsm_pin(3, 1, 0);
+	wr(lsm_gpio + 4, rd(lsm_gpio + 4) | 0x8u);
+	lsm_pin(2, 0, 0);
+	for (int swap = 0; swap < 2; swap++) {
+		lsm_scl_pin = swap ? 1 : 0;
+		lsm_sda_pin = swap ? 0 : 1;
+		lsm_line(lsm_scl_pin, true);
+		lsm_line(lsm_sda_pin, true);
+		sleep_ms(1);
+		say("tsens: 6: I2C %s idle released: SCL pin %d reads %u, SDA pin %d reads %u, SA0 reads %u\n",
+		    swap ? "swapped" : "normal", lsm_scl_pin, (rd(lsm_gpio + 4) >> lsm_scl_pin) & 1u,
+		    lsm_sda_pin, (rd(lsm_gpio + 4) >> lsm_sda_pin) & 1u, (rd(lsm_gpio + 4) >> 2) & 1u);
+		for (int k = 0; k < 2; k++) {
+			uint8_t addr = k == 0 ? 0x6a : 0x6b, who = 0;
+			bool acks[3] = { false, false, false };
+
+			(void)lsm_i2c_reg(addr, 0x0f, &who, acks);
+			say("tsens: 6: I2C %s address %02x WHO_AM_I: ACKs %d %d %d, value %02x (wants 6a)\n",
+			    swap ? "swapped" : "normal", addr, acks[0], acks[1], acks[2], who);
+		}
+	}
+	lsm_scl_pin = 0;
+	lsm_sda_pin = 1;
+	wr(lsm_gpio + 4, dat);
+	wr(lsm_gpio, con);
+	wr(lsm_gpio + 8, pud);
+	wr(lsm_gpio + 0x24, dat1);
+	wr(lsm_gpio + 0x20, con1);
+	wr(lsm_gpio + 0x28, pud1);
+	say("tsens: 6: gph0 put back: CON %08x PUD %08x; gph1 CON %08x PUD %08x\n", rd(lsm_gpio),
+	    rd(lsm_gpio + 8), rd(lsm_gpio + 0x20), rd(lsm_gpio + 0x28));
+}
+
 
 /* step 3: what is written to the chips (all volatile: gone at power off) */
 static void
@@ -852,6 +1009,11 @@ tsens_thread(void *argument, __unused wait_result_t result)
 	if (step == 5) {
 		probe_lsm_i2c();
 		say("tsens: 5: done\n");
+		return;
+	}
+	if (step == 6) {
+		probe_lsm_lines();
+		say("tsens: 6: done\n");
 		return;
 	}
 	scan();
