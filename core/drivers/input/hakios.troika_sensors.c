@@ -1911,7 +1911,7 @@ tchub_batch(struct tchub_hw *hw, const uint8_t *payload, uint32_t len, bool publ
 		say("\n");
 		return;
 	}
-	if (stats->batches == 0) {
+	if (stats->samples == 0 && num > 0) {
 		say("tchub: %u: first batch payload %u bytes:", hw->stage, len);
 		for (uint32_t i = 0; i < len && i < 80; i++) {
 			say(" %02x", payload[i]);
@@ -1981,7 +1981,7 @@ tchub_collect(struct tchub_hw *hw, uint32_t seconds, bool publish, struct tchub_
 
 		if (got < 0) {
 			quiet_ms += 100;
-			if (quiet_ms >= 1000) {
+			if (quiet_ms >= 500) {
 				/* the READ poll carries the AP boot time; an empty payload fails in the firmware */
 				uint8_t packet[TCHUB_PACKET_MAX];
 				uint8_t boottime[8];
@@ -1995,7 +1995,7 @@ tchub_collect(struct tchub_hw *hw, uint32_t seconds, bool publish, struct tchub_
 				uint32_t len = tchub_packet_build(packet, poll_seq, TCHUB_REASON_READ, boottime, 8);
 
 				if (len != 0 && tchub_ipc_send(hw, packet, len)) {
-					say("tchub: %u: quiet for 1 s; READ poll seq %u sent\n", hw->stage, poll_seq);
+					say("tchub: %u: READ poll seq %u sent\n", hw->stage, poll_seq);
 				}
 				quiet_ms = 0;
 			}
