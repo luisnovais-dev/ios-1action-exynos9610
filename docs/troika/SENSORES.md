@@ -430,3 +430,173 @@ qualquer escrita em registrador, regulador ou gate. Seguem faltando o olho do ma
 Check com a imagem `tsens3-ios2` e, só com o giroscópio respondendo, a sessão de eixos, limiar, luz e
 rotação que decide o portrait sem esticar. A impressão digital segue fora, com a etapa 1b somente
 leitura ainda por fazer.
+
+### Subida do CHUB em estágios, desenho (2027-01-01, noite)
+
+Depois do `tsens=6`, o mantenedor decidiu desenhar a subida do CHUB em estágios, começando só de
+leitura, em vez de desenhar o controlador USI do SHUB, que usa os mesmos pinos e o mesmo protocolo
+do bit-bang que já não respondeu e não separa alimentação. Esta seção é desenho: nenhum código de
+subida foi escrito, nenhuma escrita em registrador, regulador ou gate foi implementada e nenhum boot
+novo foi feito. O inventário abaixo vem do kernel GPL da Motorola e da Samsung lido só como fonte de
+fatos, sem cópia de código, de listagens públicas do vendor e da documentação do AOSP, com a fonte
+nomeada em cada item; nenhum arquivo proprietário entra no repositório.
+
+**Inventário: o que fecha.** O hub é o bloco `contexthub_0` (`compatible = "samsung,exynos-nanohub"`)
+do device tree do SoC, com seis regiões MMIO nomeadas: mailbox em `0x11980000` (janela `0x200`), SRAM
+do hub em `0x11200000` com 256 KiB, dump de registradores em `0x111f0000`, reset em `0x11863d20`,
+janela BAAW em `0x11100000` e QCH do CMU em `0x11003010`, além de `reset-mode = "block"` e da janela
+BAAW que dá ao hub acesso ao bloco APM/CMGP (`arch/arm64/boot/dts/exynos/exynos9610.dtsi`, nó
+`contexthub_0`, no kernel `LineageOS/android_kernel_motorola_exynos9610`). A SRAM de execução não é
+DRAM reservada: a única DRAM reservada do hub é a de dump, `chub_rmem` em `0xFD000000` com 320 KiB,
+reservada pelo device tree compilado e consumida pelo kernel só para despejar a SRAM quando o
+firmware cai (`exynos9610-rmem.dtsi`, nó `chub_rmem`; `drivers/staging/nanohub/chub_dbg.c`). Não há
+mailbox nem RAM compartilhada em DRAM: o mailbox é o bloco MMIO e a área compartilhada fica dentro da
+própria SRAM, em offsets que o driver deriva de uma estrutura de bootargs em SRAM+256, dentro da
+imagem do bootloader do hub (`drivers/staging/nanohub/chub_ipc.c` e `chub_ipc.h`).
+
+O firmware são dois binários em `/vendor/firmware/`, carregados pelo AP via `request_firmware` e
+copiados crus para a SRAM, sem parse de cabeçalho e sem checagem de assinatura ou hash no lado do AP
+(`drivers/staging/nanohub/chub.c`, função de download de imagem). Primeiro vai `bl.unchecked.bin`, o
+bootloader do hub, com 1016 bytes na listagem pública do vendor, para a base da SRAM. Depois vai a
+imagem do OS para SRAM mais o offset de código do bootargs. Correção ao que esta página dizia no
+início: na placa troika o nome inicial declarado é `os.checked_0.bin`, pelo `os-type` do arquivo
+comum da robusta2 que a placa inclui, e não `os.checked_2.bin`; as variantes `_0` a `_8` existem
+todas no vendor, com tamanhos públicos entre 113340 e 151308 bytes conforme a variante, e a troca
+para outra só acontece no caminho multi-OS, em que o próprio firmware pede o número da imagem por um
+registrador compartilhado do mailbox e o AP baixa essa variante por cima e repete a prova de vida.
+Quem confere o OS, se confere, é o bootloader do hub: o significado de “checked” não está documentado
+em fonte pública encontrada, e isso é inferência a partir do nome, não fato.
+
+A ordem de subida do driver também fecha como fato. No probe ele não liga o hub: lê `os-type`,
+`reset-mode` e `os-select`, registra as duas IRQs, mapeia as seis regiões, habilita a DLL do APM e
+chaveia o mux do barramento do SHUB para ela, faz prepare e enable dos clocks listados no nó, que na
+robusta2 são o barramento do SHUB e os barramentos dos sensores magnético, de proximidade e de luz
+ambiente, configura a janela BAAW com habilitação de leitura e escrita e registra o mailbox como do
+AP. Não há nó de domínio de energia para o contexthub e a inicialização do PMUCAL do SHUB é vazia,
+então o driver pressupõe o bloco já alimentado e configurado por quem veio antes. Na primeira
+subida, a ordem é zerar os 256 KiB de SRAM, baixar o bootloader, montar o mapa de IPC do bootargs,
+baixar o OS e só então o power-on de hardware: escrever modo de boot e taxa de clock no bootargs,
+ligar o dump de registradores, ajustar o QCH do CM4 em `0x11003018`, liberar o reset da CPU com o
+bit 15 (`0x8000`) no registrador de opção em `0x11863d28`, que é o mesmo bit que as sessões `tsens`
+leram limpo, esperar o bit 0 da configuração em `0x11863d20` subir com tentativas de 1000 ms,
+reajustar o QCH e provar vida repetindo o evento de alive do mailbox a cada 100 ms. O caminho de
+reset é mais completo que o da primeira subida e é ponto de atenção do desenho: no modo `block`, o
+desligamento chama as sequências PMUCAL de assert e de configuração de liberação, com endereços e
+ordem nomeados em `pmucal_shub_exynos9610.h`, e faz uma chamada SMC para ajustar o TZPC do SHUB,
+reconfigurando o BAAW em seguida. O mailbox tem dezesseis eventos, com canais de dados nos três
+primeiros, controle em seguida, log no evento quatorze e alive no quinze, quatro registradores
+compartilhados com usos sobrepostos por fase, e as IRQs do AP são SPI 39 para o mailbox e SPI 111
+para o watchdog do hub, declaradas no nó do contexthub.
+
+**Inventário: o que não fecha.** Os offsets e tamanhos internos da SRAM vivem no binário do
+bootloader do hub e não no kernel, então onde começa o OS, o IPC e a área compartilhada só se lê do
+bootargs dentro do `bl.unchecked.bin` do próprio aparelho. Quem deixa o domínio do SHUB alimentado,
+com isolamento aberto e TZPC ajustado antes da primeira subida não está em fonte pública: o driver só
+faz isso no caminho de reset, e nenhuma fonte consultada mostra o bootloader do AP fazendo essa
+parte, o que importa porque o nosso boot não é o Android e o estado herdado pode ser outro. A taxa
+final do clock de barramento do SHUB em hertz vem da árvore de clocks do CAL e o driver só a lê e
+repassa ao firmware. O protocolo de mensagens acima do mailbox não fechou para este hub: o modelo do
+AOSP contexthub, com eventos de sensor, configuração por evento e pacotes host-hub, é referência, e
+a presença de biblioteca de conexão de hub e de HAL de sensores HIDL 1.0 com serviço Motorola de
+calibração no vendor da família sugere reaproveitamento dessa pilha, mas isso é inferência rotulada,
+não prova de que o firmware deste aparelho fala o protocolo do AOSP sem alteração. Também não
+fecharam a lista nominal de sensores que o Android expõe neste aparelho, com handles, wakeup,
+faixas e FIFOs, os sensores virtuais realmente expostos, separados dos tipos que o AOSP conhece e
+das funções que o LSM6DSM tem no chip, onde a calibração mora de forma persistente entre hub, HAL,
+serviço Motorola e persist, a matriz de eixos e sinais entre chips, hub e Android, e o consumo
+numérico do hub ligado ou do acordar do AP. Especificações públicas chamam o SoC do XT2013-1 de
+Exynos 9609 enquanto kernel e vendor da família usam `exynos9610`; a divergência fica registrada sem
+resolução por chute, porque o desenho usa os endereços do device tree, não o nome comercial.
+
+**Estágios desenhados, nenhum executado.** Cada estágio só avança com o anterior fechado, e escrita
+em registrador, regulador ou gate só entra com decisão registrada do mantenedor sobre o estágio
+desenhado, sem presumir autorização futura.
+
+0. **Inventário no vendor do próprio aparelho, somente leitura.** Objetivo: fechar o que a fonte
+   pública não fecha sem tocar no hub. Lê nomes e tamanhos de `/vendor/firmware/` para confirmar
+   `bl.unchecked.bin` e as nove variantes `os.checked_N.bin` nesta unidade, a lista de sensores do
+   Android com handles e wakeup, e o bootargs dentro do bootloader do hub para os offsets da SRAM,
+   sem copiar binário proprietário para o repositório, só nomes, tamanhos, hashes e números.
+   Prova: firmware presente e mapa da SRAM fechado. Sucesso é os dois binários existirem com
+   tamanhos compatíveis com a listagem pública e o mapa derivável. Falha é binário ausente ou mapa
+   ilegível, e aí a frente para e volta à decisão entre USI e registrar acelerômetro e giroscópio
+   sem dados como escopo. Não depende de gesto do mantenedor, mas depende de acesso ao vendor, que é
+   decisão dele. Nenhuma escrita.
+1. **Leitura de estado do hub num boot curto pela RAM, sem liberar a CPU.** Objetivo: confirmar o
+   estado herdado no nosso boot, que pode diferir do Android. Lê os registradores de configuração,
+   status e opção do reset, que as sessões `tsens` já leram com o bit 15 limpo, e, se a leitura for
+   segura com o domínio como encontrado, versão e status do mailbox e os primeiros bytes da SRAM,
+   sem gerar evento de mailbox e sem escrever nada. Prova: domínio alimentado ou não, CPU em reset
+   e mailbox legível. Sucesso é valores coerentes com o mapa e bit 15 limpo. Falha é leitura
+   travando, valores impossíveis ou bit 15 já liberado sem explicação, e a fila para ali. Reversão
+   é o retorno ao fastboot do boot pela RAM. Não depende do mantenedor. Nenhuma escrita; se alguma
+   leitura exigir ligar clock ou gate antes, ela sai deste estágio e vira escrita a decidir.
+2. **Carga do firmware na SRAM sem liberar a CPU.** Objetivo: provar a cópia sem executar. Com os
+   binários lidos do vendor do próprio aparelho, tamanho e SHA-256 conferidos antes, zera a SRAM,
+   copia o bootloader para a base e o OS para o offset do bootargs, lê de volta e confere hash do
+   que foi escrito, e para antes do registrador de opção. Prova: SRAM escrevível pelo AP neste
+   estado e mapa de offsets certo. Sucesso é leitura de volta idêntica. Falha é SRAM não escrevível,
+   leitura divergente ou tamanho que não cabe na região do mapa, e a fila para sem liberar CPU.
+   Reversão é reiniciar: nada foi executado e o hub segue em reset. Não depende do mantenedor durante
+   o boot, mas é escrita em SRAM do hub e exige decisão registrada dele sobre este estágio. Nenhum
+   binário proprietário entra no repositório nem na imagem publicada; a carga é do vendor do próprio
+   aparelho para a SRAM dele.
+3. **Liberação da CPU com a ordem fechada.** Objetivo: o hub vivo. Antes, o caminho direto para:
+   bússola, proximidade e luz deixam de ser lidos pelo AP, porque dono único por chip é a regra e o
+   firmware assume os barramentos que configura. Depois, a ordem do driver como fato: modo de boot
+   e taxa de clock no bootargs, dump de registradores ligado, QCH ajustado, bit 15 do registrador
+   de opção, espera do bit 0 da configuração com timeout, QCH reajustado e prova de vida pelo
+   evento de alive com timeout. Se o firmware pedir outra variante no caminho multi-OS, baixar a
+   variante pedida é parte deste estágio e precisa estar na decisão. Prova: CPU fora do reset e
+   alive respondendo. Sucesso é alive dentro das tentativas. Falha é timeout de configuração ou de
+   alive, watchdog do hub disparando ou panic, e a parada é não repetir liberação atrás de
+   resultado melhor: registra, volta ao fastboot e o caminho direto só volta depois de desligamento
+   ordenado do hub provado ou de reinício que o devolva ao reset. É escrita em registrador e gate e
+   exige decisão registrada do mantenedor sobre a ordem inteira, incluindo parar o caminho direto.
+4. **Mailbox e primeira mensagem somente leitura.** Objetivo: falar sem ligar sensor nenhum. Com o
+   hub vivo, ler versão, estado e, se o protocolo fechar no estágio 0, a lista de sensores que o
+   firmware anuncia, sem comando de ligar, sem calibração e sem escrita em chip. Prova: protocolo
+   entendido e lista real deste firmware. Sucesso é lista coerente com os chips nomeados pelo log
+   do Android. Falha é mensagem sem resposta, formato divergente do modelo ou lista vazia, e aí o
+   desenho volta ao inventário em vez de chutar comando. Reversão é desligar o hub pelo caminho
+   provado ou reiniciar. Não depende do mantenedor durante o boot. Escreve só em mailbox, o que
+   também entra na decisão registrada do estágio.
+5. **Leitura dos sensores do hub, um por vez.** Objetivo: o LSM6DSM respondendo pelo hub. Ligar
+   primeiro acelerômetro e giroscópio, com taxa baixa e latência zero, e ler amostras com
+   timestamp; depois bússola, proximidade e luz pelo hub, comparando com os valores que o caminho
+   direto já provou. Prova: gravidade perto de 1 g em módulo, giroscópio parado perto de zero e
+   os três sensores já conhecidos coerentes. Sucesso é amostra estável dos cinco. Falha é sensor
+   que não liga, amostra zerada ou divergente sem explicação, e para naquele sensor sem desligar
+   os que já provaram. Reversão é desligar os sensores ligados e o hub pelo caminho provado.
+   Orientação de eixos não se prova aqui: depende do mantenedor deitar e virar o aparelho.
+6. **Publicação no `hello` e no iOS.** Objetivo: traduzir o hub para a interface que já existe.
+   Expandir lotes em registros individuais de `/dev/hakios-sensors` preservando timestamp de
+   referência e deltas, converter unidades para o contrato que o `inject.c` já espera, aplicar a
+   matriz de eixos medida com o mantenedor e manter contagem de referências no AP para ligar e
+   desligar, sem presumir arbitragem no firmware. Prova: primeiras amostras no iOS dos cinco
+   sensores e System Check com acelerômetro e giroscópio com dados, lido pelo olho do mantenedor.
+   Sucesso é os cinco publicando sem quebrar bússola, proximidade e luz. Falha é regressão nos três
+   já provados, e a reversão é voltar ao caminho direto para eles mantendo o hub só para o
+   LSM6DSM, se a coexistência parcial for provada, ou desligar o hub inteiro se não for.
+
+**Comparação honesta.** O caminho direto atual já provou bússola, proximidade e luz no `hello` e no
+iOS, sem firmware fechado, com cada leitura auditável e sem dono disputando barramento; o que ele
+não alcançou é o LSM6DSM, e o BH1726 ficou em NACK com a luz assumida pelo TMD3702. O CHUB entrega,
+se subir, o caminho do fabricante inteiro: o firmware configura pinos e trilhos do jeito original,
+pode expor sensores virtuais e funções always-on como pedômetro, detecção de passo e significant
+motion, que o chip tem e o AOSP conhece, mas que neste firmware seguem não provados, e pode
+batchar amostras acordando o AP menos, o que é direção qualitativa sustentada pela documentação,
+sem número de consumo fechado para esta plataforma. O preço é um subsistema com binário fechado que
+não se audita por dentro, calibração cuja morada não fechou, e o risco de quebrar o que já funciona:
+subir o hub pode disputar os mesmos chips e barramentos, mudar endereçamento e interromper as
+leituras diretas, por isso a regra de dono único por chip e a parada do caminho direto antes da
+liberação. Sono e coexistência longa com o hub ligado são não sabidos. O USI não escolhido segue
+desenhado e bloqueado: ele provaria a cadeia do AP ao chip pelos mesmos pinos, sem separar
+alimentação, e continua sendo o ponto de saída se o inventário mostrar peça que não fecha, junto
+com registrar acelerômetro e giroscópio sem dados como decisão de escopo, sem afirmar ausência do
+chip. A primeira decisão executável que fica para o mantenedor é liberar o estágio 0, o inventário
+somente leitura no vendor do próprio aparelho; nenhum estágio de escrita está autorizado por este
+desenho. Seguem o olho do mantenedor no System Check com a imagem `tsens3-ios2` e, só com o
+giroscópio respondendo, a sessão de eixos, limiar de proximidade, escala de luz e rotação da tela
+que decide o portrait sem esticar. A impressão digital segue fora, com a etapa 1b somente leitura
+ainda por fazer e sem misturar com o CHUB de sensores.
