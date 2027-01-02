@@ -3286,3 +3286,12 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   pedido `BadLogin` -> mantenedor envia os 6 digitos -> retry automatico na mesma cadeia.
 - **Creditos**: github.com/majd/ipatool (MIT, cadeia validada fairplay-115).
 
+
+- **Resultado do boot 124**: imagem `a0fd43db…`, captura continua desde o arranque. A cadeia
+  ate ao finish repetiu igual (rewritten, `matches=1`, finish 797 B, strip 11), e a resposta da
+  tentativa real voltou `AMD-Action::SM` (261 B) -- **sem nenhuma linha `store SM`** no log:
+  o interceptor nao disparou. Causa provavel (a confirmar no codigo): o `accountsd` nao usa o
+  caminho `dataTaskWithRequest:completionHandler:` embrulhado (usa o plain/delegate, que so
+  loga `sent`/`reply` via `auth_capture_watch`), logo `native_handle_store_sm` nunca corre para
+  esta tentativa. O `SM` continua por responder; nada foi sincronizado nesta rodada.
+
