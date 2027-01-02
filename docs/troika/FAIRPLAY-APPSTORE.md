@@ -3647,3 +3647,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   precisa da consola que as imagens anteriores usaram (série do shim) ou de recovery
   interativo — não repetir o boot sem resolver a leitura.
 
+
+- **Sonda 136b (com `usb_gadget=5`, captura `fpcap` antes do boot)**: porta certa
+  confirmada (`/dev/cu.usbmodem01`, anel `fpcap` a reabrir); boot aceite, kernel subiu
+  e enumerou USB (65 KB de consola). **Mas o `rc.jobs` nunca correu:** o init fez
+  `exec /sbin/launchd.darwin` → `No such file or directory` (a raiz f120 so tem
+  `/sbin/init` e `/sbin/launchd`, sem o `.darwin`), e a execucao voltou ao loader.
+  Logo o `adihelper vector` **nao executou** — nao ha veredito exec/JIT. Imagem 136b:
+  `3636be515073824d5c9210004aeb51ac439f3a69af09f46c1b52537780b506d1` (so difere da 136
+  por `usb_gadget=5`). A correcao e na forma de executar os jobs desta raiz, nao no runner.
+
