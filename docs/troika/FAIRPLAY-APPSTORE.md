@@ -3526,3 +3526,28 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   para um diff campo a campo util), ou aceitar o runner ADI-real no aparelho como desenho final.
   Nao repetir corridas de login a esmo para sondar isto.
 
+### fairplay-132 (host, 2027-01-02): roundtrip real-CPIM vs nossa criptografia -- 272/276 bytes identicos
+
+- **Desenho do teste**: sem entropia/selector nenhum envolvido. Peguei o `CPIM` real de 276 bytes
+  que o `cmd/adihelper vector` (ADI genuino, Unicorn) produz para o mesmo `SP` real capturado
+  (347 B), decifrei o corpo de 160 bytes com a NOSSA derivacao de chave (a mesma que ja batia nas
+  palavras deterministicas), e reencriptei esse MESMO plaintext + o MESMO nonce real atraves da
+  NOSSA montagem partilhada (`detail::make_provisioning_cpim`). Zero valores de conta ou chave
+  impressos; so comparacao estrutural.
+- **Resultado**: nonce (16 B) = match; ciphertext AES-CBC inteiro (160 B, 10 blocos) = match;
+  digest/trailer (92 B) = match. Unica diferenca: o byte de versao no header (offset 3: real=8,
+  a nossa chamada direta da funcao partilhada escreve 5 por omissao -- isso e sabido e ja esta
+  corrigido no caminho real do `ProvisioningSession(store)` via `c6f08fc`/`7b4ad1c`; a sonda so
+  chamou a camada errada de proposito, para isolar so o encrypt).
+- **Leitura**: isto fecha a metade "construcao do CPIM" com prova byte a byte (nao so 2 palavras
+  deterministicas como antes) -- chave, derivacao, AES-CBC e digest provados corretos contra um
+  CPIM genuino da Apple. O `SM` persistente nao pode vir daqui.
+- **Draws de entropia do ADI real** (medidos, `ADI_VECTOR_LOG_DRAWS=1` no shim local do clone
+  ipatool, nunca subido ao upstream): 137 chamadas de 4 bytes para o mesmo `SP`, nao 3-4 leituras
+  grandes. A ideia de casar por tamanho o campo selector/session_random/nonces entre os dois lados
+  nao se sustenta -- a granularidade real e outra. Abandonada em favor do teste acima.
+- **Proximo passo**: o pendente ja documentado (`GSA_PROBE_CHAIN_TRANSPORT=single`, fairplay-130)
+  ainda nao foi corrido com o nosso ADI corrigido contra a conta real -- exige senha/SRP reais,
+  fora do que esta sessao pode executar. Se `single` tambem nao sair de `SM`, o runner ADI-real no
+  aparelho deixa de ser opcao de ultimo recurso e passa a ser a leitura mais defensavel.
+
