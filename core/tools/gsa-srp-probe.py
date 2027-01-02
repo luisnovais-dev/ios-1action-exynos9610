@@ -770,9 +770,16 @@ def probe_native_auth_stage(hdrs, cpd, session, email, password):
         if low1.get("x-apple-amd-action") == "RP" or (cm1 and "RP" in str(cm1)):
             head2 = vc_headers()  # Lu+Client-Time+Srl-No, no Amd stale (SP)
             _, _, _, low2, cm2 = vc_attempt("2-sp?", password, head2)
+        elif low1.get("x-apple-amd-action") == "SM" or (cm1 and "SM" in str(cm1)):
+            # fairplay-127b (host run): SM as the FIRST answer (no usable stale profile in this
+            # state dir) -- retry clean (no Amd, Lu only) to earn the SP 347B challenge, instead
+            # of feeding a 32B sync SIM to the provisioning helper with no persisted profile.
+            print("  validated-chain: SM first -- retrying clean for SP")
+            head2 = vc_headers()
+            _, _, _, low2, cm2 = vc_attempt("2-sp?", password, head2)
         else:
             low2, cm2 = low1, cm1
-        if low2.get("x-apple-amd-action") in ("SP", "SM") or (cm2 and ("SP" in str(cm2) or "SM" in str(cm2))):
+        if low2.get("x-apple-amd-action") == "SP" or (cm2 and "SP" in str(cm2)):
             challenge_vc = low2.get("x-apple-amd-data") or ""
             prov_helper_vc = os.environ.get("GSA_PROBE_NATIVE_PROVISION_HELPER", "/private/tmp/native-provision-probe")
             prov_env_vc = dict(os.environ); prov_env_vc.setdefault("GSA_PROBE_NATIVE_STATE_DIR", "/private/tmp/gsa-probe-native-state")
