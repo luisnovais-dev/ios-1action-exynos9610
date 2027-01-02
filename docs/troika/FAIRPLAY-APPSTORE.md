@@ -3773,3 +3773,14 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   eliminou os reopens falsos (0 reopen) mas nao resolveu a perda no meio do fluxo.
   Assets 140 continuam persistidos. Lock libertado; nao repetir boot sem leitura userland.
 
+
+- **fairplay-138 nao abre o iOS: panic no arranque do kernel (diagnostico sem boot)**.
+  Comparacao offline 137b/138/140: cmdline identica; a unica diferenca funcional da 138 e o
+  sbin/init patch (0436d08, monta /dev/md0 em /flash/assets antes do switch_root + symlink).
+  O md0 e o root ramdisk ja montado (loader.c:4497/4845), por isso remonta-lo pode bloquear;
+  check() so imprime FAIL e nao aborta. No log 138 (65 KB) ha panic `unexpected SIGKILL of init`
+  + ticket spinlock timeout e 0 linhas de utilizador/launchd, contra 137b/140 com launchd e
+  fp137/fp140 lidos. Conclusao: a 138 nunca chegou a rc.jobs; nao e problema de captura nem
+  do vector-probe. Correcao: remover o bloco md0 do init (assets ja estao persistidos pela 140)
+  ou nao montar md0 quando ele ja e a raiz. Sem boot ate revisao.
+
