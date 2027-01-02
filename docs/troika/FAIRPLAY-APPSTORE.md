@@ -3802,3 +3802,13 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   foi morto; lock mantido ate confirmacao. Nenhum veredito guest. Para repetir: aparelho tem de
   estar visivel em fastboot (`fastboot devices`) antes do envio, com captura ja aberta.
 
+
+- **fairplay-141 guest boot (VALIDADO, aparelho em fastboot): iOS abriu, Start+KBSync OK,
+  finish falhou em DNS.** Apos reposicao em fastboot, boot aceite; log 1,3 MB, 0 panic, launchd
+  completo. fp141.txt: `cycle_start_ok=1 cpim_len=276`, `cycle_kbsync_ok=1 kbsync_len=212`, depois
+  `adihelper: finish POST: dial tcp: lookup auth.itunes.apple.com: no such host`. Ou seja: os assets
+  persistidos foram lidos, o ADI real gerou CPIM+kbsync NO GUEST; a ligacao externa falhou por
+  resolucao (rede/DNS do guest nao pronta nesse instante; o job nao esperou por endereco). Sem
+  veredito End/State/mint no guest. Correccao: esperar rede/DHCP (`net_test waitaddr en0`) antes
+  do cycle-real, e/ou resolver via DNS do sistema. Lock libertado apos paragem da captura.
+
