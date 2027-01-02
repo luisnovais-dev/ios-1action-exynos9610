@@ -886,3 +886,46 @@ de apps respondendo aos pacotes host-hub, sem sensor ligado, sem razão de leitu
 sem calibração. Para a sessão falta só a vez do aparelho: pré-voo de tamanho e hash na máquina dele,
 trava, um boot pela RAM de cada imagem parando na primeira divergência, log bruto fora do repositório e
 retorno ao fastboot no slot `b` conferido.
+
+## Estágios 3 e 4 vistos no aparelho (2027-01-02)
+
+A sequência fechou no aparelho, um boot pela RAM por imagem, trava por sessão e retorno ao fastboot no
+slot `b` conferido em todas, nenhuma partição escrita. O primeiro `tchub=3` (trava 10:49:29, retorno
+10:51:12 -03, log bruto de 62.723 bytes fora do repositório) repetiu a ordem do fabricante inteira, DLL
+do APM travada, clocks na ordem do probe, `chubclk` 359989248 Hz como encontrado, BAAW, carga com
+leitura de volta idêntica, mapa IPC, bootargs, dump, QCH e bit 15 uma única vez, e o firmware pediu a
+variante multi-OS 1, que a imagem não embutia, parando nomeado sem segunda liberação. A variante 1 foi
+extraída somente leitura dos dois slots do vendor pelo TWRP só pela RAM, idêntica nos dois, 144476
+bytes, SHA-256 `1e9e96ca1dfd90d6551b1b58c64e0fd743e2b351aeadd2ce72053f5db4c401ac`.
+
+Com as variantes 0 e 1 embutidas, três boots diagnósticos recusaram antes de escrever por hash do
+`os.checked_0` divergente. A causa provada foi transcrição do hash esperado deslocada de um nibble no
+código, corrigida com os hashes passando a vir do cabeçalho gerado a partir dos arquivos extraídos, sem
+transcrição à mão. O boot seguinte pediu a variante 2: o número pedido muda entre boots, sem explicação
+fechada, então as nove variantes `_0` a `_8` foram extraídas somente leitura, idênticas slot a slot, e
+passaram a ir todas embutidas, conferidas por tamanho e SHA-256 do cabeçalho gerado antes de qualquer
+escrita. Bancada com 597 conferências sem falha.
+
+O `tchub=3` com as nove variantes (trava 11:19:45, retorno 11:21:27 -03, log de 63.179 bytes, imagem de
+29.243.392 bytes, SHA-256 `8b9c5454095cc124a47f9e6122287d39354f18d1b8cbbd401247ecafefeb374d`) fechou
+pelo critério: variante 2 pedida e baixada por cima na região code com 151308 bytes, `ISSR0 = 1`, pronto
+99 em `ISSR1` com `ISSR2 = 0`, alive respondido no primeiro dos onze envios e linha de conclusão com a
+CPU fora do reset, sem segunda liberação.
+
+O `tchub=4` leu, sem ligar sensor nenhum, o registrador de versão do mailbox `00000002` e o `SensorMap`
+com magia e índice 8: tipos 1, 2, 4, 5, 8, 14, 16 e 35 com ids de fabricante 11, 15, 13, 17, 24, 16, 14
+e 12, coerente com acelerômetro, magnetômetro, giroscópio, luz, proximidade e os três não calibrados. A
+primeira tentativa panickou na consulta IPC por endereço do byte pendente truncado para 32 bits
+(`pending & ~3u`), corrigido para 64 bits; a segunda mostrou as respostas do hub com um byte `ff` antes
+do sync do pacote, e o enquadramento aceito passou a ser o que o CRC prova. O boot final (trava
+11:27:35, retorno 11:29:18 -03, log de 81.390 bytes, imagem de 29.243.392 bytes, SHA-256
+`9b45c6e8488b17c175e7455a748717e394ef5c81bd91594dda75715622f1cc10`) fechou pelo critério: versões com
+tipo de hardware `9610` e variante 9, e 17 apps listados por id e versão até a lista acabar no índice
+17, sem razão de leitura ou escrita de sensor, sem comando de ligar e sem calibração.
+
+Visto no aparelho: hub sobe, pede variante, aceita a baixada e responde alive e consultas host-hub. Só
+compila: publicação pelo hub e leitura de sensores pelo hub. Não sabido: por que o número da variante
+pedida mudou de 1 para 2 entre boots, o significado de “checked”, e o payload de ligar e configurar
+acelerômetro e giroscópio, que vive no HAL do vendor com o kernel transportando bytes opacos nas razões
+`WRITE 0x1091` e `READ 0x1090`; os estágios 5 e 6 seguem bloqueados nesse payload, sem formato
+inventado. A lista do estágio 4 não fechou esse payload.

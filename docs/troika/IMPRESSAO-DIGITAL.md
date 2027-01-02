@@ -165,3 +165,17 @@ estado. Não sabido: versão do Kinibi propriamente dita, que não tem ID nesta 
 monitor seguro neste ambiente roteia a fastcall antes da inicialização, que é justamente a
 prova da etapa. Nada foi implementado ou bootado nesta rodada; a chamada entra num boot pela
 RAM com registradores de retorno registrados, sem LDO do leitor e sem dado de dedo.
+
+## Etapa 2 vista no aparelho (2027-01-02)
+
+A chamada foi feita em boot pela RAM com `tkinibi=2`, trava 11:30:40 a 11:32:17 -03, retorno ao
+fastboot no slot `b`, log bruto de 57.353 bytes fora do repositório, imagem de 29.243.392 bytes com
+SHA-256 `ceb4e297f0fc35799f44899b4bfa3b2acdc5f7a4c9cd755f51b61ddc0093b618`, nenhuma partição escrita.
+O monitor seguro roteou a fastcall antes de qualquer inicialização: nos ids 0, 1, 16, 17 e 18 a
+resposta veio com `x0` ecoando `0xBF000002`, `x1` e `x2` em zero e a informação em `x3`, com
+`0x10007` no id 0, versão da interface MCI, `0x201` no id 1, flags de controle, e zero nos ids 16, 17
+e 18. Estado zero em `x1` é o não inicializado previsto no desenho. Nenhum trustlet foi carregado, o
+ET320 não foi alimentado, nenhum comando foi ao leitor, nenhum dado de dedo existe e o RPMB não foi
+tocado. Visto: o Kinibi responde a este kernel sem inicialização. Não sabido: versão do Kinibi
+propriamente dita e tudo das etapas 3 a 6, que seguem fora sem decisão e ação futuras de Luis, com
+cadastro exigindo o dedo dele.

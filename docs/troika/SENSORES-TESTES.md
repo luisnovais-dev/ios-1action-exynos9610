@@ -770,3 +770,24 @@ e 1 fecha o número a extrair somente leitura e embutir, antes de repetir o est�
 respondendo aos pacotes host-hub, sem sensor ligado. Timeout de configuração ou de alive, watchdog ou
 panic param a fila sem repetir liberação, e o caminho direto só volta depois de reinício que devolva o
 hub ao reset ou de desligamento ordenado provado.
+
+## Sessões dos estágios 3 e 4 e da digital etapa 2 (2027-01-02)
+
+Boots pela RAM com trava por sessão, retorno ao fastboot no slot `b` e ausência da trava conferidos em
+todos, nenhuma partição escrita, logs brutos fora do repositório. `tchub=3` 10:49:29 a 10:51:12 -03,
+log de 62.723 bytes: sequência inteira vista e pedido da variante 1 não embutida, parada nomeada.
+Extração somente leitura da variante 1 dos dois slots, idêntica, 144476 bytes. Três boots diagnósticos
+recusados sem escrever por hash transcrito deslocado de um nibble no código; hashes passaram a vir do
+cabeçalho gerado. Boot com variantes 0 e 1 pediu a variante 2; as nove variantes foram extraídas
+somente leitura, idênticas slot a slot, e embutidas todas. `tchub=3` final 11:19:45 a 11:21:27 -03, log
+de 63.179 bytes, imagem de 29.243.392 bytes SHA-256
+`8b9c5454095cc124a47f9e6122287d39354f18d1b8cbbd401247ecafefeb374d`: variante 2 baixada, pronto 99,
+alive no primeiro envio, estágio fechado. `tchub=4` panickou uma vez por endereço truncado para 32 bits
+e uma vez mostrou o byte `ff` antes do sync das respostas, enquadramento provado pelo CRC; boot final
+11:27:35 a 11:29:18 -03, log de 81.390 bytes, imagem de 29.243.392 bytes SHA-256
+`9b45c6e8488b17c175e7455a748717e394ef5c81bd91594dda75715622f1cc10`: versão do mailbox 2, `SensorMap`
+índice 8 com oito tipos, versões com hardware `9610`, 17 apps, nenhum sensor ligado, estágio fechado.
+Digital etapa 2 em boot próprio `tkinibi=2` 11:30:40 a 11:32:17 -03, log de 57.353 bytes, imagem de
+29.243.392 bytes SHA-256 `ceb4e297f0fc35799f44899b4bfa3b2acdc5f7a4c9cd755f51b61ddc0093b618`: fastcall
+`MC_FC_INFO` respondida nos ids 0, 1, 16, 17 e 18, sem trustlet, sem alimentar o leitor e sem dado de
+dedo. Estágios 5 e 6 seguem bloqueados no payload do HAL; a lista do estágio 4 não o fechou.
