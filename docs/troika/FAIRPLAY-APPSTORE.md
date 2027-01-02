@@ -3453,3 +3453,15 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   seguinte alimenta os dois vectores com o MESMO SP; divergencia de `cpim_len`/`lenfield` e o sinal.
 - **Revisao**: revisor independente VALIDADO (captura 0600 sem valores, vector honesto, sem rede).
 
+
+- **Vector sobre o mesmo SP real capturado (347 B)**: nosso vendor antes = `cpim 260 B, ver 4,
+  lenfield 144`; ADI real = `276 B, ver 8, lenfield 160`. O caminho store vendorizado montava
+  um pacote truncado (144 B do start body + tag solta) que nunca foi o formato do servidor.
+- **Correcção minima no vendor** (`adi/core.cpp`, caminho store): `store_packet` passa a vir de
+  `make_provisioning_cpim` partilhado (corpo inteiro de 160 B) com o byte de versao alinhado ao
+  medido (8). Selector/start-body/dsid/platform intactos; `finish` valida o mesmo start body.
+  Vector recompilado: `276 B, ver 8, lenfield 160` -- identico a estrutura real medida.
+- **Revisao**: revisor independente VALIDADO em duas rodadas (desvio contido e comentado,
+  sem regressao no GrandSlam). Falta a prova funcional: corrida no host com o helper nosso
+  recompilado a chegar a BadLogin (sem ADI real) -- sem boot ate la.
+

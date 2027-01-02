@@ -428,39 +428,21 @@ ProvisioningSession::ProvisioningSession(ByteView challenge,
         std::copy_n(entropy.body.begin() + 72, 12, body_entropy.padding.begin());
         impl_->start.body = detail::make_provisioning_start_body(
             selector, hardware, body_entropy, -1, seconds, parameters, 2);
-        const auto& response = parameters.response;
-        const auto fields = detail::read_provisioning_challenge_fields(challenge);
-        const auto material = detail::decode_provisioning_spim_material(fields.encrypted_material,
-                                                                        response.response.spim);
-        const auto key = detail::decode_provisioning_response_key(material, response.response.key);
-        const auto schedule = detail::expand_aes128_key(key);
-        Bytes cipher(144);
-        auto previous = entropy.nonce;
-        for (unsigned offset = 0; offset < 144; offset += 16) {
-            for (unsigned byte = 0; byte < 16; ++byte) {
-                previous[byte] ^= impl_->start.body[offset + byte];
-            }
-            previous = detail::encrypt_aes128_block(previous, schedule);
-            std::copy(previous.begin(), previous.end(), cipher.begin() + offset);
-        }
-        const auto parameter = detail::decrypt_provisioning_digest_parameter(
-            fields.encrypted_digest_parameter, response.digest_key);
-        Bytes signed_data = cipher;
-        signed_data.insert(signed_data.end(), parameter.begin(), parameter.end());
-        signed_data.insert(signed_data.end(),
-                           response.response.hash_suffix.begin(),
-                           response.response.hash_suffix.end());
-        const auto tag = detail::sha256(signed_data);
-        auto& packet = impl_->store_packet;
-        packet.resize(260);
-        packet[3] = 4; // Store CPIM format version, separate from an ADI platform ID.
-        std::copy(entropy.nonce.begin(), entropy.nonce.end(), packet.begin() + 4);
-        packet[23] = 144;
-        std::copy(cipher.begin(), cipher.end(), packet.begin() + 24);
-        std::copy(tag.begin(), tag.end(), packet.begin() + 168);
-        std::copy(fields.echoed_server_field.begin(),
-                  fields.echoed_server_field.end(),
-                  packet.begin() + 200);
+        /* fairplay-129 (fork deviation from vendored apple-auth, minimal):
+         * the vendored store path built a 260-byte CPIM v4 carrying only the first
+         * 144 bytes of the 160-byte start body plus a loose SHA256 tag. The real
+         * ADI (measured with the same 347-byte SP challenge, host vector 2027-01-02)
+         * emits 276 bytes, version byte 8, length field 160 -- i.e. the FULL start
+         * body through the shared make_provisioning_cpim assembly, exactly like the
+         * GrandSlam path above. Selector/start-body/dsid/platform are unchanged;
+         * only the packet assembly is aligned to the measured real layout. */
+        auto packet = detail::make_provisioning_cpim(
+            challenge, impl_->start.body, entropy.nonce, parameters.response);
+        /* fairplay-129 (re-review MÉDIA): the shared assembly writes version byte 5 (its
+         * GrandSlam value); the real ADI measured 8 for this store packet. Align only
+         * this discriminator byte to the measured value -- everything else stays shared. */
+        packet[3] = 8;
+        impl_->store_packet.assign(packet.begin(), packet.end());
     });
 }
 
