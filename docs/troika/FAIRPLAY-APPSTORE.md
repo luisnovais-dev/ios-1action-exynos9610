@@ -3657,3 +3657,12 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   `3636be515073824d5c9210004aeb51ac439f3a69af09f46c1b52537780b506d1` (so difere da 136
   por `usb_gadget=5`). A correcao e na forma de executar os jobs desta raiz, nao no runner.
 
+
+- **fairplay-137 (sonda corrigida, VALIDADA em revisão, nao bootada)**: sobre a imagem
+  xnu-troika-fairplay-126.img (a que capturou login), so muda o ramdisk: +/bin/adihelper
+  (0755) e etc/rc.jobs de 4 linhas (vector AA== offline -> fp137.txt). Kernel/loader/
+  cmdline/kernel.ver byte-identicos a 126 (system_apfs, usb_gadget=5, restart_to=fastboot
+  presentes); payload 40.135.800 B. Imagem /private/tmp/fairplay-137-sonda.img SHA256
+  ede4751862aa006c1795e98f05c538a043a490d6ca9ea97e2e4a7b3222bb38e3. O erro 136 (sem
+  flash_root) nao se repete. Boot pendente de autorizacao + captura fpcap antes.
+
