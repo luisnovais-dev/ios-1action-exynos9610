@@ -3514,3 +3514,15 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
 - **Prova pendente**: corrida manual com `CHAIN_TRANSPORT=single` e ADI nosso corrigido;
   esperado sair do `SM` para `BadLogin` se a continuidade era a peça que faltava.
 
+
+- **Corrida HW20 (host, maquina trocada)**: SRP/M2 ok pela outra identidade remota; cadeia
+  `SM -> SP -> finish -> par fresco(HW20) -> 3-authed` voltou **`SM`** outra vez. Ou seja:
+  trocar a maquina remota destravou o `-20970` do init, mas o hardware persistido de 20 bytes
+  (forma iauth) **nao** e a variavel que faltava -- o nosso ADI continua a divergir noutro campo
+  da sessao de provisioning (selector/hardware-tag derivados, ou o finish em si), nao na largura
+  do hardware nem no kbsync (esse continua GUID6 por des desenho do teste).
+- **Proximo passo honesto**: comparar selector/hardware-tag com entropia injetada nos dois lados
+  (o harness de entropia ja existe do lado real; falta o mesmo grau de controlo do lado nosso
+  para um diff campo a campo util), ou aceitar o runner ADI-real no aparelho como desenho final.
+  Nao repetir corridas de login a esmo para sondar isto.
+
