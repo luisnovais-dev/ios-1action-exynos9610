@@ -2135,20 +2135,38 @@ static void
 tchub_stage5_read(struct tchub_hw *hw)
 {
 	/*
-	 * One sensor at a time, LSM6DSM first: accelerometer, gyroscope, magnetometer, light,
-	 * proximity. The READ poll carries the AP boot time; without it the firmware log showed
-	 * hostIntfFindHandler failing on every poll and no sample ever arrived.
+	 * Type sweep: the configuration type is the firmware's internal sensType, not the Android
+	 * type (configuring 8 delivered magnetometer batches, event 0x208). Each type from 1 to 35
+	 * is enabled alone for two seconds and the event types and first values are logged, so the
+	 * mapping is observed on this device instead of guessed.
 	 */
-	bool accel = tchub_stage5_one(hw, 1, "accelerometer", 50);
-	bool gyro = tchub_stage5_one(hw, 4, "gyroscope", 50);
-	bool mag = tchub_stage5_one(hw, 2, "magnetometer", 10);
-	bool light = tchub_stage5_one(hw, 5, "light", 5);
-	bool prox = tchub_stage5_one(hw, 8, "proximity", 5);
+	for (uint8_t type = 1; type <= 35; type++) {
+		struct tchub_batch_stats stats = { 0 };
+		char name[16];
 
+		name[0] = 't'; name[1] = 'y'; name[2] = 'p'; name[3] = 'e'; name[4] = ' ';
+		name[5] = (char)('0' + type / 10); name[6] = (char)('0' + type % 10); name[7] = 0;
+		if (!tchub_sensor_cmd(hw, type, 1, 10)) {
+			continue;
+		}
+		tchub_collect(hw, 2, false, &stats);
+		tchub_sensor_cmd(hw, type, 0, 0);
+		{
+			struct tchub_batch_stats drain = { 0 };
+
+			tchub_collect(hw, 1, false, &drain);
+			stats.samples += drain.samples;
+			if (!stats.have && drain.have) {
+				stats.first[0] = drain.first[0];
+				stats.first[1] = drain.first[1];
+				stats.first[2] = drain.first[2];
+				stats.have = true;
+			}
+		}
+		say("tchub: 5: sweep %s: %u samples, first %d %d %d milli-units\n", name, stats.samples,
+		    stats.first[0], stats.first[1], stats.first[2]);
+	}
 	tchub_log_dump(hw, "at the end");
-	say("tchub: 5: summary: accelerometer %s, gyroscope %s, magnetometer %s, light %s, proximity %s\n",
-	    accel ? "samples" : "no sample", gyro ? "samples" : "no sample", mag ? "samples" : "no sample",
-	    light ? "samples" : "no sample", prox ? "samples" : "no sample");
 }
 
 static void
