@@ -3666,3 +3666,12 @@ mantenedor ("Faça. Indique quando pudermos fazer o boot.").
   ede4751862aa006c1795e98f05c538a043a490d6ca9ea97e2e4a7b3222bb38e3. O erro 136 (sem
   flash_root) nao se repete. Boot pendente de autorizacao + captura fpcap antes.
 
+
+- **Boot autorizado da 137**: jobs correram (base 126 certa), mas o rc.jobs chamou
+  `/bin/adihelper` → `No such file or directory`; no guest `/redwood` é `/`, o binario
+  esta em `/redwood/bin/adihelper` (listado 19.910.976 B no log). Vector nao executou.
+  Corrigido para `/redwood/bin/adihelper` e remontado como 137b:
+  /private/tmp/fairplay-137b-sonda.img SHA256
+  45ba42d52acbc342aac03489628fe0fe1108c4bcfcec00573d7f33d16e8ebef4 (so muda rc.jobs).
+  Log USB util: /private/tmp/fairplay-137-usb.log (captura fpcap antes do boot).
+
