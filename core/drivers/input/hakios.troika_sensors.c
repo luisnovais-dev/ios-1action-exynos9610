@@ -1996,11 +1996,43 @@ tchub_release(uint32_t stage)
 	}
 }
 
+/*
+ * Fingerprint stage 2 (docs/troika/IMPRESSAO-DIGITAL.md), read only: ask the Kinibi TEE for its
+ * information with the MC_FC_INFO fastcall, ids 0, 1, 16, 17 and 18. No trustlet is loaded, the
+ * ET320 reader is not powered, no command goes to it, no finger data exists, RPMB is untouched.
+ * Whether the secure monitor routes this before any initialisation is what this proves.
+ */
+static void
+tkinibi_info(void)
+{
+	static const uint32_t ids[5] = { 0, 1, 16, 17, 18 };
+
+	for (int i = 0; i < 5; i++) {
+		register uint64_t x0 __asm__("x0") = 0xBF000002;
+		register uint64_t x1 __asm__("x1") = ids[i];
+		register uint64_t x2 __asm__("x2") = 0;
+		register uint64_t x3 __asm__("x3") = 0;
+
+		__asm__ volatile("smc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : :
+		    "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16",
+		    "x17", "memory");
+		say("tkinibi: info id %u: x0 %016llx x1 %016llx x2 %016llx x3 %016llx\n", ids[i],
+		    (unsigned long long)x0, (unsigned long long)x1, (unsigned long long)x2,
+		    (unsigned long long)x3);
+	}
+	say("tkinibi: done: no trustlet loaded, reader not powered, nothing written\n");
+}
+
 void
 hakios_troika_sensors_init(void)
 {
-	uint32_t step = 0, tchub = 0;
+	uint32_t step = 0, tchub = 0, tkinibi = 0;
 	thread_t thread;
+
+	if (PE_parse_boot_argn("tkinibi", &tkinibi, sizeof(tkinibi)) && tkinibi == 2) {
+		tkinibi_info();
+		return;
+	}
 
 	if (PE_parse_boot_argn("tchub", &tchub, sizeof(tchub)) && tchub == 1) {
 		tchub_look();
